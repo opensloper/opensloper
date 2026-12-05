@@ -88,6 +88,18 @@ begin
   Result := Pos(Part, Text) > 0;
 end;
 
+// The lines of a PDF that show text and map glyphs back, to say what a
+// failed check found
+function TextLines(const Bytes: rawbytestring): string;
+var
+  Line: string;
+begin
+  Result := '';
+  for Line in string(Bytes).Split([#10]) do
+    if Contains(Line, ' Tj') or ((Line <> '') and (Line[1] = '<') and Contains(Line, '> <')) then
+      Result := Result + ' | ' + Line;
+end;
+
 // Only the bundled fonts, whatever the machine has installed
 procedure TTestFonts.SetUp;
 begin
@@ -343,8 +355,8 @@ begin
   AssertTrue('a subset of it', Contains(Bytes, '+DejaVuSans '));
   AssertTrue('its file', Contains(Bytes, '/FontFile2 '));
   AssertTrue('copy and paste', Contains(Bytes, '/ToUnicode '));
-  AssertTrue('glyphs by number', Contains(Bytes, '<' + IntToHex(Face.GlyphOf(Ord('A')), 4) + IntToHex(Face.GlyphOf(Ord('b')), 4) + '> Tj'));
-  AssertTrue('A maps back', Contains(Bytes, '<' + IntToHex(Face.GlyphOf(Ord('A')), 4) + '> <0041>'));
+  AssertTrue('glyphs by number' + TextLines(Bytes), Contains(Bytes, '<' + IntToHex(Face.GlyphOf(Ord('A')), 4) + IntToHex(Face.GlyphOf(Ord('b')), 4) + '> Tj'));
+  AssertTrue('A maps back' + TextLines(Bytes), Contains(Bytes, '<' + IntToHex(Face.GlyphOf(Ord('A')), 4) + '> <0041>'));
   AssertTrue('its width', Contains(Bytes, IntToStr(Face.GlyphOf(Ord('A'))) + ' [' + IntToStr(Face.GlyphWidth(Face.GlyphOf(Ord('A')))) + ']'));
   AssertTrue('Helvetica stays first', Contains(Bytes, '/F1 3 0 R /F2 '));
   AssertFalse('no drawn bold', Contains(Bytes, ' 2 Tr '));
@@ -367,7 +379,7 @@ begin
   Bytes := PDFOf('Привет', Default(TTextStyle));
   AssertTrue('the bundled font', Contains(Bytes, '+NotoSans-Regular '));
   AssertFalse('no question marks', Contains(Bytes, '(??????)'));
-  AssertTrue('П maps back', Contains(Bytes, '<041F>'));
+  AssertTrue('П maps back' + TextLines(Bytes), Contains(Bytes, '<041F>'));
 end;
 
 procedure TTestFonts.TestPDFMissingFontFallsBack;
