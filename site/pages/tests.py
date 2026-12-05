@@ -18,6 +18,8 @@ class PagesTest(SimpleTestCase):
         page = self.client.get("/")
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'href="/design/"')
+        # The guided tour, which the app opens its Tours dialog at
+        self.assertContains(page, 'href="/design/?tour=tote-bag"')
         self.assertContains(page, 'href="/publish/"')
         self.assertContains(page, 'class="btn btn-solid" href="/publish/"', count=2)
         self.assertContains(page, 'class="btn btn-solid" href="/measurements/"')

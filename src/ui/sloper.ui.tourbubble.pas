@@ -79,6 +79,9 @@ type
     FBackButton, FMoreButton, FPauseButton, FShowMeButton, FNextButton: TButton;
     FStepAgainButton, FUndoButton, FTutorialButton, FSaveButton: TButton;
     FChipButton: TButton;
+    // The first-use hint on the canvas, offering the first tour
+    FHint: TPanel;
+    FOnHintStart: TNotifyEvent;
     FMoreMenu: TPopupMenu;
     FFrame: array[0..3] of TPanel;
     FButtonOrder: integer;
@@ -90,6 +93,10 @@ type
     function NewButton(AParent: TWinControl; const ACaption, AHint: string; AAlign: TAlign; AHandler: TNotifyEvent): TButton;
     procedure CreateBubble;
     procedure CreateChip;
+    procedure CreateHint;
+    procedure PlaceHint;
+    procedure HintStartClick(Sender: TObject);
+    procedure HintCloseClick(Sender: TObject);
     function UI: TTourUIState;
     procedure Follow(const AUI: TTourUIState);
     procedure Stop;
@@ -136,6 +143,9 @@ type
     function Start(const TourName, Text: string; StepIndex: integer; out ErrorMessage: string): boolean;
     // Leaves the tour, keeping the pattern, as File → New and Open do
     procedure Finish;
+    // The hint on the canvas offering the first tour, until the user starts
+    // it, closes it for good or changes the pattern; OnHintStart starts it
+    procedure ShowFirstHint;
     function Running: boolean;
     // The tool, tab, selection or Draw as box changed: the step is checked again
     procedure WindowChanged;
@@ -148,6 +158,7 @@ type
     property OnSave: TNotifyEvent read FOnSave write FOnSave;
     property OnUndo: TNotifyEvent read FOnUndo write FOnUndo;
     // After the pattern is made for the first step: the view is put back
+    property OnHintStart: TNotifyEvent read FOnHintStart write FOnHintStart;
     property OnStarted: TNotifyEvent read FOnStarted write FOnStarted;
   end;
 
@@ -158,7 +169,7 @@ resourcestring
 implementation
 
 uses
-  Types, Dialogs, LCLType, LCLIntf, Sloper.Core.Settings, Sloper.API.TourSession, Sloper.UI.Help, Sloper.UI.ToursDialog,
+  Types, Math, Dialogs, LCLType, LCLIntf, Sloper.Core.Settings, Sloper.API.TourSession, Sloper.UI.Help, Sloper.UI.ToursDialog,
   Sloper.Editor.Captions;
 
 const
@@ -211,6 +222,7 @@ begin
   end;
   CreateBubble;
   CreateChip;
+  CreateHint;
   FDocument.AddListener(@DocumentChanged);
 end;
 
@@ -368,6 +380,79 @@ begin
   Close.BorderSpacing.Right := 0;
 end;
 
+procedure TTourBubble.CreateHint;
+var
+  Text: TLabel;
+  Close: TSpeedButton;
+begin
+  FHint := TPanel.Create(Self);
+  FHint.Visible := False;
+  FHint.BevelOuter := bvNone;
+  FHint.BorderStyle := bsSingle;
+  FHint.Color := clWindow;
+  FHint.AutoSize := True;
+  FHint.ChildSizing.LeftRightSpacing := FForm.Scale96ToForm(BUBBLE_PADDING);
+  FHint.ChildSizing.TopBottomSpacing := FForm.Scale96ToForm(8);
+  FHint.Parent := FForm;
+  Text := TLabel.Create(Self);
+  Text.Caption := rsTourHint;
+  Text.Layout := tlCenter;
+  Text.Align := alLeft;
+  Text.BorderSpacing.Right := FForm.Scale96ToForm(BUBBLE_PADDING);
+  Inc(FButtonOrder);
+  Text.Left := FButtonOrder * 1000;
+  Text.Parent := FHint;
+  NewButton(FHint, rsTourStart, rsTourHintStartHint, alLeft, @HintStartClick).Font.Style := [fsBold];
+  Close := TSpeedButton.Create(Self);
+  Close.Caption := '×';
+  Close.Flat := True;
+  Close.Hint := rsTourHintClose;
+  Close.ShowHint := True;
+  Close.AutoSize := True;
+  Inc(FButtonOrder);
+  Close.Left := FButtonOrder * 1000;
+  Close.Align := alLeft;
+  Close.OnClick := @HintCloseClick;
+  Close.Parent := FHint;
+end;
+
+procedure TTourBubble.ShowFirstHint;
+begin
+  if Assigned(FRunner) then
+    Exit;
+  FHint.Visible := True;
+  PlaceHint;
+end;
+
+// Centred near the canvas's top
+procedure TTourBubble.PlaceHint;
+var
+  Canvas: TRect;
+begin
+  if not FHint.Visible then
+    Exit;
+  Canvas := CanvasBox;
+  FHint.SetBounds(Max(Canvas.Left, (Canvas.Left + Canvas.Right - FHint.Width) div 2),
+    Canvas.Top + 3 * FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), FHint.Width, FHint.Height);
+  FHint.BringToFront;
+end;
+
+procedure TTourBubble.HintStartClick(Sender: TObject);
+begin
+  FHint.Visible := False;
+  if Assigned(FOnHintStart) then
+    FOnHintStart(Self);
+end;
+
+// Closed for good; a settings file that cannot be written offers it next time
+procedure TTourBubble.HintCloseClick(Sender: TObject);
+var
+  Err: string;
+begin
+  FHint.Visible := False;
+  SaveUserTourHintClosed(Err);
+end;
+
 function TTourBubble.UI: TTourUIState;
 begin
   if Assigned(FOnGetUI) then
@@ -390,6 +475,7 @@ end;
 function TTourBubble.Start(const TourName, Text: string; StepIndex: integer; out ErrorMessage: string): boolean;
 begin
   Finish;
+  FHint.Visible := False;
   if FDocument.ChangeOpen then
   begin
     ErrorMessage := rsTourBusy;
@@ -441,6 +527,9 @@ end;
 
 procedure TTourBubble.DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
 begin
+  // The user is drafting, or opened a pattern: the hint is in the way
+  if FHint.Visible and (Changes * [dcPattern, dcObjectsReplaced] <> []) then
+    FHint.Visible := False;
   if not Assigned(FRunner) then
     Exit;
   if Changes * [dcPattern, dcObjectsReplaced] <> [] then
@@ -722,6 +811,7 @@ end;
 
 procedure TTourBubble.Reposition;
 begin
+  PlaceHint;
   if Assigned(FRunner) then
   begin
     Light(FLit);

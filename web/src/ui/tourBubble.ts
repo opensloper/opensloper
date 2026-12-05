@@ -10,7 +10,7 @@ import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { STRINGS } from './strings.ts';
-import { parseStepLines, saveTourProgress, showStepChooser, type TourStepLine } from './toursDialog.ts';
+import { closeTourHint, parseStepLines, saveTourProgress, showStepChooser, type TourStepLine } from './toursDialog.ts';
 
 // A tutorial's page under the guide's address, from its path under docs/
 // (tutorials/tote-bag.md), as the site builds its pages: a folder each
@@ -188,6 +188,9 @@ export class TourController {
   private readonly chip: HTMLButtonElement;
   private readonly chipText: HTMLElement;
   private readonly pointer: HTMLElement;
+  // The first-use hint on the canvas, offering the first tour
+  private readonly hint: HTMLElement;
+  private readonly hintStart: HTMLButtonElement;
   private readonly checks: LatestOnly<number>;
   private step: TourStep | undefined;
   // The bundled tour's name, for its progress; '' keeps none
@@ -271,14 +274,41 @@ export class TourController {
     });
     this.pointer = make('div', 'tour-pointer');
     this.pointer.hidden = true;
-    host.append(this.chip);
+    this.hint = make('div', 'tour-hint');
+    this.hint.hidden = true;
+    const hintText = make('span');
+    hintText.textContent = STRINGS.tourHint;
+    this.hintStart = button(STRINGS.tourStart, STRINGS.tourHintStartHint, () => {
+      this.hint.hidden = true;
+    });
+    this.hintStart.classList.add('default');
+    const hintClose = button('×', STRINGS.tourHintClose, () => {
+      this.hint.hidden = true;
+      closeTourHint();
+    });
+    hintClose.className = 'tour-close';
+    hintClose.ariaLabel = STRINGS.tourHintClose;
+    this.hint.append(hintText, this.hintStart, hintClose);
+    host.append(this.chip, this.hint);
     document.addListener((_document, changed) => {
       if (changed.has('pattern') || changed.has('objectsReplaced')) {
         this.changes += 1;
+        // The user is drafting, or opened a pattern: the hint is in the way
+        this.hint.hidden = true;
       }
       this.windowChanged();
     });
     globalThis.document.body.append(this.bubble, this.pointer);
+  }
+
+  // The hint offering the first tour, until the user starts it, closes it
+  // for good or changes the pattern; its Start calls start
+  showFirstHint(start: () => void): void {
+    if (this.step !== undefined) {
+      return;
+    }
+    this.hintStart.addEventListener('click', start, { once: true });
+    this.hint.hidden = false;
   }
 
   get running(): boolean {
@@ -289,6 +319,7 @@ export class TourController {
   // first, making the pattern as at it; name is the bundled tour's, whose
   // step reached is kept
   async start(text: string, name: string, step?: string): Promise<void> {
+    this.hint.hidden = true;
     await this.end();
     this.busy = true;
     this.tourName = name;

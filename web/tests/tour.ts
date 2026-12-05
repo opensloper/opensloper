@@ -4,7 +4,8 @@
 // pauses into the chip and opens it again, goes Back, then does every step
 // with Show me and Next to the end. Then the card wallet tour to step 4,
 // leaves it, picks it up with Continue, goes to step 2 with Start from
-// step… and does the rest. Serves the app itself on a free port.
+// step… and does the rest. Also the first-use hint, in fresh browsers, and
+// a link naming a tour (?tour=). Serves the app itself on a free port.
 // CHROMIUM overrides the browser path, and SCREENSHOT, a file name without
 // .png, keeps pictures of the bubble at a few steps.
 import assert from 'node:assert/strict';
@@ -96,9 +97,14 @@ async function runToEnd(page: Page, from: number, count: number, name: string): 
   }
 }
 
+// Whether the canvas's hint offering the first tour shows
+async function hintShown(page: Page): Promise<boolean> {
+  return page.$eval('.tour-hint', (hint) => hint instanceof HTMLElement && hint.hidden === false);
+}
+
 // Leaves the tour with the bubble's close button
 async function leaveTour(page: Page): Promise<void> {
-  await page.click('.tour-close');
+  await page.click('.tour-bubble .tour-close');
   await page.waitForFunction(() => document.querySelector('.tour-bubble')?.hasAttribute('hidden') === true, {
     timeout: TIMEOUT_MS,
   });
@@ -144,6 +150,7 @@ try {
   });
   await page.goto(`http://127.0.0.1:${String(port)}/`);
   await waitForData(page, 'ready', 'true');
+  assert.ok(await hintShown(page), 'a new browser is offered the first tour');
 
   // Help > Tours… lists the bundled tours
   const toursItem = await page.$eval('#help-box', (box) =>
@@ -161,6 +168,7 @@ try {
   await page.click('.tours-list li[data-tour="tote-bag"] button');
   await page.waitForSelector('.tour-bubble:not([hidden])', { timeout: TIMEOUT_MS });
   assert.match(await heading(page), /^A tote bag · Step 1 of \d+$/, 'the first step');
+  assert.ok(!(await hintShown(page)), 'starting a tour hides the hint');
   const count = Number(/of (\d+)/.exec(await heading(page))?.[1] ?? 0);
   assert.ok(await canClick(page, NEXT), 'a step with no wait goes on with Next');
   await shoot(page, '1-welcome');
@@ -285,9 +293,43 @@ try {
   await shoot(page, 'wallet-end');
   assert.match(await page.$eval('.tour-status', (line) => line.textContent), /end of the tour/, 'the wallet is done');
 
+  // A link naming a tour opens the dialog at it, and the address loses it; a tour was started, so no hint
+  await page.goto(`http://127.0.0.1:${String(port)}/?tour=card-wallet`);
+  await waitForData(page, 'ready', 'true');
+  await page.waitForSelector('dialog.tours-dialog[open] li.chosen[data-tour="card-wallet"]', { timeout: TIMEOUT_MS });
+  assert.equal(await page.evaluate(() => window.location.search), '', 'the address loses the tour');
+  assert.ok(!(await hintShown(page)), 'no hint once a tour was started');
   assert.deepEqual(problems, [], 'no errors on the page');
+
+  // In a new browser: closing the hint hides it for good
+  const closing = await browser.createBrowserContext();
+  const closingPage = await closing.newPage();
+  await closingPage.goto(`http://127.0.0.1:${String(port)}/`);
+  await waitForData(closingPage, 'ready', 'true');
+  assert.ok(await hintShown(closingPage), 'offered again in a new browser');
+  await closingPage.click('.tour-hint .tour-close');
+  await closingPage.reload();
+  await waitForData(closingPage, 'ready', 'true');
+  assert.ok(!(await hintShown(closingPage)), 'closed for good');
+  // A name that is not a bundled tour's is ignored
+  await closingPage.goto(`http://127.0.0.1:${String(port)}/?tour=..%2Fsecret`);
+  await waitForData(closingPage, 'ready', 'true');
+  assert.equal(await closingPage.$('dialog.tours-dialog[open]'), null, 'no dialog for an unknown tour');
+  await closing.close();
+
+  // In another: the hint's Start begins the tote bag tour
+  const starting = await browser.createBrowserContext();
+  const startingPage = await starting.newPage();
+  await startingPage.goto(`http://127.0.0.1:${String(port)}/`);
+  await waitForData(startingPage, 'ready', 'true');
+  await startingPage.click('.tour-hint button.default');
+  await startingPage.waitForFunction(
+    () => document.querySelector('.tour-heading')?.textContent.startsWith('A tote bag · Step 1 of') === true,
+    { timeout: TIMEOUT_MS },
+  );
+  await starting.close();
   console.log(
-    `Tour: started the tote bag tour, paused and went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2`,
+    `Tour: started the tote bag tour, paused and went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the first-use hint, and a link naming a tour`,
   );
 } finally {
   await browser.close();

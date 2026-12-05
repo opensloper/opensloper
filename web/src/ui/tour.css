@@ -123,6 +123,31 @@
   border-color: #2574d6;
   background: #e3edf9;
 }
+/* The first-use hint, near the top of the canvas */
+.tour-hint {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid #c8c5bc;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+  transform: translateX(-50%);
+  /* Inside the canvas, never over the panels beside it on a narrow screen */
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+}
+.tour-hint[hidden] {
+  display: none;
+}
+.tours-list li.chosen {
+  background: #e3edf9;
+}
 .tour-chip[hidden] {
   display: none;
 }

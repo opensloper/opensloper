@@ -15,6 +15,10 @@ export const BUNDLED_TOURS: readonly string[] = ['tote-bag', 'card-wallet'];
 
 // Where the progress is kept, as {name: {step, finished}}
 const PROGRESS_KEY = 'opensloper-tour-progress';
+// Set once the user closes the canvas's hint offering the first tour
+const HINT_CLOSED_KEY = 'opensloper-tour-hint-closed';
+// The address's parameter naming a tour to open the Tours dialog at
+const TOUR_PARAM = 'tour';
 
 // A step as Start from step… lists it: its id and the first line of its say
 export interface TourStepLine {
@@ -67,6 +71,40 @@ export function saveTourProgress(name: string, step: string, finished: boolean):
   } catch {
     // Storage full or closed to the page: only Continue is lost
   }
+}
+
+// Whether the canvas offers the first tour: until the hint is closed or any tour started
+export function tourHintWanted(): boolean {
+  try {
+    if (window.localStorage.getItem(HINT_CLOSED_KEY) !== null) {
+      return false;
+    }
+  } catch {
+    // Storage closed to the page: offered each time
+  }
+  return Object.keys(readProgress()).length === 0;
+}
+
+export function closeTourHint(): void {
+  try {
+    window.localStorage.setItem(HINT_CLOSED_KEY, '1');
+  } catch {
+    // Storage closed to the page: offered again next time
+  }
+}
+
+// The bundled tour the address names (/design/?tour=tote-bag), if any; the
+// address loses the parameter, so reloading does not open the dialog again.
+// Any name but a bundled tour's is ignored
+export function tourFromAddress(): string | undefined {
+  const address = new URL(window.location.href);
+  const name = address.searchParams.get(TOUR_PARAM);
+  if (name === null) {
+    return undefined;
+  }
+  address.searchParams.delete(TOUR_PARAM);
+  window.history.replaceState(window.history.state, '', address);
+  return BUNDLED_TOURS.includes(name) ? name : undefined;
 }
 
 export function parseStepLines(list: unknown): TourStepLine[] {
@@ -128,10 +166,11 @@ function makeButton(caption: string, hint: string, click: () => void): HTMLButto
 
 // The Tours dialog; Start, Continue or a step from Start from step… closes
 // it and gives the tour chosen and the step to begin at (the first when
-// undefined)
+// undefined). The tour named by shown, if any, is marked and its Start focused
 export function showToursDialog(
   tours: readonly TourEntry[],
   start: (tour: TourEntry, step: string | undefined) => void,
+  shown?: string,
 ): void {
   const make = window.document.createElement.bind(window.document);
   const dialog = make('dialog');
@@ -203,7 +242,9 @@ export function showToursDialog(
   });
   window.document.body.append(dialog);
   dialog.showModal();
-  list.querySelector('button')?.focus();
+  const marked = shown === undefined ? null : list.querySelector(`li[data-tour="${shown}"]`);
+  marked?.classList.add('chosen');
+  (marked ?? list).querySelector('button')?.focus();
 }
 
 // Start from step…: the steps by number and first line, with current

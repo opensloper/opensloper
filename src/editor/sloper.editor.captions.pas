@@ -187,6 +187,9 @@ resourcestring
   rsTourChooseStep = 'Start from step';
   rsTourStepChoice = '%d. %s';
   rsTourNotStarted = 'Not started';
+  rsTourHint = 'New here? Take the tote bag tour';
+  rsTourHintStartHint = 'A guided tour that drafts a tote bag with you, step by step';
+  rsTourHintClose = 'Don''t show this again; the tours stay in Help';
   rsTourAtStep = 'At step %d of %d';
   rsTourFinishedState = 'Finished';
   rsTourStepOf = 'Step %d of %d';

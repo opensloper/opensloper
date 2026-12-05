@@ -44,7 +44,14 @@ import { helpBox, parseAbout, type AboutInfo } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
 import { guidePage, isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourBubble.ts';
-import { loadTours, showToursDialog, type TourEntry } from '../ui/toursDialog.ts';
+import {
+  BUNDLED_TOURS,
+  loadTours,
+  showToursDialog,
+  tourFromAddress,
+  tourHintWanted,
+  type TourEntry,
+} from '../ui/toursDialog.ts';
 
 // The names of the texts and files kept as work in progress
 const WORK_PATTERN = 'pattern';
@@ -1578,16 +1585,42 @@ class DesignApp {
     return button;
   }
 
-  // Help > Tours…: the bundled tours; starting one is like File > New
-  showTours(): void {
-    this.run(this.chooseTour());
+  // Help > Tours…: the bundled tours; starting one is like File > New. The
+  // tour named, as the address names one, is marked
+  showTours(shown?: string): void {
+    this.run(this.chooseTour(shown));
   }
 
-  private async chooseTour(): Promise<void> {
+  // At start-up: the Tours dialog at the tour the address names, else the
+  // canvas's hint offering the first tour, until it is closed or a tour started
+  offerTours(): void {
+    const named = tourFromAddress();
+    if (named !== undefined) {
+      this.showTours(named);
+    } else if (tourHintWanted()) {
+      this.tour.showFirstHint(() => {
+        this.run(this.startNamedTour(BUNDLED_TOURS[0] ?? ''));
+      });
+    }
+  }
+
+  private async startNamedTour(name: string): Promise<void> {
     const tours = await loadTours(this.document, window.location.href);
-    showToursDialog(tours, (tour, step) => {
-      this.run(this.startTour(tour, step));
-    });
+    const tour = tours.find((each) => each.name === name);
+    if (tour !== undefined) {
+      await this.startTour(tour, undefined);
+    }
+  }
+
+  private async chooseTour(shown: string | undefined): Promise<void> {
+    const tours = await loadTours(this.document, window.location.href);
+    showToursDialog(
+      tours,
+      (tour, step) => {
+        this.run(this.startTour(tour, step));
+      },
+      shown,
+    );
   }
 
   private async startTour(tour: TourEntry, step: string | undefined): Promise<void> {
@@ -2054,6 +2087,7 @@ async function main(): Promise<void> {
       ],
     ),
   );
+  app.offerTours();
   document.body.dataset.ready = 'true';
 }
 
