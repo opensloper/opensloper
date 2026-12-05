@@ -1,0 +1,90 @@
+# Runs the test suite, with the heaptrc leak check, on Windows: FPC 3.2.2
+# makes different code for Win64 than for Linux, and a bug can show on one only
+# (#299). A Windows run is slow, so it is not part of every pull request's CI:
+# it runs on every push to the release branch, on a pull request that changes
+# this workflow, and by hand (Actions -> Windows tests -> Run workflow) on any
+# branch. It does not hold up the release.
+#
+# The toolchain is the one the release's Windows job installs (release.yml):
+# the Lazarus 4.8 installer with FPC 3.2.2. Update the two together.
+name: Windows tests
+
+on:
+  push:
+    branches: [release]
+  pull_request:
+    paths: [.github/workflows/windows-tests.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LAZARUS_RELEASE: "4.8"
+
+jobs:
+  test:
+    name: Tests on Windows x86_64
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    env:
+      LAZARUS_EXE: lazarus-4.8-fpc-3.2.2-win64.exe
+      LAZARUS_DIR: C:\lazarus
+    steps:
+      # The shell scripts must keep their Unix line ends
+      - name: Keep line ends
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Cache the Lazarus installer
+        id: downloads
+        uses: actions/cache@v6
+        with:
+          path: downloads
+          key: lazarus-windows-x86_64-${{ env.LAZARUS_RELEASE }}
+
+      - name: Download the Lazarus installer
+        if: steps.downloads.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p downloads
+          base="https://sourceforge.net/projects/lazarus/files/Lazarus%20Windows%2064%20bits/Lazarus%20${LAZARUS_RELEASE}"
+          curl -fsSL --retry 5 --retry-delay 10 -o "downloads/$LAZARUS_EXE" "$base/$LAZARUS_EXE/download"
+
+      - name: Verify the Lazarus installer
+        run: |
+          cd downloads
+          sha256sum -c <<'EOF'
+          ed25ee171d55e23cf14e0633159fdd2325efba56e186f8ab817ad3bf97d267d7  lazarus-4.8-fpc-3.2.2-win64.exe
+          EOF
+
+      - name: Install Lazarus
+        shell: pwsh
+        run: |
+          $installer = Start-Process -FilePath "downloads\$env:LAZARUS_EXE" -Wait -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$env:LAZARUS_DIR"
+          if ($installer.ExitCode -ne 0) { throw "The Lazarus installer exited with $($installer.ExitCode)" }
+          & "$env:LAZARUS_DIR\fpc\3.2.2\bin\x86_64-win64\fpc.exe" -iV
+
+      # opensloper-make.sh test gives its options to the test runner, not to
+      # lazbuild, so this first build sets the Lazarus folder and the compiler
+      # in the configuration folder that the test step then uses
+      - name: Set up the Lazarus configuration
+        env:
+          LAZBUILD: C:/lazarus/lazbuild.exe
+        run: |
+          ./opensloper-make.sh build tests --pcp="$RUNNER_TEMP/lazarus-config" --lazarusdir=C:/lazarus \
+            --compiler=C:/lazarus/fpc/3.2.2/bin/x86_64-win64/fpc.exe
+
+      - name: Tests and leak check
+        env:
+          LAZBUILD: C:/lazarus/lazbuild.exe
+        run: LAZARUS_PCP="$RUNNER_TEMP/lazarus-config" ./opensloper-make.sh test
