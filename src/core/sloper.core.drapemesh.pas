@@ -576,7 +576,7 @@ var
   Group: TSeamInstanceArray;
   Points, Candidate: TVec3Array;
   Entry, Other: TSeamEntry;
-  Index, Key, Main, Best, Choice, Turn, Later: integer;
+  Index, Key, Main, Best, Choice, Turn, Later, PointOffset: integer;
   BestDistance, Gap: double;
   Point, Near: TVec3;
   Complete, SharesEdge: boolean;
@@ -756,7 +756,15 @@ begin
       Used[Key][Best] := True;
       Group[Key] := Instances[Key][Best];
       Chosen[Key] := True;
-      Insert(InstancePoints(Seam, Group[Key], Roles[Key]), Points, Length(Points));
+      // FPC 3.2.2 on Win64 can pass invalid array type information to Insert here.
+      Candidate := InstancePoints(Seam, Group[Key], Roles[Key]);
+      PointOffset := Length(Points);
+      SetLength(Points, PointOffset + Length(Candidate));
+      for Point in Candidate do
+      begin
+        Points[PointOffset] := Point;
+        Inc(PointOffset);
+      end;
     end;
     if Complete then
       PairGroup(Source, Seam, Roles, Group);

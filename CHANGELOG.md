@@ -22,6 +22,10 @@ Changed, Fixed and Removed under each version.
   with the same ghost and snapping as placing it, in the desktop and web
   Design apps (#287).
 
+### Fixed
+
+- Drape no longer crashes on Windows when pairing the pieces of a seam (#299).
+
 ## 0.11.1 — 2026-12-04
 
 ### Fixed

@@ -60,6 +60,7 @@ type
     procedure TestExportBadFormat;
     procedure TestPack;
     procedure TestDrape;
+    procedure TestDrapeToteBag;
     procedure TestDrapeNeedsDrape;
     procedure TestDrapeBadSpacing;
     procedure TestDrapeBadFrames;
@@ -413,6 +414,23 @@ begin
     AssertTrue('the darts sewn', Root.FindPath('seams').Count > 0);
   finally
     FreeAndNil(Root);
+  end;
+end;
+
+procedure TTestCLI.TestDrapeToteBag;
+var
+  DrapeFile: string;
+  Scene: TJSONData;
+begin
+  CopyExample(ConcatPaths(['tote-bag', 'tote-bag.sloper']));
+  DrapeFile := CopyExample(ConcatPaths(['tote-bag', 'tote-bag.sdrape']));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile]));
+  Scene := GetJSON(ReadWholeFile(InFolder('tote-bag.blender.json')));
+  try
+    AssertTrue('placed pieces', Scene.FindPath('objects').Count > 0);
+    AssertTrue('paired seams', Scene.FindPath('seams').Count > 0);
+  finally
+    FreeAndNil(Scene);
   end;
 end;
 
