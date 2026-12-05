@@ -438,15 +438,13 @@ begin
 end;
 
 // The measurement path as the pattern stores it: relative to the pattern's
-// folder with "/" separators, or absolute while the pattern has no file
+// folder with "/" separators, or absolute, as this system writes it, while
+// the pattern has no file
 function TPatternDocument.MeasurementFileFor(const PatternFileName: string): string;
 begin
-  if FMeasurementPath = '' then
-    Exit('');
-  if PatternFileName = '' then
-    Result := FMeasurementPath
-  else
-    Result := ExtractRelativePath(IncludeTrailingPathDelimiter(ExtractFileDir(PatternFileName)), FMeasurementPath);
+  if (FMeasurementPath = '') or (PatternFileName = '') then
+    Exit(FMeasurementPath);
+  Result := ExtractRelativePath(IncludeTrailingPathDelimiter(ExtractFileDir(PatternFileName)), FMeasurementPath);
   if PathDelim <> '/' then
     Result := StringReplace(Result, PathDelim, '/', [rfReplaceAll]);
 end;
