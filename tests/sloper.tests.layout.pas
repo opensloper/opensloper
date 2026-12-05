@@ -517,10 +517,14 @@ begin
   AssertEquals('no problem left', '', ProblemText);
 end;
 
+// Stored with "/" on every system, so the file moves between them (#308)
 procedure TTestLayout.TestStoredPathIsRelative;
 begin
   FLayout.FileName := ConcatPaths([FFolder, 'test.slayout']);
   AssertEquals('beside it', 'front.sloper', FLayout.StoredPath(FPatternPath));
+  AssertEquals('below it, with /', 'sets/bill.slm', FLayout.StoredPath(ConcatPaths([FFolder, 'sets', 'bill.slm'])));
+  FLayout.FileName := ConcatPaths([FFolder, 'layouts', 'test.slayout']);
+  AssertEquals('above it, with /', '../front.sloper', FLayout.StoredPath(FPatternPath));
   FLayout.FileName := '';
   AssertEquals('no folder yet', FPatternPath, FLayout.StoredPath(FPatternPath));
 end;
