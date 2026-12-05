@@ -123,8 +123,11 @@ await copyFile('src/ui/seamsDialog.css', 'out/design/seamsDialog.css');
 await copyFile('src/ui/convertDialog.css', 'out/design/convertDialog.css');
 await copyFile('src/ui/help.css', 'out/design/help.css');
 await copyFile('src/ui/contextMenu.css', 'out/design/contextMenu.css');
+await copyFile('src/ui/tour.css', 'out/design/tour.css');
 await copyFile(ENGINE, 'out/design/engine_lib.wasm');
 await cp('../data/icons', 'out/design/icons', { recursive: true });
+// The guided tours, which the Tours dialog lists (BUNDLED_TOURS)
+await cp('../data/tours', 'out/design/tours', { recursive: true });
 // Patterns and measurement files, laid out as in the guide so each finds its
 // measurement file. Drape and layout files belong to the other apps.
 await cp('../docs/examples', 'out/design/examples', {

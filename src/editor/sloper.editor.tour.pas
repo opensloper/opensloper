@@ -1084,15 +1084,16 @@ begin
   Result := RunStep(Document, FActor, FStepIndex, ErrorMessage);
 end;
 
-// The tool, tab and Draw as are the tour's, as the reference has them, so
-// Show me makes what the step checks for; the selection is the window's, as
-// its objects' keys are the user's pattern's
+// The tool and Draw as are the tour's, as the reference has them, so Show me
+// makes what the step checks for; the tab and selection are the window's,
+// the selection's keys being the user's pattern's
 procedure TTourRunner.BeginShowMe(const UI: TTourUIState);
 begin
   if Assigned(FBeforeActor) then
     FActor.UI := FBeforeActor.UI
   else
     FActor.UI := UI;
+  FActor.UI.Tab := UI.Tab;
   FActor.UI.Selection := UI.Selection;
   FActor.StopTool;
 end;

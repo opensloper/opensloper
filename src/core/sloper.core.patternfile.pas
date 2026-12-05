@@ -59,7 +59,8 @@ function LoadPatternFromFile(Pattern: TPattern; const FileName: string; out Erro
 // A variable or object as a pattern file writes it
 function PatternVariableToJSON(Variable: TVariable): TJSONObject;
 function PatternObjectToJSON(DraftObject: TDraftObject): TJSONObject;
-// A material as a pattern file writes it
+// A material as a pattern file writes it; the untouched Main, which files
+// leave out, has no ID to write
 function PatternMaterialToJSON(Material: TPatternMaterial): TJSONObject;
 // The object's definition as the file writes it, apart from whether it is
 // locked and the points of a repeat that others use, which change without
@@ -775,7 +776,8 @@ end;
 function PatternMaterialToJSON(Material: TPatternMaterial): TJSONObject;
 begin
   Result := TJSONObject.Create;
-  Result.Add('id', JSONId(Material.Key));
+  if Material.Key <> '' then
+    Result.Add('id', JSONId(Material.Key));
   Result.Add('name', Material.Name);
   Result.Add('color', Material.Color);
   Result.Add('fill', MATERIAL_FILL_NAMES[Ord(Material.Fill)]);

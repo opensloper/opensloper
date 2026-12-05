@@ -40,9 +40,11 @@ import { listenForSaved, newLink, openAppWith, type HandedFile, type SavedSet } 
 import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
-import { helpBox, parseAbout } from '../ui/help.ts';
+import { helpBox, parseAbout, type AboutInfo } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
+import { guidePage, isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourBubble.ts';
+import { loadTours, showToursDialog, type TourEntry } from '../ui/toursDialog.ts';
 
 // The names of the texts and files kept as work in progress
 const WORK_PATTERN = 'pattern';
@@ -271,6 +273,17 @@ function nudgeOf(event: KeyboardEvent): { x: number; y: number } | undefined {
   }
 }
 
+// A row of the Properties tab, by its id, or the tab's button while the row is not shown
+function propertyRow(id: string): HTMLElement | undefined {
+  const value = document.querySelector<HTMLElement>(`.property-value[data-row="${CSS.escape(id)}"]`);
+  return isShown(value) ? value : tabButton('properties');
+}
+
+// A side tab's button, by its key
+function tabButton(key: string): HTMLElement | undefined {
+  return document.querySelector<HTMLElement>(`#side [data-tab="${CSS.escape(key)}"]`) ?? undefined;
+}
+
 class DesignApp {
   private readonly document: PatternDocument;
   private readonly tables: Tables;
@@ -323,10 +336,14 @@ class DesignApp {
   private saving = false;
   // Unsaved work kept in the browser, and offered back once the tab that left it has closed
   private readonly autosave: Autosave;
+  private readonly about: AboutInfo;
+  // The guided tour running, if any
+  private readonly tour: TourController;
 
-  constructor(engine: Engine, tables: Tables) {
+  constructor(engine: Engine, tables: Tables, about: AboutInfo) {
     this.document = new PatternDocument(engine);
     this.tables = tables;
+    this.about = about;
     const rulers = new CanvasRulers(element('canvas-host', HTMLElement));
     this.rulers = rulers;
     // As the Delete key; there is nothing to delete until something is selected
@@ -368,6 +385,7 @@ class DesignApp {
         showToolsBox(toolsSelect, ids.length > 0);
         this.selected = [...ids];
         this.showBoxes();
+        this.tourChanged();
         this.objects.showSelection(ids);
         this.properties.showSelection(ids);
         this.features.showSelection(ids);
@@ -621,9 +639,7 @@ class DesignApp {
       button.classList.add('icon-only');
     }
     toolbar.append(
-      iconButton(tables.newPattern.icon, tables.newPattern.caption, tables.newPattern.hint, () => {
-        this.run(this.newPattern());
-      }),
+      this.newPatternButton(),
       iconButton(ICONS.open, STRINGS.open, STRINGS.openHint, () => {
         this.open();
       }),
@@ -682,6 +698,7 @@ class DesignApp {
           this.useTool(tool.name);
         },
       );
+      button.dataset.tool = tool.name;
       this.toolButtons.set(tool.name, button);
       toolsBar.append(button);
     }
@@ -761,6 +778,10 @@ class DesignApp {
     listenForSaved((saved) => {
       this.run(this.takeSavedSet(saved));
     });
+    this.tour = new TourController(this.document, this.tourWindow(), element('canvas-area', HTMLElement));
+    side.opened = () => {
+      this.tourChanged();
+    };
     this.useTool(SELECT_TOOL);
     this.updateState();
   }
@@ -920,6 +941,7 @@ class DesignApp {
     if (units === undefined) {
       return;
     }
+    await this.tour.end();
     await this.document.call('editor_new', { units });
     this.editLink = '';
     this.patternHandle = undefined;
@@ -1326,6 +1348,7 @@ class DesignApp {
     }
     box.addEventListener('change', () => {
       this.canvas.drawRole = box.value;
+      this.tourChanged();
     });
     return box;
   }
@@ -1541,10 +1564,182 @@ class DesignApp {
     return box;
   }
 
+  // File > New, marked for a tour's point
+  private newPatternButton(): HTMLButtonElement {
+    const button = iconButton(
+      this.tables.newPattern.icon,
+      this.tables.newPattern.caption,
+      this.tables.newPattern.hint,
+      () => {
+        this.run(this.newPattern());
+      },
+    );
+    button.dataset.command = 'newPattern';
+    return button;
+  }
+
+  // Help > Tours…: the bundled tours; starting one is like File > New
+  showTours(): void {
+    this.run(this.chooseTour());
+  }
+
+  private async chooseTour(): Promise<void> {
+    const tours = await loadTours(this.document, window.location.href);
+    showToursDialog(tours, (tour) => {
+      this.run(this.startTour(tour));
+    });
+  }
+
+  private async startTour(tour: TourEntry): Promise<void> {
+    if (!this.mayDropChanges()) {
+      return;
+    }
+    await this.tour.start(tour.text);
+    this.editLink = '';
+    this.patternHandle = undefined;
+    this.measurementsHandle = undefined;
+    this.wantedMeasurements = '';
+    this.document.fileName = '';
+    this.updateState();
+    showMessage('');
+  }
+
+  private tourChanged(): void {
+    // Undefined while the constructor makes the panels that call this
+    this.tour?.windowChanged();
+  }
+
+  // What the tour asks of the window: what it shows, following Show me, and
+  // where the widgets a step points at are
+  private tourWindow(): TourWindow {
+    const roleBox = (): HTMLElement | undefined => {
+      const box = document.getElementById('role') ?? undefined;
+      if (isShown(box)) {
+        return box;
+      }
+      return this.side.openTab === 'properties' ? this.toolButtons.get('line') : tabButton('properties');
+    };
+    const command = (name: string): TourTarget => {
+      const button = document.querySelector<HTMLElement>(
+        `[data-command="${CSS.escape(name)}"], [data-command="${CSS.escape(TRANSFORM_PREFIX + name)}"]`,
+      );
+      const caption =
+        [...this.tables.selectionCommands, ...this.tables.transforms, ...this.tables.pieceViews].find(
+          (each) => each.name === name,
+        )?.caption ??
+        new Map([
+          ['suggestSeams', this.tables.suggestSeams],
+          ['convertUnits', this.tables.convertUnits],
+          ['newPattern', this.tables.newPattern],
+        ]).get(name)?.caption ??
+        name;
+      if (isShown(button)) {
+        return { element: button, way: STRINGS.tourWayCommand(caption) };
+      }
+      if (this.tables.pieceViews.some((each) => each.name === name)) {
+        return { element: this.piecesSelect, way: STRINGS.tourWayMenu(STRINGS.piecesBox, caption) };
+      }
+      return { element: this.toolsSelect, way: STRINGS.tourWayMenu(STRINGS.toolsBox, caption) };
+    };
+    const tool = (name: string): TourTarget => {
+      const found = this.tables.tools.find((each) => each.name === name);
+      return {
+        element: this.toolButtons.get(name),
+        way: found === undefined ? '' : STRINGS.tourWayTool(found.caption, shortcutText(found.keys)),
+      };
+    };
+    return {
+      ui: (): TourUI => ({
+        tool: this.tool,
+        tab: this.side.openTab,
+        selection: this.selected,
+        drawAs: this.canvas.drawRole,
+      }),
+      follow: (ui) => {
+        if (ui.tool !== '' && ui.tool !== this.tool) {
+          this.useTool(ui.tool);
+        }
+        if (ui.tab !== '') {
+          this.side.open(ui.tab);
+        }
+        this.canvas.select([...ui.selection]);
+        const role = ui.drawAs === '' ? 'outline' : ui.drawAs;
+        this.canvas.drawRole = role;
+        const box = document.getElementById('role');
+        if (box instanceof HTMLSelectElement) {
+          box.value = role;
+        }
+      },
+      target: (point) => {
+        const name = stringField(point, 'tool');
+        if (name !== undefined) {
+          return tool(name);
+        }
+        const tab = stringField(point, 'tab');
+        if (tab !== undefined) {
+          return { element: tabButton(tab), way: '' };
+        }
+        const commandName = stringField(point, 'command');
+        if (commandName !== undefined) {
+          return command(commandName);
+        }
+        const property = stringField(point, 'property');
+        if (property !== undefined) {
+          return { element: propertyRow(property), way: '' };
+        }
+        if (point.drawAs !== undefined) {
+          return { element: roleBox(), way: '' };
+        }
+        const object = stringField(point, 'object');
+        const at = object === undefined ? undefined : this.canvas.pointNamed(object);
+        return { at: at === undefined ? undefined : this.canvas.clientAt(at), way: '' };
+      },
+      itemTarget: (item) => {
+        const chosen = stringField(item, 'choose');
+        if (chosen !== undefined) {
+          return this.toolButtons.get(chosen);
+        }
+        const opened = stringField(item, 'open');
+        if (opened !== undefined) {
+          return tabButton(opened);
+        }
+        const commandName = stringField(item, 'command');
+        if (commandName !== undefined) {
+          return command(commandName).element;
+        }
+        const set = stringField(item, 'set');
+        if (set !== undefined) {
+          return propertyRow(set);
+        }
+        return item.drawAs === undefined ? undefined : roleBox();
+      },
+      reveal: (point) => {
+        const object = stringField(point, 'object');
+        const at = object === undefined ? undefined : this.canvas.pointNamed(object);
+        if (at !== undefined) {
+          this.canvas.revealPlace(at);
+        }
+      },
+      placeOnScreen: (model) => {
+        this.canvas.revealPlace(model);
+        return this.canvas.clientAt(model);
+      },
+      canvasBox: () => element('canvas', HTMLCanvasElement).getBoundingClientRect(),
+      tutorialAddress: (path) => new URL(guidePage(path), this.about.guide).href,
+      undo: async () => this.document.undo(),
+      save: () => {
+        this.run(this.save(false));
+      },
+      message: showMessage,
+      failed: showFailure,
+    };
+  }
+
   private useTool(name: string): void {
     this.canvas.setTool(name);
     this.tool = name;
     this.showBoxes();
+    this.tourChanged();
     element('canvas', HTMLCanvasElement).classList.toggle('zoom-area', name === ZOOM_TOOL);
     for (const [toolName, button] of this.toolButtons) {
       button.classList.toggle('chosen', toolName === name);
@@ -1602,6 +1797,7 @@ class DesignApp {
   // Opens the pattern, noting the measurement file it names, and the file it
   // came from when the browser gives it
   private async openPattern(pattern: File, handle: FileSystemFileHandle | undefined): Promise<void> {
+    await this.tour.end();
     const answer = await this.document.call('open', { text: await pattern.text() });
     this.editLink = '';
     this.patternHandle = handle;
@@ -1835,15 +2031,28 @@ async function main(): Promise<void> {
   );
   // Before anything shows its text
   await loadStrings(engine);
-  const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')));
+  const about = parseAbout(await engine.call('editor_about'));
+  const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')), about);
   await app.start();
   toolbar.append(
-    helpBox(parseAbout(await engine.call('editor_about')), {
-      title: STRINGS.appName,
-      summary: STRINGS.designSummary,
-      logo: 'opensloper-design.svg',
-      section: 'design/',
-    }),
+    helpBox(
+      about,
+      {
+        title: STRINGS.appName,
+        summary: STRINGS.designSummary,
+        logo: 'opensloper-design.svg',
+        section: 'design/',
+      },
+      [
+        {
+          caption: STRINGS.tours,
+          hint: STRINGS.toursHint,
+          action: () => {
+            app.showTours();
+          },
+        },
+      ],
+    ),
   );
   document.body.dataset.ready = 'true';
 }

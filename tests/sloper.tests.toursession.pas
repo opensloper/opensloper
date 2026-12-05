@@ -57,6 +57,8 @@ type
     procedure TestEndAndNotRunning;
     procedure TestNotOfferedAsTools;
     procedure TestActNeedsShowMe;
+    procedure TestSteps;
+    procedure TestWaitForMaterials;
   end;
 
 implementation
@@ -357,6 +359,34 @@ begin
   Call('editor_tour_act', TJSONObject.Create(['index', 1]));
   AssertEquals('ended by going to a step', rsTourNotShowing, ErrorMessage);
   AssertNull('nothing clicked', FServer.Document.Pattern.FindObject('C'));
+end;
+
+// Every step's id and text, for Back and Start from step
+procedure TTestTourSession.TestSteps;
+begin
+  Call('editor_tour_steps');
+  AssertEquals('no tour', RPC_REFUSED, ErrorCode);
+  Start('b');
+  Call('editor_tour_steps');
+  AssertEquals(7, Answer.Arrays['steps'].Count);
+  AssertEquals('intro', Answer.Arrays['steps'].Objects[0].Strings['id']);
+  AssertEquals('Line tool', Answer.Arrays['steps'].Objects[1].Strings['say']);
+end;
+
+// A step that waits for a material, as the tote bag's Materials step: the
+// tour starts at it, and the check compares the materials
+procedure TTestTourSession.TestWaitForMaterials;
+const
+  MATERIAL_TOUR =
+    '{"format": "tour", "version": 1, "units": "cm", "title": "M", "steps": [{"id": "a", "say": "a"}, ' +
+    '{"id": "m", "say": "m", "wait": {"materials": ["Main"]}, ' +
+    '"do": [{"method": "set_material", "params": {"material": "Main", "fabric": "canvas"}}]}]}';
+begin
+  Call('editor_tour_start', TJSONObject.Create(['text', MATERIAL_TOUR, 'step', 'm']));
+  AssertEquals('differs', Answer.Strings['status']);
+  Call('set_material', TJSONObject.Create(['material', 'Main', 'fabric', 'canvas']));
+  Call('editor_tour_state');
+  AssertEquals('done', Answer.Strings['status']);
 end;
 
 initialization

@@ -1,0 +1,211 @@
+/* Guided tours (tourBubble.ts, toursDialog.ts): the bubble, its arrow, the
+   chip it folds into, Show me's pointer, what a step points at, and the
+   Tours dialog */
+.tour-bubble {
+  position: fixed;
+  z-index: 50;
+  width: min(360px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid #2574d6;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+}
+.tour-bubble[hidden] {
+  display: none;
+}
+.tour-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -7px;
+  border: 1px solid #2574d6;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.tour-arrow[hidden] {
+  display: none;
+}
+.tour-arrow[data-side='left'] {
+  left: 0;
+  border-top-color: transparent;
+  border-right-color: transparent;
+}
+.tour-arrow[data-side='right'] {
+  left: 100%;
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+}
+.tour-arrow[data-side='top'] {
+  top: 0;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+.tour-arrow[data-side='bottom'] {
+  top: 100%;
+  border-top-color: transparent;
+  border-left-color: transparent;
+}
+.tour-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #5c5f66;
+  font-size: 12px;
+}
+.tour-heading {
+  flex: 1;
+}
+.tour-close {
+  padding: 0 6px;
+  font-size: 16px;
+}
+.tour-text p {
+  margin: 6px 0;
+  white-space: pre-line;
+}
+.tour-way {
+  margin: 6px 0;
+  color: #2574d6;
+}
+.tour-status {
+  margin: 6px 0;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.tour-status.done {
+  background: #e4f3e4;
+}
+.tour-status.differs {
+  background: #fbeee0;
+}
+.tour-status-buttons {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.tour-status-buttons button {
+  border-color: #c8c5bc;
+}
+.tour-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.tour-buttons button {
+  border-color: #c8c5bc;
+}
+.tour-buttons button[hidden] {
+  display: none;
+}
+.tour-buttons button.default:not(:disabled) {
+  color: #fff;
+  background: #2574d6;
+  border-color: #2574d6;
+}
+.tour-buttons select {
+  field-sizing: content;
+}
+.tour-spacer {
+  flex: 1;
+}
+/* The bubble folded, in the canvas's bottom left corner */
+#canvas-area {
+  position: relative;
+}
+.tour-chip {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 40;
+  border-color: #2574d6;
+  background: #e3edf9;
+}
+.tour-chip[hidden] {
+  display: none;
+}
+.tour-chip-close {
+  padding: 0 4px;
+}
+/* Where Show me's pointer is about to act */
+.tour-pointer {
+  position: fixed;
+  z-index: 60;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgb(37 116 214 / 70%);
+  box-shadow: 0 0 0 2px #2574d6;
+  pointer-events: none;
+  transition:
+    left 450ms ease-in-out,
+    top 450ms ease-in-out;
+}
+.tour-pointer[hidden] {
+  display: none;
+}
+/* What the step points at */
+.tour-target {
+  outline: 2px solid #2574d6;
+  outline-offset: 1px;
+  animation: tour-pulse 1.2s ease-in-out infinite;
+}
+@keyframes tour-pulse {
+  50% {
+    outline-color: rgb(37 116 214 / 25%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-target {
+    animation: none;
+  }
+  .tour-pointer {
+    transition: none;
+  }
+}
+.tours-dialog[open] {
+  width: min(520px, 90vw);
+  padding: 16px;
+  border: 1px solid #c8c5bc;
+  background: #f2f1ed;
+}
+.tours-dialog::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+.tours-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.tours-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tours-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid #d8d6cf;
+}
+.tours-list p {
+  margin: 2px 0;
+}
+.tours-steps {
+  color: #5c5f66;
+  font-size: 12px;
+}
+.tours-list button,
+.tours-buttons button {
+  border-color: #c8c5bc;
+}
+.tours-buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}

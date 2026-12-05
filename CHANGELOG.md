@@ -15,6 +15,9 @@ Changed, Fixed and Removed under each version.
 
 ### Added
 
+- Guided tours in the web Design app: Help… → Tours… starts the tote bag or
+  card wallet tour, whose bubble says what to do, points at the tool, tab or
+  field to use, and with Show me does the step for you (#292).
 - Right-clicking an object in the Design app, desktop and web, offers the commands that fit
   what is selected, with Select Here and Connected submenus to pick the
   objects under the pointer or those linked to the one clicked (#283).

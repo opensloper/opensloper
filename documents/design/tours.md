@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, and the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`). The bubbles, the tour chip, the Tours dialog and the first-use hint are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the web the bubble, the chip and a Tours dialog with Start. The desktop's bubble and dialog, progress with Continue and Start from step…, and the first-use hint are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -52,7 +52,7 @@ A bubble points at something named, never at a place on the screen. The desktop 
 | `{"drawAs": true}` | The *Draw as* box |
 | `{"object": "B"}` | A pattern object by name, on the canvas; the view scrolls to show it |
 
-- Each front end keeps a table from these names to its own widgets: `Sloper.UI.TourAnchors` on the desktop, `data-tour` attributes on the web.
+- Each front end keeps a table from these names to its own widgets: `Sloper.UI.TourAnchors` on the desktop, and on the web the attributes the widgets already have (`data-tool`, `data-tab`, `data-command`, a row's `data-row`, the boxes' ids), in `DesignApp.tourWindow`.
 - A command can sit in a menu on the desktop and in the *Tools…* box on the web. So `say` never gives a menu path. The front end adds the way to reach the command on its own platform, such as *Tools → Edge → Round Corner*, from its command tables.
 - A target that is not shown (a folded panel, a closed menu) is pointed at by what opens it.
 - Shortcut keys are added the same way, from `Sloper.Core.Shortcuts`, so a changed key never makes a tour wrong.
@@ -120,7 +120,7 @@ A step ends when the user has done what it asks, checked after each change and e
 **Who does what.** The runner does every item, so the reference, the desktop and the web give the same pattern.
 
 - The click's dispatch, from tool and snap to the edit (`ToolClick`), moves from the engine's `editor_tool_click` into `Sloper.Editor.ToolEdits`, which both use. Commands are `RunSelectionCommand`, and rows `PropertyRows`' commits, as the editors already use.
-- Show me goes item by item, so the window can show each one. `TTourRunner` starts it with `BeginShowMe`, from the tool, tab and *Draw as* the tour's earlier steps leave and the window's selection, so Show me makes what the step checks for; `ActionPlace` gives an item's place in mm, `DoAction` does it, and `ShownUI` is the window after it. The window moves a pointer to the place, or lights up the tool, tab, command or row, then asks the runner to do it. It then follows the tool, tab, selection and *Draw as* role the runner reports.
+- Show me goes item by item, so the window can show each one. `TTourRunner` starts it with `BeginShowMe`, from the tool and *Draw as* the tour's earlier steps leave and the window's tab and selection, so Show me makes what the step checks for; `ActionPlace` gives an item's place in mm, `DoAction` does it, and `ShownUI` is the window after it. The window moves a pointer to the place, or lights up the tool, tab, command or row, then asks the runner to do it. It then follows the tool, tab, selection and *Draw as* role the runner reports.
 - The engine offers the same as `editor_tour_actions`, which checks `MatchesBefore` and begins Show me, and `editor_tour_act`, refused until it has begun. Show me ends at its last item, on a failure, and when the step changes. With `look`, `editor_tour_act` only gives the place, so the window can move the pointer there first; otherwise it does the item and gives the window's state after it (`tool`, `tab`, `selection`, `drawAs`).
 
 **Checks.** `CheckTourNames` also checks the actions' tools, tabs, commands, rows' kinds and roles, and that each place's names exist when the item runs. A click that makes nothing, or makes something other than what the step waits for, fails the tour's test, as a failing API call does.
@@ -158,6 +158,16 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 
 - **Back**, **Start over** and **Start from step…** rebuild the pattern: a fresh pattern, then every earlier step's `do`. This always gives the state the step expects, whatever the user did. They ask first when the user has changed the pattern since the tour's last step.
 - At the end the bubble links to the tutorial page and offers File → Save.
+- On the web the ⋯ menu is a *More* box, as the toolbar's other menus are.
+
+**The web's bubble** (`TourController`):
+
+- It sits beside what the step points at, to its right if there is room, else left, below or above, with an arrow to it, and lights it up. With nothing to point at, or what it points at off the screen, it sits in the canvas's top left corner.
+- An object it points at is scrolled into view once, as the step begins.
+- It checks the step on every change to the pattern, tool, tab, selection and *Draw as* box.
+- Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then has the engine do it.
+- Back and Start over ask first only when the pattern has changed since the step began.
+- A refusal, as Show me's when the pattern lacks what the step needs, stays in the bubble until the step changes, with *Start this step again*.
 
 **Pausing.** Pause folds the bubble into a small chip in the canvas's bottom-left corner: *Tour: step 4 of 12 ▸*.
 
@@ -188,7 +198,7 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 | The engine's methods | `TTourSession` in `Sloper.API.TourSession`, which `TEditorApiServer` hands the `editor_tour_` methods; not MCP tools. See below |
 | The desktop's bubble, chip and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
 | The desktop's Tours dialog | `Sloper.UI.ToursDialog` |
-| The web's bubble and chip | `web/src/ui/tourBubble.ts`, with `data-tour` attributes on the widgets |
+| The web's bubble and chip | `TourController` in `web/src/ui/tourBubble.ts`; the widgets it points at come from `DesignApp.tourWindow` |
 | The web's Tours dialog | `web/src/ui/toursDialog.ts` |
 | Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
 
@@ -204,9 +214,10 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 | `editor_tour_next` | The next step. Refused until the step is done, unless it has no wait, and at the last step |
 | `editor_tour_goto` | A step by its id, making the pattern again: Back and Start from step |
 | `editor_tour_actions`, `editor_tour_act` | Show me, item by item: the step's items with their places in mm, then one done. The first is refused, with `MatchesBefore`'s reason, when the pattern lacks what the step needs |
+| `editor_tour_steps` | Every step's `id` and `say`, in order: for Back, Start over and Start from step |
 | `editor_tour_end` | Leaves the tour; the pattern stays |
 
-- Every method but list and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`.
+- Every method but list, steps and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`.
 - The window's state comes with each call: `tool`, `tab` and `selection`. The engine cannot see them.
 - Start, go to and Show me are refused while a change is open, such as a drag.
 - A tour that fails to start leaves no tour running. One whose own call fails on Next is ended, with the reason.

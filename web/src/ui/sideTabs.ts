@@ -35,6 +35,10 @@ export class SideTabs {
   private readonly sections: Section[] = [];
   private openKey = '';
   private folded: boolean;
+  // Hears which tab opens, as a guided tour checks
+  opened: (key: string) => void = () => {
+    // Nothing to tell until the app listens
+  };
 
   constructor(element: HTMLElement, folded: boolean) {
     this.element = element;
@@ -130,10 +134,14 @@ export class SideTabs {
   }
 
   private choose(section: Section, folded: boolean): void {
+    const changed = this.openKey !== section.key;
     this.openKey = section.key;
     this.titleIcon.src = `icons/${section.icon}.svg`;
     this.titleText.textContent = section.caption;
     this.setFolded(folded);
+    if (changed) {
+      this.opened(section.key);
+    }
   }
 
   // The tab's name, on its icon's tooltip and its title while open
