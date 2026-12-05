@@ -152,9 +152,24 @@ begin
     Result := '0';
 end;
 
+// Four hex digits, built by hand: IntToHex(Value, 4) put into this
+// rawbytestring result came back empty on Windows (issue #302)
 function HexWord(Value: cardinal): rawbytestring;
+const
+  HEX_DIGITS: string[16] = '0123456789ABCDEF';
+  DIGITS = 4;
+  NIBBLE_BITS = 4;
+  NIBBLE_MASK = $F;
+var
+  Index: integer;
 begin
-  Result := IntToHex(Value, 4);
+  Result := '';
+  SetLength(Result, DIGITS);
+  for Index := DIGITS downto 1 do
+  begin
+    Result[Index] := HEX_DIGITS[(Value and NIBBLE_MASK) + 1];
+    Value := Value shr NIBBLE_BITS;
+  end;
 end;
 
 // A code point as UTF-16 in hex, for a ToUnicode map
