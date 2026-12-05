@@ -68,10 +68,15 @@ type
 procedure AddTourMethods(var Methods: TApiMethodArray);
 
 resourcestring
-  rsTourList = 'The tours given as text, for the list of tours: each one''s title, description, unit, tutorial page and ' +
-    'number of steps, or why it cannot be offered';
-  rsTourListReturns = '`tours`, in the order given: `title`, `description`, `units`, `tutorial`, `steps`, or `error`';
+  rsTourList = 'The tours given as text, for the list of tours: each one''s title, description, unit, tutorial page, ' +
+    'steps and how far the user went, or why it cannot be offered';
+  rsTourListReturns = '`tours`, in the order given: `title`, `description`, `units`, `tutorial`, `steps` (the number), ' +
+    '`stepList` (each step''s `id` and `line`, the first line of its say), `progress` (Not started, At step n of m or ' +
+    'Finished, as shown) and `continue` (the id of the step Continue goes to, or null); or `error`';
   rsTourListTexts = 'The tour files'' text';
+  rsTourListProgress = 'How far the user went in each tour, in the same order; null or left out for none';
+  rsTourListStep = 'The id of the step reached';
+  rsTourListFinished = 'Whether the user ever reached the last step';
   rsTourStart = 'Starts a tour, as File > New does: an empty pattern in the tour''s unit, with no file, and the tour''s ' +
     'calls before the step made on it. Ask to save first';
   rsTourStartText = 'The tour file''s text';
@@ -99,7 +104,7 @@ resourcestring
     'it: `tool`, `tab`, `selection` and `drawAs`, for the window to follow';
   rsTourDrawAs = 'The role chosen in the Draw as box';
   rsTourSteps = 'The tour''s steps in order, for Back, Start over and Start from step';
-  rsTourStepsReturns = '`steps`, each with its `id` and `say`';
+  rsTourStepsReturns = '`steps`, each with its `id`, `say` and `line`, the first line of `say`';
   rsTourEnd = 'Ends the tour; the pattern stays as it is';
   rsTourEndReturns = '`ended`, true';
   rsTourNotRunning = 'No tour is running';
@@ -112,7 +117,8 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.Core.Units, Sloper.Core.Geometry, Sloper.Core.PatternCheck, Sloper.API.Server, Sloper.API.Rpc;
+  SysUtils, Sloper.Core.Units, Sloper.Core.Geometry, Sloper.Core.JSON, Sloper.Core.PatternCheck, Sloper.API.Server,
+  Sloper.API.Rpc;
 
 const
   STATUS_NAMES: array[TTourStatus] of string = ('waiting', 'done', 'differs');
@@ -130,6 +136,9 @@ procedure AddTourMethods(var Methods: TApiMethodArray);
 begin
   AddApiMethod(Methods, 'editor_tour_list', rsTourList, rsTourListReturns, True);
   AddApiParam(Methods, 'texts', apTexts, True, rsTourListTexts);
+  AddApiParam(Methods, 'progress', apList, False, rsTourListProgress);
+  AddApiParam(Methods, 'progress[].step', apText, False, rsTourListStep);
+  AddApiParam(Methods, 'progress[].finished', apFlag, False, rsTourListFinished);
   AddApiMethod(Methods, 'editor_tour_start', rsTourStart, rsTourStateReturns);
   AddApiParam(Methods, 'text', apText, True, rsTourStartText);
   AddApiParam(Methods, 'step', apText, False, rsTourStep);
@@ -261,6 +270,44 @@ begin
     Check.Message]);
 end;
 
+// The progress given for the tour at Index; none when left out or not an object
+function ProgressParam(Params: TJSONObject; Index: integer): TTourProgress;
+var
+  List, Item: TJSONData;
+begin
+  Result := Default(TTourProgress);
+  List := Params.Find('progress');
+  if not Assigned(List) or (List.JSONType <> jtArray) or (Index >= List.Count) then
+    Exit;
+  Item := List.Items[Index];
+  if Item.JSONType <> jtObject then
+    Exit;
+  if not GetJSONString(TJSONObject(Item), 'step', Result.Step) then
+    Result.Step := '';
+  if not GetJSONBoolean(TJSONObject(Item), 'finished', Result.Finished) then
+    Result.Finished := False;
+end;
+
+function TourListEntry(Tour: TTour; const Progress: TTourProgress): TJSONObject;
+var
+  Steps: TJSONArray;
+  Step: TTourStep;
+  View: TTourProgressView;
+  Continues: TJSONData;
+begin
+  Steps := TJSONArray.Create;
+  for Step in Tour.Steps do
+    Steps.Add(TJSONObject.Create(['id', Step.Id, 'line', TourStepLine(Step.Say)]));
+  View := TourProgressView(Tour, Progress);
+  if View.ContinueAt < 0 then
+    Continues := TJSONNull.Create
+  else
+    Continues := TJSONString.Create(Tour.Steps[View.ContinueAt].Id);
+  Result := TJSONObject.Create(['title', Tour.Title, 'description', Tour.Description, 'units',
+    MEASURE_UNIT_NAMES[Tour.Units], 'tutorial', Tour.Tutorial, 'steps', Length(Tour.Steps), 'stepList', Steps,
+    'progress', View.Text, 'continue', Continues]);
+end;
+
 function TTourSession.DoList(Params: TJSONObject): TJSONData;
 var
   List: TJSONData;
@@ -280,8 +327,7 @@ begin
     try
       if (List.Items[Index].JSONType = jtString) and Tour.LoadFromText(List.Items[Index].AsString, Err) and
         CheckTourNames(Tour, FCaller, Err) then
-        Tours.Add(TJSONObject.Create(['title', Tour.Title, 'description', Tour.Description, 'units',
-          MEASURE_UNIT_NAMES[Tour.Units], 'tutorial', Tour.Tutorial, 'steps', Length(Tour.Steps)]))
+        Tours.Add(TourListEntry(Tour, ProgressParam(Params, Index)))
       else
       begin
         if List.Items[Index].JSONType <> jtString then
@@ -441,7 +487,7 @@ begin
   RequireTour;
   Steps := TJSONArray.Create;
   for Step in FTour.Steps do
-    Steps.Add(TJSONObject.Create(['id', Step.Id, 'say', Step.Say]));
+    Steps.Add(TJSONObject.Create(['id', Step.Id, 'say', Step.Say, 'line', TourStepLine(Step.Say)]));
   Result := TJSONObject.Create(['steps', Steps]);
 end;
 

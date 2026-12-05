@@ -56,6 +56,8 @@ type
     FCanvas: TPatternCanvas;
     FCaller: TApiTourCaller;
     FTour: TTour;
+    // The bundled tour's name, for its progress; '' keeps none
+    FTourName: string;
     FRunner: TTourRunner;
     FCheck: TTourCheck;
     FPaused: boolean;
@@ -113,6 +115,7 @@ type
     procedure BackClick(Sender: TObject);
     procedure MoreClick(Sender: TObject);
     procedure StartOverClick(Sender: TObject);
+    procedure StartFromClick(Sender: TObject);
     procedure TutorialClick(Sender: TObject);
     procedure PauseClick(Sender: TObject);
     procedure ShowMeClick(Sender: TObject);
@@ -127,9 +130,10 @@ type
       ACanvas: TPatternCanvas); reintroduce;
     destructor Destroy; override;
     // Starts the tour from its file's text, as File → New does: the pattern
-    // as at its first step. False, saying why, when it cannot be run; the
-    // caller asks to save first
-    function Start(const Text: string; out ErrorMessage: string): boolean;
+    // as at step StepIndex, from 0. TourName is the bundled tour's, whose step
+    // reached is kept in the settings. False, saying why, when it cannot be
+    // run; the caller asks to save first
+    function Start(const TourName, Text: string; StepIndex: integer; out ErrorMessage: string): boolean;
     // Leaves the tour, keeping the pattern, as File → New and Open do
     procedure Finish;
     function Running: boolean;
@@ -154,7 +158,8 @@ resourcestring
 implementation
 
 uses
-  Types, Dialogs, LCLType, LCLIntf, Sloper.API.TourSession, Sloper.UI.Help, Sloper.Editor.Captions;
+  Types, Dialogs, LCLType, LCLIntf, Sloper.Core.Settings, Sloper.API.TourSession, Sloper.UI.Help, Sloper.UI.ToursDialog,
+  Sloper.Editor.Captions;
 
 const
   // The bubble's width and the frame's line, in pixels at 96 dpi
@@ -337,6 +342,11 @@ begin
   Item.OnClick := @StartOverClick;
   FMoreMenu.Items.Add(Item);
   Item := TMenuItem.Create(FMoreMenu);
+  Item.Caption := rsTourStartFrom;
+  Item.Hint := rsTourStartFromHint;
+  Item.OnClick := @StartFromClick;
+  FMoreMenu.Items.Add(Item);
+  Item := TMenuItem.Create(FMoreMenu);
   Item.Caption := rsTourTutorial;
   Item.OnClick := @TutorialClick;
   FMoreMenu.Items.Add(Item);
@@ -377,7 +387,7 @@ begin
   Result := Assigned(FRunner);
 end;
 
-function TTourBubble.Start(const Text: string; out ErrorMessage: string): boolean;
+function TTourBubble.Start(const TourName, Text: string; StepIndex: integer; out ErrorMessage: string): boolean;
 begin
   Finish;
   if FDocument.ChangeOpen then
@@ -389,8 +399,11 @@ begin
   Result := FTour.LoadFromText(Text, ErrorMessage) and CheckTourNames(FTour, FCaller, ErrorMessage);
   if Result then
   begin
+    FTourName := TourName;
+    if (StepIndex < 0) or (StepIndex > High(FTour.Steps)) then
+      StepIndex := 0;
     FRunner := TTourRunner.Create(FTour, FCaller);
-    Result := FRunner.Replay(FDocument, 0, ErrorMessage) and FRunner.GoToStep(0, ErrorMessage);
+    Result := FRunner.Replay(FDocument, StepIndex, ErrorMessage) and FRunner.GoToStep(StepIndex, ErrorMessage);
   end;
   if not Result then
   begin
@@ -473,10 +486,14 @@ end;
 procedure TTourBubble.StepBegan;
 var
   Anchor: TTourAnchor;
+  Err: string;
 begin
   FRefusal := '';
   FBusy := False;
   MarkStep;
+  // Kept for Continue; a settings file that cannot be written loses only that
+  if FTourName <> '' then
+    SaveUserTourProgress(FTourName, FRunner.Step.Id, FRunner.IsLastStep, Err);
   Anchor := FAnchors.Target(FRunner.Step.Point);
   if Anchor.HasPlace then
     FCanvas.RevealPlace(Anchor.Place);
@@ -840,6 +857,14 @@ end;
 procedure TTourBubble.StartOverClick(Sender: TObject);
 begin
   GoToStep(0);
+end;
+
+procedure TTourBubble.StartFromClick(Sender: TObject);
+var
+  Index: integer;
+begin
+  if Assigned(FRunner) and ChooseTourStep(FForm, FTour, FRunner.StepIndex, Index) then
+    GoToStep(Index);
 end;
 
 procedure TTourBubble.TutorialClick(Sender: TObject);

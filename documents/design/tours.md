@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the bubble, the chip and a Tours dialog with Start. Progress with Continue and Start from step…, and the first-use hint, are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the bubble, the chip, the Tours dialog and the progress kept, with Continue and Start from step…. The first-use hint and the site's link are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -142,7 +142,8 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 **Choosing a tour.** Help → Tours… on the desktop, and *Tours…* in the *Help…* box on the web, open the Tours dialog.
 
 - It lists the bundled tours, each with its title, description and progress: *Not started*, *At step 4 of 12* or *Finished*.
-- **Start** begins at the first step. **Continue** picks up at the step reached. **Start from step…** lists the steps, by number and the first line of `say`.
+- **Start** begins at the first step. **Continue** picks up at the step reached. **Start from step…** lists the steps, by number and the first line of `say` (`TourStepLine`, cut to 80 bytes), with the step reached chosen.
+- Continue is offered from the second step to the one before the last (`TourProgressView`). A tour at its last step shows *Finished*. So does one finished before and now at its first step.
 - Starting is like File → New: the window asks to save unsaved work, then makes the pattern as at that step, in the tour's unit, with no file.
 
 **The bubble's controls.**
@@ -186,7 +187,11 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 - The chip has a close button too, which leaves the tour.
 - The chip is the window's state only. The runner and the engine know nothing of it, so it needs no method.
 
-**Picking up again.** The step reached is kept for each tour, and whether it was finished, in the preferences (on the web, in the browser's storage). The Tours dialog shows it as the tour's progress and offers Continue.
+**Picking up again.** The step reached is kept for each tour, by its id, and whether the user ever reached the last step. The Tours dialog shows it as the tour's progress and offers Continue.
+
+- The desktop keeps it in the settings file, as `tours` (`TAppSettings.TourProgress`). It is saved as each step begins.
+- The web keeps it in the browser's storage, under `opensloper-tour-progress`, and gives it to `editor_tour_list`. So both word the progress the same way, from `TourProgressView`.
+- A step the tour no longer has, after an update, counts as not started.
 
 - Leaving, File → New and File → Open end the tour, and keep the step for Continue.
 
@@ -218,13 +223,13 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 
 | Method | Does |
 | --- | --- |
-| `editor_tour_list` | Each tour's title, description, unit, tutorial and number of steps, from the texts given, or why it cannot be offered (it fails to load or `CheckTourNames`) |
+| `editor_tour_list` | Each tour's title, description, unit, tutorial, number of steps and step lines, from the texts given, or why it cannot be offered (it fails to load or `CheckTourNames`). With the progress kept, also the progress as shown and the step Continue goes to |
 | `editor_tour_start` | Loads and checks the tour, then makes the pattern as at the step given (the first by default): a new pattern in the tour's unit and the earlier steps' calls. Like File → New, so the editor asks to save first |
 | `editor_tour_state` | The step and its check |
 | `editor_tour_next` | The next step. Refused until the step is done, unless it has no wait, and at the last step |
 | `editor_tour_goto` | A step by its id, making the pattern again: Back and Start from step |
 | `editor_tour_actions`, `editor_tour_act` | Show me, item by item: the step's items with their places in mm, then one done. The first is refused, with `MatchesBefore`'s reason, when the pattern lacks what the step needs |
-| `editor_tour_steps` | Every step's `id` and `say`, in order: for Back, Start over and Start from step |
+| `editor_tour_steps` | Every step's `id`, `say` and first line, in order: for Back, Start over and Start from step |
 | `editor_tour_end` | Leaves the tour; the pattern stays |
 
 - Every method but list, steps and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`.

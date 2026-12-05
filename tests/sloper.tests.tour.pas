@@ -35,6 +35,8 @@ type
     procedure TestTooManySteps;
     procedure TestTutorialPaths;
     procedure TestGuidePages;
+    procedure TestStepLines;
+    procedure TestProgress;
     procedure TestFailedLoadKeepsNothing;
     procedure TestAllowedMethodsOnlyEdit;
   end;
@@ -191,6 +193,34 @@ begin
 end;
 
 // As web/src/ui/tourBubble.ts's guidePage, as the site builds its pages
+procedure TTestTour.TestStepLines;
+var
+  Long: string;
+begin
+  AssertEquals('First line', TourStepLine('  First line'#10'Second'));
+  Long := StringOfChar('a', 70) + ' bbbbbbbbbbbbbbb';
+  AssertEquals('cut at the space before the limit', StringOfChar('a', 70) + '…', TourStepLine(Long));
+  // No space: cut at a character's start, never inside its bytes
+  Long := StringOfChar('a', TOUR_STEP_LINE_MAX - 1) + 'é' + 'zz';
+  AssertEquals(StringOfChar('a', TOUR_STEP_LINE_MAX - 1) + '…', TourStepLine(Long));
+end;
+
+procedure TTestTour.TestProgress;
+var
+  List: TTourProgressArray;
+begin
+  List := nil;
+  AssertEquals(-1, FindTourProgress(List, 'tote-bag'));
+  SetTourProgress(List, 'tote-bag', 'variables', False);
+  SetTourProgress(List, 'card-wallet', 'end', True);
+  SetTourProgress(List, 'card-wallet', 'outline', False);
+  AssertEquals(2, Length(List));
+  AssertEquals('variables', List[FindTourProgress(List, 'tote-bag')].Step);
+  AssertEquals('outline', List[1].Step);
+  AssertTrue('finished stays', List[1].Finished);
+  AssertFalse(List[0].Finished);
+end;
+
 procedure TTestTour.TestGuidePages;
 begin
   AssertEquals('tutorials/tote-bag/', TourGuidePage('tutorials/tote-bag.md'));

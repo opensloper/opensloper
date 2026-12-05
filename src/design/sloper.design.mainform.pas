@@ -2536,11 +2536,12 @@ end;
 // Help → Tours…: the tour chosen starts as File → New does, asking to save first
 procedure TMainForm.ToursClick(Sender: TObject);
 var
-  TourText, Err: string;
+  Choice: TTourChoice;
+  Err: string;
 begin
-  if not ChooseTour(Self, TourText) or not ConfirmDiscard then
+  if not ChooseTour(Self, Choice) or not ConfirmDiscard then
     Exit;
-  if not FTour.Start(TourText, Err) then
+  if not FTour.Start(Choice.Name, Choice.Text, Choice.Step, Err) then
     MessageDlg(Err, mtError, [mbOK], 0);
 end;
 

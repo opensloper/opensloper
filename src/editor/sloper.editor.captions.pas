@@ -180,6 +180,15 @@ resourcestring
   rsToursSteps = '%d steps';
   rsToursNone = 'No tours could be loaded';
   rsTourStart = 'Start';
+  rsTourContinue = 'Continue';
+  rsTourContinueHint = 'Pick up the tour at the step you reached';
+  rsTourStartFrom = 'Start from step…';
+  rsTourStartFromHint = 'Choose a step to begin at; the pattern is made as the tour has it before that step';
+  rsTourChooseStep = 'Start from step';
+  rsTourStepChoice = '%d. %s';
+  rsTourNotStarted = 'Not started';
+  rsTourAtStep = 'At step %d of %d';
+  rsTourFinishedState = 'Finished';
   rsTourStepOf = 'Step %d of %d';
   rsTourNext = 'Next';
   rsTourNextHint = 'Go on to the next step';

@@ -27,7 +27,8 @@ unit Sloper.Core.Settings;
 interface
 
 uses
-  Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles, Sloper.Core.Draft;
+  Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles, Sloper.Core.Draft,
+  Sloper.Core.Tour;
 
 type
   // Which labels the canvas shows: those that help the current step, all, or none
@@ -142,6 +143,8 @@ type
     // Besides the built-in ones
     OutputProfiles: TOutputProfileArray;
     RolePresets: TRolePresetArray;
+    // How far the user went in each bundled tour
+    TourProgress: TTourProgressArray;
     constructor Create;
     procedure Reset;
     function SaveToText: string;
@@ -194,6 +197,13 @@ function UserPublishTab: string;
 // The drape app's, as the publish app's
 function SaveUserDrapeTab(const Key: string; out ErrorMessage: string): boolean;
 function UserDrapeTab: string;
+// The progress kept for the bundled tours; none when the settings cannot be read
+function UserTourProgress: TTourProgressArray;
+// Notes that the tour named is at Step, as SetTourProgress, keeping the
+// other settings, as SaveUserPreferences
+function SaveUserTourProgress(const Name, Step: string; Finished: boolean; out ErrorMessage: string): boolean;
+function SaveTourProgressToFile(const FileName, Name, Step: string; Finished: boolean;
+  out ErrorMessage: string): boolean;
 
 resourcestring
   rsSettingsWrongFormat = 'This is not an OpenSloper settings file';
@@ -295,6 +305,40 @@ begin
   MachineProfiles := nil;
   OutputProfiles := nil;
   RolePresets := nil;
+  TourProgress := nil;
+end;
+
+function TourProgressToJSON(const List: TTourProgressArray): TJSONArray;
+var
+  Progress: TTourProgress;
+begin
+  Result := TJSONArray.Create;
+  for Progress in List do
+    Result.Add(TJSONObject.Create(['name', Progress.Name, 'step', Progress.Step, 'finished', Progress.Finished]));
+end;
+
+// An entry with no name or step is skipped
+function TourProgressFromJSON(Data: TJSONData): TTourProgressArray;
+var
+  Index: integer;
+  Obj: TJSONObject;
+  Name, Step: string;
+  Finished: boolean;
+begin
+  Result := nil;
+  if not Assigned(Data) or (Data.JSONType <> jtArray) then
+    Exit;
+  for Index := 0 to Data.Count - 1 do
+  begin
+    if Data.Items[Index].JSONType <> jtObject then
+      Continue;
+    Obj := TJSONObject(Data.Items[Index]);
+    if not GetJSONString(Obj, 'name', Name) or (Name = '') or not GetJSONString(Obj, 'step', Step) or (Step = '') then
+      Continue;
+    if not GetJSONBoolean(Obj, 'finished', Finished) then
+      Finished := False;
+    SetTourProgress(Result, Name, Step, Finished);
+  end;
 end;
 
 function RolePresetsToJSON(const Presets: TRolePresetArray): TJSONArray;
@@ -495,6 +539,8 @@ begin
       Obj.Add('outputProfiles', OutputProfilesToJSON(OutputProfiles));
     if Length(RolePresets) > 0 then
       Obj.Add('rolePresets', RolePresetsToJSON(RolePresets));
+    if Length(TourProgress) > 0 then
+      Obj.Add('tours', TourProgressToJSON(TourProgress));
     Result := JSONToText(Obj);
   finally
     FreeAndNil(Obj);
@@ -574,6 +620,7 @@ begin
     MachineProfiles := MachineProfilesFromJSON(Obj.Find('machineProfiles'));
     OutputProfiles := OutputProfilesFromJSON(Obj.Find('outputProfiles'));
     RolePresets := RolePresetsFromJSON(Obj.Find('rolePresets'));
+    TourProgress := TourProgressFromJSON(Obj.Find('tours'));
     Result := True;
   finally
     FreeAndNil(Obj);
@@ -743,6 +790,42 @@ begin
   try
     Settings.LoadFromFile(TAppPaths.SettingsFile, Reason);
     Result := Settings.DrapeTab;
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function UserTourProgress: TTourProgressArray;
+var
+  Settings: TAppSettings;
+  Reason: string;
+begin
+  Settings := TAppSettings.Create;
+  try
+    Settings.LoadFromFile(TAppPaths.SettingsFile, Reason);
+    Result := Settings.TourProgress;
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function SaveUserTourProgress(const Name, Step: string; Finished: boolean; out ErrorMessage: string): boolean;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Result := SaveTourProgressToFile(TAppPaths.SettingsFile, Name, Step, Finished, ErrorMessage);
+end;
+
+function SaveTourProgressToFile(const FileName, Name, Step: string; Finished: boolean;
+  out ErrorMessage: string): boolean;
+var
+  Settings: TAppSettings;
+begin
+  Settings := TAppSettings.Create;
+  try
+    if not Settings.LoadFromFile(FileName, ErrorMessage) then
+      Exit(False);
+    SetTourProgress(Settings.TourProgress, Name, Step, Finished);
+    Result := Settings.SaveToFile(FileName, ErrorMessage);
   finally
     FreeAndNil(Settings);
   end;

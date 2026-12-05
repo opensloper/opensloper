@@ -10,6 +10,7 @@ import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { STRINGS } from './strings.ts';
+import { parseStepLines, saveTourProgress, showStepChooser, type TourStepLine } from './toursDialog.ts';
 
 // A tutorial's page under the guide's address, from its path under docs/
 // (tutorials/tote-bag.md), as the site builds its pages: a folder each
@@ -189,6 +190,8 @@ export class TourController {
   private readonly pointer: HTMLElement;
   private readonly checks: LatestOnly<number>;
   private step: TourStep | undefined;
+  // The bundled tour's name, for its progress; '' keeps none
+  private tourName = '';
   private paused = false;
   // Why the last button's action was refused, shown until the step changes
   private refusal = '';
@@ -282,13 +285,16 @@ export class TourController {
     return this.step !== undefined;
   }
 
-  // Loads the tour from its file's text and shows its first step, making
-  // the pattern as at it
-  async start(text: string): Promise<void> {
+  // Loads the tour from its file's text and shows the step given, or the
+  // first, making the pattern as at it; name is the bundled tour's, whose
+  // step reached is kept
+  async start(text: string, name: string, step?: string): Promise<void> {
     await this.end();
     this.busy = true;
+    this.tourName = name;
     try {
-      this.show(parseTourStep(await this.document.call('editor_tour_start', { text, ...this.window.ui() })));
+      const params = step === undefined ? { text } : { text, step };
+      this.show(parseTourStep(await this.document.call('editor_tour_start', { ...params, ...this.window.ui() })));
     } finally {
       this.busy = false;
     }
@@ -356,8 +362,12 @@ export class TourController {
     this.render();
   }
 
+  // A step began: changes are counted from here, and it is kept for Continue
   private markStep(): void {
     this.changesAtStep = this.changes;
+    if (this.step !== undefined && this.tourName !== '') {
+      saveTourProgress(this.tourName, this.step.id, this.step.last);
+    }
   }
 
   // The bubble's buttons from the More box: Start over and the tutorial page
@@ -366,12 +376,15 @@ export class TourController {
     box.title = STRINGS.tourMore;
     box.add(new Option(STRINGS.tourMore, '', true, true));
     box.add(new Option(STRINGS.tourStartOver, 'startOver'));
+    box.add(new Option(STRINGS.tourStartFrom, 'startFrom'));
     box.add(new Option(STRINGS.tourTutorial, 'tutorial'));
     box.addEventListener('change', () => {
       const chosen = box.value;
       box.value = '';
       if (chosen === 'startOver') {
         this.run(this.goTo(0));
+      } else if (chosen === 'startFrom') {
+        this.run(this.startFrom());
       } else if (chosen === 'tutorial') {
         this.openTutorial();
       }
@@ -415,11 +428,27 @@ export class TourController {
     await this.changeStep(async () => this.document.call('editor_tour_goto', { step: id, ...this.window.ui() }));
   }
 
-  // The steps' ids in order, from the step the engine is at back to the first
+  // The steps' ids in order
   private async stepIds(): Promise<string[]> {
-    const answer = await this.document.read('editor_tour_steps');
-    const steps = Array.isArray(answer.steps) ? answer.steps : [];
-    return steps.map((step) => (isRecord(step) ? (stringField(step, 'id') ?? '') : ''));
+    return (await this.stepLines()).map((step) => step.id);
+  }
+
+  private async stepLines(): Promise<TourStepLine[]> {
+    return parseStepLines((await this.document.read('editor_tour_steps')).steps);
+  }
+
+  // Start from step…: the step chosen, made again as Back does
+  private async startFrom(): Promise<void> {
+    if (this.step === undefined) {
+      return;
+    }
+    const steps = await this.stepLines();
+    showStepChooser(steps, this.step.index, (id) => {
+      const index = steps.findIndex((step) => step.id === id);
+      if (index >= 0) {
+        this.run(this.goTo(index));
+      }
+    });
   }
 
   private async changeStep(change: () => Promise<JsonRecord>): Promise<void> {
