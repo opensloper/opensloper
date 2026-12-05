@@ -642,7 +642,7 @@ Lists the materials and the cut list.
 
 No parameters.
 
-Returns: `materials`, each with `id`, `name`, `color`, `fill`, and `allowance`, `width`, `length` and `allowTurns` when set, and the `cutList`.
+Returns: `materials`, each with `id`, `name`, `color`, `fill`, and `allowance`, `width`, `length` and `allowTurns` when set, and the `cutList`. An untouched Main has `id` 0, which names it until a change gives it an ID of its own.
 
 ### `add_material`
 
