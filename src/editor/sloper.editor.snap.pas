@@ -239,10 +239,13 @@ begin
   BestOffset := MaxDouble;
   BestPosition := 0;
   BestPoint := At;
+  // Edges equally near, as a construction line and an outline part drawn
+  // over it: the one that is not construction wins
   for Edge in Edges do
   begin
     OnEdge := Edge.Locate(At, Position, Offset);
-    if Offset < BestOffset then
+    if (Offset < BestOffset - NEARER_WINS) or ((Offset <= BestOffset + NEARER_WINS) and (Best.Role = erConstruction) and
+      (Edge.Role <> erConstruction)) then
     begin
       Best := Edge;
       BestOffset := Offset;

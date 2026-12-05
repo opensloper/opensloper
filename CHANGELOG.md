@@ -25,6 +25,10 @@ Changed, Fixed and Removed under each version.
 ### Fixed
 
 - Drape no longer crashes on Windows when pairing the pieces of a seam (#299).
+- A line's second click lines up with its first even before that is a
+  point, so a line begun in open space can end level with its start (#292).
+- A click where a construction line and an outline drawn over it meet goes on
+  the outline, as tutorials name it (#292).
 
 ## 0.11.1 — 2026-12-04
 
