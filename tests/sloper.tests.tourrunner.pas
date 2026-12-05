@@ -62,6 +62,9 @@ type
     procedure TestActionsRefused;
     procedure TestPlaces;
     procedure TestBundledToursGiveTheirExamples;
+    procedure TestShowMeDrawsAsTheTourDoes;
+    procedure TestVariableFormulasIgnoreCase;
+    procedure TestItemMessages;
   end;
 
 implementation
@@ -623,6 +626,51 @@ begin
     FindClose(Search);
   end;
   AssertTrue('the tours are found', Count > 0);
+end;
+
+// The window's Draw as is the user's, not the tour's: Show me draws as the
+// tour does, so its result passes the step's check
+procedure TTestTourRunner.TestShowMeDrawsAsTheTourDoes;
+var
+  Err: string;
+  UI: TTourUIState;
+  Done: boolean;
+begin
+  UseTour(FTour, CLICK_TOUR);
+  AtStep('outline');
+  UI := Default(TTourUIState);
+  UI.Tool := 'select';
+  UI.DrawAs := 'fold';
+  Done := FRunner.ShowMe(FDocument, UI, Err);
+  AssertTrue(Err, Done);
+  AssertTrue('an outline', TEdgeObject(FDocument.Pattern.FindObject('Line_A_B')).Role = erOutline);
+  AssertTrue(CheckWith(FRunner.ShownUI).Message, CheckWith(FRunner.ShownUI).Status = tsDone);
+end;
+
+// Names in formulas are compared ignoring case, for variables as for objects
+procedure TTestTourRunner.TestVariableFormulasIgnoreCase;
+const
+  ROOT_TOUR = '{"format": "tour", "version": 1, "units": "cm", "title": "T", "steps": [{"id": "v", "say": "V", ' +
+    '"wait": {"variables": ["w"]}, "do": [{"method": "add_variable", "params": {"name": "w", "formula": "Sqrt(16)"}}]}]}';
+begin
+  UseTour(FTour, ROOT_TOUR);
+  AtStep('v');
+  Call('add_variable', '{"name": "w", "formula": "sqrt(16)"}');
+  AssertTrue(CheckNow.Message, CheckNow.Status = tsDone);
+end;
+
+// A failing item says what is wrong, once, with the step's id
+procedure TTestTourRunner.TestItemMessages;
+var
+  Err: string;
+begin
+  UseTour(FTour, OneStep('{"command": "nothing"}'));
+  AssertFalse(FRunner.GoToStep(0, Err));
+  AssertEquals(Format(rsTourCallFailed, ['s', Format(rsTourNoCommand, ['nothing'])]), Err);
+  UseTour(FTour, OneStep('{"method": "add_note", "params": {"text": "Hi", "x": "0", "y": "0"}}, {"select": ["Note"]}, ' +
+    '{"set": "noteSize", "value": "big"}'));
+  AssertFalse(FRunner.GoToStep(0, Err));
+  AssertEquals(Format(rsTourCallFailed, ['s', Format(rsTourNotANumber, ['big'])]), Err);
 end;
 
 initialization

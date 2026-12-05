@@ -170,6 +170,10 @@ resourcestring
   rsTourOneSelected = 'Typing into a row needs one object selected';
   rsTourNoRow = '%s has no row %s that can be typed into';
   rsTourNoChoice = '%s is not one of the row''s choices';
+  rsTourNotANumber = '%s is not a number';
+  rsTourNoCommand = 'There is no command %s';
+  // A variable's formula, in rsTourDiffMember
+  rsTourFormula = 'formula';
   rsTourUnknownRole = 'Step "%s" names a role there is not: %s';
   rsTourCallFailed = 'Step "%s" could not be done: %s';
   rsTourNoStep = 'The tour has no step %d';
@@ -477,8 +481,9 @@ begin
     Variable := Actual.FindVariable(Name);
     if not Assigned(Variable) then
       Add(Format(rsTourNotThere, [Name]))
-    else if FormulaShape(Expected, Expected.Variables[Index].Formula.StoredText) <> FormulaShape(Actual, Variable.Formula.StoredText) then
-      Add(Format(rsTourDiffMember, [Name, 'formula', FormulaShape(Expected, Expected.Variables[Index].Formula.StoredText),
+    else if not SameText(FormulaShape(Expected, Expected.Variables[Index].Formula.StoredText),
+      FormulaShape(Actual, Variable.Formula.StoredText)) then
+      Add(Format(rsTourDiffMember, [Name, rsTourFormula, FormulaShape(Expected, Expected.Variables[Index].Formula.StoredText),
         FormulaShape(Actual, Variable.Formula.StoredText)]));
   end;
   for Index := 0 to Actual.VariableCount - 1 do
@@ -659,7 +664,7 @@ begin
     begin
       if not TextToFiniteFloat(Action.Value, Number) then
       begin
-        ErrorMessage := Format(rsTourNoChoice, [Action.Value]);
+        ErrorMessage := Format(rsTourNotANumber, [Action.Value]);
         Exit(False);
       end;
       Result := CommitPropertyNumber(Document, Node, Row.Id, Number, ErrorMessage);
@@ -809,7 +814,7 @@ begin
       begin
         if not CommandNamed(Action.Name, Command) then
         begin
-          ErrorMessage := Format(rsTourUnknownCommand, ['', Action.Name]);
+          ErrorMessage := Format(rsTourNoCommand, [Action.Name]);
           Exit(False);
         end;
         Edit := RunSelectionCommand(Document, Actor.UI.Selection, Command, RoleNamed(Actor.UI.DrawAs));
@@ -960,10 +965,10 @@ begin
       Continue;
     Want := FormulaShape(Reference, Expected.Formula.StoredText);
     Have := FormulaShape(Pattern, Actual.Formula.StoredText);
-    if Want <> Have then
+    if not SameText(Want, Have) then
     begin
       Check.Status := tsDiffers;
-      Check.Message := Format(rsTourDiffMember, [Expected.DisplayName, 'formula', Want, Have]);
+      Check.Message := Format(rsTourDiffMember, [Expected.DisplayName, rsTourFormula, Want, Have]);
       Exit(False);
     end;
   end;
@@ -1079,9 +1084,16 @@ begin
   Result := RunStep(Document, FActor, FStepIndex, ErrorMessage);
 end;
 
+// The tool, tab and Draw as are the tour's, as the reference has them, so
+// Show me makes what the step checks for; the selection is the window's, as
+// its objects' keys are the user's pattern's
 procedure TTourRunner.BeginShowMe(const UI: TTourUIState);
 begin
-  FActor.UI := UI;
+  if Assigned(FBeforeActor) then
+    FActor.UI := FBeforeActor.UI
+  else
+    FActor.UI := UI;
+  FActor.UI.Selection := UI.Selection;
   FActor.StopTool;
 end;
 

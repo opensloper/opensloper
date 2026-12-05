@@ -40,7 +40,11 @@ type
     FCaller: TApiTourCaller;
     FTour: TTour;
     FRunner: TTourRunner;
+    // Between editor_tour_actions and Show me's last item, or until the
+    // step changes
+    FShowing: boolean;
     procedure Stop;
+    procedure EndShowMe;
     procedure RequireTour;
     procedure RequireNoChange;
     function StepParam(Params: TJSONObject): integer;
@@ -100,6 +104,7 @@ resourcestring
   rsTourLastStep = 'This is the tour''s last step';
   rsTourNoSuchStep = 'The tour has no step "%s"';
   rsTourBusy = 'Finish what you are doing first';
+  rsTourNotShowing = 'Show me has not begun: ask for the step''s items first';
 
 implementation
 
@@ -168,8 +173,17 @@ end;
 
 procedure TTourSession.Stop;
 begin
+  FShowing := False;
   FreeAndNil(FRunner);
   FreeAndNil(FTour);
+end;
+
+// Show me ends: its Line or Curve tool stops
+procedure TTourSession.EndShowMe;
+begin
+  if FShowing and Assigned(FRunner) then
+    FRunner.EndShowMe;
+  FShowing := False;
 end;
 
 procedure TTourSession.RequireTour;
@@ -196,14 +210,19 @@ begin
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsTourNoSuchStep, [Id]), 'step');
 end;
 
-// The pattern and the runner at step Index
+// The pattern and the runner at step Index. A tour whose own calls fail is
+// ended, as the runner is then at no step
 procedure TTourSession.GoToStep(Index: integer);
 var
   Err: string;
 begin
   RequireNoChange;
+  EndShowMe;
   if not FRunner.Replay(FDocument, Index, Err) or not FRunner.GoToStep(Index, Err) then
+  begin
+    Stop;
     raise EApiError.Create(RPC_REFUSED, Err);
+  end;
 end;
 
 function UIParam(Params: TJSONObject): TTourUIState;
@@ -302,6 +321,7 @@ begin
     raise EApiError.Create(RPC_REFUSED, rsTourLastStep);
   if (FRunner.Step.Wait.Kind <> twNext) and (FRunner.Check(FDocument, UIParam(Params)).Status <> tsDone) then
     raise EApiError.Create(RPC_REFUSED, rsTourNotDone);
+  EndShowMe;
   if not FRunner.Next(Err) then
   begin
     Stop;
@@ -367,6 +387,7 @@ begin
   if not FRunner.MatchesBefore(FDocument, Err) then
     raise EApiError.Create(RPC_REFUSED, Err);
   FRunner.BeginShowMe(UIParam(Params));
+  FShowing := True;
   Items := TJSONArray.Create;
   for Action in FRunner.Step.Actions do
     Items.Add(TourActionToJSON(Action));
@@ -381,6 +402,8 @@ var
   Err: string;
 begin
   RequireTour;
+  if not FShowing then
+    raise EApiError.Create(RPC_REFUSED, rsTourNotShowing);
   Index := IndexParam(Params);
   if (Index > High(FRunner.Step.Actions)) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['index']), 'index');
@@ -393,9 +416,12 @@ begin
   try
     RequireNoChange;
     if not FRunner.DoAction(FDocument, Index, Err) then
+    begin
+      EndShowMe;
       raise EApiError.Create(RPC_REFUSED, Err);
+    end;
     if Index = High(FRunner.Step.Actions) then
-      FRunner.EndShowMe;
+      EndShowMe;
   except
     FreeAndNil(Place);
     raise;
