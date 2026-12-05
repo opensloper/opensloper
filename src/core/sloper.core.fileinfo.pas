@@ -113,8 +113,8 @@ resourcestring
   rsFileLayoutNextId = 'The next source ID to hand out';
   rsFileLayoutSources = 'The patterns laid out, each with the measurements to draw it with';
   rsFileSourceId = 'The source''s ID, which placements refer to';
-  rsFileSourcePattern = 'The pattern file, relative to the layout''s folder';
-  rsFileSourceMeasurementFile = 'The measurement file, relative to the layout''s folder; the pattern''s own when ' +
+  rsFileSourcePattern = 'The pattern file, relative to the layout''s folder, with / between folders';
+  rsFileSourceMeasurementFile = 'The measurement file, relative to the layout''s folder, with / between folders; the pattern''s own when ' +
     'left out';
   rsFileSourceSize = 'The size, for a size table; its first size when left out';
   rsFileLayoutOutput = 'What the layout prints on and how';
@@ -166,7 +166,7 @@ resourcestring
   rsFileDrapeSources = 'The patterns placed, each with the measurements to draw it with';
   rsFileDrapeBody = 'The body the pieces are placed on';
   rsFileDrapeBodyKind = 'measurements: a generic body built from a measurement set; none: no body, for accessories';
-  rsFileDrapeBodyMeasurementFile = 'The body''s measurement file, relative to the drape file''s folder; the first ' +
+  rsFileDrapeBodyMeasurementFile = 'The body''s measurement file, relative to the drape file''s folder, with / between folders; the first ' +
     'source''s when left out';
   rsFileDrapeBodySize = 'The body''s size, for a size table; the first source''s when left out';
   rsFileDrapeBodyArms = 'Whether the figure has its arms, true when left out; false leaves them and the hands out, so a ' +

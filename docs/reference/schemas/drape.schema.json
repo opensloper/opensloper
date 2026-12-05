@@ -39,11 +39,11 @@
             "type": "integer"
           },
           "pattern": {
-            "description": "The pattern file, relative to the layout's folder",
+            "description": "The pattern file, relative to the layout's folder, with / between folders",
             "type": "string"
           },
           "measurementFile": {
-            "description": "The measurement file, relative to the layout's folder; the pattern's own when left out",
+            "description": "The measurement file, relative to the layout's folder, with / between folders; the pattern's own when left out",
             "type": "string"
           },
           "size": {
@@ -70,7 +70,7 @@
           ]
         },
         "measurementFile": {
-          "description": "The body's measurement file, relative to the drape file's folder; the first source's when left out",
+          "description": "The body's measurement file, relative to the drape file's folder, with / between folders; the first source's when left out",
           "type": "string"
         },
         "size": {

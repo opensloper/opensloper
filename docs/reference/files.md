@@ -187,8 +187,8 @@ Version 1. JSON Schema, for files of this version: [layout.schema.json](schemas/
 | `nextId` | whole number |  | The next source ID to hand out |
 | `sources` | list | yes | The patterns laid out, each with the measurements to draw it with |
 | `sources[].id` | whole number | yes | The source's ID, which placements refer to |
-| `sources[].pattern` | text | yes | The pattern file, relative to the layout's folder |
-| `sources[].measurementFile` | text |  | The measurement file, relative to the layout's folder; the pattern's own when left out |
+| `sources[].pattern` | text | yes | The pattern file, relative to the layout's folder, with / between folders |
+| `sources[].measurementFile` | text |  | The measurement file, relative to the layout's folder, with / between folders; the pattern's own when left out |
 | `sources[].size` | text |  | The size, for a size table; its first size when left out |
 | `output` | group |  | What the layout prints on and how |
 | `output.kind` | one of: `tiled`, `large`, `projector`, `material` |  | tiled: pages taped together; large: a roll; projector: shown on the material; material: a sheet of material for a cutting machine |
@@ -293,12 +293,12 @@ Version 1. JSON Schema, for files of this version: [drape.schema.json](schemas/d
 | `nextId` | whole number |  | The next source ID to hand out |
 | `sources` | list | yes | The patterns placed, each with the measurements to draw it with |
 | `sources[].id` | whole number | yes | The source's ID, which placements refer to |
-| `sources[].pattern` | text | yes | The pattern file, relative to the layout's folder |
-| `sources[].measurementFile` | text |  | The measurement file, relative to the layout's folder; the pattern's own when left out |
+| `sources[].pattern` | text | yes | The pattern file, relative to the layout's folder, with / between folders |
+| `sources[].measurementFile` | text |  | The measurement file, relative to the layout's folder, with / between folders; the pattern's own when left out |
 | `sources[].size` | text |  | The size, for a size table; its first size when left out |
 | `body` | group |  | The body the pieces are placed on |
 | `body.kind` | one of: `measurements`, `none` | yes | measurements: a generic body built from a measurement set; none: no body, for accessories |
-| `body.measurementFile` | text |  | The body's measurement file, relative to the drape file's folder; the first source's when left out |
+| `body.measurementFile` | text |  | The body's measurement file, relative to the drape file's folder, with / between folders; the first source's when left out |
 | `body.size` | text |  | The body's size, for a size table; the first source's when left out |
 | `body.arms` | true or false |  | Whether the figure has its arms, true when left out; false leaves them and the hands out, so a full skirt does not catch on them |
 | `gap` | number |  | How far pieces are placed off the body and apart across a seam |

@@ -108,7 +108,8 @@ type
     property Items: TPatternSourceList read FItems;
   end;
 
-// A path as stored in OwnerFile: relative to its folder once it has one
+// A path as stored in OwnerFile: relative to its folder with "/" once it has
+// one, else as given
 function StoredSourcePath(const OwnerFile, Path: string): string;
 function ResolveSourcePath(const OwnerFile, Stored: string): string;
 // A stored path with '/' between its parts, '.' left out and each '..' taking
@@ -141,9 +142,10 @@ end;
 function StoredSourcePath(const OwnerFile, Path: string): string;
 begin
   if OwnerFile = '' then
-    Result := Path
-  else
-    Result := ExtractRelativePath(ExtractFilePath(ExpandFileName(OwnerFile)), ExpandFileName(Path));
+    Exit(Path);
+  Result := ExtractRelativePath(ExtractFilePath(ExpandFileName(OwnerFile)), ExpandFileName(Path));
+  if PathDelim <> '/' then
+    Result := StringReplace(Result, PathDelim, '/', [rfReplaceAll]);
 end;
 
 function ResolveSourcePath(const OwnerFile, Stored: string): string;
