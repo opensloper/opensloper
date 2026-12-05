@@ -56,12 +56,14 @@ type
     procedure TestDiffersSaysHow;
     procedure TestEndAndNotRunning;
     procedure TestNotOfferedAsTools;
+    procedure TestActNeedsShowMe;
   end;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.JSON, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Editor.Tour, Sloper.Core.Units, Sloper.Core.Draft;
+  SysUtils, Sloper.Core.JSON, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Editor.Tour, Sloper.Core.Units, Sloper.Core.Draft,
+  Sloper.API.TourSession;
 
 const
   TOUR =
@@ -268,6 +270,9 @@ begin
   AssertEquals('selected', 1, Answer.Objects['ui'].Arrays['selection'].Count);
   Call('editor_tour_state');
   AssertEquals(Undos, 'done', Answer.Strings['status']);
+  Call('editor_tour_act', TJSONObject.Create(['index', 0]));
+  AssertEquals('Show me has ended', rsTourNotShowing, ErrorMessage);
+  Call('editor_tour_actions');
   Call('editor_tour_act', TJSONObject.Create(['index', 2]));
   AssertEquals('no such item', RPC_INVALID_PARAMS, ErrorCode);
 end;
@@ -336,6 +341,22 @@ begin
   finally
     FreeAndNil(Tools);
   end;
+end;
+
+// Show me's items are done only after editor_tour_actions has begun it, and
+// moving to a step ends it
+procedure TTestTourSession.TestActNeedsShowMe;
+begin
+  Start('half');
+  Call('editor_tour_act', TJSONObject.Create(['index', 0]));
+  AssertEquals('not begun', rsTourNotShowing, ErrorMessage);
+  Call('editor_tour_actions');
+  Call('editor_tour_act', TJSONObject.Create(['index', 0]));
+  Answer;
+  Call('editor_tour_goto', TJSONObject.Create(['step', 'half']));
+  Call('editor_tour_act', TJSONObject.Create(['index', 1]));
+  AssertEquals('ended by going to a step', rsTourNotShowing, ErrorMessage);
+  AssertNull('nothing clicked', FServer.Document.Pattern.FindObject('C'));
 end;
 
 initialization
