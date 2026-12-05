@@ -88,6 +88,7 @@ The project settings are the IDE's own settings with four changes: `RemoveExpres
 - Recursion inside a function needs brackets: in ObjFPC mode a bare `ParseUnary` inside `ParseUnary` means the result variable, so write `ParseUnary()`.
 - In a unit that uses `Windows`, even only under `{$IFDEF WINDOWS}`, call `SysUtils.GetEnvironmentVariable`: the `Windows` unit's own `GetEnvironmentVariable` hides it, and only a Windows build fails.
 - Don't index an array with a call that can grow it (`Tokens[Add(...)] := ...`): Free Pascal may take the array's address before the call reallocates it. Store the index first.
+- To insert a whole array with `Insert`, put it in a local variable first, never a call's result (`Insert(PointsOf(Seam), Points, Length(Points))`). On Win64, FPC 3.2.2 stores `Insert`'s type info on the stack before it evaluates an array source. A call there with five or more arguments, counting `Self` and a managed result, overwrites it, and `Insert` crashes (#299). Linux passes it in a register, so only Windows fails. Inserting one item is safe.
 - Compare floats with a tolerance, and never compare a `double` with an untyped float constant such as `MaxDouble`: on x86_64 Linux the constant is evaluated as 80-bit `Extended` and never equals the `double` (see `documents/known-issues.md`).
 
 ## TypeScript
