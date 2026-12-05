@@ -66,6 +66,7 @@ type
     procedure TestVariableFormulasIgnoreCase;
     procedure TestItemMessages;
     procedure TestBubblePlace;
+    procedure TestProgressView;
   end;
 
 implementation
@@ -679,6 +680,45 @@ end;
 
 // As the web's placeBubble tests: right of a tool, left of a side tab, below
 // a wide target, and above one at the foot, always in the window
+// Continue is offered between the first and last steps; the last, or a
+// tour once finished, is Finished; a step the tour lost is not started
+procedure TTestTourRunner.TestProgressView;
+const
+  FOUR_STEPS = '{"format": "tour", "version": 1, "units": "cm", "title": "T", "steps": [' +
+    '{"id": "a", "say": "A"}, {"id": "b", "say": "B"}, {"id": "c", "say": "C"}, {"id": "d", "say": "D"}]}';
+var
+  Tour: TTour;
+  Err: string;
+  Progress: TTourProgress;
+  View: TTourProgressView;
+begin
+  Tour := TTour.Create;
+  try
+    AssertTrue(Err, Tour.LoadFromText(FOUR_STEPS, Err));
+    Progress := Default(TTourProgress);
+    View := TourProgressView(Tour, Progress);
+    AssertEquals('Not started', View.Text);
+    AssertEquals(-1, View.ContinueAt);
+    Progress.Name := 'four';
+    Progress.Step := 'b';
+    View := TourProgressView(Tour, Progress);
+    AssertEquals('At step 2 of 4', View.Text);
+    AssertEquals(1, View.ContinueAt);
+    Progress.Step := 'd';
+    View := TourProgressView(Tour, Progress);
+    AssertEquals('Finished', View.Text);
+    AssertEquals(-1, View.ContinueAt);
+    Progress.Step := 'a';
+    Progress.Finished := True;
+    AssertEquals('Finished', TourProgressView(Tour, Progress).Text);
+    Progress.Step := 'gone';
+    Progress.Finished := False;
+    AssertEquals('Not started', TourProgressView(Tour, Progress).Text);
+  finally
+    FreeAndNil(Tour);
+  end;
+end;
+
 procedure TTestTourRunner.TestBubblePlace;
 const
   SIZE: TSize = (cx: 300; cy: 200);

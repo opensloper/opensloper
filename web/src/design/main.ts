@@ -1585,16 +1585,16 @@ class DesignApp {
 
   private async chooseTour(): Promise<void> {
     const tours = await loadTours(this.document, window.location.href);
-    showToursDialog(tours, (tour) => {
-      this.run(this.startTour(tour));
+    showToursDialog(tours, (tour, step) => {
+      this.run(this.startTour(tour, step));
     });
   }
 
-  private async startTour(tour: TourEntry): Promise<void> {
+  private async startTour(tour: TourEntry, step: string | undefined): Promise<void> {
     if (!this.mayDropChanges()) {
       return;
     }
-    await this.tour.start(tour.text);
+    await this.tour.start(tour.text, tour.name, step);
     this.editLink = '';
     this.patternHandle = undefined;
     this.measurementsHandle = undefined;

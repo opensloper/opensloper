@@ -620,6 +620,12 @@ export const STRINGS = {
   toursNone: 'Sloper.Editor.Captions.rsToursNone',
   toursSteps: (count: number): string => fill('Sloper.Editor.Captions.rsToursSteps', count),
   tourStart: 'Sloper.Editor.Captions.rsTourStart',
+  tourContinue: 'Sloper.Editor.Captions.rsTourContinue',
+  tourContinueHint: 'Sloper.Editor.Captions.rsTourContinueHint',
+  tourStartFrom: 'Sloper.Editor.Captions.rsTourStartFrom',
+  tourStartFromHint: 'Sloper.Editor.Captions.rsTourStartFromHint',
+  tourChooseStep: 'Sloper.Editor.Captions.rsTourChooseStep',
+  tourStepChoice: (step: number, line: string): string => fill('Sloper.Editor.Captions.rsTourStepChoice', step, line),
   tourStepOf: (step: number, count: number): string => fill('Sloper.Editor.Captions.rsTourStepOf', step, count),
   tourNext: 'Sloper.Editor.Captions.rsTourNext',
   tourNextHint: 'Sloper.Editor.Captions.rsTourNextHint',
@@ -649,4 +655,5 @@ export const STRINGS = {
   tourWayCommand: (command: string): string => fill('Sloper.Editor.Captions.rsTourWayCommand', command),
   tourWayMenu: (menu: string, command: string): string => fill('Sloper.Editor.Captions.rsTourWayMenu', menu, command),
   tourClose: 'Sloper.Editor.Captions.rsClose',
+  tourCancel: 'Sloper.Editor.DeleteChoice.rsDeleteCancel',
 };

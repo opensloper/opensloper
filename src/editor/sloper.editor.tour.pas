@@ -159,6 +159,21 @@ const
 // tour's own calls by then. Rows of the Properties tab depend on the object,
 // so the front end checks them when it shows the step
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
+
+type
+  // A bundled tour's progress as the Tours dialog shows it
+  TTourProgressView = record
+    // Not started, At step n of m, or Finished
+    Text: string;
+    // The step Continue goes to, by index; -1 when there is none to offer
+    ContinueAt: integer;
+  end;
+
+// How far the user went in ATour, from the progress kept (Name '' for none).
+// Continue is offered from the second step to the one before the last; a
+// step the tour no longer has counts as not started
+function TourProgressView(ATour: TTour; const Progress: TTourProgress): TTourProgressView;
+
 // Where a tour's bubble of size Size goes beside Target, in a window of size
 // Window: to the right, else left, below or above, kept in the window; Side
 // is its side that faces the target. Gap and Margin in pixels, as
@@ -211,7 +226,7 @@ uses
   Math, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.Draft,
   Sloper.Core.Variables, Sloper.Core.Materials, Sloper.Core.PatternFile, Sloper.Core.OperationInfo, Sloper.Editor.Tools,
   Sloper.Core.Transform, Sloper.Editor.SelectionEdits, Sloper.Editor.TransformPlace, Sloper.Editor.PieceView,
-  Sloper.Editor.ToolEdits, Sloper.Editor.PropertyRows;
+  Sloper.Editor.ToolEdits, Sloper.Editor.PropertyRows, Sloper.Editor.Captions;
 
 const
   // The commands besides the selection's, transforms and piece views
@@ -1175,6 +1190,25 @@ begin
     if Action.Kind in [taCall, taClick, taDrag, taCommand, taSet] then
       Exit(True);
   Result := False;
+end;
+
+function TourProgressView(ATour: TTour; const Progress: TTourProgress): TTourProgressView;
+var
+  Index: integer;
+begin
+  Result.ContinueAt := -1;
+  Index := -1;
+  if Progress.Step <> '' then
+    Index := ATour.IndexOfStep(Progress.Step);
+  if (Index > 0) and (Index < High(ATour.Steps)) then
+  begin
+    Result.Text := Format(rsTourAtStep, [Index + 1, Length(ATour.Steps)]);
+    Result.ContinueAt := Index;
+  end
+  else if Progress.Finished or ((Index >= 0) and (Index = High(ATour.Steps))) then
+    Result.Text := rsTourFinishedState
+  else
+    Result.Text := rsTourNotStarted;
 end;
 
 function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;

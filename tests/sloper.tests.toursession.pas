@@ -46,6 +46,7 @@ type
     procedure TearDown; override;
   published
     procedure TestList;
+    procedure TestListProgress;
     procedure TestStartMakesANewPattern;
     procedure TestStartRefusesABadTour;
     procedure TestNextWaitsUntilDone;
@@ -185,6 +186,24 @@ begin
   AssertEquals(7, Tours.Objects[0].Integers['steps']);
   AssertTrue('not a tour', Tours.Objects[1].Strings['error'] <> '');
   AssertTrue('no such tool', Pos('pencil', Tours.Objects[2].Strings['error']) > 0);
+end;
+
+// The progress given comes back as shown, with the step Continue goes to
+procedure TTestTourSession.TestListProgress;
+var
+  Tours: TJSONArray;
+begin
+  Call('editor_tour_list', TJSONObject.Create(['texts', TJSONArray.Create([TOUR, TOUR, TOUR]), 'progress',
+    TJSONArray.Create([TJSONObject.Create(['step', 'a']), TJSONNull.Create])]));
+  Tours := Answer.Arrays['tours'];
+  AssertEquals('At step 3 of 7', Tours.Objects[0].Strings['progress']);
+  AssertEquals('a', Tours.Objects[0].Strings['continue']);
+  AssertEquals('Not started', Tours.Objects[1].Strings['progress']);
+  AssertTrue('nothing to continue', Tours.Objects[1].Nulls['continue']);
+  AssertEquals('left out', 'Not started', Tours.Objects[2].Strings['progress']);
+  AssertEquals(7, Tours.Objects[0].Arrays['stepList'].Count);
+  AssertEquals('tool', Tours.Objects[0].Arrays['stepList'].Objects[1].Strings['id']);
+  AssertEquals('Line tool', Tours.Objects[0].Arrays['stepList'].Objects[1].Strings['line']);
 end;
 
 procedure TTestTourSession.TestStartMakesANewPattern;

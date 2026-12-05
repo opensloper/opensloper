@@ -70,12 +70,14 @@ type
     procedure TestReservedProfileNames;
     procedure TestProfileNameTaken;
     procedure TestProfileNumbersIgnoreLocale;
+    procedure TestTourProgressKept;
   end;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.OutputProfiles, Sloper.Core.MachineProfiles;
+  SysUtils, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.OutputProfiles, Sloper.Core.MachineProfiles,
+  Sloper.Core.Tour;
 
 const
   NEWER_SETTINGS = '{"format": "opensloper-settings", "version": 999}';
@@ -146,6 +148,32 @@ begin
     AssertEquals('output', Other.PublishTab);
   finally
     FreeAndNil(Other);
+  end;
+end;
+
+// A tour's step is saved with the other settings kept, and read back
+procedure TTestSettings.TestTourProgressKept;
+var
+  FileName, Err: string;
+  Index: integer;
+begin
+  FileName := GetTempFileName(GetTempDir, 'oss');
+  try
+    FSettings.SideTab := 'variables';
+    AssertTrue(Err, FSettings.SaveToFile(FileName, Err));
+    AssertTrue(Err, SaveTourProgressToFile(FileName, 'tote-bag', 'end', True, Err));
+    AssertTrue(Err, SaveTourProgressToFile(FileName, 'tote-bag', 'outline', False, Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertEquals('design tab kept', 'variables', FSettings.SideTab);
+    Index := FindTourProgress(FSettings.TourProgress, 'tote-bag');
+    AssertTrue('kept', Index >= 0);
+    AssertEquals('outline', FSettings.TourProgress[Index].Step);
+    AssertTrue('finished stays', FSettings.TourProgress[Index].Finished);
+    // Entries with no step are passed over
+    AssertTrue(Err, FSettings.LoadFromText('{"format": "opensloper-settings", "version": 1, "tours": [{"name": "a"}, 3]}', Err));
+    AssertEquals(0, Length(FSettings.TourProgress));
+  finally
+    DeleteFile(FileName);
   end;
 end;
 

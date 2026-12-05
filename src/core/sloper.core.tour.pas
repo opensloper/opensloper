@@ -162,7 +162,26 @@ function IsTourTutorialPath(const Path: string): boolean;
 // tutorials/tote-bag/. '' for the guide's own index
 function TourGuidePage(const Path: string): string;
 
+// The first line of a step's say, cut at a space to TOUR_STEP_LINE_MAX
+// bytes with … when longer, for a list of the steps
+function TourStepLine(const Say: string): string;
+
+type
+  // How far the user went in a bundled tour, kept between runs: the id of
+  // the step reached, and whether the user ever reached the last step
+  TTourProgress = record
+    Name, Step: string;
+    Finished: boolean;
+  end;
+  TTourProgressArray = array of TTourProgress;
+
+// The progress kept for the tour named, by index; -1 for none
+function FindTourProgress(const List: TTourProgressArray; const Name: string): integer;
+// Notes that the tour named is at Step; Finished, once True, stays True
+procedure SetTourProgress(var List: TTourProgressArray; const Name, Step: string; Finished: boolean);
+
 const
+  TOUR_STEP_LINE_MAX = 80;
   // The bundled tours, by file name without TOUR_FILE_SUFFIX, in the order
   // the Tours dialog offers them; web/src/ui/toursDialog.ts lists the same
   BUNDLED_TOURS: array[0..1] of string = ('tote-bag', 'card-wallet');
@@ -219,6 +238,58 @@ begin
     if (Character < ' ') and not (Lines and (Character = #10)) then
       Exit(False);
   Result := True;
+end;
+
+function TourStepLine(const Say: string): string;
+var
+  Cut: integer;
+begin
+  Result := Say;
+  Cut := Pos(#10, Result);
+  if Cut > 0 then
+    Result := Copy(Result, 1, Cut - 1);
+  Result := Trim(Result);
+  if Length(Result) <= TOUR_STEP_LINE_MAX then
+    Exit;
+  // A space is one byte, so cutting before it never splits a character
+  Cut := TOUR_STEP_LINE_MAX;
+  while (Cut > 0) and (Result[Cut] <> ' ') do
+    Dec(Cut);
+  if Cut = 0 then
+  begin
+    // No space: back off to the start of a character
+    Cut := TOUR_STEP_LINE_MAX;
+    while (Cut > 1) and (Ord(Result[Cut + 1]) and $C0 = $80) do
+      Dec(Cut);
+    Result := Copy(Result, 1, Cut);
+  end
+  else
+    Result := TrimRight(Copy(Result, 1, Cut - 1));
+  Result := Result + '…';
+end;
+
+function FindTourProgress(const List: TTourProgressArray; const Name: string): integer;
+begin
+  for Result := 0 to High(List) do
+    if List[Result].Name = Name then
+      Exit;
+  Result := -1;
+end;
+
+procedure SetTourProgress(var List: TTourProgressArray; const Name, Step: string; Finished: boolean);
+var
+  Index: integer;
+begin
+  Index := FindTourProgress(List, Name);
+  if Index < 0 then
+  begin
+    Index := Length(List);
+    SetLength(List, Index + 1);
+    List[Index].Name := Name;
+    List[Index].Finished := False;
+  end;
+  List[Index].Step := Step;
+  List[Index].Finished := List[Index].Finished or Finished;
 end;
 
 function TourGuidePage(const Path: string): string;

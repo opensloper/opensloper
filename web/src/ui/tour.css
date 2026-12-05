@@ -167,16 +167,19 @@
     transition: none;
   }
 }
-.tours-dialog[open] {
-  width: min(520px, 90vw);
+.tours-dialog[open],
+.tour-steps-dialog[open] {
+  width: min(560px, 90vw);
   padding: 16px;
   border: 1px solid #c8c5bc;
   background: #f2f1ed;
 }
-.tours-dialog::backdrop {
+.tours-dialog::backdrop,
+.tour-steps-dialog::backdrop {
   background: rgb(0 0 0 / 20%);
 }
-.tours-dialog h2 {
+.tours-dialog h2,
+.tour-steps-dialog h2 {
   margin: 0 0 8px;
   font-size: 18px;
 }
@@ -206,6 +209,20 @@
 }
 .tours-buttons {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   margin-top: 12px;
+}
+/* Start, Continue and Start from step…, one above the other */
+.tours-start {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+.tour-steps-dialog[open] {
+  width: min(720px, 90vw);
+}
+.tour-steps-dialog select {
+  width: 100%;
 }
