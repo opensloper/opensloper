@@ -195,9 +195,10 @@ begin
       Units := Units + ', ';
     Units := Units + '"' + MEASURE_UNIT_NAMES[AUnit] + '"';
   end;
-  AssertTrue('a static method', Pos('    @staticmethod' + LineEnding + '    def create_pattern_file(', Python) > 0);
-  AssertTrue('the current version', Pos(LineEnding + 'PATTERN_VERSION = ' + IntToStr(PATTERN_VERSION) + LineEnding, Python) > 0);
-  AssertTrue('the units', Pos(LineEnding + 'PATTERN_UNITS = (' + Units + ')' + LineEnding, Python) > 0);
+  // ReferencePage gives the page with LF line ends
+  AssertTrue('a static method', Pos('    @staticmethod' + #10 + '    def create_pattern_file(', Python) > 0);
+  AssertTrue('the current version', Pos(#10 + 'PATTERN_VERSION = ' + IntToStr(PATTERN_VERSION) + #10, Python) > 0);
+  AssertTrue('the units', Pos(#10 + 'PATTERN_UNITS = (' + Units + ')' + #10, Python) > 0);
   AssertTrue('the units it takes', Pos('units: Literal[' + Units + '] = "mm",', Python) > 0);
   AssertTrue('the format', Pos('{"format": "' + PATTERN_FORMAT + '", "version": version, "units": units}', Python) > 0);
 end;
