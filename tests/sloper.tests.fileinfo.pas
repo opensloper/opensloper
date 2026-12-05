@@ -308,12 +308,15 @@ begin
   end;
 end;
 
+// The examples have this system's line ends, as the reference page around
+// them; files are written with LF
 procedure TTestFileInfo.TestExamplesReadBack;
 var
   Info: TFileFormatInfo;
 begin
   for Info in FileFormatInfos do
-    AssertEquals(Info.FormatName + ' example', Info.Example + LineEnding, ReadBack(Info.FormatName, Info.Example));
+    AssertEquals(Info.FormatName + ' example', AdjustLineBreaks(Info.Example, tlbsLF) + #10,
+      ReadBack(Info.FormatName, Info.Example));
 end;
 
 procedure TTestFileInfo.TestLayoutMatchesItsUnit;

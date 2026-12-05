@@ -122,6 +122,28 @@ begin
 {$ENDIF}
 end;
 
+{$IFDEF WINDOWS}
+// Not in FPC 3.2.2's Windows unit
+function CancelIoEx(Handle: THandle; Overlapped: Pointer): longbool; stdcall; external 'kernel32.dll' name 'CancelIoEx';
+{$ENDIF}
+
+// Ends a read blocked on the socket in another thread. Shutting the reading
+// side does that on Unix; Windows needs the read cancelled too.
+procedure EndBlockedRead(Handle: TSocket);
+const
+  SHUT_READING = 0;
+  {$IFDEF WINDOWS}
+  SHUT_BOTH = 2;
+{$ENDIF}
+begin
+  {$IFDEF WINDOWS}
+  fpShutdown(Handle, SHUT_BOTH);
+  CancelIoEx(THandle(Handle), nil);
+{$ELSE}
+  fpShutdown(Handle, SHUT_READING);
+{$ENDIF}
+end;
+
 const
   DEFAULT_BASE_URL = 'https://api.anthropic.com';
   BASE_URL_ENVIRONMENT = 'ANTHROPIC_BASE_URL';
@@ -498,14 +520,12 @@ end;
 // read; writing stays open, since OpenSSL's closing write to a socket shut
 // both ways would raise SIGPIPE and end the program
 procedure THttpsTransport.Abort;
-const
-  SHUT_READING = 0;
 begin
   FLock.Enter;
   try
     FAborted := True;
     if Assigned(FActive) and Assigned(FActive.Socket) then
-      fpShutdown(FActive.Socket.Handle, SHUT_READING);
+      EndBlockedRead(FActive.Socket.Handle);
   finally
     FLock.Leave;
   end;
