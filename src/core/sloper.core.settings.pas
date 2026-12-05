@@ -145,7 +145,12 @@ type
     RolePresets: TRolePresetArray;
     // How far the user went in each bundled tour
     TourProgress: TTourProgressArray;
+    // The user closed the canvas's hint offering the first tour
+    TourHintClosed: boolean;
     constructor Create;
+    // Whether the Design app offers the first tour on an empty canvas: until
+    // the hint is closed or any tour started
+    function TourHintWanted: boolean;
     procedure Reset;
     function SaveToText: string;
     // On failure the defaults stand and ErrorMessage says why
@@ -204,6 +209,12 @@ function UserTourProgress: TTourProgressArray;
 function SaveUserTourProgress(const Name, Step: string; Finished: boolean; out ErrorMessage: string): boolean;
 function SaveTourProgressToFile(const FileName, Name, Step: string; Finished: boolean;
   out ErrorMessage: string): boolean;
+// Whether the Design app offers the first tour, as TAppSettings.TourHintWanted;
+// not when the settings cannot be read
+function UserTourHintWanted: boolean;
+// Notes that the user closed the hint, keeping the other settings
+function SaveUserTourHintClosed(out ErrorMessage: string): boolean;
+function SaveTourHintClosedToFile(const FileName: string; out ErrorMessage: string): boolean;
 
 resourcestring
   rsSettingsWrongFormat = 'This is not an OpenSloper settings file';
@@ -306,6 +317,12 @@ begin
   OutputProfiles := nil;
   RolePresets := nil;
   TourProgress := nil;
+  TourHintClosed := False;
+end;
+
+function TAppSettings.TourHintWanted: boolean;
+begin
+  Result := not TourHintClosed and (Length(TourProgress) = 0);
 end;
 
 function TourProgressToJSON(const List: TTourProgressArray): TJSONArray;
@@ -514,6 +531,8 @@ begin
     Obj.Add('showPieceFills', ShowPieceFills);
     Obj.Add('showProblems', ShowProblems);
     Obj.Add('showDependents', ShowDependents);
+    if TourHintClosed then
+      Obj.Add('tourHintClosed', True);
     if MaterialDialogSplit > 0 then
       Obj.Add('materialDialogSplit', MaterialDialogSplit);
     Obj.Add('measureUnit', MEASURE_UNIT_NAMES[Preferences.MeasureUnit]);
@@ -592,6 +611,8 @@ begin
       ShowPieceFills := Shown;
     if GetJSONBoolean(Obj, 'showProblems', Shown) then
       ShowProblems := Shown;
+    if GetJSONBoolean(Obj, 'tourHintClosed', Shown) then
+      TourHintClosed := Shown;
     if GetJSONBoolean(Obj, 'showDependents', Shown) then
       ShowDependents := Shown;
     if GetJSONInteger(Obj, 'materialDialogSplit', Split) and (Split > 0) then
@@ -825,6 +846,41 @@ begin
     if not Settings.LoadFromFile(FileName, ErrorMessage) then
       Exit(False);
     SetTourProgress(Settings.TourProgress, Name, Step, Finished);
+    Result := Settings.SaveToFile(FileName, ErrorMessage);
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function UserTourHintWanted: boolean;
+var
+  Settings: TAppSettings;
+  Reason: string;
+begin
+  Settings := TAppSettings.Create;
+  try
+    // A missing file is a first run, which LoadFromFile counts as read
+    Result := Settings.LoadFromFile(TAppPaths.SettingsFile, Reason) and Settings.TourHintWanted;
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function SaveUserTourHintClosed(out ErrorMessage: string): boolean;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Result := SaveTourHintClosedToFile(TAppPaths.SettingsFile, ErrorMessage);
+end;
+
+function SaveTourHintClosedToFile(const FileName: string; out ErrorMessage: string): boolean;
+var
+  Settings: TAppSettings;
+begin
+  Settings := TAppSettings.Create;
+  try
+    if not Settings.LoadFromFile(FileName, ErrorMessage) then
+      Exit(False);
+    Settings.TourHintClosed := True;
     Result := Settings.SaveToFile(FileName, ErrorMessage);
   finally
     FreeAndNil(Settings);

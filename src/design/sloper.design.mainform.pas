@@ -36,7 +36,7 @@ uses
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
-  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourBubble;
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourBubble;
 
 type
 
@@ -162,6 +162,7 @@ type
     FSuggestSeamsAction, FConvertUnitsAction: TAction;
     procedure CreateTour;
     procedure ToursClick(Sender: TObject);
+    procedure TourHintStart(Sender: TObject);
     function TourUI: TTourUIState;
     procedure TourFollow(const UI: TTourUIState);
     procedure TourSave(Sender: TObject);
@@ -1722,7 +1723,9 @@ begin
     else if (PatternFile = '') and FileExists(ParamStr(Index)) then
       PatternFile := ParamStr(Index);
   if PatternFile <> '' then
-    OpenFile(PatternFile);
+    OpenFile(PatternFile)
+  else if UserTourHintWanted then
+    FTour.ShowFirstHint;
   if Automate then
     StartAutomation;
   FCanvas.SetFocus;
@@ -2529,6 +2532,7 @@ begin
   FTour.OnSave := @TourSave;
   FTour.OnUndo := @TourUndo;
   FTour.OnStarted := @TourStarted;
+  FTour.OnHintStart := @TourHintStart;
   FSidePanel.OnActiveChange := @SideTabChange;
   FCanvasPanel.OnResize := @CanvasAreaResize;
 end;
@@ -2542,6 +2546,18 @@ begin
   if not ChooseTour(Self, Choice) or not ConfirmDiscard then
     Exit;
   if not FTour.Start(Choice.Name, Choice.Text, Choice.Step, Err) then
+    MessageDlg(Err, mtError, [mbOK], 0);
+end;
+
+// The canvas's hint: the first bundled tour, on the empty pattern it was offered on
+procedure TMainForm.TourHintStart(Sender: TObject);
+var
+  TourText, Err: string;
+begin
+  if not ConfirmDiscard then
+    Exit;
+  if not ReadTextFile(ConcatPaths([TAppPaths.TourDir, BUNDLED_TOURS[0] + TOUR_FILE_SUFFIX]), TourText, Err) or not
+    FTour.Start(BUNDLED_TOURS[0], TourText, 0, Err) then
     MessageDlg(Err, mtError, [mbOK], 0);
 end;
 

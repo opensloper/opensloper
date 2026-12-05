@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the bubble, the chip, the Tours dialog and the progress kept, with Continue and Start from step…. The first-use hint and the site's link are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the bubble, the chip, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. Generating the tutorial and the tour from one source is left for later.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -198,8 +198,11 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 **Finding the tours.** A new user is offered the first tour without looking for it; an experienced one never sees the offer again.
 
 - The first time the Design app opens with an empty pattern, the canvas shows a hint: *New here? Take the tote bag tour*, with **Start** and a close button.
-- Closing it, or starting any tour, hides it for good. It is a kept flag, not a preference.
-- The site's home page links to the web app with the tour named (`/design/?tour=tote-bag`), which opens the Tours dialog at that tour rather than starting it. Only a bundled tour's name is taken; any other is ignored.
+- Closing it, or starting any tour, hides it for good. It is a kept flag, not a preference: `tourHintClosed` in the settings file, `opensloper-tour-hint-closed` in the browser's storage. Any tour's progress also hides it.
+- Changing the pattern, as drawing or opening a file does, hides it until the app next opens.
+- On the desktop, a pattern given when the app starts means no hint.
+- On the web it stays inside the canvas, so on a narrow screen it never covers the side panel.
+- The site's home page links to the web app with the tour named (`/design/?tour=tote-bag`), which opens the Tours dialog at that tour rather than starting it. Only a bundled tour's name is taken; any other is ignored. The address loses the parameter, so reloading does not open the dialog again.
 
 **Other windows.** While a tour runs, the Claude tab and the automation socket still work, and edit the same pattern. The tour checks what it finds.
 

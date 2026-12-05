@@ -71,6 +71,7 @@ type
     procedure TestProfileNameTaken;
     procedure TestProfileNumbersIgnoreLocale;
     procedure TestTourProgressKept;
+    procedure TestTourHint;
   end;
 
 implementation
@@ -148,6 +149,29 @@ begin
     AssertEquals('output', Other.PublishTab);
   finally
     FreeAndNil(Other);
+  end;
+end;
+
+// The first tour is offered until the hint is closed or any tour is started
+procedure TTestSettings.TestTourHint;
+var
+  FileName, Err: string;
+begin
+  FileName := GetTempFileName(GetTempDir, 'oss');
+  try
+    AssertTrue('a first run offers it', FSettings.TourHintWanted);
+    FSettings.SideTab := 'variables';
+    AssertTrue(Err, FSettings.SaveToFile(FileName, Err));
+    AssertTrue(Err, SaveTourHintClosedToFile(FileName, Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertEquals('kept', 'variables', FSettings.SideTab);
+    AssertTrue(FSettings.TourHintClosed);
+    AssertFalse('closed for good', FSettings.TourHintWanted);
+    FSettings.Reset;
+    SetTourProgress(FSettings.TourProgress, 'card-wallet', 'outline', False);
+    AssertFalse('a tour was started', FSettings.TourHintWanted);
+  finally
+    DeleteFile(FileName);
   end;
 end;
 
