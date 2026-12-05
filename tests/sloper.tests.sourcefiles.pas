@@ -43,6 +43,7 @@ type
     procedure TearDown; override;
   published
     procedure TestNormalPaths;
+    procedure TestResolvesEitherSeparator;
     procedure TestReadsGivenFiles;
     procedure TestMissingSetIsNamed;
     procedure TestSetBesidePatternInFolder;
@@ -118,6 +119,17 @@ begin
   AssertEquals('doubled', '../../s.slm', NormalSourcePath('../../s.slm'));
   AssertEquals('rooted', '/home/s.slm', NormalSourcePath('/home//x/../s.slm'));
   AssertEquals('nothing above the root', '/s.slm', NormalSourcePath('/../s.slm'));
+end;
+
+// A file saved with "\" before #308 still finds its sources on every system
+procedure TTestSourceFiles.TestResolvesEitherSeparator;
+var
+  Owner, Expected: string;
+begin
+  Owner := ConcatPaths([GetTempDir, 'test.slayout']);
+  Expected := ConcatPaths([ExtractFileDir(Owner), 'sets', 'bill.slm']);
+  AssertEquals('/', Expected, ResolveSourcePath(Owner, 'sets/bill.slm'));
+  AssertEquals('\', Expected, ResolveSourcePath(Owner, 'sets\bill.slm'));
 end;
 
 procedure TTestSourceFiles.TestReadsGivenFiles;
