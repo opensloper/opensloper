@@ -34,7 +34,7 @@ function ChooseTour(Owner: TCustomForm; out TourText: string): boolean;
 implementation
 
 uses
-  SysUtils, Controls, StdCtrls, Graphics, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Tour,
+  SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Tour,
   Sloper.Editor.Tour, Sloper.Editor.Captions, Sloper.API.TourCaller, Sloper.UI.Spacing;
 
 const
@@ -93,13 +93,23 @@ begin
   Result.Constraints.MaxWidth := Dialog.Scale96ToScreen(TEXT_WIDTH);
 end;
 
-function NewButton(Dialog: TForm; const ACaption: string; AResult: TModalResult): TButton;
+// A button that keeps its own size in its grid cell: the holder takes the
+// cell's, as tall as a tour's text beside it or as wide as the column
+function NewButton(Dialog: TForm; const ACaption: string; AResult: TModalResult; AAlign: TAlign): TButton;
+var
+  Holder: TPanel;
 begin
+  Holder := TPanel.Create(Dialog);
+  Holder.Parent := Dialog;
+  Holder.BevelOuter := bvNone;
+  Holder.Caption := '';
+  Holder.AutoSize := True;
   Result := TButton.Create(Dialog);
-  Result.Parent := Dialog;
+  Result.Parent := Holder;
   Result.Caption := ACaption;
   Result.AutoSize := True;
   Result.ModalResult := AResult;
+  Result.Align := AAlign;
 end;
 
 function ChooseTour(Owner: TCustomForm; out TourText: string): boolean;
@@ -126,7 +136,7 @@ begin
     // Each tour's Start gives its index above mrLast, so the dialog says which
     for Index := 0 to High(Tours) do
     begin
-      NewButton(Dialog, rsTourStart, mrLast + 1 + Index);
+      NewButton(Dialog, rsTourStart, mrLast + 1 + Index, alTop);
       Title := NewText(Dialog, Tours[Index].Title + LineEnding + Tours[Index].Description + LineEnding +
         Format(rsToursSteps, [Tours[Index].Steps]));
       Title.Hint := Tours[Index].Title;
@@ -137,7 +147,7 @@ begin
       NewText(Dialog, rsToursNone);
     end;
     NewText(Dialog, '').Constraints.MinWidth := 0;
-    Close := NewButton(Dialog, rsClose, mrCancel);
+    Close := NewButton(Dialog, rsClose, mrCancel, alRight);
     Close.Cancel := True;
     Dialog.AutoSize := True;
     Chosen := Dialog.ShowModal;
