@@ -127,8 +127,6 @@ const
 
 // Whether the tool's first click only starts it, changing nothing until the second
 function IsTwoClickTool(const Tool: string): boolean;
-// The point a Line or Curve's start snapped to, which its end may be level with
-function StartAnchor(const Start: TSnap): string;
 // What a click with a tool makes, the snap worked out here as the canvas
 // works it out: a point, a line or curve (EndKey is the point it ends at), a
 // circle, rectangle, piece, notch, note or callout. A two-click tool's click
@@ -178,13 +176,6 @@ begin
   Result := (Tool <> 'point') and (Tool <> 'piece') and (Tool <> 'notch') and (Tool <> 'text');
 end;
 
-function StartAnchor(const Start: TSnap): string;
-begin
-  Result := '';
-  if Start.Kind = snPoint then
-    Result := Start.PointKey;
-end;
-
 function ToolClickStep(Document: TPatternDocument; const Click: TToolClick; out EndKey: string): TSelectionEdit;
 var
   Snap: TSnap;
@@ -195,7 +186,7 @@ begin
     'point': Result := AddPointFromSnap(Document, FindSnap(Document.Pattern, Click.At, Click.Radius));
     'line', 'curve':
     begin
-      Snap := FindSnap(Document.Pattern, Click.At, Click.Radius, StartAnchor(Click.Start));
+      Snap := FindLineEndSnap(Document.Pattern, Click.At, Click.Radius, Click.Start);
       if (Click.Tool = 'curve') and (Click.ExtendCurve <> '') then
         Result := ExtendCurveToSnap(Document, Click.ExtendCurve, Click.Start, Snap, Click.Role, EndKey)
       else
@@ -269,7 +260,8 @@ var
   EndSnap: TSnap;
 begin
   EndSnap := LineEndSnap(Finish, Start);
-  if EndSnap.Kind = snOffset then
+  // Open space, or level with a start that is only now made
+  if (EndSnap.Kind = snOffset) or ((EndSnap.Kind in [snHorizontal, snVertical]) and (EndSnap.PointKey = '')) then
     EndSnap.PointKey := StartKey;
   Result := PointFromSnap(Pattern, EndSnap);
 end;

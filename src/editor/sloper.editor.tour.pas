@@ -154,6 +154,10 @@ function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: str
 // Where a place is, in mm, from the pattern's names; False, saying why, when
 // what it names is not there
 function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;
+// Every way Actual differs from Expected, as a tour's check would say it:
+// objects, variables and materials by name, with all their members. None
+// when they match. For the test that a tour gives its tutorial's pattern
+function PatternDifferences(Expected, Actual: TPattern): TStringArray;
 
 resourcestring
   rsTourChangePrefix = 'Tour: ';
@@ -172,6 +176,8 @@ resourcestring
   rsTourDiffType = '%s should be: %s (it is: %s)';
   rsTourDiffMember = '%s''s %s should be %s, not %s';
   rsTourNothing = 'nothing';
+  rsTourNotThere = '%s is missing';
+  rsTourNotExpected = '%s should not be there';
   rsTourMissing = '%s is not in the pattern: start from this step again, or undo what changed it';
   rsTourDiffersBefore = '%s is not as the tour left it: start from this step again';
   rsTourUnknownTool = 'Step "%s" names a tool there is not: %s';
@@ -435,6 +441,64 @@ begin
   finally
     FreeAndNil(Data);
   end;
+end;
+
+function PatternDifferences(Expected, Actual: TPattern): TStringArray;
+var
+  Index: integer;
+  Name, Message: string;
+  Found: TDraftObject;
+  Variable: TVariable;
+  Material: TPatternMaterial;
+
+  procedure Add(const Text: string);
+  begin
+    if Text <> '' then
+      Insert(Text, Result, Length(Result));
+  end;
+
+begin
+  Result := nil;
+  for Index := 0 to Expected.ObjectCount - 1 do
+  begin
+    Name := Expected.Objects[Index].DisplayName;
+    Found := Actual.FindObject(Name);
+    if Assigned(Found) then
+      Add(ObjectDifference(Expected, Actual, Expected.Objects[Index], Found, tmAll))
+    else
+      Add(Format(rsTourNotThere, [Name]));
+  end;
+  for Index := 0 to Actual.ObjectCount - 1 do
+    if not Assigned(Expected.FindObject(Actual.Objects[Index].DisplayName)) then
+      Add(Format(rsTourNotExpected, [Actual.Objects[Index].DisplayName]));
+  for Index := 0 to Expected.VariableCount - 1 do
+  begin
+    Name := Expected.Variables[Index].Name;
+    Variable := Actual.FindVariable(Name);
+    if not Assigned(Variable) then
+      Add(Format(rsTourNotThere, [Name]))
+    else if FormulaShape(Expected, Expected.Variables[Index].Formula.StoredText) <> FormulaShape(Actual, Variable.Formula.StoredText) then
+      Add(Format(rsTourDiffMember, [Name, 'formula', FormulaShape(Expected, Expected.Variables[Index].Formula.StoredText),
+        FormulaShape(Actual, Variable.Formula.StoredText)]));
+  end;
+  for Index := 0 to Actual.VariableCount - 1 do
+    if not Assigned(Expected.FindVariable(Actual.Variables[Index].Name)) then
+      Add(Format(rsTourNotExpected, [Actual.Variables[Index].Name]));
+  for Index := 0 to Expected.MaterialCount - 1 do
+  begin
+    Name := Expected.Materials[Index].Name;
+    Material := Actual.FindMaterialNamed(Name);
+    if Assigned(Material) then
+    begin
+      Message := ShapeDifference(Name, MaterialShape(Expected.Materials[Index]), MaterialShape(Material), tmAll);
+      Add(Message);
+    end
+    else
+      Add(Format(rsTourNotThere, [Name]));
+  end;
+  for Index := 0 to Actual.MaterialCount - 1 do
+    if not Assigned(Expected.FindMaterialNamed(Actual.Materials[Index].Name)) then
+      Add(Format(rsTourNotExpected, [Actual.Materials[Index].Name]));
 end;
 
 { TTourRunner }

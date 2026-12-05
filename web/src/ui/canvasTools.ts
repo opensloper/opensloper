@@ -371,7 +371,13 @@ export class SnapTool extends CanvasToolHandler {
     this.host.showSnap({
       kind,
       at: { x: numberField(answer, 'x') ?? 0, y: numberField(answer, 'y') ?? 0 },
-      guideFrom: lined === undefined ? undefined : this.host.pointAt(lined),
+      // A line's start lines up too, before it is a point
+      guideFrom:
+        lined !== undefined
+          ? this.host.pointAt(lined)
+          : (kind === 'horizontal' || kind === 'vertical') && this.startAt !== undefined
+            ? this.startAt
+            : undefined,
       preview: this.startAt !== undefined && preview !== undefined ? { kind: preview, from: this.startAt } : undefined,
     });
     this.host.showMessage(stringField(answer, 'description') ?? '');

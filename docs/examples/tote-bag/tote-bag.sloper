@@ -224,9 +224,9 @@
       "id": 29,
       "type": "offsetPoint",
       "name": "M",
-      "base": 27,
+      "base": 28,
       "mode": "polar",
-      "length": "10",
+      "length": "6",
       "angle": "270"
     },
     {
@@ -1127,9 +1127,8 @@
       "dx": "0",
       "dy": "4",
       "text": "Finished size\n{={1}} × {={2} - {3} / 2} × {={3}} cm",
-      "size": 12,
-      "print": true,
-      "align": "centre"
+      "size": 10,
+      "print": true
     },
     {
       "id": 105,
@@ -1141,9 +1140,8 @@
       "dx": "0",
       "dy": "4",
       "text": "Magnetic snap at the hole",
-      "size": 12,
-      "print": true,
-      "align": "centre"
+      "size": 10,
+      "print": true
     },
     {
       "id": 106,
@@ -1155,9 +1153,8 @@
       "dx": "0",
       "dy": "4",
       "text": "Turn in the sides and base,\nfold at the top and topstitch\nto the bag at the placement lines",
-      "size": 12,
-      "print": true,
-      "align": "centre"
+      "size": 10,
+      "print": true
     },
     {
       "id": 107,
@@ -1169,9 +1166,8 @@
       "dx": "0",
       "dy": "4",
       "text": "Fold the long edges to the centre line, then in half, and topstitch",
-      "size": 12,
-      "print": true,
-      "align": "centre"
+      "size": 10,
+      "print": true
     }
   ],
   "materials": [

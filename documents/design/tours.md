@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, and the engine's methods. The bubbles, the tour chip, the Tours dialog, the first-use hint and the tours themselves are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, and the tote bag tour (`data/tours/tote-bag.tour.json`). The bubbles, the tour chip, the Tours dialog, the first-use hint and the wallet tour are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -33,7 +33,7 @@ Each step:
 - `do[].params` takes any members (`mkAnyObject`). The API checks them when the call runs.
 - Loading is strict, since a tour should never half work:
   - Unknown members are refused, at the top, in a step and in a call, so a misspelt `wait` is never silently dropped.
-  - Text is plain: no control characters but line ends in `say`. Step ids, tool, tab, command and row names are letters, digits, `-` and `_`; object names are pattern names.
+  - Text is plain: no control characters but line ends in `say`. Step ids, tool, tab and command names are letters, digits, `-` and `_`. Row names are too, with `.` between parts, as a field's name has (`grainline.angle`). Object names are pattern names.
   - `tutorial` is a relative path of the guide ending in `.md`, with no `..`, so a tour cannot link elsewhere.
   - Limits: 500 steps, 200 calls a step, 200 names a wait, 2000 characters a `say`, 200 a title or name (`TOUR_MAX_*`).
 - Loading checks only the file's shape. `CheckTourNames` checks that tools, tabs and commands exist (`CANVAS_TOOL_NAMES`, `TOUR_TAB_NAMES`, the selection commands, transforms, piece views and `suggestSeams`, `convertUnits`, `newPattern`), and the caller checks the methods. A Properties row depends on the object, so the front end checks it when it shows the step.
@@ -110,7 +110,7 @@ A step ends when the user has done what it asks, checked after each change and e
 | `{"x": 0, "y": 40}` | In open space, in the pattern's unit, y down |
 
 - Offsets and places are at most `TOUR_MAX_OFFSET` (10000) units from where they are measured from.
-- A Line or Curve tool's first click in open space only starts the line: its point is made with the edge, at the second click, as for the user. So the second click cannot be placed from it, and is given in open space too. The point it makes is then across and down from the first, not level with it.
+- A Line or Curve tool's first click in open space, or level with a point, only starts the line: its point is made with the edge, at the second click, as for the user. So the second click cannot be placed from it. It is placed from another point, or in open space. A second click level with the start still makes a Length from it, as for the user.
 
 - A click snaps as the user's would, with a fixed radius in mm (`TOUR_SNAP_RADIUS`), the same in the reference, on the desktop and on the web, whatever the zoom. So a click level with A makes an offset from A, as the tutorial says.
 - The Line and Curve tools carry on from click to click within a step, as they do for the user. Choosing a tool, or the step's end, stops them.
@@ -226,6 +226,6 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 ## Tours and the tutorials
 
 - The tote bag tour comes first. Its example pattern was built through the API in the tutorial's click order, so the tour's `do` calls are those calls and its points get the tutorial's names. Then the card wallet.
-- A test replays every bundled tour and compares the result with its example pattern, `docs/examples/<name>/<name>.sloper`, object by object, so a tour that drifts from its tutorial fails.
+- A test replays every bundled tour and compares the result with its example pattern, `docs/examples/<name>/<name>.sloper`, object by object (`PatternDifferences`), so a tour that drifts from its tutorial fails. It also checks that each step's Show me ends with the step done.
 - Later, the tutorial page and the tour could be written from one source, as the reference pages are.
 - Tours are in English, as the user guide is. When the apps are translated, a tour's texts are translated with them, a file per language beside the English one (`tote-bag.de.json`, its `say` only).

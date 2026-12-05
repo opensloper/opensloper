@@ -39,6 +39,9 @@ you can draft a whole outline with the Line or Curve tool alone:
 - The first click in open space makes a free point.
 - Each later click in open space makes a point across and down from the
   point before, such as *New point 120 across and 80 down from B*.
+- A click level with the point before, or straight above or below it, makes
+  a point that distance from it, with a Length. This works for the second
+  click too, before the first point is made.
 - Moving the first point moves the whole outline, and an across or down
   length can become a formula, such as `@waist / 4`.
 - Click the first point again to close the outline.

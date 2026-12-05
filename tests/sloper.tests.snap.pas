@@ -49,6 +49,7 @@ type
     // A line's end in open space is an offset across and down from its start
     procedure TestLineEndOffset;
     procedure TestLineEndKeepsOtherSnaps;
+    procedure TestLineEndLevelWithUnmadeStart;
     procedure TestSplitPartsDoNotCross;
     procedure TestDescriptions;
     procedure TestObjectKeys;
@@ -64,7 +65,8 @@ type
 implementation
 
 uses
-  SysUtils, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Units;
+  SysUtils, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Units, Sloper.Document.PatternDocument,
+  Sloper.Editor.ToolEdits, Sloper.Editor.SelectionEdits;
 
 const
   RADIUS = 2;
@@ -232,6 +234,45 @@ begin
   AssertTrue('a point', LineEndSnap(Snap(99, 1, '1'), Start).Kind = snPoint);
   AssertTrue('an edge', LineEndSnap(Snap(70, -1.5, '1'), Start).Kind = snEdge);
   AssertTrue('level with the start', LineEndSnap(Snap(-60, 0.8, '1'), Start).Kind = snHorizontal);
+end;
+
+// A line begun in open space can end level with its start: a Length from
+// the start once the click makes it, as the tutorials have it
+procedure TTestSnap.TestLineEndLevelWithUnmadeStart;
+var
+  Start, Finish: TSnap;
+  Document: TPatternDocument;
+  Click: TToolClick;
+  EndKey: string;
+  Made: TDraftObject;
+begin
+  Start := Snap(300, 300);
+  AssertTrue('the start is open space', Start.Kind = snFree);
+  Finish := FindLineEndSnap(FPattern, Vec2(360, 300.8), RADIUS, Start);
+  AssertTrue('level with the start', Finish.Kind = snHorizontal);
+  AssertEquals('not a point yet', '', Finish.PointKey);
+  AssertEquals(Format(rsSnapRight, ['60 mm', rsSnapTheStart]), SnapDescription(FPattern, Finish));
+  // Level with B as well, at x 100: the start comes first
+  Finish := FindLineEndSnap(FPattern, Vec2(100.5, 300.6), RADIUS, Start);
+  AssertTrue('the start before B', (Finish.Kind = snHorizontal) and (Finish.PointKey = ''));
+  Document := TPatternDocument.Create;
+  try
+    Click := Default(TToolClick);
+    Click.Tool := 'line';
+    Click.Radius := RADIUS;
+    Click.HasStart := True;
+    Click.Start := FindSnap(Document.Pattern, Vec2(0, 0), RADIUS);
+    Click.StartAt := Vec2(0, 0);
+    Click.At := Vec2(400, 0.8);
+    AssertTrue('a line', ToolClickStep(Document, Click, EndKey).Done);
+    Made := Document.Pattern.FindNode(EndKey) as TDraftObject;
+    AssertTrue('an offset point', Made is TOffsetPoint);
+    AssertTrue('a Length', TOffsetPoint(Made).Mode = omPolar);
+    AssertEquals('from the start', Document.Pattern.FindObject('A').Key, TOffsetPoint(Made).Base);
+    AssertEquals('400', Document.Pattern.FormulaText(Made, 'length'));
+  finally
+    FreeAndNil(Document);
+  end;
 end;
 
 procedure TTestSnap.TestSplitPartsDoNotCross;
