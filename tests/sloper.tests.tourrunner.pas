@@ -65,12 +65,13 @@ type
     procedure TestShowMeDrawsAsTheTourDoes;
     procedure TestVariableFormulasIgnoreCase;
     procedure TestItemMessages;
+    procedure TestBubblePlace;
   end;
 
 implementation
 
 uses
-  SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry;
+  SysUtils, Classes, Types, StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry;
 
 const
   TOUR =
@@ -590,6 +591,7 @@ begin
     repeat
       Inc(Count);
       Name := Copy(Search.Name, 1, Length(Search.Name) - Length(SUFFIX));
+      AssertTrue(Name + ' is in BUNDLED_TOURS, for the Tours dialog', AnsiMatchStr(Name, BUNDLED_TOURS));
       AssertTrue(Err, ReadTextFile(ConcatPaths([Folder, Search.Name]), Text, Err));
       Tour := TTour.Create;
       Runner := nil;
@@ -625,7 +627,7 @@ begin
   finally
     FindClose(Search);
   end;
-  AssertTrue('the tours are found', Count > 0);
+  AssertEquals('every bundled tour is there', Length(BUNDLED_TOURS), Count);
 end;
 
 // The window's Draw as is the user's, not the tour's: Show me draws as the
@@ -675,6 +677,32 @@ begin
   AssertEquals(Format(rsTourCallFailed, ['s', Format(rsTourNotANumber, ['big'])]), Err);
 end;
 
+// As the web's placeBubble tests: right of a tool, left of a side tab, below
+// a wide target, and above one at the foot, always in the window
+procedure TTestTourRunner.TestBubblePlace;
+const
+  SIZE: TSize = (cx: 300; cy: 200);
+  WINDOW: TSize = (cx: 1000; cy: 700);
+var
+  Side: TTourBubbleSide;
+  At: TPoint;
+begin
+  At := PlaceTourBubble(Rect(10, 100, 40, 130), SIZE, WINDOW, 14, 8, Side);
+  AssertTrue('right of a tool', Side = tbsLeft);
+  AssertTrue(At.X > 40);
+  AssertTrue((At.Y >= 8) and (At.Y + SIZE.cy <= WINDOW.cy));
+  At := PlaceTourBubble(Rect(960, 100, 990, 130), SIZE, WINDOW, 14, 8, Side);
+  AssertTrue('left of a side tab', Side = tbsRight);
+  AssertTrue(At.X + SIZE.cx < 960);
+  At := PlaceTourBubble(Rect(0, 0, 1000, 40), SIZE, WINDOW, 14, 8, Side);
+  AssertTrue('below a wide target', Side = tbsTop);
+  AssertTrue((At.X >= 8) and (At.X + SIZE.cx <= WINDOW.cx - 8));
+  At := PlaceTourBubble(Rect(0, 600, 1000, 690), SIZE, WINDOW, 14, 8, Side);
+  AssertTrue('above one at the foot', Side = tbsBottom);
+  AssertTrue(At.Y >= 8);
+end;
+
 initialization
   RegisterTest(TTestTourRunner);
+
 end.

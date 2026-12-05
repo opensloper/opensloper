@@ -94,6 +94,8 @@ type
     FLabelMode: TLabelMode;
     FExtraLabelKeys: TStringArray;
     FDrawRole: TEdgeRole;
+    // Where a guided tour's Show me is about to click, in mm; NaN when hidden
+    FTourPointer: TVec2;
     FShowPieceFills: boolean;
     // The problems the overlay marks, worked out again after each change
     FShowProblems, FProblemsStale: boolean;
@@ -139,6 +141,7 @@ type
     FGradeGhosts: TGradeGhostArray;
     function DragLocked: boolean;
     procedure DrawDragGuide;
+    procedure DrawTourPointer;
     procedure TakeFocus;
     function NoteValues: TFieldValues;
     function NotesHere(X, Y: integer): TStringArray;
@@ -227,6 +230,13 @@ type
     procedure SelectObjects(const Keys: TStringArray);
     // Brings the selection into view at the current zoom
     procedure RevealSelection;
+    // Brings a place, in mm, into view at the current zoom, for a guided tour
+    procedure RevealPlace(const At: TVec2);
+    // A place in mm on the canvas, in its client pixels
+    function PlaceToClient(const At: TVec2): TPoint;
+    // A guided tour's Show me pointer, drawn at a place in mm until hidden
+    procedure ShowTourPointer(const At: TVec2);
+    procedure HideTourPointer;
     procedure ZoomToSelection;
     // Copies the selection with a transform, placed by clicks on the canvas
     // with a ghost of the copies following the pointer
@@ -356,6 +366,9 @@ const
   EDGE_HIT_RADIUS = 5;
   DRAG_THRESHOLD = 3;
   FIT_MARGIN = 40;
+  // Show me's pointer in a guided tour: its radius in pixels at 96 dpi, and #2574D6
+  TOUR_POINTER_RADIUS = 9;
+  TOUR_POINTER_COLOR = $D67425;
   WHEEL_PAN_PIXELS = 60;
   // Arrow-key nudges in mm
   NUDGE_STEP = 1;
@@ -429,6 +442,7 @@ var
 begin
   inherited Create(AOwner);
   FView := DefaultView;
+  FTourPointer := Vec2(NaN, NaN);
   FShowPieceFills := True;
   FShowProblems := True;
   FProblemsStale := True;
@@ -622,6 +636,41 @@ begin
   if Assigned(FDocument) and ObjectsBounds(FDocument.Pattern, FSelection, Bounds) then
   begin
     FView.Reveal(Bounds, ClientWidth, ClientHeight, FIT_MARGIN);
+    Invalidate;
+  end;
+end;
+
+procedure TPatternCanvas.RevealPlace(const At: TVec2);
+var
+  Bounds: TRect2;
+begin
+  Bounds.MinX := At.X;
+  Bounds.MaxX := At.X;
+  Bounds.MinY := At.Y;
+  Bounds.MaxY := At.Y;
+  FView.Reveal(Bounds, ClientWidth, ClientHeight, FIT_MARGIN);
+  Invalidate;
+end;
+
+function TPatternCanvas.PlaceToClient(const At: TVec2): TPoint;
+var
+  Shown: TVec2;
+begin
+  Shown := FView.ToScreen(At);
+  Result := Point(Round(Shown.X), Round(Shown.Y));
+end;
+
+procedure TPatternCanvas.ShowTourPointer(const At: TVec2);
+begin
+  FTourPointer := At;
+  Invalidate;
+end;
+
+procedure TPatternCanvas.HideTourPointer;
+begin
+  if not IsNan(FTourPointer.X) then
+  begin
+    FTourPointer := Vec2(NaN, NaN);
     Invalidate;
   end;
 end;
@@ -868,6 +917,21 @@ end;
 
 // The path the dragged point keeps to: the locked field's, or the plain
 // field's of a point whose other field is a formula
+// A blue disc ringed in white, as the web's tour pointer
+procedure TPatternCanvas.DrawTourPointer;
+var
+  At: TPoint;
+  Radius: integer;
+begin
+  At := PlaceToClient(FTourPointer);
+  Radius := Scale96ToForm(TOUR_POINTER_RADIUS);
+  Canvas.Pen.Color := clWhite;
+  Canvas.Pen.Width := Scale96ToForm(2);
+  Canvas.Brush.Style := bsSolid;
+  Canvas.Brush.Color := TOUR_POINTER_COLOR;
+  Canvas.Ellipse(At.X - Radius, At.Y - Radius, At.X + Radius + 1, At.Y + Radius + 1);
+end;
+
 procedure TPatternCanvas.DrawDragGuide;
 var
   Node: TEvalNode;
@@ -2082,6 +2146,8 @@ begin
     end;
   end;
   FPainter.EndFrame(Canvas);
+  if not IsNan(FTourPointer.X) then
+    DrawTourPointer;
   UpdateScrollBars;
   StoreView;
   // Any change at all moves the rulers, so this is not a tolerance compare

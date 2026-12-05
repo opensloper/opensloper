@@ -155,6 +155,9 @@ type
     FRefreshFocused: boolean;
     // The Locked box, which stays usable while the rest is read-only
     FLockBox: TCheckBox;
+    // The rows AddRow was given an id for, and their controls
+    FRowIds: TStringArray;
+    FRowControls: array of TControl;
     // The row whose formula suggestions are open, or -1, with its object and field
     FSuggestRow: integer;
     FSuggestKey, FSuggestField: string;
@@ -293,14 +296,20 @@ type
     // A change from the panel is being committed
     property Committing: boolean read FCommitting;
     function AddLabel(const ACaption: string): TLabel;
-    procedure AddRow(const ACaption: string; Value: TControl);
+    // Id names the row as Sloper.Editor.PropertyRows does, for RowControl
+    procedure AddRow(const ACaption: string; Value: TControl; const Id: string = '');
     function AddTextRow(const ACaption, AText: string): TGridLabel;
     // Items in the order of the value they stand for; the handler is set after
     // them, and the caller sets the choice
-    function AddChoiceRow(const ACaption: string; const Items: array of string; Handler: TNotifyEvent): TComboBox;
+    function AddChoiceRow(const ACaption: string; const Items: array of string; Handler: TNotifyEvent;
+      const Id: string = ''): TComboBox;
     function AddEditRow(const ACaption: string; Kind: TFieldRowKind; const FieldName: string): TEdit;
     // Puts the cursor in this field's row, with its text selected
     procedure FocusFormulaRow(const FieldName: string);
+    // The control of the row with this id, as Sloper.Editor.PropertyRows
+    // names rows (a formula's row by its field), for a guided tour to point
+    // at; nil when the object shown has no such row
+    function RowControl(const Id: string): TControl;
   end;
 
 resourcestring
@@ -792,6 +801,8 @@ begin
   FDivider := nil;
   FLockBox := nil;
   FRows := nil;
+  FRowIds := nil;
+  FRowControls := nil;
   FFirstRow := nil;
   FLastRow := nil;
   FLastControl := nil;
@@ -841,10 +852,15 @@ end;
 
 // A name in the left column beside Value in the right; the value sets the
 // row's height and the divider sets where the columns meet
-procedure TPropertiesPanel.AddRow(const ACaption: string; Value: TControl);
+procedure TPropertiesPanel.AddRow(const ACaption: string; Value: TControl; const Id: string);
 var
   NameLabel: TGridLabel;
 begin
+  if Id <> '' then
+  begin
+    Insert(Id, FRowIds, Length(FRowIds));
+    Insert(Value, FRowControls, Length(FRowControls));
+  end;
   Value.Parent := Self;
   Value.Anchors := [akLeft, akTop, akRight];
   Value.AnchorSideLeft.Control := FDivider;
@@ -878,7 +894,8 @@ begin
   AddRow(ACaption, Result);
 end;
 
-function TPropertiesPanel.AddChoiceRow(const ACaption: string; const Items: array of string; Handler: TNotifyEvent): TComboBox;
+function TPropertiesPanel.AddChoiceRow(const ACaption: string; const Items: array of string; Handler: TNotifyEvent;
+  const Id: string): TComboBox;
 var
   Item: string;
 begin
@@ -887,7 +904,7 @@ begin
   for Item in Items do
     Result.Items.Add(Item);
   Result.OnChange := Handler;
-  AddRow(ACaption, Result);
+  AddRow(ACaption, Result, Id);
 end;
 
 function TPropertiesPanel.AddEditRow(const ACaption: string; Kind: TFieldRowKind; const FieldName: string): TEdit;
@@ -1183,6 +1200,20 @@ begin
     if (FRows[Result].Kind = frFormula) and (FRows[Result].FieldName = FieldName) then
       Exit;
   Result := -1;
+end;
+
+function TPropertiesPanel.RowControl(const Id: string): TControl;
+var
+  Index: integer;
+begin
+  for Index := 0 to High(FRows) do
+    if ((FRows[Index].Kind = frName) and (Id = PROPERTY_ROW_NAME)) or
+      ((FRows[Index].Kind = frFormula) and (FRows[Index].FieldName = Id)) then
+      Exit(FRows[Index].Edit);
+  for Index := 0 to High(FRowIds) do
+    if FRowIds[Index] = Id then
+      Exit(FRowControls[Index]);
+  Result := nil;
 end;
 
 procedure TPropertiesPanel.FocusFormulaRow(const FieldName: string);
@@ -1631,7 +1662,7 @@ begin
         FLockBox.Hint := rsPropLockedHint;
         FLockBox.ShowHint := True;
         FLockBox.OnClick := @LockClick;
-        Panel.AddRow(rsPropLocked, FLockBox);
+        Panel.AddRow(rsPropLocked, FLockBox, PROPERTY_ROW_LOCKED);
         Panel.FLockBox := FLockBox;
       end;
     end;
@@ -1795,20 +1826,22 @@ begin
     spType:
       if CanChangeType(Node) then
       begin
-        FTypeBox := Panel.AddChoiceRow(rsPropType, EdgeTypeChoices(Node), nil);
+        FTypeBox := Panel.AddChoiceRow(rsPropType, EdgeTypeChoices(Node), nil, PROPERTY_ROW_TYPE);
         FTypeBox.ItemIndex := FTypeBox.Items.IndexOf(TypeCaption(Node));
         FTypeBox.OnChange := @TypeChange;
       end;
     spRows:
     begin
       if HasEndRow(Panel.Document.Pattern, TEdgeObject(Node), True) then
-        FEndBoxes[True] := Panel.AddChoiceRow(rsPropStartPoint, EdgeEndChoices(Panel.Document.Pattern), @EndChange);
+        FEndBoxes[True] := Panel.AddChoiceRow(rsPropStartPoint, EdgeEndChoices(Panel.Document.Pattern), @EndChange,
+          PROPERTY_ROW_START_POINT);
       if HasEndRow(Panel.Document.Pattern, TEdgeObject(Node), False) then
-        FEndBoxes[False] := Panel.AddChoiceRow(rsPropEndPoint, EdgeEndChoices(Panel.Document.Pattern), @EndChange);
+        FEndBoxes[False] := Panel.AddChoiceRow(rsPropEndPoint, EdgeEndChoices(Panel.Document.Pattern), @EndChange,
+          PROPERTY_ROW_END_POINT);
       RoleNames := nil;
       for Role := Low(TEdgeRole) to High(TEdgeRole) do
         Insert(RoleCaption(Role), RoleNames, Length(RoleNames));
-      FRoleBox := Panel.AddChoiceRow(rsPropRole, RoleNames, @RoleChange);
+      FRoleBox := Panel.AddChoiceRow(rsPropRole, RoleNames, @RoleChange, PROPERTY_ROW_ROLE);
       FMarkedOnText := Panel.AddTextRow(rsPropMarkedOn, '');
     end;
   end;
@@ -1902,7 +1935,7 @@ begin
   if Place <> spRows then
     Exit;
   // In the order of TPointMarker
-  FMarkerBox := Panel.AddChoiceRow(rsPropMarker, MarkerChoices, @MarkerChange);
+  FMarkerBox := Panel.AddChoiceRow(rsPropMarker, MarkerChoices, @MarkerChange, PROPERTY_ROW_MARKER);
   for Index := 0 to Node.FieldCount - 1 do
     if IsMarkerField(Node.Fields[Index].Name) then
       Panel.AddEditRow(FieldCaption(Node.Fields[Index].Name), frFormula, Node.Fields[Index].Name);
@@ -1971,15 +2004,16 @@ begin
   FModeBox := nil;
   FEndBox := nil;
   if Node is TOffsetPoint then
-    FModeBox := Panel.AddChoiceRow(rsPropOffsetBy, OffsetModeChoices, nil)
+    FModeBox := Panel.AddChoiceRow(rsPropOffsetBy, OffsetModeChoices, nil, PROPERTY_ROW_OFFSET_MODE)
   else if (Node is TAlongEdgePoint) or (Node is TBetweenPoint) then
   begin
     if Node is TAlongEdgePoint then
     begin
-      FEndBox := Panel.AddChoiceRow(rsPropInputMeasuredFrom, PointMeasureEndChoices(Panel.Document.Pattern, TAlongEdgePoint(Node)), nil);
+      FEndBox := Panel.AddChoiceRow(rsPropInputMeasuredFrom, PointMeasureEndChoices(Panel.Document.Pattern, TAlongEdgePoint(Node)), nil,
+        PROPERTY_ROW_MEASURE_END);
       FEndBox.OnChange := @EndChange;
     end;
-    FModeBox := Panel.AddChoiceRow(rsPropMeasureBy, PointMeasureChoices, nil);
+    FModeBox := Panel.AddChoiceRow(rsPropMeasureBy, PointMeasureChoices, nil, PROPERTY_ROW_MEASURE_MODE);
   end;
   if Assigned(FModeBox) then
     FModeBox.OnChange := @ModeChange;
@@ -2081,7 +2115,7 @@ begin
     Panel.AddTextRow(rsPropRepeatFrom, NameOf(ARepeat.FirstPoint));
     Panel.AddTextRow(rsPropRepeatTo, NameOf(ARepeat.LastPoint));
   end;
-  FEndsBox := Panel.AddChoiceRow(rsPropEnds, RepeatEndsChoices, @EndsChange);
+  FEndsBox := Panel.AddChoiceRow(rsPropEnds, RepeatEndsChoices, @EndsChange, PROPERTY_ROW_ENDS);
 end;
 
 procedure TRepeatSection.Refresh(Node: TEvalNode);
@@ -2182,12 +2216,12 @@ begin
   if Note.IsStamp then
   begin
     FNoteText.Hint := rsPropStampTextHint;
-    Panel.AddRow(rsPropStampText, FNoteText);
+    Panel.AddRow(rsPropStampText, FNoteText, PROPERTY_ROW_NOTE_TEXT);
   end
   else
   begin
     FNoteText.Hint := rsPropNoteTextHint;
-    Panel.AddRow(rsPropNoteText, FNoteText);
+    Panel.AddRow(rsPropNoteText, FNoteText, PROPERTY_ROW_NOTE_TEXT);
   end;
   FNoteRefusal := Panel.AddLabel('');
   FNoteRefusal.Font.Color := clRed;
@@ -2206,22 +2240,22 @@ begin
     FStampScale.Increment := STAMP_SCALE_STEP;
     FStampScale.DecimalPlaces := STAMP_SCALE_DECIMALS;
     FStampScale.OnChange := @ScaleChange;
-    Panel.AddRow(rsPropStampScale, FStampScale);
+    Panel.AddRow(rsPropStampScale, FStampScale, PROPERTY_ROW_STAMP_SCALE);
   end;
   FNotePrint := TCheckBox.Create(Panel);
   FNotePrint.Caption := rsPropNotePrintCaption;
   FNotePrint.OnClick := @PrintClick;
-  Panel.AddRow(rsPropNotePrint, FNotePrint);
+  Panel.AddRow(rsPropNotePrint, FNotePrint, PROPERTY_ROW_NOTE_PRINT);
   if not Note.IsStamp then
     AddTextNoteRows;
   FNoteBoxCheck := TCheckBox.Create(Panel);
   FNoteBoxCheck.Caption := rsPropNoteBoxCaption;
   FNoteBoxCheck.OnClick := @LookChange;
-  Panel.AddRow(rsPropNoteBox, FNoteBoxCheck);
+  Panel.AddRow(rsPropNoteBox, FNoteBoxCheck, PROPERTY_ROW_NOTE_BOX);
   if not Note.IsStamp then
   begin
     FNoteFontBox := NewFontBox(Panel, @FontChange);
-    Panel.AddRow(rsPropNoteFont, FNoteFontBox);
+    Panel.AddRow(rsPropNoteFont, FNoteFontBox, PROPERTY_ROW_NOTE_FONT);
     FNoteBoldCheck := TCheckBox.Create(Panel);
     FNoteBoldCheck.Caption := rsPropNoteBold;
     FNoteBoldCheck.OnClick := @LookChange;
@@ -2243,9 +2277,10 @@ begin
   FNoteSize.Increment := NOTE_SIZE_STEP;
   FNoteSize.DecimalPlaces := 1;
   FNoteSize.OnChange := @SizeChange;
-  Panel.AddRow(rsPropNoteSize, FNoteSize);
+  Panel.AddRow(rsPropNoteSize, FNoteSize, PROPERTY_ROW_NOTE_SIZE);
   // In the order of TTextAlign
-  FNoteAlignBox := Panel.AddChoiceRow(rsPropNoteAlign, [rsPropNoteAlignLeft, rsPropNoteAlignCentre, rsPropNoteAlignRight], @LookChange);
+  FNoteAlignBox := Panel.AddChoiceRow(rsPropNoteAlign, [rsPropNoteAlignLeft, rsPropNoteAlignCentre, rsPropNoteAlignRight], @LookChange,
+    PROPERTY_ROW_NOTE_ALIGN);
 end;
 
 procedure TNoteSection.AddAnchorRows(Note: TNoteObject);
@@ -2256,7 +2291,7 @@ begin
   if Note.Anchor <> naFree then
     // In the order of TNoteLeader
     FNoteLeaderBox := Panel.AddChoiceRow(rsPropNoteLeader, [rsPropNoteLeaderNone, rsPropNoteLeaderArrow, rsPropNoteLeaderDot,
-      rsPropNoteLeaderLine], @LookChange);
+      rsPropNoteLeaderLine], @LookChange, PROPERTY_ROW_NOTE_LEADER);
   FNoteAnchorText := Panel.AddTextRow(rsPropNoteAnchor, '');
   if Note.Anchor <> naFree then
   begin

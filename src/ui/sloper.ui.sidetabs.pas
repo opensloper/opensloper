@@ -109,6 +109,7 @@ type
     // The width to open out to again after folding
     FOpenWidth: integer;
     FOnCollapsedChange: TNotifyEvent;
+    FOnActiveChange: TNotifyEvent;
     function TitleHeight: integer;
     function StripWidth: integer;
     function SectionOf(Content: TWinControl): TSideTabSection;
@@ -145,6 +146,11 @@ type
     property Collapsed: boolean read FCollapsed write SetCollapsed;
     // After folding or opening out, so the form can hide its splitter
     property OnCollapsedChange: TNotifyEvent read FOnCollapsedChange write FOnCollapsedChange;
+    // After another tab is opened, as a guided tour checks
+    property OnActiveChange: TNotifyEvent read FOnActiveChange write FOnActiveChange;
+    // The icon of the tab with this key, for a guided tour to point at; nil
+    // when no shown tab has it
+    function ButtonOf(const AKey: string): TControl;
   end;
 
 implementation
@@ -578,7 +584,9 @@ end;
 procedure TSideTabs.Activate(Section: TSideTabSection);
 var
   Other: TSideTabSection;
+  Opened: boolean;
 begin
+  Opened := FActive <> Section;
   FActive := Section;
   DisableAlign;
   try
@@ -594,6 +602,18 @@ begin
   end;
   FTitle.Invalidate;
   SetCollapsed(False);
+  if Opened and Assigned(FOnActiveChange) then
+    FOnActiveChange(Self);
+end;
+
+function TSideTabs.ButtonOf(const AKey: string): TControl;
+var
+  Section: TSideTabSection;
+begin
+  for Section in FSections do
+    if (Section.Key = AKey) and Section.Shown then
+      Exit(Section.Button);
+  Result := nil;
 end;
 
 // The open tab's icon folds the panel, or opens it out again

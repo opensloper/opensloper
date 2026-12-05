@@ -25,6 +25,9 @@ unit Sloper.UI.Help;
 interface
 
 procedure ShowUserGuide;
+// A page of the guide, by its folder under the guide (TourGuidePage), as a
+// tour's tutorial page: the offline copy's, else the site's
+procedure ShowGuidePage(const Page: string);
 
 resourcestring
   rsMenuUserGuide = '&User Guide';
@@ -50,6 +53,31 @@ begin
   end;
   if not Opened then
     MessageDlg(Format(rsUserGuideFailed, [Page]), mtError, [mbOK], 0);
+end;
+
+procedure ShowGuidePage(const Page: string);
+var
+  Address: string;
+  Opened: boolean;
+begin
+  Address := TAppPaths.UserGuideFile;
+  if Address <> '' then
+  begin
+    // The offline copy links its pages as folder/index.html
+    Address := ConcatPaths([ExtractFileDir(Address), StringReplace(Page, '/', PathDelim, [rfReplaceAll]),
+      ExtractFileName(Address)]);
+    if FileExists(Address) then
+      Opened := OpenDocument(Address)
+    else
+      Opened := OpenURL(USER_GUIDE_URL + Page);
+  end
+  else
+  begin
+    Address := USER_GUIDE_URL + Page;
+    Opened := OpenURL(Address);
+  end;
+  if not Opened then
+    MessageDlg(Format(rsUserGuideFailed, [Address]), mtError, [mbOK], 0);
 end;
 
 end.

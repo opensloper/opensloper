@@ -29,7 +29,7 @@ unit Sloper.Editor.Tour;
 interface
 
 uses
-  SysUtils, Classes, fpjson, Sloper.Core.Geometry, Sloper.Core.Tour, Sloper.Core.Pattern, Sloper.Editor.Snap,
+  SysUtils, Classes, Types, fpjson, Sloper.Core.Geometry, Sloper.Core.Tour, Sloper.Core.Pattern, Sloper.Editor.Snap,
   Sloper.Document.PatternDocument;
 
 const
@@ -141,7 +141,15 @@ type
     property Reference: TPattern read GetReference;
   end;
 
+  // The side of the bubble that faces what it points at
+  TTourBubbleSide = (tbsLeft, tbsRight, tbsTop, tbsBottom);
+
 const
+  // The gap between a tour's bubble and what it points at, and between the
+  // bubble and the window's edge, in pixels at 96 dpi
+  TOUR_BUBBLE_GAP = 14;
+  TOUR_BUBBLE_MARGIN = 8;
+
   // The side panel's tabs a tour may name, as both editors name them
   TOUR_TAB_NAMES: array[0..7] of string = ('properties', 'objects', 'garment', 'variables', 'measurements', 'materials',
     'features', 'problems');
@@ -151,6 +159,13 @@ const
 // tour's own calls by then. Rows of the Properties tab depend on the object,
 // so the front end checks them when it shows the step
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
+// Where a tour's bubble of size Size goes beside Target, in a window of size
+// Window: to the right, else left, below or above, kept in the window; Side
+// is its side that faces the target. Gap and Margin in pixels, as
+// TOUR_BUBBLE_GAP and TOUR_BUBBLE_MARGIN scaled. As web/src/ui/tourBubble.ts's
+// placeBubble
+function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;
+  out Side: TTourBubbleSide): TPoint;
 // Where a place is, in mm, from the pattern's names; False, saying why, when
 // what it names is not there
 function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;
@@ -193,7 +208,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.Draft,
+  Math, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.Draft,
   Sloper.Core.Variables, Sloper.Core.Materials, Sloper.Core.PatternFile, Sloper.Core.OperationInfo, Sloper.Editor.Tools,
   Sloper.Core.Transform, Sloper.Editor.SelectionEdits, Sloper.Editor.TransformPlace, Sloper.Editor.PieceView,
   Sloper.Editor.ToolEdits, Sloper.Editor.PropertyRows;
@@ -1160,6 +1175,46 @@ begin
     if Action.Kind in [taCall, taClick, taDrag, taCommand, taSet] then
       Exit(True);
   Result := False;
+end;
+
+function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;
+  out Side: TTourBubbleSide): TPoint;
+
+  function ClampX(X: integer): integer;
+  begin
+    Result := Max(Margin, Min(X, Window.cx - Size.cx - Margin));
+  end;
+
+  function ClampY(Y: integer): integer;
+  begin
+    Result := Max(Margin, Min(Y, Window.cy - Size.cy - Margin));
+  end;
+
+var
+  MiddleX, MiddleY: integer;
+begin
+  MiddleX := (Target.Left + Target.Right) div 2;
+  MiddleY := (Target.Top + Target.Bottom) div 2;
+  if Target.Right + Gap + Size.cx + Margin <= Window.cx then
+  begin
+    Side := tbsLeft;
+    Result := Point(ClampX(Target.Right + Gap), ClampY(MiddleY - Size.cy div 2));
+  end
+  else if Target.Left - Gap - Size.cx >= Margin then
+  begin
+    Side := tbsRight;
+    Result := Point(ClampX(Target.Left - Gap - Size.cx), ClampY(MiddleY - Size.cy div 2));
+  end
+  else if Target.Bottom + Gap + Size.cy + Margin <= Window.cy then
+  begin
+    Side := tbsTop;
+    Result := Point(ClampX(MiddleX - Size.cx div 2), Target.Bottom + Gap);
+  end
+  else
+  begin
+    Side := tbsBottom;
+    Result := Point(ClampX(MiddleX - Size.cx div 2), ClampY(Target.Top - Gap - Size.cy));
+  end;
 end;
 
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;

@@ -74,6 +74,9 @@ type
     // The toolbar and menu icons, found the same way; '' when they are not there
     class function IconDir: string;
     class function IconDirIn(const Folder: string): string;
+    // The guided tours bundled in data/tours, found as the icons are; '' when missing
+    class function TourDir: string;
+    class function TourDirIn(const Folder: string): string;
     // The fonts bundled for drawing text into images, data/fonts
     class function FontDir: string;
     class function FontDirIn(const Folder: string): string;
@@ -128,6 +131,7 @@ const
   DATA_FOLDER = 'data';
   CATALOGUE_FILE_NAME = 'measurement-catalogue.json';
   ICON_FOLDER = 'icons';
+  TOUR_FOLDER = 'tours';
   FONT_FOLDER = 'fonts';
   BLENDER_FOLDER = 'blender';
   BLENDER_SCRIPT_NAME = 'drape.py';
@@ -337,6 +341,16 @@ end;
 class function TAppPaths.IconDir: string;
 begin
   Result := IconDirIn(ExeDir);
+end;
+
+class function TAppPaths.TourDir: string;
+begin
+  Result := TourDirIn(ExeDir);
+end;
+
+class function TAppPaths.TourDirIn(const Folder: string): string;
+begin
+  Result := DataPathIn(Folder, TOUR_FOLDER, True);
 end;
 
 class function TAppPaths.IconDirIn(const Folder: string): string;
