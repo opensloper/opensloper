@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, and the engine's methods. The bubbles and the tours themselves are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, and the engine's methods. The bubbles, the tour chip, the Tours dialog, the first-use hint and the tours themselves are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -12,7 +12,7 @@ A tour is data, not code: a JSON file (`.tour.json`, `format` `tour`, `version` 
 
 | Member | Meaning |
 | --- | --- |
-| `title` | The tour's name in the Help menu's list, plain text |
+| `title` | The tour's name in the Tours dialog, plain text |
 | `description` | One sentence for the list, plain text |
 | `units` | The unit of the new pattern the tour starts with: `mm`, `cm` or `in` |
 | `tutorial` | The tutorial page it follows, a path under `docs/` (`tutorials/tote-bag.md`), for the link at the end |
@@ -137,12 +137,46 @@ A step ends when the user has done what it asks, checked after each change and e
 
 ## Moving through a tour
 
-- **Start**: Help → Tours… lists the bundled tours. Starting one is like File → New: the window asks to save unsaved work, then makes an empty pattern in the tour's unit, with no file.
-- **Back** and **Start from step…** rebuild the pattern: a fresh pattern, then every earlier step's `do`. This always gives the state the step expects, whatever the user did. They ask first when the user has changed the pattern since the tour's last step.
-- **Leave**: the bubble's close button. The pattern stays, so the user can carry on alone or save it.
-- **Picking up again**: the step's `id` is kept in the preferences (on the web, in the browser's storage), and the tour offers to start from it.
+There is no Tours panel. Choosing a tour is one choice, made once, so it is a dialog. While a tour runs, the user is on other tabs (Variables, Properties, Features), so a panel would be hidden when it is needed. Every control of a running tour is on the bubble, which is where the user is looking.
+
+**Choosing a tour.** Help → Tours… on the desktop, and *Tours…* in the *Help…* box on the web, open the Tours dialog.
+
+- It lists the bundled tours, each with its title, description and progress: *Not started*, *At step 4 of 12* or *Finished*.
+- **Start** begins at the first step. **Continue** picks up at the step reached. **Start from step…** lists the steps, by number and the first line of `say`.
+- Starting is like File → New: the window asks to save unsaved work, then makes the pattern as at that step, in the tour's unit, with no file.
+
+**The bubble's controls.**
+
+| Control | Does |
+| --- | --- |
+| **Next** | The next step, once this one is done (or at once, when it has no wait) |
+| **Show me** | Does the step for the user, item by item |
+| **Back** | The step before, rebuilding the pattern |
+| **Pause** | Folds the bubble into the tour chip (below) |
+| **⋯** menu | **Start over**, **Start from step…** and **Tutorial page** |
+| Close | Leaves the tour. The pattern stays, so the user can carry on alone or save it |
+
+- **Back**, **Start over** and **Start from step…** rebuild the pattern: a fresh pattern, then every earlier step's `do`. This always gives the state the step expects, whatever the user did. They ask first when the user has changed the pattern since the tour's last step.
 - At the end the bubble links to the tutorial page and offers File → Save.
-- While a tour runs, the Claude tab and the automation socket still work, and edit the same pattern; the tour checks what it finds.
+
+**Pausing.** Pause folds the bubble into a small chip in the canvas's bottom-left corner: *Tour: step 4 of 12 ▸*.
+
+- The tour keeps running, at the same step. Only the bubble is out of the way, so the user can look round, try things or read the tutorial.
+- Clicking the chip opens the bubble again, with the step's check as it is then.
+- The chip has a close button too, which leaves the tour.
+- The chip is the window's state only. The runner and the engine know nothing of it, so it needs no method.
+
+**Picking up again.** The step reached is kept for each tour, and whether it was finished, in the preferences (on the web, in the browser's storage). The Tours dialog shows it as the tour's progress and offers Continue.
+
+- Leaving, File → New and File → Open end the tour, and keep the step for Continue.
+
+**Finding the tours.** A new user is offered the first tour without looking for it; an experienced one never sees the offer again.
+
+- The first time the Design app opens with an empty pattern, the canvas shows a hint: *New here? Take the tote bag tour*, with **Start** and a close button.
+- Closing it, or starting any tour, hides it for good. It is a kept flag, not a preference.
+- The site's home page links to the web app with the tour named (`/design/?tour=tote-bag`), which opens the Tours dialog at that tour rather than starting it. Only a bundled tour's name is taken; any other is ignored.
+
+**Other windows.** While a tour runs, the Claude tab and the automation socket still work, and edit the same pattern. The tour checks what it finds.
 
 ## Where the code goes
 
@@ -152,8 +186,10 @@ A step ends when the user has done what it asks, checked after each change and e
 | The runner: step, references, waits, matching, Show me, and the names a tour may use | `TTourRunner` and `CheckTourNames` in `Sloper.Editor.Tour`, no LCL. It takes the UI state (tool, tab, selection keys) from the front end on each check, and makes the calls through a `TTourCaller` |
 | The calls | `TApiTourCaller` in `Sloper.API.TourCaller`, which keeps to `TourAllowed` |
 | The engine's methods | `TTourSession` in `Sloper.API.TourSession`, which `TEditorApiServer` hands the `editor_tour_` methods; not MCP tools. See below |
-| The desktop's bubble and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
-| The web's bubble | `web/src/ui/tourBubble.ts`, with `data-tour` attributes on the widgets |
+| The desktop's bubble, chip and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
+| The desktop's Tours dialog | `Sloper.UI.ToursDialog` |
+| The web's bubble and chip | `web/src/ui/tourBubble.ts`, with `data-tour` attributes on the widgets |
+| The web's Tours dialog | `web/src/ui/toursDialog.ts` |
 | Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
 
 ## The engine's methods
@@ -183,6 +219,7 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 - UI actions are a closed list: no keys, menus or dialogs. Commands are the selection's only, tabs leave out the Claude tab, and rows leave out buttons. The window never fakes a click or a key: it lights up the target and the runner makes the change, so a tour cannot reach a dialog, a file chooser or another app.
 - Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop bubble shows it in a label with no markup. The only link is the tutorial's, which the app makes from `tutorial` and the documentation's address, never from the file.
 - The assistant's API key and the automation token are not reachable through the API, so not from a tour.
+- A link to the web app (`?tour=`) can only name a bundled tour. It opens the Tours dialog, so it never starts a tour or changes the pattern without the user.
 - Only the bundled tours are offered. If tours can be loaded later, they are marked untrusted, say so before starting, and keep the same allowlist.
 - The loader limits the file as the others do (nesting, numbers), and also the number of steps and the length of each text.
 
