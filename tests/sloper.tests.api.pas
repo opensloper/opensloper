@@ -1316,7 +1316,7 @@ end;
 procedure TTestAPI.TestOpenWithASize;
 begin
   WriteTable;
-  Call('open', Format('{"path": "%s", "size": "M"}', [FPatternPath]));
+  Call('open', '{"path": "' + StringToJSONString(FPatternPath) + '", "size": "M"}');
   Call('get_measurements');
   AssertEquals('M', Answer.Get('size', ''));
   AssertTrue('no value there', TJSONObject(TJSONArray(Answer.Find('measurements'))[0]).Find('value').IsNull);
@@ -1469,7 +1469,7 @@ begin
   Call('missing_measurements');
   AssertEquals('all there', 0, TJSONArray(Answer.Find('missing')).Count);
   WriteTable;
-  Call('open', Format('{"path": "%s", "size": "M"}', [FPatternPath]));
+  Call('open', '{"path": "' + StringToJSONString(FPatternPath) + '", "size": "M"}');
   Call('missing_measurements');
   AssertEquals(1, TJSONArray(Answer.Find('missing')).Count);
   Item := TJSONObject(TJSONArray(Answer.Find('missing'))[0]);
