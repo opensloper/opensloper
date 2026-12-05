@@ -68,6 +68,7 @@ type
     procedure TestRenderHidesRoles;
     procedure TestMaterialMethods;
     procedure TestMaterialRefusals;
+    procedure TestUntouchedMainById;
     // A method that fails after opening its change must not leave it open
     procedure TestFailedCallClosesChange;
     procedure TestPieceMaterialAndFill;
@@ -804,6 +805,25 @@ begin
   AssertEquals(Format(rsApiMissingParam, ['length']), ErrorText);
   Call('set_material', '{"material": "Main", "allowance": "10"}');
   AssertEquals(Format(rsApiMissingParam, ['allowance']), ErrorText);
+end;
+
+// list_materials gives the untouched Main ID 0, as it has none yet; that ID
+// names it until a change gives it one of its own
+procedure TTestAPI.TestUntouchedMainById;
+var
+  List: TJSONArray;
+  MainId: integer;
+begin
+  OpenTestPattern;
+  Call('set_material', '{"material": 0, "fabric": "canvas"}');
+  List := TJSONArray(Answer.Find('materials'));
+  AssertEquals('canvas', List.Objects[0].Get('fabric', ''));
+  MainId := List.Objects[0].Get('id', 0);
+  AssertTrue('an ID of its own now', MainId > 0);
+  Call('set_material', '{"material": 0, "fabric": "silk"}');
+  AssertEquals('0 no longer names it', Format(rsApiNoMaterial, ['0']), ErrorText);
+  Call('set_material', Format('{"material": %d, "fabric": "silk"}', [MainId]));
+  AssertEquals('silk', TJSONArray(Answer.Find('materials')).Objects[0].Get('fabric', ''));
 end;
 
 procedure TTestAPI.TestFailedCallClosesChange;

@@ -28,6 +28,8 @@ Changed, Fixed and Removed under each version.
 ### Fixed
 
 - Drape no longer crashes on Windows when pairing the pieces of a seam (#299).
+- The Main material's ID 0, as `list_materials` gives it before Main is
+  changed, now names it in the API's material methods, which refused it.
 - A line's second click lines up with its first even before that is a
   point, so a line begun in open space can end level with its start (#292).
 - A click where a construction line and an outline drawn over it meet goes on

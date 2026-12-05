@@ -399,7 +399,9 @@ resourcestring
   rsApiFillStyle = 'How it is filled';
 
   rsApiListMaterials = 'Lists the materials and the cut list.';
-  rsApiListMaterialsReturns = '`materials`, each with `id`, `name`, `color`, `fill`, and `allowance`, `width`, `length` and `allowTurns` when set, and the `cutList`';
+  rsApiListMaterialsReturns = '`materials`, each with `id`, `name`, `color`, `fill`, and `allowance`, `width`, `length` and `allowTurns` when set, and the `cutList`. '
+    +
+    'An untouched Main has `id` 0, which names it until a change gives it an ID of its own';
   rsApiAddMaterial = 'Adds a material.';
   rsApiMaterialName = 'Its name; by default the next free one';
   rsApiMaterialColor = 'Its colour, as #rrggbb';

@@ -2436,7 +2436,12 @@ begin
   if GetJSONInteger(Params, AName, Id) then
   begin
     Text := IntToStr(Id);
-    Result := FDocument.Pattern.FindMaterial(Text);
+    // 0, as list_materials gives it, is the untouched Main, which has no ID
+    // until a change gives it one
+    if (Id = 0) and (FDocument.Pattern.Materials[0].Key = '') then
+      Result := FDocument.Pattern.Materials[0]
+    else
+      Result := FDocument.Pattern.FindMaterial(Text);
   end
   else
   begin
