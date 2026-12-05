@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="113.5mm" height="148.5mm" viewBox="-6.75 -6.75 113.5 148.5">
-<rect x="-6.75" y="-6.75" width="113.5" height="148.5" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="114.864mm" height="148.5mm" viewBox="-6.75 -6.75 114.864 148.5">
+<rect x="-6.75" y="-6.75" width="114.864" height="148.5" fill="#ffffff"/>
 <path data-id="41" data-name="Sleeve" d="M 92 0 L 92.791 0.039 L 93.568 0.155 L 94.327 0.346 L 95.061 0.609 L 95.767 0.942 L 96.438 1.344 L 97.07 1.812 L 97.657 2.343 L 98.188 2.93 L 98.656 3.562 L 99.058 4.233 L 99.391 4.939 L 99.654 5.673 L 99.845 6.432 L 99.961 7.209 L 100 8 L 100 135 L 62 135 L 61.931 133.91 L 61.73 132.891 L 61.407 131.941 L 60.969 131.062 L 60.425 130.254 L 59.785 129.516 L 59.057 128.848 L 58.25 128.25 L 57.373 127.723 L 56.434 127.266 L 55.442 126.879 L 54.406 126.562 L 52.238 126.141 L 50 126 L 47.762 126.141 L 45.594 126.562 L 44.558 126.879 L 43.566 127.266 L 42.627 127.723 L 41.75 128.25 L 40.943 128.848 L 40.215 129.516 L 39.575 130.254 L 39.031 131.062 L 38.593 131.941 L 38.27 132.891 L 38.069 133.91 L 38 135 L 0 135 L 0 8 L 0.039 7.209 L 0.155 6.432 L 0.346 5.673 L 0.609 4.939 L 0.942 4.233 L 1.344 3.562 L 1.812 2.93 L 2.343 2.343 L 2.93 1.812 L 3.562 1.344 L 4.233 0.942 L 4.939 0.609 L 5.673 0.346 L 6.432 0.155 L 7.209 0.039 L 8 0 Z" fill="#dccebf" stroke="#202020" stroke-width="0.202"/>
 <path data-id="10" data-name="Line_A_B" d="M 0 0 L 100 0" fill="none" stroke="#808080" stroke-width="0.108" stroke-dasharray="0.432 0.324"/>
 <path data-id="12" data-name="Line_B_C" d="M 100 0 L 100 135" fill="none" stroke="#808080" stroke-width="0.108" stroke-dasharray="0.432 0.324"/>
@@ -158,12 +158,12 @@
 <text x="96.607" y="41.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[6]</text>
 <text x="96.607" y="45.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[7]</text>
 <text x="96.607" y="49.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[8]</text>
-<text x="96.607" y="53.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[9]</text>
-<text x="96.607" y="57.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[10]</text>
-<text x="96.607" y="61.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[11]</text>
-<text x="96.607" y="65.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[12]</text>
-<text x="96.607" y="69.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[13]</text>
-<text x="89.987" y="69.825" font-family="sans-serif" font-size="1.89" fill="#202020">T[14]</text>
+<text x="91.068" y="49.826" font-family="sans-serif" font-size="1.89" fill="#202020">T[9]</text>
+<text x="101.143" y="49.29" font-family="sans-serif" font-size="1.89" fill="#202020">T[10]</text>
+<text x="101.143" y="53.29" font-family="sans-serif" font-size="1.89" fill="#202020">T[11]</text>
+<text x="98.875" y="67.576" font-family="sans-serif" font-size="1.89" fill="#202020">T[12]</text>
+<text x="89.987" y="69.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[13]</text>
+<text x="89.987" y="73.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[14]</text>
 <text x="96.607" y="77.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[15]</text>
 <text x="96.607" y="81.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[16]</text>
 <text x="96.607" y="85.308" font-family="sans-serif" font-size="1.89" fill="#202020">T[17]</text>
@@ -180,7 +180,7 @@
 <text x="89.987" y="125.825" font-family="sans-serif" font-size="1.89" fill="#202020">T[28]</text>
 <text x="89.987" y="129.826" font-family="sans-serif" font-size="1.89" fill="#202020">T[29]</text>
 <text x="50.608" y="-1.174" font-family="sans-serif" font-size="1.89" fill="#202020">Line_A_B</text>
-<text x="90.744" y="39.326" font-family="sans-serif" font-size="1.89" fill="#202020">Line_B_C</text>
+<text x="95.676" y="69.808" font-family="sans-serif" font-size="1.89" fill="#202020">Line_B_C</text>
 <text x="-4.324" y="93.325" font-family="sans-serif" font-size="1.89" fill="#202020">Line_D_A</text>
 <text x="0.608" y="2.826" font-family="sans-serif" font-size="1.89" fill="#202020">Line_E_A</text>
 <text x="-6.056" y="0.567" font-family="sans-serif" font-size="1.89" fill="#202020">Line_A_F</text>
@@ -190,7 +190,7 @@
 <text x="50.607" y="133.826" font-family="sans-serif" font-size="1.89" fill="#202020">Line_K_L</text>
 <text x="50.607" y="73.825" font-family="sans-serif" font-size="1.89" fill="#202020">Line_I_J</text>
 <text x="-5.256" y="77.308" font-family="sans-serif" font-size="1.89" fill="#202020">Line_O_N</text>
-<text x="86.744" y="73.825" font-family="sans-serif" font-size="1.89" fill="#202020">Line_R_Q</text>
+<text x="86.744" y="77.308" font-family="sans-serif" font-size="1.89" fill="#202020">Line_R_Q</text>
 <text x="50.607" y="137.308" font-family="sans-serif" font-size="1.89" fill="#202020">Line_C_D</text>
 <text x="2.135" y="5.606" font-family="sans-serif" font-size="1.89" fill="#202020">Corner_A</text>
 <text x="-4.324" y="57.625" font-family="sans-serif" font-size="1.89" fill="#202020">Line_D_E</text>
@@ -201,7 +201,7 @@
 <text x="31.607" y="137.308" font-family="sans-serif" font-size="1.89" fill="#202020">Line_K_D</text>
 <text x="19.607" y="133.826" font-family="sans-serif" font-size="1.89" fill="#202020">Line_L_D</text>
 <text x="50.607" y="124.825" font-family="sans-serif" font-size="1.89" fill="#202020">Curve_K_L</text>
-<text data-id="52" x="58.805" y="56.028" font-family="Helvetica, Arial, sans-serif" font-size="2.822" fill="#202020">Punch the holes,</text>
-<text data-id="52" x="55.136" y="59.556" font-family="Helvetica, Arial, sans-serif" font-size="2.822" fill="#202020">fold on the fold line</text>
-<text data-id="52" x="50" y="63.083" font-family="Helvetica, Arial, sans-serif" font-size="2.822" fill="#202020">and saddle stitch both sides</text>
+<text data-id="52" x="50" y="56.91" font-family="Helvetica, Arial, sans-serif" font-size="3.528" fill="#202020">Punch the holes,</text>
+<text data-id="52" x="50" y="61.319" font-family="Helvetica, Arial, sans-serif" font-size="3.528" fill="#202020">fold on the fold line</text>
+<text data-id="52" x="50" y="65.729" font-family="Helvetica, Arial, sans-serif" font-size="3.528" fill="#202020">and saddle stitch both sides</text>
 </svg>

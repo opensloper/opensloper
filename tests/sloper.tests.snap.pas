@@ -60,6 +60,7 @@ type
     procedure TestRectangleEitherWay;
     procedure TestRectangleTooThin;
     procedure TestInPatternUnit;
+    procedure TestOutlineOverConstruction;
   end;
 
 implementation
@@ -389,6 +390,21 @@ begin
   AssertNotNull(FPattern.LastError, Circle);
   AssertEquals('radius to 0.1 cm', '12.3', FPattern.FormulaText(Circle, 'radius'));
   AssertNull('under 0.05 cm is nothing', CircleFromSnap(FPattern, Snap(0.5, 0.5), Vec2(0, 0.4), erConstruction));
+end;
+
+// A construction line and an outline part over it are equally near: the
+// click goes on the outline, as the user sees it and a tutorial names it
+procedure TTestSnap.TestOutlineOverConstruction;
+var
+  Result: TSnap;
+  Part: TDraftObject;
+begin
+  FPattern.AddFreePoint('E', '60', '0');
+  Part := FPattern.AddLine('1', FPattern.FindObject('E').Key, erOutline);
+  FPattern.Evaluate;
+  Result := Snap(30, 0.5);
+  AssertTrue('on an edge', Result.Kind = snEdge);
+  AssertEquals('the outline', Part.Key, Result.EdgeKey);
 end;
 
 initialization

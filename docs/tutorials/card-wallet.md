@@ -135,12 +135,13 @@ Each side is stitched through both layers, from the front's open edge down to
 the fold and up the back the same distance, so the holes meet when the piece
 is folded. The stitch line runs `inset` in from the edge.
 
-1. Click right of I for **M**, Length `#inset`: on the fold, in from the
-   left edge.
+1. Click on the fold line near I for **M**, Distance or ratio `#inset`: on
+   the fold, in from the left edge.
 2. Click below M for **N** and above M for **O**, each with Length
    `#front_height - #inset`.
-3. Click left of J for **P**, Length `#inset`, then below P for **Q** and
-   above P for **R**, each with Length `#front_height - #inset`.
+3. Click on the fold line near J for **P**, Distance or ratio `#inset`, then
+   below P for **Q** and above P for **R**, each with Length
+   `#front_height - #inset`.
 4. Choose Draw As → Stitch, draw O to N and R to Q, and go back to Outline.
 
 The holes are a repeat: points evenly spaced between two points, all

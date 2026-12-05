@@ -311,12 +311,12 @@
     },
     {
       "id": 42,
-      "type": "offsetPoint",
+      "type": "alongEdgePoint",
       "name": "M",
-      "base": 30,
-      "mode": "polar",
-      "length": "{6}",
-      "angle": "0"
+      "edge": 32,
+      "from": "start",
+      "mode": "length",
+      "value": "{6}"
     },
     {
       "id": 43,
@@ -345,12 +345,12 @@
     },
     {
       "id": 46,
-      "type": "offsetPoint",
+      "type": "alongEdgePoint",
       "name": "P",
-      "base": 31,
-      "mode": "polar",
-      "length": "{6}",
-      "angle": "180"
+      "edge": 32,
+      "from": "end",
+      "mode": "length",
+      "value": "{6}"
     },
     {
       "id": 47,
@@ -479,9 +479,8 @@
       "dx": "0",
       "dy": "-15",
       "text": "Punch the holes,\nfold on the fold line\nand saddle stitch both sides",
-      "size": 8,
-      "print": true,
-      "align": "centre"
+      "size": 10,
+      "print": true
     }
   ],
   "materials": [
