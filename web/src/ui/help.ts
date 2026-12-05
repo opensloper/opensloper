@@ -37,14 +37,22 @@ export function guideAddress(about: AboutInfo, app: HelpApp): string {
   return new URL(app.section, about.guide).href;
 }
 
+// An item an app adds to its Help box, after User Guide
+export interface HelpItem {
+  caption: string;
+  hint: string;
+  action: () => void;
+}
+
 // The Help box, which goes back to its caption once an item is chosen
-export function helpBox(about: AboutInfo, app: HelpApp): HTMLSelectElement {
+export function helpBox(about: AboutInfo, app: HelpApp, extra: readonly HelpItem[] = []): HTMLSelectElement {
   const box = document.createElement('select');
   box.id = 'help-box';
   box.title = STRINGS.helpBoxHint;
   box.add(new Option(STRINGS.helpBox, '', true, true));
   const items: [string, string, string][] = [
     ['guide', STRINGS.userGuide, STRINGS.userGuideHint],
+    ...extra.map((item, index): [string, string, string] => [`extra${String(index)}`, item.caption, item.hint]),
     ['about', STRINGS.aboutTitle(app.title), STRINGS.aboutHint],
   ];
   for (const [value, caption, hint] of items) {
@@ -59,6 +67,8 @@ export function helpBox(about: AboutInfo, app: HelpApp): HTMLSelectElement {
       window.open(guideAddress(about, app), '_blank', 'noopener');
     } else if (chosen === 'about') {
       showAbout(about, app);
+    } else if (chosen.startsWith('extra')) {
+      extra[Number(chosen.slice('extra'.length))]?.action();
     }
   });
   return box;

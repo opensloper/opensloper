@@ -641,8 +641,10 @@ begin
   UI := Default(TTourUIState);
   UI.Tool := 'select';
   UI.DrawAs := 'fold';
+  UI.Tab := 'objects';
   Done := FRunner.ShowMe(FDocument, UI, Err);
   AssertTrue(Err, Done);
+  AssertEquals('the window''s tab stays', 'objects', FRunner.ShownUI.Tab);
   AssertTrue('an outline', TEdgeObject(FDocument.Pattern.FindObject('Line_A_B')).Role = erOutline);
   AssertTrue(CheckWith(FRunner.ShownUI).Message, CheckWith(FRunner.ShownUI).Status = tsDone);
 end;

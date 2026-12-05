@@ -781,6 +781,27 @@ export class PatternCanvas implements CanvasToolHost {
     }
   }
 
+  // Brings a place in the pattern into view without zooming, as a guided
+  // tour does for what it points at
+  revealPlace(model: Vec2): void {
+    const box = { minX: model.x, minY: model.y, maxX: model.x, maxY: model.y };
+    this.autoFit = false;
+    this.view.reveal(box, this.element.clientWidth, this.element.clientHeight, FIT_MARGIN);
+    this.repaint();
+  }
+
+  // Where a place in the pattern, in mm, is on the screen, in client pixels
+  clientAt(model: Vec2): Vec2 {
+    const box = this.element.getBoundingClientRect();
+    const at = this.view.toScreen(model);
+    return { x: box.left + at.x, y: box.top + at.y };
+  }
+
+  // A point shown, by its name
+  pointNamed(name: string): Vec2 | undefined {
+    return this.scene.points.find((point) => point.name.toLowerCase() === name.toLowerCase());
+  }
+
   pointAt(id: string): Vec2 | undefined {
     return this.scene.points.find((point) => point.id === id);
   }

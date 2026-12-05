@@ -110,7 +110,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory web/out/measurements   
 (cd web && npm run test:browser)   # the apps in headless Chromium; SCREENSHOT=name keeps name.png
 ```
 
-- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts` and `appLinks.ts`, which serves the apps side by side to hand files between them and take a saved set back.
+- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts`, `appLinks.ts`, which serves the apps side by side to hand files between them and take a saved set back, and `tour.ts`, which runs the tote bag and card wallet tours with Show me.
 - They use `/usr/bin/chromium` on Linux and Google Chrome in `/Applications` on macOS. Set `CHROMIUM` to use another browser.
 - If `npm` is not found, put the `venv` on the path first: `export PATH=$PWD/../venv/bin:$PATH`.
 

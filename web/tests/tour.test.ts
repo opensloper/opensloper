@@ -1,0 +1,72 @@
+// The guided tour's pure parts (issue #292): where the bubble goes beside
+// what it points at, the tutorial's page in the guide, and that the Tours
+// dialog offers every bundled tour
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { guidePage, parseTourStep, parseTourUI, placeBubble } from '../src/ui/tourBubble.ts';
+import { BUNDLED_TOURS } from '../src/ui/toursDialog.ts';
+
+const SCREEN = { width: 1000, height: 700 };
+const SIZE = { width: 300, height: 200 };
+
+void test('the bubble goes right of a tool, its arrow on its left', () => {
+  const placed = placeBubble({ left: 10, top: 100, right: 40, bottom: 130 }, SIZE, SCREEN);
+  assert.equal(placed.side, 'left');
+  assert.ok(placed.left > 40);
+  assert.ok(placed.top >= 8 && placed.top + SIZE.height <= SCREEN.height);
+});
+
+void test('left of a side tab, which has no room to its right', () => {
+  const placed = placeBubble({ left: 960, top: 100, right: 990, bottom: 130 }, SIZE, SCREEN);
+  assert.equal(placed.side, 'right');
+  assert.ok(placed.left + SIZE.width < 960);
+});
+
+void test('below a wide target with no room either side, and kept on the screen', () => {
+  const placed = placeBubble({ left: 0, top: 0, right: 1000, bottom: 40 }, SIZE, SCREEN);
+  assert.equal(placed.side, 'top');
+  assert.ok(placed.left >= 8 && placed.left + SIZE.width <= SCREEN.width - 8);
+  const low = placeBubble({ left: 0, top: 600, right: 1000, bottom: 690 }, SIZE, SCREEN);
+  assert.equal(low.side, 'bottom');
+  assert.ok(low.top >= 8);
+});
+
+void test('a tutorial page is a folder of the guide', () => {
+  assert.equal(guidePage('tutorials/tote-bag.md'), 'tutorials/tote-bag/');
+  assert.equal(guidePage('index.md'), '');
+  assert.equal(guidePage('design/index.md'), 'design/');
+});
+
+void test('the step and the window as the engine gives them', () => {
+  const step = parseTourStep({
+    title: 'T',
+    tutorial: 'tutorials/x.md',
+    index: 2,
+    count: 9,
+    id: 'b',
+    say: 'Hi',
+    point: { tool: 'line' },
+    wait: null,
+    showMe: true,
+    last: false,
+    status: 'differs',
+    message: 'B should be…',
+  });
+  assert.equal(step.status, 'differs');
+  assert.deepEqual(step.point, { tool: 'line' });
+  assert.equal(step.waits, false);
+  assert.deepEqual(parseTourUI({ tool: 'line', tab: '', selection: [12, '7.2'], drawAs: 'fold' }), {
+    tool: 'line',
+    tab: '',
+    selection: ['12', '7.2'],
+    drawAs: 'fold',
+  });
+});
+
+void test('the Tours dialog offers every bundled tour', () => {
+  const files = readdirSync(new URL('../../data/tours', import.meta.url))
+    .filter((name) => name.endsWith('.tour.json'))
+    .map((name) => name.slice(0, -'.tour.json'.length));
+  assert.deepEqual(new Set(BUNDLED_TOURS), new Set(files));
+});

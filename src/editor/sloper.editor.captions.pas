@@ -172,6 +172,42 @@ resourcestring
   rsPublishSummary = 'Pattern layouts and printing.';
   rsMeasurementsSummary = 'Measurement sets and size tables.';
 
+  // Guided tours (issue #292): the Tours dialog, the bubble and the tour chip
+  rsTours = 'Tours…';
+  rsToursHint = 'Guided tours that draft a pattern with you, step by step';
+  rsToursTitle = 'Tours';
+  rsToursAbout = 'Each tour drafts a tutorial''s pattern with you. Do each step yourself, or click Show me and the app does it.';
+  rsToursSteps = '%d steps';
+  rsToursNone = 'No tours could be loaded';
+  rsTourStart = 'Start';
+  rsTourStepOf = 'Step %d of %d';
+  rsTourNext = 'Next';
+  rsTourNextHint = 'Go on to the next step';
+  rsTourShowMe = 'Show me';
+  rsTourShowMeHint = 'The app does this step for you, one action at a time';
+  rsTourBack = 'Back';
+  rsTourBackHint = 'Go back a step, making the pattern again as it was then';
+  rsTourPause = 'Pause';
+  rsTourPauseHint = 'Fold the tour into a chip in the canvas''s corner, to look round';
+  rsTourMore = 'More';
+  rsTourStartOver = 'Start over';
+  rsTourStepAgain = 'Start this step again';
+  rsTourStepAgainHint = 'Make the pattern again as the tour has it before this step';
+  rsTourTutorial = 'Tutorial page';
+  rsTourLeave = 'Leave the tour';
+  rsTourLeaveHint = 'Leave the tour; the pattern stays, to carry on with or save';
+  rsTourDone = 'Done.';
+  rsTourUndo = 'Undo';
+  rsTourChip = 'Tour: step %d of %d';
+  rsTourChipHint = 'Open the tour again';
+  rsTourFinished = 'That is the end of the tour. Save the pattern to keep it, or read the tutorial page.';
+  rsTourRebuild = 'This makes the pattern again as at step %d, so your changes since are lost. Go on?';
+  // The way to a tool or command the bubble points at, under its text
+  rsTourWayTool = 'The %s tool (%s)';
+  rsTourWayToolNoKey = 'The %s tool';
+  rsTourWayCommand = '%s, in the tools down the left';
+  rsTourWayMenu = '%s → %s';
+
 implementation
 
 end.

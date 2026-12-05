@@ -1,0 +1,241 @@
+// Drives the built design app (out/design) in headless Chromium through a
+// guided tour (issue #292), as a user would: opens Help > Tours…, starts
+// the tote bag tour, checks the bubble points at what each step names,
+// pauses into the chip and opens it again, goes Back, then does every step
+// with Show me and Next to the end; then the card wallet tour the same way. Serves the app itself on a free port.
+// CHROMIUM overrides the browser path, and SCREENSHOT, a file name without
+// .png, keeps pictures of the bubble at a few steps.
+import assert from 'node:assert/strict';
+import type { Page } from 'puppeteer-core';
+import { launchBrowser, serveApp, TIMEOUT_MS, waitForData, watchProblems } from './browser.ts';
+
+// The bubble's heading, as "Title · Step n of m"
+async function heading(page: Page): Promise<string> {
+  return page.$eval('.tour-heading', (shown) => shown.textContent);
+}
+
+// Whether a button of the bubble can be clicked
+async function canClick(page: Page, selector: string): Promise<boolean> {
+  return page.$eval(
+    selector,
+    (control) => control instanceof HTMLButtonElement && !control.disabled && control.hidden === false,
+  );
+}
+
+// Waits until the step's own button is ready: Next once the step is done
+async function waitForButton(page: Page, selector: string): Promise<void> {
+  await page.waitForFunction(
+    (wanted: string) => {
+      const control = document.querySelector(wanted);
+      return control instanceof HTMLButtonElement && !control.disabled && control.hidden === false;
+    },
+    { timeout: TIMEOUT_MS },
+    selector,
+  );
+}
+
+const NEXT = '.tour-buttons button.default';
+const SHOW_ME = '.tour-buttons button:nth-last-child(2)';
+const BACK = '.tour-buttons button:first-child';
+const PAUSE = '.tour-buttons button:nth-child(3)';
+
+// Does every step from the one shown to the last, with Show me where Next waits
+async function runToEnd(page: Page, from: number, count: number, name: string): Promise<void> {
+  let shown = from;
+  try {
+    while (shown <= count) {
+      // oxlint-disable-next-line no-await-in-loop
+      await page.waitForFunction(
+        (step: string) => document.querySelector('.tour-heading')?.textContent.includes(step) === true,
+        { timeout: TIMEOUT_MS },
+        `Step ${String(shown)} of`,
+      );
+      if (shown === count) {
+        break;
+      }
+      // The buttons wait while the step changes
+      // oxlint-disable-next-line no-await-in-loop
+      await page.waitForFunction(
+        (selectors: string[]) =>
+          selectors.some((selector) => {
+            const control = document.querySelector(selector);
+            return control instanceof HTMLButtonElement && !control.disabled && control.hidden === false;
+          }),
+        { timeout: TIMEOUT_MS },
+        [NEXT, SHOW_ME],
+      );
+      // oxlint-disable-next-line no-await-in-loop
+      if (!(await canClick(page, NEXT)) && (await canClick(page, SHOW_ME))) {
+        // oxlint-disable-next-line no-await-in-loop
+        await page.click(SHOW_ME);
+      }
+      // oxlint-disable-next-line no-await-in-loop
+      await waitForButton(page, NEXT);
+      if (shown === 8) {
+        // oxlint-disable-next-line no-await-in-loop
+        await shoot(page, `${name}-step-8`);
+      }
+      // oxlint-disable-next-line no-await-in-loop
+      await page.click(NEXT);
+      shown += 1;
+    }
+  } catch (error) {
+    console.log(
+      'failed at',
+      await heading(page),
+      await page.$eval('.tour-status', (line) => line.textContent),
+      await page.$$eval('#toolbar button', (buttons) =>
+        buttons.map((each) => each.title).filter((title) => title.startsWith('Undo')),
+      ),
+      await page.$eval('#status', (line) => line.textContent),
+    );
+    await shoot(page, `${name}-fail`);
+    throw error;
+  }
+}
+
+async function shoot(page: Page, name: string): Promise<void> {
+  const file = process.env.SCREENSHOT ?? '';
+  if (file !== '') {
+    await page.screenshot({ path: `${file}-${name}.png` });
+  }
+}
+
+const { port, close } = await serveApp();
+const browser = await launchBrowser();
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1400, height: 900 });
+  const problems = watchProblems(page);
+  // The only question expected: dropping the tote bag's unsaved pattern for the wallet tour
+  let mayDiscard = false;
+  page.on('dialog', (dialog) => {
+    if (mayDiscard) {
+      mayDiscard = false;
+      void dialog.accept();
+      return;
+    }
+    problems.push(`unexpected question: ${dialog.message()}`);
+    void dialog.dismiss();
+  });
+  await page.goto(`http://127.0.0.1:${String(port)}/`);
+  await waitForData(page, 'ready', 'true');
+
+  // Help > Tours… lists the bundled tours
+  const toursItem = await page.$eval('#help-box', (box) =>
+    box instanceof HTMLSelectElement ? ([...box.options].find((option) => option.text === 'Tours…')?.value ?? '') : '',
+  );
+  assert.notEqual(toursItem, '', 'Tours… is in the Help box');
+  await page.select('#help-box', toursItem);
+  await page.waitForSelector('dialog.tours-dialog[open] li[data-tour="tote-bag"]', { timeout: TIMEOUT_MS });
+  assert.deepEqual(
+    await page.$$eval('.tours-list li', (items) => items.map((item) => item.getAttribute('data-tour'))),
+    ['tote-bag', 'card-wallet'],
+    'both tours offered',
+  );
+  await page.click('.tours-list li[data-tour="tote-bag"] button');
+  await page.waitForSelector('.tour-bubble:not([hidden])', { timeout: TIMEOUT_MS });
+  assert.match(await heading(page), /^A tote bag · Step 1 of \d+$/, 'the first step');
+  const count = Number(/of (\d+)/.exec(await heading(page))?.[1] ?? 0);
+  assert.ok(await canClick(page, NEXT), 'a step with no wait goes on with Next');
+  await shoot(page, '1-welcome');
+
+  // The variables step points at its tab; Show me adds them and the step is done
+  await page.click(NEXT);
+  await page.waitForFunction(
+    () => document.querySelector('.tour-heading')?.textContent.includes('Step 2 of') === true,
+    {
+      timeout: TIMEOUT_MS,
+    },
+  );
+  assert.equal(
+    await page.$eval('.tour-target', (lit) => lit.getAttribute('data-tab')),
+    'variables',
+    'the bubble points at the Variables tab',
+  );
+  assert.ok(!(await canClick(page, NEXT)), 'Next waits for the step');
+  await shoot(page, '2-variables');
+  await page.click(SHOW_ME);
+  await waitForButton(page, NEXT);
+  assert.match(await page.$eval('.tour-status', (line) => line.textContent), /Done/, 'Show me did the step');
+
+  // Pause folds the bubble into the chip; the chip opens it again
+  await page.click(PAUSE);
+  await page.waitForSelector('.tour-chip:not([hidden])', { timeout: TIMEOUT_MS });
+  assert.ok(await page.$eval('.tour-bubble', (bubble) => bubble.hasAttribute('hidden')), 'the bubble folds');
+  assert.match(await page.$eval('.tour-chip', (chip) => chip.textContent), /Tour: step 2 of/, 'the chip says where');
+  await shoot(page, '3-chip');
+  await page.click('.tour-chip');
+  await page.waitForSelector('.tour-bubble:not([hidden])', { timeout: TIMEOUT_MS });
+
+  // Next, then Back makes the pattern again: the user changed nothing since the step, so it does not ask
+  await page.click(NEXT);
+  await page.waitForFunction(
+    () => document.querySelector('.tour-heading')?.textContent.includes('Step 3 of') === true,
+    {
+      timeout: TIMEOUT_MS,
+    },
+  );
+  assert.equal(
+    await page.$eval('.tour-target', (lit) => lit.getAttribute('data-tool')),
+    'line',
+    'the bubble points at the Line tool',
+  );
+  assert.match(await page.$eval('.tour-way', (way) => way.textContent), /^The Line tool \(L\)$/, 'the way to it');
+  await shoot(page, '4-line-tool');
+  await page.click(BACK);
+  await page.waitForFunction(
+    () => document.querySelector('.tour-heading')?.textContent.includes('Step 2 of') === true,
+    {
+      timeout: TIMEOUT_MS,
+    },
+  );
+  // As before the step: the variables are made again by Show me
+  assert.ok(!(await canClick(page, NEXT)), 'back before the variables');
+  await page.click(SHOW_ME);
+  await waitForButton(page, NEXT);
+  await page.click(NEXT);
+
+  // Every step to the end, with Show me where the step has it
+  await runToEnd(page, 3, count, 'tote');
+  assert.match(
+    await page.$eval('.tour-status', (line) => line.textContent),
+    /end of the tour/,
+    'the last step says the tour is over',
+  );
+  await shoot(page, '6-end');
+  assert.ok(
+    await page.evaluate(() => document.querySelector('.tour-status-buttons')?.childElementCount === 2),
+    'the tutorial page and Save',
+  );
+
+  // Leaving keeps the pattern
+  await page.click('.tour-close');
+  await page.waitForFunction(() => document.querySelector('.tour-bubble')?.hasAttribute('hidden') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  // The card wallet tour, every step with Show me
+  const items = await page.$eval('#help-box', (box) =>
+    box instanceof HTMLSelectElement ? ([...box.options].find((option) => option.text === 'Tours…')?.value ?? '') : '',
+  );
+  await page.select('#help-box', items);
+  await page.waitForSelector('dialog.tours-dialog[open] li[data-tour="card-wallet"]', { timeout: TIMEOUT_MS });
+  mayDiscard = true;
+  await page.click('.tours-list li[data-tour="card-wallet"] button');
+  await page.waitForFunction(
+    () => document.querySelector('.tour-heading')?.textContent.startsWith('A card wallet · Step 1 of') === true,
+    { timeout: TIMEOUT_MS },
+  );
+  const walletCount = Number(/of (\d+)/.exec(await heading(page))?.[1] ?? 0);
+  await runToEnd(page, 1, walletCount, 'wallet');
+  await shoot(page, 'wallet-end');
+  assert.match(await page.$eval('.tour-status', (line) => line.textContent), /end of the tour/, 'the wallet is done');
+
+  assert.deepEqual(problems, [], 'no errors on the page');
+  console.log(
+    `Tour: started the tote bag tour, paused and went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}`,
+  );
+} finally {
+  await browser.close();
+  close();
+}

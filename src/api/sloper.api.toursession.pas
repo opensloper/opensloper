@@ -56,6 +56,7 @@ type
     function DoGoTo(Params: TJSONObject): TJSONData;
     function DoActions(Params: TJSONObject): TJSONData;
     function DoAct(Params: TJSONObject): TJSONData;
+    function DoSteps: TJSONData;
   public
     constructor Create(ADocument: TPatternDocument);
     destructor Destroy; override;
@@ -97,6 +98,8 @@ resourcestring
   rsTourActReturns = '`place`, x and y in mm for a click or drop, else null; unless look, `ui`, the window as the item leaves ' +
     'it: `tool`, `tab`, `selection` and `drawAs`, for the window to follow';
   rsTourDrawAs = 'The role chosen in the Draw as box';
+  rsTourSteps = 'The tour''s steps in order, for Back, Start over and Start from step';
+  rsTourStepsReturns = '`steps`, each with its `id` and `say`';
   rsTourEnd = 'Ends the tour; the pattern stays as it is';
   rsTourEndReturns = '`ended`, true';
   rsTourNotRunning = 'No tour is running';
@@ -143,6 +146,7 @@ begin
   AddApiMethod(Methods, 'editor_tour_act', rsTourAct, rsTourActReturns);
   AddApiParam(Methods, 'index', apWhole, True, rsTourActIndex);
   AddApiParam(Methods, 'look', apFlag, False, rsTourActLook);
+  AddApiMethod(Methods, 'editor_tour_steps', rsTourSteps, rsTourStepsReturns, True);
   AddApiMethod(Methods, 'editor_tour_end', rsTourEnd, rsTourEndReturns);
 end;
 
@@ -429,6 +433,18 @@ begin
   Result := TJSONObject.Create(['place', Place, 'ui', UIToJSON(FRunner.ShownUI)]);
 end;
 
+function TTourSession.DoSteps: TJSONData;
+var
+  Steps: TJSONArray;
+  Step: TTourStep;
+begin
+  RequireTour;
+  Steps := TJSONArray.Create;
+  for Step in FTour.Steps do
+    Steps.Add(TJSONObject.Create(['id', Step.Id, 'say', Step.Say]));
+  Result := TJSONObject.Create(['steps', Steps]);
+end;
+
 function TTourSession.Handle(const Method: string; Params: TJSONObject): TJSONData;
 begin
   case Method of
@@ -443,6 +459,7 @@ begin
     'editor_tour_goto': Result := DoGoTo(Params);
     'editor_tour_actions': Result := DoActions(Params);
     'editor_tour_act': Result := DoAct(Params);
+    'editor_tour_steps': Result := DoSteps;
     'editor_tour_end':
     begin
       Stop;
