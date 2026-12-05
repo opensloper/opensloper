@@ -123,31 +123,31 @@ begin
   FCutEdit.MinValue := 1;
   FCutEdit.MaxValue := MAX_CUT_COUNT;
   FCutEdit.OnChange := @CutChange;
-  Panel.AddRow(rsPropCut, FCutEdit);
+  Panel.AddRow(rsPropCut, FCutEdit, PROPERTY_ROW_CUT);
   FMirrorBox := TCheckBox.Create(Panel);
   FMirrorBox.OnChange := @CutChange;
-  Panel.AddRow(rsPropMirrored, FMirrorBox);
+  Panel.AddRow(rsPropMirrored, FMirrorBox, PROPERTY_ROW_MIRRORED);
   FFoldKeys := FoldKeys(Pattern, Piece);
   FoldNames := [rsPropNoFold];
   for Index := 1 to High(FFoldKeys) do
     Insert(Pattern.FindNode(FFoldKeys[Index]).DisplayName, FoldNames, Length(FoldNames));
-  FFoldBox := Panel.AddChoiceRow(rsPropFold, FoldNames, @FoldChange);
+  FFoldBox := Panel.AddChoiceRow(rsPropFold, FoldNames, @FoldChange, PROPERTY_ROW_FOLD);
   AddDartRows(Piece);
   FAllowanceIndexes := EdgesWithoutOwnAllowance(Piece);
   AllowanceNames := [rsPropOwnAllowancePrompt];
   for Index in FAllowanceIndexes do
     Insert(Pattern.FindNode(Piece.Path[Index].EdgeKey).DisplayName, AllowanceNames, Length(AllowanceNames));
-  FAllowanceBox := Panel.AddChoiceRow(rsPropOwnAllowance, AllowanceNames, @AllowanceChange);
+  FAllowanceBox := Panel.AddChoiceRow(rsPropOwnAllowance, AllowanceNames, @AllowanceChange, PROPERTY_ROW_OWN_ALLOWANCE);
   FAllowanceBox.Hint := rsPropOwnAllowanceHint;
   FAllowanceBox.ShowHint := True;
   FAllowanceBox.ItemIndex := 0;
   FAllowanceBox.Enabled := Length(FAllowanceIndexes) > 0;
   AddEndRows(Piece);
   AddGrainRows(Piece);
-  FMaterialBox := Panel.AddChoiceRow(rsPropMaterial, [], @MaterialChange);
+  FMaterialBox := Panel.AddChoiceRow(rsPropMaterial, [], @MaterialChange, PROPERTY_ROW_MATERIAL);
   // In the order of TPieceFillStyle
-  FFillStyleBox := Panel.AddChoiceRow(rsPropFillStyle, [rsPropFromMaterial, rsPropFillTint, rsPropFillHatch], @FillStyleChange);
-  FFillColorBox := Panel.AddChoiceRow(rsPropFillColor, [], @FillColorChange);
+  FFillStyleBox := Panel.AddChoiceRow(rsPropFillStyle, [rsPropFromMaterial, rsPropFillTint, rsPropFillHatch], @FillStyleChange, PROPERTY_ROW_FILL);
+  FFillColorBox := Panel.AddChoiceRow(rsPropFillColor, [], @FillColorChange, PROPERTY_ROW_FILL_COLOR);
 end;
 
 // The grainline's angle goes under the grainline, not with the other fields
@@ -206,7 +206,7 @@ begin
   Names := [rsPropMirrorEndsPrompt];
   for Index in FMirrorIndexes do
     Insert(Pattern.FindNode(Piece.Path[Index].EdgeKey).DisplayName, Names, Length(Names));
-  FMirrorEndsBox := Panel.AddChoiceRow(rsPropMirrorEnds, Names, @MirrorChange);
+  FMirrorEndsBox := Panel.AddChoiceRow(rsPropMirrorEnds, Names, @MirrorChange, PROPERTY_ROW_MIRROR_ENDS);
   FMirrorEndsBox.Hint := rsPropMirrorEndsHint;
   FMirrorEndsBox.ShowHint := True;
   FMirrorEndsBox.ItemIndex := 0;
@@ -461,14 +461,14 @@ var
   PointNames: TStringArray;
 begin
   // In the order of TGrainKind
-  FGrainBox := Panel.AddChoiceRow(rsPropGrainline, [rsPropGrainNone, rsPropGrainAngle, rsPropGrainPoints], @GrainChange);
+  FGrainBox := Panel.AddChoiceRow(rsPropGrainline, [rsPropGrainNone, rsPropGrainAngle, rsPropGrainPoints], @GrainChange, PROPERTY_ROW_GRAIN);
   for Index := 0 to Piece.FieldCount - 1 do
     if Piece.Fields[Index].Name = GRAIN_ANGLE_FIELD then
       Panel.AddEditRow(FieldCaption(GRAIN_ANGLE_FIELD), frFormula, GRAIN_ANGLE_FIELD);
   FGrainPointKeys := GrainPointKeys(Panel.Document.Pattern);
   PointNames := GrainPointChoices(Panel.Document.Pattern);
-  FGrainStartBox := Panel.AddChoiceRow(rsPropGrainFrom, PointNames, @GrainChange);
-  FGrainEndBox := Panel.AddChoiceRow(rsPropGrainTo, PointNames, @GrainChange);
+  FGrainStartBox := Panel.AddChoiceRow(rsPropGrainFrom, PointNames, @GrainChange, PROPERTY_ROW_GRAIN_FROM);
+  FGrainEndBox := Panel.AddChoiceRow(rsPropGrainTo, PointNames, @GrainChange, PROPERTY_ROW_GRAIN_TO);
 end;
 
 procedure TPieceSection.RefreshGrainRows(Piece: TPieceObject);

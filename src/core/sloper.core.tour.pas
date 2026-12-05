@@ -157,6 +157,16 @@ function TourWaitToJSON(const Wait: TTourWait): TJSONObject;
 // Whether Path is a page of the user guide a tour may link to: relative,
 // with / between folders, letters, digits, - and _ only, ending in .md
 function IsTourTutorialPath(const Path: string): boolean;
+// A tutorial's page under the guide's address, from its path under docs/
+// (tutorials/tote-bag.md), as the site builds its pages, a folder each:
+// tutorials/tote-bag/. '' for the guide's own index
+function TourGuidePage(const Path: string): string;
+
+const
+  // The bundled tours, by file name without TOUR_FILE_SUFFIX, in the order
+  // the Tours dialog offers them; web/src/ui/toursDialog.ts lists the same
+  BUNDLED_TOURS: array[0..1] of string = ('tote-bag', 'card-wallet');
+  TOUR_FILE_SUFFIX = '.tour.json';
 
 resourcestring
   rsTourWrongFormat = 'This is not a tour file';
@@ -209,6 +219,20 @@ begin
     if (Character < ' ') and not (Lines and (Character = #10)) then
       Exit(False);
   Result := True;
+end;
+
+function TourGuidePage(const Path: string): string;
+const
+  INDEX_PAGE = 'index';
+begin
+  Result := Path;
+  if Result.EndsWith('.md') then
+    SetLength(Result, Length(Result) - Length('.md'));
+  if Result = INDEX_PAGE then
+    Exit('');
+  if Result.EndsWith('/' + INDEX_PAGE) then
+    SetLength(Result, Length(Result) - Length(INDEX_PAGE) - 1);
+  Result := Result + '/';
 end;
 
 function IsTourTutorialPath(const Path: string): boolean;

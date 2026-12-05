@@ -36,7 +36,7 @@ uses
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
-  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu;
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourBubble;
 
 type
 
@@ -156,6 +156,19 @@ type
     FCanvas: TPatternCanvas;
     FProperties: TPropertiesPanel;
     FShown: boolean;
+    // A guided tour: its bubble over the window, and what it points at
+    FTourAnchors: TTourAnchors;
+    FTour: TTourBubble;
+    FSuggestSeamsAction, FConvertUnitsAction: TAction;
+    procedure CreateTour;
+    procedure ToursClick(Sender: TObject);
+    function TourUI: TTourUIState;
+    procedure TourFollow(const UI: TTourUIState);
+    procedure TourSave(Sender: TObject);
+    procedure TourUndo(Sender: TObject);
+    procedure TourStarted(Sender: TObject);
+    procedure SideTabChange(Sender: TObject);
+    procedure CanvasAreaResize(Sender: TObject);
     procedure LoadSettings;
     procedure SaveSettings;
     procedure ApplyPreferences;
@@ -284,7 +297,7 @@ uses
   Sloper.Core.Seam, Sloper.Core.SeamSuggest, Sloper.Core.Version, Sloper.UI.About, Sloper.UI.Help,
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
   Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
-  Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits,
+  Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.UI.ToursDialog, Sloper.Editor.TransformPlace,
   Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice;
 
 const
@@ -544,6 +557,7 @@ begin
   UpdateMenus;
   UpdateStatus;
   Application.AddOnDropFilesHandler(@SystemOpenFiles);
+  CreateTour;
   // Without it, preferences changed in another app show only after a restart
   Application.QueueAsyncCall(@StartAppLink, 0);
 end;
@@ -1029,6 +1043,7 @@ begin
   MenuViewTrueSize.Action := FCommands.NewAction(rsMenuViewTrueSize, aiTrueSize, @MenuViewTrueSizeClick, CommandShortCut(kcTrueSize));
   MenuHelpAbout.Action := FCommands.NewAction(rsMenuHelpAbout, aiAbout, @MenuHelpAboutClick);
   FCommands.AddMenuItem(MenuHelp, FCommands.NewAction(rsMenuUserGuide, aiUserGuide, @MenuHelpUserGuideClick));
+  FCommands.AddMenuItem(MenuHelp, FCommands.NewAction(rsTours, aiUserGuide, @ToursClick)).Hint := rsToursHint;
   // The guide first, as on every platform's Help menu
   MenuHelp.Remove(MenuHelpAbout);
   MenuHelp.Add(MenuHelpAbout);
@@ -1172,6 +1187,8 @@ begin
   FCanvas.DrawRole := Role;
   FRoleActions[Role].Checked := True;
   FRoleBox.ItemIndex := Ord(Role);
+  if Assigned(FTour) then
+    FTour.WindowChanged;
 end;
 
 // On the command bar, so the role new lines take is always in sight
@@ -1341,12 +1358,14 @@ begin
   SourceAction := Keep(scGoToSource, FCommands.NewAction(rsMenuToolsGoToSource, aiMove, @GoToSourceClick));
   SourceAction.ImageIndex := -1;
   FCommands.AddMenuItem(SubMenu, SourceAction);
-  AddCommand(MenuTools, FCommands.NewAction(rsMenuToolsSuggest, aiSuggestSeams, @SuggestSeamsClick));
+  FSuggestSeamsAction := FCommands.NewAction(rsMenuToolsSuggest, aiSuggestSeams, @SuggestSeamsClick);
+  AddCommand(MenuTools, FSuggestSeamsAction);
   // Menu only: a rare command, with no icon of its own
   MenuTools.Add(NewLine);
   ConvertAction := FCommands.NewAction(rsMenuToolsConvertUnits, aiSuggestSeams, @ConvertUnitsClick);
   ConvertAction.ImageIndex := -1;
   FCommands.AddMenuItem(MenuTools, ConvertAction);
+  FConvertUnitsAction := ConvertAction;
 end;
 
 // Between Tools and Help. Menu only, with no icons: none of them draws.
@@ -1534,6 +1553,8 @@ var
 begin
   for Tool := Low(TCanvasTool) to High(TCanvasTool) do
     FToolActions[Tool].Checked := Tool = FCanvas.Tool;
+  if Assigned(FTour) then
+    FTour.WindowChanged;
 end;
 
 procedure TMainForm.CanvasSelectionChange(Sender: TObject);
@@ -1543,6 +1564,8 @@ begin
   FGarment.ShowSelection(FCanvas.Selection);
   FFeatures.ShowSelection(FCanvas.Selection);
   UpdateMenus;
+  if Assigned(FTour) then
+    FTour.WindowChanged;
 end;
 
 // The commands that fit the selection, through the same actions as the menus,
@@ -1665,7 +1688,9 @@ begin
   FreeAndNil(FAutomation);
   SaveSettings;
   FreeAndNil(FSettings);
-  // The canvas and panels listen to the document, so they let go first
+  // The tour, canvas and panels listen to the document, so they let go first
+  FreeAndNil(FTour);
+  FreeAndNil(FTourAnchors);
   FAssistant.Document := nil;
   FCanvas.Document := nil;
   FMaterials.Document := nil;
@@ -2013,6 +2038,8 @@ procedure TMainForm.OpenFile(const FileName: string);
 var
   Err: string;
 begin
+  if Assigned(FTour) then
+    FTour.Finish;
   if not FDocument.LoadFromFile(FileName, Err) then
   begin
     MessageDlg(Format(rsOpenFailed, [FileName, Err]), mtError, [mbOK], 0);
@@ -2059,6 +2086,7 @@ procedure TMainForm.MenuFileNewClick(Sender: TObject);
 begin
   if not ConfirmDiscard then
     Exit;
+  FTour.Finish;
   FDocument.NewPattern(FPreferences.MeasureUnit);
   FCanvas.SelectNone;
   FCanvas.RestoreView;
@@ -2469,6 +2497,107 @@ end;
 procedure TMainForm.MenuHelpUserGuideClick(Sender: TObject);
 begin
   ShowUserGuide;
+end;
+
+// The bubble and what it points at: every tool, command and tab by the name
+// tours give it
+procedure TMainForm.CreateTour;
+var
+  Tool: TCanvasTool;
+  Command: TSelectionCommand;
+  Kind: TTransformKind;
+begin
+  FTourAnchors := TTourAnchors.Create(MainMenu, FSidePanel, FProperties, FRoleBox, FCanvas, FDocument);
+  for Tool := Low(TCanvasTool) to High(TCanvasTool) do
+    FTourAnchors.AddTool(CANVAS_TOOL_NAMES[Tool], FToolActions[Tool]);
+  for Command := Low(TSelectionCommand) to High(TSelectionCommand) do
+    if Assigned(FSelectionActions[Command]) then
+      FTourAnchors.AddCommand(SELECTION_COMMAND_NAMES[Command], FSelectionActions[Command]);
+  for Kind := Low(TTransformKind) to High(TTransformKind) do
+    FTourAnchors.AddCommand(TRANSFORM_KIND_NAMES[Kind], FTransformActions[Kind]);
+  FTourAnchors.AddCommand(PIECE_VIEW_NAMES[pvHide], FHidePieceAction);
+  FTourAnchors.AddCommand(PIECE_VIEW_NAMES[pvShowAll], FShowPiecesAction);
+  FTourAnchors.AddCommand(PIECE_VIEW_NAMES[pvIsolate], FIsolateAction);
+  FTourAnchors.AddCommand(PIECE_VIEW_NAMES[pvBringToFront], FBringToFrontAction);
+  FTourAnchors.AddCommand(PIECE_VIEW_NAMES[pvSendToBack], FSendToBackAction);
+  FTourAnchors.AddCommand('suggestSeams', FSuggestSeamsAction);
+  FTourAnchors.AddCommand('convertUnits', FConvertUnitsAction);
+  FTourAnchors.AddCommand('newPattern', TAction(MenuFileNew.Action));
+  FTour := TTourBubble.Create(Self, FDocument, FTourAnchors, FCanvas);
+  FTour.OnGetUI := @TourUI;
+  FTour.OnFollow := @TourFollow;
+  FTour.OnSave := @TourSave;
+  FTour.OnUndo := @TourUndo;
+  FTour.OnStarted := @TourStarted;
+  FSidePanel.OnActiveChange := @SideTabChange;
+  FCanvasPanel.OnResize := @CanvasAreaResize;
+end;
+
+// Help → Tours…: the tour chosen starts as File → New does, asking to save first
+procedure TMainForm.ToursClick(Sender: TObject);
+var
+  TourText, Err: string;
+begin
+  if not ChooseTour(Self, TourText) or not ConfirmDiscard then
+    Exit;
+  if not FTour.Start(TourText, Err) then
+    MessageDlg(Err, mtError, [mbOK], 0);
+end;
+
+function TMainForm.TourUI: TTourUIState;
+begin
+  Result := Default(TTourUIState);
+  Result.Tool := CANVAS_TOOL_NAMES[FCanvas.Tool];
+  Result.Tab := FSidePanel.ActiveKey;
+  Result.Selection := Copy(FCanvas.Selection);
+  if FCanvas.DrawRole <> erOutline then
+    Result.DrawAs := EDGE_ROLE_NAMES[FCanvas.DrawRole];
+end;
+
+// The window as Show me or going to a step leaves it
+procedure TMainForm.TourFollow(const UI: TTourUIState);
+var
+  Tool: TCanvasTool;
+  Role: TEdgeRole;
+begin
+  for Tool := Low(TCanvasTool) to High(TCanvasTool) do
+    if (CANVAS_TOOL_NAMES[Tool] = UI.Tool) and (Tool <> FCanvas.Tool) then
+      FCanvas.Tool := Tool;
+  if UI.Tab <> '' then
+    FSidePanel.ActiveKey := UI.Tab;
+  FCanvas.SelectObjects(UI.Selection);
+  for Role := Low(TEdgeRole) to High(TEdgeRole) do
+    if (EDGE_ROLE_NAMES[Role] = UI.DrawAs) or ((UI.DrawAs = '') and (Role = erOutline)) then
+      SetDrawRole(Role);
+end;
+
+procedure TMainForm.TourSave(Sender: TObject);
+begin
+  Save;
+end;
+
+procedure TMainForm.TourUndo(Sender: TObject);
+begin
+  FUndoAction.Execute;
+end;
+
+// A new pattern, as File → New gives
+procedure TMainForm.TourStarted(Sender: TObject);
+begin
+  FCanvas.SelectNone;
+  FCanvas.RestoreView;
+end;
+
+procedure TMainForm.SideTabChange(Sender: TObject);
+begin
+  if Assigned(FTour) then
+    FTour.WindowChanged;
+end;
+
+procedure TMainForm.CanvasAreaResize(Sender: TObject);
+begin
+  if Assigned(FTour) then
+    FTour.Reposition;
 end;
 
 end.

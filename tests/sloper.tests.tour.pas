@@ -34,6 +34,7 @@ type
     procedure TestRefusedFiles;
     procedure TestTooManySteps;
     procedure TestTutorialPaths;
+    procedure TestGuidePages;
     procedure TestFailedLoadKeepsNothing;
     procedure TestAllowedMethodsOnlyEdit;
   end;
@@ -187,6 +188,14 @@ begin
   AssertFalse(IsTourTutorialPath('tutorials\x.md'));
   AssertFalse(IsTourTutorialPath('http://x.md'));
   AssertFalse(IsTourTutorialPath('.md'));
+end;
+
+// As web/src/ui/tourBubble.ts's guidePage, as the site builds its pages
+procedure TTestTour.TestGuidePages;
+begin
+  AssertEquals('tutorials/tote-bag/', TourGuidePage('tutorials/tote-bag.md'));
+  AssertEquals('tutorials/', TourGuidePage('tutorials/index.md'));
+  AssertEquals('', TourGuidePage('index.md'));
 end;
 
 // A file refused after steps with calls were read leaves an empty tour, with

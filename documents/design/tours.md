@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the web the bubble, the chip and a Tours dialog with Start. The desktop's bubble and dialog, progress with Continue and Start from step…, and the first-use hint are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the bubble, the chip and a Tours dialog with Start. Progress with Continue and Start from step…, and the first-use hint, are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -158,7 +158,7 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 
 - **Back**, **Start over** and **Start from step…** rebuild the pattern: a fresh pattern, then every earlier step's `do`. This always gives the state the step expects, whatever the user did. They ask first when the user has changed the pattern since the tour's last step.
 - At the end the bubble links to the tutorial page and offers File → Save.
-- On the web the ⋯ menu is a *More* box, as the toolbar's other menus are.
+- On the web the ⋯ menu is a *More* box, as the toolbar's other menus are. On the desktop it is a *More ▾* button with a popup menu.
 
 **The web's bubble** (`TourController`):
 
@@ -168,6 +168,16 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 - Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then has the engine do it.
 - Back and Start over ask first only when the pattern has changed since the step began.
 - A refusal, as Show me's when the pattern lacks what the step needs, stays in the bubble until the step changes, with *Start this step again*.
+
+**The desktop's bubble** (`Sloper.UI.TourBubble`):
+
+- It floats over the main window, as a panel of the form, so it never takes focus from the canvas or a field.
+- It is placed as the web's is, by `PlaceTourBubble` in `Sloper.Editor.Tour`: right of what the step points at, else left, below or above, kept inside the window.
+- It has no arrow. A blue frame round the widget it points at shows what to use.
+- An object it points at is scrolled into view; the canvas draws the Show me pointer, a blue dot, at each click's place.
+- It checks the step on every change to the pattern, tool, tab, selection and *Draw as* box, after the change has settled.
+- Back and Start over ask first only when the pattern has changed since the step began, as on the web.
+- Its texts are measured and drawn at the bubble's width, so they wrap whole whatever the canvas repaints below.
 
 **Pausing.** Pause folds the bubble into a small chip in the canvas's bottom-left corner: *Tour: step 4 of 12 ▸*.
 

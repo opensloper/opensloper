@@ -65,6 +65,8 @@ begin
   AppDir := ConcatPaths([ExtractFilePath(ParamStr(0)), '..', 'src', 'design']);
   AssertEquals(TAppPaths.IconDir, TAppPaths.IconDirIn(AppDir));
   AssertEquals(TAppPaths.CatalogueFile, TAppPaths.CatalogueFileIn(AppDir));
+  AssertEquals(TAppPaths.TourDir, TAppPaths.TourDirIn(AppDir));
+  AssertTrue('the tours are found', FileExists(ConcatPaths([TAppPaths.TourDirIn(AppDir), 'tote-bag.tour.json'])));
 end;
 
 // A macOS app bundle has its programs in Contents/MacOS and its data in
