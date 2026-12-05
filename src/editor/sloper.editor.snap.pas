@@ -40,7 +40,8 @@ type
     // Where the point goes, in mm
     Position: TVec2;
     // snPoint: the point; snHorizontal, snVertical: the point it lines up
-    // with; snOffset: the start it is offset from, '' while that is not made
+    // with, '' for a line's start not made yet; snOffset: the start it is
+    // offset from, '' while that is not made
     PointKey: string;
     // snEdge: the edge; snCrossing: the two edges, in pattern order
     EdgeKey, OtherEdgeKey: string;
@@ -52,13 +53,19 @@ type
     Distance: double;
     // snHorizontal, snVertical: direction from the point, 0, 90, 180 or 270
     Angle: double;
-    // snOffset: where the start is, in mm
+    // snOffset, and snHorizontal or snVertical with no PointKey: where the
+    // start is, in mm
     Base: TVec2;
   end;
 
 // The snap for a click at At, looking Radius mm around it. AnchorKey, when
 // given, is the point a line starts from: lining up with it comes first.
 function FindSnap(Pattern: TPattern; const At: TVec2; Radius: double; const AnchorKey: string = ''): TSnap;
+// Where a Line or Curve's second click at At snaps, Start being its first:
+// lining up with the start comes first, also while the start is not a point
+// yet, so a line begun in open space can end level with its start. Then
+// LineEndSnap.
+function FindLineEndSnap(Pattern: TPattern; const At: TVec2; Radius: double; const Start: TSnap): TSnap;
 // Where a line's or curve's end snaps, Start being where it starts: open
 // space becomes an offset across and down from Start, so an outline drawn
 // with the tool hangs together, each point from the one before. Other snaps
@@ -123,6 +130,8 @@ resourcestring
   rsSnapDown = 'New point %s below %s';
   rsSnapOffset = 'New point %s across and %s down from %s';
   rsSnapOffsetStart = 'New point %s across and %s down from the start';
+  // A level snap's point when it is the line's own start, not made yet
+  rsSnapTheStart = 'the start';
 
 implementation
 
@@ -253,20 +262,23 @@ begin
 end;
 
 // Level with Base (horizontal) or square to it (vertical), when within
-// Radius. The closest line-up wins; between equals, the nearer point.
-function LineUp(Base: TPointObject; const At: TVec2; Radius: double; var Snap: TSnap; var BestGap: double): boolean;
+// Radius. The closest line-up wins; between equals, the nearer point. Key is
+// the point at Base, or '' for a line's start not made yet.
+function LineUpAt(const Base: TVec2; const Key: string; const At: TVec2; Radius: double; var Snap: TSnap;
+  var BestGap: double): boolean;
 var
   DX, DY: double;
 begin
   Result := False;
-  DX := At.X - Base.Position.X;
-  DY := At.Y - Base.Position.Y;
+  DX := At.X - Base.X;
+  DY := At.Y - Base.Y;
   if (Abs(DY) <= Radius) and (Abs(DY) + Abs(DX) * NEARER_WINS < BestGap) and (Abs(DX) > Radius) then
   begin
     BestGap := Abs(DY) + Abs(DX) * NEARER_WINS;
     Snap.Kind := snHorizontal;
-    Snap.Position := Vec2(At.X, Base.Position.Y);
-    Snap.PointKey := Base.Key;
+    Snap.Position := Vec2(At.X, Base.Y);
+    Snap.PointKey := Key;
+    Snap.Base := Base;
     Snap.Distance := Abs(DX);
     if DX >= 0 then
       Snap.Angle := 0
@@ -278,8 +290,9 @@ begin
   begin
     BestGap := Abs(DX) + Abs(DY) * NEARER_WINS;
     Snap.Kind := snVertical;
-    Snap.Position := Vec2(Base.Position.X, At.Y);
-    Snap.PointKey := Base.Key;
+    Snap.Position := Vec2(Base.X, At.Y);
+    Snap.PointKey := Key;
+    Snap.Base := Base;
     Snap.Distance := Abs(DY);
     // y down: a smaller y is higher up, at 90 degrees
     if DY <= 0 then
@@ -288,6 +301,11 @@ begin
       Snap.Angle := 270;
     Result := True;
   end;
+end;
+
+function LineUp(Base: TPointObject; const At: TVec2; Radius: double; var Snap: TSnap; var BestGap: double): boolean;
+begin
+  Result := LineUpAt(Base.Position, Base.Key, At, Radius, Snap, BestGap);
 end;
 
 function FindSnap(Pattern: TPattern; const At: TVec2; Radius: double; const AnchorKey: string): TSnap;
@@ -333,6 +351,25 @@ begin
   end;
 end;
 
+function FindLineEndSnap(Pattern: TPattern; const At: TVec2; Radius: double; const Start: TSnap): TSnap;
+var
+  Lined: TSnap;
+  BestGap: double;
+begin
+  if Start.Kind = snPoint then
+    Result := FindSnap(Pattern, At, Radius, Start.PointKey)
+  else
+  begin
+    Result := FindSnap(Pattern, At, Radius);
+    // As an anchor's line-up comes before other points' in FindSnap
+    Lined := Result;
+    BestGap := MaxDouble;
+    if (Result.Kind in [snFree, snHorizontal, snVertical]) and LineUpAt(Start.Position, '', At, Radius, Lined, BestGap) then
+      Result := Lined;
+  end;
+  Result := LineEndSnap(Result, Start);
+end;
+
 function LineEndSnap(const Snap, Start: TSnap): TSnap;
 begin
   Result := Snap;
@@ -356,6 +393,15 @@ begin
     Result := Node.DisplayName;
 end;
 
+// The point a level snap lines up with, or the line's start
+function LinedUpName(Pattern: TPattern; const Snap: TSnap): string;
+begin
+  if Snap.PointKey = '' then
+    Result := rsSnapTheStart
+  else
+    Result := NameOf(Pattern, Snap.PointKey);
+end;
+
 function SnapDescription(Pattern: TPattern; const Snap: TSnap): string;
 var
   Edge: TEdgeObject;
@@ -377,14 +423,14 @@ begin
     end;
     snHorizontal:
       if Snap.Angle = 0 then
-        Result := Format(rsSnapRight, [ShownLength(Pattern, Snap.Distance), NameOf(Pattern, Snap.PointKey)])
+        Result := Format(rsSnapRight, [ShownLength(Pattern, Snap.Distance), LinedUpName(Pattern, Snap)])
       else
-        Result := Format(rsSnapLeft, [ShownLength(Pattern, Snap.Distance), NameOf(Pattern, Snap.PointKey)]);
+        Result := Format(rsSnapLeft, [ShownLength(Pattern, Snap.Distance), LinedUpName(Pattern, Snap)]);
     snVertical:
       if Snap.Angle = 90 then
-        Result := Format(rsSnapUp, [ShownLength(Pattern, Snap.Distance), NameOf(Pattern, Snap.PointKey)])
+        Result := Format(rsSnapUp, [ShownLength(Pattern, Snap.Distance), LinedUpName(Pattern, Snap)])
       else
-        Result := Format(rsSnapDown, [ShownLength(Pattern, Snap.Distance), NameOf(Pattern, Snap.PointKey)]);
+        Result := Format(rsSnapDown, [ShownLength(Pattern, Snap.Distance), LinedUpName(Pattern, Snap)]);
     snOffset:
       if Snap.PointKey = '' then
         Result := Format(rsSnapOffsetStart, [LengthText(Pattern, Snap.Position.X - Snap.Base.X),

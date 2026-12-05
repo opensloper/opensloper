@@ -61,12 +61,13 @@ type
     procedure TestActionNamesChecked;
     procedure TestActionsRefused;
     procedure TestPlaces;
+    procedure TestBundledToursGiveTheirExamples;
   end;
 
 implementation
 
 uses
-  SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry;
+  SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry;
 
 const
   TOUR =
@@ -95,7 +96,7 @@ const
     ' "do": [{"choose": "line"}, {"click": {"x": 0, "y": 0}}, {"click": {"x": 40, "y": 0}},' +
     ' {"click": {"from": "B", "dx": 0, "dy": 30}}, {"click": {"on": "A"}}]},' +
     '{"id": "length", "say": "Length", "wait": {"objects": ["B"]},' +
-    ' "do": [{"choose": "select"}, {"select": ["B"]}, {"set": "dx", "value": "30 + 10"}]},' +
+    ' "do": [{"choose": "select"}, {"select": ["B"]}, {"set": "length", "value": "30 + 10"}]},' +
     '{"id": "placement", "say": "Placement", "wait": {"objects": ["Line_A_D"], "match": "kind"},' +
     ' "do": [{"drawAs": "placement"}, {"choose": "line"}, {"click": {"on": "A"}}, {"click": {"along": "Line_B_C", "at": 0.5}}]},' +
     '{"id": "corner", "say": "Corner", "wait": {"select": ["Corner_A"]},' +
@@ -427,7 +428,8 @@ begin
   B := FRunner.Reference.FindObject('B');
   AssertTrue('B level with A', B is TOffsetPoint);
   AssertEquals('placed from A', FRunner.Reference.FindObject('A').Key, TOffsetPoint(B).Base);
-  AssertEquals('as typed', '30 + 10', FRunner.Reference.FormulaText(B, 'dx'));
+  AssertTrue('a Length, level with the start', TOffsetPoint(B).Mode = omPolar);
+  AssertEquals('as typed', '30 + 10', FRunner.Reference.FormulaText(B, 'length'));
   AssertTrue('D on the edge', FRunner.Reference.FindObject('D') is TAlongEdgePoint);
   AssertTrue('a placement line', TEdgeObject(FRunner.Reference.FindObject('Line_A_D')).Role = erPlacement);
   AssertNotNull('the corner rounded', FRunner.Reference.FindObject('Corner_A'));
@@ -555,6 +557,72 @@ begin
   Place.Kind := tpOn;
   Place.Name := 'Line_A_B';
   AssertFalse('not a point', TourPlaceAt(FDocument.Pattern, Place, At, Err));
+end;
+
+// The repository's folder, above the test program's
+function RootFolder: string;
+begin
+  Result := ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0))));
+end;
+
+// Every bundled tour checks, each step's Show me ends it done, and its last
+// step gives its tutorial's example pattern
+procedure TTestTourRunner.TestBundledToursGiveTheirExamples;
+const
+  SUFFIX = '.tour.json';
+var
+  Search: TSearchRec;
+  Folder, Name, Text, Err: string;
+  Tour: TTour;
+  Runner: TTourRunner;
+  Example: TPattern;
+  Index, Count: integer;
+  Status: TTourCheck;
+  Done: boolean;
+begin
+  Folder := ConcatPaths([RootFolder, 'data', 'tours']);
+  Count := 0;
+  if FindFirst(ConcatPaths([Folder, '*' + SUFFIX]), faAnyFile, Search) = 0 then
+  try
+    repeat
+      Inc(Count);
+      Name := Copy(Search.Name, 1, Length(Search.Name) - Length(SUFFIX));
+      AssertTrue(Err, ReadTextFile(ConcatPaths([Folder, Search.Name]), Text, Err));
+      Tour := TTour.Create;
+      Runner := nil;
+      Example := TPattern.Create;
+    try
+      Done := Tour.LoadFromText(Text, Err);
+      AssertTrue(Name + ': ' + Err, Done);
+      Done := CheckTourNames(Tour, FCaller, Err);
+      AssertTrue(Name + ': ' + Err, Done);
+      Runner := TTourRunner.Create(Tour, FCaller);
+      for Index := 0 to High(Tour.Steps) do
+      begin
+        Done := Runner.GoToStep(Index, Err);
+        AssertTrue(Name + ': ' + Err, Done);
+        Done := Runner.Replay(FDocument, Index, Err);
+        AssertTrue(Name + ': ' + Err, Done);
+        if Length(Tour.Steps[Index].Actions) = 0 then
+          Continue;
+        Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
+        AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ': ' + Err, Done);
+        Status := Runner.Check(FDocument, Runner.ShownUI);
+        AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ' is done: ' + Status.Message, Status.Status = tsDone);
+      end;
+      Done := LoadPatternFromFile(Example, ConcatPaths([RootFolder, 'docs', 'examples', Name, Name + '.sloper']), Err);
+      AssertTrue(Err, Done);
+      AssertEquals(Name + ' gives its example', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
+    finally
+      FreeAndNil(Runner);
+      FreeAndNil(Example);
+      FreeAndNil(Tour);
+    end;
+    until FindNext(Search) <> 0;
+  finally
+    FindClose(Search);
+  end;
+  AssertTrue('the tours are found', Count > 0);
 end;
 
 initialization

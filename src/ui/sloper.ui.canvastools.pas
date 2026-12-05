@@ -136,7 +136,7 @@ type
     FShiftClick: boolean;
     procedure UpdateSnap(X, Y: integer);
     // Where the second click snaps, given where the first did
-    function SecondSnap(const Snap: TSnap): TSnap; virtual;
+    function SecondSnap(const Snap: TSnap; const At: TVec2; Radius: double): TSnap; virtual;
     // What the status bar says about the snap
     function SnapMessage: string; virtual;
     // What the second click would make
@@ -191,7 +191,7 @@ type
     procedure ExtendLastEdge;
     procedure CarryOnFrom(const EndKey, EdgeKey: string);
   protected
-    function SecondSnap(const Snap: TSnap): TSnap; override;
+    function SecondSnap(const Snap: TSnap; const At: TVec2; Radius: double): TSnap; override;
     procedure Click; override;
   public
     constructor Create(AHost: TCanvasToolHost; Curve: boolean);
@@ -408,14 +408,14 @@ begin
     AnchorKey := FStart.PointKey;
   FSnap := FindSnap(Host.Document.Pattern, ModelAt(X, Y), Host.View.PixelsToMM(SNAP_RADIUS), AnchorKey);
   if FHasStart then
-    FSnap := SecondSnap(FSnap);
+    FSnap := SecondSnap(FSnap, ModelAt(X, Y), Host.View.PixelsToMM(SNAP_RADIUS));
   FSnapClick := ModelAt(X, Y);
   FSnapShown := True;
   Host.ShowMessage(SnapMessage);
   Host.Refresh;
 end;
 
-function TSnapTool.SecondSnap(const Snap: TSnap): TSnap;
+function TSnapTool.SecondSnap(const Snap: TSnap; const At: TVec2; Radius: double): TSnap;
 begin
   Result := Snap;
 end;
@@ -606,10 +606,11 @@ begin
     Result := rsToolLineHint;
 end;
 
-// Open space is an offset from the start, as the edge will make it
-function TEdgeTool.SecondSnap(const Snap: TSnap): TSnap;
+// Level with the start, made or not, or open space as an offset from it, as
+// the edge will make it
+function TEdgeTool.SecondSnap(const Snap: TSnap; const At: TVec2; Radius: double): TSnap;
 begin
-  Result := LineEndSnap(Snap, FStart);
+  Result := FindLineEndSnap(Host.Document.Pattern, At, Radius, FStart);
 end;
 
 procedure TEdgeTool.Click;

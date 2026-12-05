@@ -108,8 +108,8 @@ With the Point tool, click on Top:
 | K | a little left of the middle, so it is measured from A | `#width / 2` |
 
 I and J are where the straps' ends go. K is the middle of the top. Click below
-K for **L**, Length `4`: the snap. Then click further below K for **M**,
-Length `10`: the top of the pocket, in the middle.
+K for **L**, Length `4`: the snap. Then click below L for **M**, Length `6`:
+the top of the pocket, in the middle.
 
 The pocket's outline on the body is a placement line, which prints on the piece
 to show where the pocket goes. Choose Tools → Draw As → Placement, and with

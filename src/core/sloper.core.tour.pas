@@ -242,6 +242,20 @@ begin
   Result := True;
 end;
 
+// A Properties row's id: step ids joined by '.', as a field's name is
+// (grainline.angle)
+function IsRowId(const Id: string): boolean;
+var
+  Part: string;
+begin
+  if (Id = '') or (Length(Id) > TOUR_MAX_LINE) then
+    Exit(False);
+  for Part in Id.Split(['.']) do
+    if not IsStepId(Part) then
+      Exit(False);
+  Result := True;
+end;
+
 // An API method's name: lower case letters and _
 function IsMethodName(const Name: string): boolean;
 var
@@ -370,7 +384,8 @@ var
         Target.Name := Value.AsString;
         if (Kind = ttObject) and not IsValidName(Target.Name) then
           Exit(Fail(Format(rsTourStepBad, [Number, 'point'])));
-        if (Kind <> ttObject) and not IsStepId(Target.Name) then
+        if ((Kind = ttProperty) and not IsRowId(Target.Name)) or ((Kind <> ttObject) and (Kind <> ttProperty) and not
+          IsStepId(Target.Name)) then
           Exit(Fail(Format(rsTourStepBad, [Number, 'point'])));
         Exit(True);
       end;
@@ -533,7 +548,7 @@ var
               not ReadPlace(Obj.Find('to'), Action.Place) then
               Exit(False);
           taSet:
-            if not GetJSONString(Obj, 'set', Action.Name) or not IsStepId(Action.Name) or not GetJSONString(Obj, 'value',
+            if not GetJSONString(Obj, 'set', Action.Name) or not IsRowId(Action.Name) or not GetJSONString(Obj, 'value',
               Action.Value) or (Length(UTF8Decode(Action.Value)) > TOUR_MAX_TEXT) or ((Action.Value <> '') and not
               IsPlainText(Action.Value, TOUR_MAX_TEXT, True)) then
               Exit(False);

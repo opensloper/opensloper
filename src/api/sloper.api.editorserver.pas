@@ -1793,7 +1793,7 @@ begin
     ReportFloat(Snap.Position.Y)]);
 end;
 
-// A line or curve lines up with its start once that is a point
+// A line or curve lines up with its start first, made or not
 function TEditorApiServer.DoToolSnap(Params: TJSONObject): TJSONData;
 var
   ToolName: string;
@@ -1808,7 +1808,7 @@ begin
   if Assigned(Group) then
     Start := SnapOf(Group, '');
   if Assigned(Group) and ((ToolName = 'line') or (ToolName = 'curve')) then
-    Snap := LineEndSnap(SnapOf(Params, StartAnchor(Start)), Start)
+    Snap := FindLineEndSnap(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), Start)
   else
     Snap := SnapOf(Params, '');
   if Assigned(Group) and ((ToolName = 'circle') or (ToolName = 'rectangle')) then

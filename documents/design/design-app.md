@@ -140,6 +140,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 - The first click in open space makes a free point.
 - A later click in open space makes an offset point across and down from the line's start, the point before (`LineEndSnap`, snap kind `offset`). The chain hangs together: moving the first point moves the outline.
 - Clicks on a point, crossing or edge, or level with or square to the start, snap as above; level and square ones stay offsets by length and angle.
+- Lining up with the start comes first, also while the start is still open space and not yet a point (`FindLineEndSnap`). So a line begun in open space can end level with its start, as an offset by length from it.
 - Each point reads the one before, so changing an offset moves every point after it. Detaching a deleted point in the middle places the next from the one before. Changing which point an offset is from is issue #115.
 
 **Canvas** (`Sloper.UI.Canvas`, with the LCL-free `Sloper.Editor.View`, `Sloper.Editor.Scene`, `Sloper.UI.CanvasInput`, `Sloper.Core.Drag`):

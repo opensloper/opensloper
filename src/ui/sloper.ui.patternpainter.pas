@@ -1267,14 +1267,15 @@ begin
   end;
   if Snap.Kind in [snHorizontal, snVertical] then
   begin
+    // From the point it lines up with, or a line's start not made yet
     Node := FPattern.FindNode(Snap.PointKey);
     if Node is TPointObject then
-    begin
-      Base := FState.View.ToScreen(TPointObject(Node).Position);
-      FBitmap.PenStyle := psDot;
-      FBitmap.DrawLineAntialias(Base.X, Base.Y, Screen.X, Screen.Y, SnapInk, 1);
-      FBitmap.PenStyle := psSolid;
-    end;
+      Base := FState.View.ToScreen(TPointObject(Node).Position)
+    else
+      Base := FState.View.ToScreen(Snap.Base);
+    FBitmap.PenStyle := psDot;
+    FBitmap.DrawLineAntialias(Base.X, Base.Y, Screen.X, Screen.Y, SnapInk, 1);
+    FBitmap.PenStyle := psSolid;
   end;
   case Snap.Kind of
     snPoint:
