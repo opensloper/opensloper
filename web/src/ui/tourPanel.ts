@@ -1,10 +1,10 @@
-// A guided tour on the web (issue #292), as Sloper.UI.TourBubble on the
-// desktop: the bubble that says what to do and points at the tool, tab or
-// row to use, its buttons, and the chip it folds into when paused. The
-// engine runs the tour (editor_tour_*); this shows it, tells the engine what
-// the window shows on every change, and shows Show me item by item, moving a
-// pointer to each place before the engine does the item. Text is set with
-// textContent only: a tour's text is never HTML.
+// A guided tour on the web (issue #292), as Sloper.UI.TourPanel on the
+// desktop: the Tour panel above the canvas, with the step's text, its status
+// and the buttons, and the small bubble beside the tool, tab, row or object
+// to use. The engine runs the tour (editor_tour_*); this shows it, tells the
+// engine what the window shows on every change, and shows Show me item by
+// item, moving a pointer to each place before the engine does the item. Text
+// is set with textContent only: a tour's text is never HTML.
 import type { PatternDocument } from '../document/patternDocument.ts';
 import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
@@ -81,8 +81,8 @@ export function parseTourUI(answer: unknown): TourUI | undefined {
   };
 }
 
-// What a bubble points at: a widget, a place on the screen, or nothing (the
-// canvas's corner), with the way to it in words for a tool or command
+// What the bubble points at: a widget, a place on the screen, or nothing,
+// with the way to it in words for a tool or command
 export interface TourTarget {
   element?: HTMLElement | undefined;
   at?: { x: number; y: number } | undefined;
@@ -102,8 +102,6 @@ export interface TourWindow {
   itemTarget(item: JsonRecord): HTMLElement | undefined;
   // A place in the pattern, in mm, on the screen, brought into view first
   placeOnScreen(model: { x: number; y: number }): { x: number; y: number } | undefined;
-  // The canvas's box on the screen, for a bubble that points at nothing and the chip
-  canvasBox(): DOMRect;
   tutorialAddress(path: string): string;
   undo(): Promise<void>;
   save(): void;
@@ -111,9 +109,11 @@ export interface TourWindow {
   failed(error: unknown): void;
 }
 
-// The gap between a bubble and what it points at, and the arrow's size, in px
+// The gap between a bubble and what it points at, its margin from the
+// screen's edge, and half the arrow's width, in px
 const GAP_PX = 14;
 const MARGIN_PX = 8;
+const ARROW_PX = 6;
 // How long Show me's pointer takes to move, and rests before the item is done
 const POINTER_MOVE_MS = 450;
 const POINTER_REST_MS = 250;
@@ -146,11 +146,40 @@ export function isShown(element: HTMLElement | null | undefined): element is HTM
   return box.width > 0 && box.height > 0;
 }
 
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 // Where the bubble goes beside Target, Size being its own: to the right,
 // else left, below or above, kept on the screen. Side is the bubble's side
-// that faces the target, for the arrow.
+// that faces the target, for the arrow. Beside a target, it moves down
+// below Avoid (the Tour panel) rather than cover it. As
+// Sloper.Editor.Tour's PlaceTourBubble
 export function placeBubble(
-  target: { left: number; top: number; right: number; bottom: number },
+  target: Box,
+  size: { width: number; height: number },
+  screen: { width: number; height: number },
+  avoid?: Box,
+): { left: number; top: number; side: 'left' | 'right' | 'top' | 'bottom' } {
+  const placed = placeBeside(target, size, screen);
+  if (
+    avoid !== undefined &&
+    (placed.side === 'left' || placed.side === 'right') &&
+    placed.left < avoid.right &&
+    placed.left + size.width > avoid.left &&
+    placed.top < avoid.bottom &&
+    placed.top + size.height > avoid.top
+  ) {
+    placed.top = Math.max(MARGIN_PX, Math.min(avoid.bottom + MARGIN_PX, screen.height - size.height - MARGIN_PX));
+  }
+  return placed;
+}
+
+function placeBeside(
+  target: Box,
   size: { width: number; height: number },
   screen: { width: number; height: number },
 ): { left: number; top: number; side: 'left' | 'right' | 'top' | 'bottom' } {
@@ -170,23 +199,22 @@ export function placeBubble(
   return { left: clampX(middleX - size.width / 2), top: clampY(target.top - GAP_PX - size.height), side: 'bottom' };
 }
 
-// The tour as it runs: the engine's tour, the bubble and the chip
+// The tour as it runs: the engine's tour, the panel and the bubble
 export class TourController {
   private readonly document: PatternDocument;
   private readonly window: TourWindow;
-  private readonly bubble: HTMLElement;
+  private readonly panel: HTMLElement;
   private readonly heading: HTMLElement;
   private readonly text: HTMLElement;
-  private readonly way: HTMLElement;
   private readonly status: HTMLElement;
   private readonly statusButtons: HTMLElement;
+  private readonly bubble: HTMLElement;
+  private readonly bubbleText: HTMLElement;
   private readonly arrow: HTMLElement;
   private readonly backButton: HTMLButtonElement;
   private readonly moreBox: HTMLSelectElement;
   private readonly showMeButton: HTMLButtonElement;
   private readonly nextButton: HTMLButtonElement;
-  private readonly chip: HTMLButtonElement;
-  private readonly chipText: HTMLElement;
   private readonly pointer: HTMLElement;
   // The first-use hint on the canvas, offering the first tour
   private readonly hint: HTMLElement;
@@ -195,7 +223,6 @@ export class TourController {
   private step: TourStep | undefined;
   // The bundled tour's name, for its progress; '' keeps none
   private tourName = '';
-  private paused = false;
   // Why the last button's action was refused, shown until the step changes
   private refusal = '';
   // Show me, or a step being changed: the buttons wait
@@ -210,7 +237,8 @@ export class TourController {
     this.place();
   };
 
-  constructor(document: PatternDocument, window: TourWindow, host: HTMLElement) {
+  // The panel goes first in panelHost, above the rulers; the hint in canvasArea
+  constructor(document: PatternDocument, window: TourWindow, panelHost: HTMLElement, canvasArea: HTMLElement) {
     this.document = document;
     this.window = window;
     this.checks = new LatestOnly(
@@ -219,10 +247,8 @@ export class TourController {
         window.failed(error);
       },
     );
-    this.bubble = make('div', 'tour-bubble');
-    this.bubble.setAttribute('role', 'dialog');
-    this.bubble.hidden = true;
-    this.arrow = make('div', 'tour-arrow');
+    this.panel = make('section', 'tour-panel');
+    this.panel.hidden = true;
     const top = make('div', 'tour-top');
     this.heading = make('span', 'tour-heading');
     const close = button('×', STRINGS.tourLeaveHint, () => {
@@ -233,17 +259,17 @@ export class TourController {
     top.append(this.heading, close);
     this.text = make('div', 'tour-text');
     this.text.setAttribute('aria-live', 'polite');
-    this.way = make('p', 'tour-way');
-    this.status = make('p', 'tour-status');
+    const statusLine = make('div', 'tour-status-line');
+    const statusName = make('span', 'tour-status-name');
+    statusName.textContent = STRINGS.tourStatus;
+    this.status = make('span', 'tour-status');
     this.statusButtons = make('span', 'tour-status-buttons');
+    statusLine.append(statusName, this.status, this.statusButtons);
     const buttons = make('div', 'tour-buttons');
     this.backButton = button(STRINGS.tourBack, STRINGS.tourBackHint, () => {
       this.run(this.goBack());
     });
     this.moreBox = this.makeMoreBox();
-    const pause = button(STRINGS.tourPause, STRINGS.tourPauseHint, () => {
-      this.setPaused(true);
-    });
     this.showMeButton = button(STRINGS.tourShowMe, STRINGS.tourShowMeHint, () => {
       this.run(this.showMe());
     });
@@ -252,26 +278,13 @@ export class TourController {
     });
     this.nextButton.classList.add('default');
     const spacer = make('span', 'tour-spacer');
-    buttons.append(this.backButton, this.moreBox, pause, spacer, this.showMeButton, this.nextButton);
-    this.bubble.append(this.arrow, top, this.text, this.way, this.status, buttons);
-    this.chip = make('button', 'tour-chip');
-    this.chip.type = 'button';
-    this.chip.title = STRINGS.tourChipHint;
-    this.chip.hidden = true;
-    this.chipText = make('span');
-    const chipClose = make('span', 'tour-chip-close');
-    chipClose.textContent = '×';
-    chipClose.title = STRINGS.tourLeaveHint;
-    chipClose.setAttribute('role', 'button');
-    chipClose.ariaLabel = STRINGS.tourLeave;
-    chipClose.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.leave();
-    });
-    this.chip.append(this.chipText, chipClose);
-    this.chip.addEventListener('click', () => {
-      this.setPaused(false);
-    });
+    buttons.append(this.backButton, this.moreBox, spacer, this.showMeButton, this.nextButton);
+    this.panel.append(top, this.text, statusLine, buttons);
+    this.bubble = make('div', 'tour-bubble');
+    this.bubble.hidden = true;
+    this.arrow = make('div', 'tour-arrow');
+    this.bubbleText = make('span');
+    this.bubble.append(this.arrow, this.bubbleText);
     this.pointer = make('div', 'tour-pointer');
     this.pointer.hidden = true;
     this.hint = make('div', 'tour-hint');
@@ -289,7 +302,8 @@ export class TourController {
     hintClose.className = 'tour-close';
     hintClose.ariaLabel = STRINGS.tourHintClose;
     this.hint.append(hintText, this.hintStart, hintClose);
-    host.append(this.chip, this.hint);
+    canvasArea.append(this.hint);
+    panelHost.prepend(this.panel);
     document.addListener((_document, changed) => {
       if (changed.has('pattern') || changed.has('objectsReplaced')) {
         this.changes += 1;
@@ -330,9 +344,9 @@ export class TourController {
       this.busy = false;
     }
     window.addEventListener('resize', this.reposition);
-    this.setPaused(false);
     this.markStep();
     this.render();
+    this.windowChanged();
   }
 
   // Leaves the tour, keeping the pattern, as File > New and Open do
@@ -342,8 +356,8 @@ export class TourController {
     }
     this.step = undefined;
     this.checks.clear();
+    this.panel.hidden = true;
     this.bubble.hidden = true;
-    this.chip.hidden = true;
     this.pointer.hidden = true;
     this.light(undefined);
     window.removeEventListener('resize', this.reposition);
@@ -387,8 +401,11 @@ export class TourController {
       this.refusal = '';
     }
     this.step = step;
-    if (changed && step.point !== undefined) {
-      this.window.reveal(step.point);
+    if (changed) {
+      this.text.scrollTop = 0;
+      if (step.point !== undefined) {
+        this.window.reveal(step.point);
+      }
     }
     this.render();
   }
@@ -401,7 +418,7 @@ export class TourController {
     }
   }
 
-  // The bubble's buttons from the More box: Start over and the tutorial page
+  // The panel's More box: Start over, Start from step… and the tutorial page
   private makeMoreBox(): HTMLSelectElement {
     const box = make('select');
     box.title = STRINGS.tourMore;
@@ -556,14 +573,6 @@ export class TourController {
     this.render();
   }
 
-  private setPaused(paused: boolean): void {
-    this.paused = paused;
-    this.render();
-    if (!paused) {
-      this.windowChanged();
-    }
-  }
-
   private light(element: HTMLElement | undefined): void {
     this.lit?.classList.remove('tour-target');
     this.lit = element;
@@ -575,11 +584,9 @@ export class TourController {
     if (step === undefined) {
       return;
     }
-    this.chip.hidden = !this.paused;
-    this.bubble.hidden = this.paused;
-    this.chipText.textContent = STRINGS.tourChip(step.index + 1, step.count);
+    this.panel.hidden = false;
     this.heading.textContent = `${step.title} · ${STRINGS.tourStepOf(step.index + 1, step.count)}`;
-    this.bubble.ariaLabel = step.title;
+    this.panel.ariaLabel = step.title;
     this.text.replaceChildren(
       ...step.say.split(/\n\s*\n/).map((paragraph) => {
         const shown = make('p');
@@ -588,20 +595,15 @@ export class TourController {
       }),
     );
     const target = step.point === undefined ? undefined : this.window.target(step.point);
-    this.way.textContent = target?.way ?? '';
-    this.way.hidden = this.way.textContent === '';
     const done = step.status === 'done' || !step.waits;
-    this.status.className = `tour-status ${step.status}`;
     this.statusButtons.replaceChildren();
     if (this.refusal !== '') {
       this.status.textContent = this.refusal;
-      this.status.className = 'tour-status differs';
       this.statusButtons.append(
         button(STRINGS.tourStepAgain, STRINGS.tourStepAgainHint, () => {
           this.run(this.goTo(step.index));
         }),
       );
-      this.status.append(this.statusButtons);
     } else if (step.last && done) {
       this.status.textContent = STRINGS.tourFinished;
       this.statusButtons.append(
@@ -612,7 +614,6 @@ export class TourController {
           this.window.save();
         }),
       );
-      this.status.append(this.statusButtons);
     } else if (step.status === 'differs') {
       this.status.textContent = step.message;
       this.statusButtons.append(
@@ -620,61 +621,72 @@ export class TourController {
           this.run(this.window.undo());
         }),
       );
-      this.status.append(this.statusButtons);
+    } else if (step.status === 'done' && step.waits) {
+      this.status.textContent = STRINGS.tourDone;
     } else {
-      this.status.textContent = step.status === 'done' ? STRINGS.tourDone : '';
+      this.status.textContent = step.waits ? STRINGS.tourWaiting : STRINGS.tourReadOn;
     }
-    this.status.hidden = this.status.textContent === '';
+    // The whole message, should it not fit its line
+    this.status.title = this.status.textContent;
     this.backButton.disabled = this.busy || step.index === 0;
     this.moreBox.disabled = this.busy;
     this.showMeButton.hidden = !step.showMe;
     this.showMeButton.disabled = this.busy || step.status === 'done';
     this.nextButton.hidden = step.last;
     this.nextButton.disabled = this.busy || !done;
-    this.light(this.busy || this.paused ? this.lit : target?.element);
+    this.light(this.busy ? this.lit : target?.element);
+    this.bubbleText.textContent =
+      target === undefined || target.way === ''
+        ? STRINGS.tourMarker(step.index + 1)
+        : `${STRINGS.tourMarker(step.index + 1)}: ${target.way}`;
     this.place();
   }
 
-  // Beside what the step points at, or in the canvas's top left corner
+  // Beside what the step points at. None while Show me runs, once the step
+  // is done, or when it points at nothing or at a place off the screen
   private place(): void {
     const step = this.step;
-    if (step === undefined || this.paused) {
+    if (step === undefined) {
       return;
     }
-    const canvas = this.window.canvasBox();
     const target = step.point === undefined ? undefined : this.window.target(step.point);
-    const size = { width: this.bubble.offsetWidth, height: this.bubble.offsetHeight };
-    let box: { left: number; top: number; right: number; bottom: number } | undefined;
-    if (target?.element !== undefined) {
+    let box: Box | undefined;
+    if (this.busy || step.status === 'done') {
+      box = undefined;
+    } else if (target?.element !== undefined && isShown(target.element)) {
       box = target.element.getBoundingClientRect();
     } else if (target?.at !== undefined) {
       box = { left: target.at.x, top: target.at.y, right: target.at.x, bottom: target.at.y };
     }
-    if (box === undefined) {
-      this.bubble.style.left = `${String(canvas.left + GAP_PX)}px`;
-      this.bubble.style.top = `${String(canvas.top + GAP_PX)}px`;
-      this.arrow.hidden = true;
+    if (
+      box === undefined ||
+      box.right < 0 ||
+      box.bottom < 0 ||
+      box.left > window.innerWidth ||
+      box.top > window.innerHeight
+    ) {
+      this.bubble.hidden = true;
       return;
     }
-    // Off the screen, as an object scrolled away: the canvas's corner, with no arrow
-    if (box.right < 0 || box.bottom < 0 || box.left > window.innerWidth || box.top > window.innerHeight) {
-      this.bubble.style.left = `${String(canvas.left + GAP_PX)}px`;
-      this.bubble.style.top = `${String(canvas.top + GAP_PX)}px`;
-      this.arrow.hidden = true;
-      return;
-    }
-    const placed = placeBubble(box, size, { width: window.innerWidth, height: window.innerHeight });
+    this.bubble.hidden = false;
+    const size = { width: this.bubble.offsetWidth, height: this.bubble.offsetHeight };
+    const placed = placeBubble(
+      box,
+      size,
+      { width: window.innerWidth, height: window.innerHeight },
+      this.panel.getBoundingClientRect(),
+    );
     this.bubble.style.left = `${String(placed.left)}px`;
     this.bubble.style.top = `${String(placed.top)}px`;
-    this.arrow.hidden = false;
     this.arrow.dataset.side = placed.side;
+    // The arrow level with the target, or as near as the bubble's edge allows
     if (placed.side === 'left' || placed.side === 'right') {
       const middle = (box.top + box.bottom) / 2 - placed.top;
-      this.arrow.style.top = `${String(Math.max(12, Math.min(middle, size.height - 12)))}px`;
+      this.arrow.style.top = `${String(Math.max(ARROW_PX, Math.min(middle, size.height - ARROW_PX)) - ARROW_PX)}px`;
       this.arrow.style.left = '';
     } else {
       const middle = (box.left + box.right) / 2 - placed.left;
-      this.arrow.style.left = `${String(Math.max(12, Math.min(middle, size.width - 12)))}px`;
+      this.arrow.style.left = `${String(Math.max(ARROW_PX, Math.min(middle, size.width - ARROW_PX)) - ARROW_PX)}px`;
       this.arrow.style.top = '';
     }
   }

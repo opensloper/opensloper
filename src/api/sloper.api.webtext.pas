@@ -510,10 +510,11 @@ begin
     Sloper.Editor.Captions.rsTourHint, Sloper.Editor.Captions.rsTourHintStartHint, Sloper.Editor.Captions.rsTourHintClose, Sloper.Editor.Captions.rsTourStepOf,
     Sloper.Editor.Captions.rsTourNext, Sloper.Editor.Captions.rsTourNextHint, Sloper.Editor.Captions.rsTourShowMe,
     Sloper.Editor.Captions.rsTourShowMeHint, Sloper.Editor.Captions.rsTourBack, Sloper.Editor.Captions.rsTourBackHint,
-    Sloper.Editor.Captions.rsTourPause, Sloper.Editor.Captions.rsTourPauseHint, Sloper.Editor.Captions.rsTourMore,
+    Sloper.Editor.Captions.rsTourMore,
     Sloper.Editor.Captions.rsTourStartOver, Sloper.Editor.Captions.rsTourStepAgain, Sloper.Editor.Captions.rsTourStepAgainHint,
     Sloper.Editor.Captions.rsTourTutorial, Sloper.Editor.Captions.rsTourLeave, Sloper.Editor.Captions.rsTourLeaveHint,
-    Sloper.Editor.Captions.rsTourDone, Sloper.Editor.Captions.rsTourUndo, Sloper.Editor.Captions.rsTourChip, Sloper.Editor.Captions.rsTourChipHint,
+    Sloper.Editor.Captions.rsTourDone, Sloper.Editor.Captions.rsTourUndo, Sloper.Editor.Captions.rsTourStatus,
+    Sloper.Editor.Captions.rsTourWaiting, Sloper.Editor.Captions.rsTourReadOn, Sloper.Editor.Captions.rsTourMarker,
     Sloper.Editor.Captions.rsTourFinished, Sloper.Editor.Captions.rsTourRebuild, Sloper.Editor.Captions.rsTourWayTool,
     Sloper.Editor.Captions.rsTourWayToolNoKey, Sloper.Editor.Captions.rsTourWayCommand, Sloper.Editor.Captions.rsTourWayMenu, Sloper.Editor.Captions.rsClose];
 end;

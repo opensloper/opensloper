@@ -43,7 +43,7 @@ import { SideTabs } from '../ui/sideTabs.ts';
 import { helpBox, parseAbout, type AboutInfo } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
-import { guidePage, isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourBubble.ts';
+import { guidePage, isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourPanel.ts';
 import {
   BUNDLED_TOURS,
   loadTours,
@@ -785,7 +785,12 @@ class DesignApp {
     listenForSaved((saved) => {
       this.run(this.takeSavedSet(saved));
     });
-    this.tour = new TourController(this.document, this.tourWindow(), element('canvas-area', HTMLElement));
+    this.tour = new TourController(
+      this.document,
+      this.tourWindow(),
+      element('canvas-host', HTMLElement),
+      element('canvas-area', HTMLElement),
+    );
     side.opened = () => {
       this.tourChanged();
     };
@@ -1757,7 +1762,6 @@ class DesignApp {
         this.canvas.revealPlace(model);
         return this.canvas.clientAt(model);
       },
-      canvasBox: () => element('canvas', HTMLCanvasElement).getBoundingClientRect(),
       tutorialAddress: (path) => new URL(guidePage(path), this.about.guide).href,
       undo: async () => this.document.undo(),
       save: () => {
