@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. The desktop has the Tour panel and the bubble. The web still shows the step in a floating bubble, with Pause and the chip; its Tour panel is next. Generating the tutorial and the tour from one source is left for later.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. Generating the tutorial and the tour from one source is left for later.
 
 A tour walks a new user through a tutorial inside the app. The Tour panel, above the canvas, says what to do next. A small bubble points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -148,7 +148,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 
 - It lists the bundled tours by title, at the left. Beside the list it shows the tour chosen: its title, description, number of steps and progress (*Not started*, *At step 4 of 12* or *Finished*). With none chosen, it says what the tours are.
 - Its buttons are in one row along the bottom: **Start**, **Continue** and **Start from step…** for the tour chosen, and **Close**. The tour's buttons are enabled only while a tour is chosen, and Continue only when it is offered (below).
-- On the desktop it is as high as the longest description, so it keeps its size whichever tour is chosen. The web's dialog is to follow.
+- It is as high as the longest description, so it keeps its size whichever tour is chosen. On the web, every description is laid out in one cell with only the chosen one seen.
 - **Start** begins at the first step. **Continue** picks up at the step reached. **Start from step…** lists the steps, by number and the first line of `say` (`TourStepLine`, cut to 80 bytes), with the step reached chosen.
 - Continue is offered from the second step to the one before the last (`TourProgressView`). A tour at its last step shows *Finished*. So does one finished before and now at its first step.
 - Starting is like File → New: the window asks to save unsaved work, then makes the pattern as at that step, in the tour's unit, with no file.
@@ -189,14 +189,20 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 
 **The bubble.**
 
-- It sits beside what the step points at, to its right if there is room, else left, below or above (`PlaceTourBubble` in `Sloper.Editor.Tour`), with an arrow to it. A blue frame lights up the widget.
+- It sits beside what the step points at, to its right if there is room, else left, below or above (`PlaceTourBubble` in `Sloper.Editor.Tour`, `placeBubble` on the web), with an arrow to it. A blue frame lights up the widget.
+- It never covers the Tour panel. Beside a tool next to the panel, it moves down to just below the panel.
 - It shows *Step 4*, and after it the way to reach the target when there is one (above).
 - It is hidden when the step points at nothing, at an object off the screen, while Show me runs, and once the step is done.
 - An object it points at is scrolled into view once, as the step begins.
 
 **Both front ends** check the step on every change to the pattern, tool, tab, selection and *Draw as* box. Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then does it. A refusal, as Show me's when the pattern lacks what the step needs, stays in the status until the step changes, with *Start this step again*.
 
-**The web** (`TourController`) still shows the step in a floating bubble, with Pause folding it into a chip in the canvas's bottom-left corner. It is to move to the Tour panel as the desktop's has.
+**The web** (`TourController` in `web/src/ui/tourPanel.ts`):
+
+- The panel is the first row of the canvas host's grid, across the rulers and the canvas. The canvas and rulers follow its size through their resize observers.
+- The step's text is set with `textContent`, a paragraph each, in a box three lines high that scrolls.
+- The bubble is fixed over the page and lets clicks through, so it never blocks what it points at. Its arrow is a CSS triangle, level with the target.
+- On a narrow screen the buttons wrap.
 
 **The desktop** (`Sloper.UI.TourPanel`):
 
@@ -235,7 +241,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | The engine's methods | `TTourSession` in `Sloper.API.TourSession`, which `TEditorApiServer` hands the `editor_tour_` methods; not MCP tools. See below |
 | The desktop's Tour panel, bubble and anchors | `Sloper.UI.TourPanel`, `Sloper.UI.TourAnchors` |
 | The desktop's Tours dialog | `Sloper.UI.ToursDialog` |
-| The web's bubble and chip | `TourController` in `web/src/ui/tourBubble.ts`; the widgets it points at come from `DesignApp.tourWindow` |
+| The web's Tour panel and bubble | `TourController` in `web/src/ui/tourPanel.ts`; the widgets it points at come from `DesignApp.tourWindow` |
 | The web's Tours dialog | `web/src/ui/toursDialog.ts` |
 | Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
 

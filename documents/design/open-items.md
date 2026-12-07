@@ -22,8 +22,8 @@ Agreed, but not built.
 
 **Design app**
 
-- **Guided tours** (#292), desktop and web: bubbles that walk a new user through a tutorial, with Show me. Designed in [Tours](tours.md).
-  - Steps: the tour file and its schema; the runner in `src/editor`; the tote bag and wallet tours (done); the web bubble, chip and a first Tours dialog (done); the desktop bubble, chip and Tours dialog (done); progress, Continue and Start from step… in both dialogs (done); the first-use hint and the site's link (done); the desktop's Tour panel (done); the web's Tour panel, without Pause and the chip, and its Tours dialog as a list with the tour chosen described beside it; later, the tutorial and the tour from one source.
+- **Guided tours** (#292), desktop and web: a Tour panel and bubble that walk a new user through a tutorial, with Show me. Designed in [Tours](tours.md).
+  - Steps: the tour file and its schema; the runner in `src/editor`; the tote bag and wallet tours (done); the web bubble, chip and a first Tours dialog (done); the desktop bubble, chip and Tours dialog (done); progress, Continue and Start from step… in both dialogs (done); the first-use hint and the site's link (done); the Tour panel and the Tours dialog as a list, desktop and web (done); later, the tutorial and the tour from one source.
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.

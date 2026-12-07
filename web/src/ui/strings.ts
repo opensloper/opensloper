@@ -612,7 +612,7 @@ export const STRINGS = {
   designSummary: 'Sloper.Editor.Captions.rsDesignSummary',
   publishSummary: 'Sloper.Editor.Captions.rsPublishSummary',
   measurementsSummary: 'Sloper.Editor.Captions.rsMeasurementsSummary',
-  // Guided tours: the Tours dialog, the bubble and the tour chip
+  // Guided tours: the Tours dialog, the Tour panel and its bubble
   tours: 'Sloper.Editor.Captions.rsTours',
   toursHint: 'Sloper.Editor.Captions.rsToursHint',
   toursTitle: 'Sloper.Editor.Captions.rsToursTitle',
@@ -636,8 +636,6 @@ export const STRINGS = {
   tourShowMeHint: 'Sloper.Editor.Captions.rsTourShowMeHint',
   tourBack: 'Sloper.Editor.Captions.rsTourBack',
   tourBackHint: 'Sloper.Editor.Captions.rsTourBackHint',
-  tourPause: 'Sloper.Editor.Captions.rsTourPause',
-  tourPauseHint: 'Sloper.Editor.Captions.rsTourPauseHint',
   tourMore: 'Sloper.Editor.Captions.rsTourMore',
   tourStartOver: 'Sloper.Editor.Captions.rsTourStartOver',
   tourStepAgain: 'Sloper.Editor.Captions.rsTourStepAgain',
@@ -647,8 +645,10 @@ export const STRINGS = {
   tourLeaveHint: 'Sloper.Editor.Captions.rsTourLeaveHint',
   tourDone: 'Sloper.Editor.Captions.rsTourDone',
   tourUndo: 'Sloper.Editor.Captions.rsTourUndo',
-  tourChip: (step: number, count: number): string => fill('Sloper.Editor.Captions.rsTourChip', step, count),
-  tourChipHint: 'Sloper.Editor.Captions.rsTourChipHint',
+  tourStatus: 'Sloper.Editor.Captions.rsTourStatus',
+  tourWaiting: 'Sloper.Editor.Captions.rsTourWaiting',
+  tourReadOn: 'Sloper.Editor.Captions.rsTourReadOn',
+  tourMarker: (step: number): string => fill('Sloper.Editor.Captions.rsTourMarker', step),
   tourFinished: 'Sloper.Editor.Captions.rsTourFinished',
   tourRebuild: (step: number): string => fill('Sloper.Editor.Captions.rsTourRebuild', step),
   tourWayTool: (tool: string, keys: string): string =>

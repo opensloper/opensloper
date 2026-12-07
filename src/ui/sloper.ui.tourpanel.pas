@@ -17,7 +17,7 @@
 }
 
 // A guided tour on the desktop (issue #292), as TourController in
-// web/src/ui/tourBubble.ts on the web: the Tour panel above the canvas, with
+// web/src/ui/tourPanel.ts on the web: the Tour panel above the canvas, with
 // the step's text, its check and the buttons; the small bubble beside the
 // tool, tab, row or object to use, with a frame round a widget. The runner
 // (Sloper.Editor.Tour) runs the tour on the window's document; this shows it,
@@ -757,8 +757,9 @@ begin
   Result := BoxOf(FCanvas);
 end;
 
-// The bubble beside what the step points at. None while Show me runs, once
-// the step is done, or when it points at nothing or at a place out of sight
+// The bubble beside what the step points at, never over the panel. None
+// while Show me runs, once the step is done, or when it points at nothing or
+// at a place out of sight
 procedure TTourPanel.Place;
 var
   Anchor: TTourAnchor;
@@ -800,7 +801,7 @@ begin
   // Sized for its side first, then placed, then given the side it got
   FMarker.ShowText(Text, tbsLeft);
   At := PlaceTourBubble(Target, Size(FMarker.Width, FMarker.Height), Size(FForm.ClientWidth, FForm.ClientHeight),
-    FForm.Scale96ToForm(TOUR_BUBBLE_GAP), FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), Side);
+    FForm.Scale96ToForm(TOUR_BUBBLE_GAP), FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), BoxOf(FPanel), Side);
   FMarker.ShowText(Text, Side);
   FMarker.SetBounds(At.X, At.Y, FMarker.Width, FMarker.Height);
   FMarker.BringToFront;

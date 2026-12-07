@@ -1,11 +1,11 @@
 // Help > Tours… on the web (issue #292), as Sloper.UI.ToursDialog on the
-// desktop: the bundled tours, each with its title, description, number of
-// steps and how far the user went, and Start, Continue and Start from
-// step…. The tours are the files in data/tours, which the build copies into
+// desktop: the bundled tours listed by title, the one chosen described
+// beside the list (description, number of steps and how far the user went),
+// and Start, Continue and Start from step… for it. The tours are the files in data/tours, which the build copies into
 // the app's tours folder; the engine reads and checks them
 // (editor_tour_list), so a tour that fails is not offered. The step reached
 // in each is kept in the browser's storage. Also the list of a tour's steps
-// that Start from step… shows, here and in the bubble.
+// that Start from step… shows, here and in the Tour panel.
 import type { PatternDocument } from '../document/patternDocument.ts';
 import { booleanField, isRecord, numberField, stringField } from '../engine/replies.ts';
 import { STRINGS } from './strings.ts';
@@ -19,6 +19,8 @@ const PROGRESS_KEY = 'opensloper-tour-progress';
 const HINT_CLOSED_KEY = 'opensloper-tour-hint-closed';
 // The address's parameter naming a tour to open the Tours dialog at
 const TOUR_PARAM = 'tour';
+// The fewest rows the Tours dialog's list shows
+const TOURS_LIST_ROWS = 6;
 
 // A step as Start from step… lists it: its id and the first line of its say
 export interface TourStepLine {
@@ -164,9 +166,13 @@ function makeButton(caption: string, hint: string, click: () => void): HTMLButto
   return control;
 }
 
-// The Tours dialog; Start, Continue or a step from Start from step… closes
-// it and gives the tour chosen and the step to begin at (the first when
-// undefined). The tour named by shown, if any, is marked and its Start focused
+// The Tours dialog: the tours' titles in a list at the left, the one chosen
+// described at the right, and Start, Continue, Start from step… and Close in
+// one row. Start, Continue or a step from Start from step… closes it and
+// gives the tour chosen and the step to begin at (the first when undefined).
+// The tour named by shown, if any, is chosen when it opens. Every
+// description is laid out in one cell, the others hidden, so the dialog
+// keeps its size whichever tour is chosen
 export function showToursDialog(
   tours: readonly TourEntry[],
   start: (tour: TourEntry, step: string | undefined) => void,
@@ -178,73 +184,93 @@ export function showToursDialog(
   dialog.ariaLabel = STRINGS.toursTitle;
   const title = make('h2');
   title.textContent = STRINGS.toursTitle;
-  const about = make('p');
-  about.textContent = STRINGS.toursAbout;
-  const list = make('ul');
+  const list = make('select');
   list.className = 'tours-list';
-  const begin = (tour: TourEntry, step: string | undefined): void => {
-    dialog.close();
-    start(tour, step);
-  };
+  list.size = Math.max(tours.length, TOURS_LIST_ROWS);
+  list.ariaLabel = STRINGS.toursTitle;
+  const info = make('div');
+  info.className = 'tours-info';
+  const about = make('p');
+  about.textContent = tours.length === 0 ? STRINGS.toursNone : STRINGS.toursAbout;
+  info.append(about);
+  const described: HTMLElement[] = [];
   for (const tour of tours) {
-    const item = make('li');
-    item.dataset.tour = tour.name;
+    const option = new Option(tour.title, tour.name);
+    option.dataset.tour = tour.name;
+    list.add(option);
     const text = make('div');
+    text.dataset.tour = tour.name;
     const name = make('strong');
     name.textContent = tour.title;
     const description = make('p');
     description.textContent = tour.description;
-    const steps = make('span');
+    const steps = make('p');
     steps.className = 'tours-steps';
     steps.textContent = `${STRINGS.toursSteps(tour.steps)} · ${tour.progress}`;
     text.append(name, description, steps);
-    const buttons = make('div');
-    buttons.className = 'tours-start';
-    buttons.append(
-      makeButton(STRINGS.tourStart, '', () => {
-        begin(tour, undefined);
-      }),
-    );
-    const continueStep = tour.continueStep;
-    if (continueStep !== undefined) {
-      const continueButton = makeButton(STRINGS.tourContinue, STRINGS.tourContinueHint, () => {
-        begin(tour, continueStep);
-      });
-      continueButton.dataset.action = 'continue';
-      buttons.append(continueButton);
+    described.push(text);
+    info.append(text);
+  }
+  const body = make('div');
+  body.className = 'tours-body';
+  body.append(list, info);
+  const chosen = (): TourEntry | undefined => tours.find((tour) => tour.name === list.value);
+  const begin = (step: string | undefined): void => {
+    const tour = chosen();
+    if (tour !== undefined) {
+      dialog.close();
+      start(tour, step);
     }
-    const fromButton = makeButton(STRINGS.tourStartFrom, STRINGS.tourStartFromHint, () => {
-      const current = tour.stepList.findIndex((step) => step.id === continueStep);
-      showStepChooser(tour.stepList, Math.max(current, 0), (step) => {
-        begin(tour, step);
-      });
+  };
+  const startButton = makeButton(STRINGS.tourStart, '', () => {
+    begin(undefined);
+  });
+  startButton.classList.add('default');
+  startButton.dataset.action = 'start';
+  const continueButton = makeButton(STRINGS.tourContinue, STRINGS.tourContinueHint, () => {
+    begin(chosen()?.continueStep);
+  });
+  continueButton.dataset.action = 'continue';
+  const fromButton = makeButton(STRINGS.tourStartFrom, STRINGS.tourStartFromHint, () => {
+    const tour = chosen();
+    if (tour === undefined) {
+      return;
+    }
+    const current = tour.stepList.findIndex((step) => step.id === tour.continueStep);
+    showStepChooser(tour.stepList, Math.max(current, 0), (step) => {
+      begin(step);
     });
-    fromButton.dataset.action = 'startFrom';
-    buttons.append(fromButton);
-    item.append(text, buttons);
-    list.append(item);
-  }
-  if (tours.length === 0) {
-    const none = make('li');
-    none.textContent = STRINGS.toursNone;
-    list.append(none);
-  }
+  });
+  fromButton.dataset.action = 'startFrom';
+  const closeButton = makeButton(STRINGS.tourClose, '', () => {
+    dialog.close();
+  });
+  const spacer = make('span');
+  spacer.className = 'tours-spacer';
   const buttons = make('div');
   buttons.className = 'tours-buttons';
-  buttons.append(
-    makeButton(STRINGS.tourClose, '', () => {
-      dialog.close();
-    }),
-  );
-  dialog.append(title, about, list, buttons);
+  buttons.append(startButton, continueButton, fromButton, spacer, closeButton);
+  // The tour chosen described, and its buttons enabled; with none, what the tours are
+  const showChosen = (): void => {
+    const tour = chosen();
+    about.classList.toggle('chosen', tour === undefined);
+    for (const text of described) {
+      text.classList.toggle('chosen', text.dataset.tour === tour?.name);
+    }
+    startButton.disabled = tour === undefined;
+    continueButton.disabled = tour?.continueStep === undefined;
+    fromButton.disabled = tour === undefined;
+  };
+  list.addEventListener('change', showChosen);
+  list.value = shown !== undefined && tours.some((tour) => tour.name === shown) ? shown : '';
+  showChosen();
+  dialog.append(title, body, buttons);
   dialog.addEventListener('close', () => {
     dialog.remove();
   });
   window.document.body.append(dialog);
   dialog.showModal();
-  const marked = shown === undefined ? null : list.querySelector(`li[data-tour="${shown}"]`);
-  marked?.classList.add('chosen');
-  (marked ?? list).querySelector('button')?.focus();
+  (shown === undefined ? list : startButton).focus();
 }
 
 // Start from step…: the steps by number and first line, with current

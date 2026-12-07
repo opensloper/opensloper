@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { guidePage, parseTourStep, parseTourUI, placeBubble } from '../src/ui/tourBubble.ts';
+import { guidePage, parseTourStep, parseTourUI, placeBubble } from '../src/ui/tourPanel.ts';
 import { BUNDLED_TOURS } from '../src/ui/toursDialog.ts';
 
 const SCREEN = { width: 1000, height: 700 };
@@ -30,6 +30,17 @@ void test('below a wide target with no room either side, and kept on the screen'
   const low = placeBubble({ left: 0, top: 600, right: 1000, bottom: 690 }, SIZE, SCREEN);
   assert.equal(low.side, 'bottom');
   assert.ok(low.top >= 8);
+});
+
+void test('beside a tool next to the Tour panel, but below the panel', () => {
+  const panel = { left: 50, top: 0, right: 1000, bottom: 160 };
+  const small = { width: 100, height: 30 };
+  const placed = placeBubble({ left: 10, top: 100, right: 40, bottom: 130 }, small, SCREEN, panel);
+  assert.equal(placed.side, 'left');
+  assert.equal(placed.left, 54);
+  assert.equal(placed.top, 168);
+  const lower = placeBubble({ left: 10, top: 300, right: 40, bottom: 330 }, small, SCREEN, panel);
+  assert.equal(lower.top, 300);
 });
 
 void test('a tutorial page is a folder of the guide', () => {
