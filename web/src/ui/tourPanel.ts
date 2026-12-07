@@ -96,8 +96,9 @@ export interface TourWindow {
   follow(ui: TourUI): void;
   // What a step's point names, as shown now
   target(point: JsonRecord): TourTarget;
-  // Brings what the point names into view, once as its step begins
-  reveal(point: JsonRecord): void;
+  // As a step begins: the whole drawing and what the point names, if any,
+  // in view, zooming out if they do not fit
+  reveal(point: JsonRecord | undefined): void;
   // The widget a Show me item uses, lit up while it is done
   itemTarget(item: JsonRecord): HTMLElement | undefined;
   // A place in the pattern, in mm, on the screen, brought into view first
@@ -364,6 +365,11 @@ export class TourController {
     await this.document.read('editor_tour_end');
   }
 
+  // The canvas was panned or zoomed: the bubble follows what it points at
+  viewChanged(): void {
+    this.place();
+  }
+
   // The tool, tab, selection or pattern changed: the step is checked again
   windowChanged(): void {
     if (this.step !== undefined && !this.busy) {
@@ -403,9 +409,7 @@ export class TourController {
     this.step = step;
     if (changed) {
       this.text.scrollTop = 0;
-      if (step.point !== undefined) {
-        this.window.reveal(step.point);
-      }
+      this.window.reveal(step.point);
     }
     this.render();
   }

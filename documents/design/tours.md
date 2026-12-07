@@ -193,7 +193,9 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 - It never covers the Tour panel. Beside a tool next to the panel, it moves down to just below the panel.
 - It shows *Step 4*, and after it the way to reach the target when there is one (above).
 - It is hidden when the step points at nothing, at an object off the screen, while Show me runs, and once the step is done.
-- An object it points at is scrolled into view once, as the step begins.
+- As a step begins, the whole drawing comes into view, with the object the step points at. The canvas zooms out if they do not fit, never in, with room for the labels beside the outer lines.
+- The bubble follows the canvas as it pans or zooms.
+- The drawing stays where it is on the screen as the panel shows or hides: the view pans by as much as the canvas moves.
 
 **Both front ends** check the step on every change to the pattern, tool, tab, selection and *Draw as* box. Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then does it. A refusal, as Show me's when the pattern lacks what the step needs, stays in the status until the step changes, with *Start this step again*.
 

@@ -41,6 +41,47 @@ const NEXT = '.tour-buttons button.default';
 const SHOW_ME = '.tour-buttons button:nth-last-child(2)';
 const BACK = '.tour-buttons button:first-child';
 
+// The canvas's edge, in device pixels, that a drawing in view keeps clear of
+const EDGE_PIXELS = 3;
+// Darker than this in every channel is the drawing, not the grid
+const INK_LEVEL = 150;
+
+// As a step begins, the whole drawing comes into view: nothing drawn on the
+// canvas's edges, read from the canvas itself, so the bubble is not seen
+async function waitForDrawingInside(page: Page, step: number): Promise<void> {
+  try {
+    await page.waitForFunction(
+      (edge: number, level: number) => {
+        const canvas = document.querySelector('#canvas');
+        const context = canvas instanceof HTMLCanvasElement ? canvas.getContext('2d') : null;
+        if (!(canvas instanceof HTMLCanvasElement) || context === null) {
+          return false;
+        }
+        const { width, height } = canvas;
+        const data = context.getImageData(0, 0, width, height).data;
+        const inked = (x: number, y: number): boolean => {
+          const at = (y * width + x) * 4;
+          return (data[at] ?? 255) < level && (data[at + 1] ?? 255) < level && (data[at + 2] ?? 255) < level;
+        };
+        for (let y = 0; y < height; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const nearEdge = y < edge || y >= height - edge || x < edge || x >= width - edge;
+            if (nearEdge && inked(x, y)) {
+              return false;
+            }
+          }
+        }
+        return true;
+      },
+      { timeout: TIMEOUT_MS, polling: 100 },
+      EDGE_PIXELS,
+      INK_LEVEL,
+    );
+  } catch {
+    assert.fail(`the drawing runs off the canvas at step ${String(step)}`);
+  }
+}
+
 // Does every step from the one shown to step count, with Show me where Next waits
 async function runToEnd(page: Page, from: number, count: number, name: string): Promise<void> {
   let shown = from;
@@ -52,6 +93,8 @@ async function runToEnd(page: Page, from: number, count: number, name: string): 
         { timeout: TIMEOUT_MS },
         `Step ${String(shown)} of`,
       );
+      // oxlint-disable-next-line no-await-in-loop
+      await waitForDrawingInside(page, shown);
       if (shown === count) {
         break;
       }
@@ -113,6 +156,47 @@ async function leaveTour(page: Page): Promise<void> {
 async function chooseTour(page: Page, name: string, action: string): Promise<void> {
   await page.select('dialog.tours-dialog .tours-list', name);
   await page.click(`dialog.tours-dialog button[data-action="${action}"]`);
+}
+
+// Below this many pixels differing past anti-aliasing (STILL_LEVEL in any
+// channel), two screenshots of one size show the drawing in the same place.
+// Hatching keeps to the canvas's corner, not the drawing, so it changes a few
+// thousand as the canvas moves; a drawing that moves changes tens of thousands
+const STILL_PIXELS = 10_000;
+const STILL_LEVEL = 32;
+
+// How many pixels of two PNG screenshots differ by more than anti-aliasing
+async function differentPixels(page: Page, first: Uint8Array, second: Uint8Array): Promise<number> {
+  return page.evaluate(
+    async (one: string, two: string, level: number) => {
+      const [a, b] = await Promise.all(
+        [one, two].map(async (data) => {
+          const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+          context?.drawImage(image, 0, 0);
+          return context?.getImageData(0, 0, image.width, image.height).data ?? new Uint8ClampedArray();
+        }),
+      );
+      if (a === undefined || b === undefined || a.length !== b.length) {
+        return Number.MAX_SAFE_INTEGER;
+      }
+      let count = 0;
+      for (let index = 0; index < a.length; index += 4) {
+        const most = Math.max(
+          Math.abs((a[index] ?? 0) - (b[index] ?? 0)),
+          Math.abs((a[index + 1] ?? 0) - (b[index + 1] ?? 0)),
+          Math.abs((a[index + 2] ?? 0) - (b[index + 2] ?? 0)),
+        );
+        if (most > level) {
+          count += 1;
+        }
+      }
+      return count;
+    },
+    Buffer.from(first).toString('base64'),
+    Buffer.from(second).toString('base64'),
+    STILL_LEVEL,
+  );
 }
 
 // The Tour panel's status, after "Status:"
@@ -274,8 +358,23 @@ try {
     'the tutorial page and Save',
   );
 
-  // Leaving keeps the pattern
+  // Leaving keeps the pattern, and the drawing stays where it was as the panel goes
+  const canvasBox = await page.$eval('#canvas', (canvas) => {
+    const box = canvas.getBoundingClientRect();
+    return { x: box.left, y: box.top + box.height / 2, width: box.width, height: box.height / 2 };
+  });
+  const before = await page.screenshot({ clip: canvasBox });
   await leaveTour(page);
+  await page.waitForFunction(
+    (top: number) => document.querySelector('#canvas')?.getBoundingClientRect().top !== top,
+    { timeout: TIMEOUT_MS },
+    canvasBox.y - canvasBox.height,
+  );
+  // Drawn again after the move
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const after = await page.screenshot({ clip: canvasBox });
+  const moved = await differentPixels(page, before, after);
+  assert.ok(moved < STILL_PIXELS, `the drawing stays still (${String(moved)} pixels differ)`);
   // The tote bag is kept as finished
   await openTours(page);
   assert.match(await tourProgress(page, 'tote-bag'), /Finished$/, 'the tote bag finished');
