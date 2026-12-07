@@ -17,9 +17,9 @@
 }
 
 // Help → Tours… (issue #292), as web/src/ui/toursDialog.ts on the web: the
-// bundled tours in data/tours, each with its title, description, number of
-// steps and how far the user went, and Start, Continue and Start from
-// step…. A tour that fails to load or check is not offered. Also the list
+// bundled tours in data/tours, listed by title, with the one chosen
+// described beside the list: its description, number of steps and how far
+// the user went; and Start, Continue and Start from step… for it. A tour that fails to load or check is not offered. Also the list
 // of a tour's steps that Start from step… shows, here and in the bubble.
 unit Sloper.UI.ToursDialog;
 
@@ -46,11 +46,13 @@ function ChooseTourStep(Owner: TCustomForm; ATour: TTour; Current: integer; out 
 implementation
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, ButtonPanel, Sloper.Core.AppPaths, Sloper.Core.JSON,
+  Classes, SysUtils, Types, Math, Controls, StdCtrls, ExtCtrls, ButtonPanel, Graphics, LCLType, LCLIntf, Sloper.Core.AppPaths, Sloper.Core.JSON,
   Sloper.Core.Settings, Sloper.Editor.Tour, Sloper.Editor.Captions, Sloper.API.TourCaller, Sloper.UI.Spacing;
 
 const
   // At 96 dots to the inch
+  LIST_WIDTH = 220;
+  LIST_MIN_HEIGHT = 160;
   TEXT_WIDTH = 380;
   STEP_LIST_WIDTH = 720;
   STEP_LIST_HEIGHT = 360;
@@ -62,13 +64,20 @@ type
   end;
   TTourEntryArray = array of TTourEntry;
 
-  // Keeps what was chosen while the dialog is open; a button's Tag is its
-  // tour's index
+  // The dialog's controls and what was chosen while it is open
   TToursChooser = class(TComponent)
   public
     Dialog: TForm;
     Tours: TTourEntryArray;
     Chosen: TTourChoice;
+    List: TListBox;
+    Title, Description, Progress: TLabel;
+    StartButton, ContinueButton, StartFromButton: TButton;
+    // The tour chosen in the list, or -1
+    function Selected: integer;
+    procedure ListSelect(Sender: TObject; User: boolean);
+    procedure ShowSelected;
+    procedure Choose(Step: integer);
     procedure StartClick(Sender: TObject);
     procedure ContinueClick(Sender: TObject);
     procedure StartFromClick(Sender: TObject);
@@ -128,55 +137,108 @@ begin
   end;
 end;
 
-function NewText(Dialog: TForm; const Text: string): TLabel;
+// Wrapped at TEXT_WIDTH, one under the other
+function NewText(Parent: TWinControl; Order: integer): TLabel;
 begin
-  Result := TLabel.Create(Dialog);
-  Result.Parent := Dialog;
-  Result.Caption := Text;
+  Result := TLabel.Create(Parent.Owner);
   Result.WordWrap := True;
   Result.AutoSize := True;
-  Result.Constraints.MinWidth := Dialog.Scale96ToScreen(TEXT_WIDTH);
-  Result.Constraints.MaxWidth := Dialog.Scale96ToScreen(TEXT_WIDTH);
+  Result.Align := alTop;
+  Result.Top := Order * 1000;
+  Result.BorderSpacing.Bottom := ControlGap;
+  Result.Parent := Parent;
 end;
 
-// A holder that takes its grid cell, as tall as a tour's text beside it or
-// as wide as the column, so the buttons in it keep their own size
-function NewHolder(Dialog: TForm): TPanel;
+// A button in the row along the bottom, after the ones before it
+function NewButton(Row: TPanel; const ACaption, AHint: string; AAlign: TAlign): TButton;
 begin
-  Result := TPanel.Create(Dialog);
-  Result.Parent := Dialog;
-  Result.BevelOuter := bvNone;
-  Result.Caption := '';
-  Result.AutoSize := True;
-end;
-
-// A button in Holder, below the ones before it
-function NewButton(Holder: TPanel; const ACaption, AHint: string; AAlign: TAlign; ATag: integer): TButton;
-begin
-  Result := TButton.Create(Holder.Owner);
+  Result := TButton.Create(Row.Owner);
   Result.Caption := ACaption;
   Result.Hint := AHint;
   Result.ShowHint := AHint <> '';
   Result.AutoSize := True;
+  Result.Left := Row.ControlCount * 1000;
   Result.Align := AAlign;
-  Result.Tag := ATag;
-  Result.BorderSpacing.Bottom := ControlGap div 2;
-  Result.Top := Holder.ControlCount * 1000;
-  Result.Parent := Holder;
+  Result.BorderSpacing.Right := ControlGap div 2;
+  Result.Parent := Row;
+end;
+
+// How high Text is, wrapped at Width in Font
+function WrappedHeight(Font: TFont; const Text: string; Width: integer): integer;
+var
+  Measure: TBitmap;
+  Box: TRect;
+begin
+  Measure := TBitmap.Create;
+  try
+    Measure.SetSize(1, 1);
+    Measure.Canvas.Font.Assign(Font);
+    Box := Rect(0, 0, Width, 0);
+    DrawText(Measure.Canvas.Handle, PChar(Text), Length(Text), Box, DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+    Result := Box.Bottom;
+  finally
+    FreeAndNil(Measure);
+  end;
+end;
+
+function TToursChooser.Selected: integer;
+begin
+  Result := List.ItemIndex;
+  if (Result < 0) or (Result > High(Tours)) then
+    Result := -1;
+end;
+
+procedure TToursChooser.ListSelect(Sender: TObject; User: boolean);
+begin
+  ShowSelected;
+end;
+
+// The tour chosen, with its buttons; with none, what the tours are
+procedure TToursChooser.ShowSelected;
+var
+  Index: integer;
+begin
+  Index := Selected;
+  if Index < 0 then
+  begin
+    Title.Caption := '';
+    if Length(Tours) = 0 then
+      Description.Caption := rsToursNone
+    else
+      Description.Caption := rsToursAbout;
+    Progress.Caption := '';
+  end
+  else
+  begin
+    Title.Caption := Tours[Index].Title;
+    Description.Caption := Tours[Index].Description;
+    Progress.Caption := Format(rsToursSteps, [Tours[Index].Steps]) + ' · ' + Tours[Index].Progress;
+  end;
+  Title.Visible := Title.Caption <> '';
+  Progress.Visible := Progress.Caption <> '';
+  StartButton.Enabled := Index >= 0;
+  ContinueButton.Enabled := (Index >= 0) and (Tours[Index].ContinueAt >= 0);
+  StartFromButton.Enabled := Index >= 0;
+end;
+
+procedure TToursChooser.Choose(Step: integer);
+begin
+  Chosen.Name := Tours[Selected].Name;
+  Chosen.Text := Tours[Selected].Text;
+  Chosen.Step := Step;
+  Dialog.ModalResult := mrOk;
 end;
 
 procedure TToursChooser.StartClick(Sender: TObject);
 begin
-  Chosen.Step := 0;
-  Chosen.Name := Tours[TComponent(Sender).Tag].Name;
-  Chosen.Text := Tours[TComponent(Sender).Tag].Text;
-  Dialog.ModalResult := mrOk;
+  if Selected >= 0 then
+    Choose(0);
 end;
 
 procedure TToursChooser.ContinueClick(Sender: TObject);
 begin
-  StartClick(Sender);
-  Chosen.Step := Tours[TComponent(Sender).Tag].ContinueAt;
+  if (Selected >= 0) and (Tours[Selected].ContinueAt >= 0) then
+    Choose(Tours[Selected].ContinueAt);
 end;
 
 procedure TToursChooser.StartFromClick(Sender: TObject);
@@ -185,33 +247,37 @@ var
   Err: string;
   Index, Current: integer;
 begin
+  if Selected < 0 then
+    Exit;
   Tour := TTour.Create;
   try
-    if not Tour.LoadFromText(Tours[TComponent(Sender).Tag].Text, Err) then
+    if not Tour.LoadFromText(Tours[Selected].Text, Err) then
       Exit;
-    Current := Tours[TComponent(Sender).Tag].ContinueAt;
-    if Current < 0 then
-      Current := 0;
+    Current := Max(Tours[Selected].ContinueAt, 0);
     if not ChooseTourStep(Dialog, Tour, Current, Index) then
       Exit;
   finally
     FreeAndNil(Tour);
   end;
-  StartClick(Sender);
-  Chosen.Step := Index;
+  Choose(Index);
 end;
 
+// The tours' titles in a list at the left, the one chosen described at the
+// right, and the buttons in one row along the bottom. The text is as high as
+// the longest description, so the dialog keeps its size whichever is chosen
 function ChooseTour(Owner: TCustomForm; out Choice: TTourChoice): boolean;
 var
   Chooser: TToursChooser;
   Dialog: TForm;
-  Index: integer;
-  Holder: TPanel;
+  Index, TextWidth, TextHeight: integer;
+  Row, Info: TPanel;
   Close: TButton;
+  BoldFont: TFont;
 begin
   Choice := Default(TTourChoice);
   Chooser := TToursChooser.Create(nil);
   Dialog := TForm.CreateNew(Owner);
+  BoldFont := TFont.Create;
   try
     Chooser.Tours := LoadTours;
     Chooser.Dialog := Dialog;
@@ -219,35 +285,60 @@ begin
     Dialog.BorderStyle := bsDialog;
     Dialog.Position := poOwnerFormCenter;
     SpaceChildren(Dialog);
-    Dialog.ChildSizing.Layout := cclLeftToRightThenTopToBottom;
-    Dialog.ChildSizing.ControlsPerLine := 2;
-    NewText(Dialog, '').Constraints.MinWidth := 0;
-    NewText(Dialog, rsToursAbout);
-    for Index := 0 to High(Chooser.Tours) do
-    begin
-      Holder := NewHolder(Dialog);
-      NewButton(Holder, rsTourStart, '', alTop, Index).OnClick := @Chooser.StartClick;
-      if Chooser.Tours[Index].ContinueAt >= 0 then
-        NewButton(Holder, rsTourContinue, rsTourContinueHint, alTop, Index).OnClick := @Chooser.ContinueClick;
-      NewButton(Holder, rsTourStartFrom, rsTourStartFromHint, alTop, Index).OnClick := @Chooser.StartFromClick;
-      NewText(Dialog, Chooser.Tours[Index].Title + LineEnding + Chooser.Tours[Index].Description + LineEnding +
-        Format(rsToursSteps, [Chooser.Tours[Index].Steps]) + ' · ' + Chooser.Tours[Index].Progress);
-    end;
-    if Length(Chooser.Tours) = 0 then
-    begin
-      NewText(Dialog, '').Constraints.MinWidth := 0;
-      NewText(Dialog, rsToursNone);
-    end;
-    NewText(Dialog, '').Constraints.MinWidth := 0;
-    Close := NewButton(NewHolder(Dialog), rsClose, '', alRight, -1);
+    Row := TPanel.Create(Dialog);
+    Row.BevelOuter := bvNone;
+    Row.AutoSize := True;
+    Row.Align := alBottom;
+    Row.BorderSpacing.Top := ControlGap;
+    Row.Parent := Dialog;
+    Chooser.StartButton := NewButton(Row, rsTourStart, '', alLeft);
+    Chooser.StartButton.OnClick := @Chooser.StartClick;
+    Chooser.StartButton.Default := True;
+    Chooser.ContinueButton := NewButton(Row, rsTourContinue, rsTourContinueHint, alLeft);
+    Chooser.ContinueButton.OnClick := @Chooser.ContinueClick;
+    Chooser.StartFromButton := NewButton(Row, rsTourStartFrom, rsTourStartFromHint, alLeft);
+    Chooser.StartFromButton.OnClick := @Chooser.StartFromClick;
+    Close := NewButton(Row, rsClose, '', alRight);
+    Close.BorderSpacing.Right := 0;
     Close.ModalResult := mrCancel;
     Close.Cancel := True;
-    Close.BorderSpacing.Bottom := 0;
+    Chooser.List := TListBox.Create(Dialog);
+    Chooser.List.Align := alLeft;
+    Chooser.List.Width := Dialog.Scale96ToScreen(LIST_WIDTH);
+    Chooser.List.BorderSpacing.Right := ControlGap;
+    Chooser.List.OnSelectionChange := @Chooser.ListSelect;
+    for Index := 0 to High(Chooser.Tours) do
+      Chooser.List.Items.Add(Chooser.Tours[Index].Title);
+    Chooser.List.Parent := Dialog;
+    TextWidth := Dialog.Scale96ToScreen(TEXT_WIDTH);
+    Info := TPanel.Create(Dialog);
+    Info.BevelOuter := bvNone;
+    Info.Align := alLeft;
+    Info.Width := TextWidth;
+    Info.Left := Chooser.List.Left + Chooser.List.Width + 1;
+    Info.Parent := Dialog;
+    Chooser.Title := NewText(Info, 0);
+    Chooser.Title.Font.Style := [fsBold];
+    Chooser.Description := NewText(Info, 1);
+    Chooser.Progress := NewText(Info, 2);
+    // As high as the longest of the texts it can show, title and progress
+    // included, and the list never shorter
+    BoldFont.Assign(Dialog.Font);
+    BoldFont.Style := [fsBold];
+    TextHeight := WrappedHeight(Dialog.Font, rsToursAbout, TextWidth);
+    for Index := 0 to High(Chooser.Tours) do
+      TextHeight := Max(TextHeight, WrappedHeight(BoldFont, Chooser.Tours[Index].Title, TextWidth) +
+        WrappedHeight(Dialog.Font, Chooser.Tours[Index].Description, TextWidth) + WrappedHeight(Dialog.Font, 'Ag', TextWidth) +
+        3 * ControlGap);
+    Chooser.List.Constraints.MinHeight := Max(TextHeight, Dialog.Scale96ToScreen(LIST_MIN_HEIGHT));
+    Chooser.ShowSelected;
     Dialog.AutoSize := True;
+    Dialog.ActiveControl := Chooser.List;
     Result := Dialog.ShowModal = mrOk;
     if Result then
       Choice := Chooser.Chosen;
   finally
+    FreeAndNil(BoldFont);
     FreeAndNil(Dialog);
     FreeAndNil(Chooser);
   end;

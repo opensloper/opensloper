@@ -36,7 +36,7 @@ uses
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
-  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourBubble;
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel;
 
 type
 
@@ -158,7 +158,7 @@ type
     FShown: boolean;
     // A guided tour: its bubble over the window, and what it points at
     FTourAnchors: TTourAnchors;
-    FTour: TTourBubble;
+    FTour: TTourPanel;
     FSuggestSeamsAction, FConvertUnitsAction: TAction;
     procedure CreateTour;
     procedure ToursClick(Sender: TObject);
@@ -2526,7 +2526,7 @@ begin
   FTourAnchors.AddCommand('suggestSeams', FSuggestSeamsAction);
   FTourAnchors.AddCommand('convertUnits', FConvertUnitsAction);
   FTourAnchors.AddCommand('newPattern', TAction(MenuFileNew.Action));
-  FTour := TTourBubble.Create(Self, FDocument, FTourAnchors, FCanvas);
+  FTour := TTourPanel.Create(Self, FCanvasPanel, FDocument, FTourAnchors, FCanvas);
   FTour.OnGetUI := @TourUI;
   FTour.OnFollow := @TourFollow;
   FTour.OnSave := @TourSave;

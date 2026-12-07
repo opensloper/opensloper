@@ -1,8 +1,8 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the bubble, the chip, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. Generating the tutorial and the tour from one source is left for later.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. The desktop has the Tour panel and the bubble. The web still shows the step in a floating bubble, with Pause and the chip; its Tour panel is next. Generating the tutorial and the tour from one source is left for later.
 
-A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
+A tour walks a new user through a tutorial inside the app. The Tour panel, above the canvas, says what to do next. A small bubble points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
 The bubble is not a pattern **callout** (a note with a leader, see Annotations in the [Design app](design-app.md)). The two never share code or names.
 
@@ -23,8 +23,8 @@ Each step:
 | Member | Meaning |
 | --- | --- |
 | `id` | A name for the step, unique in the tour, for tests and for picking up where the user left off |
-| `say` | The bubble's text, plain text. A blank line starts a paragraph |
-| `point` | What the bubble points at (below); none puts it in the corner of the canvas |
+| `say` | The Tour panel's text, plain text. A blank line starts a paragraph |
+| `point` | What the bubble points at (below); none shows no bubble |
 | `wait` | What ends the step (below); none gives a **Next** button |
 | `do` | What **Show me** does, in order: API calls and actions on named widgets and objects (below) |
 
@@ -39,9 +39,9 @@ Each step:
 - Loading checks only the file's shape. `CheckTourNames` checks that tools, tabs and commands exist (`CANVAS_TOOL_NAMES`, `TOUR_TAB_NAMES`, the selection commands, transforms, piece views and `suggestSeams`, `convertUnits`, `newPattern`), and the caller checks the methods. A Properties row depends on the object, so the front end checks it when it shows the step.
 - A tour that fails to load or check is not offered; the tests load every bundled tour.
 
-## What a bubble points at
+## What the bubble points at
 
-A bubble points at something named, never at a place on the screen. The desktop and web layouts differ, and a window can be any size.
+The bubble points at something named, never at a place on the screen. The desktop and web layouts differ, and a window can be any size.
 
 | `point` | Points at |
 | --- | --- |
@@ -79,7 +79,7 @@ A step ends when the user has done what it asks, checked after each change and e
 - `match` `all`, the default, also compares formulas and numbers. Formulas are compared in name form with spaces left out, and a plain number by value, so `#width / 2` matches `#width/2` and `8` matches `8.0`.
 - Variables are compared by formula. Materials by everything the file writes but the name, so colour, fill, fabric and sizes; a colour in any case.
 - Everything is compared by name, not ID: a user who made and deleted a point has different IDs from the reference.
-- When the user's object exists but differs, the check says how, for the bubble: *B should be: Offset point (it is: Free point)*, *B's length should be #width/2, not 30*. The bubble offers Undo and **Show me**.
+- When the user's object exists but differs, the check says how, for the Tour panel: *B should be: Offset point (it is: Free point)*, *B's length should be #width/2, not 30*. The panel offers Undo and **Show me**.
 - A wait for objects, variables or materials the tour's calls do not make by then is an error in the tour (`CheckTourNames`).
 
 ## Show me
@@ -97,7 +97,7 @@ A step ends when the user has done what it asks, checked after each change and e
 | `{"click": PLACE}` | Clicks with the chosen tool at a place; `"shift": true` for Shift+click |
 | `{"drag": "R", "to": PLACE}` | Drags from a point with the chosen tool and drops it at a place: the Point tool's re-pointing |
 | `{"command": "roundCorner"}` | Runs a selection command on the selection, as `SELECTION_COMMAND_NAMES` names it: never a File, Edit or View command |
-| `{"set": "length", "value": "#width / 2"}` | Types into a row of the Properties tab for the one selected object, by the row's id: a name, formula, choice (as shown), box (`true` or `false`), number, long text, font or colour. Never a button |
+| `{"set": "length", "value": "#width / 2"}` | Types into a row of the Properties tab for the one selected object, by the row's id: a name, formula, choice (as shown), box (`true` or `false`), number, long text, font or colour. Never a button. The window opens the Properties tab first, as the user would |
 | `{"drawAs": "placement"}` | Chooses a role in the *Draw as* box |
 
 **Places** are worked out from names, never screen positions:
@@ -137,55 +137,74 @@ A step ends when the user has done what it asks, checked after each change and e
 
 ## Moving through a tour
 
-There is no Tours panel. Choosing a tour is one choice, made once, so it is a dialog. While a tour runs, the user is on other tabs (Variables, Properties, Features), so a panel would be hidden when it is needed. Every control of a running tour is on the bubble, which is where the user is looking.
+Choosing a tour is one choice, made once, so it is a dialog. A running tour has the Tour panel and the bubble.
+
+- **The Tour panel** holds the step's text, its check and every control of the tour. It sits across the top of the canvas, between the toolbar and the rulers, so it never covers the canvas or the side panel.
+  - A floating bubble with all of it was always in the way of the drafting.
+  - A tab in the side panel would be hidden whenever the step's work is on another tab (Variables, Properties, Features), and the user would miss the step's check.
+- **The bubble** is small: it points at what the step uses, beside it, with the step's number and the way to reach it (*Step 11: Tools → Transform → Move Copy…*).
 
 **Choosing a tour.** Help → Tours… on the desktop, and *Tours…* in the *Help…* box on the web, open the Tours dialog.
 
-- It lists the bundled tours, each with its title, description and progress: *Not started*, *At step 4 of 12* or *Finished*.
+- It lists the bundled tours by title, at the left. Beside the list it shows the tour chosen: its title, description, number of steps and progress (*Not started*, *At step 4 of 12* or *Finished*). With none chosen, it says what the tours are.
+- Its buttons are in one row along the bottom: **Start**, **Continue** and **Start from step…** for the tour chosen, and **Close**. The tour's buttons are enabled only while a tour is chosen, and Continue only when it is offered (below).
+- On the desktop it is as high as the longest description, so it keeps its size whichever tour is chosen. The web's dialog is to follow.
 - **Start** begins at the first step. **Continue** picks up at the step reached. **Start from step…** lists the steps, by number and the first line of `say` (`TourStepLine`, cut to 80 bytes), with the step reached chosen.
 - Continue is offered from the second step to the one before the last (`TourProgressView`). A tour at its last step shows *Finished*. So does one finished before and now at its first step.
 - Starting is like File → New: the window asks to save unsaved work, then makes the pattern as at that step, in the tour's unit, with no file.
 
-**The bubble's controls.**
+**The Tour panel**, top to bottom:
+
+| Row | Holds |
+| --- | --- |
+| Heading | The tour's title and *Step 4 of 12*, and the close button |
+| Text | The step's `say`, three lines high; longer text scrolls |
+| Status | One line: *Status:*, then its value as plain text, with its buttons (Undo, *Start this step again*, Tutorial page, Save) |
+| Buttons | **Back** and **⋯** at the left, **Show me** and **Next** at the right |
+
+- It is shown while a tour runs and hidden when it ends. Its height stays the same from step to step, so the canvas below does not move.
+- The status's value says where the step is, so the user always sees why Next is or is not enabled:
+  - *Read this, then click Next*, for a step with no wait;
+  - *Not done yet*;
+  - *Done.*;
+  - how the user's object differs, with Undo;
+  - a refusal, with *Start this step again*;
+  - the end of the tour, with Tutorial page and Save.
+- A value too long for its line is cut short, and shown whole as its tooltip.
+
+**The panel's controls.**
 
 | Control | Does |
 | --- | --- |
 | **Next** | The next step, once this one is done (or at once, when it has no wait) |
 | **Show me** | Does the step for the user, item by item |
 | **Back** | The step before, rebuilding the pattern |
-| **Pause** | Folds the bubble into the tour chip (below) |
 | **⋯** menu | **Start over**, **Start from step…** and **Tutorial page** |
 | Close | Leaves the tour. The pattern stays, so the user can carry on alone or save it |
 
 - **Back**, **Start over** and **Start from step…** rebuild the pattern: a fresh pattern, then every earlier step's `do`. This always gives the state the step expects, whatever the user did. They ask first when the user has changed the pattern since the tour's last step.
-- At the end the bubble links to the tutorial page and offers File → Save.
+- At the end the status links to the tutorial page and offers File → Save.
 - On the web the ⋯ menu is a *More* box, as the toolbar's other menus are. On the desktop it is a *More ▾* button with a popup menu.
+- There is no Pause: the panel covers nothing, so there is nothing to fold away.
 
-**The web's bubble** (`TourController`):
+**The bubble.**
 
-- It sits beside what the step points at, to its right if there is room, else left, below or above, with an arrow to it, and lights it up. With nothing to point at, or what it points at off the screen, it sits in the canvas's top left corner.
+- It sits beside what the step points at, to its right if there is room, else left, below or above (`PlaceTourBubble` in `Sloper.Editor.Tour`), with an arrow to it. A blue frame lights up the widget.
+- It shows *Step 4*, and after it the way to reach the target when there is one (above).
+- It is hidden when the step points at nothing, at an object off the screen, while Show me runs, and once the step is done.
 - An object it points at is scrolled into view once, as the step begins.
-- It checks the step on every change to the pattern, tool, tab, selection and *Draw as* box.
-- Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then has the engine do it.
-- Back and Start over ask first only when the pattern has changed since the step began.
-- A refusal, as Show me's when the pattern lacks what the step needs, stays in the bubble until the step changes, with *Start this step again*.
 
-**The desktop's bubble** (`Sloper.UI.TourBubble`):
+**Both front ends** check the step on every change to the pattern, tool, tab, selection and *Draw as* box. Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then does it. A refusal, as Show me's when the pattern lacks what the step needs, stays in the status until the step changes, with *Start this step again*.
 
-- It floats over the main window, as a panel of the form, so it never takes focus from the canvas or a field.
-- It is placed as the web's is, by `PlaceTourBubble` in `Sloper.Editor.Tour`: right of what the step points at, else left, below or above, kept inside the window.
-- It has no arrow. A blue frame round the widget it points at shows what to use.
-- An object it points at is scrolled into view; the canvas draws the Show me pointer, a blue dot, at each click's place.
-- It checks the step on every change to the pattern, tool, tab, selection and *Draw as* box, after the change has settled.
-- Back and Start over ask first only when the pattern has changed since the step began, as on the web.
-- Its texts are measured and drawn at the bubble's width, so they wrap whole whatever the canvas repaints below.
+**The web** (`TourController`) still shows the step in a floating bubble, with Pause folding it into a chip in the canvas's bottom-left corner. It is to move to the Tour panel as the desktop's has.
 
-**Pausing.** Pause folds the bubble into a small chip in the canvas's bottom-left corner: *Tour: step 4 of 12 ▸*.
+**The desktop** (`Sloper.UI.TourPanel`):
 
-- The tour keeps running, at the same step. Only the bubble is out of the way, so the user can look round, try things or read the tutorial.
-- Clicking the chip opens the bubble again, with the step's check as it is then.
-- The chip has a close button too, which leaves the tour.
-- The chip is the window's state only. The runner and the engine know nothing of it, so it needs no method.
+- The panel is docked at the top of the canvas area, above the rulers. The bubble and the frame float over the main window, as panels of the form, so they never take focus from the canvas or a field.
+- The step's text is a read-only memo, so it scrolls and never takes markup.
+- The bubble's arrow is a triangle in its text, on the side facing the target.
+- The canvas draws the Show me pointer, a blue dot, at each click's place.
+- It checks the step after each change has settled.
 
 **Picking up again.** The step reached is kept for each tour, by its id, and whether the user ever reached the last step. The Tours dialog shows it as the tour's progress and offers Continue.
 
@@ -214,7 +233,7 @@ There is no Tours panel. Choosing a tour is one choice, made once, so it is a di
 | The runner: step, references, waits, matching, Show me, and the names a tour may use | `TTourRunner` and `CheckTourNames` in `Sloper.Editor.Tour`, no LCL. It takes the UI state (tool, tab, selection keys) from the front end on each check, and makes the calls through a `TTourCaller` |
 | The calls | `TApiTourCaller` in `Sloper.API.TourCaller`, which keeps to `TourAllowed` |
 | The engine's methods | `TTourSession` in `Sloper.API.TourSession`, which `TEditorApiServer` hands the `editor_tour_` methods; not MCP tools. See below |
-| The desktop's bubble, chip and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
+| The desktop's Tour panel, bubble and anchors | `Sloper.UI.TourPanel`, `Sloper.UI.TourAnchors` |
 | The desktop's Tours dialog | `Sloper.UI.ToursDialog` |
 | The web's bubble and chip | `TourController` in `web/src/ui/tourBubble.ts`; the widgets it points at come from `DesignApp.tourWindow` |
 | The web's Tours dialog | `web/src/ui/toursDialog.ts` |
@@ -246,7 +265,7 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 
 - `do` runs only allowlisted methods (above), so a tour cannot read or write files, start programs or reach the network.
 - UI actions are a closed list: no keys, menus or dialogs. Commands are the selection's only, tabs leave out the Claude tab, and rows leave out buttons. The window never fakes a click or a key: it lights up the target and the runner makes the change, so a tour cannot reach a dialog, a file chooser or another app.
-- Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop bubble shows it in a label with no markup. The only link is the tutorial's, which the app makes from `tutorial` and the documentation's address, never from the file.
+- Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop panel shows it in a read-only memo, with no markup. The only link is the tutorial's, which the app makes from `tutorial` and the documentation's address, never from the file.
 - The assistant's API key and the automation token are not reachable through the API, so not from a tour.
 - A link to the web app (`?tour=`) can only name a bundled tour. It opens the Tours dialog, so it never starts a tour or changes the pattern without the user.
 - Only the bundled tours are offered. If tours can be loaded later, they are marked untrusted, say so before starting, and keep the same allowlist.

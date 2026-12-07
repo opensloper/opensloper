@@ -763,8 +763,10 @@ begin
       end;
       Exit;
     end;
-    // Below, changing the pattern
-    taClick, taDrag, taCommand, taSet: ;
+    // Below, changing the pattern. A row is typed into on the Properties
+    // tab, so the window follows to it, as the user would have it open
+    taSet: Actor.UI.Tab := TOUR_TAB_NAMES[0];
+    taClick, taDrag, taCommand: ;
   end;
   // What follows changes the pattern, labelled as the tour's
   Document.ChangePrefix := rsTourChangePrefix;
