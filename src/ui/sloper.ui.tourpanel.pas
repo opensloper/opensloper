@@ -17,15 +17,15 @@
 }
 
 // A guided tour on the desktop (issue #292), as TourController in
-// web/src/ui/tourBubble.ts on the web: the bubble that says what to do,
-// floating over the window beside the tool, tab or row to use, with a frame
-// round it; its buttons; and the chip it folds into when paused. The runner
+// web/src/ui/tourBubble.ts on the web: the Tour panel above the canvas, with
+// the step's text, its check and the buttons; the small bubble beside the
+// tool, tab, row or object to use, with a frame round a widget. The runner
 // (Sloper.Editor.Tour) runs the tour on the window's document; this shows it,
 // checks the step on every change the main form reports, and shows Show me
 // item by item: the canvas's pointer at each click's place, or the frame
 // round the widget an item uses, then the runner does the item and the
-// window follows. A tour's text is shown in labels, never as markup.
-unit Sloper.UI.TourBubble;
+// window follows. A tour's text is shown as plain text, never as markup.
+unit Sloper.UI.TourPanel;
 
 {$mode ObjFPC}{$H+}
 
@@ -38,17 +38,26 @@ uses
 type
   TTourUIEvent = function: TTourUIState of object;
 
-  // Text wrapped at the control's width. A control of its own, so that it is
-  // drawn whole whenever the bubble is, which a label drawn by the bubble
-  // was not while the canvas below repainted
-  TBubbleText = class(TCustomControl)
+  // One line of text, centred in the control's height and cut short with an
+  // ellipsis when it does not fit
+  TTourText = class(TCustomControl)
   protected
     procedure Paint; override;
   end;
 
+  // The bubble beside what the step points at: the step's number and the way
+  // to reach it, with an arrow towards it
+  TTourMarker = class(TCustomControl)
+  protected
+    procedure Paint; override;
+  public
+    // Shown, sized to AText, with the arrow on Side, the side facing the target
+    procedure ShowText(const AText: string; Side: TTourBubbleSide);
+  end;
+
   TTourFollowEvent = procedure(const UI: TTourUIState) of object;
 
-  TTourBubble = class(TComponent)
+  TTourPanel = class(TComponent)
   private
     FForm: TCustomForm;
     FDocument: TPatternDocument;
@@ -60,7 +69,6 @@ type
     FTourName: string;
     FRunner: TTourRunner;
     FCheck: TTourCheck;
-    FPaused: boolean;
     // Show me, or a step being changed: the buttons wait
     FBusy: boolean;
     // Why the last button's action was refused, shown until the step changes
@@ -73,32 +81,31 @@ type
     FShowIndex: integer;
     FShowTimer: TTimer;
     FLit: TControl;
-    FBubble, FStatus, FChip, FTopRow, FButtonRow: TPanel;
-    FHeading: TLabel;
-    FText, FWay, FStatusText: TBubbleText;
-    FBackButton, FMoreButton, FPauseButton, FShowMeButton, FNextButton: TButton;
+    FPanel, FButtonRow, FStatus, FStatusButtons, FShowMeHolder: TPanel;
+    FHeading, FStatusLabel: TLabel;
+    FText: TMemo;
+    FStatusText: TTourText;
+    FMarker: TTourMarker;
+    FBackButton, FMoreButton, FShowMeButton, FNextButton: TButton;
     FStepAgainButton, FUndoButton, FTutorialButton, FSaveButton: TButton;
-    FChipButton: TButton;
     // The first-use hint on the canvas, offering the first tour
     FHint: TPanel;
     FOnHintStart: TNotifyEvent;
     FMoreMenu: TPopupMenu;
     FFrame: array[0..3] of TPanel;
     FButtonOrder: integer;
-    // Measures wrapped text, off the screen
-    FMeasure: TBitmap;
     FOnGetUI: TTourUIEvent;
     FOnFollow: TTourFollowEvent;
     FOnSave, FOnUndo, FOnStarted: TNotifyEvent;
     function NewButton(AParent: TWinControl; const ACaption, AHint: string; AAlign: TAlign; AHandler: TNotifyEvent): TButton;
-    procedure CreateBubble;
-    procedure CreateChip;
+    procedure CreatePanel(Host: TWinControl);
     procedure CreateHint;
     procedure PlaceHint;
     procedure HintStartClick(Sender: TObject);
     procedure HintCloseClick(Sender: TObject);
     function UI: TTourUIState;
     procedure Follow(const AUI: TTourUIState);
+    procedure ShowPanel;
     procedure Stop;
     procedure DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
     procedure CheckDue(Data: PtrInt);
@@ -108,10 +115,8 @@ type
     procedure StepBegan;
     function GoToStep(Index: integer): boolean;
     procedure Render;
-    procedure SetText(ALabel: TBubbleText; const Text: string);
-    procedure KeepOrder(const Controls: array of TControl; Vertical: boolean = False);
+    procedure KeepOrder(const Controls: array of TControl);
     procedure Place;
-    procedure PlaceChip;
     procedure Light(Control: TControl);
     function BoxOf(Control: TControl): TRect;
     function CanvasBox: TRect;
@@ -124,16 +129,15 @@ type
     procedure StartOverClick(Sender: TObject);
     procedure StartFromClick(Sender: TObject);
     procedure TutorialClick(Sender: TObject);
-    procedure PauseClick(Sender: TObject);
     procedure ShowMeClick(Sender: TObject);
     procedure LeaveClick(Sender: TObject);
-    procedure ChipClick(Sender: TObject);
     procedure StepAgainClick(Sender: TObject);
     procedure UndoClick(Sender: TObject);
     procedure SaveClick(Sender: TObject);
   public
-    // The bubble, chip and frame float over Form
-    constructor Create(AForm: TCustomForm; ADocument: TPatternDocument; AAnchors: TTourAnchors;
+    // The panel goes at the top of Host, above the rulers; the bubble, frame
+    // and hint float over Form
+    constructor Create(AForm: TCustomForm; Host: TWinControl; ADocument: TPatternDocument; AAnchors: TTourAnchors;
       ACanvas: TPatternCanvas); reintroduce;
     destructor Destroy; override;
     // Starts the tour from its file's text, as File → New does: the pattern
@@ -173,18 +177,21 @@ uses
   Sloper.Editor.Captions;
 
 const
-  // The bubble's width and the frame's line, in pixels at 96 dpi
-  BUBBLE_WIDTH = 400;
-  BUBBLE_PADDING = 12;
-  STATUS_PADDING = 6;
+  // Spacing in the panel, the bubble's and the frame's lines, in pixels at 96 dpi
+  PANEL_PADDING = 8;
+  PANEL_GAP = 4;
+  MARKER_PADDING = 6;
   FRAME_WIDTH = 2;
+  // The lines of the step's text the panel shows; longer text scrolls
+  PANEL_TEXT_LINES = 3;
+  MEMO_MARGINS = 16;
   // How long Show me rests on what an item uses before doing it, in ms
   SHOW_ME_REST = 700;
   TOUR_BLUE = $D67425;
-  DONE_COLOR = $E4F3E4;
-  DIFFERS_COLOR = $E0EEFB;
+  // The bubble's arrow on each side, the side facing the target
+  MARKER_ARROWS: array[TTourBubbleSide] of string = ('◀ ', ' ▶', '▲ ', '▼ ');
 
-procedure TBubbleText.Paint;
+procedure TTourText.Paint;
 var
   Box: TRect;
 begin
@@ -193,10 +200,41 @@ begin
   Canvas.Font.Assign(Font);
   Canvas.Brush.Style := bsClear;
   Box := ClientRect;
-  DrawText(Canvas.Handle, PChar(Caption), Length(Caption), Box, DT_WORDBREAK or DT_NOPREFIX);
+  DrawText(Canvas.Handle, PChar(Caption), Length(Caption), Box, DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX or DT_END_ELLIPSIS);
 end;
 
-constructor TTourBubble.Create(AForm: TCustomForm; ADocument: TPatternDocument; AAnchors: TTourAnchors;
+procedure TTourMarker.Paint;
+begin
+  Canvas.Brush.Color := TOUR_BLUE;
+  Canvas.FillRect(ClientRect);
+  Canvas.Font.Assign(Font);
+  Canvas.Brush.Style := bsClear;
+  Canvas.TextOut(Scale96ToForm(MARKER_PADDING), (ClientHeight - Canvas.TextHeight(Caption)) div 2, Caption);
+end;
+
+procedure TTourMarker.ShowText(const AText: string; Side: TTourBubbleSide);
+var
+  Measure: TBitmap;
+  Size: TSize;
+begin
+  if Side = tbsRight then
+    Caption := AText + MARKER_ARROWS[Side]
+  else
+    Caption := MARKER_ARROWS[Side] + AText;
+  Measure := TBitmap.Create;
+  try
+    Measure.SetSize(1, 1);
+    Measure.Canvas.Font.Assign(Font);
+    Size := Measure.Canvas.TextExtent(Caption);
+  finally
+    FreeAndNil(Measure);
+  end;
+  SetBounds(Left, Top, Size.cx + 2 * Scale96ToForm(MARKER_PADDING), Size.cy + Scale96ToForm(MARKER_PADDING));
+  Visible := True;
+  Invalidate;
+end;
+
+constructor TTourPanel.Create(AForm: TCustomForm; Host: TWinControl; ADocument: TPatternDocument; AAnchors: TTourAnchors;
   ACanvas: TPatternCanvas);
 var
   Side: integer;
@@ -207,8 +245,6 @@ begin
   FAnchors := AAnchors;
   FCanvas := ACanvas;
   FCaller := TApiTourCaller.Create;
-  FMeasure := TBitmap.Create;
-  FMeasure.SetSize(1, 1);
   FShowTimer := TTimer.Create(Self);
   FShowTimer.Enabled := False;
   FShowTimer.OnTimer := @ShowTimerTick;
@@ -220,25 +256,27 @@ begin
     FFrame[Side].Visible := False;
     FFrame[Side].Parent := FForm;
   end;
-  CreateBubble;
-  CreateChip;
+  FMarker := TTourMarker.Create(Self);
+  FMarker.Visible := False;
+  FMarker.Font.Color := clWhite;
+  FMarker.Font.Style := [fsBold];
+  FMarker.Parent := FForm;
+  CreatePanel(Host);
   CreateHint;
   FDocument.AddListener(@DocumentChanged);
 end;
 
-destructor TTourBubble.Destroy;
+destructor TTourPanel.Destroy;
 begin
   Application.RemoveAsyncCalls(Self);
   FDocument.RemoveListener(@DocumentChanged);
   FreeAndNil(FRunner);
   FreeAndNil(FTour);
   FreeAndNil(FCaller);
-  FreeAndNil(FMeasure);
   inherited Destroy;
 end;
 
-function TTourBubble.NewButton(AParent: TWinControl; const ACaption, AHint: string; AAlign: TAlign;
-  AHandler: TNotifyEvent): TButton;
+function TTourPanel.NewButton(AParent: TWinControl; const ACaption, AHint: string; AAlign: TAlign; AHandler: TNotifyEvent): TButton;
 begin
   Result := TButton.Create(Self);
   Result.Caption := ACaption;
@@ -249,59 +287,44 @@ begin
   Inc(FButtonOrder);
   Result.Left := FButtonOrder * 1000;
   Result.Align := AAlign;
-  Result.BorderSpacing.Right := FForm.Scale96ToForm(4);
+  Result.BorderSpacing.Right := FForm.Scale96ToForm(PANEL_GAP);
   Result.OnClick := AHandler;
   Result.Parent := AParent;
 end;
 
-// Top to bottom: the heading and close button, the text, the way to the
-// target, the status with its buttons, then Back, More, Pause, Show me, Next
-procedure TTourBubble.CreateBubble;
+// Top to bottom: the heading and close button, the step's text, the check
+// with its buttons, then Back, More, Show me and Next
+procedure TTourPanel.CreatePanel(Host: TWinControl);
 var
-  Top, Buttons, StatusButtons, Right: TPanel;
+  Top, Buttons, Left: TPanel;
   Close: TSpeedButton;
   Item: TMenuItem;
-  Order: integer;
+  Measure: TBitmap;
+  LineHeight: integer;
 
-  function Row(AParent: TWinControl): TPanel;
+  function Row(AParent: TWinControl; AAlign: TAlign): TPanel;
   begin
     Result := TPanel.Create(Self);
     Result.BevelOuter := bvNone;
     Result.AutoSize := True;
-    Result.Align := alTop;
-    Inc(Order);
-    Result.Top := Order * 1000;
-    Result.Parent := AParent;
-  end;
-
-  // Sized by SetText at a fixed width, as autosizing wrapped text is unreliable
-  function TextLabel(AParent: TWinControl; Inset: integer): TBubbleText;
-  begin
-    Result := TBubbleText.Create(Self);
+    Result.Align := AAlign;
     Result.ParentColor := True;
-    Result.Width := FForm.Scale96ToForm(BUBBLE_WIDTH - 2 * (BUBBLE_PADDING + Inset) - 2);
-    Result.Align := alTop;
-    Result.BorderSpacing.Top := FForm.Scale96ToForm(6);
-    Inc(Order);
-    Result.Top := Order * 1000;
     Result.Parent := AParent;
   end;
 
 begin
-  Order := 0;
-  FBubble := TPanel.Create(Self);
-  FBubble.Visible := False;
-  FBubble.BevelOuter := bvNone;
-  FBubble.BorderStyle := bsSingle;
-  FBubble.Color := clWindow;
-  FBubble.AutoSize := True;
-  FBubble.Constraints.MinWidth := FForm.Scale96ToForm(BUBBLE_WIDTH);
-  FBubble.Constraints.MaxWidth := FBubble.Constraints.MinWidth;
-  FBubble.ChildSizing.LeftRightSpacing := FForm.Scale96ToForm(BUBBLE_PADDING);
-  FBubble.ChildSizing.TopBottomSpacing := FForm.Scale96ToForm(8);
-  FBubble.Parent := FForm;
-  Top := Row(FBubble);
-  FTopRow := Top;
+  FPanel := TPanel.Create(Self);
+  FPanel.Visible := False;
+  FPanel.BevelOuter := bvNone;
+  FPanel.BorderStyle := bsSingle;
+  FPanel.Color := clWindow;
+  FPanel.AutoSize := True;
+  FPanel.Align := alTop;
+  FPanel.ChildSizing.LeftRightSpacing := FForm.Scale96ToForm(PANEL_PADDING);
+  FPanel.ChildSizing.TopBottomSpacing := FForm.Scale96ToForm(PANEL_GAP);
+  FPanel.Parent := Host;
+  Top := Row(FPanel, alTop);
+  Top.Top := 0;
   FHeading := TLabel.Create(Self);
   FHeading.Align := alClient;
   FHeading.Layout := tlCenter;
@@ -316,38 +339,72 @@ begin
   Close.Width := FForm.Scale96ToForm(24);
   Close.OnClick := @LeaveClick;
   Close.Parent := Top;
-  FText := TextLabel(FBubble, 0);
-  FWay := TextLabel(FBubble, 0);
-  FWay.Font.Color := TOUR_BLUE;
-  FStatus := Row(FBubble);
-  FStatus.BorderSpacing.Top := FForm.Scale96ToForm(6);
-  FStatus.ChildSizing.LeftRightSpacing := FForm.Scale96ToForm(STATUS_PADDING);
-  FStatus.ChildSizing.TopBottomSpacing := FForm.Scale96ToForm(4);
-  FStatusText := TextLabel(FStatus, STATUS_PADDING);
-  FStatusText.BorderSpacing.Top := 0;
-  StatusButtons := Row(FStatus);
-  StatusButtons.BorderSpacing.Top := FForm.Scale96ToForm(4);
-  StatusButtons.ParentColor := True;
-  FStepAgainButton := NewButton(StatusButtons, rsTourStepAgain, rsTourStepAgainHint, alLeft, @StepAgainClick);
-  FUndoButton := NewButton(StatusButtons, rsTourUndo, '', alLeft, @UndoClick);
-  FTutorialButton := NewButton(StatusButtons, rsTourTutorial, '', alLeft, @TutorialClick);
-  FSaveButton := NewButton(StatusButtons, rsTourSave, '', alLeft, @SaveClick);
-  Buttons := Row(FBubble);
+  // A few lines high whatever the step says, so the canvas below never
+  // moves from step to step; a longer text scrolls
+  Measure := TBitmap.Create;
+  try
+    Measure.SetSize(1, 1);
+    Measure.Canvas.Font.Assign(FForm.Font);
+    LineHeight := Measure.Canvas.TextHeight('Ag');
+  finally
+    FreeAndNil(Measure);
+  end;
+  FText := TMemo.Create(Self);
+  FText.ReadOnly := True;
+  FText.TabStop := False;
+  FText.WordWrap := True;
+  FText.ScrollBars := ssAutoVertical;
+  FText.BorderStyle := bsNone;
+  FText.ParentColor := True;
+  FText.Align := alTop;
+  FText.Top := 1000;
+  // The memo's own margins above and below come on top of the lines
+  FText.Height := PANEL_TEXT_LINES * LineHeight + FForm.Scale96ToForm(MEMO_MARGINS);
+  FText.BorderSpacing.Top := FForm.Scale96ToForm(PANEL_GAP);
+  FText.Parent := FPanel;
+  // The step's status, with its buttons.
+  // One line, always there, so the panel keeps its height; sized to the
+  // buttons when shown, as autosizing stretched them
+  FStatus := TPanel.Create(Self);
+  FStatus.BevelOuter := bvNone;
+  FStatus.ParentColor := True;
+  FStatus.Align := alTop;
+  FStatus.Top := 2000;
+  FStatus.BorderSpacing.Top := FForm.Scale96ToForm(PANEL_GAP);
+  FStatus.Parent := FPanel;
+  FStatusButtons := Row(FStatus, alRight);
+  FStatusButtons.Visible := False;
+  FStepAgainButton := NewButton(FStatusButtons, rsTourStepAgain, rsTourStepAgainHint, alLeft, @StepAgainClick);
+  FUndoButton := NewButton(FStatusButtons, rsTourUndo, '', alLeft, @UndoClick);
+  FTutorialButton := NewButton(FStatusButtons, rsTourTutorial, '', alLeft, @TutorialClick);
+  FSaveButton := NewButton(FStatusButtons, rsTourSave, '', alLeft, @SaveClick);
+  FSaveButton.BorderSpacing.Right := 0;
+  // Back and More at the left, Show me and Next at the right
+  Buttons := Row(FPanel, alTop);
+  Buttons.AutoSize := False;
   FButtonRow := Buttons;
-  Buttons.BorderSpacing.Top := FForm.Scale96ToForm(8);
-  FBackButton := NewButton(Buttons, rsTourBack, rsTourBackHint, alLeft, @BackClick);
-  FMoreButton := NewButton(Buttons, rsTourMore + ' ▾', '', alLeft, @MoreClick);
-  FPauseButton := NewButton(Buttons, rsTourPause, rsTourPauseHint, alLeft, @PauseClick);
-  // Show me and Next at the right, in that order
-  Right := TPanel.Create(Self);
-  Right.BevelOuter := bvNone;
-  Right.AutoSize := True;
-  Right.Align := alRight;
-  Right.Parent := Buttons;
-  FShowMeButton := NewButton(Right, rsTourShowMe, rsTourShowMeHint, alLeft, @ShowMeClick);
-  FNextButton := NewButton(Right, rsTourNext, rsTourNextHint, alLeft, @NextClick);
+  Buttons.Top := 3000;
+  Buttons.BorderSpacing.Top := FForm.Scale96ToForm(PANEL_GAP);
+  Left := Row(Buttons, alLeft);
+  FBackButton := NewButton(Left, rsTourBack, rsTourBackHint, alLeft, @BackClick);
+  FMoreButton := NewButton(Left, rsTourMore + ' ▾', '', alLeft, @MoreClick);
+  FShowMeHolder := Row(Buttons, alRight);
+  FShowMeButton := NewButton(FShowMeHolder, rsTourShowMe, rsTourShowMeHint, alLeft, @ShowMeClick);
+  FNextButton := NewButton(FShowMeHolder, rsTourNext, rsTourNextHint, alLeft, @NextClick);
   FNextButton.BorderSpacing.Right := 0;
   FNextButton.Font.Style := [fsBold];
+  // Its name, then its value
+  FStatusLabel := TLabel.Create(Self);
+  FStatusLabel.Caption := rsTourStatus;
+  FStatusLabel.Layout := tlCenter;
+  FStatusLabel.Align := alLeft;
+  FStatusLabel.BorderSpacing.Right := FForm.Scale96ToForm(PANEL_GAP);
+  FStatusLabel.Parent := FStatus;
+  FStatusText := TTourText.Create(Self);
+  FStatusText.ParentColor := True;
+  FStatusText.ShowHint := True;
+  FStatusText.Align := alClient;
+  FStatusText.Parent := FStatus;
   FMoreMenu := TPopupMenu.Create(Self);
   Item := TMenuItem.Create(FMoreMenu);
   Item.Caption := rsTourStartOver;
@@ -364,23 +421,7 @@ begin
   FMoreMenu.Items.Add(Item);
 end;
 
-// The bubble folded: "Tour: step 4 of 12" to open it again, and × to leave
-procedure TTourBubble.CreateChip;
-var
-  Close: TButton;
-begin
-  FChip := TPanel.Create(Self);
-  FChip.Visible := False;
-  FChip.BevelOuter := bvNone;
-  FChip.AutoSize := True;
-  FChip.Parent := FForm;
-  FChipButton := NewButton(FChip, '', rsTourChipHint, alLeft, @ChipClick);
-  FChipButton.BorderSpacing.Right := 0;
-  Close := NewButton(FChip, '×', rsTourLeaveHint, alLeft, @LeaveClick);
-  Close.BorderSpacing.Right := 0;
-end;
-
-procedure TTourBubble.CreateHint;
+procedure TTourPanel.CreateHint;
 var
   Text: TLabel;
   Close: TSpeedButton;
@@ -391,14 +432,14 @@ begin
   FHint.BorderStyle := bsSingle;
   FHint.Color := clWindow;
   FHint.AutoSize := True;
-  FHint.ChildSizing.LeftRightSpacing := FForm.Scale96ToForm(BUBBLE_PADDING);
-  FHint.ChildSizing.TopBottomSpacing := FForm.Scale96ToForm(8);
+  FHint.ChildSizing.LeftRightSpacing := FForm.Scale96ToForm(PANEL_PADDING);
+  FHint.ChildSizing.TopBottomSpacing := FForm.Scale96ToForm(PANEL_PADDING);
   FHint.Parent := FForm;
   Text := TLabel.Create(Self);
   Text.Caption := rsTourHint;
   Text.Layout := tlCenter;
   Text.Align := alLeft;
-  Text.BorderSpacing.Right := FForm.Scale96ToForm(BUBBLE_PADDING);
+  Text.BorderSpacing.Right := FForm.Scale96ToForm(PANEL_PADDING);
   Inc(FButtonOrder);
   Text.Left := FButtonOrder * 1000;
   Text.Parent := FHint;
@@ -416,7 +457,7 @@ begin
   Close.Parent := FHint;
 end;
 
-procedure TTourBubble.ShowFirstHint;
+procedure TTourPanel.ShowFirstHint;
 begin
   if Assigned(FRunner) then
     Exit;
@@ -425,7 +466,7 @@ begin
 end;
 
 // Centred near the canvas's top
-procedure TTourBubble.PlaceHint;
+procedure TTourPanel.PlaceHint;
 var
   Canvas: TRect;
 begin
@@ -437,7 +478,7 @@ begin
   FHint.BringToFront;
 end;
 
-procedure TTourBubble.HintStartClick(Sender: TObject);
+procedure TTourPanel.HintStartClick(Sender: TObject);
 begin
   FHint.Visible := False;
   if Assigned(FOnHintStart) then
@@ -445,7 +486,7 @@ begin
 end;
 
 // Closed for good; a settings file that cannot be written offers it next time
-procedure TTourBubble.HintCloseClick(Sender: TObject);
+procedure TTourPanel.HintCloseClick(Sender: TObject);
 var
   Err: string;
 begin
@@ -453,7 +494,7 @@ begin
   SaveUserTourHintClosed(Err);
 end;
 
-function TTourBubble.UI: TTourUIState;
+function TTourPanel.UI: TTourUIState;
 begin
   if Assigned(FOnGetUI) then
     Result := FOnGetUI()
@@ -461,18 +502,32 @@ begin
     Result := Default(TTourUIState);
 end;
 
-procedure TTourBubble.Follow(const AUI: TTourUIState);
+procedure TTourPanel.Follow(const AUI: TTourUIState);
 begin
   if Assigned(FOnFollow) then
     FOnFollow(AUI);
 end;
 
-function TTourBubble.Running: boolean;
+function TTourPanel.Running: boolean;
 begin
   Result := Assigned(FRunner);
 end;
 
-function TTourBubble.Start(const TourName, Text: string; StepIndex: integer; out ErrorMessage: string): boolean;
+// Above the rulers: shown, an aligned control goes last, so it is put first
+procedure TTourPanel.ShowPanel;
+var
+  ButtonWidth, ButtonHeight: integer;
+begin
+  if FPanel.Visible then
+    Exit;
+  FPanel.Visible := True;
+  FNextButton.GetPreferredSize(ButtonWidth, ButtonHeight, True);
+  FStatus.Height := ButtonHeight;
+  FButtonRow.Height := ButtonHeight;
+  FPanel.Top := -FPanel.Height;
+end;
+
+function TTourPanel.Start(const TourName, Text: string; StepIndex: integer; out ErrorMessage: string): boolean;
 begin
   Finish;
   FHint.Visible := False;
@@ -496,14 +551,15 @@ begin
     Stop;
     Exit;
   end;
+  // Shown before the view is put back, so the view fits the canvas left
+  ShowPanel;
   if Assigned(FOnStarted) then
     FOnStarted(Self);
   Follow(FRunner.ShownUI);
-  FPaused := False;
   StepBegan;
 end;
 
-procedure TTourBubble.Stop;
+procedure TTourPanel.Stop;
 var
   Side: integer;
 begin
@@ -511,21 +567,21 @@ begin
   FBusy := False;
   FreeAndNil(FRunner);
   FreeAndNil(FTour);
-  FBubble.Visible := False;
-  FChip.Visible := False;
+  FPanel.Visible := False;
+  FMarker.Visible := False;
   for Side := 0 to High(FFrame) do
     FFrame[Side].Visible := False;
   FLit := nil;
   FCanvas.HideTourPointer;
 end;
 
-procedure TTourBubble.Finish;
+procedure TTourPanel.Finish;
 begin
   if Assigned(FRunner) then
     Stop;
 end;
 
-procedure TTourBubble.DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
+procedure TTourPanel.DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
 begin
   // The user is drafting, or opened a pattern: the hint is in the way
   if FHint.Visible and (Changes * [dcPattern, dcObjectsReplaced] <> []) then
@@ -537,7 +593,7 @@ begin
   WindowChanged;
 end;
 
-procedure TTourBubble.WindowChanged;
+procedure TTourPanel.WindowChanged;
 begin
   if Assigned(FRunner) and not FBusy and not FCheckQueued then
   begin
@@ -546,33 +602,34 @@ begin
   end;
 end;
 
-procedure TTourBubble.CheckDue(Data: PtrInt);
+procedure TTourPanel.CheckDue(Data: PtrInt);
 begin
   FCheckQueued := False;
   if Assigned(FRunner) and not FBusy then
     Check;
 end;
 
-procedure TTourBubble.Check;
+procedure TTourPanel.Check;
 begin
   FCheck := FRunner.Check(FDocument, UI);
   Render;
 end;
 
-procedure TTourBubble.Refuse(const Reason: string);
+procedure TTourPanel.Refuse(const Reason: string);
 begin
   FBusy := False;
   FRefusal := Reason;
   Render;
 end;
 
-procedure TTourBubble.MarkStep;
+procedure TTourPanel.MarkStep;
 begin
   FChangesAtStep := FChanges;
 end;
 
-// A new step: no refusal, an object it points at brought into view once
-procedure TTourBubble.StepBegan;
+// A new step: no refusal, its text from the top, an object it points at
+// brought into view once
+procedure TTourPanel.StepBegan;
 var
   Anchor: TTourAnchor;
   Err: string;
@@ -583,6 +640,8 @@ begin
   // Kept for Continue; a settings file that cannot be written loses only that
   if FTourName <> '' then
     SaveUserTourProgress(FTourName, FRunner.Step.Id, FRunner.IsLastStep, Err);
+  FText.Lines.Text := FRunner.Step.Say;
+  FText.SelStart := 0;
   Anchor := FAnchors.Target(FRunner.Step.Point);
   if Anchor.HasPlace then
     FCanvas.RevealPlace(Anchor.Place);
@@ -591,7 +650,7 @@ end;
 
 // Back, Start over and Start this step again make the pattern again, so
 // they ask first when the user has changed it since the step began
-function TTourBubble.GoToStep(Index: integer): boolean;
+function TTourPanel.GoToStep(Index: integer): boolean;
 var
   Err: string;
 begin
@@ -617,83 +676,57 @@ begin
   Result := True;
 end;
 
-// The label's text, and its height for the text wrapped at its width
-procedure TTourBubble.SetText(ALabel: TBubbleText; const Text: string);
-var
-  Box: TRect;
-begin
-  ALabel.Caption := Text;
-  Box := Rect(0, 0, ALabel.Width, 0);
-  if Text <> '' then
-  begin
-    FMeasure.Canvas.Font.Assign(ALabel.Font);
-    DrawText(FMeasure.Canvas.Handle, PChar(Text), Length(Text), Box, DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
-  end;
-  ALabel.Height := Box.Bottom;
-  ALabel.Invalidate;
-end;
-
 // Showing a hidden aligned control puts it last; this puts them back in order
-procedure TTourBubble.KeepOrder(const Controls: array of TControl; Vertical: boolean);
+procedure TTourPanel.KeepOrder(const Controls: array of TControl);
 var
   Index: integer;
 begin
   for Index := 0 to High(Controls) do
-    if Vertical then
-      Controls[Index].Top := Index * Controls[Index].Parent.Height
-    else
-      Controls[Index].Left := Index * Controls[Index].Parent.Width;
+    Controls[Index].Left := Index * Controls[Index].Parent.Width;
 end;
 
-procedure TTourBubble.Render;
+procedure TTourPanel.Render;
 var
   Step: TTourStep;
   Done, Waits: boolean;
-  Anchor: TTourAnchor;
+  Status: string;
 begin
   if not Assigned(FRunner) then
     Exit;
   Step := FRunner.Step;
-  FChipButton.Caption := Format(rsTourChip, [FRunner.StepIndex + 1, Length(FTour.Steps)]);
   FHeading.Caption := FTour.Title + ' · ' + Format(rsTourStepOf, [FRunner.StepIndex + 1, Length(FTour.Steps)]);
-  SetText(FText, Step.Say);
-  Anchor := FAnchors.Target(Step.Point);
-  SetText(FWay, Anchor.Way);
-  FWay.Visible := Anchor.Way <> '';
   Waits := Step.Wait.Kind <> twNext;
   Done := (FCheck.Status = tsDone) or not Waits;
   FStepAgainButton.Visible := False;
   FUndoButton.Visible := False;
   FTutorialButton.Visible := False;
   FSaveButton.Visible := False;
-  FStatus.Color := clWindow;
   if FRefusal <> '' then
   begin
-    SetText(FStatusText, FRefusal);
-    FStatus.Color := DIFFERS_COLOR;
+    Status := FRefusal;
     FStepAgainButton.Visible := True;
   end
   else if FRunner.IsLastStep and Done then
   begin
-    SetText(FStatusText, rsTourFinished);
-    FStatus.Color := DONE_COLOR;
+    Status := rsTourFinished;
     FTutorialButton.Visible := True;
     FSaveButton.Visible := True;
   end
   else if FCheck.Status = tsDiffers then
   begin
-    SetText(FStatusText, FCheck.Message);
-    FStatus.Color := DIFFERS_COLOR;
+    Status := FCheck.Message;
     FUndoButton.Visible := True;
   end
   else if (FCheck.Status = tsDone) and Waits then
-  begin
-    SetText(FStatusText, rsTourDone);
-    FStatus.Color := DONE_COLOR;
-  end
+    Status := rsTourDone
+  else if Waits then
+    Status := rsTourWaiting
   else
-    SetText(FStatusText, '');
-  FStatus.Visible := FStatusText.Caption <> '';
+    Status := rsTourReadOn;
+  FStatusText.Caption := Status;
+  // The whole message, should it not fit
+  FStatusText.Hint := Status;
+  FStatusText.Invalidate;
   FBackButton.Enabled := not FBusy and (FRunner.StepIndex > 0);
   FMoreButton.Enabled := not FBusy;
   FShowMeButton.Visible := Length(Step.Actions) > 0;
@@ -701,20 +734,17 @@ begin
   FNextButton.Visible := not FRunner.IsLastStep;
   FNextButton.Enabled := not FBusy and Done;
   KeepOrder([FStepAgainButton, FUndoButton, FTutorialButton, FSaveButton]);
+  // Empty, it would keep a height of its own and stretch the row
+  FStatusButtons.Visible := FStepAgainButton.Visible or FUndoButton.Visible or FTutorialButton.Visible or FSaveButton.Visible;
   KeepOrder([FShowMeButton, FNextButton]);
-  KeepOrder([FTopRow, FText, FWay, FStatus, FButtonRow], True);
-  FBubble.Visible := not FPaused;
-  FChip.Visible := FPaused;
+  ShowPanel;
   if not FBusy then
-    if FPaused then
-      Light(nil)
-    else
-      Light(Anchor.Control);
+    Light(FAnchors.Target(Step.Point).Control);
   Place;
 end;
 
 // A control's box in the form's client pixels
-function TTourBubble.BoxOf(Control: TControl): TRect;
+function TTourPanel.BoxOf(Control: TControl): TRect;
 var
   TopLeft: TPoint;
 begin
@@ -722,68 +752,62 @@ begin
   Result := Rect(TopLeft.X, TopLeft.Y, TopLeft.X + Control.Width, TopLeft.Y + Control.Height);
 end;
 
-function TTourBubble.CanvasBox: TRect;
+function TTourPanel.CanvasBox: TRect;
 begin
   Result := BoxOf(FCanvas);
 end;
 
-// Beside what the step points at, or in the canvas's top left corner when
-// it points at nothing or at a place scrolled out of sight
-procedure TTourBubble.Place;
+// The bubble beside what the step points at. None while Show me runs, once
+// the step is done, or when it points at nothing or at a place out of sight
+procedure TTourPanel.Place;
 var
   Anchor: TTourAnchor;
   Target, Canvas: TRect;
   At: TPoint;
   Side: TTourBubbleSide;
   Found: boolean;
+  Text: string;
 begin
   if not Assigned(FRunner) then
     Exit;
-  PlaceChip;
-  if FPaused then
-    Exit;
-  Canvas := CanvasBox;
   Anchor := FAnchors.Target(FRunner.Step.Point);
-  Found := False;
-  if Assigned(Anchor.Control) then
+  // Show me lights up each item instead, and a step done needs no pointing at
+  if FBusy or (FCheck.Status = tsDone) then
+    Found := False
+  else if Assigned(Anchor.Control) then
   begin
     Target := BoxOf(Anchor.Control);
-    Found := True;
+    Found := IsShownControl(Anchor.Control);
   end
   else if Anchor.HasPlace then
   begin
+    Canvas := CanvasBox;
     At := FCanvas.PlaceToClient(Anchor.Place);
     Found := PtInRect(Rect(0, 0, FCanvas.ClientWidth, FCanvas.ClientHeight), At);
     At := Point(At.X + Canvas.Left, At.Y + Canvas.Top);
     Target := Rect(At.X, At.Y, At.X, At.Y);
-  end;
-  if Found then
-    At := PlaceTourBubble(Target, Size(FBubble.Width, FBubble.Height), Size(FForm.ClientWidth, FForm.ClientHeight),
-      FForm.Scale96ToForm(TOUR_BUBBLE_GAP), FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), Side)
+  end
   else
-    At := Point(Canvas.Left + FForm.Scale96ToForm(TOUR_BUBBLE_GAP), Canvas.Top + FForm.Scale96ToForm(TOUR_BUBBLE_GAP));
-  FBubble.SetBounds(At.X, At.Y, FBubble.Width, FBubble.Height);
-  FBubble.BringToFront;
-  // Its labels are drawn on it, and a move can leave part of them undrawn
-  FBubble.Invalidate;
-end;
-
-// In the canvas's bottom left corner
-procedure TTourBubble.PlaceChip;
-var
-  Canvas: TRect;
-  Margin: integer;
-begin
-  if not FChip.Visible then
+    Found := False;
+  if not Found then
+  begin
+    FMarker.Visible := False;
     Exit;
-  Canvas := CanvasBox;
-  Margin := FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN);
-  FChip.SetBounds(Canvas.Left + Margin, Canvas.Bottom - Margin - FChip.Height, FChip.Width, FChip.Height);
-  FChip.BringToFront;
+  end;
+  Text := Format(rsTourMarker, [FRunner.StepIndex + 1]);
+  if Anchor.Way <> '' then
+    Text := Text + ': ' + Anchor.Way;
+  // Sized for its side first, then placed, then given the side it got
+  FMarker.ShowText(Text, tbsLeft);
+  At := PlaceTourBubble(Target, Size(FMarker.Width, FMarker.Height), Size(FForm.ClientWidth, FForm.ClientHeight),
+    FForm.Scale96ToForm(TOUR_BUBBLE_GAP), FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), Side);
+  FMarker.ShowText(Text, Side);
+  FMarker.SetBounds(At.X, At.Y, FMarker.Width, FMarker.Height);
+  FMarker.BringToFront;
 end;
 
 // A frame round Control, or none
-procedure TTourBubble.Light(Control: TControl);
+procedure TTourPanel.Light(Control: TControl);
 var
   Box: TRect;
   Line, Side: integer;
@@ -809,7 +833,7 @@ begin
   end;
 end;
 
-procedure TTourBubble.Reposition;
+procedure TTourPanel.Reposition;
 begin
   PlaceHint;
   if Assigned(FRunner) then
@@ -821,7 +845,7 @@ end;
 
 // Show me: each item in turn, the pointer at its place or the frame round
 // the widget it uses, a rest, then the runner does it and the window follows
-procedure TTourBubble.ShowMeClick(Sender: TObject);
+procedure TTourPanel.ShowMeClick(Sender: TObject);
 var
   Err: string;
 begin
@@ -845,7 +869,7 @@ begin
   ShowItem;
 end;
 
-procedure TTourBubble.ShowItem;
+procedure TTourPanel.ShowItem;
 var
   At: TVec2;
   Control: TControl;
@@ -878,7 +902,7 @@ begin
   FShowTimer.Enabled := True;
 end;
 
-procedure TTourBubble.ShowTimerTick(Sender: TObject);
+procedure TTourPanel.ShowTimerTick(Sender: TObject);
 var
   Err: string;
 begin
@@ -902,7 +926,7 @@ begin
   ShowItem;
 end;
 
-procedure TTourBubble.EndShowMe;
+procedure TTourPanel.EndShowMe;
 begin
   FShowTimer.Enabled := False;
   FRunner.EndShowMe;
@@ -912,7 +936,7 @@ begin
   MarkStep;
 end;
 
-procedure TTourBubble.NextClick(Sender: TObject);
+procedure TTourPanel.NextClick(Sender: TObject);
 var
   Err: string;
 begin
@@ -930,13 +954,13 @@ begin
   StepBegan;
 end;
 
-procedure TTourBubble.BackClick(Sender: TObject);
+procedure TTourPanel.BackClick(Sender: TObject);
 begin
   if Assigned(FRunner) and (FRunner.StepIndex > 0) then
     GoToStep(FRunner.StepIndex - 1);
 end;
 
-procedure TTourBubble.MoreClick(Sender: TObject);
+procedure TTourPanel.MoreClick(Sender: TObject);
 var
   At: TPoint;
 begin
@@ -944,12 +968,12 @@ begin
   FMoreMenu.PopUp(At.X, At.Y);
 end;
 
-procedure TTourBubble.StartOverClick(Sender: TObject);
+procedure TTourPanel.StartOverClick(Sender: TObject);
 begin
   GoToStep(0);
 end;
 
-procedure TTourBubble.StartFromClick(Sender: TObject);
+procedure TTourPanel.StartFromClick(Sender: TObject);
 var
   Index: integer;
 begin
@@ -957,30 +981,18 @@ begin
     GoToStep(Index);
 end;
 
-procedure TTourBubble.TutorialClick(Sender: TObject);
+procedure TTourPanel.TutorialClick(Sender: TObject);
 begin
   if Assigned(FTour) then
     ShowGuidePage(TourGuidePage(FTour.Tutorial));
 end;
 
-procedure TTourBubble.PauseClick(Sender: TObject);
-begin
-  FPaused := True;
-  Render;
-end;
-
-procedure TTourBubble.ChipClick(Sender: TObject);
-begin
-  FPaused := False;
-  Check;
-end;
-
-procedure TTourBubble.LeaveClick(Sender: TObject);
+procedure TTourPanel.LeaveClick(Sender: TObject);
 begin
   Finish;
 end;
 
-procedure TTourBubble.StepAgainClick(Sender: TObject);
+procedure TTourPanel.StepAgainClick(Sender: TObject);
 begin
   if Assigned(FRunner) then
   begin
@@ -990,13 +1002,13 @@ begin
   end;
 end;
 
-procedure TTourBubble.UndoClick(Sender: TObject);
+procedure TTourPanel.UndoClick(Sender: TObject);
 begin
   if Assigned(FOnUndo) then
     FOnUndo(Self);
 end;
 
-procedure TTourBubble.SaveClick(Sender: TObject);
+procedure TTourPanel.SaveClick(Sender: TObject);
 begin
   if Assigned(FOnSave) then
     FOnSave(Self);

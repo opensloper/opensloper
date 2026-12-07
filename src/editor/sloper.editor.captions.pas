@@ -193,6 +193,8 @@ resourcestring
   rsTourAtStep = 'At step %d of %d';
   rsTourFinishedState = 'Finished';
   rsTourStepOf = 'Step %d of %d';
+  // The bubble beside what a step points at, before the way to reach it
+  rsTourMarker = 'Step %d';
   rsTourNext = 'Next';
   rsTourNextHint = 'Go on to the next step';
   rsTourShowMe = 'Show me';
@@ -209,6 +211,11 @@ resourcestring
   rsTourLeave = 'Leave the tour';
   rsTourLeaveHint = 'Leave the tour; the pattern stays, to carry on with or save';
   rsTourDone = 'Done.';
+  // The Tour panel's status line: its name, and its value while the step waits
+  rsTourStatus = 'Status:';
+  rsTourWaiting = 'Not done yet';
+  // A step with nothing to do but read
+  rsTourReadOn = 'Read this, then click Next';
   rsTourUndo = 'Undo';
   rsTourChip = 'Tour: step %d of %d';
   rsTourChipHint = 'Open the tour again';
