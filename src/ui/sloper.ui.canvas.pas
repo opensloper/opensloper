@@ -126,6 +126,8 @@ type
     FOnCursorMove: TCursorMoveEvent;
     FOnCursorLeave: TNotifyEvent;
     FOnViewChange: TNotifyEvent;
+    // Set once drawn: before that, laying the window out places the canvas
+    FPainted: boolean;
     // The view last reported through OnViewChange
     FReportedView: TViewTransform;
     FOnMessage: TCanvasMessageEvent;
@@ -202,6 +204,7 @@ type
     procedure UpdateScrollBars;
   protected
     procedure Paint; override;
+    procedure DoSetBounds(ALeft, ATop, AWidth, AHeight: integer); override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: integer); override;
@@ -232,6 +235,10 @@ type
     procedure RevealSelection;
     // Brings a place, in mm, into view at the current zoom, for a guided tour
     procedure RevealPlace(const At: TVec2);
+    // The whole drawing in view, and At too when HasPlace: zooms out if they
+    // do not fit, never in. As a tour's step begins, so the drawing never
+    // runs off the canvas
+    procedure ShowDrawing(HasPlace: boolean; const At: TVec2);
     // A place in mm on the canvas, in its client pixels
     function PlaceToClient(const At: TVec2): TPoint;
     // A guided tour's Show me pointer, drawn at a place in mm until hidden
@@ -366,6 +373,9 @@ const
   EDGE_HIT_RADIUS = 5;
   DRAG_THRESHOLD = 3;
   FIT_MARGIN = 40;
+  // Around the whole drawing as a tour step begins: room for the labels
+  // beside its outer lines too
+  DRAWING_MARGIN = 80;
   // Show me's pointer in a guided tour: its radius in pixels at 96 dpi, and #2574D6
   TOUR_POINTER_RADIUS = 9;
   TOUR_POINTER_COLOR = $D67425;
@@ -649,6 +659,36 @@ begin
   Bounds.MinY := At.Y;
   Bounds.MaxY := At.Y;
   FView.Reveal(Bounds, ClientWidth, ClientHeight, FIT_MARGIN);
+  Invalidate;
+end;
+
+procedure TPatternCanvas.ShowDrawing(HasPlace: boolean; const At: TVec2);
+var
+  Bounds: TRect2;
+  Found: boolean;
+begin
+  if not Assigned(FDocument) then
+    Exit;
+  Found := PatternBounds(FDocument.Pattern, Bounds, not FDocument.Pattern.View.HideAnnotations);
+  if HasPlace then
+    if Found then
+    begin
+      Bounds.MinX := Min(Bounds.MinX, At.X);
+      Bounds.MaxX := Max(Bounds.MaxX, At.X);
+      Bounds.MinY := Min(Bounds.MinY, At.Y);
+      Bounds.MaxY := Max(Bounds.MaxY, At.Y);
+    end
+    else
+    begin
+      Bounds.MinX := At.X;
+      Bounds.MaxX := At.X;
+      Bounds.MinY := At.Y;
+      Bounds.MaxY := At.Y;
+      Found := True;
+    end;
+  if not Found then
+    Exit;
+  FView.Show(Bounds, ClientWidth, ClientHeight, DRAWING_MARGIN);
   Invalidate;
 end;
 
@@ -2102,11 +2142,24 @@ begin
   ActiveTool.AddToPaintState(Result);
 end;
 
+// Moved in the window, as when the Tour panel or the rulers show above it:
+// the view pans back, so the drawing stays where it was on the screen
+procedure TPatternCanvas.DoSetBounds(ALeft, ATop, AWidth, AHeight: integer);
+begin
+  if FPainted and ((ALeft <> Left) or (ATop <> Top)) then
+  begin
+    FView.Pan(Left - ALeft, Top - ATop);
+    Invalidate;
+  end;
+  inherited DoSetBounds(ALeft, ATop, AWidth, AHeight);
+end;
+
 procedure TPatternCanvas.Paint;
 var
   Pattern: TPattern;
   Ghost: TGradeGhost;
 begin
+  FPainted := True;
   Pattern := nil;
   if Assigned(FDocument) then
     Pattern := FDocument.Pattern;

@@ -83,6 +83,9 @@ const NOTE_HIT_PIXELS = 2;
 const POINTS_TO_MM = 25.4 / 72;
 // Pixels left round the pattern when it is fitted
 const FIT_MARGIN = 24;
+// Around the whole drawing as a tour step begins: room for the labels
+// beside its outer lines too
+const DRAWING_MARGIN = 80;
 // A zoom changed by less than this share of itself flattens nothing again
 const ZOOM_UNCHANGED = 0.01;
 // After the wheel stops this long, in ms, curves are flattened again for the new zoom
@@ -183,6 +186,8 @@ function sameHandle(one: HandleRef | undefined, other: HandleRef | undefined): b
 export class PatternCanvas implements CanvasToolHost {
   readonly document: PatternDocument;
   readonly view = new ViewTransform();
+  // The canvas's top left corner on the page when last sized
+  private corner: { x: number; y: number } | undefined;
   // The role of the edges the drawing tools make, as the role box chooses
   drawRole = 'outline';
   private readonly element: HTMLCanvasElement;
@@ -790,6 +795,38 @@ export class PatternCanvas implements CanvasToolHost {
     this.repaint();
   }
 
+  // Once the scene shows the latest edits, the whole drawing and the point
+  // named, if any, in view: zooms out if they do not fit, never in. As a
+  // tour's step begins, so the drawing never runs off the canvas
+  async showDrawing(pointName?: string): Promise<void> {
+    this.reloadScene();
+    await this.scenes.idle();
+    let bounds = sceneBounds(this.scene);
+    const at = pointName === undefined ? undefined : this.pointNamed(pointName);
+    if (at !== undefined) {
+      bounds =
+        bounds === undefined
+          ? { minX: at.x, minY: at.y, maxX: at.x, maxY: at.y }
+          : {
+              minX: Math.min(bounds.minX, at.x),
+              minY: Math.min(bounds.minY, at.y),
+              maxX: Math.max(bounds.maxX, at.x),
+              maxY: Math.max(bounds.maxY, at.y),
+            };
+    }
+    if (bounds === undefined) {
+      return;
+    }
+    this.autoFit = false;
+    const scale = this.view.scale;
+    this.view.show(bounds, this.element.clientWidth, this.element.clientHeight, DRAWING_MARGIN);
+    if (Math.abs(this.view.scale - scale) > scale * ZOOM_UNCHANGED) {
+      this.zoomed();
+    } else {
+      this.repaint();
+    }
+  }
+
   // Where a place in the pattern, in mm, is on the screen, in client pixels
   clientAt(model: Vec2): Vec2 {
     const box = this.element.getBoundingClientRect();
@@ -1025,6 +1062,16 @@ export class PatternCanvas implements CanvasToolHost {
   }
 
   private resize(): void {
+    // Moved on the page, as when the Tour panel or the rulers show above it:
+    // the view pans back, so the drawing stays where it was on the screen
+    const box = this.element.getBoundingClientRect();
+    // A hidden canvas has no place, so it is compared when it shows again
+    if (box.width > 0 && box.height > 0) {
+      if (this.corner !== undefined) {
+        this.view.pan(this.corner.x - box.left, this.corner.y - box.top);
+      }
+      this.corner = { x: box.left, y: box.top };
+    }
     const ratio = window.devicePixelRatio;
     this.element.width = Math.round(this.element.clientWidth * ratio);
     this.element.height = Math.round(this.element.clientHeight * ratio);

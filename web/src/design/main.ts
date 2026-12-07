@@ -408,6 +408,7 @@ class DesignApp {
       painted: (view, unit) => {
         rulers.showView(view, unit);
         this.garment.showCanvasView(view, canvasElement.clientWidth, canvasElement.clientHeight);
+        this.tour?.viewChanged();
       },
       pointerAt: (model) => {
         rulers.showPointer(model);
@@ -1752,11 +1753,7 @@ class DesignApp {
         return item.drawAs === undefined ? undefined : roleBox();
       },
       reveal: (point) => {
-        const object = stringField(point, 'object');
-        const at = object === undefined ? undefined : this.canvas.pointNamed(object);
-        if (at !== undefined) {
-          this.canvas.revealPlace(at);
-        }
+        this.run(this.canvas.showDrawing(point === undefined ? undefined : stringField(point, 'object')));
       },
       placeOnScreen: (model) => {
         this.canvas.revealPlace(model);

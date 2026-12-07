@@ -1846,6 +1846,9 @@ begin
   FHorzRuler.SetView(FCanvas.View);
   FVertRuler.SetView(FCanvas.View);
   FGarment.ShowCanvasView(FCanvas.View, FCanvas.ClientWidth, FCanvas.ClientHeight);
+  // The bubble follows what it points at
+  if Assigned(FTour) then
+    FTour.Reposition;
 end;
 
 // Along the top and left of the canvas, which they must line up with: the

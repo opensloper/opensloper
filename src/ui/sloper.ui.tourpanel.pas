@@ -627,8 +627,8 @@ begin
   FChangesAtStep := FChanges;
 end;
 
-// A new step: no refusal, its text from the top, an object it points at
-// brought into view once
+// A new step: no refusal, its text from the top, the whole drawing and an
+// object it points at brought into view once
 procedure TTourPanel.StepBegan;
 var
   Anchor: TTourAnchor;
@@ -642,9 +642,9 @@ begin
     SaveUserTourProgress(FTourName, FRunner.Step.Id, FRunner.IsLastStep, Err);
   FText.Lines.Text := FRunner.Step.Say;
   FText.SelStart := 0;
+  // The whole drawing in view, zooming out as the pattern grows
   Anchor := FAnchors.Target(FRunner.Step.Point);
-  if Anchor.HasPlace then
-    FCanvas.RevealPlace(Anchor.Place);
+  FCanvas.ShowDrawing(Anchor.HasPlace, Anchor.Place);
   Check;
 end;
 
