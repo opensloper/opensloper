@@ -13,6 +13,7 @@
 import { EngineError } from '../engine/engine.ts';
 import { isRecord } from '../engine/replies.ts';
 import { allRecords, deleteRecord, putRecord, WORK_STORE } from './browserStore.ts';
+import type { StoredFile } from './storage.ts';
 
 const WORK_FOLDER = 'work';
 // How long after a change the work is kept, in ms, so a run of edits is written once
@@ -31,7 +32,7 @@ export interface AutosaveDocument {
 export interface WorkFiles {
   fileName: string;
   // The files it came from, by the app's own names for them, so it still saves to them
-  handles: Record<string, FileSystemFileHandle | undefined>;
+  handles: Record<string, StoredFile | undefined>;
 }
 
 // A tab's work as kept: its texts are read with Autosave.texts

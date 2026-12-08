@@ -67,6 +67,8 @@ resourcestring
   rsPrintDownloaded = 'Downloaded %s: print it at 100%% (actual size)';
   rsPrintBlocked = 'The browser would not open a tab, so %s was downloaded instead';
   rsWriteRefused = 'OpenSloper was not allowed to write %s';
+  // Saving over a file that changed since it was opened
+  rsFileChanged = '%s has changed since it was opened. Open it again, or save your edits as a different file.';
   // The kinds of file the pickers offer
   rsPatternFiles = 'OpenSloper pattern';
   rsMeasurementFiles = 'OpenSloper measurements';
@@ -334,7 +336,7 @@ begin
     Sloper.Editor.Captions.rsPaper, Sloper.API.WebText.rsPrintOpen, Sloper.API.WebText.rsPrintOpenHint,
     Sloper.API.WebText.rsPrintDownload, Sloper.API.WebText.rsPrintDownloadHint, Sloper.API.WebText.rsPrintClose,
     Sloper.API.WebText.rsPrintMaking, Sloper.API.WebText.rsPrintOpened, Sloper.API.WebText.rsPrintDownloaded,
-    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsPatternFiles,
+    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
     Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
     Sloper.API.WebText.rsWorkLeftOver, Sloper.API.WebText.rsWorkOpen, Sloper.API.WebText.rsWorkDiscard,

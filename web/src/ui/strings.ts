@@ -119,6 +119,7 @@ export const STRINGS = {
   printDownloaded: (name: string): string => fill('Sloper.API.WebText.rsPrintDownloaded', name),
   printBlocked: (name: string): string => fill('Sloper.API.WebText.rsPrintBlocked', name),
   writeRefused: (name: string): string => fill('Sloper.API.WebText.rsWriteRefused', name),
+  fileChanged: (name: string): string => fill('Sloper.API.WebText.rsFileChanged', name),
   // The kinds of file the pickers offer
   patternFiles: 'Sloper.API.WebText.rsPatternFiles',
   measurementFiles: 'Sloper.API.WebText.rsMeasurementFiles',
