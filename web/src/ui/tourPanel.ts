@@ -156,30 +156,10 @@ interface Box {
 
 // Where the bubble goes beside Target, Size being its own: to the right,
 // else left, below or above, kept on the screen. Side is the bubble's side
-// that faces the target, for the arrow. Beside a target, it moves down
-// below Avoid (the Tour panel) rather than cover it. As
-// Sloper.Editor.Tour's PlaceTourBubble
+// that faces the target, for the arrow. Beside a target it stays level with
+// it, even over the Tour panel, whose Hide marker button moves it out of the
+// way. As Sloper.Editor.Tour's PlaceTourBubble
 export function placeBubble(
-  target: Box,
-  size: { width: number; height: number },
-  screen: { width: number; height: number },
-  avoid?: Box,
-): { left: number; top: number; side: 'left' | 'right' | 'top' | 'bottom' } {
-  const placed = placeBeside(target, size, screen);
-  if (
-    avoid !== undefined &&
-    (placed.side === 'left' || placed.side === 'right') &&
-    placed.left < avoid.right &&
-    placed.left + size.width > avoid.left &&
-    placed.top < avoid.bottom &&
-    placed.top + size.height > avoid.top
-  ) {
-    placed.top = Math.max(MARGIN_PX, Math.min(avoid.bottom + MARGIN_PX, screen.height - size.height - MARGIN_PX));
-  }
-  return placed;
-}
-
-function placeBeside(
   target: Box,
   size: { width: number; height: number },
   screen: { width: number; height: number },
@@ -214,6 +194,9 @@ export class TourController {
   private readonly arrow: HTMLElement;
   private readonly backButton: HTMLButtonElement;
   private readonly moreBox: HTMLSelectElement;
+  private readonly markerButton: HTMLButtonElement;
+  // The user hid the bubble, until the step changes
+  private markerHidden = false;
   private readonly showMeButton: HTMLButtonElement;
   private readonly nextButton: HTMLButtonElement;
   private readonly pointer: HTMLElement;
@@ -271,6 +254,12 @@ export class TourController {
       this.run(this.goBack());
     });
     this.moreBox = this.makeMoreBox();
+    this.markerButton = button(STRINGS.tourHideMarker, STRINGS.tourMarkerHint, () => {
+      this.markerHidden = !this.markerHidden;
+      this.place();
+    });
+    this.markerButton.disabled = true;
+    this.markerButton.classList.add('tour-marker');
     this.showMeButton = button(STRINGS.tourShowMe, STRINGS.tourShowMeHint, () => {
       this.run(this.showMe());
     });
@@ -279,13 +268,18 @@ export class TourController {
     });
     this.nextButton.classList.add('default');
     const spacer = make('span', 'tour-spacer');
-    buttons.append(this.backButton, this.moreBox, spacer, this.showMeButton, this.nextButton);
+    buttons.append(this.backButton, this.moreBox, this.markerButton, spacer, this.showMeButton, this.nextButton);
     this.panel.append(top, this.text, statusLine, buttons);
     this.bubble = make('div', 'tour-bubble');
     this.bubble.hidden = true;
     this.arrow = make('div', 'tour-arrow');
     this.bubbleText = make('span');
     this.bubble.append(this.arrow, this.bubbleText);
+    this.bubble.title = STRINGS.tourMarkerHint;
+    this.bubble.addEventListener('click', () => {
+      this.markerHidden = true;
+      this.place();
+    });
     this.pointer = make('div', 'tour-pointer');
     this.pointer.hidden = true;
     this.hint = make('div', 'tour-hint');
@@ -405,6 +399,8 @@ export class TourController {
     const changed = step.index !== this.step?.index;
     if (changed) {
       this.refusal = '';
+      // A new step's bubble points somewhere new, so it is shown again
+      this.markerHidden = false;
     }
     this.step = step;
     if (changed) {
@@ -646,8 +642,10 @@ export class TourController {
     this.place();
   }
 
-  // Beside what the step points at. None while Show me runs, once the step
-  // is done, or when it points at nothing or at a place off the screen
+  // Beside what the step points at, level with it even over the panel. None
+  // while Show me runs, once the step is done, when it points at nothing or
+  // at a place off the screen, or when the user hid it; Hide marker is
+  // offered only when there is one to hide or show
   private place(): void {
     const step = this.step;
     if (step === undefined) {
@@ -662,24 +660,21 @@ export class TourController {
     } else if (target?.at !== undefined) {
       box = { left: target.at.x, top: target.at.y, right: target.at.x, bottom: target.at.y };
     }
-    if (
-      box === undefined ||
-      box.right < 0 ||
-      box.bottom < 0 ||
-      box.left > window.innerWidth ||
-      box.top > window.innerHeight
-    ) {
+    const found =
+      box !== undefined &&
+      box.right >= 0 &&
+      box.bottom >= 0 &&
+      box.left <= window.innerWidth &&
+      box.top <= window.innerHeight;
+    this.markerButton.disabled = !found;
+    this.markerButton.textContent = this.markerHidden ? STRINGS.tourShowMarker : STRINGS.tourHideMarker;
+    if (box === undefined || !found || this.markerHidden) {
       this.bubble.hidden = true;
       return;
     }
     this.bubble.hidden = false;
     const size = { width: this.bubble.offsetWidth, height: this.bubble.offsetHeight };
-    const placed = placeBubble(
-      box,
-      size,
-      { width: window.innerWidth, height: window.innerHeight },
-      this.panel.getBoundingClientRect(),
-    );
+    const placed = placeBubble(box, size, { width: window.innerWidth, height: window.innerHeight });
     this.bubble.style.left = `${String(placed.left)}px`;
     this.bubble.style.top = `${String(placed.top)}px`;
     this.arrow.dataset.side = placed.side;

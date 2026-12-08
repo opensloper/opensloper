@@ -53,6 +53,8 @@ type
   public
     // Shown, sized to AText, with the arrow on Side, the side facing the target
     procedure ShowText(const AText: string; Side: TTourBubbleSide);
+    // A click hides it, so the text under it can be read
+    property OnClick;
   end;
 
   TTourFollowEvent = procedure(const UI: TTourUIState) of object;
@@ -86,7 +88,9 @@ type
     FText: TMemo;
     FStatusText: TTourText;
     FMarker: TTourMarker;
-    FBackButton, FMoreButton, FShowMeButton, FNextButton: TButton;
+    FBackButton, FMoreButton, FMarkerButton, FShowMeButton, FNextButton: TButton;
+    // The user hid the bubble, until the step changes
+    FMarkerHidden: boolean;
     FStepAgainButton, FUndoButton, FTutorialButton, FSaveButton: TButton;
     // The first-use hint on the canvas, offering the first tour
     FHint: TPanel;
@@ -126,6 +130,8 @@ type
     procedure NextClick(Sender: TObject);
     procedure BackClick(Sender: TObject);
     procedure MoreClick(Sender: TObject);
+    procedure MarkerButtonClick(Sender: TObject);
+    procedure MarkerClick(Sender: TObject);
     procedure StartOverClick(Sender: TObject);
     procedure StartFromClick(Sender: TObject);
     procedure TutorialClick(Sender: TObject);
@@ -260,6 +266,10 @@ begin
   FMarker.Visible := False;
   FMarker.Font.Color := clWhite;
   FMarker.Font.Style := [fsBold];
+  FMarker.Cursor := crHandPoint;
+  FMarker.Hint := rsTourMarkerHint;
+  FMarker.ShowHint := True;
+  FMarker.OnClick := @MarkerClick;
   FMarker.Parent := FForm;
   CreatePanel(Host);
   CreateHint;
@@ -293,7 +303,7 @@ begin
 end;
 
 // Top to bottom: the heading and close button, the step's text, the check
-// with its buttons, then Back, More, Show me and Next
+// with its buttons, then Back, More, Hide marker, Show me and Next
 procedure TTourPanel.CreatePanel(Host: TWinControl);
 var
   Top, Buttons, Left: TPanel;
@@ -379,7 +389,7 @@ begin
   FTutorialButton := NewButton(FStatusButtons, rsTourTutorial, '', alLeft, @TutorialClick);
   FSaveButton := NewButton(FStatusButtons, rsTourSave, '', alLeft, @SaveClick);
   FSaveButton.BorderSpacing.Right := 0;
-  // Back and More at the left, Show me and Next at the right
+  // Back, More and Hide marker at the left, Show me and Next at the right
   Buttons := Row(FPanel, alTop);
   Buttons.AutoSize := False;
   FButtonRow := Buttons;
@@ -388,6 +398,8 @@ begin
   Left := Row(Buttons, alLeft);
   FBackButton := NewButton(Left, rsTourBack, rsTourBackHint, alLeft, @BackClick);
   FMoreButton := NewButton(Left, rsTourMore + ' ▾', '', alLeft, @MoreClick);
+  FMarkerButton := NewButton(Left, rsTourHideMarker, rsTourMarkerHint, alLeft, @MarkerButtonClick);
+  FMarkerButton.Enabled := False;
   FShowMeHolder := Row(Buttons, alRight);
   FShowMeButton := NewButton(FShowMeHolder, rsTourShowMe, rsTourShowMeHint, alLeft, @ShowMeClick);
   FNextButton := NewButton(FShowMeHolder, rsTourNext, rsTourNextHint, alLeft, @NextClick);
@@ -636,6 +648,8 @@ var
 begin
   FRefusal := '';
   FBusy := False;
+  // A new step's bubble points somewhere new, so it is shown again
+  FMarkerHidden := False;
   MarkStep;
   // Kept for Continue; a settings file that cannot be written loses only that
   if FTourName <> '' then
@@ -757,9 +771,10 @@ begin
   Result := BoxOf(FCanvas);
 end;
 
-// The bubble beside what the step points at, never over the panel. None
-// while Show me runs, once the step is done, or when it points at nothing or
-// at a place out of sight
+// The bubble beside what the step points at, level with it even over the
+// panel. None while Show me runs, once the step is done, when it points at
+// nothing or at a place out of sight, or when the user hid it; Hide marker
+// is offered only when there is one to hide or show
 procedure TTourPanel.Place;
 var
   Anchor: TTourAnchor;
@@ -790,7 +805,15 @@ begin
   end
   else
     Found := False;
-  if not Found then
+  FMarkerButton.Enabled := Found;
+  if FMarkerHidden then
+    Text := rsTourShowMarker
+  else
+    Text := rsTourHideMarker;
+  // Set only when it changes, as the button sizes itself to it
+  if FMarkerButton.Caption <> Text then
+    FMarkerButton.Caption := Text;
+  if not Found or FMarkerHidden then
   begin
     FMarker.Visible := False;
     Exit;
@@ -801,7 +824,7 @@ begin
   // Sized for its side first, then placed, then given the side it got
   FMarker.ShowText(Text, tbsLeft);
   At := PlaceTourBubble(Target, Size(FMarker.Width, FMarker.Height), Size(FForm.ClientWidth, FForm.ClientHeight),
-    FForm.Scale96ToForm(TOUR_BUBBLE_GAP), FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), BoxOf(FPanel), Side);
+    FForm.Scale96ToForm(TOUR_BUBBLE_GAP), FForm.Scale96ToForm(TOUR_BUBBLE_MARGIN), Side);
   FMarker.ShowText(Text, Side);
   FMarker.SetBounds(At.X, At.Y, FMarker.Width, FMarker.Height);
   FMarker.BringToFront;
@@ -967,6 +990,18 @@ var
 begin
   At := FMoreButton.ClientToScreen(Point(0, FMoreButton.Height));
   FMoreMenu.PopUp(At.X, At.Y);
+end;
+
+procedure TTourPanel.MarkerButtonClick(Sender: TObject);
+begin
+  FMarkerHidden := not FMarkerHidden;
+  Place;
+end;
+
+procedure TTourPanel.MarkerClick(Sender: TObject);
+begin
+  FMarkerHidden := True;
+  Place;
 end;
 
 procedure TTourPanel.StartOverClick(Sender: TObject);

@@ -649,6 +649,9 @@ export const STRINGS = {
   tourWaiting: 'Sloper.Editor.Captions.rsTourWaiting',
   tourReadOn: 'Sloper.Editor.Captions.rsTourReadOn',
   tourMarker: (step: number): string => fill('Sloper.Editor.Captions.rsTourMarker', step),
+  tourHideMarker: 'Sloper.Editor.Captions.rsTourHideMarker',
+  tourShowMarker: 'Sloper.Editor.Captions.rsTourShowMarker',
+  tourMarkerHint: 'Sloper.Editor.Captions.rsTourMarkerHint',
   tourFinished: 'Sloper.Editor.Captions.rsTourFinished',
   tourRebuild: (step: number): string => fill('Sloper.Editor.Captions.rsTourRebuild', step),
   tourWayTool: (tool: string, keys: string): string =>

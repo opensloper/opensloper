@@ -745,27 +745,24 @@ var
   Side: TTourBubbleSide;
   At: TPoint;
 begin
-  At := PlaceTourBubble(Rect(10, 100, 40, 130), SIZE, WINDOW, 14, 8, Rect(0, 0, 0, 0), Side);
+  At := PlaceTourBubble(Rect(10, 100, 40, 130), SIZE, WINDOW, 14, 8, Side);
   AssertTrue('right of a tool', Side = tbsLeft);
   AssertTrue(At.X > 40);
   AssertTrue((At.Y >= 8) and (At.Y + SIZE.cy <= WINDOW.cy));
-  At := PlaceTourBubble(Rect(960, 100, 990, 130), SIZE, WINDOW, 14, 8, Rect(0, 0, 0, 0), Side);
+  At := PlaceTourBubble(Rect(960, 100, 990, 130), SIZE, WINDOW, 14, 8, Side);
   AssertTrue('left of a side tab', Side = tbsRight);
   AssertTrue(At.X + SIZE.cx < 960);
-  At := PlaceTourBubble(Rect(0, 0, 1000, 40), SIZE, WINDOW, 14, 8, Rect(0, 0, 0, 0), Side);
+  At := PlaceTourBubble(Rect(0, 0, 1000, 40), SIZE, WINDOW, 14, 8, Side);
   AssertTrue('below a wide target', Side = tbsTop);
   AssertTrue((At.X >= 8) and (At.X + SIZE.cx <= WINDOW.cx - 8));
-  At := PlaceTourBubble(Rect(0, 600, 1000, 690), SIZE, WINDOW, 14, 8, Rect(0, 0, 0, 0), Side);
+  At := PlaceTourBubble(Rect(0, 600, 1000, 690), SIZE, WINDOW, 14, 8, Side);
   AssertTrue('above one at the foot', Side = tbsBottom);
   AssertTrue(At.Y >= 8);
-  // A tool beside the Tour panel: still to its right, but below the panel
-  At := PlaceTourBubble(Rect(10, 100, 40, 130), SMALL, WINDOW, 14, 8, Rect(50, 0, 1000, 160), Side);
+  // A tool beside the Tour panel: level with it, over the panel
+  At := PlaceTourBubble(Rect(10, 100, 40, 130), SMALL, WINDOW, 14, 8, Side);
   AssertTrue('right of the tool', Side = tbsLeft);
   AssertEquals('beside it', 54, At.X);
-  AssertEquals('below the panel', 168, At.Y);
-  // One below the panel is placed as before
-  At := PlaceTourBubble(Rect(10, 300, 40, 330), SMALL, WINDOW, 14, 8, Rect(50, 0, 1000, 160), Side);
-  AssertEquals('level with it', 300, At.Y);
+  AssertEquals('level with it', 100, At.Y);
 end;
 
 initialization

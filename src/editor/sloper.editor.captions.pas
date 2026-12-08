@@ -195,6 +195,11 @@ resourcestring
   rsTourStepOf = 'Step %d of %d';
   // The bubble beside what a step points at, before the way to reach it
   rsTourMarker = 'Step %d';
+  // The Tour panel's button that hides the bubble, or shows it again; a
+  // click on the bubble hides it too
+  rsTourHideMarker = 'Hide marker';
+  rsTourShowMarker = 'Show marker';
+  rsTourMarkerHint = 'Hide the blue marker to read what is under it, or show it again. Clicking the marker hides it too';
   rsTourNext = 'Next';
   rsTourNextHint = 'Go on to the next step';
   rsTourShowMe = 'Show me';
