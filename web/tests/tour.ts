@@ -336,6 +336,23 @@ try {
     'the bubble gives the way to it',
   );
   await shoot(page, '4-line-tool');
+  // Level with the tool, though that is over the Tour panel
+  const middle = async (selector: string): Promise<number> =>
+    page.$eval(selector, (shown) => {
+      const box = shown.getBoundingClientRect();
+      return (box.top + box.bottom) / 2;
+    });
+  assert.ok(
+    Math.abs((await middle('.tour-bubble')) - (await middle('.tour-target'))) <= 2,
+    'the bubble is level with the Line tool',
+  );
+  // A click on the bubble hides it, so the text under it can be read; the panel's button shows it again
+  await page.click('.tour-bubble');
+  assert.ok(await page.$eval('.tour-bubble', (bubble) => bubble.hasAttribute('hidden')), 'a click hides the bubble');
+  assert.equal(await page.$eval('.tour-marker', (shown) => shown.textContent), 'Show marker');
+  await page.click('.tour-marker');
+  assert.ok(!(await page.$eval('.tour-bubble', (bubble) => bubble.hasAttribute('hidden'))), 'Show marker shows it');
+  assert.equal(await page.$eval('.tour-marker', (shown) => shown.textContent), 'Hide marker');
   await page.click(BACK);
   await page.waitForFunction(
     () => document.querySelector('.tour-heading')?.textContent.includes('Step 2 of') === true,

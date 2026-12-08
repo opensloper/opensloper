@@ -160,7 +160,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | Heading | The tour's title and *Step 4 of 12*, and the close button |
 | Text | The step's `say`, three lines high; longer text scrolls |
 | Status | One line: *Status:*, then its value as plain text, with its buttons (Undo, *Start this step again*, Tutorial page, Save) |
-| Buttons | **Back** and **⋯** at the left, **Show me** and **Next** at the right |
+| Buttons | **Back**, **⋯** and **Hide marker** at the left, **Show me** and **Next** at the right |
 
 - It is shown while a tour runs and hidden when it ends. Its height stays the same from step to step, so the canvas below does not move.
 - The status's value says where the step is, so the user always sees why Next is or is not enabled:
@@ -179,6 +179,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | **Next** | The next step, once this one is done (or at once, when it has no wait) |
 | **Show me** | Does the step for the user, item by item |
 | **Back** | The step before, rebuilding the pattern |
+| **Hide marker** | Hides the bubble, or shows it again (**Show marker**) |
 | **⋯** menu | **Start over**, **Start from step…** and **Tutorial page** |
 | Close | Leaves the tour. The pattern stays, so the user can carry on alone or save it |
 
@@ -190,7 +191,9 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 **The bubble.**
 
 - It sits beside what the step points at, to its right if there is room, else left, below or above (`PlaceTourBubble` in `Sloper.Editor.Tour`, `placeBubble` on the web), with an arrow to it. A blue frame lights up the widget.
-- It never covers the Tour panel. Beside a tool next to the panel, it moves down to just below the panel.
+- It stays level with what it points at, even when that puts it over the Tour panel, as beside a toolbar tool.
+- The panel's **Hide marker** button hides it, so the text under it can be read, and **Show marker** brings it back. A click on the bubble hides it too.
+- Hide marker is enabled only when there is a bubble to hide or show. A new step shows the bubble again.
 - It shows *Step 4*, and after it the way to reach the target when there is one (above).
 - It is hidden when the step points at nothing, at an object off the screen, while Show me runs, and once the step is done.
 - As a step begins, the whole drawing comes into view, with the object the step points at. The canvas zooms out if they do not fit, never in, with room for the labels beside the outer lines.

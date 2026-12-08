@@ -176,11 +176,11 @@ function TourProgressView(ATour: TTour; const Progress: TTourProgress): TTourPro
 
 // Where a tour's bubble of size Size goes beside Target, in a window of size
 // Window: to the right, else left, below or above, kept in the window; Side
-// is its side that faces the target. Beside a target, it moves down below
-// Avoid (the Tour panel) rather than cover it; an empty Avoid is none. Gap
-// and Margin in pixels, as TOUR_BUBBLE_GAP and TOUR_BUBBLE_MARGIN scaled.
-// As web/src/ui/tourPanel.ts's placeBubble
-function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer; const Avoid: TRect;
+// is its side that faces the target. Beside a target it stays level with
+// it, even over the Tour panel, whose Hide marker button moves it out of the
+// way. Gap and Margin in pixels, as TOUR_BUBBLE_GAP and TOUR_BUBBLE_MARGIN
+// scaled. As web/src/ui/tourPanel.ts's placeBubble
+function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;
   out Side: TTourBubbleSide): TPoint;
 // Where a place is, in mm, from the pattern's names; False, saying why, when
 // what it names is not there
@@ -1214,7 +1214,7 @@ begin
     Result.Text := rsTourNotStarted;
 end;
 
-function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer; const Avoid: TRect;
+function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;
   out Side: TTourBubbleSide): TPoint;
 
   function ClampX(X: integer): integer;
@@ -1252,9 +1252,6 @@ begin
     Side := tbsBottom;
     Result := Point(ClampX(MiddleX - Size.cx div 2), ClampY(Target.Top - Gap - Size.cy));
   end;
-  if (Side in [tbsLeft, tbsRight]) and not Avoid.IsEmpty and
-    Avoid.IntersectsWith(Rect(Result.X, Result.Y, Result.X + Size.cx, Result.Y + Size.cy)) then
-    Result.Y := ClampY(Avoid.Bottom + Margin);
 end;
 
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
