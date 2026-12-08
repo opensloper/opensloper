@@ -43,7 +43,8 @@ import { SideTabs } from '../ui/sideTabs.ts';
 import { helpBox, parseAbout, type AboutInfo } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
-import { guidePage, isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourPanel.ts';
+import { guidePage } from '../editor/tour.ts';
+import { isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourPanel.ts';
 import {
   BUNDLED_TOURS,
   loadTours,
@@ -1709,7 +1710,7 @@ class DesignApp {
           box.value = role;
         }
       },
-      target: (point) => {
+      target: (point, place) => {
         const name = stringField(point, 'tool');
         if (name !== undefined) {
           return tool(name);
@@ -1729,9 +1730,8 @@ class DesignApp {
         if (point.drawAs !== undefined) {
           return { element: roleBox(), way: '' };
         }
-        const object = stringField(point, 'object');
-        const at = object === undefined ? undefined : this.canvas.pointNamed(object);
-        return { at: at === undefined ? undefined : this.canvas.clientAt(at), way: '' };
+        // An object, at its middle as the engine gives it, as on the desktop
+        return { at: place === undefined ? undefined : this.canvas.clientAt(place), way: '' };
       },
       itemTarget: (item) => {
         const chosen = stringField(item, 'choose');
@@ -1752,8 +1752,8 @@ class DesignApp {
         }
         return item.drawAs === undefined ? undefined : roleBox();
       },
-      reveal: (point) => {
-        this.run(this.canvas.showDrawing(point === undefined ? undefined : stringField(point, 'object')));
+      reveal: (place) => {
+        this.run(this.canvas.showDrawing(place));
       },
       placeOnScreen: (model) => {
         this.canvas.revealPlace(model);

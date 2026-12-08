@@ -50,9 +50,10 @@ The bubble points at something named, never at a place on the screen. The deskto
 | `{"tab": "variables"}` | A side panel tab |
 | `{"property": "length"}` | A row of the Properties tab, by its id in `PropertyRows` |
 | `{"drawAs": true}` | The *Draw as* box |
-| `{"object": "B"}` | A pattern object by name, on the canvas; the view scrolls to show it |
+| `{"object": "B"}` | A pattern object by name, on the canvas, at its middle (`TourTargetPlace`): a point, an edge or a piece; the view scrolls to show it |
 
 - Each front end keeps a table from these names to its own widgets: `Sloper.UI.TourAnchors` on the desktop, and on the web the attributes the widgets already have (`data-tool`, `data-tab`, `data-command`, a row's `data-row`, the boxes' ids), in `DesignApp.tourWindow`.
+- An object's place comes from `TourTargetPlace` on both: the desktop calls it, and the web takes it from the step's `place`.
 - A command can sit in a menu on the desktop and in the *Tools…* box on the web. So `say` never gives a menu path. The front end adds the way to reach the command on its own platform, such as *Tools → Edge → Round Corner*, from its command tables.
 - A target that is not shown (a folded panel, a closed menu) is pointed at by what opens it.
 - Shortcut keys are added the same way, from `Sloper.Core.Shortcuts`, so a changed key never makes a tour wrong.
@@ -191,23 +192,28 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 
 **The bubble.**
 
-- It sits beside what the step points at, to its right if there is room, else left, below or above (`PlaceTourBubble` in `Sloper.Editor.Tour`, `placeBubble` on the web), with an arrow to it. A blue frame lights up the widget.
+- It sits beside what the step points at, to its right if there is room, else left, below or above (`PlaceTourBubble` in `Sloper.Editor.Tour`, `placeBubble` in `web/src/editor/tour.ts`), with an arrow to it. A blue frame lights up the widget.
 - It stays level with what it points at, even when that puts it over the Tour panel, as beside a toolbar tool.
 - The panel's **Hide marker** button hides it, so the text under it can be read, and **Show marker** brings it back. A click on the bubble hides it too.
 - Hide marker is enabled only when there is a bubble to hide or show. A new step shows the bubble again.
 - It shows *Step 4*, and after it the way to reach the target when there is one (above).
+- It shows again whenever a step begins, also when the same step begins again.
 - It is hidden when the step points at nothing, at an object off the screen, while Show me runs, and once the step is done.
 - As a step begins, the whole drawing comes into view, with the object the step points at. The canvas zooms out if they do not fit, never in, with room for the labels beside the outer lines.
 - The bubble follows the canvas as it pans or zooms.
 - The drawing stays where it is on the screen as the panel shows or hides: the view pans by as much as the canvas moves.
 
-**Both front ends** check the step on every change to the pattern, tool, tab, selection and *Draw as* box. Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then does it. A refusal, as Show me's when the pattern lacks what the step needs, stays in the status until the step changes, with *Start this step again*.
+**Both front ends** check the step on every change to the pattern, tool, tab, selection and *Draw as* box. Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then does it. A refusal, as Show me's when the pattern lacks what the step needs, stays in the status until a step begins, with *Start this step again*.
+
+- *Start this step again* makes the pattern again without asking: the pattern already lacks what the step needs.
+- It counts as the step beginning, so the refusal goes and the bubble shows again.
+- Show me stops when its tour ends or another starts, so it never acts on another tour. The desktop stops its Show me timer as the tour ends; the web's Show me checks a run number before each item.
 
 **Show me's speed.**
 
 - The panel's Speed slider runs from 0 to 100 %, in steps of 10. The default, 50 %, is the pace Show me always had.
 - It scales Show me's wait before each item (700 ms at 50 %): four times as long at 0 %, a quarter at 100 % (`TourSpeedDelay` in `Sloper.Editor.Tour`). A change counts from Show me's next item.
-- On the web it scales the pointer's move and its rest (450 and 250 ms at 50 %), as `tourDelay` in `tourPanel.ts`.
+- On the web it scales the pointer's move and its rest (450 and 250 ms at 50 %), as `tourDelay` in `web/src/editor/tour.ts`.
 - It is kept between tours and runs: `tourSpeed` in the settings file, written only when not the default; `opensloper-tour-speed` in the browser's storage.
 
 **The web** (`TourController` in `web/src/ui/tourPanel.ts`):
@@ -236,6 +242,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 **Finding the tours.** A new user is offered the first tour without looking for it; an experienced one never sees the offer again.
 
 - The first time the Design app opens with an empty pattern, the canvas shows a hint: *New here? Take the tote bag tour*, with **Start** and a close button.
+- Its **Start** hides it only once the tour starts, so cancelling the question about saving first leaves it there.
 - Closing it, or starting any tour, hides it for good. It is a kept flag, not a preference: `tourHintClosed` in the settings file, `opensloper-tour-hint-closed` in the browser's storage. Any tour's progress also hides it.
 - Changing the pattern, as drawing or opening a file does, hides it until the app next opens.
 - On the desktop, a pattern given when the app starts means no hint.
@@ -254,7 +261,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | The engine's methods | `TTourSession` in `Sloper.API.TourSession`, which `TEditorApiServer` hands the `editor_tour_` methods; not MCP tools. See below |
 | The desktop's Tour panel, bubble and anchors | `Sloper.UI.TourPanel`, `Sloper.UI.TourAnchors` |
 | The desktop's Tours dialog | `Sloper.UI.ToursDialog` |
-| The web's Tour panel and bubble | `TourController` in `web/src/ui/tourPanel.ts`; the widgets it points at come from `DesignApp.tourWindow` |
+| The web's Tour panel and bubble | `TourController` in `web/src/ui/tourPanel.ts`; the widgets it points at come from `DesignApp.tourWindow`. Its copies of `PlaceTourBubble`, `TourSpeedDelay` and `TourGuidePage` are in `web/src/editor/tour.ts` |
 | The web's Tours dialog | `web/src/ui/toursDialog.ts` |
 | Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
 
@@ -266,7 +273,7 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 | --- | --- |
 | `editor_tour_list` | Each tour's title, description, unit, tutorial, number of steps and step lines, from the texts given, or why it cannot be offered (it fails to load or `CheckTourNames`). With the progress kept, also the progress as shown and the step Continue goes to |
 | `editor_tour_start` | Loads and checks the tour, then makes the pattern as at the step given (the first by default): a new pattern in the tour's unit and the earlier steps' calls. Like File → New, so the editor asks to save first |
-| `editor_tour_state` | The step and its check |
+| `editor_tour_state` | The step and its check, with `place`: the middle of the object the step points at, in mm, or null |
 | `editor_tour_next` | The next step. Refused until the step is done, unless it has no wait, and at the last step |
 | `editor_tour_goto` | A step by its id, making the pattern again: Back and Start from step |
 | `editor_tour_actions`, `editor_tour_act` | Show me, item by item: the step's items with their places in mm, then one done. The first is refused, with `MatchesBefore`'s reason, when the pattern lacks what the step needs |

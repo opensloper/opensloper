@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { guidePage, parseTourStep, parseTourUI, placeBubble, tourDelay } from '../src/ui/tourPanel.ts';
+import { guidePage, placeBubble, tourDelay } from '../src/editor/tour.ts';
+import { parseTourStep, parseTourUI } from '../src/ui/tourPanel.ts';
 import { BUNDLED_TOURS, tourSpeedOf } from '../src/ui/toursDialog.ts';
 
 const SCREEN = { width: 1000, height: 700 };

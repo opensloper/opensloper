@@ -5,11 +5,13 @@
 // with Show me and Next to the end. Then the card wallet tour to step 4,
 // leaves it, picks it up with Continue, goes to step 2 with Start from
 // step… and does the rest. Also the first-use hint, in fresh browsers, and
-// a link naming a tour (?tour=). Serves the app itself on a free port.
+// a link naming a tour (?tour=); then the bubble on an edge, Start this
+// step again after a refusal, and Show me stopping as another tour starts.
+// Serves the app itself on a free port.
 // CHROMIUM overrides the browser path, and SCREENSHOT, a file name without
 // .png, keeps pictures of the Tour panel at a few steps.
 import assert from 'node:assert/strict';
-import type { Page } from 'puppeteer-core';
+import type { Dialog, Page } from 'puppeteer-core';
 import { launchBrowser, serveApp, TIMEOUT_MS, waitForData, watchProblems } from './browser.ts';
 
 // The Tour panel's heading, as "Title · Step n of m"
@@ -216,6 +218,115 @@ async function openTours(page: Page): Promise<void> {
 // A tour's line in the Tours dialog: its steps and progress
 async function tourProgress(page: Page, name: string): Promise<string> {
   return page.$eval(`.tours-info div[data-tour="${name}"] .tours-steps`, (line) => line.textContent);
+}
+
+// Goes to a step with Start from step…, by its number from 1
+async function startFromStep(page: Page, step: number): Promise<void> {
+  await page.select('.tour-buttons select', 'startFrom');
+  await page.waitForSelector('dialog.tour-steps-dialog[open] select', { timeout: TIMEOUT_MS });
+  await page.$eval(
+    'dialog.tour-steps-dialog select',
+    (box, index: number) => {
+      if (box instanceof HTMLSelectElement) {
+        box.selectedIndex = index;
+      }
+    },
+    step - 1,
+  );
+  await page.click('dialog.tour-steps-dialog button.default');
+  await page.waitForFunction(
+    (wanted: string) => document.querySelector('.tour-heading')?.textContent.includes(wanted) === true,
+    { timeout: TIMEOUT_MS },
+    `Step ${String(step)} of`,
+  );
+}
+
+// Whether the bubble shows
+async function bubbleShown(page: Page): Promise<boolean> {
+  return page.$eval('.tour-bubble', (bubble) => bubble instanceof HTMLElement && bubble.hidden === false);
+}
+
+// The tote bag's step 6 points at an edge, which the bubble finds as on the
+// desktop. Undone to nothing, Show me is refused; Start this step again
+// makes the pattern again without asking, as the desktop does, and the
+// refusal goes, the marker back
+async function refuseAndStartAgain(page: Page): Promise<void> {
+  const questions: string[] = [];
+  const asked = (dialog: Dialog): void => {
+    questions.push(dialog.message());
+    void dialog.dismiss();
+  };
+  page.on('dialog', asked);
+  await startFromStep(page, 6);
+  await page.waitForFunction(() => document.querySelector('.tour-bubble')?.hasAttribute('hidden') === false, {
+    timeout: TIMEOUT_MS,
+  });
+  assert.match(
+    await page.$eval('.tour-bubble', (bubble) => bubble.textContent),
+    /^Step 6$/,
+    'the bubble points at the edge the step names',
+  );
+  await page.click('.tour-bubble');
+  assert.ok(!(await bubbleShown(page)), 'the marker hidden');
+  // Undone to the empty pattern
+  for (let undone = 0; undone < 200; undone += 1) {
+    // oxlint-disable-next-line no-await-in-loop
+    const button = await page.$('#toolbar button[title^="Undo"]:not([disabled])');
+    if (button === null) {
+      break;
+    }
+    // oxlint-disable-next-line no-await-in-loop
+    await button.click();
+    // oxlint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  await page.click(SHOW_ME);
+  await page.waitForFunction(() => document.querySelector('.tour-status-buttons')?.childElementCount === 1, {
+    timeout: TIMEOUT_MS,
+  });
+  const refusal = await status(page);
+  assert.match(refusal, /not in the pattern/, 'Show me refused');
+  await page.click('.tour-status-buttons button');
+  await page.waitForFunction(
+    (refused: string) => document.querySelector('.tour-status')?.textContent !== refused,
+    { timeout: TIMEOUT_MS },
+    refusal,
+  );
+  assert.match(await status(page), /^Not done yet$/, 'the refusal goes once the step begins again');
+  assert.equal(
+    await page.$eval('.tour-status-buttons', (buttons) => buttons.childElementCount),
+    0,
+    'no Start this step again',
+  );
+  assert.ok(await bubbleShown(page), 'the marker shows again');
+  page.off('dialog', asked);
+  assert.deepEqual(questions, [], 'Start this step again does not ask');
+}
+
+// Show me left running as another tour starts stops, and never acts on the new tour
+async function leaveDuringShowMe(page: Page): Promise<void> {
+  page.on('dialog', (dialog) => {
+    // Dropping the tote bag's pattern for the wallet
+    void dialog.accept();
+  });
+  await startFromStep(page, 4);
+  await waitForButton(page, SHOW_ME);
+  await page.click(SHOW_ME);
+  // The pointer moves to the Line tool first
+  await page.waitForFunction(() => document.querySelector('.tour-pointer')?.hasAttribute('hidden') === false, {
+    timeout: TIMEOUT_MS,
+  });
+  await openTours(page);
+  await chooseTour(page, 'card-wallet', 'start');
+  await page.waitForFunction(
+    () => document.querySelector('.tour-heading')?.textContent.startsWith('A card wallet · Step 1 of') === true,
+    { timeout: TIMEOUT_MS },
+  );
+  // Long enough for the old Show me's items to have gone on
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  assert.match(await status(page), /^Read this, then click Next$/, 'the new tour untouched');
+  assert.ok(await canClick(page, NEXT), 'its buttons work');
+  assert.ok(await page.$eval('.tour-pointer', (pointer) => pointer.hasAttribute('hidden')), 'no pointer left');
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
@@ -495,9 +606,11 @@ try {
     () => document.querySelector('.tour-heading')?.textContent.startsWith('A tote bag · Step 1 of') === true,
     { timeout: TIMEOUT_MS },
   );
+  await refuseAndStartAgain(startingPage);
+  await leaveDuringShowMe(startingPage);
   await starting.close();
   console.log(
-    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the first-use hint, and a link naming a tour`,
+    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
   );
 } finally {
   await browser.close();

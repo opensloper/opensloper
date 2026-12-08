@@ -6,6 +6,7 @@
 // item, moving a pointer to each place before the engine does the item. Text
 // is set with textContent only: a tour's text is never HTML.
 import type { PatternDocument } from '../document/patternDocument.ts';
+import { placeBubble, tourDelay, TOUR_SPEED_MAX, TOUR_SPEED_MIN, TOUR_SPEED_STEP, type Box } from '../editor/tour.ts';
 import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
 import { LatestOnly } from './latestOnly.ts';
@@ -18,22 +19,8 @@ import {
   saveTourSpeed,
   showStepChooser,
   tourSpeedOf,
-  TOUR_SPEED_DEFAULT,
-  TOUR_SPEED_MAX,
-  TOUR_SPEED_MIN,
-  TOUR_SPEED_STEP,
   type TourStepLine,
 } from './toursDialog.ts';
-
-// A tutorial's page under the guide's address, from its path under docs/
-// (tutorials/tote-bag.md), as the site builds its pages: a folder each
-export function guidePage(path: string): string {
-  const page = path.replace(/\.md$/, '');
-  if (page === 'index') {
-    return '';
-  }
-  return `${page.replace(/\/index$/, '')}/`;
-}
 
 // What the window shows, which the engine cannot see
 export interface TourUI {
@@ -53,6 +40,8 @@ export interface TourStep {
   id: string;
   say: string;
   point: JsonRecord | undefined;
+  // The middle of the object point names, in mm, when it names one drawn
+  place: { x: number; y: number } | undefined;
   showMe: boolean;
   last: boolean;
   status: 'waiting' | 'done' | 'differs';
@@ -63,6 +52,7 @@ export interface TourStep {
 
 export function parseTourStep(answer: JsonRecord): TourStep {
   const point = answer.point;
+  const place = answer.place;
   const status = stringField(answer, 'status');
   return {
     title: stringField(answer, 'title') ?? '',
@@ -72,6 +62,7 @@ export function parseTourStep(answer: JsonRecord): TourStep {
     id: stringField(answer, 'id') ?? '',
     say: stringField(answer, 'say') ?? '',
     point: isRecord(point) ? point : undefined,
+    place: isRecord(place) ? { x: numberField(place, 'x') ?? 0, y: numberField(place, 'y') ?? 0 } : undefined,
     showMe: booleanField(answer, 'showMe') ?? false,
     last: booleanField(answer, 'last') ?? false,
     status: status === 'done' || status === 'differs' ? status : 'waiting',
@@ -107,11 +98,12 @@ export interface TourWindow {
   ui(): TourUI;
   // Follows the window state Show me leaves
   follow(ui: TourUI): void;
-  // What a step's point names, as shown now
-  target(point: JsonRecord): TourTarget;
-  // As a step begins: the whole drawing and what the point names, if any,
-  // in view, zooming out if they do not fit
-  reveal(point: JsonRecord | undefined): void;
+  // What a step's point names, as shown now; place is where the object it
+  // names is, in mm, as the engine gives it
+  target(point: JsonRecord, place: { x: number; y: number } | undefined): TourTarget;
+  // As a step begins: the whole drawing and the object the step points at,
+  // if any, in view, zooming out if they do not fit
+  reveal(place: { x: number; y: number } | undefined): void;
   // The widget a Show me item uses, lit up while it is done
   itemTarget(item: JsonRecord): HTMLElement | undefined;
   // A place in the pattern, in mm, on the screen, brought into view first
@@ -123,24 +115,12 @@ export interface TourWindow {
   failed(error: unknown): void;
 }
 
-// The gap between a bubble and what it points at, its margin from the
-// screen's edge, and half the arrow's width, in px
-const GAP_PX = 14;
-const MARGIN_PX = 8;
+// Half the bubble's arrow's width, in px
 const ARROW_PX = 6;
 // How long Show me's pointer takes to move, and rests before the item is
 // done, at the default speed
 const POINTER_MOVE_MS = 450;
 const POINTER_REST_MS = 250;
-
-// How long Show me takes for what lasts baseMs at the default speed, at
-// speed per cent: four times as long at the slowest, a quarter at the
-// fastest. Speed outside the range is taken as its nearest end. As
-// Sloper.Editor.Tour's TourSpeedDelay
-export function tourDelay(baseMs: number, speed: number): number {
-  const kept = Math.max(TOUR_SPEED_MIN, Math.min(speed, TOUR_SPEED_MAX));
-  return Math.round(baseMs * 4 ** ((TOUR_SPEED_DEFAULT - kept) / (TOUR_SPEED_MAX - TOUR_SPEED_DEFAULT)));
-}
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -168,39 +148,6 @@ export function isShown(element: HTMLElement | null | undefined): element is HTM
   }
   const box = element.getBoundingClientRect();
   return box.width > 0 && box.height > 0;
-}
-
-interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-// Where the bubble goes beside Target, Size being its own: to the right,
-// else left, below or above, kept on the screen. Side is the bubble's side
-// that faces the target, for the arrow. Beside a target it stays level with
-// it, even over the Tour panel, whose Hide marker button moves it out of the
-// way. As Sloper.Editor.Tour's PlaceTourBubble
-export function placeBubble(
-  target: Box,
-  size: { width: number; height: number },
-  screen: { width: number; height: number },
-): { left: number; top: number; side: 'left' | 'right' | 'top' | 'bottom' } {
-  const clampX = (x: number): number => Math.max(MARGIN_PX, Math.min(x, screen.width - size.width - MARGIN_PX));
-  const clampY = (y: number): number => Math.max(MARGIN_PX, Math.min(y, screen.height - size.height - MARGIN_PX));
-  const middleY = (target.top + target.bottom) / 2;
-  const middleX = (target.left + target.right) / 2;
-  if (target.right + GAP_PX + size.width + MARGIN_PX <= screen.width) {
-    return { left: clampX(target.right + GAP_PX), top: clampY(middleY - size.height / 2), side: 'left' };
-  }
-  if (target.left - GAP_PX - size.width >= MARGIN_PX) {
-    return { left: clampX(target.left - GAP_PX - size.width), top: clampY(middleY - size.height / 2), side: 'right' };
-  }
-  if (target.bottom + GAP_PX + size.height + MARGIN_PX <= screen.height) {
-    return { left: clampX(middleX - size.width / 2), top: target.bottom + GAP_PX, side: 'top' };
-  }
-  return { left: clampX(middleX - size.width / 2), top: clampY(target.top - GAP_PX - size.height), side: 'bottom' };
 }
 
 // The tour as it runs: the engine's tour, the panel and the bubble
@@ -242,6 +189,9 @@ export class TourController {
   private changes = 0;
   private changesAtStep = 0;
   private lit: HTMLElement | undefined;
+  // Counts the tours started and ended, so a Show me left running stops
+  // once its tour is over
+  private generation = 0;
   // Ends with the tour: what keeps the bubble beside what it points at
   private readonly reposition = (): void => {
     this.place();
@@ -379,7 +329,7 @@ export class TourController {
     this.tourName = name;
     try {
       const params = step === undefined ? { text } : { text, step };
-      this.show(parseTourStep(await this.document.call('editor_tour_start', { ...params, ...this.window.ui() })));
+      this.show(parseTourStep(await this.document.call('editor_tour_start', { ...params, ...this.window.ui() })), true);
     } finally {
       this.busy = false;
     }
@@ -395,6 +345,8 @@ export class TourController {
       return;
     }
     this.step = undefined;
+    this.generation += 1;
+    this.busy = false;
     this.checks.clear();
     this.panel.hidden = true;
     this.bubble.hidden = true;
@@ -440,8 +392,11 @@ export class TourController {
     }
   }
 
-  private show(step: TourStep): void {
-    const changed = step.index !== this.step?.index;
+  // Began is set when the step begins, or begins again with the pattern
+  // made again, as Start this step again and Start over on the first step
+  // do, though its index stays the same
+  private show(step: TourStep, began = false): void {
+    const changed = began || step.index !== this.step?.index;
     if (changed) {
       this.refusal = '';
       // A new step's bubble points somewhere new, so it is shown again
@@ -450,7 +405,7 @@ export class TourController {
     this.step = step;
     if (changed) {
       this.text.scrollTop = 0;
-      this.window.reveal(step.point);
+      this.window.reveal(step.place);
     }
     this.render();
   }
@@ -548,7 +503,7 @@ export class TourController {
     this.busy = true;
     this.render();
     try {
-      this.show(parseTourStep(await change()));
+      this.show(parseTourStep(await change()), true);
     } finally {
       this.busy = false;
     }
@@ -557,11 +512,15 @@ export class TourController {
   }
 
   // Show me: each item in turn, the pointer moved to its place or the widget
-  // it uses lit up first, then done by the engine, the window following
+  // it uses lit up first, then done by the engine, the window following.
+  // Stops, quietly, once its tour ends or another starts, so it never acts
+  // on another tour
   private async showMe(): Promise<void> {
     if (this.step === undefined) {
       return;
     }
+    const generation = this.generation;
+    const current = (): boolean => this.generation === generation;
     this.busy = true;
     this.refusal = '';
     this.render();
@@ -571,19 +530,34 @@ export class TourController {
       this.pointer.hidden = false;
       this.movePointer(this.showMeButton.getBoundingClientRect());
       for (const [index, item] of items.entries()) {
+        if (!current()) {
+          return;
+        }
         // oxlint-disable-next-line no-await-in-loop
-        await this.showItem(index, isRecord(item) ? item : {});
+        await this.showItem(index, isRecord(item) ? item : {}, current);
       }
+    } catch (error) {
+      if (current()) {
+        throw error;
+      }
+      return;
     } finally {
-      this.pointer.hidden = true;
-      this.busy = false;
-      this.light(undefined);
+      if (current()) {
+        this.pointer.hidden = true;
+        this.busy = false;
+        this.light(undefined);
+      }
+    }
+    if (!current()) {
+      return;
     }
     this.markStep();
     await this.check();
   }
 
-  private async showItem(index: number, item: JsonRecord): Promise<void> {
+  // Current says whether Show me's tour still runs, checked again after the
+  // pointer's pause, before the item is done
+  private async showItem(index: number, item: JsonRecord, current: () => boolean): Promise<void> {
     const look = await this.document.read('editor_tour_act', { index, look: true });
     const place = look.place;
     const at = isRecord(place)
@@ -598,9 +572,12 @@ export class TourController {
       this.movePointer(widget.getBoundingClientRect());
     }
     await wait(at === undefined && widget === undefined ? 0 : tourDelay(POINTER_MOVE_MS + POINTER_REST_MS, this.speed));
+    if (!current()) {
+      return;
+    }
     const done = await this.document.call('editor_tour_act', { index });
     const ui = parseTourUI(done.ui);
-    if (ui !== undefined) {
+    if (ui !== undefined && current()) {
       this.window.follow(ui);
     }
   }
@@ -641,13 +618,16 @@ export class TourController {
         return shown;
       }),
     );
-    const target = step.point === undefined ? undefined : this.window.target(step.point);
+    const target = step.point === undefined ? undefined : this.window.target(step.point, step.place);
     const done = step.status === 'done' || !step.waits;
     this.statusButtons.replaceChildren();
     if (this.refusal !== '') {
       this.status.textContent = this.refusal;
       this.statusButtons.append(
         button(STRINGS.tourStepAgain, STRINGS.tourStepAgainHint, () => {
+          // The pattern lacks what the step needs, so it is made again
+          // without asking, as on the desktop
+          this.changesAtStep = this.changes;
           this.run(this.goTo(step.index));
         }),
       );
@@ -698,7 +678,7 @@ export class TourController {
     if (step === undefined) {
       return;
     }
-    const target = step.point === undefined ? undefined : this.window.target(step.point);
+    const target = step.point === undefined ? undefined : this.window.target(step.point, step.place);
     let box: Box | undefined;
     if (this.busy || step.status === 'done') {
       box = undefined;

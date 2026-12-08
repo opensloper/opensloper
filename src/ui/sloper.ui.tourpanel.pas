@@ -536,9 +536,10 @@ begin
   FHint.BringToFront;
 end;
 
+// The hint stays until the tour starts (Start hides it), so it is still
+// offered should the user cancel the question about saving first
 procedure TTourPanel.HintStartClick(Sender: TObject);
 begin
-  FHint.Visible := False;
   if Assigned(FOnHintStart) then
     FOnHintStart(Self);
 end;

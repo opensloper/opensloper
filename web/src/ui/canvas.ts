@@ -795,14 +795,13 @@ export class PatternCanvas implements CanvasToolHost {
     this.repaint();
   }
 
-  // Once the scene shows the latest edits, the whole drawing and the point
-  // named, if any, in view: zooms out if they do not fit, never in. As a
-  // tour's step begins, so the drawing never runs off the canvas
-  async showDrawing(pointName?: string): Promise<void> {
+  // Once the scene shows the latest edits, the whole drawing and the place
+  // given, in mm, if any, in view: zooms out if they do not fit, never in.
+  // As a tour's step begins, so the drawing never runs off the canvas
+  async showDrawing(at?: Vec2): Promise<void> {
     this.reloadScene();
     await this.scenes.idle();
     let bounds = sceneBounds(this.scene);
-    const at = pointName === undefined ? undefined : this.pointNamed(pointName);
     if (at !== undefined) {
       bounds =
         bounds === undefined
@@ -835,10 +834,6 @@ export class PatternCanvas implements CanvasToolHost {
   }
 
   // A point shown, by its name
-  pointNamed(name: string): Vec2 | undefined {
-    return this.scene.points.find((point) => point.name.toLowerCase() === name.toLowerCase());
-  }
-
   pointAt(id: string): Vec2 | undefined {
     return this.scene.points.find((point) => point.id === id);
   }
