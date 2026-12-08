@@ -6,7 +6,7 @@ import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { guidePage, placeBubble, tourDelay } from '../src/editor/tour.ts';
 import { parseTourStep, parseTourUI } from '../src/ui/tourPanel.ts';
-import { BUNDLED_TOURS, tourSpeedOf } from '../src/ui/toursDialog.ts';
+import { BUNDLED_TOURS, progressFromText, tourSpeedOf } from '../src/ui/toursDialog.ts';
 
 const SCREEN = { width: 1000, height: 700 };
 const SIZE = { width: 300, height: 200 };
@@ -95,4 +95,16 @@ void test('the Tours dialog offers every bundled tour', () => {
     .filter((name) => name.endsWith('.tour.json'))
     .map((name) => name.slice(0, -'.tour.json'.length));
   assert.deepEqual(new Set(BUNDLED_TOURS), new Set(files));
+});
+
+void test('kept progress is read for the bundled tours only, whatever the storage holds', () => {
+  const kept = progressFromText(
+    '{"tote-bag": {"step": "top", "finished": true}, "__proto__": {"step": "x"}, "other": {"step": "y"}, "card-wallet": {"step": 3}}',
+  );
+  assert.deepEqual(Object.keys(kept), ['tote-bag']);
+  assert.deepEqual(kept['tote-bag'], { step: 'top', finished: true });
+  assert.equal(Object.getPrototypeOf(kept), Object.prototype, 'the prototype is left alone');
+  assert.deepEqual(progressFromText('not json'), {});
+  assert.deepEqual(progressFromText(null), {});
+  assert.deepEqual(progressFromText('[1, 2]'), {});
 });

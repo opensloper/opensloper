@@ -296,6 +296,10 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 - A link to the web app (`?tour=`) can only name a bundled tour. It opens the Tours dialog, so it never starts a tour or changes the pattern without the user.
 - Only the bundled tours are offered. If tours can be loaded later, they are marked untrusted, say so before starting, and keep the same allowlist.
 - The loader limits the file as the others do (nesting, numbers), and also the number of steps and the length of each text.
+- Progress kept in the browser's storage is read for the bundled tours' names only, so no other key (such as `__proto__`) is taken.
+- Before tours can be loaded from outside the app, two gaps found in the security review must be closed:
+  - The file has no limit on its total size, and a call's `params` none on theirs. Only counts, nesting and text lengths are limited.
+  - Plain text allows Unicode direction controls (such as U+202E), which can make text read differently from what it is. The check should refuse them.
 
 ## Tours and the tutorials
 
