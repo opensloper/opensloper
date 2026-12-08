@@ -159,6 +159,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | --- | --- |
 | Heading | The tour's title and *Step 4 of 12*, and the close button |
 | Text | The step's `say`, three lines high; longer text scrolls |
+| Speed | A slider for how fast Show me goes, with its value in per cent (desktop; the web is to follow) |
 | Status | One line: *Status:*, then its value as plain text, with its buttons (Undo, *Start this step again*, Tutorial page, Save) |
 | Buttons | **Back**, **⋯** and **Hide marker** at the left, **Show me** and **Next** at the right |
 
@@ -201,6 +202,13 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 - The drawing stays where it is on the screen as the panel shows or hides: the view pans by as much as the canvas moves.
 
 **Both front ends** check the step on every change to the pattern, tool, tab, selection and *Draw as* box. Show me moves a pointer to each click's place, scrolling it into view, or lights up the tool, tab, row or command an item uses, waits a moment, then does it. A refusal, as Show me's when the pattern lacks what the step needs, stays in the status until the step changes, with *Start this step again*.
+
+**Show me's speed.**
+
+- The panel's Speed slider runs from 0 to 100 %, in steps of 10. The default, 50 %, is the pace Show me always had.
+- It scales Show me's wait before each item (700 ms at 50 %): four times as long at 0 %, a quarter at 100 % (`TourSpeedDelay` in `Sloper.Editor.Tour`). A change counts from Show me's next item.
+- It is kept between tours and runs: `tourSpeed` in the settings file, written only when not the default.
+- The web will follow with the same slider, scaling the pointer's move and rest, kept in the browser's storage.
 
 **The web** (`TourController` in `web/src/ui/tourPanel.ts`):
 

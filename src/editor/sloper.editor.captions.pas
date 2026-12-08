@@ -216,6 +216,10 @@ resourcestring
   rsTourDone = 'Done.';
   // The Tour panel's status line: its name, and its value while the step waits
   rsTourStatus = 'Status:';
+  // The Tour panel's slider for how fast Show me goes, and its value
+  rsTourSpeed = 'Speed:';
+  rsTourSpeedHint = 'How fast Show me goes: slower to follow each action, faster to get on';
+  rsTourSpeedValue = '%d%%';
   rsTourWaiting = 'Not done yet';
   // A step with nothing to do but read
   rsTourReadOn = 'Read this, then click Next';

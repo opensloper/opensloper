@@ -32,7 +32,7 @@ unit Sloper.UI.TourPanel;
 interface
 
 uses
-  Classes, SysUtils, Controls, Forms, ExtCtrls, StdCtrls, Buttons, Menus, Graphics, Sloper.Core.Geometry, Sloper.Core.Tour,
+  Classes, SysUtils, Controls, Forms, ExtCtrls, StdCtrls, ComCtrls, Buttons, Menus, Graphics, Sloper.Core.Geometry, Sloper.Core.Tour,
   Sloper.Document.PatternDocument, Sloper.Editor.Tour, Sloper.API.TourCaller, Sloper.UI.Canvas, Sloper.UI.TourAnchors;
 
 type
@@ -83,8 +83,11 @@ type
     FShowIndex: integer;
     FShowTimer: TTimer;
     FLit: TControl;
-    FPanel, FButtonRow, FStatus, FStatusButtons, FShowMeHolder: TPanel;
-    FHeading, FStatusLabel: TLabel;
+    FPanel, FButtonRow, FSpeedRow, FStatus, FStatusButtons, FShowMeHolder: TPanel;
+    FHeading, FStatusLabel, FSpeedValue: TLabel;
+    FSpeedBar: TTrackBar;
+    // Show me's speed in per cent, kept in the settings
+    FSpeed: integer;
     FText: TMemo;
     FStatusText: TTourText;
     FMarker: TTourMarker;
@@ -132,6 +135,7 @@ type
     procedure MoreClick(Sender: TObject);
     procedure MarkerButtonClick(Sender: TObject);
     procedure MarkerClick(Sender: TObject);
+    procedure SpeedChange(Sender: TObject);
     procedure StartOverClick(Sender: TObject);
     procedure StartFromClick(Sender: TObject);
     procedure TutorialClick(Sender: TObject);
@@ -191,8 +195,10 @@ const
   // The lines of the step's text the panel shows; longer text scrolls
   PANEL_TEXT_LINES = 3;
   MEMO_MARGINS = 16;
-  // How long Show me rests on what an item uses before doing it, in ms
+  // How long Show me rests on what an item uses before doing it, in ms, at
+  // the default speed
   SHOW_ME_REST = 700;
+  SPEED_BAR_WIDTH = 160;
   TOUR_BLUE = $D67425;
   // The bubble's arrow on each side, the side facing the target
   MARKER_ARROWS: array[TTourBubbleSide] of string = ('◀ ', ' ▶', '▲ ', '▼ ');
@@ -302,8 +308,8 @@ begin
   Result.Parent := AParent;
 end;
 
-// Top to bottom: the heading and close button, the step's text, the check
-// with its buttons, then Back, More, Hide marker, Show me and Next
+// Top to bottom: the heading and close button, the step's text, Show me's
+// speed, the check with its buttons, then Back, More, Hide marker, Show me and Next
 procedure TTourPanel.CreatePanel(Host: TWinControl);
 var
   Top, Buttons, Left: TPanel;
@@ -311,6 +317,7 @@ var
   Item: TMenuItem;
   Measure: TBitmap;
   LineHeight: integer;
+  SpeedLabel: TLabel;
 
   function Row(AParent: TWinControl; AAlign: TAlign): TPanel;
   begin
@@ -372,6 +379,45 @@ begin
   FText.Height := PANEL_TEXT_LINES * LineHeight + FForm.Scale96ToForm(MEMO_MARGINS);
   FText.BorderSpacing.Top := FForm.Scale96ToForm(PANEL_GAP);
   FText.Parent := FPanel;
+  // Show me's speed: its name, the slider, then its value. Sized by hand
+  // when shown, as the status line is
+  FSpeedRow := TPanel.Create(Self);
+  FSpeedRow.BevelOuter := bvNone;
+  FSpeedRow.ParentColor := True;
+  FSpeedRow.Align := alTop;
+  FSpeedRow.Top := 1500;
+  FSpeedRow.BorderSpacing.Top := FForm.Scale96ToForm(PANEL_GAP);
+  FSpeedRow.Parent := FPanel;
+  SpeedLabel := TLabel.Create(Self);
+  SpeedLabel.Caption := rsTourSpeed;
+  SpeedLabel.Layout := tlCenter;
+  SpeedLabel.Align := alLeft;
+  SpeedLabel.Left := 0;
+  SpeedLabel.BorderSpacing.Right := FForm.Scale96ToForm(PANEL_GAP);
+  SpeedLabel.Parent := FSpeedRow;
+  FSpeed := UserTourSpeed;
+  FSpeedBar := TTrackBar.Create(Self);
+  FSpeedBar.Min := TOUR_SPEED_MIN;
+  FSpeedBar.Max := TOUR_SPEED_MAX;
+  FSpeedBar.Frequency := TOUR_SPEED_STEP;
+  FSpeedBar.LineSize := TOUR_SPEED_STEP;
+  FSpeedBar.PageSize := TOUR_SPEED_STEP;
+  FSpeedBar.TickStyle := tsNone;
+  FSpeedBar.Position := FSpeed;
+  FSpeedBar.Hint := rsTourSpeedHint;
+  FSpeedBar.ShowHint := True;
+  FSpeedBar.Width := FForm.Scale96ToForm(SPEED_BAR_WIDTH);
+  FSpeedBar.Align := alLeft;
+  FSpeedBar.Left := 1000;
+  FSpeedBar.OnChange := @SpeedChange;
+  FSpeedBar.Parent := FSpeedRow;
+  FSpeedValue := TLabel.Create(Self);
+  FSpeedValue.Caption := Format(rsTourSpeedValue, [FSpeed]);
+  FSpeedValue.Layout := tlCenter;
+  FSpeedValue.Align := alLeft;
+  FSpeedValue.Left := 2000;
+  FSpeedValue.BorderSpacing.Left := FForm.Scale96ToForm(PANEL_GAP);
+  FSpeedValue.Parent := FSpeedRow;
   // The step's status, with its buttons.
   // One line, always there, so the panel keeps its height; sized to the
   // buttons when shown, as autosizing stretched them
@@ -535,6 +581,7 @@ begin
   FPanel.Visible := True;
   FNextButton.GetPreferredSize(ButtonWidth, ButtonHeight, True);
   FStatus.Height := ButtonHeight;
+  FSpeedRow.Height := ButtonHeight;
   FButtonRow.Height := ButtonHeight;
   FPanel.Top := -FPanel.Height;
 end;
@@ -920,7 +967,7 @@ begin
     Shown := Assigned(Control);
   end;
   if Shown then
-    FShowTimer.Interval := SHOW_ME_REST
+    FShowTimer.Interval := TourSpeedDelay(SHOW_ME_REST, FSpeed)
   else
     FShowTimer.Interval := 1;
   FShowTimer.Enabled := True;
@@ -1002,6 +1049,26 @@ procedure TTourPanel.MarkerClick(Sender: TObject);
 begin
   FMarkerHidden := True;
   Place;
+end;
+
+// Snapped to its steps, and kept for the next tour; a settings file that
+// cannot be written loses only that
+procedure TTourPanel.SpeedChange(Sender: TObject);
+var
+  Speed: integer;
+  Err: string;
+begin
+  Speed := Round(FSpeedBar.Position / TOUR_SPEED_STEP) * TOUR_SPEED_STEP;
+  if FSpeedBar.Position <> Speed then
+  begin
+    FSpeedBar.Position := Speed;
+    Exit;
+  end;
+  FSpeedValue.Caption := Format(rsTourSpeedValue, [Speed]);
+  if Speed = FSpeed then
+    Exit;
+  FSpeed := Speed;
+  SaveUserTourSpeed(Speed, Err);
 end;
 
 procedure TTourPanel.StartOverClick(Sender: TObject);

@@ -182,6 +182,11 @@ function TourProgressView(ATour: TTour; const Progress: TTourProgress): TTourPro
 // scaled. As web/src/ui/tourPanel.ts's placeBubble
 function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;
   out Side: TTourBubbleSide): TPoint;
+// How long Show me takes for what lasts BaseMs at the default speed, at
+// Speed per cent: four times as long at the slowest, a quarter at the
+// fastest, so each step either way scales it alike. Speed outside the range
+// is taken as its nearest end. As web/src/ui/tourPanel.ts's tourDelay
+function TourSpeedDelay(BaseMs, Speed: integer): integer;
 // Where a place is, in mm, from the pattern's names; False, saying why, when
 // what it names is not there
 function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;
@@ -1212,6 +1217,12 @@ begin
     Result.Text := rsTourFinishedState
   else
     Result.Text := rsTourNotStarted;
+end;
+
+function TourSpeedDelay(BaseMs, Speed: integer): integer;
+begin
+  Speed := EnsureRange(Speed, TOUR_SPEED_MIN, TOUR_SPEED_MAX);
+  Result := Round(BaseMs * Power(4, (TOUR_SPEED_DEFAULT - Speed) / (TOUR_SPEED_MAX - TOUR_SPEED_DEFAULT)));
 end;
 
 function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;

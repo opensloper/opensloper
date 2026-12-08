@@ -72,6 +72,7 @@ type
     procedure TestProfileNumbersIgnoreLocale;
     procedure TestTourProgressKept;
     procedure TestTourHint;
+    procedure TestTourSpeedKept;
   end;
 
 implementation
@@ -170,6 +171,32 @@ begin
     FSettings.Reset;
     SetTourProgress(FSettings.TourProgress, 'card-wallet', 'outline', False);
     AssertFalse('a tour was started', FSettings.TourHintWanted);
+  finally
+    DeleteFile(FileName);
+  end;
+end;
+
+// Show me's speed is saved with the other settings kept, read back, and
+// kept in its range; the default is not written
+procedure TTestSettings.TestTourSpeedKept;
+var
+  FileName, Err: string;
+begin
+  FileName := GetTempFileName(GetTempDir, 'oss');
+  try
+    AssertEquals('the default', TOUR_SPEED_DEFAULT, FSettings.TourSpeed);
+    AssertTrue('not written', Pos('tourSpeed', FSettings.SaveToText) = 0);
+    FSettings.SideTab := 'variables';
+    AssertTrue(Err, FSettings.SaveToFile(FileName, Err));
+    AssertTrue(Err, SaveTourSpeedToFile(FileName, 20, Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertEquals('kept', 'variables', FSettings.SideTab);
+    AssertEquals(20, FSettings.TourSpeed);
+    AssertTrue(Err, SaveTourSpeedToFile(FileName, 500, Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertEquals('at most the fastest', TOUR_SPEED_MAX, FSettings.TourSpeed);
+    AssertTrue(Err, FSettings.LoadFromText('{"format": "opensloper-settings", "version": 1, "tourSpeed": -7}', Err));
+    AssertEquals('at least the slowest', TOUR_SPEED_MIN, FSettings.TourSpeed);
   finally
     DeleteFile(FileName);
   end;
