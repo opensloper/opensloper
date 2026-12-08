@@ -5,10 +5,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md). Everything no
 ## Roadmap
 
 1. **Web version**: the engine in WebAssembly under a TypeScript editor (see [Web version](web-version.md)). The Design, Publish and Measurements apps are a beta at opensloper.com/design/, /publish/ and /measurements/. The web Publish app has every side panel tab but Claude's; its Patterns tab records an added file by its name rather than its path from the layout. Machine DXF stays a desktop export. The web editor's Save as into another folder keeps the measurement file's path as the pattern recorded it, where the desktop works it out again from the new place; the editor could do so when a granted folder holds both files.
-2. **Storage interface for the web apps**: Open, Save and Save as go through a storage interface. By default that is the user's machine, as now. It could also be a server at a given address that speaks a documented storage API (list, open, save with the version it was based on, rename, delete, history), so a hosted library can sit behind the editor.
-   - Saving over a newer version is refused until the change is taken in, as with file watching on the desktop.
-   - The editor's side lives in `web/` under the GPL and names no particular service.
-   - The address goes into the page's `connect-src`.
+2. **Storage server for the web apps** (#331): the apps open and save through a storage interface (see Files and storage in [Web version](web-version.md)), with the user's machine as its one storage. Next is the server backend for the storage API that page describes, which a host turns on with `storage.json`, and a library dialog to browse it, tested against a fake server in the browser tests. The Measurements tab's Save does not yet say when a write is refused.
 
 A community release follows once the apps prove easy to use.
 

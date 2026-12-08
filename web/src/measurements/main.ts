@@ -26,7 +26,8 @@ import { recordsField, stringField } from '../engine/replies.ts';
 import { Autosave, type Work, type WorkFiles } from '../ui/autosave.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
-import { FileAccess, MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
+import { MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
+import { createStorage, type StoredFile, writeFailed } from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
@@ -101,9 +102,9 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
 
 class MeasurementsApp {
   private readonly document: MeasurementDocument;
-  private readonly files = FileAccess.create();
+  private readonly files = createStorage();
   private readonly autosave: Autosave;
-  private fileHandle: FileSystemFileHandle | undefined;
+  private fileHandle: StoredFile | undefined;
   private diskText: string | undefined;
   // The link the design app handed the open set over with, passed back when
   // it is saved so the design app takes it again; '' for a set opened here
@@ -510,7 +511,7 @@ class MeasurementsApp {
     }
     const handle = await this.files.openMeasurements(this.fileHandle);
     if (handle !== undefined) {
-      await this.openFile(await handle.getFile(), handle);
+      await this.openFile(await this.files.read(handle), handle);
     }
   }
 
@@ -552,7 +553,7 @@ class MeasurementsApp {
 
   // A file that cannot be read keeps the set open, and says why. Changes not
   // saved are dropped only when the user agrees.
-  private async openFile(file: File, handle?: FileSystemFileHandle): Promise<void> {
+  private async openFile(file: File, handle?: StoredFile): Promise<void> {
     if (this.fileBusy) {
       return;
     }
@@ -679,7 +680,7 @@ class MeasurementsApp {
       let handle = saveAs ? undefined : this.fileHandle;
       if (files !== undefined) {
         if (handle !== undefined && !(await files.mayWrite(handle))) {
-          showMessage(STRINGS.writeRefused(handle.name));
+          showMessage(STRINGS.writeRefused(files.nameOf(handle)));
           return;
         }
         handle ??= await files.chooseSave(name, 'measurements', this.fileHandle);
@@ -700,21 +701,23 @@ class MeasurementsApp {
         showMessage(STRINGS.downloaded(name));
         return;
       }
-      if (this.fileHandle !== undefined && (await handle.isSameEntry(this.fileHandle))) {
-        if ((await (await handle.getFile()).text()) !== this.diskText) {
-          showMessage(STRINGS.measureFileChanged(handle.name));
+      if (this.fileHandle !== undefined && (await files.same(handle, this.fileHandle))) {
+        if ((await (await files.read(handle)).text()) !== this.diskText) {
+          showMessage(STRINGS.measureFileChanged(files.nameOf(handle)));
           return;
         }
       }
-      if (!(await files.write(handle, text))) {
-        showMessage(STRINGS.writeRefused(handle.name));
+      const result = await files.write(handle, text);
+      if (!result.written) {
+        showMessage(writeFailed(result.reason, files.nameOf(handle)));
         return;
       }
-      this.fileHandle = handle;
+      const savedName = files.nameOf(result.file);
+      this.fileHandle = result.file;
       this.diskText = text;
-      await this.document.saved(text, handle.name);
-      announceSaved({ name: handle.name, text, handle, link: this.link });
-      showMessage(STRINGS.saved(handle.name));
+      await this.document.saved(text, savedName);
+      announceSaved({ name: savedName, text, handle: result.file, link: this.link });
+      showMessage(STRINGS.saved(savedName));
     } finally {
       this.fileBusy = false;
     }

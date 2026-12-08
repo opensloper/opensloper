@@ -6,11 +6,12 @@
 // panel has the Pieces tab, which turns, flips and unplaces the selected
 // piece, places and packs, and holds the tray, and the Problems tab at its
 // foot. The title names the layout, and the status bar has a message and the
-// count of problems, which opens the Problems tab. Nothing leaves the
-// machine: the files are read in the browser and given to the engine as text.
+// count of problems, which opens the Problems tab. Files are opened and saved
+// through the storage (storage.ts) and given to the engine as text.
 import { LayoutDocument } from '../document/layoutDocument.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
-import { FileAccess, LAYOUT_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import { LAYOUT_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import { createStorage, type StoredFile, writeFailed } from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import type { Vec2 } from '../editor/view.ts';
 import { Engine } from '../engine/engine.ts';
@@ -187,12 +188,12 @@ class PublishApp {
   // Each command's keys, as Mod+Z, from the engine's tables
   private readonly shortcuts: ReadonlyMap<string, string>;
   // Where the browser lets files be opened and saved in place
-  private readonly files = FileAccess.create();
+  private readonly files = createStorage();
   // The layout's file, once opened from one or saved to one; Save writes it
-  private layoutHandle: FileSystemFileHandle | undefined;
+  private layoutHandle: StoredFile | undefined;
   // The file the paths the layout's sources record start from: the layout's,
   // or the pattern a new layout was started for
-  private sourcesHandle: FileSystemFileHandle | undefined;
+  private sourcesHandle: StoredFile | undefined;
   private saving = false;
   private readonly autosave: Autosave;
   // A layout started for a pattern whose files were not all chosen: once
@@ -555,7 +556,9 @@ class PublishApp {
       files
         .openLayout(this.sourcesHandle)
         .then(async (handles) =>
-          this.openFiles(await Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle })))),
+          this.openFiles(
+            await Promise.all(handles.map(async (handle) => ({ file: await files.read(handle), handle }))),
+          ),
         ),
     );
   }
@@ -581,7 +584,7 @@ class PublishApp {
       // Leave to write is asked while the click still counts
       let handle = saveAs ? undefined : this.layoutHandle;
       if (handle !== undefined && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(handle.name));
+        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       handle ??= await files.chooseSave(name, 'layout', this.sourcesHandle);
@@ -589,16 +592,17 @@ class PublishApp {
         return;
       }
       const text = await this.document.text();
-      if (!(await files.write(handle, text))) {
-        showMessage(STRINGS.writeRefused(handle.name));
+      const result = await files.write(handle, text);
+      if (!result.written) {
+        showMessage(writeFailed(result.reason, files.nameOf(handle)));
         return;
       }
       await this.document.saved(text);
-      this.layoutHandle = handle;
-      this.sourcesHandle = handle;
-      this.document.fileName = handle.name;
+      this.layoutHandle = result.file;
+      this.sourcesHandle = result.file;
+      this.document.fileName = files.nameOf(result.file);
       this.showState();
-      showMessage(STRINGS.saved(handle.name));
+      showMessage(STRINGS.saved(files.nameOf(result.file)));
     } finally {
       this.saving = false;
     }
@@ -625,8 +629,8 @@ class PublishApp {
         const result = await files.findBeside(from, path, askNow);
         if (result.file !== undefined) {
           // oxlint-disable-next-line no-await-in-loop
-          found.set(path, await (await result.file.getFile()).text());
-        } else if (result.needsLeave !== undefined) {
+          found.set(path, await (await files.read(result.file)).text());
+        } else if (result.needsLeave) {
           needsLeave = true;
         }
       }
@@ -640,7 +644,7 @@ class PublishApp {
       let result = await search(askNow);
       if (askNow && result.found.size === 0 && !result.needsLeave) {
         // oxlint-disable-next-line no-await-in-loop
-        if ((await files.grantFolder(from)) === undefined) {
+        if (!(await files.grantFolder(from))) {
           break;
         }
         // oxlint-disable-next-line no-await-in-loop
@@ -762,7 +766,7 @@ class PublishApp {
   // otherwise the first pattern starts a layout, as on the desktop. The file
   // it came from, when the browser gives it, is where Save writes, and where
   // the files the sources still need are looked for.
-  private async openFiles(chosen: { file: File; handle: FileSystemFileHandle | undefined }[]): Promise<void> {
+  private async openFiles(chosen: { file: File; handle: StoredFile | undefined }[]): Promise<void> {
     const layout = chosen.find((each) => hasExtension(each.file, LAYOUT_EXTENSION));
     const pattern = chosen.find((each) => hasExtension(each.file, PATTERN_EXTENSION));
     if (layout === undefined && pattern === undefined) {

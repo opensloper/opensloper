@@ -3,10 +3,11 @@
 // Measurements App). The app giving them opens the other's page in a new tab
 // while the click counts, with HANDOFF_PARAM in its address; that page says
 // it is ready, and is sent the files: each one's name, its text, and, where
-// the browser has File System Access, its handle, so the app opened saves
+// there is a storage (storage.ts), the file it holds, so the app opened saves
 // to the same files. Both pages share the site, so nothing leaves the browser.
 // An app that saves a measurement set says so to the others (announceSaved),
 // so the design app takes the set again, as the desktop's watches its file.
+import type { StoredFile } from './storage.ts';
 
 // The address's parameter that says files are on their way
 const HANDOFF_PARAM = 'handoff';
@@ -19,7 +20,7 @@ const RECEIVE_WAIT_MS = 30_000;
 export interface HandedFile {
   name: string;
   text: string;
-  handle: FileSystemFileHandle | undefined;
+  handle: StoredFile | undefined;
 }
 
 // The files handed over, and the link the giving app knows them by, which
@@ -38,7 +39,7 @@ interface FilesMessage extends Handoff {
 export interface SavedSet {
   name: string;
   text: string;
-  handle: FileSystemFileHandle | undefined;
+  handle: StoredFile | undefined;
   link: string;
 }
 

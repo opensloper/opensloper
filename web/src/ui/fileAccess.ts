@@ -3,8 +3,10 @@
 // from a file saves back to it, and the files it names are found beside it from a
 // folder the user grants once, which the browser keeps (IndexedDB holds the
 // folder's handle, never the files). Elsewhere the app falls back to
-// uploading and downloading. Nothing leaves the machine.
+// uploading and downloading. Nothing leaves the machine. It is the storage
+// the apps use where the browser has the API (storage.ts).
 import { allRecords, FOLDERS_STORE, putRecord } from './browserStore.ts';
+import type { FileKind, Found, Storage, WriteResult } from './storage.ts';
 import { STRINGS } from './strings.ts';
 
 // The pickers and permissions, which the DOM library does not declare yet
@@ -138,14 +140,7 @@ async function storedFolders(): Promise<FileSystemDirectoryHandle[]> {
   return (await allRecords(FOLDERS_STORE)).filter((item) => item instanceof FileSystemDirectoryHandle);
 }
 
-// What a search beside the pattern found: the file, or a folder that holds
-// the pattern but needs the user's leave to be read
-export interface Found {
-  file: FileSystemFileHandle | undefined;
-  needsLeave: FileSystemDirectoryHandle | undefined;
-}
-
-export class FileAccess {
+export class FileAccess implements Storage {
   private readonly pickers: FilePickers;
   // Kept here too, should the browser's storage be closed to the page
   private folders: FileSystemDirectoryHandle[] = [];
@@ -159,6 +154,18 @@ export class FileAccess {
   static create(): FileAccess | undefined {
     const found = pickers();
     return found === undefined ? undefined : new FileAccess(found);
+  }
+
+  nameOf(file: FileSystemFileHandle): string {
+    return file.name;
+  }
+
+  async read(file: FileSystemFileHandle): Promise<File> {
+    return file.getFile();
+  }
+
+  async same(a: FileSystemFileHandle, b: FileSystemFileHandle): Promise<boolean> {
+    return a.isSameEntry(b);
   }
 
   // A pattern, with its measurement file if the user picks that too; empty when cancelled
@@ -247,7 +254,7 @@ export class FileAccess {
   // Where to save a new file; undefined when cancelled
   async chooseSave(
     suggestedName: string,
-    kind: 'pattern' | 'measurements' | 'layout',
+    kind: FileKind,
     startIn: FileSystemHandle | undefined,
   ): Promise<FileSystemFileHandle | undefined> {
     const types = { pattern: PATTERN_TYPE(), measurements: MEASUREMENTS_TYPE(), layout: LAYOUT_TYPE() };
@@ -267,8 +274,8 @@ export class FileAccess {
   }
 
   // Asks for a folder that holds the pattern and its measurements, which is
-  // remembered; undefined when cancelled
-  async grantFolder(startIn: FileSystemHandle | undefined): Promise<FileSystemDirectoryHandle | undefined> {
+  // remembered; false when cancelled
+  async grantFolder(startIn: FileSystemHandle | undefined): Promise<boolean> {
     let folder: FileSystemDirectoryHandle;
     try {
       folder = await this.pickers.showDirectoryPicker({
@@ -278,7 +285,7 @@ export class FileAccess {
       });
     } catch (error: unknown) {
       if (cancelled(error)) {
-        return undefined;
+        return false;
       }
       throw error;
     }
@@ -291,7 +298,7 @@ export class FileAccess {
         // Kept for this visit only
       }
     }
-    return folder;
+    return true;
   }
 
   // The file a pattern records, by its path from the pattern, in a granted
@@ -299,7 +306,7 @@ export class FileAccess {
   // folder, which needs a click the user has just made.
   async findBeside(pattern: FileSystemFileHandle, path: string, ask: boolean): Promise<Found> {
     await this.loadFolders();
-    let needsLeave: FileSystemDirectoryHandle | undefined;
+    let needsLeave = false;
     for (const folder of this.folders) {
       // One folder after another: each may ask the user
       // oxlint-disable-next-line no-await-in-loop
@@ -309,14 +316,14 @@ export class FileAccess {
       }
       // oxlint-disable-next-line no-await-in-loop
       if (!(await permission(folder, 'readwrite', ask))) {
-        needsLeave ??= folder;
+        needsLeave = true;
         continue;
       }
       const parts = walkPath(place.slice(0, -1), path);
       // oxlint-disable-next-line no-await-in-loop
       const file = parts === undefined ? undefined : await fileAt(folder, parts);
       if (file !== undefined) {
-        return { file, needsLeave: undefined };
+        return { file, needsLeave: false };
       }
     }
     return { file: undefined, needsLeave };
@@ -335,15 +342,18 @@ export class FileAccess {
     return undefined;
   }
 
-  // Writes the file, asking for leave first: call it while the user's click counts
-  async write(handle: FileSystemFileHandle, text: string): Promise<boolean> {
+  // Writes the file, asking for leave first: call it while the user's click
+  // counts. A file on the machine is written as it is; what changed on disk
+  // since it was opened is for the app to check, as the desktop's file
+  // watching does.
+  async write(handle: FileSystemFileHandle, text: string): Promise<WriteResult> {
     if (!(await permission(handle, 'readwrite', true))) {
-      return false;
+      return { written: false, reason: 'refused' };
     }
     const stream = await handle.createWritable();
     await stream.write(text);
     await stream.close();
-    return true;
+    return { written: true, file: handle };
   }
 
   // Asks for leave to write the file while the user's click counts; false when refused

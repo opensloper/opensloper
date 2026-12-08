@@ -174,6 +174,13 @@ A run of changes to a number is one undo step, as the desktop's spin boxes merge
 
 File watching is dropped on the web. File formats do not change.
 
+**The storage interface.** The apps open and save files through a storage (`Storage` in `ui/storage.ts`), so they need not know where files are kept (issue #331):
+
+- A file is a `StoredFile`, which the apps keep to save to again, put in the work in progress and hand to another app's tab. They never look inside it: the storage gives its name (`nameOf`) and contents (`read`), and says whether two are the same file (`same`).
+- The storage has the pickers (open a pattern, a layout, sources, a measurement file, choose where to save), asks leave to write (`mayWrite`), writes, and finds a file a pattern or layout names by its path from that file (`findBeside`, `pathBetween`, `grantFolder`).
+- A write is written, refused, or refused because the file has changed since it was opened, so saving never overwrites a change made elsewhere. A written file is given back, as a server's version changes with each write.
+- The user's machine, through File System Access, is the storage for now (`FileAccess`). A storage server, below, is to follow. With no storage, files are uploaded and downloaded.
+
 **Opening and saving.** Files are opened and saved on the user's machine through the File System Access API where the browser has it (Chromium-based browsers; `FileAccess` in `ui/fileAccess.ts`). Elsewhere they are uploaded and downloaded. With the API:
 
 - Open and Measurements… use the browser's pickers, which start beside the pattern.
@@ -187,6 +194,28 @@ File watching is dropped on the web. File formats do not change.
 - A folder the browser has stopped letting the page read is read again from the same button, as asking needs a click.
 - A set chosen with Measurements… is recorded by its path from the pattern when a granted folder holds both, else by its name.
 - The Measurements tab's Save writes to the set's file, found the same way, else chosen. The file is chosen before the edits are made, so cancelling keeps them waiting.
+
+**A storage server** (to follow, issue #331) lets a host keep users' files in a library of its own. The apps name no particular service; a host turns it on, and other hosts are unaffected.
+
+- **Turning it on.** The host puts `storage.json` beside each app's `index.html`. Without it the apps work as above. It holds `api`, the storage API's address on the same origin, ending in `/`; `name`, what the apps call the storage; and `signIn`, the page that signs the user in, to which the app adds `?next=` and its own address.
+- **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
+- **Paths** are relative to the top of the user's library, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between the library, the desktop and the web unchanged.
+- **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
+- **Files are checked.** The server accepts only the OpenSloper files their extension names (`.sloper`, `.slm`, `.slayout`) and stores them as they are.
+
+The storage API, at the address `api` gives. Bodies are JSON; an error is a status with `{"error": code, "message": text}`.
+
+| Request | Answer |
+| --- | --- |
+| `GET session` | `{"user", "csrfToken"}`; 401 when not signed in |
+| `GET files?folder=PATH` | The folder's `folders` (names) and `files`, each `{"name", "path", "version", "modified", "size"}`; the top is `folder=` |
+| `GET file?path=PATH` | `{"path", "version", "modified", "text"}`; with `&version=V`, that version from its history; 404 when there is none |
+| `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`. `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest; 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
+| `POST move` with `{"from", "to", "baseVersion"}` | `{"path", "version"}`: renamed or moved; 409 as for `PUT` |
+| `DELETE file?path=PATH&baseVersion=V` | 204; 409 `changed` when V is not the latest |
+| `GET history?path=PATH` | `{"versions"}`, newest first, each `{"version", "modified", "size"}` |
+
+A file in the library is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
 
 **Work in progress** is kept in browser storage, so a closed tab loses nothing. It never leaves the machine (`Autosave` in `ui/autosave.ts`).
 

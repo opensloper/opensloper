@@ -1,10 +1,9 @@
 // The web design app, as Sloper.Design.MainForm: starts the engine, builds
 // the toolbar and the tools from the engine's tables, opens and saves files
-// as text on the user's machine, and passes keys to the canvas. Nothing is
-// sent anywhere: the files stay in the browser. Where the browser has File
-// System Access (FileAccess) a pattern saves back to the file it came from
-// and its measurement file is found beside it; elsewhere files are uploaded
-// and downloaded.
+// as text through the storage (storage.ts), and passes keys to the canvas.
+// Where there is a storage, as File System Access on the user's machine, a
+// pattern saves back to the file it came from and its measurement file is
+// found beside it; elsewhere files are uploaded and downloaded.
 import { PatternDocument } from '../document/patternDocument.ts';
 import { Engine, EngineError } from '../engine/engine.ts';
 import {
@@ -30,7 +29,8 @@ import { ProblemsPanel } from '../ui/problemsPanel.ts';
 import { MaterialsDialog } from '../ui/materialDialog.ts';
 import { PrintDialog } from '../ui/printDialog.ts';
 import { MaterialsPanel } from '../ui/materialPanel.ts';
-import { FileAccess, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import { MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MeasurementsPanel } from '../ui/measurementsPanel.ts';
 import { ObjectsPanel } from '../ui/objectsPanel.ts';
@@ -335,9 +335,9 @@ class DesignApp {
   // The measurement file the open pattern names, while it has none
   private wantedMeasurements = '';
   // Files in place, where the browser can; the pattern's file and its set's when opened so
-  private readonly files = FileAccess.create();
-  private patternHandle: FileSystemFileHandle | undefined;
-  private measurementsHandle: FileSystemFileHandle | undefined;
+  private readonly files = createStorage();
+  private patternHandle: StoredFile | undefined;
+  private measurementsHandle: StoredFile | undefined;
   // The link the set was last handed to the Measurements app with, so its
   // save is taken again here even without file handles
   private editLink = '';
@@ -485,7 +485,7 @@ class DesignApp {
     if (this.files !== undefined) {
       const files = this.files;
       // The file it is written to, chosen before the edits are made
-      let target: FileSystemFileHandle | undefined;
+      let target: StoredFile | undefined;
       this.measurements.saver = {
         prepare: async (path, isNew) => {
           target = await this.measurementsTarget(files, path);
@@ -495,12 +495,16 @@ class DesignApp {
           // A new set is recorded where it was put, when the pattern's folder is known
           const recorded =
             isNew && this.patternHandle !== undefined ? await files.pathBetween(this.patternHandle, target) : undefined;
-          return recorded ?? (isNew ? target.name : path);
+          return recorded ?? (isNew ? files.nameOf(target) : path);
         },
         write: async (_path, text) => {
+          if (target === undefined) {
+            return;
+          }
+          const result = await files.write(target, text);
           // The tab then says what was saved
-          if (target !== undefined && (await files.write(target, text))) {
-            this.measurementsHandle = target;
+          if (result.written) {
+            this.measurementsHandle = result.file;
           }
         },
       };
@@ -1040,11 +1044,12 @@ class DesignApp {
       if (handle === undefined) {
         return;
       }
-      if (!(await files.write(handle, text))) {
-        showMessage(STRINGS.writeRefused(handle.name));
+      const result = await files.write(handle, text);
+      if (!result.written) {
+        showMessage(writeFailed(result.reason, files.nameOf(handle)));
         return;
       }
-      await this.useMeasurementsFile(files, handle);
+      await this.useMeasurementsFile(files, result.file);
     }
     this.side.open('measurements');
   }
@@ -1088,8 +1093,8 @@ class DesignApp {
   // same file, or, without file handles, the one handed over to be edited
   private async takeSavedSet(saved: SavedSet): Promise<void> {
     const same =
-      saved.handle !== undefined && this.measurementsHandle !== undefined
-        ? await saved.handle.isSameEntry(this.measurementsHandle)
+      this.files !== undefined && saved.handle !== undefined && this.measurementsHandle !== undefined
+        ? await this.files.same(saved.handle, this.measurementsHandle)
         : saved.link !== '' && saved.link === this.editLink;
     if (!same) {
       return;
@@ -1116,7 +1121,9 @@ class DesignApp {
       files
         .openPattern(this.patternHandle)
         .then(async (handles) =>
-          this.openFiles(await Promise.all(handles.map(async (handle) => ({ file: await handle.getFile(), handle })))),
+          this.openFiles(
+            await Promise.all(handles.map(async (handle) => ({ file: await files.read(handle), handle }))),
+          ),
         ),
     );
   }
@@ -1131,7 +1138,7 @@ class DesignApp {
     this.run(
       files.openOtherPattern(this.patternHandle).then(async (handle) => {
         if (handle !== undefined) {
-          await this.importVariablesFrom(await handle.getFile());
+          await this.importVariablesFrom(await files.read(handle));
         }
         return undefined;
       }),
@@ -1195,15 +1202,15 @@ class DesignApp {
   }
 
   // Recorded by its path from the pattern when a granted folder holds both, else by its name
-  private async useMeasurementsFile(files: FileAccess, handle: FileSystemFileHandle): Promise<void> {
+  private async useMeasurementsFile(files: Storage, handle: StoredFile): Promise<void> {
     const path = this.patternHandle === undefined ? undefined : await files.pathBetween(this.patternHandle, handle);
-    await this.useMeasurements(await handle.getFile(), path);
+    await this.useMeasurements(await files.read(handle), path);
     this.measurementsHandle = handle;
   }
 
   // The set's file to write: the one it came from, else the one the pattern
   // names in a granted folder, else one the user chooses
-  private async measurementsTarget(files: FileAccess, path: string): Promise<FileSystemFileHandle | undefined> {
+  private async measurementsTarget(files: Storage, path: string): Promise<StoredFile | undefined> {
     if (this.measurementsHandle !== undefined) {
       return this.measurementsHandle;
     }
@@ -1226,8 +1233,8 @@ class DesignApp {
       return;
     }
     let found = await files.findBeside(pattern, wanted, true);
-    if (found.file === undefined && found.needsLeave === undefined) {
-      if ((await files.grantFolder(pattern)) === undefined) {
+    if (found.file === undefined && !found.needsLeave) {
+      if (!(await files.grantFolder(pattern))) {
         this.offerFind(wanted);
         return;
       }
@@ -1795,7 +1802,7 @@ class DesignApp {
 
   // A pattern file, and its measurement file when it is among those chosen
   // or, with File System Access, in a granted folder that holds the pattern
-  private async openFiles(chosen: { file: File; handle: FileSystemFileHandle | undefined }[]): Promise<void> {
+  private async openFiles(chosen: { file: File; handle: StoredFile | undefined }[]): Promise<void> {
     const pattern = chosen.find((each) => each.file.name.toLowerCase().endsWith(PATTERN_EXTENSION));
     if (pattern === undefined) {
       if (chosen[0] !== undefined) {
@@ -1830,7 +1837,7 @@ class DesignApp {
 
   // Opens the pattern, noting the measurement file it names, and the file it
   // came from when the browser gives it
-  private async openPattern(pattern: File, handle: FileSystemFileHandle | undefined): Promise<void> {
+  private async openPattern(pattern: File, handle: StoredFile | undefined): Promise<void> {
     await this.tour.end();
     const answer = await this.document.call('open', { text: await pattern.text() });
     this.editLink = '';
@@ -1889,7 +1896,7 @@ class DesignApp {
       // Leave to write is asked while the click still counts, before the engine is
       let handle = saveAs ? undefined : this.patternHandle;
       if (handle !== undefined && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(handle.name));
+        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       handle ??= await files.chooseSave(name, 'pattern', this.patternHandle ?? this.measurementsHandle);
@@ -1905,19 +1912,20 @@ class DesignApp {
       if (numberField(snapshot, 'generation') !== generation) {
         return;
       }
-      if (!(await files.write(handle, text))) {
-        showMessage(STRINGS.writeRefused(handle.name));
+      const result = await files.write(handle, text);
+      if (!result.written) {
+        showMessage(writeFailed(result.reason, files.nameOf(handle)));
         return;
       }
       await this.document.call('editor_save_complete', { revision });
       if (this.document.state.generation === generation) {
-        this.patternHandle = handle;
-        this.document.fileName = handle.name;
+        this.patternHandle = result.file;
+        this.document.fileName = files.nameOf(result.file);
         this.updateState();
         if (this.document.state.modified) {
           void this.autosave.flush();
         }
-        showMessage(STRINGS.saved(handle.name));
+        showMessage(STRINGS.saved(files.nameOf(result.file)));
       }
     } finally {
       this.saving = false;
