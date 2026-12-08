@@ -147,6 +147,8 @@ type
     TourProgress: TTourProgressArray;
     // The user closed the canvas's hint offering the first tour
     TourHintClosed: boolean;
+    // Show me's speed in per cent, TOUR_SPEED_DEFAULT unless the user moved it
+    TourSpeed: integer;
     constructor Create;
     // Whether the Design app offers the first tour on an empty canvas: until
     // the hint is closed or any tour started
@@ -215,6 +217,12 @@ function UserTourHintWanted: boolean;
 // Notes that the user closed the hint, keeping the other settings
 function SaveUserTourHintClosed(out ErrorMessage: string): boolean;
 function SaveTourHintClosedToFile(const FileName: string; out ErrorMessage: string): boolean;
+// Show me's speed kept, as TAppSettings.TourSpeed; the default when the
+// settings cannot be read
+function UserTourSpeed: integer;
+// Notes Show me's speed, keeping the other settings
+function SaveUserTourSpeed(Speed: integer; out ErrorMessage: string): boolean;
+function SaveTourSpeedToFile(const FileName: string; Speed: integer; out ErrorMessage: string): boolean;
 
 resourcestring
   rsSettingsWrongFormat = 'This is not an OpenSloper settings file';
@@ -223,7 +231,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.AppPaths, Sloper.Core.Geometry;
+  SysUtils, Math, fpjson, Sloper.Core.JSON, Sloper.Core.AppPaths, Sloper.Core.Geometry;
 
 const
   SETTINGS_FORMAT = 'opensloper-settings';
@@ -318,6 +326,7 @@ begin
   RolePresets := nil;
   TourProgress := nil;
   TourHintClosed := False;
+  TourSpeed := TOUR_SPEED_DEFAULT;
 end;
 
 function TAppSettings.TourHintWanted: boolean;
@@ -533,6 +542,8 @@ begin
     Obj.Add('showDependents', ShowDependents);
     if TourHintClosed then
       Obj.Add('tourHintClosed', True);
+    if TourSpeed <> TOUR_SPEED_DEFAULT then
+      Obj.Add('tourSpeed', TourSpeed);
     if MaterialDialogSplit > 0 then
       Obj.Add('materialDialogSplit', MaterialDialogSplit);
     Obj.Add('measureUnit', MEASURE_UNIT_NAMES[Preferences.MeasureUnit]);
@@ -613,6 +624,8 @@ begin
       ShowProblems := Shown;
     if GetJSONBoolean(Obj, 'tourHintClosed', Shown) then
       TourHintClosed := Shown;
+    if GetJSONInteger(Obj, 'tourSpeed', Split) then
+      TourSpeed := Max(TOUR_SPEED_MIN, Min(Split, TOUR_SPEED_MAX));
     if GetJSONBoolean(Obj, 'showDependents', Shown) then
       ShowDependents := Shown;
     if GetJSONInteger(Obj, 'materialDialogSplit', Split) and (Split > 0) then
@@ -881,6 +894,43 @@ begin
     if not Settings.LoadFromFile(FileName, ErrorMessage) then
       Exit(False);
     Settings.TourHintClosed := True;
+    Result := Settings.SaveToFile(FileName, ErrorMessage);
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function UserTourSpeed: integer;
+var
+  Settings: TAppSettings;
+  Reason: string;
+begin
+  Settings := TAppSettings.Create;
+  try
+    if Settings.LoadFromFile(TAppPaths.SettingsFile, Reason) then
+      Result := Settings.TourSpeed
+    else
+      Result := TOUR_SPEED_DEFAULT;
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function SaveUserTourSpeed(Speed: integer; out ErrorMessage: string): boolean;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Result := SaveTourSpeedToFile(TAppPaths.SettingsFile, Speed, ErrorMessage);
+end;
+
+function SaveTourSpeedToFile(const FileName: string; Speed: integer; out ErrorMessage: string): boolean;
+var
+  Settings: TAppSettings;
+begin
+  Settings := TAppSettings.Create;
+  try
+    if not Settings.LoadFromFile(FileName, ErrorMessage) then
+      Exit(False);
+    Settings.TourSpeed := Max(TOUR_SPEED_MIN, Min(Speed, TOUR_SPEED_MAX));
     Result := Settings.SaveToFile(FileName, ErrorMessage);
   finally
     FreeAndNil(Settings);

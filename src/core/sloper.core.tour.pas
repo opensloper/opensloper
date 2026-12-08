@@ -47,6 +47,13 @@ const
   TOUR_MAX_TEXT = 2000;
   TOUR_MAX_LINE = 200;
 
+  // Show me's speed, in per cent, kept in the settings: the default is the
+  // pace Show me always had; the Tour panel moves it in steps
+  TOUR_SPEED_MIN = 0;
+  TOUR_SPEED_MAX = 100;
+  TOUR_SPEED_DEFAULT = 50;
+  TOUR_SPEED_STEP = 10;
+
 type
   // What a bubble points at
   TTourTargetKind = (ttNone, ttTool, ttCommand, ttTab, ttProperty, ttDrawAs, ttObject);

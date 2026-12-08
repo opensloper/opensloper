@@ -67,6 +67,7 @@ type
     procedure TestVariableFormulasIgnoreCase;
     procedure TestItemMessages;
     procedure TestBubblePlace;
+    procedure TestSpeedDelay;
     procedure TestProgressView;
   end;
 
@@ -734,6 +735,18 @@ begin
   finally
     FreeAndNil(Tour);
   end;
+end;
+
+// Show me's pace: the default as it always was, four times as long at the
+// slowest, a quarter at the fastest, and out of range taken as the end
+procedure TTestTourRunner.TestSpeedDelay;
+begin
+  AssertEquals('the default', 700, TourSpeedDelay(700, TOUR_SPEED_DEFAULT));
+  AssertEquals('slowest', 2800, TourSpeedDelay(700, TOUR_SPEED_MIN));
+  AssertEquals('fastest', 175, TourSpeedDelay(700, TOUR_SPEED_MAX));
+  AssertEquals('a step slower', 1400, TourSpeedDelay(700, 25));
+  AssertEquals('below the range', 2800, TourSpeedDelay(700, -10));
+  AssertEquals('above the range', 175, TourSpeedDelay(700, 250));
 end;
 
 procedure TTestTourRunner.TestBubblePlace;
