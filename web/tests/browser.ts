@@ -3,7 +3,7 @@
 // for the body data the app sets for tests.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, relative } from 'node:path';
 import { launch, type Browser, type KeyInput, type Page } from 'puppeteer-core';
@@ -30,6 +30,8 @@ export interface ServeOptions {
   root?: string;
   // Changes a file as it is served, by its path under the root, as a new build would
   alter?: (file: string, data: Buffer) => Buffer;
+  // Answers a request itself, as a storage server beside the app; false leaves it to the files
+  handle?: (request: IncomingMessage, response: ServerResponse) => boolean;
 }
 
 // Serves the app until close is called, which drops every connection, so
@@ -37,6 +39,9 @@ export interface ServeOptions {
 export async function serveApp(options: ServeOptions = {}): Promise<{ port: number; close: () => void }> {
   const root = options.root ?? 'out/design';
   const server = createServer((request, response) => {
+    if (options.handle?.(request, response) === true) {
+      return;
+    }
     let address: string;
     try {
       address = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);

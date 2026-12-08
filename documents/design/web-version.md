@@ -179,7 +179,7 @@ File watching is dropped on the web. File formats do not change.
 - A file is a `StoredFile`, which the apps keep to save to again, put in the work in progress and hand to another app's tab. They never look inside it: the storage gives its name (`nameOf`) and contents (`read`), and says whether two are the same file (`same`).
 - The storage has the pickers (open a pattern, a layout, sources, a measurement file, choose where to save), asks leave to write (`mayWrite`), writes, and finds a file a pattern or layout names by its path from that file (`findBeside`, `pathBetween`, `grantFolder`).
 - A write is written, refused, or refused because the file has changed since it was opened, so saving never overwrites a change made elsewhere. A written file is given back, as a server's version changes with each write.
-- The user's machine, through File System Access, is the storage for now (`FileAccess`). A storage server, below, is to follow. With no storage, files are uploaded and downloaded.
+- `createStorage` picks it as the app starts: a library on a storage server, below, when the host offers one; else the user's machine through File System Access (`FileAccess`); else none, and files are uploaded and downloaded.
 
 **Opening and saving.** Files are opened and saved on the user's machine through the File System Access API where the browser has it (Chromium-based browsers; `FileAccess` in `ui/fileAccess.ts`). Elsewhere they are uploaded and downloaded. With the API:
 
@@ -195,9 +195,9 @@ File watching is dropped on the web. File formats do not change.
 - A set chosen with Measurements… is recorded by its path from the pattern when a granted folder holds both, else by its name.
 - The Measurements tab's Save writes to the set's file, found the same way, else chosen. The file is chosen before the edits are made, so cancelling keeps them waiting.
 
-**A storage server** (to follow, issue #331) lets a host keep users' files in a library of its own. The apps name no particular service; a host turns it on, and other hosts are unaffected.
+**A storage server** (issue #331) lets a host keep users' files in a library of its own (`LibraryStorage` in `ui/libraryStorage.ts`). The apps name no particular service; a host turns it on, and other hosts are unaffected.
 
-- **Turning it on.** The host puts `storage.json` beside each app's `index.html`. Without it the apps work as above. It holds `api`, the storage API's address on the same origin, ending in `/`; `name`, what the apps call the storage; and `signIn`, the page that signs the user in, to which the app adds `?next=` and its own address.
+- **Turning it on.** The host replaces the `storage.json` beside each app's `index.html`. The build's own holds `{}`, no library, and the apps work as above. The service worker never keeps it: it comes from the network, and offline the answer is `{}`, so the apps work on the machine. It holds `api`, the storage API's address on the same origin, ending in `/`; `name`, what the apps call the storage; and `signIn`, the page that signs the user in, to which the app adds `?next=` and its own address.
 - **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
 - **Paths** are relative to the top of the user's library, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between the library, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
@@ -216,6 +216,16 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 | `GET history?path=PATH` | `{"versions"}`, newest first, each `{"version", "modified", "size"}` |
 
 A file in the library is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
+
+**The library dialog** (`ui/libraryDialog.ts`) is Open and Save as for the library:
+
+- It says who is signed in. Signed out, it links to the host's sign-in page in a new tab, coming back to the app, and has Try again.
+- It lists a folder's folders and the files of the kinds asked for, with Up. Open takes the file chosen; it is read at the version it was listed at, so a later save conflicts only with a real change.
+- Save as takes a name, which may name new folders below the one shown (`copies/copy`), and adds the extension. A file already there is replaced only when the user agrees, from its latest version.
+- It starts in the folder of the file open, else the one last used.
+- **On this computer…** turns to the user's machine: File System Access where the browser has it, else uploading and downloading (`BrowserFiles` in `ui/browserFiles.ts`), so the machine stays a click away.
+- A pattern opened from the library finds its measurement file by its path, and a layout its sources, with no folder to grant.
+- A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
 
 **Work in progress** is kept in browser storage, so a closed tab loses nothing. It never leaves the machine (`Autosave` in `ui/autosave.ts`).
 

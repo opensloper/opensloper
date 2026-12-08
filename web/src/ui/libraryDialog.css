@@ -1,0 +1,95 @@
+/* The library dialog of the design, publish and measurements pages: Open
+   and Save in a library on a storage server (libraryDialog.ts) */
+.library-dialog {
+  width: min(520px, 92vw);
+  padding: 12px;
+  border: 1px solid #c8c5bc;
+  background: #f2f1ed;
+}
+.library-dialog::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+.library-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.library-who,
+.library-path {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  color: #5d636b;
+}
+.library-path[hidden],
+.library-sign-in[hidden],
+.library-dialog button[hidden] {
+  display: none;
+}
+.library-list {
+  height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid #c8c5bc;
+  background: #fff;
+}
+.library-list li {
+  padding: 3px 8px;
+  cursor: default;
+}
+.library-list li:hover {
+  background: #e8f0fb;
+}
+.library-list li[aria-selected='true'] {
+  color: #fff;
+  background: #2574d6;
+}
+.library-list .library-folder {
+  font-weight: 600;
+}
+.library-list .library-empty {
+  color: #5d636b;
+}
+.library-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.library-name[hidden] {
+  display: none;
+}
+.library-name input {
+  flex: 1;
+  font: inherit;
+}
+.library-notes {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+  color: #d13438;
+}
+.library-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.library-spacer {
+  flex: 1;
+}
+.library-dialog button {
+  padding: 3px 12px;
+  font: inherit;
+  border: 1px solid #c8c5bc;
+  border-radius: 3px;
+  background: #fbfaf7;
+}
+.library-dialog button.default {
+  color: #fff;
+  background: #2574d6;
+  border-color: #2574d6;
+}
+.library-dialog button:disabled {
+  opacity: 0.6;
+}

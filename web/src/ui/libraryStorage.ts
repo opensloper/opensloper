@@ -1,0 +1,401 @@
+// A library on a storage server the host offers, as the storage the apps
+// open and save through (storage.ts). The host turns it on with storage.json
+// beside the app's page, which names the storage API's address on the same
+// origin, so the site's own sign-in and cookies serve it and the page's
+// connect-src 'self' allows it. The API is in documents/design/web-version.md
+// (A storage server). Files on the user's machine stay a click away, in the
+// library dialog, through the machine's own storage. The apps name no
+// particular service.
+import { baseName } from './download.ts';
+import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION, relativePath, walkPath } from './fileAccess.ts';
+import { LibraryDialog } from './libraryDialog.ts';
+import {
+  isLibraryFile,
+  type FileKind,
+  type Found,
+  type LibraryFile,
+  type Storage,
+  type StoredFile,
+  type WriteResult,
+} from './storage.ts';
+import { STRINGS } from './strings.ts';
+
+const CONFIG_FILE = 'storage.json';
+const EXTENSIONS: Record<FileKind, string> = {
+  pattern: PATTERN_EXTENSION,
+  measurements: MEASUREMENTS_EXTENSION,
+  layout: LAYOUT_EXTENSION,
+};
+
+export interface LibraryConfig {
+  // The storage API's address, ending in /
+  api: URL;
+  // What the apps call the library
+  name: string;
+  // The page that signs the user in
+  signIn: URL;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+// An address on the page's own origin, or undefined
+function sameOrigin(address: unknown): URL | undefined {
+  if (typeof address !== 'string' || address === '') {
+    return undefined;
+  }
+  try {
+    const url = new URL(address, window.location.href);
+    return url.origin === window.location.origin ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// The host's storage.json, or undefined when it offers no library: the
+// build's own, {}, or none, or one that cannot be read (as offline) or names
+// another origin
+export async function readLibraryConfig(): Promise<LibraryConfig | undefined> {
+  let data: unknown;
+  try {
+    const response = await fetch(CONFIG_FILE, { cache: 'no-store', credentials: 'same-origin' });
+    if (!response.ok) {
+      return undefined;
+    }
+    data = await response.json();
+  } catch {
+    return undefined;
+  }
+  if (!isObject(data)) {
+    return undefined;
+  }
+  const api = sameOrigin(data.api);
+  const signIn = sameOrigin(data.signIn);
+  const name = text(data.name);
+  if (api === undefined || signIn === undefined || name === undefined || !api.pathname.endsWith('/')) {
+    return undefined;
+  }
+  return { api, name, signIn };
+}
+
+export type Session = { state: 'in'; user: string } | { state: 'out' } | { state: 'unreachable' };
+
+export interface ListedFile {
+  name: string;
+  path: string;
+  version: string;
+}
+
+export interface Listing {
+  folders: string[];
+  files: ListedFile[];
+}
+
+// A file as the API gives it
+export interface FileText {
+  path: string;
+  version: string;
+  text: string;
+}
+
+type PutAnswer =
+  { ok: true; version: string } | { ok: false; status: number; error: string | undefined; message: string | undefined };
+
+// The storage API's requests (documents/design/web-version.md)
+export class LibraryClient {
+  private readonly api: URL;
+  private csrfToken: string | undefined;
+
+  constructor(api: URL) {
+    this.api = api;
+  }
+
+  async session(): Promise<Session> {
+    let response: Response;
+    try {
+      response = await this.request('GET', 'session');
+    } catch {
+      return { state: 'unreachable' };
+    }
+    if (response.status === 401) {
+      this.csrfToken = undefined;
+      return { state: 'out' };
+    }
+    const data: unknown = response.ok ? await response.json().catch(() => undefined) : undefined;
+    const user = isObject(data) ? text(data.user) : undefined;
+    const token = isObject(data) ? text(data.csrfToken) : undefined;
+    if (user === undefined || token === undefined) {
+      return { state: 'unreachable' };
+    }
+    this.csrfToken = token;
+    return { state: 'in', user };
+  }
+
+  // The folder's folders and files; throws when it cannot be listed
+  async list(folder: string): Promise<Listing> {
+    const response = await this.request('GET', 'files', { folder });
+    if (!response.ok) {
+      throw new Error(`${response.status}`);
+    }
+    const data: unknown = await response.json();
+    const folders =
+      isObject(data) && Array.isArray(data.folders) ? data.folders.filter((each) => typeof each === 'string') : [];
+    const files: ListedFile[] = [];
+    if (isObject(data) && Array.isArray(data.files)) {
+      for (const each of data.files) {
+        if (isObject(each)) {
+          const name = text(each.name);
+          const path = text(each.path);
+          const version = text(each.version);
+          if (name !== undefined && path !== undefined && version !== undefined) {
+            files.push({ name, path, version });
+          }
+        }
+      }
+    }
+    return { folders, files };
+  }
+
+  // The file, at the version given or the latest; undefined when there is none
+  async get(path: string, version?: string): Promise<FileText | undefined> {
+    const response = await this.request('GET', 'file', version === undefined ? { path } : { path, version });
+    if (response.status === 404) {
+      return undefined;
+    }
+    if (!response.ok) {
+      throw new Error(`${response.status}`);
+    }
+    const data: unknown = await response.json();
+    const gotVersion = isObject(data) ? text(data.version) : undefined;
+    const gotText = isObject(data) ? text(data.text) : undefined;
+    if (gotVersion === undefined || gotText === undefined) {
+      throw new Error('a file with no version or text');
+    }
+    return { path, version: gotVersion, text: gotText };
+  }
+
+  async put(path: string, body: string, baseVersion: string | null): Promise<PutAnswer> {
+    if (this.csrfToken === undefined) {
+      await this.session();
+    }
+    const response = await this.request('PUT', 'file', undefined, { path, text: body, baseVersion });
+    const data: unknown = await response.json().catch(() => undefined);
+    if (response.ok) {
+      const version = isObject(data) ? text(data.version) : undefined;
+      if (version !== undefined) {
+        return { ok: true, version };
+      }
+    }
+    return {
+      ok: false,
+      status: response.status,
+      error: isObject(data) ? text(data.error) : undefined,
+      message: isObject(data) ? text(data.message) : undefined,
+    };
+  }
+
+  private async request(
+    method: string,
+    endpoint: string,
+    query?: Record<string, string>,
+    body?: unknown,
+  ): Promise<Response> {
+    const url = new URL(endpoint, this.api);
+    for (const [key, value] of Object.entries(query ?? {})) {
+      url.searchParams.set(key, value);
+    }
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (method !== 'GET' && this.csrfToken !== undefined) {
+      headers['X-CSRFToken'] = this.csrfToken;
+    }
+    return fetch(url, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+}
+
+function folderOf(path: string): string {
+  return path.split('/').slice(0, -1).join('/');
+}
+
+function libraryFile(path: string, version: string | null): LibraryFile {
+  return { storage: 'library', path, name: baseName(path), version };
+}
+
+export class LibraryStorage implements Storage {
+  private readonly client: LibraryClient;
+  private readonly local: Storage;
+  private readonly dialog: LibraryDialog;
+  // The folder last opened from or saved to, where the dialog starts next
+  private folder = '';
+  // Texts read or written, by path and version, so a file just picked is not fetched twice
+  private readonly texts = new Map<string, string>();
+
+  constructor(config: LibraryConfig, local: Storage) {
+    this.client = new LibraryClient(config.api);
+    this.local = local;
+    this.dialog = new LibraryDialog(this.client, config.name, config.signIn);
+  }
+
+  nameOf(file: StoredFile): string {
+    return isLibraryFile(file) ? file.name : this.local.nameOf(file);
+  }
+
+  async read(file: StoredFile): Promise<File> {
+    if (!isLibraryFile(file)) {
+      return this.local.read(file);
+    }
+    const key = `${file.path}\n${file.version ?? ''}`;
+    let body = this.texts.get(key);
+    if (body === undefined) {
+      const got = await this.client.get(file.path, file.version ?? undefined);
+      if (got === undefined) {
+        throw new Error(STRINGS.libraryMissing(file.name));
+      }
+      body = got.text;
+    }
+    return new File([body], file.name);
+  }
+
+  async same(a: StoredFile, b: StoredFile): Promise<boolean> {
+    if (isLibraryFile(a) || isLibraryFile(b)) {
+      return isLibraryFile(a) && isLibraryFile(b) && a.path === b.path;
+    }
+    return this.local.same(a, b);
+  }
+
+  async openPattern(startIn: StoredFile | undefined): Promise<StoredFile[]> {
+    return this.openOne([PATTERN_EXTENSION], startIn, async (local) => this.local.openPattern(local));
+  }
+
+  async openLayout(startIn: StoredFile | undefined): Promise<StoredFile[]> {
+    return this.openOne([LAYOUT_EXTENSION, PATTERN_EXTENSION], startIn, async (local) => this.local.openLayout(local));
+  }
+
+  async openSources(kind: 'pattern' | 'measurements', startIn: StoredFile | undefined): Promise<StoredFile[]> {
+    return this.openOne([EXTENSIONS[kind]], startIn, async (local) => this.local.openSources(kind, local));
+  }
+
+  async openOtherPattern(startIn: StoredFile | undefined): Promise<StoredFile | undefined> {
+    const [file] = await this.openOne([PATTERN_EXTENSION], startIn, async (local) => {
+      const chosen = await this.local.openOtherPattern(local);
+      return chosen === undefined ? [] : [chosen];
+    });
+    return file;
+  }
+
+  async openMeasurements(startIn: StoredFile | undefined): Promise<StoredFile | undefined> {
+    const [file] = await this.openOne([MEASUREMENTS_EXTENSION], startIn, async (local) => {
+      const chosen = await this.local.openMeasurements(local);
+      return chosen === undefined ? [] : [chosen];
+    });
+    return file;
+  }
+
+  async chooseSave(
+    suggestedName: string,
+    kind: FileKind,
+    startIn: StoredFile | undefined,
+  ): Promise<StoredFile | undefined> {
+    const choice = await this.dialog.save(suggestedName, EXTENSIONS[kind], this.startFolder(startIn));
+    if (choice === 'local') {
+      return this.local.chooseSave(suggestedName, kind, isLibraryFile(startIn) ? undefined : startIn);
+    }
+    if (choice === undefined) {
+      return undefined;
+    }
+    this.folder = folderOf(choice.path);
+    return libraryFile(choice.path, choice.version);
+  }
+
+  // The server says whether it takes the file when it is written
+  async mayWrite(file: StoredFile): Promise<boolean> {
+    return isLibraryFile(file) ? true : this.local.mayWrite(file);
+  }
+
+  async write(file: StoredFile, body: string): Promise<WriteResult> {
+    if (!isLibraryFile(file)) {
+      return this.local.write(file, body);
+    }
+    const answer = await this.client.put(file.path, body, file.version);
+    if (answer.ok) {
+      this.texts.set(`${file.path}\n${answer.version}`, body);
+      return { written: true, file: libraryFile(file.path, answer.version) };
+    }
+    if (answer.status === 409) {
+      return { written: false, reason: 'changed' };
+    }
+    if (answer.status === 401) {
+      return { written: false, reason: 'refused', message: STRINGS.librarySignedOut(file.name) };
+    }
+    return { written: false, reason: 'refused', ...(answer.message === undefined ? {} : { message: answer.message }) };
+  }
+
+  // In the library the file is at its path from the one that names it, as on disk
+  async findBeside(from: StoredFile, path: string, ask: boolean): Promise<Found> {
+    if (!isLibraryFile(from)) {
+      return this.local.findBeside(from, path, ask);
+    }
+    const parts = walkPath(from.path.split('/').slice(0, -1), path);
+    if (parts === undefined) {
+      return { file: undefined, needsLeave: false };
+    }
+    try {
+      const got = await this.client.get(parts.join('/'));
+      if (got === undefined) {
+        return { file: undefined, needsLeave: false };
+      }
+      this.texts.set(`${got.path}\n${got.version}`, got.text);
+      return { file: libraryFile(got.path, got.version), needsLeave: false };
+    } catch {
+      return { file: undefined, needsLeave: false };
+    }
+  }
+
+  async pathBetween(from: StoredFile, to: StoredFile): Promise<string | undefined> {
+    if (isLibraryFile(from) || isLibraryFile(to)) {
+      return isLibraryFile(from) && isLibraryFile(to)
+        ? relativePath(from.path.split('/'), to.path.split('/'))
+        : undefined;
+    }
+    return this.local.pathBetween(from, to);
+  }
+
+  // The library needs no folder granted: what a file names is found by its path
+  async grantFolder(startIn: StoredFile | undefined): Promise<boolean> {
+    return isLibraryFile(startIn) ? true : this.local.grantFolder(startIn);
+  }
+
+  private startFolder(startIn: StoredFile | undefined): string {
+    return isLibraryFile(startIn) ? folderOf(startIn.path) : this.folder;
+  }
+
+  // The dialog, for one file in the library or files on this computer
+  private async openOne(
+    extensions: string[],
+    startIn: StoredFile | undefined,
+    local: (startIn: StoredFile | undefined) => Promise<StoredFile[]>,
+  ): Promise<StoredFile[]> {
+    const choice = await this.dialog.open(extensions, this.startFolder(startIn));
+    if (choice === 'local') {
+      return local(isLibraryFile(startIn) ? undefined : startIn);
+    }
+    if (choice === undefined) {
+      return [];
+    }
+    this.folder = folderOf(choice.path);
+    return [libraryFile(choice.path, choice.version)];
+  }
+}

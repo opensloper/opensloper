@@ -69,6 +69,27 @@ resourcestring
   rsWriteRefused = 'OpenSloper was not allowed to write %s';
   // Saving over a file that changed since it was opened
   rsFileChanged = '%s has changed since it was opened. Open it again, or save your edits as a different file.';
+  // The library dialog, for a storage server the host offers
+  rsLibraryOpenTitle = 'Open from %s';
+  rsLibrarySaveTitle = 'Save to %s';
+  rsLibrarySignedInAs = 'Signed in as %s';
+  rsLibrarySignInAbout = 'Sign in to open and save files in %s, then try again.';
+  rsLibrarySignIn = 'Sign in';
+  rsLibraryTryAgain = 'Try again';
+  rsLibraryUnreachable = '%s cannot be reached. Try again, or use a file on this computer.';
+  rsLibrarySignedOut = '%s was not saved: you are no longer signed in to the library. Sign in, then save again.';
+  rsLibraryMissing = '%s is no longer in the library';
+  rsLibraryUp = 'Up';
+  rsLibraryUpHint = 'The folder this one is in';
+  rsLibraryEmpty = 'Nothing here yet';
+  rsLibraryName = 'Name';
+  rsLibraryOpen = 'Open';
+  rsLibrarySave = 'Save';
+  rsLibraryCancel = 'Cancel';
+  rsLibraryThisComputer = 'On this computer…';
+  rsLibraryThisComputerHint = 'Use a file on this computer instead';
+  rsLibraryReplace = '%s is already there. Replace it?';
+  rsLibraryBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
   // The kinds of file the pickers offer
   rsPatternFiles = 'OpenSloper pattern';
   rsMeasurementFiles = 'OpenSloper measurements';
@@ -336,7 +357,13 @@ begin
     Sloper.Editor.Captions.rsPaper, Sloper.API.WebText.rsPrintOpen, Sloper.API.WebText.rsPrintOpenHint,
     Sloper.API.WebText.rsPrintDownload, Sloper.API.WebText.rsPrintDownloadHint, Sloper.API.WebText.rsPrintClose,
     Sloper.API.WebText.rsPrintMaking, Sloper.API.WebText.rsPrintOpened, Sloper.API.WebText.rsPrintDownloaded,
-    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsPatternFiles,
+    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsLibraryOpenTitle,
+    Sloper.API.WebText.rsLibrarySaveTitle, Sloper.API.WebText.rsLibrarySignedInAs, Sloper.API.WebText.rsLibrarySignInAbout,
+    Sloper.API.WebText.rsLibrarySignIn, Sloper.API.WebText.rsLibraryTryAgain, Sloper.API.WebText.rsLibraryUnreachable,
+    Sloper.API.WebText.rsLibrarySignedOut, Sloper.API.WebText.rsLibraryMissing, Sloper.API.WebText.rsLibraryUp,
+    Sloper.API.WebText.rsLibraryUpHint, Sloper.API.WebText.rsLibraryEmpty, Sloper.API.WebText.rsLibraryName, Sloper.API.WebText.rsLibraryOpen,
+    Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
+    Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
     Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
     Sloper.API.WebText.rsWorkLeftOver, Sloper.API.WebText.rsWorkOpen, Sloper.API.WebText.rsWorkDiscard,

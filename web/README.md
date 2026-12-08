@@ -68,6 +68,7 @@ Built into `out/measurements`, step by step (`documents/design/open-items.md`).
 ## The Design and Publish apps
 
 - **File System Access**, in Chrome and Edge, saves files in place. It also finds a pattern's measurement file, or a layout's patterns, in a folder granted once. Other browsers upload and download files.
+- **A library** on a storage server, where the host offers one with `storage.json` beside each app, is where Open and Save as go, with the user's machine a click away (`documents/design/web-version.md`, Files and storage). The build's `storage.json` offers none.
 - **Work not yet saved** is kept in the browser (OPFS). It is offered back after the tab that had it closes.
 - **A service worker** keeps each app for offline use and installing. An Update button shows when a new build is ready.
 
@@ -109,7 +110,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory web/out/measurements   
 (cd web && npm run test:browser)   # the apps in headless Chromium; SCREENSHOT=name keeps name.png
 ```
 
-- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts`, `appLinks.ts`, which serves the apps side by side to hand files between them and take a saved set back, and `tour.ts`, which runs the tote bag and card wallet tours with Show me.
+- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts`, `appLinks.ts`, which serves the apps side by side to hand files between them and take a saved set back, `library.ts`, which opens and saves through a library on a stand-in storage server (`fakeLibrary.ts`), and `tour.ts`, which runs the tote bag and card wallet tours with Show me.
 - They use `/usr/bin/chromium` on Linux and Google Chrome in `/Applications` on macOS. Set `CHROMIUM` to use another browser.
 - If `npm` is not found, put the `venv` on the path first: `export PATH=$PWD/../venv/bin:$PATH`.
 

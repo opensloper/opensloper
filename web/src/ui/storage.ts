@@ -1,25 +1,58 @@
 // Where the web apps open and save files: the storage interface the apps
 // call for Open, Save, Save as and finding the files a pattern or layout
-// names, so they need not know where files are kept. The user's machine,
-// through File System Access (FileAccess in fileAccess.ts), is the one
-// storage for now; a storage server a host offers is to follow (issue #331,
-// documents/design/web-version.md). Without a storage the apps upload and
-// download files instead.
+// names, so they need not know where files are kept (issue #331,
+// documents/design/web-version.md):
+// - the user's machine, through File System Access (FileAccess in
+//   fileAccess.ts), where the browser has it;
+// - a library on a storage server the host offers with storage.json beside
+//   the app (LibraryStorage in libraryStorage.ts), with the user's machine
+//   still a click away; where the browser has no File System Access, that is
+//   uploading and downloading (BrowserFiles in browserFiles.ts);
+// - neither: no storage, and the apps upload and download files themselves.
+import { BrowserFiles } from './browserFiles.ts';
 import { FileAccess } from './fileAccess.ts';
+import { LibraryStorage, readLibraryConfig } from './libraryStorage.ts';
 import { STRINGS } from './strings.ts';
+
+// A file in the library: its path from the library's top, with /, its name,
+// and the version it was read or written at (null for one not yet written)
+export interface LibraryFile {
+  storage: 'library';
+  path: string;
+  name: string;
+  version: string | null;
+}
+
+// A file uploaded, or to be downloaded, where the browser has no File System
+// Access: its name, and its contents once there are some
+export interface BrowserFile {
+  storage: 'browser';
+  name: string;
+  file: File | undefined;
+}
 
 // A file a storage holds, as the apps keep it to save to again. It is cloned
 // into IndexedDB with the work in progress and handed between the apps'
 // tabs, so it must survive structured cloning. The apps never look inside:
 // they ask the storage for its name and contents.
-export type StoredFile = FileSystemFileHandle;
+export type StoredFile = FileSystemFileHandle | LibraryFile | BrowserFile;
+
+export function isLibraryFile(file: StoredFile | undefined): file is LibraryFile {
+  return file !== undefined && 'storage' in file && file.storage === 'library';
+}
+
+export function isBrowserFile(file: StoredFile | undefined): file is BrowserFile {
+  return file !== undefined && 'storage' in file && file.storage === 'browser';
+}
 
 export type FileKind = 'pattern' | 'measurements' | 'layout';
 
 // What a write did: written gives the file as it now is, to save to next
-// time; refused, the storage did not let the page write it; changed, the
-// file has changed since it was opened, so writing would lose that change
-export type WriteResult = { written: true; file: StoredFile } | { written: false; reason: 'refused' | 'changed' };
+// time; refused, the storage did not take it, with the reason it gave where
+// there is one; changed, the file has changed since it was opened, so
+// writing would lose that change
+export type WriteResult =
+  { written: true; file: StoredFile } | { written: false; reason: 'refused' | 'changed'; message?: string };
 
 // What a search for a file a pattern or layout names found: the file, or
 // whether a place that may hold it needs the user's leave to be read, which
@@ -69,12 +102,22 @@ export interface Storage {
   grantFolder(startIn: StoredFile | undefined): Promise<boolean>;
 }
 
-// The storage the browser offers, or undefined, when files are uploaded and downloaded
-export function createStorage(): Storage | undefined {
-  return FileAccess.create();
+// The storage for this page: the host's library when it offers one, with the
+// machine beside it, else the machine where the browser has File System
+// Access, else undefined, when files are uploaded and downloaded
+export async function createStorage(): Promise<Storage | undefined> {
+  const local = FileAccess.create();
+  const config = await readLibraryConfig();
+  if (config === undefined) {
+    return local;
+  }
+  return new LibraryStorage(config, local ?? new BrowserFiles());
 }
 
 // What the status bar says when a write was not done
-export function writeFailed(reason: 'refused' | 'changed', name: string): string {
-  return reason === 'refused' ? STRINGS.writeRefused(name) : STRINGS.fileChanged(name);
+export function writeFailed(result: { reason: 'refused' | 'changed'; message?: string }, name: string): string {
+  if (result.reason === 'changed') {
+    return STRINGS.fileChanged(name);
+  }
+  return result.message ?? STRINGS.writeRefused(name);
 }
