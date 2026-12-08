@@ -16,11 +16,12 @@ Changed, Fixed and Removed under each version.
 ### Added
 
 - Guided tours in the Design app, desktop and web: Help → Tours… starts the
-  tote bag or card wallet tour, whose bubble says what to do, points at the tool, tab or
-  field to use, and with Show me does the step for you. The dialog remembers
-  how far you got, with Continue and Start from step…. A new user is offered
-  the tote bag tour on the empty canvas, and the site's home page links to it
-  (#292).
+  tote bag or card wallet tour. A Tour panel above the canvas says what to
+  do at each step and whether it is done, and a small marker points at the
+  tool, tab, field or object to use. Show me does the step for you, at the
+  speed you choose. The dialog remembers how far you got, with Continue and
+  Start from step…. A new user is offered the tote bag tour on the empty
+  canvas, and the site's home page links to it (#292).
 - Right-clicking an object in the Design app, desktop and web, offers the commands that fit
   what is selected, with Select Here and Connected submenus to pick the
   objects under the pointer or those linked to the one clicked (#283).
@@ -31,6 +32,15 @@ Changed, Fixed and Removed under each version.
 ### Fixed
 
 - Drape no longer crashes on Windows when pairing the pieces of a seam (#299).
+- On Windows, PDFs with an embedded font have their text again: it was
+  empty, so it would not print or copy (#302).
+- On Windows, layouts and drapes store the paths of their patterns and
+  measurement files with `/`, as on other systems; files already saved with
+  `\` still open (#308).
+- On Windows, an unsaved pattern keeps its measurement file's path as given,
+  rather than with `\` turned into `/` (#302).
+- On Windows, stopping the Claude tab's answer ends it at once, rather than
+  after a minute (#302).
 - The Main material's ID 0, as `list_materials` gives it before Main is
   changed, now names it in the API's material methods, which refused it.
 - A line's second click lines up with its first even before that is a
