@@ -50,22 +50,36 @@ interface KeptProgress {
   finished: boolean;
 }
 
-function readProgress(): Record<string, KeptProgress> {
+// The progress kept, from the storage's text: the bundled tours' only, so
+// nothing else the storage holds, such as __proto__, becomes a member
+export function progressFromText(text: string | null): Record<string, KeptProgress> {
   const kept: Record<string, KeptProgress> = {};
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(PROGRESS_KEY) ?? '{}');
-    if (isRecord(parsed)) {
-      for (const [name, value] of Object.entries(parsed)) {
-        const step = isRecord(value) ? stringField(value, 'step') : undefined;
-        if (isRecord(value) && step !== undefined && step !== '') {
-          kept[name] = { step, finished: booleanField(value, 'finished') ?? false };
-        }
-      }
-    }
+    parsed = JSON.parse(text ?? '{}');
   } catch {
-    // Storage closed to the page, or not ours: no progress
+    return kept;
+  }
+  if (!isRecord(parsed)) {
+    return kept;
+  }
+  for (const name of BUNDLED_TOURS) {
+    const value = Object.hasOwn(parsed, name) ? parsed[name] : undefined;
+    const step = isRecord(value) ? stringField(value, 'step') : undefined;
+    if (isRecord(value) && step !== undefined && step !== '') {
+      kept[name] = { step, finished: booleanField(value, 'finished') ?? false };
+    }
   }
   return kept;
+}
+
+function readProgress(): Record<string, KeptProgress> {
+  try {
+    return progressFromText(window.localStorage.getItem(PROGRESS_KEY));
+  } catch {
+    // Storage closed to the page: no progress
+    return {};
+  }
 }
 
 // Notes that the tour named is at the step; finished, once true, stays true
