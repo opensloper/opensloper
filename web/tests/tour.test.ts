@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { guidePage, parseTourStep, parseTourUI, placeBubble } from '../src/ui/tourPanel.ts';
-import { BUNDLED_TOURS } from '../src/ui/toursDialog.ts';
+import { guidePage, parseTourStep, parseTourUI, placeBubble, tourDelay } from '../src/ui/tourPanel.ts';
+import { BUNDLED_TOURS, tourSpeedOf } from '../src/ui/toursDialog.ts';
 
 const SCREEN = { width: 1000, height: 700 };
 const SIZE = { width: 300, height: 200 };
@@ -38,6 +38,23 @@ void test('level with a tool next to the Tour panel, over the panel', () => {
   assert.equal(placed.side, 'left');
   assert.equal(placed.left, 54);
   assert.equal(placed.top, 100);
+});
+
+void test("Show me's pace: as always at the default, four times as long at the slowest, a quarter at the fastest", () => {
+  assert.equal(tourDelay(700, 50), 700);
+  assert.equal(tourDelay(700, 0), 2800);
+  assert.equal(tourDelay(700, 100), 175);
+  assert.equal(tourDelay(700, 25), 1400);
+  assert.equal(tourDelay(700, -10), 2800);
+  assert.equal(tourDelay(700, 250), 175);
+});
+
+void test('a kept speed is snapped to its steps and kept in its range', () => {
+  assert.equal(tourSpeedOf('20'), 20);
+  assert.equal(tourSpeedOf(23), 20);
+  assert.equal(tourSpeedOf('500'), 100);
+  assert.equal(tourSpeedOf('-7'), 0);
+  assert.equal(tourSpeedOf('fast'), 50);
 });
 
 void test('a tutorial page is a folder of the guide', () => {

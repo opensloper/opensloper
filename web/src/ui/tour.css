@@ -38,6 +38,15 @@
   margin: 0 0 0.5lh;
   white-space: pre-line;
 }
+/* "Speed:", Show me's slider and its value, on one line */
+.tour-speed-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tour-speed-line input {
+  width: 160px;
+}
 /* "Status:" and its value in plain text, on one line, with its buttons */
 .tour-status-line {
   display: flex;

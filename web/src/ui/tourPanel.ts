@@ -10,7 +10,20 @@ import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { STRINGS } from './strings.ts';
-import { closeTourHint, parseStepLines, saveTourProgress, showStepChooser, type TourStepLine } from './toursDialog.ts';
+import {
+  closeTourHint,
+  parseStepLines,
+  readTourSpeed,
+  saveTourProgress,
+  saveTourSpeed,
+  showStepChooser,
+  tourSpeedOf,
+  TOUR_SPEED_DEFAULT,
+  TOUR_SPEED_MAX,
+  TOUR_SPEED_MIN,
+  TOUR_SPEED_STEP,
+  type TourStepLine,
+} from './toursDialog.ts';
 
 // A tutorial's page under the guide's address, from its path under docs/
 // (tutorials/tote-bag.md), as the site builds its pages: a folder each
@@ -115,9 +128,19 @@ export interface TourWindow {
 const GAP_PX = 14;
 const MARGIN_PX = 8;
 const ARROW_PX = 6;
-// How long Show me's pointer takes to move, and rests before the item is done
+// How long Show me's pointer takes to move, and rests before the item is
+// done, at the default speed
 const POINTER_MOVE_MS = 450;
 const POINTER_REST_MS = 250;
+
+// How long Show me takes for what lasts baseMs at the default speed, at
+// speed per cent: four times as long at the slowest, a quarter at the
+// fastest. Speed outside the range is taken as its nearest end. As
+// Sloper.Editor.Tour's TourSpeedDelay
+export function tourDelay(baseMs: number, speed: number): number {
+  const kept = Math.max(TOUR_SPEED_MIN, Math.min(speed, TOUR_SPEED_MAX));
+  return Math.round(baseMs * 4 ** ((TOUR_SPEED_DEFAULT - kept) / (TOUR_SPEED_MAX - TOUR_SPEED_DEFAULT)));
+}
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
@@ -195,6 +218,9 @@ export class TourController {
   private readonly backButton: HTMLButtonElement;
   private readonly moreBox: HTMLSelectElement;
   private readonly markerButton: HTMLButtonElement;
+  private readonly speedValue: HTMLOutputElement;
+  // Show me's speed in per cent, kept in the browser's storage
+  private speed = readTourSpeed();
   // The user hid the bubble, until the step changes
   private markerHidden = false;
   private readonly showMeButton: HTMLButtonElement;
@@ -243,6 +269,25 @@ export class TourController {
     top.append(this.heading, close);
     this.text = make('div', 'tour-text');
     this.text.setAttribute('aria-live', 'polite');
+    // Show me's speed: its name, the slider, then its value
+    const speedLine = make('label', 'tour-speed-line');
+    const speedName = make('span');
+    speedName.textContent = STRINGS.tourSpeed;
+    const speedBar = make('input');
+    speedBar.type = 'range';
+    speedBar.min = String(TOUR_SPEED_MIN);
+    speedBar.max = String(TOUR_SPEED_MAX);
+    speedBar.step = String(TOUR_SPEED_STEP);
+    speedBar.value = String(this.speed);
+    speedBar.title = STRINGS.tourSpeedHint;
+    this.speedValue = make('output');
+    this.speedValue.textContent = STRINGS.tourSpeedValue(this.speed);
+    speedBar.addEventListener('input', () => {
+      this.speed = tourSpeedOf(speedBar.value);
+      this.speedValue.textContent = STRINGS.tourSpeedValue(this.speed);
+      saveTourSpeed(this.speed);
+    });
+    speedLine.append(speedName, speedBar, this.speedValue);
     const statusLine = make('div', 'tour-status-line');
     const statusName = make('span', 'tour-status-name');
     statusName.textContent = STRINGS.tourStatus;
@@ -269,7 +314,7 @@ export class TourController {
     this.nextButton.classList.add('default');
     const spacer = make('span', 'tour-spacer');
     buttons.append(this.backButton, this.moreBox, this.markerButton, spacer, this.showMeButton, this.nextButton);
-    this.panel.append(top, this.text, statusLine, buttons);
+    this.panel.append(top, this.text, speedLine, statusLine, buttons);
     this.bubble = make('div', 'tour-bubble');
     this.bubble.hidden = true;
     this.arrow = make('div', 'tour-arrow');
@@ -552,7 +597,7 @@ export class TourController {
       this.light(widget);
       this.movePointer(widget.getBoundingClientRect());
     }
-    await wait(at === undefined && widget === undefined ? 0 : POINTER_MOVE_MS + POINTER_REST_MS);
+    await wait(at === undefined && widget === undefined ? 0 : tourDelay(POINTER_MOVE_MS + POINTER_REST_MS, this.speed));
     const done = await this.document.call('editor_tour_act', { index });
     const ui = parseTourUI(done.ui);
     if (ui !== undefined) {
@@ -561,6 +606,8 @@ export class TourController {
   }
 
   private movePointer(box: { left: number; top: number; width: number; height: number }): void {
+    // The move takes its share of the item's time at the speed chosen
+    this.pointer.style.transitionDuration = `${String(tourDelay(POINTER_MOVE_MS, this.speed))}ms`;
     this.pointer.style.left = `${String(box.left + box.width / 2)}px`;
     this.pointer.style.top = `${String(box.top + box.height / 2)}px`;
   }
