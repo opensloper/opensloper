@@ -10,7 +10,7 @@ The design of OpenSloper and the reasons behind it, a file per app and the Autom
 | [Publish app](publish-app.md) | Layouts, printing, output profiles, exports, cutting machines, material needed |
 | [Drape app](drape-app.md) | Placing pieces round a body in 3D and draping them in Blender |
 | [Automation API and command line](automation-api.md) | The CLI, the JSON-RPC API, MCP, live editing, the Claude tabs, safety, PNG drawing |
-| [Web version](web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, a Django server |
+| [Web version](web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, hosted as static files |
 | [Tours](tours.md) | The planned guided tours: the tour file, the bubble, Show me and its allowlist |
 | [Open items](open-items.md) | Roadmap, to do, open questions and future ideas |
 

@@ -4,7 +4,11 @@ Part of the [OpenSloper design](../opensloper-design-document.md). Everything no
 
 ## Roadmap
 
-1. **Web version**: the engine in WebAssembly under a TypeScript editor, with a Django server (see [Web version](web-version.md)). The Design, Publish and Measurements apps are a beta at opensloper.com/design/, /publish/ and /measurements/, served by the Django site in `site/`; accounts and subscriptions are next. The web Publish app has every side panel tab but Claude's; its Patterns tab records an added file by its name rather than its path from the layout. Machine DXF stays a desktop export. A marketplace for sellers' patterns is postponed until the editor exists, as it would make the site host user content. Encrypted sync, files encrypted in the browser with a key from the user's passphrase so the server holds blobs it cannot read, is the way to offer sync and backup later if users ask for it; whether that is still personal data under PDPA is for a lawyer, and a lost passphrase loses the files. The web editor's Save as into another folder keeps the measurement file's path as the pattern recorded it, where the desktop works it out again from the new place; the editor could do so when a granted folder holds both files.
+1. **Web version**: the engine in WebAssembly under a TypeScript editor (see [Web version](web-version.md)). The Design, Publish and Measurements apps are a beta at opensloper.com/design/, /publish/ and /measurements/. The web Publish app has every side panel tab but Claude's; its Patterns tab records an added file by its name rather than its path from the layout. Machine DXF stays a desktop export. The web editor's Save as into another folder keeps the measurement file's path as the pattern recorded it, where the desktop works it out again from the new place; the editor could do so when a granted folder holds both files.
+2. **Storage interface for the web apps**: Open, Save and Save as go through a storage interface. By default that is the user's machine, as now. It could also be a server at a given address that speaks a documented storage API (list, open, save with the version it was based on, rename, delete, history), so a hosted library can sit behind the editor.
+   - Saving over a newer version is refused until the change is taken in, as with file watching on the desktop.
+   - The editor's side lives in `web/` under the GPL and names no particular service.
+   - The address goes into the page's `connect-src`.
 
 A community release follows once the apps prove easy to use.
 

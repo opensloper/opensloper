@@ -1,6 +1,6 @@
 # Web version
 
-Part of the [OpenSloper design](../opensloper-design-document.md). A web version runs in the browser with the same Pascal engine as the desktop apps, compiled to WebAssembly, under a new TypeScript editor. A Django server will handle accounts and subscriptions. The site never holds users' files. The Design, Publish and Measurements apps are built, as a beta.
+Part of the [OpenSloper design](../opensloper-design-document.md). A web version runs in the browser with the same Pascal engine as the desktop apps, compiled to WebAssembly, under a new TypeScript editor. The apps are static files that any web server can host (see Hosting). opensloper.com hosts them, with an optional service of its own that is not part of this repository. The Design, Publish and Measurements apps are built, as a beta.
 
 **Why it is possible.** The core has no LCL dependency, and the Automation API already exposes every document operation as JSON-RPC. So the web needs a new UI, not a new engine. Name rules, formula checks and undo are the same code everywhere.
 
@@ -8,11 +8,11 @@ Part of the [OpenSloper design](../opensloper-design-document.md). A web version
 | --- | --- | --- | --- |
 | Engine | Browser (Web Worker) | Pascal, compiled to Wasm | Core, document and API layers: evaluation, undo, pieces, exports |
 | Editor | Browser | TypeScript | Canvas, tools, panels; talks to the engine through the API |
-| Server | Server | Python, Django | The editor's files, accounts, subscriptions, simple pages |
+| Host | Any web server | — | Serves the pages, scripts and `.wasm` files as static files |
 
 The editor runs in the browser, since sending every drag to the server would make dragging lag. The server never takes part in drafting.
 
-**No user data on the site.** Patterns and measurement files stay on the user's machine. Body measurements are personal data under PDPA, and stored files cost hosting. So the server keeps only what an account and a subscription need: a login and an email address. Payment goes through a provider, so no card data is held. Everything the engine does (evaluation, checks, exports) happens in the browser.
+**Nothing leaves the browser.** The apps open and save files on the user's machine and send nothing anywhere. Everything the engine does (evaluation, checks, exports) happens in the browser. A storage service could later sit behind Open and Save (see [Open items](open-items.md)). Any such service is not part of this repository and has its own privacy notice.
 
 **The drape app stays desktop-only**, as Machine DXF does.
 
@@ -201,7 +201,7 @@ File watching is dropped on the web. File formats do not change.
 
 ## Editor
 
-A TypeScript single-page app per job, as on the desktop, sharing one engine module. Each has its own page on the site: `/design/`, `/measurements/` and `/publish/`. Drafting comes first, opening measurement files the user supplies. The measurements editor follows on the same structure, then publish. There are no measurement forms on the server.
+A TypeScript single-page app per job, as on the desktop, sharing one engine module. Each is its own page, built into `web/out/design`, `web/out/measurements` and `web/out/publish`. opensloper.com serves them at `/design/`, `/measurements/` and `/publish/`. Drafting comes first, opening measurement files the user supplies. The measurements editor follows on the same structure, then publish. There are no measurement forms on the server.
 
 - The canvas draws from the computed geometry the engine reports (Canvas2D, WebGL if needed), not from `render`'s SVG.
 - Tools, shortcuts, snapping, undo steps and colours match the desktop, following these design files.
@@ -547,34 +547,15 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
 
 Every one takes `unit`, the table's: mm (the default), cm or in; a bad one is refused before the set changes. Every one answers with `set`, and with the table as the page shows it: `unit`, `sizes`, and `rows`, each with its `key`, `values` (one a size, or the one value, as text in the unit, empty where there is none), `outside` (for each value, whether it is outside its catalogue entry's typical range) and `description`; `measurements_set` adds the `warning` for such a value; `pattern`, the pattern checked against, and `missing`, each with its `key` and the `sizes` with no value; and with `modified`, `canUndo`, `canRedo` and `undo`, the step Undo would take. Each edit is one undo step of the document's own history. `measurements_export` answers only its `text` and `notes`.
 
-## Server
+## Hosting
 
-Django serves the editor and `.wasm` file, accounts (with the admin as back office), subscriptions and simple pages as templates. It stores no patterns or measurements and runs no engine jobs. Its own packages are kept to what the job needs and locked, and nothing they use reaches the engine.
+The apps are the files in `web/out/design`, `web/out/publish` and `web/out/measurements`. They are plain static files, so any web server can host them, and the GPL lets anyone do so.
 
-**What a subscription pays for.** The engine and editor are GPL and run in the browser, so anyone may host a copy. A subscription cannot sell the program, only what the site adds:
-
-- our own library of blocks and patterns, drafted by us and licensed apart from the code (pattern files are data, not part of the program);
-- use of the Claude assistant, whose API calls cost money per use. Calls pass through the server and are not kept. Measurements in a prompt are still processed, so the privacy notice says so;
-- official builds and support.
-
-The first web version is the editor alone; subscriptions come once it works.
-
-**Licence.** The engine and editor sent to the browser are distributed, so GPLv3 applies and the source is offered. The Django server is not distributed, so GPLv3 would not require publishing it (the project does not use AGPL), and it does not link the engine. It is published anyway, in `site/` under GPLv3, so the project is one repository. A subscription sells what the site adds, none of which is in the repository:
-
-- secrets and keys are in the server's environment;
-- accounts and payments are in its database;
-- the pattern library, licensed apart from the code, is in a store of its own.
-
-To be checked with a lawyer before the service is sold.
-
-**Built so far** (`site/`, issue #86):
-
-- the home page, with the web Design app at `/design/` and Publish app at `/publish/` as a beta, free with no sign-up, and the desktop downloads beside it;
-- no database yet;
-- `manage.py import_opensloper`, which copies the built app and the site's pictures and version from the checkout;
-- Django under gunicorn behind the ISPConfig server's Apache, which serves the app and the static files itself.
-- Apache sends the apps' security headers, as Django's middleware never sees them:
+- `.wasm` files must be sent as `application/wasm`.
+- A host should send the security headers the apps are built for:
   - a Content Security Policy that allows only the apps' own files, Wasm, inline styles, and `blob:` and `data:` pictures;
   - no framing by other sites (`frame-ancestors 'none'`);
   - `nosniff`, a referrer policy and HSTS.
-- Debug pages are off unless `DJANGO_DEBUG=1`, which only `opensloper-make.sh site` sets.
+- The service worker needs the apps served over HTTPS, or from `localhost` while developing.
+
+opensloper.com's own site and services are kept in a separate repository and are not part of OpenSloper.

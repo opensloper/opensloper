@@ -13,6 +13,8 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- The opensloper.com site (`site/`) has moved to its own repository. The web apps in `web/` stay here and can be hosted by any web server (see Hosting in `documents/design/web-version.md`).
+
 ## 0.12.0 — 2026-12-08
 
 ### Added
