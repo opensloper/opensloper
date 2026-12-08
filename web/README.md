@@ -87,7 +87,6 @@ From the repository's root:
 
 ```
 ./opensloper-make.sh web               # the engine, then npm run build: check, unit tests, bundle
-./opensloper-make.sh site --serve      # the apps in the Django site, at 127.0.0.1:8000/design/, /publish/ and /measurements/
 ```
 
 Or serve one app on its own:

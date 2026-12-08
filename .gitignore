@@ -29,7 +29,7 @@ backup/
 /.zensical-build.toml
 /.zensical-offline.toml
 
-# The Python venv (docs, site, and Node through nodeenv); a link to one too
+# The Python venv (docs, and Node through nodeenv); a link to one too
 /venv
 
 # Python bytecode
