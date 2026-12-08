@@ -159,7 +159,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | --- | --- |
 | Heading | The tour's title and *Step 4 of 12*, and the close button |
 | Text | The step's `say`, three lines high; longer text scrolls |
-| Speed | A slider for how fast Show me goes, with its value in per cent (desktop; the web is to follow) |
+| Speed | A slider for how fast Show me goes, with its value in per cent |
 | Status | One line: *Status:*, then its value as plain text, with its buttons (Undo, *Start this step again*, Tutorial page, Save) |
 | Buttons | **Back**, **⋯** and **Hide marker** at the left, **Show me** and **Next** at the right |
 
@@ -207,8 +207,8 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 
 - The panel's Speed slider runs from 0 to 100 %, in steps of 10. The default, 50 %, is the pace Show me always had.
 - It scales Show me's wait before each item (700 ms at 50 %): four times as long at 0 %, a quarter at 100 % (`TourSpeedDelay` in `Sloper.Editor.Tour`). A change counts from Show me's next item.
-- It is kept between tours and runs: `tourSpeed` in the settings file, written only when not the default.
-- The web will follow with the same slider, scaling the pointer's move and rest, kept in the browser's storage.
+- On the web it scales the pointer's move and its rest (450 and 250 ms at 50 %), as `tourDelay` in `tourPanel.ts`.
+- It is kept between tours and runs: `tourSpeed` in the settings file, written only when not the default; `opensloper-tour-speed` in the browser's storage.
 
 **The web** (`TourController` in `web/src/ui/tourPanel.ts`):
 

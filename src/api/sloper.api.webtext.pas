@@ -516,6 +516,7 @@ begin
     Sloper.Editor.Captions.rsTourDone, Sloper.Editor.Captions.rsTourUndo, Sloper.Editor.Captions.rsTourStatus,
     Sloper.Editor.Captions.rsTourWaiting, Sloper.Editor.Captions.rsTourReadOn, Sloper.Editor.Captions.rsTourMarker,
     Sloper.Editor.Captions.rsTourHideMarker, Sloper.Editor.Captions.rsTourShowMarker, Sloper.Editor.Captions.rsTourMarkerHint,
+    Sloper.Editor.Captions.rsTourSpeed, Sloper.Editor.Captions.rsTourSpeedHint, Sloper.Editor.Captions.rsTourSpeedValue,
     Sloper.Editor.Captions.rsTourFinished, Sloper.Editor.Captions.rsTourRebuild, Sloper.Editor.Captions.rsTourWayTool,
     Sloper.Editor.Captions.rsTourWayToolNoKey, Sloper.Editor.Captions.rsTourWayCommand, Sloper.Editor.Captions.rsTourWayMenu, Sloper.Editor.Captions.rsClose];
 end;

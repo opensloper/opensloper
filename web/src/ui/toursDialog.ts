@@ -17,6 +17,15 @@ export const BUNDLED_TOURS: readonly string[] = ['tote-bag', 'card-wallet'];
 const PROGRESS_KEY = 'opensloper-tour-progress';
 // Set once the user closes the canvas's hint offering the first tour
 const HINT_CLOSED_KEY = 'opensloper-tour-hint-closed';
+// Show me's speed in per cent, kept once the user moves it
+const SPEED_KEY = 'opensloper-tour-speed';
+
+// Show me's speed, in per cent: the default is the pace Show me always had;
+// the Tour panel moves it in steps. As Sloper.Core.Tour's TOUR_SPEED_*
+export const TOUR_SPEED_MIN = 0;
+export const TOUR_SPEED_MAX = 100;
+export const TOUR_SPEED_DEFAULT = 50;
+export const TOUR_SPEED_STEP = 10;
 // The address's parameter naming a tour to open the Tours dialog at
 const TOUR_PARAM = 'tour';
 // The fewest rows the Tours dialog's list shows
@@ -85,6 +94,35 @@ export function tourHintWanted(): boolean {
     // Storage closed to the page: offered each time
   }
   return Object.keys(readProgress()).length === 0;
+}
+
+// A speed in its range, snapped to its steps; the default for anything not a number
+export function tourSpeedOf(value: unknown): number {
+  const speed = typeof value === 'number' ? value : Number.parseFloat(String(value));
+  if (!Number.isFinite(speed)) {
+    return TOUR_SPEED_DEFAULT;
+  }
+  const snapped = Math.round(speed / TOUR_SPEED_STEP) * TOUR_SPEED_STEP;
+  return Math.max(TOUR_SPEED_MIN, Math.min(snapped, TOUR_SPEED_MAX));
+}
+
+// Show me's speed kept in the browser's storage, else the default
+export function readTourSpeed(): number {
+  try {
+    const kept = window.localStorage.getItem(SPEED_KEY);
+    return kept === null ? TOUR_SPEED_DEFAULT : tourSpeedOf(kept);
+  } catch {
+    // Storage closed to the page: the default
+    return TOUR_SPEED_DEFAULT;
+  }
+}
+
+export function saveTourSpeed(speed: number): void {
+  try {
+    window.localStorage.setItem(SPEED_KEY, String(tourSpeedOf(speed)));
+  } catch {
+    // Storage full or closed to the page: the speed is not kept
+  }
 }
 
 export function closeTourHint(): void {

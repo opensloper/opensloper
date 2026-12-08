@@ -290,6 +290,17 @@ try {
   );
   await shoot(page, '1-welcome');
 
+  // Show me's speed starts at the default; moved, it is shown and kept
+  assert.equal(await page.$eval('.tour-speed-line output', (shown) => shown.textContent), '50%');
+  await page.$eval('.tour-speed-line input', (bar) => {
+    if (bar instanceof HTMLInputElement) {
+      bar.value = '100';
+      bar.dispatchEvent(new Event('input'));
+    }
+  });
+  assert.equal(await page.$eval('.tour-speed-line output', (shown) => shown.textContent), '100%');
+  assert.equal(await page.evaluate(() => window.localStorage.getItem('opensloper-tour-speed')), '100');
+
   // The variables step points at its tab; Show me adds them and the step is done
   await page.click(NEXT);
   await page.waitForFunction(
