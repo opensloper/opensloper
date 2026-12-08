@@ -27,7 +27,7 @@ import { Autosave, type Work, type WorkFiles } from '../ui/autosave.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, type StoredFile, writeFailed } from '../ui/storage.ts';
+import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
@@ -102,7 +102,7 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
 
 class MeasurementsApp {
   private readonly document: MeasurementDocument;
-  private readonly files = createStorage();
+  private readonly files: Storage | undefined;
   private readonly autosave: Autosave;
   private fileHandle: StoredFile | undefined;
   private diskText: string | undefined;
@@ -147,7 +147,9 @@ class MeasurementsApp {
   constructor(
     engine: Engine,
     private readonly shortcuts: ReadonlyMap<string, string>,
+    storage: Storage | undefined,
   ) {
+    this.files = storage;
     this.document = new MeasurementDocument(engine);
     // The file name, handle and on-disk baseline travel with the same snapshot.
     let snapshotFiles: WorkFiles = { fileName: '', handles: {} };
@@ -709,7 +711,7 @@ class MeasurementsApp {
       }
       const result = await files.write(handle, text);
       if (!result.written) {
-        showMessage(writeFailed(result.reason, files.nameOf(handle)));
+        showMessage(writeFailed(result, files.nameOf(handle)));
         return;
       }
       const savedName = files.nameOf(result.file);
@@ -979,7 +981,7 @@ async function main(): Promise<void> {
       stringField(row, 'keys') ?? '',
     ]),
   );
-  new MeasurementsApp(engine, shortcuts).start();
+  new MeasurementsApp(engine, shortcuts, await createStorage()).start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {
       title: STRINGS.measureApp,

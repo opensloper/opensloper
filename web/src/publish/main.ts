@@ -11,7 +11,7 @@
 import { LayoutDocument } from '../document/layoutDocument.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { LAYOUT_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, type StoredFile, writeFailed } from '../ui/storage.ts';
+import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import type { Vec2 } from '../editor/view.ts';
 import { Engine } from '../engine/engine.ts';
@@ -188,7 +188,7 @@ class PublishApp {
   // Each command's keys, as Mod+Z, from the engine's tables
   private readonly shortcuts: ReadonlyMap<string, string>;
   // Where the browser lets files be opened and saved in place
-  private readonly files = createStorage();
+  private readonly files: Storage | undefined;
   // The layout's file, once opened from one or saved to one; Save writes it
   private layoutHandle: StoredFile | undefined;
   // The file the paths the layout's sources record start from: the layout's,
@@ -200,7 +200,8 @@ class PublishApp {
   // they are found, it is started again with them, so every piece is placed
   private started: { pattern: string; files: Map<string, string> } | undefined;
 
-  constructor(engine: Engine, shortcuts: ReadonlyMap<string, string>) {
+  constructor(engine: Engine, shortcuts: ReadonlyMap<string, string>, storage: Storage | undefined) {
+    this.files = storage;
     this.shortcuts = shortcuts;
     this.document = new LayoutDocument(engine);
     this.autosave = new Autosave(
@@ -594,7 +595,7 @@ class PublishApp {
       const text = await this.document.text();
       const result = await files.write(handle, text);
       if (!result.written) {
-        showMessage(writeFailed(result.reason, files.nameOf(handle)));
+        showMessage(writeFailed(result, files.nameOf(handle)));
         return;
       }
       await this.document.saved(text);
@@ -946,7 +947,7 @@ async function main(): Promise<void> {
       stringField(record, 'keys') ?? '',
     ]),
   );
-  new PublishApp(engine, shortcuts).start();
+  new PublishApp(engine, shortcuts, await createStorage()).start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {
       title: STRINGS.publishName,

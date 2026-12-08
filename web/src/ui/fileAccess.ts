@@ -6,7 +6,7 @@
 // uploading and downloading. Nothing leaves the machine. It is the storage
 // the apps use where the browser has the API (storage.ts).
 import { allRecords, FOLDERS_STORE, putRecord } from './browserStore.ts';
-import type { FileKind, Found, Storage, WriteResult } from './storage.ts';
+import type { FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
 import { STRINGS } from './strings.ts';
 
 // The pickers and permissions, which the DOM library does not declare yet
@@ -61,6 +61,22 @@ function isFilePickers(value: object): value is FilePickers {
 
 function pickers(): FilePickers | undefined {
   return isFilePickers(window) ? window : undefined;
+}
+
+// The file as a handle on the machine, or undefined for one in another storage
+function handleOf(file: StoredFile | undefined): FileSystemFileHandle | undefined {
+  return file instanceof FileSystemFileHandle ? file : undefined;
+}
+
+// Where a picker starts: beside the file, when it is on the machine
+function startAt(file: StoredFile | undefined): { startIn?: FileSystemHandle } {
+  const handle = handleOf(file);
+  return handle === undefined ? {} : { startIn: handle };
+}
+
+// A file only another storage holds, given to this one
+function notHere(): Error {
+  return new Error('Not a file on this computer');
 }
 
 // True where files can be opened and saved in place
@@ -156,26 +172,32 @@ export class FileAccess implements Storage {
     return found === undefined ? undefined : new FileAccess(found);
   }
 
-  nameOf(file: FileSystemFileHandle): string {
-    return file.name;
+  nameOf(file: StoredFile): string {
+    return 'name' in file ? file.name : '';
   }
 
-  async read(file: FileSystemFileHandle): Promise<File> {
-    return file.getFile();
+  async read(file: StoredFile): Promise<File> {
+    const handle = handleOf(file);
+    if (handle === undefined) {
+      throw notHere();
+    }
+    return handle.getFile();
   }
 
-  async same(a: FileSystemFileHandle, b: FileSystemFileHandle): Promise<boolean> {
-    return a.isSameEntry(b);
+  async same(a: StoredFile, b: StoredFile): Promise<boolean> {
+    const first = handleOf(a);
+    const second = handleOf(b);
+    return first !== undefined && second !== undefined && first.isSameEntry(second);
   }
 
   // A pattern, with its measurement file if the user picks that too; empty when cancelled
-  async openPattern(startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle[]> {
+  async openPattern(startIn: StoredFile | undefined): Promise<FileSystemFileHandle[]> {
     try {
       return await this.pickers.showOpenFilePicker({
         id: PATTERNS_ID,
         multiple: true,
         types: [PATTERN_TYPE(), MEASUREMENTS_TYPE()],
-        ...(startIn === undefined ? {} : { startIn }),
+        ...startAt(startIn),
       });
     } catch (error: unknown) {
       if (cancelled(error)) {
@@ -187,27 +209,27 @@ export class FileAccess implements Storage {
 
   // A layout with its patterns and measurement files, or patterns to start
   // one, as the Publish app's Open takes them; empty when cancelled
-  async openLayout(startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle[]> {
+  async openLayout(startIn: StoredFile | undefined): Promise<FileSystemFileHandle[]> {
     return this.openMany([LAYOUT_TYPE(), PATTERN_TYPE(), MEASUREMENTS_TYPE()], startIn);
   }
 
   // Patterns, or measurement files, to add to a layout; empty when cancelled
   async openSources(
     kind: 'pattern' | 'measurements',
-    startIn: FileSystemHandle | undefined,
+    startIn: StoredFile | undefined,
   ): Promise<FileSystemFileHandle[]> {
     return kind === 'pattern'
       ? this.openMany([PATTERN_TYPE(), MEASUREMENTS_TYPE()], startIn)
       : this.openMany([MEASUREMENTS_TYPE()], startIn);
   }
 
-  private async openMany(types: PickerType[], startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle[]> {
+  private async openMany(types: PickerType[], startIn: StoredFile | undefined): Promise<FileSystemFileHandle[]> {
     try {
       return await this.pickers.showOpenFilePicker({
         id: PATTERNS_ID,
         multiple: true,
         types,
-        ...(startIn === undefined ? {} : { startIn }),
+        ...startAt(startIn),
       });
     } catch (error: unknown) {
       if (cancelled(error)) {
@@ -218,12 +240,12 @@ export class FileAccess implements Storage {
   }
 
   // Another pattern, to import its variables; undefined when cancelled
-  async openOtherPattern(startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle | undefined> {
+  async openOtherPattern(startIn: StoredFile | undefined): Promise<FileSystemFileHandle | undefined> {
     try {
       const [handle] = await this.pickers.showOpenFilePicker({
         id: PATTERNS_ID,
         types: [PATTERN_TYPE()],
-        ...(startIn === undefined ? {} : { startIn }),
+        ...startAt(startIn),
       });
       return handle;
     } catch (error: unknown) {
@@ -235,12 +257,12 @@ export class FileAccess implements Storage {
   }
 
   // A measurement file, starting beside the pattern
-  async openMeasurements(startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle | undefined> {
+  async openMeasurements(startIn: StoredFile | undefined): Promise<FileSystemFileHandle | undefined> {
     try {
       const [handle] = await this.pickers.showOpenFilePicker({
         id: MEASUREMENTS_ID,
         types: [MEASUREMENTS_TYPE()],
-        ...(startIn === undefined ? {} : { startIn }),
+        ...startAt(startIn),
       });
       return handle;
     } catch (error: unknown) {
@@ -255,7 +277,7 @@ export class FileAccess implements Storage {
   async chooseSave(
     suggestedName: string,
     kind: FileKind,
-    startIn: FileSystemHandle | undefined,
+    startIn: StoredFile | undefined,
   ): Promise<FileSystemFileHandle | undefined> {
     const types = { pattern: PATTERN_TYPE(), measurements: MEASUREMENTS_TYPE(), layout: LAYOUT_TYPE() };
     try {
@@ -263,7 +285,7 @@ export class FileAccess implements Storage {
         id: kind === 'measurements' ? MEASUREMENTS_ID : PATTERNS_ID,
         suggestedName,
         types: [types[kind]],
-        ...(startIn === undefined ? {} : { startIn }),
+        ...startAt(startIn),
       });
     } catch (error: unknown) {
       if (cancelled(error)) {
@@ -275,13 +297,13 @@ export class FileAccess implements Storage {
 
   // Asks for a folder that holds the pattern and its measurements, which is
   // remembered; false when cancelled
-  async grantFolder(startIn: FileSystemHandle | undefined): Promise<boolean> {
+  async grantFolder(startIn: StoredFile | undefined): Promise<boolean> {
     let folder: FileSystemDirectoryHandle;
     try {
       folder = await this.pickers.showDirectoryPicker({
         id: PATTERNS_ID,
         mode: 'readwrite',
-        ...(startIn === undefined ? {} : { startIn }),
+        ...startAt(startIn),
       });
     } catch (error: unknown) {
       if (cancelled(error)) {
@@ -304,7 +326,11 @@ export class FileAccess implements Storage {
   // The file a pattern records, by its path from the pattern, in a granted
   // folder that holds the pattern. Ask lets it ask for leave to read a
   // folder, which needs a click the user has just made.
-  async findBeside(pattern: FileSystemFileHandle, path: string, ask: boolean): Promise<Found> {
+  async findBeside(from: StoredFile, path: string, ask: boolean): Promise<Found> {
+    const pattern = handleOf(from);
+    if (pattern === undefined) {
+      return { file: undefined, needsLeave: false };
+    }
     await this.loadFolders();
     let needsLeave = false;
     for (const folder of this.folders) {
@@ -330,13 +356,18 @@ export class FileAccess implements Storage {
   }
 
   // The path from the pattern to a file, when a granted folder holds both
-  async pathBetween(pattern: FileSystemFileHandle, file: FileSystemFileHandle): Promise<string | undefined> {
+  async pathBetween(from: StoredFile, to: StoredFile): Promise<string | undefined> {
+    const pattern = handleOf(from);
+    const file = handleOf(to);
+    if (pattern === undefined || file === undefined) {
+      return undefined;
+    }
     await this.loadFolders();
     for (const folder of this.folders) {
       // oxlint-disable-next-line no-await-in-loop
-      const [from, to] = await Promise.all([this.placeIn(folder, pattern), this.placeIn(folder, file)]);
-      if (from !== undefined && to !== undefined) {
-        return relativePath(from, to);
+      const [fromPlace, toPlace] = await Promise.all([this.placeIn(folder, pattern), this.placeIn(folder, file)]);
+      if (fromPlace !== undefined && toPlace !== undefined) {
+        return relativePath(fromPlace, toPlace);
       }
     }
     return undefined;
@@ -346,7 +377,11 @@ export class FileAccess implements Storage {
   // counts. A file on the machine is written as it is; what changed on disk
   // since it was opened is for the app to check, as the desktop's file
   // watching does.
-  async write(handle: FileSystemFileHandle, text: string): Promise<WriteResult> {
+  async write(file: StoredFile, text: string): Promise<WriteResult> {
+    const handle = handleOf(file);
+    if (handle === undefined) {
+      throw notHere();
+    }
     if (!(await permission(handle, 'readwrite', true))) {
       return { written: false, reason: 'refused' };
     }
@@ -357,8 +392,9 @@ export class FileAccess implements Storage {
   }
 
   // Asks for leave to write the file while the user's click counts; false when refused
-  async mayWrite(handle: FileSystemFileHandle): Promise<boolean> {
-    return permission(handle, 'readwrite', true);
+  async mayWrite(file: StoredFile): Promise<boolean> {
+    const handle = handleOf(file);
+    return handle !== undefined && permission(handle, 'readwrite', true);
   }
 
   private async placeIn(folder: FileSystemDirectoryHandle, handle: FileSystemHandle): Promise<string[] | undefined> {

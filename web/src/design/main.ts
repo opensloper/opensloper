@@ -335,7 +335,7 @@ class DesignApp {
   // The measurement file the open pattern names, while it has none
   private wantedMeasurements = '';
   // Files in place, where the browser can; the pattern's file and its set's when opened so
-  private readonly files = createStorage();
+  private readonly files: Storage | undefined;
   private patternHandle: StoredFile | undefined;
   private measurementsHandle: StoredFile | undefined;
   // The link the set was last handed to the Measurements app with, so its
@@ -348,7 +348,8 @@ class DesignApp {
   // The guided tour running, if any
   private readonly tour: TourController;
 
-  constructor(engine: Engine, tables: Tables, about: AboutInfo) {
+  constructor(engine: Engine, tables: Tables, about: AboutInfo, storage: Storage | undefined) {
+    this.files = storage;
     this.document = new PatternDocument(engine);
     this.tables = tables;
     this.about = about;
@@ -499,13 +500,16 @@ class DesignApp {
         },
         write: async (_path, text) => {
           if (target === undefined) {
-            return;
+            return false;
           }
           const result = await files.write(target, text);
-          // The tab then says what was saved
-          if (result.written) {
-            this.measurementsHandle = result.file;
+          if (!result.written) {
+            showMessage(writeFailed(result, files.nameOf(target)));
+            return false;
           }
+          // The tab then says what was saved
+          this.measurementsHandle = result.file;
+          return true;
         },
       };
     }
@@ -1046,7 +1050,7 @@ class DesignApp {
       }
       const result = await files.write(handle, text);
       if (!result.written) {
-        showMessage(writeFailed(result.reason, files.nameOf(handle)));
+        showMessage(writeFailed(result, files.nameOf(handle)));
         return;
       }
       await this.useMeasurementsFile(files, result.file);
@@ -1914,7 +1918,7 @@ class DesignApp {
       }
       const result = await files.write(handle, text);
       if (!result.written) {
-        showMessage(writeFailed(result.reason, files.nameOf(handle)));
+        showMessage(writeFailed(result, files.nameOf(handle)));
         return;
       }
       await this.document.call('editor_save_complete', { revision });
@@ -2074,7 +2078,7 @@ async function main(): Promise<void> {
   // Before anything shows its text
   await loadStrings(engine);
   const about = parseAbout(await engine.call('editor_about'));
-  const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')), about);
+  const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')), about, await createStorage());
   await app.start();
   toolbar.append(
     helpBox(

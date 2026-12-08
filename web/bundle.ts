@@ -17,6 +17,8 @@ import { MEASUREMENT_EXAMPLES } from './src/measurements/examples.ts';
 import { PUBLISH_EXAMPLES } from './src/publish/examples.ts';
 
 const ENGINE = 'engine/out/browser/engine_lib.wasm';
+// The host's word on a library, beside each app's page
+const STORAGE_CONFIG = 'storage.json';
 const DESIGN = 'out/design';
 const PUBLISH = 'out/publish';
 const MEASUREMENTS = 'out/measurements';
@@ -43,8 +45,12 @@ function manifest(name: string, description: string, icon: string): object {
 }
 
 // The app's icons and manifest, then its service worker, which keeps every
-// other file of the folder, under a version that changes when any of them does
+// other file of the folder, under a version that changes when any of them
+// does. The storage.json written here says the host offers no library
+// (src/ui/libraryStorage.ts); a host that does replaces it, so the service
+// worker leaves it to the network.
 async function installable(folder: string, app: string, about: object, icon: string): Promise<void> {
+  await writeFile(join(folder, STORAGE_CONFIG), '{}\n');
   await copyFile(`../resources/${icon}.svg`, join(folder, `${icon}.svg`));
   for (const size of [192, 512]) {
     // oxlint-disable-next-line no-await-in-loop
@@ -55,7 +61,7 @@ async function installable(folder: string, app: string, about: object, icon: str
   const files = (await readdir(folder, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'))
-    .filter((file) => file !== SERVICE_WORKER)
+    .filter((file) => file !== SERVICE_WORKER && file !== STORAGE_CONFIG)
     // A new array from filter, sorted so the version does not hang on the order files are read in
     // oxlint-disable-next-line unicorn/no-array-sort
     .sort();
@@ -118,6 +124,7 @@ await copyFile('src/design/index.html', 'out/design/index.html');
 await copyFile('src/ui/sidePanel.css', 'out/design/sidePanel.css');
 await copyFile('src/ui/listPanel.css', 'out/design/listPanel.css');
 await copyFile('src/ui/printDialog.css', 'out/design/printDialog.css');
+await copyFile('src/ui/libraryDialog.css', 'out/design/libraryDialog.css');
 await copyFile('src/ui/deleteDialog.css', 'out/design/deleteDialog.css');
 await copyFile('src/ui/seamsDialog.css', 'out/design/seamsDialog.css');
 await copyFile('src/ui/convertDialog.css', 'out/design/convertDialog.css');
@@ -148,6 +155,7 @@ await bundle(['src/publish/main.ts', 'src/engine/worker.ts'], PUBLISH);
 await copyFile('src/publish/index.html', join(PUBLISH, 'index.html'));
 await copyFile('src/ui/sidePanel.css', join(PUBLISH, 'sidePanel.css'));
 await copyFile('src/ui/printDialog.css', join(PUBLISH, 'printDialog.css'));
+await copyFile('src/ui/libraryDialog.css', join(PUBLISH, 'libraryDialog.css'));
 await copyFile('src/ui/help.css', join(PUBLISH, 'help.css'));
 await copyFile(ENGINE, join(PUBLISH, 'engine_lib.wasm'));
 await cp('../data/icons', join(PUBLISH, 'icons'), { recursive: true });
@@ -166,6 +174,7 @@ await mkdir(MEASUREMENTS, { recursive: true });
 await bundle(['src/measurements/main.ts', 'src/engine/worker.ts'], MEASUREMENTS);
 await copyFile('src/measurements/index.html', join(MEASUREMENTS, 'index.html'));
 await copyFile('src/ui/listPanel.css', join(MEASUREMENTS, 'listPanel.css'));
+await copyFile('src/ui/libraryDialog.css', join(MEASUREMENTS, 'libraryDialog.css'));
 await copyFile('src/ui/help.css', join(MEASUREMENTS, 'help.css'));
 await copyFile(ENGINE, join(MEASUREMENTS, 'engine_lib.wasm'));
 await cp('../data/icons', join(MEASUREMENTS, 'icons'), { recursive: true });

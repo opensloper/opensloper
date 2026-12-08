@@ -28,14 +28,15 @@ export interface MeasurementsSaver {
   // one suggested, before the edits are made; the path to record, or
   // undefined when the user cancels
   prepare(path: string, isNew: boolean): Promise<string | undefined>;
-  write(path: string, text: string): Promise<void>;
+  // Writes the set's file; false when it was not written, having said why
+  write(path: string, text: string): Promise<boolean>;
 }
 
 const DOWNLOAD_SAVER: MeasurementsSaver = {
   prepare: async (path) => Promise.resolve(path),
   write: async (path, text) => {
     downloadText(baseName(path), text);
-    return Promise.resolve();
+    return Promise.resolve(true);
   },
 };
 
@@ -286,8 +287,9 @@ export class MeasurementsPanel extends ListPanel {
       this.events.message(stringField(answer, 'reason') ?? '');
       return;
     }
-    await this.saver.write(stringField(answer, 'file') ?? path, stringField(answer, 'text') ?? '');
-    this.events.message(stringField(answer, 'message') ?? '');
+    if (await this.saver.write(stringField(answer, 'file') ?? path, stringField(answer, 'text') ?? '')) {
+      this.events.message(stringField(answer, 'message') ?? '');
+    }
     this.refresh();
   }
 

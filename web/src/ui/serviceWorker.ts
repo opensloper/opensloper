@@ -6,7 +6,9 @@
 // A new build has a new version, so its worker installs beside the old one
 // and waits; the page offers to reload into it, and the old cache goes once
 // it takes over. Users' files never pass through it. The bundler (bundle.ts)
-// fills in the app, the files and the version.
+// fills in the app, the files and the version. The host's storage.json, which
+// says whether it offers a library (libraryStorage.ts), is not kept: it comes
+// from the network, and offline the answer is that there is none.
 
 declare const SW_APP: string;
 declare const SW_FILES: string[];
@@ -17,6 +19,7 @@ const CACHE_PREFIX = `opensloper-${SW_APP}-`;
 const CACHE = CACHE_PREFIX + SW_VERSION;
 // The page a navigation to the app's folder gets
 const PAGE = 'index.html';
+const STORAGE_CONFIG = 'storage.json';
 
 if (!(self instanceof ServiceWorkerGlobalScope)) {
   throw new Error('sw.js runs as a service worker');
@@ -24,8 +27,8 @@ if (!(self instanceof ServiceWorkerGlobalScope)) {
 const worker = self;
 const scope = new URL(worker.registration.scope);
 
-// A request's file as SW_FILES names it, relative to the app's folder; undefined for anything else
-function fileOf(request: Request): string | undefined {
+// A request's path in the app's folder; undefined for anything else
+function pathOf(request: Request): string | undefined {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) {
     return undefined;
@@ -35,6 +38,15 @@ function fileOf(request: Request): string | undefined {
     path = decodeURIComponent(url.pathname.slice(scope.pathname.length));
   } catch {
     // A malformed escape names none of the app's files
+    return undefined;
+  }
+  return path;
+}
+
+// A request's file as SW_FILES names it, relative to the app's folder; undefined for anything else
+function fileOf(request: Request): string | undefined {
+  const path = pathOf(request);
+  if (path === undefined) {
     return undefined;
   }
   if (request.mode === 'navigate' && (path === '' || path === PAGE)) {
@@ -75,6 +87,12 @@ worker.addEventListener('activate', (event) => {
 
 worker.addEventListener('fetch', (event) => {
   if (!(event instanceof FetchEvent)) {
+    return;
+  }
+  if (pathOf(event.request) === STORAGE_CONFIG) {
+    event.respondWith(
+      fetch(event.request).catch(() => new Response('{}', { headers: { 'Content-Type': 'application/json' } })),
+    );
     return;
   }
   const file = fileOf(event.request);
