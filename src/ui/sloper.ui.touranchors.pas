@@ -80,8 +80,8 @@ function IsShownControl(Control: TControl): boolean;
 implementation
 
 uses
-  LCLProc, Sloper.Core.Pattern, Sloper.Core.Draft, Sloper.Core.Shortcuts, Sloper.Editor.Tools,
-  Sloper.Editor.Scene, Sloper.Editor.Captions, Sloper.UI.Commands, ComCtrls;
+  LCLProc, Sloper.Core.Pattern, Sloper.Core.Shortcuts, Sloper.Editor.Tools,
+  Sloper.Editor.Tour, Sloper.Editor.Captions, Sloper.UI.Commands, ComCtrls;
 
 function IsShownControl(Control: TControl): boolean;
 begin
@@ -246,9 +246,6 @@ begin
 end;
 
 function TTourAnchors.Target(const Point: TTourTarget): TTourAnchor;
-var
-  Found: TDraftObject;
-  Bounds: TRect2;
 begin
   Result := Default(TTourAnchor);
   case Point.Kind of
@@ -257,15 +254,7 @@ begin
     ttTab: Result.Control := TabControl(Point.Name);
     ttProperty: Result.Control := RowControl(Point.Name);
     ttDrawAs: Result.Control := FRoleBox;
-    ttObject:
-    begin
-      Found := FDocument.Pattern.FindObject(Point.Name);
-      if Assigned(Found) and ObjectsBounds(FDocument.Pattern, [Found.Key], Bounds) then
-      begin
-        Result.HasPlace := True;
-        Result.Place := Vec2((Bounds.MinX + Bounds.MaxX) / 2, (Bounds.MinY + Bounds.MaxY) / 2);
-      end;
-    end;
+    ttObject: Result.HasPlace := TourTargetPlace(FDocument.Pattern, Point, Result.Place);
   end;
   if not IsShownControl(Result.Control) then
     Result.Control := nil;

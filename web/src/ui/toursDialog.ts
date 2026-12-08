@@ -9,6 +9,7 @@
 import type { PatternDocument } from '../document/patternDocument.ts';
 import { booleanField, isRecord, numberField, stringField } from '../engine/replies.ts';
 import { STRINGS } from './strings.ts';
+import { TOUR_SPEED_DEFAULT, TOUR_SPEED_MAX, TOUR_SPEED_MIN, TOUR_SPEED_STEP } from '../editor/tour.ts';
 
 // The bundled tours, by file name without .tour.json, in the order offered
 export const BUNDLED_TOURS: readonly string[] = ['tote-bag', 'card-wallet'];
@@ -20,12 +21,6 @@ const HINT_CLOSED_KEY = 'opensloper-tour-hint-closed';
 // Show me's speed in per cent, kept once the user moves it
 const SPEED_KEY = 'opensloper-tour-speed';
 
-// Show me's speed, in per cent: the default is the pace Show me always had;
-// the Tour panel moves it in steps. As Sloper.Core.Tour's TOUR_SPEED_*
-export const TOUR_SPEED_MIN = 0;
-export const TOUR_SPEED_MAX = 100;
-export const TOUR_SPEED_DEFAULT = 50;
-export const TOUR_SPEED_STEP = 10;
 // The address's parameter naming a tour to open the Tours dialog at
 const TOUR_PARAM = 'tour';
 // The fewest rows the Tours dialog's list shows

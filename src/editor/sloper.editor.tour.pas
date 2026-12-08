@@ -179,14 +179,18 @@ function TourProgressView(ATour: TTour; const Progress: TTourProgress): TTourPro
 // is its side that faces the target. Beside a target it stays level with
 // it, even over the Tour panel, whose Hide marker button moves it out of the
 // way. Gap and Margin in pixels, as TOUR_BUBBLE_GAP and TOUR_BUBBLE_MARGIN
-// scaled. As web/src/ui/tourPanel.ts's placeBubble
+// scaled. As web/src/editor/tour.ts's placeBubble
 function PlaceTourBubble(const Target: TRect; const Size, Window: TSize; Gap, Margin: integer;
   out Side: TTourBubbleSide): TPoint;
 // How long Show me takes for what lasts BaseMs at the default speed, at
 // Speed per cent: four times as long at the slowest, a quarter at the
 // fastest, so each step either way scales it alike. Speed outside the range
-// is taken as its nearest end. As web/src/ui/tourPanel.ts's tourDelay
+// is taken as its nearest end. As web/src/editor/tour.ts's tourDelay
 function TourSpeedDelay(BaseMs, Speed: integer): integer;
+// The middle of the object a step's point names, in mm, where the bubble
+// points; False for any other point, or an object not there or not drawn.
+// The desktop's anchors and the engine's step (for the web) both use it
+function TourTargetPlace(Pattern: TPattern; const Target: TTourTarget; out Place: TVec2): boolean;
 // Where a place is, in mm, from the pattern's names; False, saying why, when
 // what it names is not there
 function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;
@@ -232,7 +236,7 @@ uses
   Math, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.Draft,
   Sloper.Core.Variables, Sloper.Core.Materials, Sloper.Core.PatternFile, Sloper.Core.OperationInfo, Sloper.Editor.Tools,
   Sloper.Core.Transform, Sloper.Editor.SelectionEdits, Sloper.Editor.TransformPlace, Sloper.Editor.PieceView,
-  Sloper.Editor.ToolEdits, Sloper.Editor.PropertyRows, Sloper.Editor.Captions;
+  Sloper.Editor.ToolEdits, Sloper.Editor.PropertyRows, Sloper.Editor.Captions, Sloper.Editor.Scene;
 
 const
   // The commands besides the selection's, transforms and piece views
@@ -574,6 +578,20 @@ function TTourRunner.NewReference: TPatternDocument;
 begin
   Result := TPatternDocument.Create;
   Result.NewPattern(FTour.Units);
+end;
+
+function TourTargetPlace(Pattern: TPattern; const Target: TTourTarget; out Place: TVec2): boolean;
+var
+  Found: TDraftObject;
+  Bounds: TRect2;
+begin
+  Place := Vec2(0, 0);
+  if Target.Kind <> ttObject then
+    Exit(False);
+  Found := Pattern.FindObject(Target.Name);
+  Result := Assigned(Found) and ObjectsBounds(Pattern, [Found.Key], Bounds);
+  if Result then
+    Place := Vec2((Bounds.MinX + Bounds.MaxX) / 2, (Bounds.MinY + Bounds.MaxY) / 2);
 end;
 
 function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;

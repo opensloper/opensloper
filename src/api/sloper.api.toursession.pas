@@ -82,7 +82,8 @@ resourcestring
   rsTourStartText = 'The tour file''s text';
   rsTourStep = 'The step, by its id; the first when left out';
   rsTourStateReturns = 'The step: `index` from 0, `count`, `id`, `say`, `point` and `wait` as the tour file has them ' +
-    '(null when none), `showMe` when it has calls, `last`, and `status` (waiting, done or differs) with `message` saying ' +
+    '(null when none), `place` {x, y} in mm, the middle of the object `point` names (null when it names none drawn), ' +
+    '`showMe` when it has calls, `last`, and `status` (waiting, done or differs) with `message` saying ' +
     'what differs. Also the tour''s `title` and `tutorial`';
   rsTourState = 'The step and whether the user has done it, from what the window shows';
   rsTourTool = 'The canvas tool chosen';
@@ -261,6 +262,8 @@ function TTourSession.StateToJSON(Params: TJSONObject): TJSONObject;
 var
   Step: TTourStep;
   Check: TTourCheck;
+  Place: TVec2;
+  PlaceData: TJSONData;
 begin
   Step := FRunner.Step;
   Check := FRunner.Check(FDocument, UIParam(Params));
@@ -268,6 +271,11 @@ begin
     Length(FTour.Steps), 'id', Step.Id, 'say', Step.Say, 'point', OrNull(TourTargetToJSON(Step.Point)), 'wait', OrNull(TourWaitToJSON(Step.Wait)),
     'showMe', Length(Step.Actions) > 0, 'last', FRunner.IsLastStep, 'status', STATUS_NAMES[Check.Status], 'message',
     Check.Message]);
+  if TourTargetPlace(FDocument.Pattern, Step.Point, Place) then
+    PlaceData := TJSONObject.Create(['x', ReportFloat(Place.X), 'y', ReportFloat(Place.Y)])
+  else
+    PlaceData := TJSONNull.Create;
+  Result.Add('place', PlaceData);
 end;
 
 // The progress given for the tour at Index; none when left out or not an object

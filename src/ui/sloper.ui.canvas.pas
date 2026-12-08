@@ -955,8 +955,6 @@ begin
     ShowMessageText(Reason);
 end;
 
-// The path the dragged point keeps to: the locked field's, or the plain
-// field's of a point whose other field is a formula
 // A blue disc ringed in white, as the web's tour pointer
 procedure TPatternCanvas.DrawTourPointer;
 var
@@ -972,6 +970,8 @@ begin
   Canvas.Ellipse(At.X - Radius, At.Y - Radius, At.X + Radius + 1, At.Y + Radius + 1);
 end;
 
+// The path the dragged point keeps to: the locked field's, or the plain
+// field's of a point whose other field is a formula
 procedure TPatternCanvas.DrawDragGuide;
 var
   Node: TEvalNode;

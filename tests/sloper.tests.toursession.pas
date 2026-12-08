@@ -55,6 +55,7 @@ type
     procedure TestGoToMakesThePatternAgain;
     procedure TestShowMeRefusedWhenSomethingIsMissing;
     procedure TestDiffersSaysHow;
+    procedure TestStateGivesTheObjectsPlace;
     procedure TestEndAndNotRunning;
     procedure TestNotOfferedAsTools;
     procedure TestActNeedsShowMe;
@@ -82,7 +83,7 @@ const
     ' "do": [{"method": "add_edge", "params": {"type": "line", "start": "A", "end": "B"}}]},' +
     '{"id": "half", "say": "Half way", "wait": {"objects": ["C"], "match": "kind"},' +
     ' "do": [{"choose": "point"}, {"click": {"along": "Line_A_B", "at": 0.5}}]},' +
-    '{"id": "select", "say": "Select", "wait": {"select": ["Line_A_B"]}}]}';
+    '{"id": "select", "say": "Select", "point": {"object": "Line_A_B"}, "wait": {"select": ["Line_A_B"]}}]}';
 
 procedure TTestTourSession.SetUp;
 begin
@@ -332,6 +333,24 @@ begin
   Call('editor_tour_state');
   AssertEquals('differs', Answer.Strings['status']);
   AssertEquals('B should be: Offset point (it is: Free point)', Answer.Strings['message']);
+end;
+
+// An object the step points at is placed at its middle, an edge as a
+// point, so the web's bubble finds it as the desktop's does (#292)
+procedure TTestTourSession.TestStateGivesTheObjectsPlace;
+var
+  Place: TJSONObject;
+begin
+  Start('tool');
+  AssertTrue('a tool has no place', Answer.Find('place') is TJSONNull);
+  Start('select');
+  Place := Answer.Objects['place'];
+  AssertEquals('x', 150, Place.Floats['x'], 1e-6);
+  AssertEquals('y', 0, Place.Floats['y'], 1e-6);
+  Call('rename', TJSONObject.Create(['name', 'Line_A_B', 'newName', 'Top']));
+  Answer;
+  Call('editor_tour_state');
+  AssertTrue('none once it is not there', Answer.Find('place') is TJSONNull);
 end;
 
 procedure TTestTourSession.TestEndAndNotRunning;
