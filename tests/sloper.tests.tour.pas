@@ -66,7 +66,8 @@ begin
     AssertTrue(Err, Tour.LoadFromText(HEAD + '"tutorial": "tutorials/tote-bag.md", "steps": [' +
       '{"id": "tool", "say": "Choose the Line tool.\n\nThen click.", "section": "2-the-body", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
       '{"id": "a", "say": "Click for A.", "point": {"drawAs": true}, "wait": {"objects": ["A", "B"], "match": "kind"},' +
-      ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}, {"method": "add_edge"}]},' +
+      ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}, {"method": "add_edge"}],' +
+      ' "more": [{"page": "design/shaping.md#rounded-corners", "label": "Rounded corners"}, {"page": "design/index.md", "label": "The window"}]},' +
       '{"id": "next", "say": "Done."}]}', Err));
     AssertEquals('Tote', Tour.Title);
     AssertTrue(Tour.Units = muCentimetre);
@@ -75,6 +76,13 @@ begin
     AssertEquals('Choose the Line tool.'#10#10'Then click.', Tour.Steps[0].Say);
     AssertEquals('2-the-body', Tour.Steps[0].Section);
     AssertEquals('none given', '', Tour.Steps[1].Section);
+    AssertEquals(2, Length(Tour.Steps[1].More));
+    AssertEquals('design/shaping.md', Tour.Steps[1].More[0].Page);
+    AssertEquals('rounded-corners', Tour.Steps[1].More[0].Anchor);
+    AssertEquals('Rounded corners', Tour.Steps[1].More[0].Caption);
+    AssertEquals('design/index.md', Tour.Steps[1].More[1].Page);
+    AssertEquals('', Tour.Steps[1].More[1].Anchor);
+    AssertEquals(0, Length(Tour.Steps[0].More));
     AssertTrue(Tour.Steps[0].Point.Kind = ttTool);
     AssertEquals('line', Tour.Steps[0].Point.Name);
     AssertTrue(Tour.Steps[0].Wait.Kind = twTool);
@@ -99,7 +107,7 @@ end;
 procedure TTestTour.TestRefusedFiles;
 const
   // Each is refused with the words given in its message
-  CASES: array[0..38, 0..1] of string = (
+  CASES: array[0..47, 0..1] of string = (
     ('{"format": "pattern", "version": 1, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
     ('{"format": "tour", "version": 2, "units": "cm", "title": "T", ' + ONE_STEP, 'version 2'),
     ('{"format": "tour", "version": 0, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
@@ -138,7 +146,17 @@ const
     ('"do": [{"click": {"x": 1}}]', 'action 1'),
     ('"do": [{"set": "length"}]', 'action 1'),
     ('"do": [{"drag": "R"}]', 'action 1'),
-    ('"do": [{"select": ["1A"]}]', 'action 1'));
+    ('"do": [{"select": ["1A"]}]', 'action 1'),
+    ('"more": []', '"more"'),
+    ('"more": [{"page": "a.md", "label": "A"}, {"page": "b.md", "label": "B"}, {"page": "c.md", "label": "C"}, ' +
+    '{"page": "d.md", "label": "D"}]', '"more"'),
+    ('"more": [{"page": "https://example.com/a.md", "label": "A"}]', '"more"'),
+    ('"more": [{"page": "../a.md", "label": "A"}]', '"more"'),
+    ('"more": [{"page": "a.md#b c", "label": "A"}]', '"more"'),
+    ('"more": [{"page": "a.md#", "label": "A"}]', '"more"'),
+    ('"more": [{"page": "a.md"}]', '"more"'),
+    ('"more": [{"page": "a.md", "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]', '"more"'),
+    ('"more": [{"page": "a.md", "label": "A", "url": "https://example.com"}]', '"more"'));
 var
   Tour: TTour;
   Err, Text: string;
@@ -230,6 +248,9 @@ begin
   AssertEquals('tutorials/tote-bag/', TourGuidePage('tutorials/tote-bag.md'));
   AssertEquals('tutorials/', TourGuidePage('tutorials/index.md'));
   AssertEquals('', TourGuidePage('index.md'));
+  AssertEquals('design/shaping/#rounded-corners', TourGuideLink('design/shaping.md', 'rounded-corners'));
+  AssertEquals('at its top', 'design/shaping/', TourGuideLink('design/shaping.md', ''));
+  AssertEquals('#what-next', TourGuideLink('index.md', 'what-next'));
 end;
 
 // A file refused after steps with calls were read leaves an empty tour, with

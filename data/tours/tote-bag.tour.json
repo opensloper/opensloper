@@ -97,6 +97,12 @@
             "description": "Distance between the ends of a strap on the bag"
           }
         }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#variables",
+          "label": "Variables"
+        }
       ]
     },
     {
@@ -112,6 +118,12 @@
       "do": [
         {
           "choose": "line"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/drawing.md#lines-and-curves",
+          "label": "Lines and curves"
         }
       ]
     },
@@ -303,6 +315,12 @@
         {
           "set": "length",
           "value": "#gusset / 2"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#formula-suggestions",
+          "label": "Formula suggestions"
         }
       ]
     },
@@ -518,6 +536,12 @@
         {
           "drawAs": "outline"
         }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#markings",
+          "label": "Markings"
+        }
       ]
     },
     {
@@ -635,6 +659,12 @@
             "dx": "#width + 8",
             "dy": "0"
           }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/shaping.md#copies-that-follow-transforms",
+          "label": "Transforms"
         }
       ]
     },
@@ -821,6 +851,12 @@
           "set": "dy",
           "value": "#height + 8"
         }
+      ],
+      "more": [
+        {
+          "page": "design/points.md#dragging-with-the-point-tool",
+          "label": "Dragging with the Point tool"
+        }
       ]
     },
     {
@@ -853,6 +889,12 @@
         {
           "set": "radius",
           "value": "3"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/shaping.md#rounded-corners",
+          "label": "Rounded corners"
         }
       ]
     },
@@ -1110,6 +1152,12 @@
             "fabric": "cotton"
           }
         }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#material",
+          "label": "Materials"
+        }
       ]
     },
     {
@@ -1175,6 +1223,12 @@
         {
           "set": "name",
           "value": "Strap"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#make-a-piece",
+          "label": "Pieces"
         }
       ]
     },
@@ -1245,6 +1299,20 @@
           "set": "grainline.angle",
           "value": "0"
         }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#cut-and-fold",
+          "label": "Cut and fold"
+        },
+        {
+          "page": "design/pieces.md#grainline",
+          "label": "Grainline"
+        },
+        {
+          "page": "design/pieces.md#seam-allowance",
+          "label": "Seam allowance"
+        }
       ]
     },
     {
@@ -1272,6 +1340,12 @@
           "click": {
             "on": "J"
           }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#notches",
+          "label": "Notches"
         }
       ]
     },
@@ -1461,6 +1535,12 @@
             ]
           }
         }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#seams",
+          "label": "Seams"
+        }
       ]
     },
     {
@@ -1526,6 +1606,16 @@
         {
           "set": "noteText",
           "value": "Fold the long edges to the centre line, then in half, and topstitch"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/notes.md#add-a-note",
+          "label": "Notes"
+        },
+        {
+          "page": "design/notes.md#values-from-the-draft",
+          "label": "Values from the draft"
         }
       ]
     },

@@ -43,7 +43,6 @@ import { SideTabs } from '../ui/sideTabs.ts';
 import { helpBox, parseAbout, type AboutInfo } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
-import { guidePage } from '../editor/tour.ts';
 import { isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourPanel.ts';
 import {
   BUNDLED_TOURS,
@@ -1770,7 +1769,7 @@ class DesignApp {
         this.canvas.revealPlace(model);
         return this.canvas.clientAt(model);
       },
-      tutorialAddress: (path) => new URL(guidePage(path), this.about.guide).href,
+      guideAddress: (link) => new URL(link, this.about.guide).href,
       undo: async () => this.document.undo(),
       save: () => {
         this.run(this.save(false));

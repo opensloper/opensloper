@@ -79,8 +79,9 @@ const
     ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}]},' +
     '{"id": "b", "say": "B", "wait": {"objects": ["B"], "match": "kind"},' +
     ' "do": [{"method": "add_point", "params": {"type": "offsetPoint", "base": "A", "mode": "polar", "length": "30", "angle": "0"}}]},' +
-    '{"id": "line", "say": "Line", "wait": {"objects": ["Line_A_B"], "match": "kind"},' +
-    ' "do": [{"method": "add_edge", "params": {"type": "line", "start": "A", "end": "B"}}]},' +
+    '{"id": "line", "say": "Line", "section": "2-the-body", "wait": {"objects": ["Line_A_B"], "match": "kind"},' +
+    ' "do": [{"method": "add_edge", "params": {"type": "line", "start": "A", "end": "B"}}],' +
+    ' "more": [{"page": "design/drawing.md#lines-and-curves", "label": "Lines and curves"}, {"page": "design/index.md", "label": "The window"}]},' +
     '{"id": "half", "say": "Half way", "wait": {"objects": ["C"], "match": "kind"},' +
     ' "do": [{"choose": "point"}, {"click": {"along": "Line_A_B", "at": 0.5}}]},' +
     '{"id": "select", "say": "Select", "point": {"object": "Line_A_B"}, "wait": {"select": ["Line_A_B"]}}]}';
@@ -219,6 +220,8 @@ begin
   AssertTrue('no wait', Answer.Nulls['wait']);
   AssertFalse(Answer.Booleans['showMe']);
   AssertEquals('waiting', Answer.Strings['status']);
+  AssertEquals('no section: the tutorial''s top', 'tutorials/tote-bag/', Answer.Strings['readMore']);
+  AssertEquals('no other pages', 0, Answer.Arrays['more'].Count);
   AssertTrue(FServer.Document.Pattern.Units = muCentimetre);
   AssertEquals('the old pattern is gone', 0, FServer.Document.Pattern.VariableCount);
   // Started at a step, with what comes before it
@@ -229,6 +232,12 @@ begin
   AssertTrue(Answer.Booleans['showMe']);
   AssertEquals('Line_A_B', Answer.Objects['wait'].Arrays['objects'].Strings[0]);
   AssertEquals('kind', Answer.Objects['wait'].Strings['match']);
+  // The links, under the guide's address
+  AssertEquals('tutorials/tote-bag/#2-the-body', Answer.Strings['readMore']);
+  AssertEquals(2, Answer.Arrays['more'].Count);
+  AssertEquals('Lines and curves', Answer.Arrays['more'].Objects[0].Strings['label']);
+  AssertEquals('design/drawing/#lines-and-curves', Answer.Arrays['more'].Objects[0].Strings['link']);
+  AssertEquals('design/', Answer.Arrays['more'].Objects[1].Strings['link']);
 end;
 
 procedure TTestTourSession.TestStartRefusesABadTour;

@@ -46,6 +46,9 @@ const
   TOUR_MAX_NAMES = 200;
   TOUR_MAX_TEXT = 2000;
   TOUR_MAX_LINE = 200;
+  // A step's other guide pages, and their labels' length
+  TOUR_MAX_MORE = 3;
+  TOUR_MAX_LABEL = 60;
 
   // Show me's speed, in per cent, kept in the settings: the default is the
   // pace Show me always had; the Tour panel moves it in steps
@@ -117,6 +120,16 @@ type
   end;
   TTourActionArray = array of TTourAction;
 
+  // Another page of the user guide a step offers, as design/shaping.md at
+  // its heading rounded-corners
+  TTourLink = record
+    Page: string;
+    // A heading's anchor on the page, or '' for its top
+    Anchor: string;
+    Caption: string;
+  end;
+  TTourLinkArray = array of TTourLink;
+
   TTourStep = record
     Id: string;
     Say: string;
@@ -126,6 +139,7 @@ type
     Point: TTourTarget;
     Wait: TTourWait;
     Actions: TTourActionArray;
+    More: TTourLinkArray;
   end;
   TTourStepArray = array of TTourStep;
 
@@ -171,6 +185,11 @@ function IsTourTutorialPath(const Path: string): boolean;
 // (tutorials/tote-bag.md), as the site builds its pages, a folder each:
 // tutorials/tote-bag/. '' for the guide's own index
 function TourGuidePage(const Path: string): string;
+// A page of the guide at a heading, under the guide's address: its
+// TourGuidePage, then # and the anchor when there is one
+function TourGuideLink(const Path, Anchor: string): string;
+// Whether Anchor can name a heading: letters, digits, - and _
+function IsTourAnchor(const Anchor: string): boolean;
 
 // The first line of a step's say, cut at a space to TOUR_STEP_LINE_MAX
 // bytes with … when longer, for a list of the steps
@@ -220,7 +239,8 @@ uses
 
 const
   TOUR_MEMBERS: array[0..6] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'steps');
-  STEP_MEMBERS: array[0..5] of string = ('id', 'say', 'section', 'point', 'wait', 'do');
+  STEP_MEMBERS: array[0..6] of string = ('id', 'say', 'section', 'point', 'wait', 'do', 'more');
+  LINK_MEMBERS: array[0..1] of string = ('page', 'label');
   // The members each kind of action has, its own name first
   ACTION_MEMBERS: array[TTourActionKind] of string = ('method params', 'choose', 'open', 'select', 'click shift', 'drag to',
     'command', 'set value', 'drawAs');
@@ -316,6 +336,13 @@ begin
   Result := Result + '/';
 end;
 
+function TourGuideLink(const Path, Anchor: string): string;
+begin
+  Result := TourGuidePage(Path);
+  if Anchor <> '' then
+    Result := Result + '#' + Anchor;
+end;
+
 function IsTourTutorialPath(const Path: string): boolean;
 var
   Part: string;
@@ -345,6 +372,11 @@ begin
     if not (Character in ['a'..'z', 'A'..'Z', '0'..'9', '-', '_']) then
       Exit(False);
   Result := True;
+end;
+
+function IsTourAnchor(const Anchor: string): boolean;
+begin
+  Result := IsStepId(Anchor);
 end;
 
 // A Properties row's id: step ids joined by '.', as a field's name is
@@ -687,6 +719,46 @@ var
   end;
 
   // Reads step Number (from 1) into Step, whose calls the tour then owns
+  // A step's other guide pages: each a page under docs/, with an anchor
+  // after # if it likes, and a label
+  function ReadMore(Number: integer; Data: TJSONData; out More: TTourLinkArray): boolean;
+  var
+    Item, Member: integer;
+    Link: TJSONObject;
+    Page: string;
+    Found: TTourLink;
+  begin
+    More := nil;
+    Result := False;
+    if (Data.JSONType <> jtArray) or (Data.Count = 0) or (Data.Count > TOUR_MAX_MORE) then
+      Exit(Fail(Format(rsTourStepBad, [Number, 'more'])));
+    for Item := 0 to Data.Count - 1 do
+    begin
+      if Data.Items[Item].JSONType <> jtObject then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'more'])));
+      Link := TJSONObject(Data.Items[Item]);
+      for Member := 0 to Link.Count - 1 do
+        if not IsMember(Link.Names[Member], LINK_MEMBERS) then
+          Exit(Fail(Format(rsTourStepBad, [Number, 'more'])));
+      Found := Default(TTourLink);
+      if not GetJSONString(Link, 'page', Page) or not GetJSONString(Link, 'label', Found.Caption) or not
+        IsPlainText(Found.Caption, TOUR_MAX_LABEL, False) then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'more'])));
+      Found.Page := Page;
+      if Pos('#', Page) > 0 then
+      begin
+        Found.Page := Copy(Page, 1, Pos('#', Page) - 1);
+        Found.Anchor := Copy(Page, Pos('#', Page) + 1, MaxInt);
+        if not IsTourAnchor(Found.Anchor) then
+          Exit(Fail(Format(rsTourStepBad, [Number, 'more'])));
+      end;
+      if not IsTourTutorialPath(Found.Page) then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'more'])));
+      Insert(Found, More, Length(More));
+    end;
+    Result := True;
+  end;
+
   function ReadStep(Number: integer; Data: TJSONData): boolean;
   var
     Obj: TJSONObject;
@@ -714,6 +786,9 @@ var
       Exit(False);
     Item := Obj.Find('wait');
     if Assigned(Item) and not ReadWait(Number, Item, Step.Wait) then
+      Exit(False);
+    Item := Obj.Find('more');
+    if Assigned(Item) and not ReadMore(Number, Item, Step.More) then
       Exit(False);
     Item := Obj.Find('do');
     if Assigned(Item) then
@@ -859,9 +934,10 @@ end;
 function TTour.SaveToText: string;
 var
   Root, StepObj: TJSONObject;
-  StepList, CallList: TJSONArray;
+  StepList, CallList, LinkList: TJSONArray;
   Step: TTourStep;
   Action: TTourAction;
+  Link: TTourLink;
 begin
   Root := TJSONObject.Create;
   try
@@ -891,6 +967,16 @@ begin
         StepObj.Add('do', CallList);
         for Action in Step.Actions do
           CallList.Add(TourActionToJSON(Action));
+      end;
+      if Length(Step.More) > 0 then
+      begin
+        LinkList := TJSONArray.Create;
+        StepObj.Add('more', LinkList);
+        for Link in Step.More do
+          if Link.Anchor = '' then
+            LinkList.Add(TJSONObject.Create(['page', Link.Page, 'label', Link.Caption]))
+          else
+            LinkList.Add(TJSONObject.Create(['page', Link.Page + '#' + Link.Anchor, 'label', Link.Caption]));
       end;
     end;
     Result := JSONToText(Root);

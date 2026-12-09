@@ -264,6 +264,8 @@ var
   Check: TTourCheck;
   Place: TVec2;
   PlaceData: TJSONData;
+  More: TJSONArray;
+  Link: TTourLink;
 begin
   Step := FRunner.Step;
   Check := FRunner.Check(FDocument, UIParam(Params));
@@ -276,6 +278,17 @@ begin
   else
     PlaceData := TJSONNull.Create;
   Result.Add('place', PlaceData);
+  // Links under the guide's address, made here from checked paths, so a
+  // front end never takes one from the file: the tutorial at the step's
+  // section, and the step's other pages
+  if FTour.Tutorial <> '' then
+    Result.Add('readMore', TourGuideLink(FTour.Tutorial, Step.Section))
+  else
+    Result.Add('readMore', '');
+  More := TJSONArray.Create;
+  Result.Add('more', More);
+  for Link in Step.More do
+    More.Add(TJSONObject.Create(['label', Link.Caption, 'link', TourGuideLink(Link.Page, Link.Anchor)]));
 end;
 
 // The progress given for the tour at Index; none when left out or not an object

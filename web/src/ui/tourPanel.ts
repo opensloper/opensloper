@@ -6,7 +6,15 @@
 // item, moving a pointer to each place before the engine does the item. Text
 // is set with textContent only: a tour's text is never HTML.
 import type { PatternDocument } from '../document/patternDocument.ts';
-import { placeBubble, tourDelay, TOUR_SPEED_MAX, TOUR_SPEED_MIN, TOUR_SPEED_STEP, type Box } from '../editor/tour.ts';
+import {
+  guidePage,
+  placeBubble,
+  tourDelay,
+  TOUR_SPEED_MAX,
+  TOUR_SPEED_MIN,
+  TOUR_SPEED_STEP,
+  type Box,
+} from '../editor/tour.ts';
 import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
 import { LatestOnly } from './latestOnly.ts';
@@ -48,6 +56,26 @@ export interface TourStep {
   message: string;
   // A step with no wait goes on with Next alone
   waits: boolean;
+  // The tutorial at the step's section, under the guide's address; '' when
+  // the tour follows no tutorial
+  readMore: string;
+  // The step's other pages of the guide, each under the guide's address
+  more: TourLink[];
+}
+
+export interface TourLink {
+  label: string;
+  link: string;
+}
+
+function parseTourLinks(list: unknown): TourLink[] {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.filter(isRecord).map((item) => ({
+    label: stringField(item, 'label') ?? '',
+    link: stringField(item, 'link') ?? '',
+  }));
 }
 
 export function parseTourStep(answer: JsonRecord): TourStep {
@@ -68,6 +96,8 @@ export function parseTourStep(answer: JsonRecord): TourStep {
     status: status === 'done' || status === 'differs' ? status : 'waiting',
     message: stringField(answer, 'message') ?? '',
     waits: isRecord(answer.wait),
+    readMore: stringField(answer, 'readMore') ?? '',
+    more: parseTourLinks(answer.more),
   };
 }
 
@@ -108,7 +138,9 @@ export interface TourWindow {
   itemTarget(item: JsonRecord): HTMLElement | undefined;
   // A place in the pattern, in mm, on the screen, brought into view first
   placeOnScreen(model: { x: number; y: number }): { x: number; y: number } | undefined;
-  tutorialAddress(path: string): string;
+  // A page of the guide, as the engine links it (tutorials/tote-bag/#1-variables),
+  // as a whole address
+  guideAddress(link: string): string;
   undo(): Promise<void>;
   save(): void;
   message(text: string): void;
@@ -134,6 +166,13 @@ function button(caption: string, hint: string, action: () => void): HTMLButtonEl
   made.textContent = caption;
   made.title = hint;
   made.addEventListener('click', action);
+  return made;
+}
+
+// A link to the guide in the status line, there on every step
+function guideButton(caption: string, hint: string, action: () => void): HTMLButtonElement {
+  const made = button(caption, hint, action);
+  made.classList.add('tour-guide-link');
   return made;
 }
 
@@ -442,8 +481,12 @@ export class TourController {
 
   private openTutorial(): void {
     if (this.step !== undefined) {
-      window.open(this.window.tutorialAddress(this.step.tutorial), '_blank', 'noopener');
+      this.openGuide(guidePage(this.step.tutorial));
     }
+  }
+
+  private openGuide(link: string): void {
+    window.open(this.window.guideAddress(link), '_blank', 'noopener');
   }
 
   private async next(): Promise<void> {
@@ -621,6 +664,21 @@ export class TourController {
     const target = step.point === undefined ? undefined : this.window.target(step.point, step.place);
     const done = step.status === 'done' || !step.waits;
     this.statusButtons.replaceChildren();
+    // On every step: the tutorial at its section, and its other pages
+    if (step.readMore !== '') {
+      this.statusButtons.append(
+        guideButton(STRINGS.tourReadMore, STRINGS.tourReadMoreHint, () => {
+          this.openGuide(step.readMore);
+        }),
+      );
+    }
+    for (const link of step.more) {
+      this.statusButtons.append(
+        guideButton(link.label, STRINGS.tourGuideLinkHint(link.label), () => {
+          this.openGuide(link.link);
+        }),
+      );
+    }
     if (this.refusal !== '') {
       this.status.textContent = this.refusal;
       this.statusButtons.append(

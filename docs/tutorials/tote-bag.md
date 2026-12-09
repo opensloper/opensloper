@@ -56,6 +56,9 @@ to OpenSloper: this tutorial goes faster over the same steps.
     {"method": "add_variable", "params": {"name": "strap_length", "formula": "65", "description": "Length of each strap"}},
     {"method": "add_variable", "params": {"name": "strap_width", "formula": "3", "description": "Finished width of each strap, cut four times as wide"}},
     {"method": "add_variable", "params": {"name": "handle_gap", "formula": "12", "description": "Distance between the ends of a strap on the bag"}}
+  ],
+  "more": [
+    {"page": "design/formulas.md#variables", "label": "Variables"}
   ]
 } -->
 
@@ -85,6 +88,9 @@ Import… in the Variables tab and choose it. These are added:
   "wait": {"tool": "line"},
   "do": [
     {"choose": "line"}
+  ],
+  "more": [
+    {"page": "design/drawing.md#lines-and-curves", "label": "Lines and curves"}
   ]
 } -->
 
@@ -154,6 +160,9 @@ such as *New point 40 right of A*.
     {"set": "length", "value": "#gusset / 2"},
     {"select": ["H"]},
     {"set": "length", "value": "#gusset / 2"}
+  ],
+  "more": [
+    {"page": "design/formulas.md#formula-suggestions", "label": "Formula suggestions"}
   ]
 } -->
 
@@ -258,6 +267,9 @@ the top of the pocket, in the middle.
     {"click": {"from": "P", "dx": -18, "dy": 0}},
     {"click": {"on": "N"}},
     {"drawAs": "outline"}
+  ],
+  "more": [
+    {"page": "design/pieces.md#markings", "label": "Markings"}
   ]
 } -->
 
@@ -311,6 +323,9 @@ lengths:
     {"choose": "select"},
     {"select": ["Top", "Line_B_C", "Line_C_D", "Line_D_E", "Line_E_F", "Line_F_G", "Line_G_H", "Line_H_A", "L"]},
     {"method": "add_transform", "params": {"type": "move", "sources": ["A", "B", "C", "D", "E", "F", "G", "H", "L", "Top", "Line_B_C", "Line_C_D", "Line_D_E", "Line_E_F", "Line_F_G", "Line_G_H", "Line_H_A"], "suffix": "_t1", "dx": "#width + 8", "dy": "0"}}
+  ],
+  "more": [
+    {"page": "design/shaping.md#copies-that-follow-transforms", "label": "Transforms"}
   ]
 } -->
 
@@ -393,6 +408,9 @@ height, with its two bottom corners rounded.
     {"select": ["R"]},
     {"set": "dx", "value": "0"},
     {"set": "dy", "value": "#height + 8"}
+  ],
+  "more": [
+    {"page": "design/points.md#dragging-with-the-point-tool", "label": "Dragging with the Point tool"}
   ]
 } -->
 
@@ -406,6 +424,9 @@ height, with its two bottom corners rounded.
     {"select": ["Line_S_T", "Line_T_U"]},
     {"command": "roundCorner"},
     {"set": "radius", "value": "3"}
+  ],
+  "more": [
+    {"page": "design/shaping.md#rounded-corners", "label": "Rounded corners"}
   ]
 } -->
 
@@ -518,6 +539,9 @@ middle and in half again:
     {"open": "materials"},
     {"method": "set_material", "params": {"material": "Main", "fabric": "canvas"}},
     {"method": "add_material", "params": {"name": "Lining", "color": "#C9A66B", "fill": "hatch", "fabric": "cotton"}}
+  ],
+  "more": [
+    {"page": "design/pieces.md#material", "label": "Materials"}
   ]
 } -->
 
@@ -543,6 +567,9 @@ Materials tab, click Edit…:
     {"set": "name", "value": "Pocket"},
     {"click": {"from": "Z", "dx": 30, "dy": 6}},
     {"set": "name", "value": "Strap"}
+  ],
+  "more": [
+    {"page": "design/pieces.md#make-a-piece", "label": "Pieces"}
   ]
 } -->
 
@@ -568,6 +595,11 @@ starts with a 1 cm seam allowance. Then, in each piece's properties:
     {"set": "cut", "value": "2"},
     {"set": "allowance", "value": "0"},
     {"set": "grainline.angle", "value": "0"}
+  ],
+  "more": [
+    {"page": "design/pieces.md#cut-and-fold", "label": "Cut and fold"},
+    {"page": "design/pieces.md#grainline", "label": "Grainline"},
+    {"page": "design/pieces.md#seam-allowance", "label": "Seam allowance"}
   ]
 } -->
 
@@ -587,6 +619,9 @@ starts with a 1 cm seam allowance. Then, in each piece's properties:
     {"choose": "notch"},
     {"click": {"on": "I"}},
     {"click": {"on": "J"}}
+  ],
+  "more": [
+    {"page": "design/pieces.md#notches", "label": "Notches"}
   ]
 } -->
 
@@ -613,6 +648,9 @@ ends are marked on the cutting line.
     {"method": "add_seam", "params": {"name": "Lining_base", "sideA": [{"piece": "Lining", "edge": "Line_E_F_t1"}], "sideB": [{"piece": "Lining", "edge": "Line_E_F_t1"}]}},
     {"method": "add_seam", "params": {"name": "Lining_corner_left", "sideA": [{"piece": "Lining", "edge": "Line_F_G_t1"}], "sideB": [{"piece": "Lining", "edge": "Line_G_H_t1"}]}},
     {"method": "add_seam", "params": {"name": "Lining_corner_right", "sideA": [{"piece": "Lining", "edge": "Line_C_D_t1"}], "sideB": [{"piece": "Lining", "edge": "Line_D_E_t1"}]}}
+  ],
+  "more": [
+    {"page": "design/pieces.md#seams", "label": "Seams"}
   ]
 } -->
 
@@ -654,6 +692,10 @@ Every seam's sides match, so the status bar shows no problems.
     {"set": "noteText", "value": "Turn in the sides and base,\nfold at the top and topstitch\nto the bag at the placement lines"},
     {"click": {"from": "Z", "dx": 32.5, "dy": 10}},
     {"set": "noteText", "value": "Fold the long edges to the centre line, then in half, and topstitch"}
+  ],
+  "more": [
+    {"page": "design/notes.md#add-a-note", "label": "Notes"},
+    {"page": "design/notes.md#values-from-the-draft", "label": "Values from the draft"}
   ]
 } -->
 

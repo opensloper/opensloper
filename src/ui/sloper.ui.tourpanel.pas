@@ -95,6 +95,9 @@ type
     // The user hid the bubble, until the step changes
     FMarkerHidden: boolean;
     FStepAgainButton, FUndoButton, FTutorialButton, FSaveButton: TButton;
+    // The tutorial at the step's section, and the step's other guide pages
+    FReadMoreButton: TButton;
+    FLinkButtons: array[0..TOUR_MAX_MORE - 1] of TButton;
     // The first-use hint on the canvas, offering the first tour
     FHint: TPanel;
     FOnHintStart: TNotifyEvent;
@@ -139,6 +142,8 @@ type
     procedure StartOverClick(Sender: TObject);
     procedure StartFromClick(Sender: TObject);
     procedure TutorialClick(Sender: TObject);
+    procedure ReadMoreClick(Sender: TObject);
+    procedure LinkClick(Sender: TObject);
     procedure ShowMeClick(Sender: TObject);
     procedure LeaveClick(Sender: TObject);
     procedure StepAgainClick(Sender: TObject);
@@ -316,7 +321,7 @@ var
   Close: TSpeedButton;
   Item: TMenuItem;
   Measure: TBitmap;
-  LineHeight: integer;
+  LineHeight, Index: integer;
   SpeedLabel: TLabel;
 
   function Row(AParent: TWinControl; AAlign: TAlign): TPanel;
@@ -430,6 +435,12 @@ begin
   FStatus.Parent := FPanel;
   FStatusButtons := Row(FStatus, alRight);
   FStatusButtons.Visible := False;
+  FReadMoreButton := NewButton(FStatusButtons, rsTourReadMore, rsTourReadMoreHint, alLeft, @ReadMoreClick);
+  for Index := 0 to High(FLinkButtons) do
+  begin
+    FLinkButtons[Index] := NewButton(FStatusButtons, '', '', alLeft, @LinkClick);
+    FLinkButtons[Index].Tag := Index;
+  end;
   FStepAgainButton := NewButton(FStatusButtons, rsTourStepAgain, rsTourStepAgainHint, alLeft, @StepAgainClick);
   FUndoButton := NewButton(FStatusButtons, rsTourUndo, '', alLeft, @UndoClick);
   FTutorialButton := NewButton(FStatusButtons, rsTourTutorial, '', alLeft, @TutorialClick);
@@ -752,6 +763,7 @@ var
   Step: TTourStep;
   Done, Waits: boolean;
   Status: string;
+  Index: integer;
 begin
   if not Assigned(FRunner) then
     Exit;
@@ -763,6 +775,16 @@ begin
   FUndoButton.Visible := False;
   FTutorialButton.Visible := False;
   FSaveButton.Visible := False;
+  FReadMoreButton.Visible := FTour.Tutorial <> '';
+  for Index := 0 to High(FLinkButtons) do
+  begin
+    FLinkButtons[Index].Visible := Index < Length(Step.More);
+    if FLinkButtons[Index].Visible then
+    begin
+      FLinkButtons[Index].Caption := Step.More[Index].Caption;
+      FLinkButtons[Index].Hint := Format(rsTourGuideLinkHint, [Step.More[Index].Caption]);
+    end;
+  end;
   if FRefusal <> '' then
   begin
     Status := FRefusal;
@@ -795,9 +817,11 @@ begin
   FShowMeButton.Enabled := not FBusy and (FCheck.Status <> tsDone);
   FNextButton.Visible := not FRunner.IsLastStep;
   FNextButton.Enabled := not FBusy and Done;
-  KeepOrder([FStepAgainButton, FUndoButton, FTutorialButton, FSaveButton]);
+  KeepOrder([FReadMoreButton, FLinkButtons[0], FLinkButtons[1], FLinkButtons[2], FStepAgainButton, FUndoButton, FTutorialButton,
+    FSaveButton]);
   // Empty, it would keep a height of its own and stretch the row
-  FStatusButtons.Visible := FStepAgainButton.Visible or FUndoButton.Visible or FTutorialButton.Visible or FSaveButton.Visible;
+  FStatusButtons.Visible := FReadMoreButton.Visible or FLinkButtons[0].Visible or FStepAgainButton.Visible or FUndoButton.Visible or
+    FTutorialButton.Visible or FSaveButton.Visible;
   KeepOrder([FShowMeButton, FNextButton]);
   ShowPanel;
   if not FBusy then
@@ -1089,6 +1113,23 @@ procedure TTourPanel.TutorialClick(Sender: TObject);
 begin
   if Assigned(FTour) then
     ShowGuidePage(TourGuidePage(FTour.Tutorial));
+end;
+
+procedure TTourPanel.ReadMoreClick(Sender: TObject);
+begin
+  if Assigned(FRunner) then
+    ShowGuidePage(TourGuidePage(FTour.Tutorial), FRunner.Step.Section);
+end;
+
+procedure TTourPanel.LinkClick(Sender: TObject);
+var
+  Index: integer;
+begin
+  if not Assigned(FRunner) then
+    Exit;
+  Index := TComponent(Sender).Tag;
+  if Index < Length(FRunner.Step.More) then
+    ShowGuidePage(TourGuidePage(FRunner.Step.More[Index].Page), FRunner.Step.More[Index].Anchor);
 end;
 
 procedure TTourPanel.LeaveClick(Sender: TObject);

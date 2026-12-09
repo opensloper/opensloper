@@ -56,6 +56,9 @@ you are new to OpenSloper.
     {"method": "add_variable", "params": {"name": "thumb", "formula": "12", "description": "Half the width of the thumb notch in the front"}},
     {"method": "add_variable", "params": {"name": "inset", "formula": "4", "description": "How far in from the edge the stitching runs"}},
     {"method": "add_variable", "params": {"name": "spacing", "formula": "4", "description": "Distance between stitch holes: the pricking iron's"}}
+  ],
+  "more": [
+    {"page": "design/formulas.md#variables", "label": "Variables"}
   ]
 } -->
 
@@ -88,6 +91,9 @@ else, click Import… in the Variables tab and choose it. These are added:
     {"click": {"from": "B", "dx": 0, "dy": 135}},
     {"click": {"from": "C", "dx": -100, "dy": 0}},
     {"click": {"on": "A"}}
+  ],
+  "more": [
+    {"page": "design/drawing.md#lines-and-curves", "label": "Lines and curves"}
   ]
 } -->
 
@@ -143,6 +149,9 @@ a formula:
     {"select": ["Line_D_A", "Line_A_B"]},
     {"command": "roundCorner"},
     {"set": "radius", "value": "#corner"}
+  ],
+  "more": [
+    {"page": "design/shaping.md#rounded-corners", "label": "Rounded corners"}
   ]
 } -->
 
@@ -257,6 +266,9 @@ place.
     {"set": "length1", "value": "#thumb"},
     {"set": "angle2", "value": "90"},
     {"set": "length2", "value": "#thumb"}
+  ],
+  "more": [
+    {"page": "design/drawing.md#lines-and-curves", "label": "Lines and curves"}
   ]
 } -->
 
@@ -290,6 +302,9 @@ notch grows or shrinks.
     {"open": "materials"},
     {"method": "rename_material", "params": {"material": "Main", "name": "Leather"}},
     {"method": "set_material", "params": {"material": "Leather", "color": "#8B5A2B", "fabric": "leather", "allowance": 0}}
+  ],
+  "more": [
+    {"page": "design/pieces.md#material", "label": "Materials"}
   ]
 } -->
 
@@ -307,6 +322,9 @@ outline.
     {"choose": "piece"},
     {"click": {"from": "A", "dx": 50, "dy": 40}},
     {"set": "name", "value": "Sleeve"}
+  ],
+  "more": [
+    {"page": "design/pieces.md#make-a-piece", "label": "Pieces"}
   ]
 } -->
 
@@ -363,6 +381,9 @@ is folded. The stitch line runs `inset` in from the edge.
     {"click": {"on": "R"}},
     {"click": {"on": "Q"}},
     {"drawAs": "outline"}
+  ],
+  "more": [
+    {"page": "design/pieces.md#markings", "label": "Markings"}
   ]
 } -->
 
@@ -388,6 +409,9 @@ is folded. The stitch line runs `inset` in from the edge.
     {"set": "count", "value": "round(Line_O_N.length / #spacing) + 1"},
     {"set": "marker", "value": "Hole"},
     {"set": "markerSize", "value": "1"}
+  ],
+  "more": [
+    {"page": "design/shaping.md#repeats", "label": "Repeats"}
   ]
 } -->
 
@@ -433,6 +457,9 @@ the holes on the back meet those on the front when the wallet is folded.
     {"choose": "text"},
     {"click": {"from": "A", "dx": 50, "dy": 52.5}},
     {"set": "noteText", "value": "Punch the holes,\nfold on the fold line\nand saddle stitch both sides"}
+  ],
+  "more": [
+    {"page": "design/notes.md#add-a-note", "label": "Notes"}
   ]
 } -->
 
