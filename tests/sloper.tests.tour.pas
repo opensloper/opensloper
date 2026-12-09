@@ -64,7 +64,7 @@ begin
   Tour := TTour.Create;
   try
     AssertTrue(Err, Tour.LoadFromText(HEAD + '"tutorial": "tutorials/tote-bag.md", "steps": [' +
-      '{"id": "tool", "say": "Choose the Line tool.\n\nThen click.", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
+      '{"id": "tool", "say": "Choose the Line tool.\n\nThen click.", "section": "2-the-body", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
       '{"id": "a", "say": "Click for A.", "point": {"drawAs": true}, "wait": {"objects": ["A", "B"], "match": "kind"},' +
       ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}, {"method": "add_edge"}]},' +
       '{"id": "next", "say": "Done."}]}', Err));
@@ -73,6 +73,8 @@ begin
     AssertEquals('tutorials/tote-bag.md', Tour.Tutorial);
     AssertEquals(3, Length(Tour.Steps));
     AssertEquals('Choose the Line tool.'#10#10'Then click.', Tour.Steps[0].Say);
+    AssertEquals('2-the-body', Tour.Steps[0].Section);
+    AssertEquals('none given', '', Tour.Steps[1].Section);
     AssertTrue(Tour.Steps[0].Point.Kind = ttTool);
     AssertEquals('line', Tour.Steps[0].Point.Name);
     AssertTrue(Tour.Steps[0].Wait.Kind = twTool);
@@ -97,7 +99,7 @@ end;
 procedure TTestTour.TestRefusedFiles;
 const
   // Each is refused with the words given in its message
-  CASES: array[0..36, 0..1] of string = (
+  CASES: array[0..38, 0..1] of string = (
     ('{"format": "pattern", "version": 1, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
     ('{"format": "tour", "version": 2, "units": "cm", "title": "T", ' + ONE_STEP, 'version 2'),
     ('{"format": "tour", "version": 0, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
@@ -114,6 +116,8 @@ const
     (HEAD + '"steps": [{"id": "a b", "say": "Hello"}]}', '"id"'),
     (HEAD + '"steps": [{"id": "a", "say": "One"}, {"id": "a", "say": "Two"}]}', 'same id'),
     (HEAD + '"steps": [{"id": "a", "say": "Hello", "run": "x"}]}', 'unknown member "run"'),
+    (HEAD + '"steps": [{"id": "a", "say": "Hello", "section": "2. The body"}]}', '"section"'),
+    (HEAD + '"steps": [{"id": "a", "say": "Hello", "section": 2}]}', '"section"'),
     ('', 'exactly one'),
     ('"point": {"tool": "line", "tab": "variables"}', 'exactly one'),
     ('"point": {"window": "main"}', '"point"'),

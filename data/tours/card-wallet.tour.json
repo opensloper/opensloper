@@ -13,6 +13,7 @@
     {
       "id": "variables",
       "say": "The wallet's sizes are variables. In the Variables tab, add width, back_height, front_height, corner, thumb, inset and spacing, as the tutorial's table gives them.",
+      "section": "1-variables",
       "point": {
         "tab": "variables"
       },
@@ -92,6 +93,7 @@
     {
       "id": "outline",
       "say": "The piece is drafted flat: the back at the top, then the fold, then the front. With the Line tool, click in open space for A; level with A, about 100 mm to its right, for B; below B, about 135 mm down, for C; left of C, below A, for D; and A again to close the outline.",
+      "section": "2-the-outline",
       "point": {
         "tool": "line"
       },
@@ -148,6 +150,7 @@
     {
       "id": "outline-sizes",
       "say": "With the Select tool, set each point in the properties: A at X 0, Y 0; B #width; C #back_height + #front_height; D #width.",
+      "section": "2-the-outline",
       "point": {
         "tab": "properties"
       },
@@ -208,6 +211,7 @@
     {
       "id": "corner-a",
       "say": "The back's top corners are rounded, so they wear well. Select Line_D_A and Line_A_B and choose Round Corner. Set the arc's Radius to #corner.",
+      "section": "2-the-outline",
       "point": {
         "command": "roundCorner"
       },
@@ -240,6 +244,7 @@
     {
       "id": "corner-b",
       "say": "Do the same at B with Line_F_B and Line_B_C, Radius #corner.",
+      "section": "2-the-outline",
       "point": {
         "command": "roundCorner"
       },
@@ -272,6 +277,7 @@
     {
       "id": "fold",
       "say": "The fold runs across where the front ends. With the Point tool, click on Line_D_E nearer D for I, and on Line_H_C nearer C for J, each with Distance or ratio #front_height. Then choose Fold in Draw as, draw I to J with the Line tool, and go back to Outline.",
+      "section": "3-the-fold",
       "point": {
         "tool": "point"
       },
@@ -343,6 +349,7 @@
     {
       "id": "notch-points",
       "say": "The thumb notch is a dip in the front's open edge. With the Point tool, click on Line_C_D nearer C for K, and nearer D for L, each with Distance or ratio #width / 2 - #thumb.",
+      "section": "4-the-thumb-notch",
       "point": {
         "tool": "point"
       },
@@ -394,6 +401,7 @@
     {
       "id": "split",
       "say": "Split the edge either side of the notch. Select Line_C_D and K and choose Split Edge. Then select Line_K_D and L and split it again. Select Line_K_L and set its Role to Construction: a curve replaces it.",
+      "section": "4-the-thumb-notch",
       "point": {
         "command": "splitEdge"
       },
@@ -440,6 +448,7 @@
     {
       "id": "notch-curve",
       "say": "With the Curve tool, draw a curve from K to L. Set its start angle and end angle to 90 and both handles to #thumb, so it dips into the front.",
+      "section": "4-the-thumb-notch",
       "point": {
         "tool": "curve"
       },
@@ -491,6 +500,7 @@
     {
       "id": "leather",
       "say": "In the Materials tab, click Edit…. Rename Main to Leather, give it the colour #8B5A2B and the fabric Leather, and set its Allowance to 0, so its pieces have no seam allowance.",
+      "section": "5-leather-with-no-allowance",
       "point": {
         "tab": "materials"
       },
@@ -524,6 +534,7 @@
     {
       "id": "piece",
       "say": "With the Piece tool, click inside the outline and name the piece Sleeve. Its cutting line is its outline, and the fold line is marked on it.",
+      "section": "5-leather-with-no-allowance",
       "point": {
         "tool": "piece"
       },
@@ -553,6 +564,7 @@
     {
       "id": "stitch-points",
       "say": "The stitching runs #inset in from each side, the same distance either side of the fold. With the Point tool, click on the fold line near I for M, Distance or ratio #inset, then below M for N and above M for O, each Length #front_height - #inset. Do the same near J for P, Q and R.",
+      "section": "6-the-stitching",
       "point": {
         "tool": "point"
       },
@@ -672,6 +684,7 @@
     {
       "id": "stitch-lines",
       "say": "Choose Stitch in Draw as, draw O to N and R to Q with the Line tool, and go back to Outline.",
+      "section": "6-the-stitching",
       "point": {
         "drawAs": true
       },
@@ -719,6 +732,7 @@
     {
       "id": "holes-left",
       "say": "The holes are a repeat: points evenly spaced between two points. Select O, then N, and choose Repeat Points. Set its Count to round(Line_O_N.length / #spacing) + 1, and choose Hole as its Marker, with Size 1.",
+      "section": "6-the-stitching",
       "point": {
         "command": "repeat"
       },
@@ -762,6 +776,7 @@
     {
       "id": "holes-right",
       "say": "Do the same from R to Q for T, with Count round(Line_R_Q.length / #spacing) + 1.",
+      "section": "6-the-stitching",
       "point": {
         "command": "repeat"
       },
@@ -805,6 +820,7 @@
     {
       "id": "note",
       "say": "With the Text tool, click inside the piece and type its note: Punch the holes, fold on the fold line and saddle stitch both sides, on three lines.",
+      "section": "7-a-note",
       "point": {
         "tool": "text"
       },
@@ -833,7 +849,8 @@
     },
     {
       "id": "done",
-      "say": "The card wallet is drafted. Change width or front_height and watch the fold, the notch and the stitch holes follow. Save the pattern to keep it."
+      "say": "The card wallet is drafted. Change width or front_height and watch the fold, the notch and the stitch holes follow. Save the pattern to keep it.",
+      "section": "what-next"
     }
   ]
 }

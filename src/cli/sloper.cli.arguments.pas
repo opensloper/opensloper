@@ -95,7 +95,8 @@ resourcestring
   rsCmdCheckConnection = 'See whether the Claude assistant can reach the API: that OpenSSL loads, the server''s ' +
     'certificate is trusted and it answers. No API key is sent.';
   rsCmdDoc = 'Write a page of the reference documentation as Markdown, or a file format''s JSON Schema; with no ' +
-    'topic, list the topics';
+    'topic, list the topics. A tutorial page (docs/tutorials/NAME.md) as the topic writes the tour it holds, ' +
+    'for data/tours/NAME.tour.json';
   rsExitSuccess = 'Success';
   rsExitProblems = 'check: the pattern has problems';
   rsExitFailure = 'A usage error, a file that could not be read or written, check-connection: no answer, or drape --run: ' +

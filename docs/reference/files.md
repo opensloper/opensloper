@@ -466,6 +466,7 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `steps` | list | yes | The steps, in order |
 | `steps[].id` | text | yes | The step's name, unique in the tour: letters, digits, - and _ |
 | `steps[].say` | text | yes | What the bubble says, plain text; a blank line starts a paragraph |
+| `steps[].section` | text |  | The anchor of the tutorial page's heading the step sits under, as 2-the-body; written from the page, never by hand |
 | `steps[].point` | group |  | What the bubble points at, by one member; the corner of the canvas when left out |
 | `steps[].point.tool` | text |  | A canvas tool, such as line |
 | `steps[].point.command` | text |  | A command, as the editor's tables name it, such as roundCorner |
@@ -518,14 +519,15 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 {
   "format": "tour",
   "version": 1,
-  "units": "cm",
   "title": "A tote bag",
   "description": "Draft a lined tote bag.",
+  "units": "cm",
   "tutorial": "tutorials/tote-bag.md",
   "steps": [
     {
       "id": "line-tool",
       "say": "Choose the Line tool.",
+      "section": "2-the-body",
       "point": {
         "tool": "line"
       },

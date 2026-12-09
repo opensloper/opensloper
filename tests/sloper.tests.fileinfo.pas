@@ -88,7 +88,7 @@ const
   // Every member of a tour, with a step for each kind of point and wait
   FULL_TOUR =
     '{"format": "tour", "version": 1, "units": "cm", "title": "Tote", "description": "A bag", "tutorial": "tutorials/tote-bag.md",' +
-    ' "steps": [{"id": "a", "say": "Tool", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
+    ' "steps": [{"id": "a", "say": "Tool", "section": "2-the-body", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
     ' {"id": "b", "say": "Command", "point": {"command": "roundCorner"}, "wait": {"tab": "variables"}},' +
     ' {"id": "c", "say": "Tab", "point": {"tab": "variables"}, "wait": {"select": ["A"]}},' +
     ' {"id": "d", "say": "Row", "point": {"property": "length"}, "wait": {"objects": ["A"], "match": "kind"},' +

@@ -86,6 +86,7 @@ type
     procedure TestDocTopics;
     procedure TestDocUnknownTopic;
     procedure TestDocToFile;
+    procedure TestDocTourFromPage;
     procedure TestCheckConnectionAnswered;
     procedure TestCheckConnectionUntrusted;
     procedure TestCheckConnectionMissingCaFile;
@@ -97,7 +98,7 @@ uses
   Classes, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units,
   Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.AppPaths, Sloper.Output.BlenderRun, Sloper.Core.Settings,
-  Sloper.Tests.TlsServer;
+  Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours;
 
 function ExamplesFolder: string;
 begin
@@ -662,6 +663,25 @@ begin
   Page := InFolder('cli.md');
   AssertEquals(FErr, 0, Run(['doc', 'cli', '-o', Page]));
   AssertTrue('names the materials command', Pos('materials LAYOUT|PATTERN', ReadWholeFile(Page)) > 0);
+end;
+
+// A tutorial page as the topic writes the tour it holds, or says why not
+procedure TTestCLI.TestDocTourFromPage;
+const
+  PAGE_TEXT = '<!-- tour {"title": "Mini", "units": "mm"} -->' + LineEnding + LineEnding + '## 1. First' + LineEnding + LineEnding +
+    '<!-- tour-step {"id": "first", "say": "Hello"} -->' + LineEnding;
+var
+  Page, Tour, Err: string;
+begin
+  Page := InFolder('mini.md');
+  AssertTrue(Err, WriteTextFile(Page, PAGE_TEXT, Err));
+  Tour := InFolder('mini.tour.json');
+  AssertEquals(FErr, 0, Run(['doc', Page, '-o', Tour]));
+  AssertTrue('the step''s section', Pos('"section": "1-first"', ReadWholeFile(Tour)) > 0);
+  AssertTrue('the page it follows', Pos('"tutorial": "tutorials/mini.md"', ReadWholeFile(Tour)) > 0);
+  AssertTrue(Err, WriteTextFile(Page, '## No tour' + LineEnding, Err));
+  AssertEquals(EXIT_FAILURE, Run(['doc', Page]));
+  AssertEquals('mini.md: ' + rsTourPageNoTour, FErr.Trim);
 end;
 
 // Through the test server, whose certificate is trusted only when given

@@ -81,7 +81,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, fpjson, ConsoleTools, Sloper.CLI.Arguments, Sloper.Docs.Reference, Sloper.Core.Version, Sloper.Core.JSON,
+  SysUtils, fpjson, ConsoleTools, Sloper.CLI.Arguments, Sloper.Docs.Reference, Sloper.Docs.Tours, Sloper.Core.Version, Sloper.Core.JSON,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Transform,
   Sloper.Core.PatternCheck, Sloper.Core.Settings, Sloper.Output.DraftSVG, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Core.PatternSources,
   Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport,
@@ -843,7 +843,7 @@ end;
 // With no topic, lists the topics, one a line, for opensloper-make.sh docs
 function RunDoc(const Topic, OutputFile: string): integer;
 var
-  Markdown, Err, Name: string;
+  Markdown, Page, Err, Name: string;
 begin
   if Topic = '' then
   begin
@@ -851,7 +851,16 @@ begin
       WriteLn(CliOut^, Name);
     Exit(EXIT_SUCCESS);
   end;
-  if not ReferencePage(Topic, Markdown) then
+  // A tutorial page gives the tour it holds
+  if Topic.EndsWith('.md') then
+  begin
+    if not ReadTextFile(Topic, Page, Err) or not TourFromPage(Page, TOUR_PAGE_FOLDER + '/' + ExtractFileName(Topic), Markdown, Err) then
+    begin
+      WriteLn(CliErr^, ExtractFileName(Topic) + ': ' + Err);
+      Exit(EXIT_FAILURE);
+    end;
+  end
+  else if not ReferencePage(Topic, Markdown) then
   begin
     WriteLn(CliErr^, Format(rsUnknownTopic, [Topic, string.Join(', ', DOC_TOPICS)]));
     Exit(EXIT_FAILURE);

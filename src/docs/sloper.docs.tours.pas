@@ -1,0 +1,291 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// A bundled tour from its tutorial page, which holds it in HTML comments:
+// <!-- tour {...} --> once, with the tour's title, description and units,
+// then <!-- tour-step {...} --> where each step's prose begins. The tour file
+// data/tours/NAME.tour.json is written from the page by opensloper-cli doc,
+// and each step gets the anchor of the heading it sits under (Tours in the
+// design).
+unit Sloper.Docs.Tours;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+const
+  // Where a page that holds a tour is, under docs/
+  TOUR_PAGE_FOLDER = 'tutorials';
+
+// The tour file's text from the tutorial page's text. Tutorial is the page's
+// path under docs/, as tutorials/tote-bag.md. False, with the reason and the
+// page's line, when the comments are not a tour that loads and checks
+function TourFromPage(const Page, Tutorial: string; out TourText, ErrorMessage: string): boolean;
+// The anchor the site gives a heading's text: Python-Markdown's toc slug, in
+// lower case, with punctuation dropped and spaces made -. Letters beyond
+// ASCII are dropped, where the site keeps an accented letter's base letter
+function HeadingAnchor(const Heading: string): string;
+
+resourcestring
+  rsTourPageLine = 'Line %d: %s';
+  rsTourPageNoTour = 'The page has no <!-- tour {...} --> comment';
+  rsTourPageSecondTour = 'The page has a second tour comment';
+  rsTourPageStepFirst = 'A step comes before the tour comment';
+  rsTourPageUnclosed = 'The comment is not closed with -->';
+  rsTourPageDashes = 'A tour comment cannot hold --';
+  rsTourPageAfterClose = 'Nothing may follow --> on its line';
+  rsTourPageMember = 'The tour comment cannot hold "%s": it gives only title, description and units';
+  rsTourPageSection = 'A step''s section is written from the page''s headings, never by hand';
+
+implementation
+
+uses
+  SysUtils, StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.API.TourCaller;
+
+const
+  COMMENT_OPEN = '<!--';
+  COMMENT_CLOSE = '-->';
+  TOUR_KEYWORD = 'tour';
+  STEP_KEYWORD = 'tour-step';
+  // The members the tour comment gives; the rest are the page's
+  TOUR_COMMENT_MEMBERS: array[0..2] of string = ('title', 'description', 'units');
+
+function HeadingAnchor(const Heading: string): string;
+var
+  Kept: string;
+  Character: char;
+  Separating: boolean;
+begin
+  Kept := '';
+  for Character in Heading do
+    if Character in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-', ' ', #9] then
+      Kept := Kept + LowerCase(Character);
+  Result := '';
+  Separating := False;
+  for Character in Trim(Kept) do
+    if Character in ['-', ' ', #9] then
+      Separating := True
+    else
+    begin
+      if Separating then
+        Result := Result + '-';
+      Separating := False;
+      Result := Result + Character;
+    end;
+  if Separating then
+    Result := Result + '-';
+end;
+
+// Python-Markdown's unique ids: a second heading with the same anchor gets _1,
+// a third _2
+function UniqueAnchor(const Anchor: string; const Used: TStringArray): string;
+var
+  Count: integer;
+
+  function IsUsed(const Candidate: string): boolean;
+  var
+    Name: string;
+  begin
+    for Name in Used do
+      if Name = Candidate then
+        Exit(True);
+    Result := False;
+  end;
+
+begin
+  Result := Anchor;
+  Count := 0;
+  while (Result = '') or IsUsed(Result) do
+  begin
+    Inc(Count);
+    Result := Anchor + '_' + IntToStr(Count);
+  end;
+end;
+
+// The text of an ATX heading line (## 2. The body), with its level; False for
+// any other line
+function ReadHeading(const Line: string; out Level: integer; out Text: string): boolean;
+begin
+  Level := 0;
+  while (Level < Length(Line)) and (Line[Level + 1] = '#') do
+    Inc(Level);
+  if (Level = 0) or (Level > 6) or ((Length(Line) > Level) and not (Line[Level + 1] in [' ', #9])) then
+    Exit(False);
+  Text := Trim(Copy(Line, Level + 1, MaxInt));
+  // A closing run of # goes, as the site drops it
+  while Text.EndsWith('#') do
+    SetLength(Text, Length(Text) - 1);
+  Text := Trim(Text);
+  Result := True;
+end;
+
+// Whether Line opens a comment with the keyword, as <!-- tour-step {
+function OpensComment(const Line, Keyword: string; out Rest: string): boolean;
+var
+  Start: string;
+begin
+  Start := COMMENT_OPEN + ' ' + Keyword;
+  Result := Line.StartsWith(Start) and ((Length(Line) = Length(Start)) or (Line[Length(Start) + 1] in [' ', #9]));
+  if Result then
+    Rest := Copy(Line, Length(Start) + 1, MaxInt)
+  else
+    Rest := '';
+end;
+
+function TourFromPage(const Page, Tutorial: string; out TourText, ErrorMessage: string): boolean;
+var
+  Lines, Anchors: TStringArray;
+  Root, Comment: TJSONObject;
+  Steps: TJSONArray;
+  Tour: TTour;
+  Caller: TApiTourCaller;
+  LineIndex, StartLine, Level, Member, Ending: integer;
+  Line, Rest, Body, HeadingText, Section, Fence, Err: string;
+  IsStep: boolean;
+
+  function Fail(Number: integer; const Message: string): boolean;
+  begin
+    ErrorMessage := Format(rsTourPageLine, [Number, Message]);
+    Result := False;
+  end;
+
+begin
+  TourText := '';
+  ErrorMessage := '';
+  Lines := StringReplace(Page, #13, '', [rfReplaceAll]).Split([#10]);
+  Anchors := nil;
+  Section := '';
+  Fence := '';
+  Root := nil;
+  Steps := TJSONArray.Create;
+  try
+    LineIndex := 0;
+    // The front matter, between lines of ---, holds no headings
+    if (Length(Lines) > 0) and (Lines[0] = '---') then
+    begin
+      LineIndex := 1;
+      while (LineIndex < Length(Lines)) and (Lines[LineIndex] <> '---') do
+        Inc(LineIndex);
+      Inc(LineIndex);
+    end;
+    while LineIndex < Length(Lines) do
+    begin
+      Line := Lines[LineIndex];
+      Inc(LineIndex);
+      // A fenced code block holds neither headings nor comments
+      if Fence <> '' then
+      begin
+        if TrimLeft(Line).StartsWith(Fence) then
+          Fence := '';
+        Continue;
+      end;
+      if TrimLeft(Line).StartsWith('```') or TrimLeft(Line).StartsWith('~~~') then
+      begin
+        Fence := Copy(TrimLeft(Line), 1, 3);
+        Continue;
+      end;
+      if ReadHeading(Line, Level, HeadingText) then
+      begin
+        HeadingText := UniqueAnchor(HeadingAnchor(HeadingText), Anchors);
+        Insert(HeadingText, Anchors, Length(Anchors));
+        // The page's title is its top: a step under it has no section
+        if Level > 1 then
+          Section := HeadingText;
+        Continue;
+      end;
+      IsStep := OpensComment(Line, STEP_KEYWORD, Rest);
+      if not IsStep and not OpensComment(Line, TOUR_KEYWORD, Rest) then
+        Continue;
+      // The comment's text, to its -->, which ends a line
+      StartLine := LineIndex;
+      Body := Rest;
+      while (Pos(COMMENT_CLOSE, Body) = 0) and (LineIndex < Length(Lines)) do
+      begin
+        Body := Body + #10 + Lines[LineIndex];
+        Inc(LineIndex);
+      end;
+      Ending := Pos(COMMENT_CLOSE, Body);
+      if Ending = 0 then
+        Exit(Fail(StartLine, rsTourPageUnclosed));
+      if Trim(Copy(Body, Ending + Length(COMMENT_CLOSE), MaxInt)) <> '' then
+        Exit(Fail(LineIndex, rsTourPageAfterClose));
+      Body := Copy(Body, 1, Ending - 1);
+      if Pos('--', Body) > 0 then
+        Exit(Fail(StartLine, rsTourPageDashes));
+      if not ParseJSONObject(Body, Comment, Err) then
+        Exit(Fail(StartLine, Err));
+      if IsStep then
+      begin
+        if not Assigned(Root) then
+        begin
+          FreeAndNil(Comment);
+          Exit(Fail(StartLine, rsTourPageStepFirst));
+        end;
+        if Assigned(Comment.Find('section')) then
+        begin
+          FreeAndNil(Comment);
+          Exit(Fail(StartLine, rsTourPageSection));
+        end;
+        if Section <> '' then
+          Comment.Add('section', Section);
+        Steps.Add(Comment);
+        Continue;
+      end;
+      if Assigned(Root) then
+      begin
+        FreeAndNil(Comment);
+        Exit(Fail(StartLine, rsTourPageSecondTour));
+      end;
+      Root := TJSONObject.Create(['format', TOUR_FORMAT, 'version', TOUR_VERSION]);
+      try
+        for Member := 0 to Comment.Count - 1 do
+        begin
+          if not AnsiMatchStr(Comment.Names[Member], TOUR_COMMENT_MEMBERS) then
+            Exit(Fail(StartLine, Format(rsTourPageMember, [Comment.Names[Member]])));
+          Root.Add(Comment.Names[Member], Comment.Items[Member].Clone);
+        end;
+      finally
+        FreeAndNil(Comment);
+      end;
+    end;
+    if not Assigned(Root) then
+    begin
+      ErrorMessage := rsTourPageNoTour;
+      Exit(False);
+    end;
+    Root.Add('tutorial', Tutorial);
+    Root.Add('steps', Steps);
+    Steps := nil;
+    // Checked as a bundled tour is when the apps offer it
+    Tour := TTour.Create;
+    Caller := TApiTourCaller.Create;
+    try
+      Result := Tour.LoadFromText(JSONToText(Root), ErrorMessage) and CheckTourNames(Tour, Caller, ErrorMessage);
+      if Result then
+        TourText := StringReplace(Tour.SaveToText, LineEnding, #10, [rfReplaceAll]);
+    finally
+      FreeAndNil(Caller);
+      FreeAndNil(Tour);
+    end;
+  finally
+    FreeAndNil(Steps);
+    FreeAndNil(Root);
+  end;
+end;
+
+end.

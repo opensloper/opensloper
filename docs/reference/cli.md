@@ -100,7 +100,7 @@ opensloper-cli check-connection [--url=URL] [--ca-file=FILE]
 
 ### doc
 
-Write a page of the reference documentation as Markdown, or a file format's JSON Schema; with no topic, list the topics
+Write a page of the reference documentation as Markdown, or a file format's JSON Schema; with no topic, list the topics. A tutorial page (docs/tutorials/NAME.md) as the topic writes the tour it holds, for data/tours/NAME.tour.json
 
 ```
 opensloper-cli doc TOPIC [-o FILE]
