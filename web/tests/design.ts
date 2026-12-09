@@ -162,6 +162,45 @@ async function inkedNear(page: Page, x: number, y: number): Promise<boolean> {
   );
 }
 
+// Whether ink shows somewhere within a few pixels of a row from x1 to x2,
+// relative to the canvas's top left, waiting for a later frame to draw it
+async function waitForInkAlong(page: Page, x1: number, x2: number, y: number): Promise<boolean> {
+  try {
+    await page.waitForFunction(
+      (row, paper) => {
+        const canvas = document.querySelector('#canvas');
+        if (!(canvas instanceof HTMLCanvasElement)) {
+          return false;
+        }
+        const ratio = window.devicePixelRatio;
+        const reach = Math.round(3 * ratio);
+        const left = Math.round(row.x1 * ratio);
+        const data =
+          canvas
+            .getContext('2d')
+            ?.getImageData(left, Math.round(row.y * ratio) - reach, Math.round(row.x2 * ratio) - left, 2 * reach)
+            .data ?? [];
+        for (let index = 0; index < data.length; index += 4) {
+          const difference =
+            Math.abs((data[index] ?? 0) - (paper[0] ?? 0)) +
+            Math.abs((data[index + 1] ?? 0) - (paper[1] ?? 0)) +
+            Math.abs((data[index + 2] ?? 0) - (paper[2] ?? 0));
+          if (difference > 120) {
+            return true;
+          }
+        }
+        return false;
+      },
+      { polling: 'raf', timeout: TIMEOUT_MS },
+      { x1, x2, y },
+      PAPER,
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const browser = await launchBrowser();
 // Where the page's downloads go, removed at the end
 const downloads = await mkdtemp(join(tmpdir(), 'opensloper-design-'));
@@ -977,9 +1016,9 @@ try {
   await clickAt(page, box, 100, 160);
   await page.mouse.move(box.x + 100, box.y + 200);
   await waitForStatus(page, 'Move Copy: ');
-  // The ghost is dashed, so somewhere along it
-  const along = await Promise.all([110, 120, 130, 140, 150].map(async (x) => inkedNear(page, x, 160)));
-  assert.ok(along.includes(true), 'the ghost below the line');
+  // The ghost is drawn once the aim's answer comes back, after the status
+  // shows, and dashed, so look for it anywhere along it until it is
+  assert.ok(await waitForInkAlong(page, 110, 150, 160), 'the ghost below the line');
   await page.mouse.click(box.x + 100, box.y + 200);
   await waitForData(page, 'undo', 'Move Copy');
   await pressWithMod(page, 'z');

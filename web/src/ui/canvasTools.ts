@@ -607,10 +607,13 @@ export class TransformTool extends CanvasToolHandler {
     this.host.showSnap(undefined);
   }
 
+  // A move while a click is answered is kept, to aim there once it is
   override move(at: Vec2, keys?: ToolKeys): void {
-    if (this.kind !== '' && !this.clicking) {
+    if (this.kind !== '') {
       this.lastAim = { at, keys: keys ?? { shift: false, modifier: false } };
-      this.aims.push(this.lastAim);
+      if (!this.clicking) {
+        this.aims.push(this.lastAim);
+      }
     }
   }
 
@@ -619,6 +622,7 @@ export class TransformTool extends CanvasToolHandler {
       return;
     }
     this.clicking = true;
+    this.lastAim = { at, keys: { shift, modifier } };
     const generation = this.generation;
     this.clickAt(at, generation, { shift, modifier }).catch((error: unknown) => {
       this.clicking = false;
@@ -685,7 +689,7 @@ export class TransformTool extends CanvasToolHandler {
     this.base = answer.base ?? null;
     this.host.showMessage(stringField(answer, 'message') ?? '');
     if (result === 'picked') {
-      this.aims.push({ at, keys });
+      this.aims.push(this.lastAim ?? { at, keys });
     }
   }
 }
