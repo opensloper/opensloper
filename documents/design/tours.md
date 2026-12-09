@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog; the tutorial page as the tour's one source, with each step's section. Planned: Read more and other guide pages from a step, and pictures of a step (below), for the tote bag and the card wallet first.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog; the tutorial page as the tour's one source, with each step's Read more and other guide pages. Planned: pictures of a step (below), for the tote bag and the card wallet first.
 
 A tour walks a new user through a tutorial inside the app. The Tour panel, above the canvas, says what to do next. A small bubble points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -28,6 +28,7 @@ Each step:
 | `point` | What the bubble points at (below); none shows no bubble |
 | `wait` | What ends the step (below); none gives a **Next** button |
 | `do` | What **Show me** does, in order: API calls and actions on named widgets and objects (below) |
+| `more` | Up to three other pages of the guide the step offers beside Read more, each a `page` and a `label` (see Links to the guide, below) |
 
 - It is in the file table (`Sloper.Core.FileInfo`), so the File formats page and `tour.schema.json` are written from it, and `check-schemas.py` checks the tours in `data/` against it.
 - `point` and `wait` take exactly one member each (`wait` also `match`), which the loader checks, as the schema cannot.
@@ -282,7 +283,7 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 | `editor_tour_steps` | Every step's `id`, `say` and first line, in order: for Back, Start over and Start from step |
 | `editor_tour_end` | Leaves the tour; the pattern stays |
 
-- Every method but list, steps and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`.
+- Every method but list, steps and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`, and the step's links, each under the guide's address: `readMore`, the tutorial at the step's section (`''` for a tour with no tutorial), and `more`, a `label` and a `link` for each other page. The front end adds the guide's address and takes no link from the file.
 - The window's state comes with each call: `tool`, `tab` and `selection`. The engine cannot see them.
 - Start, go to and Show me are refused while a change is open, such as a drag.
 - A tour that fails to start leaves no tour running. One whose own call fails on Next is ended, with the reason.
@@ -293,7 +294,7 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 
 - `do` runs only allowlisted methods (above), so a tour cannot read or write files, start programs or reach the network.
 - UI actions are a closed list: no keys, menus or dialogs. Commands are the selection's only, tabs leave out the Claude tab, and rows leave out buttons. The window never fakes a click or a key: it lights up the target and the runner makes the change, so a tour cannot reach a dialog, a file chooser or another app.
-- Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop panel shows it in a read-only memo, with no markup. The only link is the tutorial's, which the app makes from `tutorial` and the documentation's address, never from the file.
+- Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop panel shows it in a read-only memo, with no markup. The only links are to the guide: the tutorial's and a step's other pages. The app makes each from a checked path and anchor and the documentation's address, never a whole address from the file.
 - The assistant's API key and the automation token are not reachable through the API, so not from a tour.
 - A link to the web app (`?tour=`) can only name a bundled tour. It opens the Tours dialog, so it never starts a tour or changes the pattern without the user.
 - Only the bundled tours are offered. If tours can be loaded later, they are marked untrusted, say so before starting, and keep the same allowlist.
@@ -343,16 +344,17 @@ The tutorial page holds its tour. Each step is an HTML comment beside the prose 
 
 | Step member | Meaning |
 | --- | --- |
-| `section` | The anchor of the page's heading the step sits under, such as `2-the-body`. Written by the generator, never by hand: it refuses a step comment that gives one. Built |
-| `more` | Optional: up to three other guide pages, each a path under `docs/` with an optional anchor (`design/tools.md#the-line-tool`), with a short `label` |
+| `section` | The anchor of the page's heading the step sits under, such as `2-the-body`. Written by the generator, never by hand: it refuses a step comment that gives one |
+| `more` | Optional: up to three other guide pages, each a `page`, a path under `docs/` with an optional anchor (`design/shaping.md#rounded-corners`), and a short `label` |
 
-- The Tour panel's status row gets **Read more**, on every step. It opens the tutorial page at the step's section.
-- The step's `more` pages are offered beside it, by their labels. On the web they open in a new tab; on the desktop through the guide, as Tutorial page does now.
+- The Tour panel's status row has **Read more**, on every step. It opens the tutorial page at the step's section, or at its top for a step with none.
+- The step's `more` pages are offered beside it, by their labels. On the web they open in a new tab; on the desktop through the guide, as Tutorial page does.
+- On the desktop, a page of the offline guide is opened by its `file:` address with the anchor. Some systems drop the anchor and open the page at its top.
 - The ⋯ menu's **Tutorial page** stays, and opens the page at its top.
 - The generator makes anchors as the site does (Python-Markdown's `toc` slugs: lower case, punctuation dropped, spaces to `-`, and `_1`, `_2` on a repeated heading). It drops letters beyond ASCII, where the site keeps an accented letter's base letter, so headings over steps keep to ASCII.
-- Planned: Read more, `more` and their checks, below.
-- A test fails if a `more` page is missing, or has no heading with that anchor. So a renamed heading breaks the test, not the link.
-- A link is built as `tutorial` is: the guide's address, then the path through `TourGuidePage`, then `#` and the anchor. A file never gives a whole address.
+- A test fails if a `more` page is missing, or has no heading with that anchor, or a step's section is not a heading of its tutorial page. So a renamed heading breaks the test, not the link.
+- The status row's situational buttons (Start this step again, Undo, Tutorial page, Save) come after the links.
+- A link is built as `tutorial` is: the guide's address, then the path through `TourGuidePage`, then `#` and the anchor (`TourGuideLink`). A file never gives a whole address.
 - Paths are checked as `tutorial` is: relative, `.md`, no `..`. Anchors are letters, digits, `-` and `_`. A label is plain text, at most 60 characters.
 
 ## Pictures from a step

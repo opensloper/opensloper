@@ -26,8 +26,9 @@ interface
 
 procedure ShowUserGuide;
 // A page of the guide, by its folder under the guide (TourGuidePage), as a
-// tour's tutorial page: the offline copy's, else the site's
-procedure ShowGuidePage(const Page: string);
+// tour's tutorial page: the offline copy's, else the site's. Anchor, if not
+// empty, names the heading to open it at
+procedure ShowGuidePage(const Page: string; const Anchor: string = '');
 
 resourcestring
   rsMenuUserGuide = '&User Guide';
@@ -36,7 +37,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Dialogs, LCLIntf, Sloper.Core.AppPaths, Sloper.Core.Version;
+  SysUtils, Dialogs, LCLIntf, URIParser, Sloper.Core.AppPaths, Sloper.Core.Version;
 
 procedure ShowUserGuide;
 var
@@ -55,25 +56,32 @@ begin
     MessageDlg(Format(rsUserGuideFailed, [Page]), mtError, [mbOK], 0);
 end;
 
-procedure ShowGuidePage(const Page: string);
+procedure ShowGuidePage(const Page: string; const Anchor: string = '');
 var
-  Address: string;
+  Address, Fragment: string;
   Opened: boolean;
 begin
+  Fragment := '';
+  if Anchor <> '' then
+    Fragment := '#' + Anchor;
   Address := TAppPaths.UserGuideFile;
   if Address <> '' then
   begin
     // The offline copy links its pages as folder/index.html
     Address := ConcatPaths([ExtractFileDir(Address), StringReplace(Page, '/', PathDelim, [rfReplaceAll]),
       ExtractFileName(Address)]);
-    if FileExists(Address) then
-      Opened := OpenDocument(Address)
+    if not FileExists(Address) then
+      Opened := OpenURL(USER_GUIDE_URL + Page + Fragment)
+    // A file name cannot carry the heading; its file: address can, though
+    // some systems drop it and open the page at its top
+    else if Fragment <> '' then
+      Opened := OpenURL(FilenameToURI(Address) + Fragment) or OpenDocument(Address)
     else
-      Opened := OpenURL(USER_GUIDE_URL + Page);
+      Opened := OpenDocument(Address);
   end
   else
   begin
-    Address := USER_GUIDE_URL + Page;
+    Address := USER_GUIDE_URL + Page + Fragment;
     Opened := OpenURL(Address);
   end;
   if not Opened then

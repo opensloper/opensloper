@@ -512,6 +512,9 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `steps[].do[].set` | text |  | Types value into this row of the Properties tab for the one selected object, such as length |
 | `steps[].do[].value` | text |  | What is typed: a formula, a name, text, a choice as shown, a number, or true or false for a box |
 | `steps[].do[].drawAs` | one of: `construction`, `outline`, `placement`, `stitch`, `fold`, `cut`, `skive`, `edgeFinish` |  | Chooses this role in the Draw as box |
+| `steps[].more` | list |  | Up to three other pages of the user guide the step offers beside Read more |
+| `steps[].more[].page` | text | yes | The page, relative to the guide, as design/shaping.md, with # and a heading's anchor if it likes: design/shaping.md#rounded-corners |
+| `steps[].more[].label` | text | yes | The link's label, plain text of at most 60 characters |
 
 ### Example
 
@@ -552,6 +555,12 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
             "x": "0",
             "y": "0"
           }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/drawing.md#lines-and-curves",
+          "label": "Lines and curves"
         }
       ]
     }

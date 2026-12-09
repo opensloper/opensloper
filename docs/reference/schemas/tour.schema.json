@@ -278,6 +278,28 @@
               },
               "additionalProperties": false
             }
+          },
+          "more": {
+            "description": "Up to three other pages of the user guide the step offers beside Read more",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "description": "The page, relative to the guide, as design/shaping.md, with # and a heading's anchor if it likes: design/shaping.md#rounded-corners",
+                  "type": "string"
+                },
+                "label": {
+                  "description": "The link's label, plain text of at most 60 characters",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "page",
+                "label"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

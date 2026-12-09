@@ -46,12 +46,13 @@ type
     procedure TestHeadingAnchors;
     procedure TestTourPageSections;
     procedure TestTourPageRefusals;
+    procedure TestTourLinksExist;
   end;
 
 implementation
 
 uses
-  SysUtils, Classes, ConsoleTools, Sloper.Core.JSON, Sloper.Core.Formula, Sloper.Core.Measurements, Sloper.Core.Pattern,
+  SysUtils, Classes, StrUtils, ConsoleTools, Sloper.Core.JSON, Sloper.Core.Formula, Sloper.Core.Measurements, Sloper.Core.Pattern,
   Sloper.Core.PatternFile, Sloper.Core.PatternCheck, Sloper.CLI.Arguments, Sloper.Docs.Reference,
   Sloper.API.Methods, Sloper.Docs.Python, Sloper.Core.Units, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.Piece,
   Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.Docs.Tours;
@@ -400,6 +401,9 @@ begin
     AssertEquals('Over' + #10 + 'lines', Tour.Steps[1].Say);
     AssertEquals('a-detail', Tour.Steps[2].Section);
     AssertEquals('a heading repeated', '1-first_1', Tour.Steps[3].Section);
+    AssertEquals('mini 1-first a-detail 1-first_1', string.Join(' ', PageAnchors('---' + LineEnding + 'title: x' + LineEnding +
+      '---' + LineEnding + '# Mini' + LineEnding + '## 1. First' + LineEnding + '```' + LineEnding + '## Code' + LineEnding + '```' +
+      LineEnding + '### A detail' + LineEnding + '## 1. First')));
   finally
     FreeAndNil(Tour);
   end;
@@ -437,6 +441,49 @@ begin
   Refused('a step that does not load', [TOUR_LINE, '<!-- tour-step {"id": "a"} -->'], Format(rsTourStepBad, [1, 'say']));
   Refused('a tool that does not exist', [TOUR_LINE, '<!-- tour-step {"id": "a", "say": "Hi", "point": {"tool": "nothing"}} -->'],
     Format(rsTourUnknownTool, ['a', 'nothing']));
+end;
+
+// Each step's section is a heading of its tutorial page, and each other page
+// it offers is in the guide, with the heading named, so a renamed heading
+// fails here rather than leave a link that goes to the page's top
+procedure TTestDocs.TestTourLinksExist;
+var
+  Name, Text, Err: string;
+  Tour: TTour;
+  Step: TTourStep;
+  Link: TTourLink;
+
+  function Anchors(const Path: string): TStringArray;
+  var
+    Page: string;
+  begin
+    AssertTrue(Name + ', ' + Step.Id + ': ' + Path + ' is in the guide',
+      ReadTextFile(ConcatPaths([DocsFolder, StringReplace(Path, '/', PathDelim, [rfReplaceAll])]), Page, Err));
+    Result := PageAnchors(Page);
+  end;
+
+begin
+  for Name in BUNDLED_TOURS do
+  begin
+    AssertTrue(Err, ReadTextFile(ConcatPaths([ExtractFileDir(DocsFolder), 'data', 'tours', Name + TOUR_EXTENSION]), Text, Err));
+    Tour := TTour.Create;
+    try
+      AssertTrue(Err, Tour.LoadFromText(Text, Err));
+      for Step in Tour.Steps do
+      begin
+        if Step.Section <> '' then
+          AssertTrue(Name + ', ' + Step.Id + ': #' + Step.Section, AnsiMatchStr(Step.Section, Anchors(Tour.Tutorial)));
+        for Link in Step.More do
+          if Link.Anchor = '' then
+            Anchors(Link.Page)
+          else
+            AssertTrue(Name + ', ' + Step.Id + ': ' + Link.Page + ' has a heading #' + Link.Anchor,
+              AnsiMatchStr(Link.Anchor, Anchors(Link.Page)));
+      end;
+    finally
+      FreeAndNil(Tour);
+    end;
+  end;
 end;
 
 initialization

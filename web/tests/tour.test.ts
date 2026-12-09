@@ -78,8 +78,12 @@ void test('the step and the window as the engine gives them', () => {
     last: false,
     status: 'differs',
     message: 'B should be…',
+    readMore: 'tutorials/x/#2-the-body',
+    more: [{ label: 'Rounded corners', link: 'design/shaping/#rounded-corners' }, 'not a link'],
   });
   assert.equal(step.status, 'differs');
+  assert.equal(step.readMore, 'tutorials/x/#2-the-body');
+  assert.deepEqual(step.more, [{ label: 'Rounded corners', link: 'design/shaping/#rounded-corners' }]);
   assert.deepEqual(step.point, { tool: 'line' });
   assert.equal(step.waits, false);
   assert.deepEqual(parseTourUI({ tool: 'line', tab: '', selection: [12, '7.2'], drawAs: 'fold' }), {

@@ -28,6 +28,9 @@ unit Sloper.Docs.Tours;
 
 interface
 
+uses
+  SysUtils;
+
 const
   // Where a page that holds a tour is, under docs/
   TOUR_PAGE_FOLDER = 'tutorials';
@@ -40,6 +43,8 @@ function TourFromPage(const Page, Tutorial: string; out TourText, ErrorMessage: 
 // lower case, with punctuation dropped and spaces made -. Letters beyond
 // ASCII are dropped, where the site keeps an accented letter's base letter
 function HeadingAnchor(const Heading: string): string;
+// The anchors of a page's headings, as the site gives them
+function PageAnchors(const Page: string): TStringArray;
 
 resourcestring
   rsTourPageLine = 'Line %d: %s';
@@ -55,7 +60,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.API.TourCaller;
+  StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.API.TourCaller;
 
 const
   COMMENT_OPEN = '<!--';
@@ -134,6 +139,58 @@ begin
   Result := True;
 end;
 
+// The page's lines, with those of its front matter and fenced code blocks
+// made empty, as they hold neither headings nor tour comments
+function PageLines(const Page: string): TStringArray;
+var
+  Index: integer;
+  Fence: string;
+begin
+  Result := StringReplace(Page, #13, '', [rfReplaceAll]).Split([#10]);
+  Index := 0;
+  // The front matter, between lines of ---
+  if (Length(Result) > 0) and (Result[0] = '---') then
+  begin
+    Result[0] := '';
+    Index := 1;
+    while (Index < Length(Result)) and (Result[Index] <> '---') do
+    begin
+      Result[Index] := '';
+      Inc(Index);
+    end;
+    if Index < Length(Result) then
+      Result[Index] := '';
+    Inc(Index);
+  end;
+  Fence := '';
+  while Index < Length(Result) do
+  begin
+    if Fence <> '' then
+    begin
+      if TrimLeft(Result[Index]).StartsWith(Fence) then
+        Fence := '';
+      Result[Index] := '';
+    end
+    else if TrimLeft(Result[Index]).StartsWith('```') or TrimLeft(Result[Index]).StartsWith('~~~') then
+    begin
+      Fence := Copy(TrimLeft(Result[Index]), 1, 3);
+      Result[Index] := '';
+    end;
+    Inc(Index);
+  end;
+end;
+
+function PageAnchors(const Page: string): TStringArray;
+var
+  Line, Text: string;
+  Level: integer;
+begin
+  Result := nil;
+  for Line in PageLines(Page) do
+    if ReadHeading(Line, Level, Text) then
+      Insert(UniqueAnchor(HeadingAnchor(Text), Result), Result, Length(Result));
+end;
+
 // Whether Line opens a comment with the keyword, as <!-- tour-step {
 function OpensComment(const Line, Keyword: string; out Rest: string): boolean;
 var
@@ -155,7 +212,7 @@ var
   Tour: TTour;
   Caller: TApiTourCaller;
   LineIndex, StartLine, Level, Member, Ending: integer;
-  Line, Rest, Body, HeadingText, Section, Fence, Err: string;
+  Line, Rest, Body, HeadingText, Section, Err: string;
   IsStep: boolean;
 
   function Fail(Number: integer; const Message: string): boolean;
@@ -167,38 +224,17 @@ var
 begin
   TourText := '';
   ErrorMessage := '';
-  Lines := StringReplace(Page, #13, '', [rfReplaceAll]).Split([#10]);
+  Lines := PageLines(Page);
   Anchors := nil;
   Section := '';
-  Fence := '';
   Root := nil;
   Steps := TJSONArray.Create;
   try
     LineIndex := 0;
-    // The front matter, between lines of ---, holds no headings
-    if (Length(Lines) > 0) and (Lines[0] = '---') then
-    begin
-      LineIndex := 1;
-      while (LineIndex < Length(Lines)) and (Lines[LineIndex] <> '---') do
-        Inc(LineIndex);
-      Inc(LineIndex);
-    end;
     while LineIndex < Length(Lines) do
     begin
       Line := Lines[LineIndex];
       Inc(LineIndex);
-      // A fenced code block holds neither headings nor comments
-      if Fence <> '' then
-      begin
-        if TrimLeft(Line).StartsWith(Fence) then
-          Fence := '';
-        Continue;
-      end;
-      if TrimLeft(Line).StartsWith('```') or TrimLeft(Line).StartsWith('~~~') then
-      begin
-        Fence := Copy(TrimLeft(Line), 1, 3);
-        Continue;
-      end;
       if ReadHeading(Line, Level, HeadingText) then
       begin
         HeadingText := UniqueAnchor(HeadingAnchor(HeadingText), Anchors);

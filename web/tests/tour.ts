@@ -40,6 +40,8 @@ async function waitForButton(page: Page, selector: string): Promise<void> {
 }
 
 const NEXT = '.tour-buttons button.default';
+// The status line's buttons for the step's state, without its links to the guide
+const STEP_BUTTONS = '.tour-status-buttons button:not(.tour-guide-link)';
 const SHOW_ME = '.tour-buttons button:nth-last-child(2)';
 const BACK = '.tour-buttons button:first-child';
 
@@ -202,6 +204,33 @@ async function differentPixels(page: Page, first: Uint8Array, second: Uint8Array
 }
 
 // The Tour panel's status, after "Status:"
+// The links to the guide the Line tool step offers open where they should,
+// each in a new tab: window.open is caught, so none opens
+async function checkGuideLinks(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const opened: string[] = [];
+    Object.assign(window, { openedGuides: opened });
+    window.open = (address?: string | URL): null => {
+      opened.push(String(address));
+      return null;
+    };
+  });
+  const captions = await page.$$eval('.tour-guide-link', (buttons) => buttons.map((shown) => shown.textContent));
+  assert.deepEqual(captions, ['Read more', 'Lines and curves'], "Read more and the step's other page");
+  const links = await page.$$('.tour-guide-link');
+  for (const link of links) {
+    // oxlint-disable-next-line no-await-in-loop
+    await link.click();
+  }
+  const opened = await page.evaluate(() => {
+    const kept: unknown = Reflect.get(window, 'openedGuides');
+    return Array.isArray(kept) ? kept.map(String) : [];
+  });
+  assert.equal(opened.length, 2, 'each opens a page');
+  assert.match(opened[0] ?? '', /\/tutorials\/tote-bag\/#2-the-body$/u, 'Read more opens the tutorial at the step');
+  assert.match(opened[1] ?? '', /\/design\/drawing\/#lines-and-curves$/u, 'the other page at its heading');
+}
+
 async function status(page: Page): Promise<string> {
   return page.$eval('.tour-status', (line) => line.textContent);
 }
@@ -281,23 +310,21 @@ async function refuseAndStartAgain(page: Page): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   await page.click(SHOW_ME);
-  await page.waitForFunction(() => document.querySelector('.tour-status-buttons')?.childElementCount === 1, {
-    timeout: TIMEOUT_MS,
-  });
+  await page.waitForFunction(
+    (selector: string) => document.querySelectorAll(selector).length === 1,
+    { timeout: TIMEOUT_MS },
+    STEP_BUTTONS,
+  );
   const refusal = await status(page);
   assert.match(refusal, /not in the pattern/, 'Show me refused');
-  await page.click('.tour-status-buttons button');
+  await page.click(STEP_BUTTONS);
   await page.waitForFunction(
     (refused: string) => document.querySelector('.tour-status')?.textContent !== refused,
     { timeout: TIMEOUT_MS },
     refusal,
   );
   assert.match(await status(page), /^Not done yet$/, 'the refusal goes once the step begins again');
-  assert.equal(
-    await page.$eval('.tour-status-buttons', (buttons) => buttons.childElementCount),
-    0,
-    'no Start this step again',
-  );
+  assert.equal((await page.$$(STEP_BUTTONS)).length, 0, 'no Start this step again');
   assert.ok(await bubbleShown(page), 'the marker shows again');
   page.off('dialog', asked);
   assert.deepEqual(questions, [], 'Start this step again does not ask');
@@ -458,6 +485,7 @@ try {
     'the bubble gives the way to it',
   );
   await shoot(page, '4-line-tool');
+  await checkGuideLinks(page);
   // Level with the tool, though that is over the Tour panel
   const middle = async (selector: string): Promise<number> =>
     page.$eval(selector, (shown) => {
@@ -492,10 +520,7 @@ try {
   await runToEnd(page, 3, count, 'tote');
   assert.match(await status(page), /end of the tour/, 'the last step says the tour is over');
   await shoot(page, '6-end');
-  assert.ok(
-    await page.evaluate(() => document.querySelector('.tour-status-buttons')?.childElementCount === 2),
-    'the tutorial page and Save',
-  );
+  assert.ok((await page.$$(STEP_BUTTONS)).length === 2, 'the tutorial page and Save');
 
   // Leaving keeps the pattern, and the drawing stays where it was as the panel goes
   const canvasBox = await page.$eval('#canvas', (canvas) => {

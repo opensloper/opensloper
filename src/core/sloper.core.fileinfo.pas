@@ -226,6 +226,10 @@ resourcestring
   rsFileTourSteps = 'The steps, in order';
   rsFileTourStepId = 'The step''s name, unique in the tour: letters, digits, - and _';
   rsFileTourStepSay = 'What the bubble says, plain text; a blank line starts a paragraph';
+  rsFileTourStepMore = 'Up to three other pages of the user guide the step offers beside Read more';
+  rsFileTourMorePage = 'The page, relative to the guide, as design/shaping.md, with # and a heading''s anchor if it likes: ' +
+    'design/shaping.md#rounded-corners';
+  rsFileTourMoreLabel = 'The link''s label, plain text of at most 60 characters';
   rsFileTourStepSection = 'The anchor of the tutorial page''s heading the step sits under, as 2-the-body; written from the page, ' +
     'never by hand';
   rsFileTourStepPoint = 'What the bubble points at, by one member; the corner of the canvas when left out';
@@ -544,6 +548,12 @@ const
     '            "y": "0"' + LineEnding +
     '          }' + LineEnding +
     '        }' + LineEnding +
+    '      ],' + LineEnding +
+    '      "more": [' + LineEnding +
+    '        {' + LineEnding +
+    '          "page": "design/drawing.md#lines-and-curves",' + LineEnding +
+    '          "label": "Lines and curves"' + LineEnding +
+    '        }' + LineEnding +
     '      ]' + LineEnding +
     '    }' + LineEnding +
     '  ]' + LineEnding +
@@ -828,6 +838,9 @@ begin
   M('steps[].do[].set', mkText, rsFileTourActionSet);
   M('steps[].do[].value', mkText, rsFileTourActionValue);
   M('steps[].do[].drawAs', mkChoice, rsFileTourActionDrawAs, RoleChoices);
+  M('steps[].more', mkList, rsFileTourStepMore);
+  R('steps[].more[].page', mkText, rsFileTourMorePage);
+  R('steps[].more[].label', mkText, rsFileTourMoreLabel);
 end;
 
 function FileFormatInfos: TFileFormatInfoArray;

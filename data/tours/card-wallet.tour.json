@@ -88,6 +88,12 @@
             "description": "Distance between stitch holes: the pricking iron's"
           }
         }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#variables",
+          "label": "Variables"
+        }
       ]
     },
     {
@@ -144,6 +150,12 @@
           "click": {
             "on": "A"
           }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/drawing.md#lines-and-curves",
+          "label": "Lines and curves"
         }
       ]
     },
@@ -238,6 +250,12 @@
         {
           "set": "radius",
           "value": "#corner"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/shaping.md#rounded-corners",
+          "label": "Rounded corners"
         }
       ]
     },
@@ -495,6 +513,12 @@
           "set": "length2",
           "value": "#thumb"
         }
+      ],
+      "more": [
+        {
+          "page": "design/drawing.md#lines-and-curves",
+          "label": "Lines and curves"
+        }
       ]
     },
     {
@@ -529,6 +553,12 @@
             "allowance": 0
           }
         }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#material",
+          "label": "Materials"
+        }
       ]
     },
     {
@@ -558,6 +588,12 @@
         {
           "set": "name",
           "value": "Sleeve"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#make-a-piece",
+          "label": "Pieces"
         }
       ]
     },
@@ -727,6 +763,12 @@
         {
           "drawAs": "outline"
         }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#markings",
+          "label": "Markings"
+        }
       ]
     },
     {
@@ -770,6 +812,12 @@
         {
           "set": "markerSize",
           "value": "1"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/shaping.md#repeats",
+          "label": "Repeats"
         }
       ]
     },
@@ -844,6 +892,12 @@
         {
           "set": "noteText",
           "value": "Punch the holes,\nfold on the fold line\nand saddle stitch both sides"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/notes.md#add-a-note",
+          "label": "Notes"
         }
       ]
     },

@@ -211,6 +211,10 @@ resourcestring
   rsTourStepAgain = 'Start this step again';
   rsTourStepAgainHint = 'Make the pattern again as the tour has it before this step';
   rsTourTutorial = 'Tutorial page';
+  // Opens the tutorial at the step's part; a step's other pages follow it
+  rsTourReadMore = 'Read more';
+  rsTourReadMoreHint = 'Open the tutorial at this step, in the user guide';
+  rsTourGuideLinkHint = 'Open %s in the user guide';
   rsTourLeave = 'Leave the tour';
   rsTourLeaveHint = 'Leave the tour; the pattern stays, to carry on with or save';
   rsTourDone = 'Done.';
