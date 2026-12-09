@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. Generating the tutorial and the tour from one source is left for later.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. Planned: the tutorial page as the tour's one source, and pictures of a step (below), for the tote bag and the card wallet first.
 
 A tour walks a new user through a tutorial inside the app. The Tour panel, above the canvas, says what to do next. A small bubble points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -305,5 +305,63 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 
 - The tote bag tour comes first. Its example pattern was built through the API in the tutorial's click order, so the tour's `do` calls are those calls and its points get the tutorial's names. Then the card wallet, the same way.
 - A test replays every bundled tour and compares the result with its example pattern, `docs/examples/<name>/<name>.sloper`, object by object (`PatternDifferences`), so a tour that drifts from its tutorial fails. It also checks that each step's Show me ends with the step done.
-- Later, the tutorial page and the tour could be written from one source, as the reference pages are.
 - Tours are in English, as the user guide is. When the apps are translated, a tour's texts are translated with them, a file per language beside the English one (`tote-bag.de.json`, its `say` only).
+
+## One source: the tutorial page
+
+Planned, for the tote bag and the card wallet only until the user guide settles. The other tutorials keep no tour.
+
+The tutorial page holds its tour. Each step is an HTML comment beside the prose it follows, so the writer edits one file and the two cannot drift apart.
+
+- The page is the source: `docs/tutorials/tote-bag.md`. Zensical renders it as now; a comment shows nowhere on the page, only in its HTML source.
+- `data/tours/tote-bag.tour.json` is generated from it by `opensloper-make.sh docs`, as the reference pages are. It is never edited by hand. The apps read it as now.
+- A test fails while a committed tour is out of date with its page, as for the reference pages. The replay test then checks it against the example pattern, as now.
+
+**The comments.**
+
+| Comment | Holds |
+| --- | --- |
+| `<!-- tour {…} -->` | Once, at the top: `units`, and whatever the front matter does not give. `title` and `description` come from the front matter; `tutorial` is the page's own path |
+| `<!-- tour-step {…} -->` | A step: the members of a step in the tour file (`id`, `say`, `point`, `wait`, `do`, `more`, `picture`) as JSON; the generator adds `section` |
+
+- A step's comment goes where its part of the prose begins. A step can cover several numbered items, as `body` covers the outline's nine clicks.
+- Steps are in the page's order.
+- `say` stays written out. The panel's text is shorter than the page's, and plain text, with no tables or keys.
+- The JSON is checked as the tour file is: the generator loads the result with `TTour` and `CheckTourNames`, and refuses a page whose comments fail.
+- A comment cannot hold `--`, so the generator refuses one that does, rather than end it early.
+- The generator is in `src/docs` (`Sloper.Docs.Tours`), run by `opensloper-cli doc`, and writes through `Sloper.Core.JSON`.
+
+**Links to the guide.** Each step links to more on the page it came from, and can link to other pages of the guide.
+
+| Step member | Meaning |
+| --- | --- |
+| `section` | The anchor of the page's heading the step sits under, such as `2-the-body`. Written by the generator, never by hand |
+| `more` | Optional: up to three other guide pages, each a path under `docs/` with an optional anchor (`design/tools.md#the-line-tool`), with a short `label` |
+
+- The Tour panel's status row gets **Read more**, on every step. It opens the tutorial page at the step's section.
+- The step's `more` pages are offered beside it, by their labels. On the web they open in a new tab; on the desktop through the guide, as Tutorial page does now.
+- The ⋯ menu's **Tutorial page** stays, and opens the page at its top.
+- The generator makes anchors as the site does (Python-Markdown's `toc` slugs: lower case, punctuation dropped, spaces to `-`).
+- A test fails if a `more` page is missing, or has no heading with that anchor. So a renamed heading breaks the test, not the link.
+- A link is built as `tutorial` is: the guide's address, then the path through `TourGuidePage`, then `#` and the anchor. A file never gives a whole address.
+- Paths are checked as `tutorial` is: relative, `.md`, no `..`. Anchors are letters, digits, `-` and `_`. A label is plain text, at most 60 characters.
+
+## Pictures from a step
+
+Planned with the one source. A step can ask for a picture of the app at that step, for its tutorial page. Pictures are made by a script, never taken by hand, so they can be made again after the app changes.
+
+| `picture` member | Meaning |
+| --- | --- |
+| `image` | The file, under `docs/tutorials/images/`, ending `.png`: letters, digits and `-` |
+| `of` | What to frame, as `point` names it (`{"tool": "line"}`, `{"tab": "variables"}`, `{"object": "B"}`), or `{"canvas": true}`. Default: the step's `point` |
+| `when` | `start`: as the step begins, with the bubble. `done`: after Show me, without it. Default `start` |
+| `margin` | Room round what is framed, in CSS pixels, 0 to 400. Default 24 |
+
+- The pictures come from the web app, so they look the same whoever makes them: one window size (1280 × 800), the light theme, Show me at full speed.
+- A script drives the built web app in a headless browser (Playwright, in the venv) through the tour. At each step with a picture it frames the target and the bubble, adds the margin, and saves the crop.
+- It runs only on request, `opensloper-make.sh docs --pictures`, as it needs a browser and the web build. The PNGs are committed.
+- The writer puts the picture on the page with a normal image link, beside the step's comment.
+- A test fails if a picture a tour names is missing. It cannot tell a stale one; they are made again before a release.
+- The apps ignore `picture`. The loader checks its shape, as the rest of the file.
+- Draft pictures stay as they are, drawn from `images.list`.
+
