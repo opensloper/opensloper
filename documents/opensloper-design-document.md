@@ -11,7 +11,7 @@ The design of OpenSloper and the reasons behind it. This file covers what every 
 | [Drape app](design/drape-app.md) | Placing pieces round a body in 3D and draping them in Blender |
 | [Automation API and command line](design/automation-api.md) | The CLI, the JSON-RPC API, MCP, live editing, the Claude tabs, safety, PNG drawing |
 | [Web version](design/web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, hosted as static files |
-| [Tours](design/tours.md) | The planned guided tours: the tour file, the bubble, Show me and its allowlist |
+| [Tours](design/tours.md) | The guided tours: the tour file, the bubble, Show me and its allowlist, and the tutorial page as its source |
 | [Open items](design/open-items.md) | Roadmap, to do, open questions and future ideas |
 
 ## Overview
