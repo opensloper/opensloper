@@ -1108,7 +1108,8 @@ try {
 
   await chooseTool(page, 'Rectangle');
   await clickAt(page, box, 60, 300);
-  assert.match(await status(page), /opposite corner/, 'the rectangle asks for its other corner');
+  // The prompt comes with the engine's answer to the click
+  await waitForStatus(page, 'Click the opposite corner');
   await clickAt(page, box, 200, 450);
   await waitForData(page, 'undo', 'Add rectangle');
   assert.equal((await bodyData(page, 'selection')).split(' ').length, 4, 'its four edges selected');
@@ -1178,9 +1179,9 @@ try {
   // A seam from the rectangle piece's top edge to its bottom one
   await chooseTool(page, 'Seam');
   await clickAt(page, box, 100, 300);
-  assert.match(await status(page), /^Side A/, 'side A picked');
+  await waitForStatus(page, 'Side A');
   await page.keyboard.press('Tab');
-  await page.waitForFunction(() => document.querySelector('#status')?.textContent.startsWith('Side B'));
+  await waitForStatus(page, 'Side B');
   await clickAt(page, box, 100, 450);
   await page.keyboard.press('Enter');
   await waitForData(page, 'undo', 'Add seam');
@@ -1198,7 +1199,7 @@ try {
   // A callout from the circle's centre, its text to the right
   await chooseTool(page, 'Callout');
   await clickAt(page, box, 130, 560);
-  assert.match(await status(page), /text goes/, 'asks where its text goes');
+  await waitForStatus(page, "Click where the callout's text goes");
   await clickAt(page, box, 240, 600);
   await waitForData(page, 'undo', 'Add callout');
   const calloutId = await bodyData(page, 'selection');
