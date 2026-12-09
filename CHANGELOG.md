@@ -15,6 +15,7 @@ Changed, Fixed and Removed under each version.
 
 - The web apps can open and save files in a library on a storage server the site hosting them offers, with the computer's own files a click away; without one they work as before (#331).
 - The web Design app's Measurements tab says when saving the set's file was refused, instead of that it was saved (#331).
+- In the web Design app, the ghost of a Rotate, Mirror or Move Copy being placed follows a pointer that moves on straight after the first click, instead of staying where it was clicked until the next move (#333).
 - The opensloper.com site (`site/`) has moved to its own repository. The web apps in `web/` stay here and can be hosted by any web server (see Hosting in `documents/design/web-version.md`).
 
 ## 0.12.0 — 2026-12-08
