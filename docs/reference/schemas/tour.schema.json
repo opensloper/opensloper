@@ -50,6 +50,10 @@
             "description": "What the bubble says, plain text; a blank line starts a paragraph",
             "type": "string"
           },
+          "section": {
+            "description": "The anchor of the tutorial page's heading the step sits under, as 2-the-body; written from the page, never by hand",
+            "type": "string"
+          },
           "point": {
             "description": "What the bubble points at, by one member; the corner of the canvas when left out",
             "type": "object",

@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog. Planned: the tutorial page as the tour's one source, and pictures of a step (below), for the tote bag and the card wallet first.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog; the tutorial page as the tour's one source, with each step's section. Planned: Read more and other guide pages from a step, and pictures of a step (below), for the tote bag and the card wallet first.
 
 A tour walks a new user through a tutorial inside the app. The Tour panel, above the canvas, says what to do next. A small bubble points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -24,6 +24,7 @@ Each step:
 | --- | --- |
 | `id` | A name for the step, unique in the tour, for tests and for picking up where the user left off |
 | `say` | The Tour panel's text, plain text. A blank line starts a paragraph |
+| `section` | The anchor of the tutorial page's heading the step sits under, written from the page (see One source, below) |
 | `point` | What the bubble points at (below); none shows no bubble |
 | `wait` | What ends the step (below); none gives a **Next** button |
 | `do` | What **Show me** does, in order: API calls and actions on named widgets and objects (below) |
@@ -264,6 +265,7 @@ Choosing a tour is one choice, made once, so it is a dialog. A running tour has 
 | The web's Tour panel and bubble | `TourController` in `web/src/ui/tourPanel.ts`; the widgets it points at come from `DesignApp.tourWindow`. Its copies of `PlaceTourBubble`, `TourSpeedDelay` and `TourGuidePage` are in `web/src/editor/tour.ts` |
 | The web's Tours dialog | `web/src/ui/toursDialog.ts` |
 | Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
+| A tour from its tutorial page | `TourFromPage` in `Sloper.Docs.Tours`, run by `opensloper-cli doc docs/tutorials/NAME.md` |
 
 ## The engine's methods
 
@@ -309,39 +311,46 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 
 ## One source: the tutorial page
 
-Planned, for the tote bag and the card wallet only until the user guide settles. The other tutorials keep no tour.
+Built for the tote bag and the card wallet, the only tours until the user guide settles. The other tutorials keep no tour.
 
 The tutorial page holds its tour. Each step is an HTML comment beside the prose it follows, so the writer edits one file and the two cannot drift apart.
 
 - The page is the source: `docs/tutorials/tote-bag.md`. Zensical renders it as now; a comment shows nowhere on the page, only in its HTML source.
 - `data/tours/tote-bag.tour.json` is generated from it by `opensloper-make.sh docs`, as the reference pages are. It is never edited by hand. The apps read it as now.
+- `opensloper-make.sh docs` writes a tour for each file in `data/tours`, from the page of the same name in `docs/tutorials`.
 - A test fails while a committed tour is out of date with its page, as for the reference pages. The replay test then checks it against the example pattern, as now.
 
 **The comments.**
 
 | Comment | Holds |
 | --- | --- |
-| `<!-- tour {…} -->` | Once, at the top: `units`, and whatever the front matter does not give. `title` and `description` come from the front matter; `tutorial` is the page's own path |
+| `<!-- tour {…} -->` | Once, before any step: `title`, `description` and `units`, and nothing else. `tutorial` is the page's own path, `tutorials/NAME.md` |
 | `<!-- tour-step {…} -->` | A step: the members of a step in the tour file (`id`, `say`, `point`, `wait`, `do`, `more`, `picture`) as JSON; the generator adds `section` |
 
+- The tour's `title` and `description` are its own, not the front matter's. The front matter's are written for search engines. The Tours dialog wants a short name and one sentence.
+- A comment starts a line with `<!-- tour` or `<!-- tour-step`, and its `-->` ends a line. It can run over several lines.
 - A step's comment goes where its part of the prose begins. A step can cover several numbered items, as `body` covers the outline's nine clicks.
+- A comment between two items of a numbered list would end the list. So the comments of steps that begin inside a list go just before the list, in order.
 - Steps are in the page's order.
 - `say` stays written out. The panel's text is shorter than the page's, and plain text, with no tables or keys.
 - The JSON is checked as the tour file is: the generator loads the result with `TTour` and `CheckTourNames`, and refuses a page whose comments fail.
 - A comment cannot hold `--`, so the generator refuses one that does, rather than end it early.
+- Comments and headings in the front matter and in fenced code blocks are not read.
+- A step before the page's first `##` heading, under its title, has no `section`.
 - The generator is in `src/docs` (`Sloper.Docs.Tours`), run by `opensloper-cli doc`, and writes through `Sloper.Core.JSON`.
 
 **Links to the guide.** Each step links to more on the page it came from, and can link to other pages of the guide.
 
 | Step member | Meaning |
 | --- | --- |
-| `section` | The anchor of the page's heading the step sits under, such as `2-the-body`. Written by the generator, never by hand |
+| `section` | The anchor of the page's heading the step sits under, such as `2-the-body`. Written by the generator, never by hand: it refuses a step comment that gives one. Built |
 | `more` | Optional: up to three other guide pages, each a path under `docs/` with an optional anchor (`design/tools.md#the-line-tool`), with a short `label` |
 
 - The Tour panel's status row gets **Read more**, on every step. It opens the tutorial page at the step's section.
 - The step's `more` pages are offered beside it, by their labels. On the web they open in a new tab; on the desktop through the guide, as Tutorial page does now.
 - The ⋯ menu's **Tutorial page** stays, and opens the page at its top.
-- The generator makes anchors as the site does (Python-Markdown's `toc` slugs: lower case, punctuation dropped, spaces to `-`).
+- The generator makes anchors as the site does (Python-Markdown's `toc` slugs: lower case, punctuation dropped, spaces to `-`, and `_1`, `_2` on a repeated heading). It drops letters beyond ASCII, where the site keeps an accented letter's base letter, so headings over steps keep to ASCII.
+- Planned: Read more, `more` and their checks, below.
 - A test fails if a `more` page is missing, or has no heading with that anchor. So a renamed heading breaks the test, not the link.
 - A link is built as `tutorial` is: the guide's address, then the path through `TourGuidePage`, then `#` and the anchor. A file never gives a whole address.
 - Paths are checked as `tutorial` is: relative, `.md`, no `..`. Anchors are letters, digits, `-` and `_`. A label is plain text, at most 60 characters.

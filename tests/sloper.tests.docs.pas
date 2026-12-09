@@ -42,6 +42,10 @@ type
     procedure TestExamplePatternsHaveNoProblems;
     procedure TestExampleDrapesSewEverySeam;
     procedure TestTutorialImagesDrawWhatExists;
+    procedure TestCommittedToursAreCurrent;
+    procedure TestHeadingAnchors;
+    procedure TestTourPageSections;
+    procedure TestTourPageRefusals;
   end;
 
 implementation
@@ -49,7 +53,8 @@ implementation
 uses
   SysUtils, Classes, ConsoleTools, Sloper.Core.JSON, Sloper.Core.Formula, Sloper.Core.Measurements, Sloper.Core.Pattern,
   Sloper.Core.PatternFile, Sloper.Core.PatternCheck, Sloper.CLI.Arguments, Sloper.Docs.Reference,
-  Sloper.API.Methods, Sloper.Docs.Python, Sloper.Core.Units, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.Piece;
+  Sloper.API.Methods, Sloper.Docs.Python, Sloper.Core.Units, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.Piece,
+  Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.Docs.Tours;
 
 function DocsFolder: string;
 begin
@@ -335,6 +340,106 @@ begin
   end;
 end;
 
+// Run ./opensloper-make.sh docs after ./opensloper-make.sh build to write them again
+procedure TTestDocs.TestCommittedToursAreCurrent;
+var
+  Name, Page, Expected, Committed, Err: string;
+begin
+  for Name in BUNDLED_TOURS do
+  begin
+    AssertTrue(Err, ReadTextFile(ConcatPaths([DocsFolder, TOUR_PAGE_FOLDER, Name + '.md']), Page, Err));
+    AssertTrue(Name + '.md: ' + Err, TourFromPage(Page, TOUR_PAGE_FOLDER + '/' + Name + '.md', Expected, Err));
+    AssertTrue(Err, ReadTextFile(ConcatPaths([ExtractFileDir(DocsFolder), 'data', 'tours', Name + TOUR_EXTENSION]), Committed, Err));
+    AssertEquals('data/tours/' + Name + TOUR_EXTENSION + ' is out of date with its tutorial page: run ./opensloper-make.sh build ' +
+      'then ./opensloper-make.sh docs', Expected, Committed);
+  end;
+end;
+
+// As the site makes them, with Python-Markdown's toc
+procedure TTestDocs.TestHeadingAnchors;
+begin
+  AssertEquals('2-the-body', HeadingAnchor('2. The body'));
+  AssertEquals('5-leather-with-no-allowance', HeadingAnchor('5. Leather, with no allowance'));
+  AssertEquals('what-next', HeadingAnchor('  What next  '));
+  AssertEquals('the-line_tool', HeadingAnchor('The `Line_tool`'));
+  AssertEquals('a-b', HeadingAnchor('A - B'));
+  AssertEquals('cut-on-fold', HeadingAnchor('Cut → on fold'));
+end;
+
+const
+  TOUR_LINE = '<!-- tour {"title": "Mini", "units": "mm"} -->';
+
+// The tour of a page made of Lines
+function PageTour(const Lines: array of string; out Tour: TTour; out Err: string): boolean;
+var
+  Text: string;
+begin
+  Tour := TTour.Create;
+  Result := TourFromPage(string.Join(LineEnding, Lines), 'tutorials/mini.md', Text, Err) and Tour.LoadFromText(Text, Err);
+end;
+
+// Each step gets the anchor of the heading it sits under, as the site makes
+// it; headings and comments in front matter and code blocks are not the page's
+procedure TTestDocs.TestTourPageSections;
+var
+  Tour: TTour;
+  Err: string;
+begin
+  AssertTrue(Err, PageTour(['---', 'title: "## Not a heading"', '---', '', TOUR_LINE, '', '# Mini', '',
+    '<!-- tour-step {"id": "welcome", "say": "Hello"} -->', '', '## 1. First', '', '```', '## Not one either',
+    '<!-- tour-step {"id": "hidden", "say": "No"} -->', '```', '', '<!-- tour-step {', '  "id": "first",',
+    '  "say": "Over\nlines"', '} -->', '', '### A detail', '', '<!-- tour-step {"id": "detail", "say": "Deeper"} -->', '',
+    '## 1. First', '', '<!-- tour-step {"id": "again", "say": "Twice"} -->'], Tour, Err));
+  try
+    AssertEquals(4, Length(Tour.Steps));
+    AssertEquals('Mini', Tour.Title);
+    AssertEquals('tutorials/mini.md', Tour.Tutorial);
+    AssertEquals('under the title, none', '', Tour.Steps[0].Section);
+    AssertEquals('first', Tour.Steps[1].Id);
+    AssertEquals('1-first', Tour.Steps[1].Section);
+    AssertEquals('Over' + #10 + 'lines', Tour.Steps[1].Say);
+    AssertEquals('a-detail', Tour.Steps[2].Section);
+    AssertEquals('a heading repeated', '1-first_1', Tour.Steps[3].Section);
+  finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+procedure TTestDocs.TestTourPageRefusals;
+
+  procedure Refused(const Why: string; const Lines: array of string; const Message: string);
+  var
+    Tour: TTour;
+    Err: string;
+  begin
+    try
+      AssertFalse(Why, PageTour(Lines, Tour, Err));
+      AssertEquals(Why, Message, Err);
+    finally
+      FreeAndNil(Tour);
+    end;
+  end;
+
+const
+  STEP = '<!-- tour-step {"id": "a", "say": "Hello"} -->';
+begin
+  Refused('no tour', ['## Heading', '', 'Text'], rsTourPageNoTour);
+  Refused('a step first', [STEP, TOUR_LINE], Format(rsTourPageLine, [1, rsTourPageStepFirst]));
+  Refused('two tours', [TOUR_LINE, STEP, TOUR_LINE], Format(rsTourPageLine, [3, rsTourPageSecondTour]));
+  Refused('--', [TOUR_LINE, '<!-- tour-step {"id": "a", "say": "a -- b"} -->'], Format(rsTourPageLine, [2, rsTourPageDashes]));
+  Refused('not closed', [TOUR_LINE, '<!-- tour-step {"id": "a",', '"say": "Hello"}'], Format(rsTourPageLine, [2, rsTourPageUnclosed]));
+  Refused('text after it', [TOUR_LINE, '<!-- tour-step {"id": "a",', '"say": "Hello"} --> more'],
+    Format(rsTourPageLine, [3, rsTourPageAfterClose]));
+  Refused('a section by hand', [TOUR_LINE, '<!-- tour-step {"id": "a", "say": "Hello", "section": "x"} -->'],
+    Format(rsTourPageLine, [2, rsTourPageSection]));
+  Refused('the page gives the tutorial', ['<!-- tour {"title": "Mini", "units": "mm", "tutorial": "x.md"} -->', STEP],
+    Format(rsTourPageLine, [1, Format(rsTourPageMember, ['tutorial'])]));
+  Refused('a step that does not load', [TOUR_LINE, '<!-- tour-step {"id": "a"} -->'], Format(rsTourStepBad, [1, 'say']));
+  Refused('a tool that does not exist', [TOUR_LINE, '<!-- tour-step {"id": "a", "say": "Hi", "point": {"tool": "nothing"}} -->'],
+    Format(rsTourUnknownTool, ['a', 'nothing']));
+end;
+
 initialization
   RegisterTest(TTestDocs);
+
 end.

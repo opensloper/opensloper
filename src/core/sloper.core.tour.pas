@@ -120,6 +120,9 @@ type
   TTourStep = record
     Id: string;
     Say: string;
+    // The anchor of the tutorial page's heading the step sits under, as
+    // 2-the-body; empty before the page's first section
+    Section: string;
     Point: TTourTarget;
     Wait: TTourWait;
     Actions: TTourActionArray;
@@ -217,7 +220,7 @@ uses
 
 const
   TOUR_MEMBERS: array[0..6] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'steps');
-  STEP_MEMBERS: array[0..4] of string = ('id', 'say', 'point', 'wait', 'do');
+  STEP_MEMBERS: array[0..5] of string = ('id', 'say', 'section', 'point', 'wait', 'do');
   // The members each kind of action has, its own name first
   ACTION_MEMBERS: array[TTourActionKind] of string = ('method params', 'choose', 'open', 'select', 'click shift', 'drag to',
     'command', 'set value', 'drawAs');
@@ -704,6 +707,8 @@ var
       Exit(Fail(Format(rsTourStepRepeatedId, [Number, Step.Id])));
     if not GetJSONString(Obj, 'say', Step.Say) or not IsPlainText(Step.Say, TOUR_MAX_TEXT, True) then
       Exit(Fail(Format(rsTourStepBad, [Number, 'say'])));
+    if Assigned(Obj.Find('section')) and (not GetJSONString(Obj, 'section', Step.Section) or not IsStepId(Step.Section)) then
+      Exit(Fail(Format(rsTourStepBad, [Number, 'section'])));
     Item := Obj.Find('point');
     if Assigned(Item) and not ReadPoint(Number, Item, Step.Point) then
       Exit(False);
@@ -862,10 +867,10 @@ begin
   try
     Root.Add('format', TOUR_FORMAT);
     Root.Add('version', TOUR_VERSION);
-    Root.Add('units', MEASURE_UNIT_NAMES[Units]);
     Root.Add('title', Title);
     if Description <> '' then
       Root.Add('description', Description);
+    Root.Add('units', MEASURE_UNIT_NAMES[Units]);
     if Tutorial <> '' then
       Root.Add('tutorial', Tutorial);
     StepList := TJSONArray.Create;
@@ -874,6 +879,8 @@ begin
     begin
       StepObj := TJSONObject.Create(['id', Step.Id, 'say', Step.Say]);
       StepList.Add(StepObj);
+      if Step.Section <> '' then
+        StepObj.Add('section', Step.Section);
       if Step.Point.Kind <> ttNone then
         StepObj.Add('point', TourTargetToJSON(Step.Point));
       if Step.Wait.Kind <> twNext then

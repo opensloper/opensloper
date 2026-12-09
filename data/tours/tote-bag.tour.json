@@ -13,6 +13,7 @@
     {
       "id": "variables",
       "say": "The bag's sizes are variables. In the Variables tab, add width, height, gusset, pocket_width, pocket_height, strap_length, strap_width and handle_gap, as the tutorial's table gives them.",
+      "section": "1-variables",
       "point": {
         "tab": "variables"
       },
@@ -101,6 +102,7 @@
     {
       "id": "line-tool",
       "say": "The body is a rectangle with a square cut from each bottom corner. Draw it in one go with the Line tool: each click makes a point and carries the line on from it.",
+      "section": "2-the-body",
       "point": {
         "tool": "line"
       },
@@ -116,6 +118,7 @@
     {
       "id": "body",
       "say": "Click in open space for A, the top left. Then click level with A, about 40 cm to its right, for B; below B, about 32 cm down, for C; left of C, about 6 cm, for D; below D, about 6 cm, for E; left of E, about 28 cm, for F; above F, level with D, for G; left of G, below A, for H. Click A to close the outline.",
+      "section": "2-the-body",
       "wait": {
         "objects": [
           "A",
@@ -205,6 +208,7 @@
     {
       "id": "body-sizes",
       "say": "Now give the points their sizes. With the Select tool, click each point and set it in the properties: A at X 0, Y 0; B #width; C #height - #gusset / 2; D and E #gusset / 2; F #width - #gusset; G and H #gusset / 2. The wand button at the right of a field chooses a variable or a formula.",
+      "section": "2-the-body",
       "point": {
         "tab": "properties"
       },
@@ -305,6 +309,7 @@
     {
       "id": "top",
       "say": "Select the line from A to B and name it Top: later steps measure along it.",
+      "section": "2-the-body",
       "point": {
         "object": "Line_A_B"
       },
@@ -331,6 +336,7 @@
     {
       "id": "marks",
       "say": "The straps are stitched to the top either side of the middle. With the Point tool, click on Top nearer A for I, nearer B for J, and a little left of the middle for K. Set I's and J's distance to (#width - #handle_gap) / 2, and K's to #width / 2.",
+      "section": "3-marks-on-the-body",
       "point": {
         "tool": "point"
       },
@@ -398,6 +404,7 @@
     {
       "id": "snap",
       "say": "With the Point tool, click below K for L, Length 4: the magnetic snap. Then click below L for M, Length 6: the top of the pocket, in the middle.",
+      "section": "3-marks-on-the-body",
       "point": {
         "tool": "point"
       },
@@ -451,6 +458,7 @@
     {
       "id": "placement",
       "say": "The pocket's outline on the body is a placement line, which prints on the piece to show where the pocket goes. Choose Placement in Draw as, and with the Line tool click left of M, level with it, for N; right of N, past M, for O; below O for P; left of P for Q; and N again to close it. Then choose Outline again.",
+      "section": "3-marks-on-the-body",
       "point": {
         "drawAs": true
       },
@@ -515,6 +523,7 @@
     {
       "id": "placement-sizes",
       "say": "Set the corners' lengths: N #pocket_width / 2, from M; O #pocket_width; P #pocket_height; Q #pocket_width.",
+      "section": "3-marks-on-the-body",
       "point": {
         "tab": "properties"
       },
@@ -571,6 +580,7 @@
     {
       "id": "lining",
       "say": "The lining is the same shape as the body. Rather than draw it again, make a moved copy, which follows the body when a variable changes. Select Top, the body's seven other outline edges and L, and choose Move Copy. Set Across to #width + 8 and Down to 0.",
+      "section": "4-the-lining",
       "point": {
         "command": "move"
       },
@@ -631,6 +641,7 @@
     {
       "id": "hole",
       "say": "The lining has the snap's other half. Select L_t1 and choose Hole as its Marker, with Size 1.5.",
+      "section": "4-the-lining",
       "point": {
         "object": "L_t1"
       },
@@ -661,6 +672,7 @@
     {
       "id": "pocket",
       "say": "The pocket is cut on the fold at its top. With the Line tool, click in open space below the body for R, then right of R for S, below S for T, left of T for U, and R again to close it.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "tool": "line"
       },
@@ -717,6 +729,7 @@
     {
       "id": "pocket-sizes",
       "say": "Set the lengths: S #pocket_width, T #pocket_height, U #pocket_width. Name the line from R to S Pocket_top.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "tab": "properties"
       },
@@ -773,6 +786,7 @@
     {
       "id": "tie-pocket",
       "say": "R is a free point, so the pocket would stay put if the body grew. Tie it to the body: with the Point tool, press on R and drag it onto A. Then set its Across to 0 and its Down to #height + 8.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "object": "R"
       },
@@ -812,6 +826,7 @@
     {
       "id": "corner-t",
       "say": "Round the pocket's bottom corners. Select Line_S_T and Line_T_U and choose Round Corner. Set the arc's Radius to 3.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "command": "roundCorner"
       },
@@ -844,6 +859,7 @@
     {
       "id": "corner-u",
       "say": "Do the same at U with Line_W_U and Line_U_R, and set its Radius to 3 too.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "command": "roundCorner"
       },
@@ -876,6 +892,7 @@
     {
       "id": "strap",
       "say": "The strap is a long strip, cut four times its finished width. With the Line tool, click level with S, about 8 cm to its right, for Z. Then click right of Z for AA, below AA for AB, left of AB for AC, and Z again to close it.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "tool": "line"
       },
@@ -934,6 +951,7 @@
     {
       "id": "strap-sizes",
       "say": "Set the lengths: Z 8, AA #strap_length, AB #strap_width * 4 and AC #strap_length.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "tab": "properties"
       },
@@ -990,6 +1008,7 @@
     {
       "id": "strap-fold",
       "say": "With the Point tool, click on Line_AC_Z just above its middle for AD, and on Line_AA_AB just above its middle for AE, each with Distance or ratio #strap_width * 2. Then choose Fold in Draw as, draw AD to AE with the Line tool, and go back to Outline.",
+      "section": "5-the-pocket-and-the-strap",
       "point": {
         "tool": "point"
       },
@@ -1061,6 +1080,7 @@
     {
       "id": "materials",
       "say": "The bag is cut from canvas, and the lining from a lighter cotton. In the Materials tab, click Edit…. Choose Canvas as Main's fabric. Then add a material named Lining, colour #C9A66B, fill Hatch, fabric Cotton.",
+      "section": "6-materials-and-pieces",
       "point": {
         "tab": "materials"
       },
@@ -1095,6 +1115,7 @@
     {
       "id": "pieces",
       "say": "With the Piece tool, click inside the body, the lining, the pocket and the strap, and name them Body, Lining, Pocket and Strap. Each starts with a 1 cm seam allowance.",
+      "section": "6-materials-and-pieces",
       "point": {
         "tool": "piece"
       },
@@ -1160,6 +1181,7 @@
     {
       "id": "piece-settings",
       "say": "In each piece's properties: Body, Cut 2. Lining, Cut 2 and Material Lining. Pocket, Fold Pocket_top. Strap, Cut 2, Allowance 0 and Grainline angle 0, along the strap.",
+      "section": "6-materials-and-pieces",
       "point": {
         "tab": "properties"
       },
@@ -1228,6 +1250,7 @@
     {
       "id": "notches",
       "say": "With the Notch tool, click on I and on J on the body's top, so the straps' ends are marked on the cutting line.",
+      "section": "6-materials-and-pieces",
       "point": {
         "tool": "notch"
       },
@@ -1255,6 +1278,7 @@
     {
       "id": "seams",
       "say": "Seams say which edges are sewn together, so the app checks their lengths. With the Seam tool, click side A, press Tab, click side B and press Enter, then name each seam as the tutorial's table gives them.",
+      "section": "7-seams",
       "point": {
         "tool": "seam"
       },
@@ -1442,6 +1466,7 @@
     {
       "id": "notes",
       "say": "With the Text tool, click inside each piece and type its note, as the tutorial gives them. Each hangs from its piece and prints with it.",
+      "section": "8-notes",
       "point": {
         "tool": "text"
       },
@@ -1506,7 +1531,8 @@
     },
     {
       "id": "done",
-      "say": "The tote bag is drafted. Change width, height or gusset and watch every piece follow. Save the pattern to keep it."
+      "say": "The tote bag is drafted. Change width, height or gusset and watch every piece follow. Save the pattern to keep it.",
+      "section": "what-next"
     }
   ]
 }

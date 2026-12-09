@@ -226,6 +226,8 @@ resourcestring
   rsFileTourSteps = 'The steps, in order';
   rsFileTourStepId = 'The step''s name, unique in the tour: letters, digits, - and _';
   rsFileTourStepSay = 'What the bubble says, plain text; a blank line starts a paragraph';
+  rsFileTourStepSection = 'The anchor of the tutorial page''s heading the step sits under, as 2-the-body; written from the page, ' +
+    'never by hand';
   rsFileTourStepPoint = 'What the bubble points at, by one member; the corner of the canvas when left out';
   rsFileTourPointTool = 'A canvas tool, such as line';
   rsFileTourPointCommand = 'A command, as the editor''s tables name it, such as roundCorner';
@@ -508,14 +510,15 @@ const
     '{' + LineEnding +
     '  "format": "tour",' + LineEnding +
     '  "version": 1,' + LineEnding +
-    '  "units": "cm",' + LineEnding +
     '  "title": "A tote bag",' + LineEnding +
     '  "description": "Draft a lined tote bag.",' + LineEnding +
+    '  "units": "cm",' + LineEnding +
     '  "tutorial": "tutorials/tote-bag.md",' + LineEnding +
     '  "steps": [' + LineEnding +
     '    {' + LineEnding +
     '      "id": "line-tool",' + LineEnding +
     '      "say": "Choose the Line tool.",' + LineEnding +
+    '      "section": "2-the-body",' + LineEnding +
     '      "point": {' + LineEnding +
     '        "tool": "line"' + LineEnding +
     '      },' + LineEnding +
@@ -779,6 +782,7 @@ begin
   R('steps', mkList, rsFileTourSteps);
   R('steps[].id', mkText, rsFileTourStepId);
   R('steps[].say', mkText, rsFileTourStepSay);
+  M('steps[].section', mkText, rsFileTourStepSection);
   M('steps[].point', mkGroup, rsFileTourStepPoint);
   M('steps[].point.tool', mkText, rsFileTourPointTool);
   M('steps[].point.command', mkText, rsFileTourPointCommand);
