@@ -42,6 +42,10 @@ type
     // Whether its text and lists have limits (Sloper.Core.FileLimits); the
     // tour file keeps its own, and the Blender file is only written
     Limited: boolean;
+    // With limits, the largest file in bytes, and the words naming the kind
+    // of file in a message (rsLimitPattern)
+    MaxBytes: integer;
+    KindName: string;
     // A short file of this kind, as the program writes it
     Example: string;
   end;
@@ -607,8 +611,9 @@ begin
   end;
 end;
 
+// AMaxBytes is 0 for a format without limits
 procedure FileFormat(const AFormatName, AExtension: string; AVersion: integer; const ATitle, ASummary, AExample: string;
-  ALimited: boolean);
+  AMaxBytes: integer = 0; const AKindName: string = '');
 begin
   Building := Length(Table);
   SetLength(Table, Building + 1);
@@ -618,7 +623,9 @@ begin
   Table[Building].Title := ATitle;
   Table[Building].Summary := ASummary;
   Table[Building].Example := AExample;
-  Table[Building].Limited := ALimited;
+  Table[Building].Limited := AMaxBytes > 0;
+  Table[Building].MaxBytes := AMaxBytes;
+  Table[Building].KindName := AKindName;
 end;
 
 procedure M(const AName: string; AKind: TMemberKind; const ADescription: string; const AChoices: string = '';
@@ -658,7 +665,8 @@ end;
 procedure BuildTable;
 begin
   Table := nil;
-  FileFormat(PATTERN_FORMAT, PATTERN_EXTENSION_NAME, PATTERN_VERSION, rsFilePatternTitle, rsFilePatternSummary, PATTERN_EXAMPLE, True);
+  FileFormat(PATTERN_FORMAT, PATTERN_EXTENSION_NAME, PATTERN_VERSION, rsFilePatternTitle, rsFilePatternSummary, PATTERN_EXAMPLE,
+    PATTERN_MAX_BYTES, rsLimitPattern);
   R('format', mkChoice, rsFileFormat, PATTERN_FORMAT);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFilePatternUnits, UnitChoices);
@@ -704,7 +712,8 @@ begin
   LimitItems(ID_LIST_MAX_ITEMS);
 
   FileFormat(MEASUREMENT_FORMAT, MEASUREMENT_EXTENSION_NAME, MEASUREMENT_VERSION, rsFileMeasurementsTitle, rsFileMeasurementsSummary,
-    MEASUREMENTS_EXAMPLE, True);
+    MEASUREMENTS_EXAMPLE,
+    MEASUREMENTS_MAX_BYTES, rsLimitMeasurements);
   R('format', mkChoice, rsFileFormat, MEASUREMENT_FORMAT);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFileUnitsMM, 'mm');
@@ -725,7 +734,8 @@ begin
   M('measurements[].description', mkText, rsFileMeasurementDescription);
   LimitLength(DESCRIPTION_MAX_LENGTH);
 
-  FileFormat(LAYOUT_FORMAT_NAME, LAYOUT_EXTENSION_NAME, LAYOUT_FORMAT_VERSION, rsFileLayoutTitle, rsFileLayoutSummary, LAYOUT_EXAMPLE, True);
+  FileFormat(LAYOUT_FORMAT_NAME, LAYOUT_EXTENSION_NAME, LAYOUT_FORMAT_VERSION, rsFileLayoutTitle, rsFileLayoutSummary, LAYOUT_EXAMPLE,
+    LAYOUT_MAX_BYTES, rsLimitLayout);
   R('format', mkChoice, rsFileFormat, LAYOUT_FORMAT_NAME);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFileUnitsMM, 'mm');
@@ -792,7 +802,8 @@ begin
     FIELD_DATE, FIELD_CUT_LIST, FIELD_MATERIALS, FIELD_MATERIAL_NEEDED]));
   M('titleBlock.everyPage', mkFlag, rsFileTitleEveryPage);
 
-  FileFormat(DRAPE_FORMAT, DRAPE_EXTENSION, DRAPE_VERSION, rsFileDrapeTitle, rsFileDrapeSummary, DRAPE_EXAMPLE, True);
+  FileFormat(DRAPE_FORMAT, DRAPE_EXTENSION, DRAPE_VERSION, rsFileDrapeTitle, rsFileDrapeSummary, DRAPE_EXAMPLE,
+    DRAPE_MAX_BYTES, rsLimitDrape);
   R('format', mkChoice, rsFileFormat, DRAPE_FORMAT);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFileUnitsMM, 'mm');
@@ -825,7 +836,7 @@ begin
   R('placements[].rotation[]', mkSize, rsFileDrapeRotation);
   M('placements[].attached[]', mkWhole, rsFileDrapeAttached);
 
-  FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE, False);
+  FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE);
   R('format', mkChoice, rsFileFormat, BLENDER_FORMAT);
   R('version', mkWhole, rsFileBlenderVersion);
   R('units', mkChoice, rsFileUnitsMM, 'mm');
@@ -855,7 +866,7 @@ begin
   R('seams[].pairs[].firstVertex', mkWhole, rsFileBlenderFirstVertex);
   R('seams[].pairs[].second', mkWhole, rsFileBlenderSecond);
   R('seams[].pairs[].secondVertex', mkWhole, rsFileBlenderSecondVertex);
-  FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE, False);
+  FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE);
   R('format', mkChoice, rsFileFormat, TOUR_FORMAT);
   R('version', mkWhole, rsFileVersion);
   R('units', mkChoice, rsFileTourUnits, UnitChoices);

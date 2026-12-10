@@ -274,7 +274,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Evaluator;
+  Sloper.Core.JSON, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Evaluator, Sloper.Core.FileCheck;
 
 const
   DEFAULT_UNDO_LIMIT = 500;
@@ -870,7 +870,7 @@ end;
 
 function TPatternDocument.EndChange(const MergeKey: string): boolean;
 var
-  After, LockedName: string;
+  After, LockedName, OverLimit: string;
   Last: TPatternChange;
   Time: TDateTime;
   WasModified: boolean;
@@ -895,6 +895,16 @@ begin
   if After = FChangeBefore then
   begin
     Notify([dcPattern]);
+    Exit(False);
+  end;
+  // A file the loader would refuse is never kept, so undo, redo and saving
+  // always give one that opens
+  if not CheckFileTextLimits(After, PATTERN_FORMAT, OverLimit) then
+  begin
+    ApplySnapshot(FChangeBefore);
+    FChangeRefused := True;
+    FPattern.Refuse(OverLimit);
+    Notify([dcPattern, dcObjectsReplaced]);
     Exit(False);
   end;
 

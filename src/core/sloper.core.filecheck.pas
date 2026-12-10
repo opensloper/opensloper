@@ -34,6 +34,9 @@ uses
 // within its limit; else Message names the first that is not. A format
 // without limits passes
 function CheckFileLimits(Root: TJSONObject; const FormatName: string; out Message: string): boolean;
+// CheckFileLimits on a file's text, with its size, as the loader would check
+// it; for a document, before it keeps a change. A format without limits passes
+function CheckFileTextLimits(const Text, FormatName: string; out Message: string): boolean;
 
 resourcestring
   rsFileCheckMember = 'The member %s';
@@ -42,7 +45,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Core.FileLimits;
+  SysUtils, Sloper.Core.JSON, Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Core.FileLimits;
 
 const
   OBJECT_ID_MEMBER = 'id';
@@ -185,6 +188,24 @@ begin
     Message := Walker.Message;
   finally
     FreeAndNil(Walker);
+  end;
+end;
+
+
+function CheckFileTextLimits(const Text, FormatName: string; out Message: string): boolean;
+var
+  Info: TFileFormatInfo;
+  Root: TJSONObject;
+begin
+  Message := '';
+  if not FindFileFormatInfo(FormatName, Info) or not Info.Limited then
+    Exit(True);
+  if not CheckFileSize(Text, Info.MaxBytes, Info.KindName, Message) or not ParseJSONObject(Text, Root, Message) then
+    Exit(False);
+  try
+    Result := CheckFileLimits(Root, FormatName, Message);
+  finally
+    FreeAndNil(Root);
   end;
 end;
 
