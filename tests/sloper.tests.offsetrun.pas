@@ -498,9 +498,14 @@ end;
 procedure TTestOffsetRun.TestLimitsTrimTheEnds;
 var
   Edge: TOffsetEdge;
+  Source, StartLimit, EndLimit: string;
 begin
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), Pt('B', 100, 0))], [False]), '10', osLeft, erOutline, '',
-    VerticalLimit(Self, 20, -50, 50), VerticalLimit(Self, 80, -50, 50));
+  // One statement each: the order a call's arguments are made in is not
+  // Pascal's to give, and the limits' points would take the names A and B
+  Source := Line(Pt('A'), Pt('B', 100, 0));
+  StartLimit := VerticalLimit(Self, 20, -50, 50);
+  EndLimit := VerticalLimit(Self, 80, -50, 50);
+  Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', StartLimit, EndLimit);
   AssertNotNull(FPattern.LastError, Edge);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
@@ -512,9 +517,14 @@ end;
 procedure TTestOffsetRun.TestLimitsCarryTheEndsOn;
 var
   Edge: TOffsetEdge;
+  Source, StartLimit, EndLimit: string;
 begin
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), Pt('B', 100, 0))], [False]), '10', osLeft, erOutline, '',
-    VerticalLimit(Self, -20, -50, 50), VerticalLimit(Self, 130, -50, 50));
+  // One statement each: the order a call's arguments are made in is not
+  // Pascal's to give, and the limits' points would take the names A and B
+  Source := Line(Pt('A'), Pt('B', 100, 0));
+  StartLimit := VerticalLimit(Self, -20, -50, 50);
+  EndLimit := VerticalLimit(Self, 130, -50, 50);
+  Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', StartLimit, EndLimit);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
   AssertNear('carried on at both ends', 150, Edge.Length);
@@ -544,9 +554,11 @@ end;
 procedure TTestOffsetRun.TestLimitMissedIsInvalid;
 var
   Edge: TOffsetEdge;
+  Source, EndLimit: string;
 begin
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), Pt('B', 100, 0))], [False]), '10', osLeft, erOutline, '', '',
-    VerticalLimit(Self, 130, 30, 50));
+  Source := Line(Pt('A'), Pt('B', 100, 0));
+  EndLimit := VerticalLimit(Self, 130, 30, 50);
+  Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', '', EndLimit);
   FPattern.Evaluate;
   AssertTrue('invalid', Edge.State = esInvalid);
   AssertTrue(Edge.Message, Pos('does not reach', Edge.Message) > 0);
@@ -554,11 +566,15 @@ end;
 
 procedure TTestOffsetRun.TestLimitsRoundTrip;
 var
-  Reason: string;
+  Reason, Source, StartLimit, EndLimit: string;
   Edge, Back: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), Pt('B', 100, 0))], [False]), '10', osLeft, erOutline, '',
-    VerticalLimit(Self, 20, -50, 50), VerticalLimit(Self, 80, -50, 50));
+  // One statement each: the order a call's arguments are made in is not
+  // Pascal's to give, and the limits' points would take the names A and B
+  Source := Line(Pt('A'), Pt('B', 100, 0));
+  StartLimit := VerticalLimit(Self, 20, -50, 50);
+  EndLimit := VerticalLimit(Self, 80, -50, 50);
+  Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', StartLimit, EndLimit);
   FPattern.Evaluate;
   FLoaded := TPattern.Create;
   AssertTrue(Reason, LoadPatternFromText(FLoaded, SavePatternToText(FPattern), Reason));
