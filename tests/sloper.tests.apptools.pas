@@ -218,10 +218,16 @@ end;
 procedure TTestLayoutTools.TestNotesAndTitle;
 var
   Answer: TJSONObject;
+  Count: integer;
 begin
   Answer := Call('add_note', '{"text": "Cut 2 in lining", "x": 10, "y": 20}');
   AssertEquals(Length(FDocument.Layout.Notes) - 1, Answer.Get('index', -1));
   AssertEquals('Cut 2 in lining', FDocument.Layout.Notes[High(FDocument.Layout.Notes)].Text);
+  // A note longer than the file allows is taken back and refused
+  Count := Length(FDocument.Layout.Notes);
+  AssertEquals(Format('The member sheetNotes[%d].text has 2001 characters; the most is 2000', [Count + 1]),
+    Refusal('add_note', '{"text": "' + StringOfChar('t', 2001) + '", "x": 10, "y": 20}'));
+  AssertEquals('none added', Count, Length(FDocument.Layout.Notes));
   Answer := Call('set_title_block', '{"corner": "topRight", "fields": ["pattern.name", "date"]}');
   AssertEquals('topRight', Answer.Get('corner', ''));
   AssertEquals(2, Answer.Arrays['fields'].Count);

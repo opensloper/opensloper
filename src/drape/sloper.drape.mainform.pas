@@ -79,6 +79,8 @@ type
     function AddSpin(const ACaption: string; AMin, AMax, AIncrement: double): TFloatSpinEdit;
     function ScrollingRows(Side: TWinControl): TScrollBox;
     procedure DocumentChanged(Sender: TObject);
+    // A change over a file's limits, which the document has taken back
+    procedure DocumentRefused(Sender: TObject);
     procedure SelectionChanged(Sender: TObject);
     procedure RefreshControls;
     procedure RefreshPatternsTab;
@@ -293,6 +295,7 @@ begin
   OnCloseQuery := @CloseAsked;
   FDocument := TDrapeDocument.Create;
   FDocument.OnChange := @DocumentChanged;
+  FDocument.OnRefused := @DocumentRefused;
   BuildMenu;
   FStatus := TStatusBar.Create(Self);
   FStatus.Parent := Self;
@@ -619,6 +622,11 @@ begin
   FAttachBox.Height := LIST_HEIGHT;
   FAttachBox.OnClickCheck := @AttachClickCheck;
   EndGroup;
+end;
+
+procedure TDrapeForm.DocumentRefused(Sender: TObject);
+begin
+  ShowStatus(FDocument.LastRefusal);
 end;
 
 procedure TDrapeForm.DocumentChanged(Sender: TObject);

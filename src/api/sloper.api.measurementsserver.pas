@@ -61,6 +61,7 @@ type
     // The size given by its index, refused when there is none
     function SizeIndex(Params: TJSONObject; const Name: string): integer;
     procedure DoSizeEdit(const Method: string; Params: TJSONObject);
+    function DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
   public
     constructor Create;
     destructor Destroy; override;
@@ -421,9 +422,13 @@ end;
 
 function TMeasurementsApiServer.DoAdd(AUnit: TMeasureUnit): TJSONObject;
 var
+  Added: TMeasurement;
   Key: string;
 begin
-  Key := FDocument.AddMeasurement.Key;
+  Added := FDocument.AddMeasurement;
+  if not Assigned(Added) then
+    raise EApiError.Create(RPC_REFUSED, FDocument.LastRefusal);
+  Key := Added.Key;
   Result := State(AUnit);
   Result.Add('key', Key);
 end;
@@ -669,7 +674,19 @@ begin
     raise EApiError.Create(RPC_REFUSED, Reason);
 end;
 
+// A change over a file's limits is taken back by the document, and refused here
 function TMeasurementsApiServer.CallMethod(const Method: string; Params: TJSONObject): TJSONData;
+begin
+  FDocument.ForgetRefusal;
+  Result := DispatchMethod(Method, Params);
+  if FDocument.LastRefusal <> '' then
+  begin
+    FreeAndNil(Result);
+    raise EApiError.Create(RPC_REFUSED, FDocument.LastRefusal);
+  end;
+end;
+
+function TMeasurementsApiServer.DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
 var
   Reason: string;
   AUnit: TMeasureUnit;

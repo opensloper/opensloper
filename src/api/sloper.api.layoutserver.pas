@@ -51,6 +51,7 @@ type
     function DoRemoveNote(Params: TJSONObject): TJSONData;
     function DoSetTitleBlock(Params: TJSONObject): TJSONData;
     function DoUndo(Redo: boolean): TJSONData;
+    function DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
   public
     constructor Create(ADocument: TLayoutDocument);
     // Runs a method; raises EApiError when it is refused. The reply is the caller's.
@@ -681,7 +682,19 @@ begin
   Result := TJSONObject.Create(['description', Description]);
 end;
 
+// A change over a file's limits is taken back by the document, and refused here
 function TLayoutApiServer.CallMethod(const Method: string; Params: TJSONObject): TJSONData;
+begin
+  FDocument.ForgetRefusal;
+  Result := DispatchMethod(Method, Params);
+  if FDocument.LastRefusal <> '' then
+  begin
+    FreeAndNil(Result);
+    raise EApiError.Create(RPC_REFUSED, FDocument.LastRefusal);
+  end;
+end;
+
+function TLayoutApiServer.DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
 var
   Empty: TJSONObject;
 begin

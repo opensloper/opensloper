@@ -24,7 +24,8 @@ unit Sloper.Tests.MeasurementDocument;
 interface
 
 uses
-  fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Measurements, Sloper.Document.MeasurementDocument;
+  fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Measurements, Sloper.Document.MeasurementDocument,
+  Sloper.Core.FileLimits;
 
 type
   TTestMeasurementDocument = class(TOSTestCase)
@@ -32,7 +33,9 @@ type
     FDocument: TMeasurementDocument;
     FFileName: string;
     FChanges: integer;
+    FRefusals: integer;
     procedure DocumentChanged(Sender: TObject);
+    procedure DocumentRefused(Sender: TObject);
     // A file with waist 820 and hip 900, opened
     procedure OpenSample;
     // Another app changes one key in the file
@@ -45,6 +48,9 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   published
+    // A change over the file's limits is taken back, and said why
+    procedure TestChangeOverALimitRefused;
+    procedure TestAddWhenFull;
     procedure TestStartsEmpty;
     procedure TestTakeImported;
     procedure TestEditsAreUndone;
@@ -107,7 +113,9 @@ procedure TTestMeasurementDocument.SetUp;
 begin
   FDocument := TMeasurementDocument.Create;
   FDocument.OnChange := @DocumentChanged;
+  FDocument.OnRefused := @DocumentRefused;
   FChanges := 0;
+  FRefusals := 0;
   FFileName := GetTempFileName(GetTempDir, 'osd');
 end;
 
@@ -120,6 +128,43 @@ end;
 procedure TTestMeasurementDocument.DocumentChanged(Sender: TObject);
 begin
   Inc(FChanges);
+end;
+
+procedure TTestMeasurementDocument.DocumentRefused(Sender: TObject);
+begin
+  Inc(FRefusals);
+end;
+
+procedure TTestMeasurementDocument.TestChangeOverALimitRefused;
+var
+  Reason: string;
+begin
+  FDocument.SetName(StringOfChar('n', TITLE_MAX_LENGTH + 1));
+  AssertEquals('The member name has 101 characters; the most is 100', FDocument.LastRefusal);
+  AssertEquals('shown', 1, FRefusals);
+  AssertEquals('taken back', '', FDocument.Measurements.Name);
+  AssertFalse('not an undo step', FDocument.CanUndo);
+  AssertTrue(Reason, FDocument.AddSize('M', Reason));
+  AssertEquals('the next change starts afresh', '', FDocument.LastRefusal);
+  AssertFalse(FDocument.AddSize(StringOfChar('s', SIZE_NAME_MAX_LENGTH + 1), Reason));
+  AssertEquals('The member sizes[2] has 33 characters; the most is 32', Reason);
+  AssertEquals(1, FDocument.Measurements.SizeCount);
+end;
+
+procedure TTestMeasurementDocument.TestAddWhenFull;
+var
+  Text, Reason: string;
+  Index: integer;
+begin
+  Text := '{"format": "measurements", "version": 1, "measurements": [{"key": "m1", "value": 0}';
+  for Index := 2 to MEASUREMENTS_MAX_ITEMS do
+    Text := Text + Format(', {"key": "m%d", "value": 0}', [Index]);
+  AssertTrue(Reason, FDocument.OpenText(Text + ']}', Reason));
+  AssertNull('refused', FDocument.AddMeasurement);
+  AssertEquals('The member measurements has 2001 items; the most is 2000', FDocument.LastRefusal);
+  AssertEquals(MEASUREMENTS_MAX_ITEMS, FDocument.Measurements.Count);
+  AssertFalse(FDocument.AddKnown('waist', '', Reason));
+  AssertEquals('The member measurements has 2001 items; the most is 2000', Reason);
 end;
 
 procedure TTestMeasurementDocument.OpenSample;
