@@ -461,7 +461,10 @@
           "set": "role",
           "value": "Construction"
         }
-      ]
+      ],
+      "picture": {
+        "image": "wallet-split.png"
+      }
     },
     {
       "id": "notch-curve",
@@ -819,7 +822,14 @@
           "page": "design/shaping.md#repeats",
           "label": "Repeats"
         }
-      ]
+      ],
+      "picture": {
+        "image": "wallet-holes.png",
+        "of": {
+          "canvas": true
+        },
+        "when": "done"
+      }
     },
     {
       "id": "holes-right",
@@ -899,7 +909,10 @@
           "page": "design/notes.md#add-a-note",
           "label": "Notes"
         }
-      ]
+      ],
+      "picture": {
+        "image": "wallet-text-tool.png"
+      }
     },
     {
       "id": "done",

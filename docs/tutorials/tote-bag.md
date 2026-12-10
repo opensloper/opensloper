@@ -59,7 +59,8 @@ to OpenSloper: this tutorial goes faster over the same steps.
   ],
   "more": [
     {"page": "design/formulas.md#variables", "label": "Variables"}
-  ]
+  ],
+  "picture": {"image": "tote-variables.png"}
 } -->
 
 Start a new pattern (File → New) and save it as `tote-bag.sloper`.
@@ -79,6 +80,8 @@ Import… in the Variables tab and choose it. These are added:
 | `strap_width` | `3` | Finished width of each strap, cut four times as wide |
 | `handle_gap` | `12` | Distance between the ends of a strap on the bag |
 
+![The Variables tab](images/tote-variables.png){ .app }
+
 ## 2. The body
 
 <!-- tour-step {
@@ -91,7 +94,8 @@ Import… in the Variables tab and choose it. These are added:
   ],
   "more": [
     {"page": "design/drawing.md#lines-and-curves", "label": "Lines and curves"}
-  ]
+  ],
+  "picture": {"image": "tote-line-tool.png"}
 } -->
 
 The body is a rectangle with a square cut from each bottom corner. Sewn, each
@@ -101,6 +105,8 @@ boxed corner.
 Draw it in one go with the Line tool (++l++). Each click makes a point and
 carries the line on from it. The status bar says what each click will make,
 such as *New point 40 right of A*.
+
+![The Line tool](images/tote-line-tool.png){ .app }
 
 <!-- tour-step {
   "id": "body",
@@ -270,7 +276,8 @@ the top of the pocket, in the middle.
   ],
   "more": [
     {"page": "design/pieces.md#markings", "label": "Markings"}
-  ]
+  ],
+  "picture": {"image": "tote-placement.png"}
 } -->
 
 The pocket's outline on the body is a placement line, which prints on the piece
@@ -281,6 +288,8 @@ the Line tool:
 2. Click right of N, level with it and past M, for **O**.
 3. Click below O for **P**, then left of P, level with it, for **Q**.
 4. Click N to close the outline.
+
+![The Draw as box](images/tote-placement.png){ .app }
 
 <!-- tour-step {
   "id": "placement-sizes",
@@ -326,7 +335,8 @@ lengths:
   ],
   "more": [
     {"page": "design/shaping.md#copies-that-follow-transforms", "label": "Transforms"}
-  ]
+  ],
+  "picture": {"image": "tote-move.png"}
 } -->
 
 The lining is the same shape as the body. Rather than draw it again, make a
@@ -339,6 +349,8 @@ moved copy, which follows the body when a variable changes.
    named after their sources with `_t1`, such as `Top_t1` and `L_t1`.
 3. In the transform's properties, set **Across** to `#width + 8` and
    **Down** to `0`.
+
+![Move in the Tools box](images/tote-move.png){ .app }
 
 <!-- tour-step {
   "id": "hole",
@@ -427,8 +439,11 @@ height, with its two bottom corners rounded.
   ],
   "more": [
     {"page": "design/shaping.md#rounded-corners", "label": "Rounded corners"}
-  ]
+  ],
+  "picture": {"image": "tote-round-corner.png"}
 } -->
+
+![Round Corner](images/tote-round-corner.png){ .app }
 
 <!-- tour-step {
   "id": "corner-u",
@@ -542,7 +557,8 @@ middle and in half again:
   ],
   "more": [
     {"page": "design/pieces.md#material", "label": "Materials"}
-  ]
+  ],
+  "picture": {"image": "tote-materials.png"}
 } -->
 
 The bag is cut from canvas, and the lining from a lighter cotton. In the
@@ -551,6 +567,8 @@ Materials tab, click Edit…:
 - Select **Main** and choose Canvas as its fabric, for draping.
 - Click New for a second material. Name it **Lining**, colour `#C9A66B`, fill
   Hatch, fabric Cotton.
+
+![The Materials tab](images/tote-materials.png){ .app }
 
 <!-- tour-step {
   "id": "pieces",
@@ -570,12 +588,15 @@ Materials tab, click Edit…:
   ],
   "more": [
     {"page": "design/pieces.md#make-a-piece", "label": "Pieces"}
-  ]
+  ],
+  "picture": {"image": "tote-piece-tool.png"}
 } -->
 
 With the Piece tool (++k++), click inside the body, the lining, the pocket and
 the strap, and name them **Body**, **Lining**, **Pocket** and **Strap**. Each
 starts with a 1 cm seam allowance. Then, in each piece's properties:
+
+![The Piece tool](images/tote-piece-tool.png){ .app }
 
 <!-- tour-step {
   "id": "piece-settings",
@@ -651,7 +672,8 @@ ends are marked on the cutting line.
   ],
   "more": [
     {"page": "design/pieces.md#seams", "label": "Seams"}
-  ]
+  ],
+  "picture": {"image": "tote-seam-tool.png"}
 } -->
 
 Seams say which edges are sewn together, so the app checks their lengths and
@@ -674,6 +696,8 @@ own seams the same way, from its copies: **Lining_sides**,
 **Lining_base**, **Lining_corner_left** and **Lining_corner_right**.
 
 Every seam's sides match, so the status bar shows no problems.
+
+![The Seam tool](images/tote-seam-tool.png){ .app }
 
 ## 8. Notes
 

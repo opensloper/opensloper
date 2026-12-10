@@ -50,7 +50,7 @@ const
   TOUR_MAX_MORE = 3;
   TOUR_MAX_LABEL = 60;
   // The room round what a step's picture frames, in CSS pixels
-  TOUR_PICTURE_MARGIN = 24;
+  TOUR_PICTURE_MARGIN = 120;
   TOUR_MAX_MARGIN = 400;
 
   // Show me's speed, in per cent, kept in the settings: the default is the

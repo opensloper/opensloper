@@ -233,10 +233,10 @@ resourcestring
   rsFileTourStepPicture = 'A picture of the web app at the step, for its tutorial page, made by opensloper-make.sh docs ' +
     '--pictures; the apps ignore it';
   rsFileTourPictureImage = 'The file under docs/tutorials/images/: letters, digits and -, then .png, as tote-body.png';
-  rsFileTourPictureOf = 'What to frame, by one member as point names it, or canvas; the step''s point when left out';
-  rsFileTourPictureCanvas = 'The canvas; always true';
+  rsFileTourPictureOf = 'What to frame, by one member as point names it, or canvas for the drawing; the step''s point when left out';
+  rsFileTourPictureCanvas = 'The drawing on the canvas; always true';
   rsFileTourPictureWhen = 'start: as the step begins, with the bubble. done: after Show me, without it';
-  rsFileTourPictureMargin = 'Room round what is framed, in CSS pixels, 0 to 400; 24 when left out';
+  rsFileTourPictureMargin = 'Room round what is framed, in CSS pixels, 0 to 400; 120 when left out';
   rsFileTourStepSection = 'The anchor of the tutorial page''s heading the step sits under, as 2-the-body; written from the page, ' +
     'never by hand';
   rsFileTourStepPoint = 'What the bubble points at, by one member; the corner of the canvas when left out';

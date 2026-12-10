@@ -103,7 +103,10 @@
           "page": "design/formulas.md#variables",
           "label": "Variables"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-variables.png"
+      }
     },
     {
       "id": "line-tool",
@@ -125,7 +128,10 @@
           "page": "design/drawing.md#lines-and-curves",
           "label": "Lines and curves"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-line-tool.png"
+      }
     },
     {
       "id": "body",
@@ -542,7 +548,10 @@
           "page": "design/pieces.md#markings",
           "label": "Markings"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-placement.png"
+      }
     },
     {
       "id": "placement-sizes",
@@ -666,7 +675,10 @@
           "page": "design/shaping.md#copies-that-follow-transforms",
           "label": "Transforms"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-move.png"
+      }
     },
     {
       "id": "hole",
@@ -896,7 +908,10 @@
           "page": "design/shaping.md#rounded-corners",
           "label": "Rounded corners"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-round-corner.png"
+      }
     },
     {
       "id": "corner-u",
@@ -1158,7 +1173,10 @@
           "page": "design/pieces.md#material",
           "label": "Materials"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-materials.png"
+      }
     },
     {
       "id": "pieces",
@@ -1230,7 +1248,10 @@
           "page": "design/pieces.md#make-a-piece",
           "label": "Pieces"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-piece-tool.png"
+      }
     },
     {
       "id": "piece-settings",
@@ -1541,7 +1562,10 @@
           "page": "design/pieces.md#seams",
           "label": "Seams"
         }
-      ]
+      ],
+      "picture": {
+        "image": "tote-seam-tool.png"
+      }
     },
     {
       "id": "notes",

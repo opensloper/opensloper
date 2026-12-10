@@ -248,8 +248,11 @@ place.
     {"command": "splitEdge"},
     {"select": ["Line_K_L"]},
     {"set": "role", "value": "Construction"}
-  ]
+  ],
+  "picture": {"image": "wallet-split.png"}
 } -->
+
+![Split Edge](images/wallet-split.png){ .app }
 
 <!-- tour-step {
   "id": "notch-curve",
@@ -412,11 +415,14 @@ is folded. The stitch line runs `inset` in from the edge.
   ],
   "more": [
     {"page": "design/shaping.md#repeats", "label": "Repeats"}
-  ]
+  ],
+  "picture": {"image": "wallet-holes.png", "of": {"canvas": true}, "when": "done"}
 } -->
 
 The holes are a repeat: points evenly spaced between two points, all
 marked as holes.
+
+![The stitching holes, a repeat](images/wallet-holes.png){ .app }
 
 <!-- tour-step {
   "id": "holes-right",
@@ -460,12 +466,15 @@ the holes on the back meet those on the front when the wallet is folded.
   ],
   "more": [
     {"page": "design/notes.md#add-a-note", "label": "Notes"}
-  ]
+  ],
+  "picture": {"image": "wallet-text-tool.png"}
 } -->
 
 With the Text tool (++x++), click inside the piece and type
 `Punch the holes,`, `fold on the fold line` and
 `and saddle stitch both sides`, on three lines. It prints with the piece.
+
+![The Text tool](images/wallet-text-tool.png){ .app }
 
 ![The finished wallet](images/wallet-3-sleeve.svg){ .draft }
 

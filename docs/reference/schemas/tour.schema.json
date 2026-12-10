@@ -310,7 +310,7 @@
                 "type": "string"
               },
               "of": {
-                "description": "What to frame, by one member as point names it, or canvas; the step's point when left out",
+                "description": "What to frame, by one member as point names it, or canvas for the drawing; the step's point when left out",
                 "type": "object",
                 "properties": {
                   "tool": {
@@ -338,7 +338,7 @@
                     "type": "string"
                   },
                   "canvas": {
-                    "description": "The canvas; always true",
+                    "description": "The drawing on the canvas; always true",
                     "type": "boolean"
                   }
                 },
@@ -352,7 +352,7 @@
                 ]
               },
               "margin": {
-                "description": "Room round what is framed, in CSS pixels, 0 to 400; 24 when left out",
+                "description": "Room round what is framed, in CSS pixels, 0 to 400; 120 when left out",
                 "type": "integer"
               }
             },

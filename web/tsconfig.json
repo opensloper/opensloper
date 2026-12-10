@@ -15,5 +15,5 @@
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["*.ts", "engine/browser/*.ts", "lint/*.ts", "src/**/*.ts", "tests/*.ts"]
+  "include": ["*.ts", "engine/browser/*.ts", "lint/*.ts", "src/**/*.ts", "tests/*.ts", "tools/*.ts"]
 }

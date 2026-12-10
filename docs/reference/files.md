@@ -517,16 +517,16 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `steps[].more[].label` | text | yes | The link's label, plain text of at most 60 characters |
 | `steps[].picture` | group |  | A picture of the web app at the step, for its tutorial page, made by opensloper-make.sh docs --pictures; the apps ignore it |
 | `steps[].picture.image` | text | yes | The file under docs/tutorials/images/: letters, digits and -, then .png, as tote-body.png |
-| `steps[].picture.of` | group |  | What to frame, by one member as point names it, or canvas; the step's point when left out |
+| `steps[].picture.of` | group |  | What to frame, by one member as point names it, or canvas for the drawing; the step's point when left out |
 | `steps[].picture.of.tool` | text |  | A canvas tool, such as line |
 | `steps[].picture.of.command` | text |  | A command, as the editor's tables name it, such as roundCorner |
 | `steps[].picture.of.tab` | text |  | A tab of the side panel, such as variables |
 | `steps[].picture.of.property` | text |  | A row of the Properties tab, such as length |
 | `steps[].picture.of.drawAs` | true or false |  | The Draw as box; always true |
 | `steps[].picture.of.object` | text |  | An object of the pattern, by name |
-| `steps[].picture.of.canvas` | true or false |  | The canvas; always true |
+| `steps[].picture.of.canvas` | true or false |  | The drawing on the canvas; always true |
 | `steps[].picture.when` | one of: `start`, `done` |  | start: as the step begins, with the bubble. done: after Show me, without it |
-| `steps[].picture.margin` | whole number |  | Room round what is framed, in CSS pixels, 0 to 400; 24 when left out |
+| `steps[].picture.margin` | whole number |  | Room round what is framed, in CSS pixels, 0 to 400; 120 when left out |
 
 ### Example
 

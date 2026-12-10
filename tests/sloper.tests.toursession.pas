@@ -56,6 +56,7 @@ type
     procedure TestShowMeRefusedWhenSomethingIsMissing;
     procedure TestDiffersSaysHow;
     procedure TestStateGivesTheObjectsPlace;
+    procedure TestStateGivesThePicture;
     procedure TestEndAndNotRunning;
     procedure TestNotOfferedAsTools;
     procedure TestActNeedsShowMe;
@@ -67,14 +68,14 @@ implementation
 
 uses
   SysUtils, Sloper.Core.JSON, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Editor.Tour, Sloper.Core.Units, Sloper.Core.Draft,
-  Sloper.API.TourSession;
+  Sloper.API.TourSession, Sloper.Core.Tour;
 
 const
   TOUR =
     '{"format": "tour", "version": 1, "units": "cm", "title": "Test", "description": "A test.", ' +
     '"tutorial": "tutorials/tote-bag.md", "steps": [' +
     '{"id": "intro", "say": "Hello"},' +
-    '{"id": "tool", "say": "Line tool", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
+    '{"id": "tool", "say": "Line tool", "point": {"tool": "line"}, "wait": {"tool": "line"}, "picture": {"image": "t-tool.png"}},' +
     '{"id": "a", "say": "A", "wait": {"objects": ["A"], "match": "kind"},' +
     ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}]},' +
     '{"id": "b", "say": "B", "wait": {"objects": ["B"], "match": "kind"},' +
@@ -83,8 +84,10 @@ const
     ' "do": [{"method": "add_edge", "params": {"type": "line", "start": "A", "end": "B"}}],' +
     ' "more": [{"page": "design/drawing.md#lines-and-curves", "label": "Lines and curves"}, {"page": "design/index.md", "label": "The window"}]},' +
     '{"id": "half", "say": "Half way", "wait": {"objects": ["C"], "match": "kind"},' +
-    ' "do": [{"choose": "point"}, {"click": {"along": "Line_A_B", "at": 0.5}}]},' +
-    '{"id": "select", "say": "Select", "point": {"object": "Line_A_B"}, "wait": {"select": ["Line_A_B"]}}]}';
+    ' "do": [{"choose": "point"}, {"click": {"along": "Line_A_B", "at": 0.5}}],' +
+    ' "picture": {"image": "t-half.png", "of": {"object": "Line_A_B"}, "when": "done", "margin": 0}},' +
+    '{"id": "select", "say": "Select", "point": {"object": "Line_A_B"}, "wait": {"select": ["Line_A_B"]},' +
+    ' "picture": {"image": "t-select.png", "of": {"canvas": true}}}]}';
 
 procedure TTestTourSession.SetUp;
 begin
@@ -178,7 +181,7 @@ var
   Tours: TJSONArray;
 begin
   Call('editor_tour_list', TJSONObject.Create(['texts', TJSONArray.Create([TOUR, '{"format": "pattern"}',
-    StringReplace(TOUR, '"tool": "line"}}', '"tool": "pencil"}}', [])])]));
+    StringReplace(TOUR, '"wait": {"tool": "line"}', '"wait": {"tool": "pencil"}', [])])]));
   Tours := Answer.Arrays['tours'];
   AssertEquals(3, Tours.Count);
   AssertEquals('Test', Tours.Objects[0].Strings['title']);
@@ -360,6 +363,35 @@ begin
   Answer;
   Call('editor_tour_state');
   AssertTrue('none once it is not there', Answer.Find('place') is TJSONNull);
+end;
+
+procedure TTestTourSession.TestStateGivesThePicture;
+var
+  Picture: TJSONObject;
+begin
+  Start;
+  AssertTrue('none for a step without one', Answer.Find('picture') is TJSONNull);
+  // The step's point, as it begins, with the usual margin
+  Start('tool');
+  Picture := Answer.Objects['picture'];
+  AssertEquals('t-tool.png', Picture.Strings['image']);
+  AssertFalse(Picture.Booleans['canvas']);
+  AssertEquals('line', Picture.Objects['of'].Strings['tool']);
+  AssertEquals('start', Picture.Strings['when']);
+  AssertEquals(TOUR_PICTURE_MARGIN, Picture.Integers['margin']);
+  AssertTrue('a tool has no place', Picture.Find('place') is TJSONNull);
+  // An object of its own, with its place
+  Start('half');
+  Picture := Answer.Objects['picture'];
+  AssertEquals('Line_A_B', Picture.Objects['of'].Strings['object']);
+  AssertEquals('done', Picture.Strings['when']);
+  AssertEquals(0, Picture.Integers['margin']);
+  AssertEquals('x', 150, Picture.Objects['place'].Floats['x'], 1e-6);
+  // The canvas, framing no target
+  Start('select');
+  Picture := Answer.Objects['picture'];
+  AssertTrue(Picture.Booleans['canvas']);
+  AssertTrue(Picture.Find('of') is TJSONNull);
 end;
 
 procedure TTestTourSession.TestEndAndNotRunning;

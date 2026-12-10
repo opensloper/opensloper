@@ -61,6 +61,50 @@ export interface TourStep {
   readMore: string;
   // The step's other pages of the guide, each under the guide's address
   more: TourLink[];
+  // The picture of the step for its tutorial page, which the script that
+  // makes the pictures takes (opensloper-make.sh docs --pictures)
+  picture: TourPicture | undefined;
+}
+
+export interface TourPicture {
+  image: string;
+  // Frames the drawing; else of, the target, at place for an object
+  canvas: boolean;
+  of: JsonRecord | undefined;
+  place: { x: number; y: number } | undefined;
+  // As the step begins, with the bubble, or once done, without it
+  when: 'start' | 'done';
+  // Room round what is framed, in CSS pixels
+  margin: number;
+}
+
+// Where a step's picture is cut from the window, in CSS pixels, kept in the
+// body's data as tourPicture while the step is as the picture wants it
+export interface TourPictureFrame {
+  image: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function parsePlace(place: unknown): { x: number; y: number } | undefined {
+  return isRecord(place) ? { x: numberField(place, 'x') ?? 0, y: numberField(place, 'y') ?? 0 } : undefined;
+}
+
+function parseTourPicture(picture: unknown): TourPicture | undefined {
+  if (!isRecord(picture)) {
+    return undefined;
+  }
+  const of = picture.of;
+  return {
+    image: stringField(picture, 'image') ?? '',
+    canvas: booleanField(picture, 'canvas') ?? false,
+    of: isRecord(of) ? of : undefined,
+    place: parsePlace(picture.place),
+    when: stringField(picture, 'when') === 'done' ? 'done' : 'start',
+    margin: numberField(picture, 'margin') ?? 0,
+  };
 }
 
 export interface TourLink {
@@ -90,7 +134,7 @@ export function parseTourStep(answer: JsonRecord): TourStep {
     id: stringField(answer, 'id') ?? '',
     say: stringField(answer, 'say') ?? '',
     point: isRecord(point) ? point : undefined,
-    place: isRecord(place) ? { x: numberField(place, 'x') ?? 0, y: numberField(place, 'y') ?? 0 } : undefined,
+    place: parsePlace(place),
     showMe: booleanField(answer, 'showMe') ?? false,
     last: booleanField(answer, 'last') ?? false,
     status: status === 'done' || status === 'differs' ? status : 'waiting',
@@ -98,6 +142,7 @@ export function parseTourStep(answer: JsonRecord): TourStep {
     waits: isRecord(answer.wait),
     readMore: stringField(answer, 'readMore') ?? '',
     more: parseTourLinks(answer.more),
+    picture: parseTourPicture(answer.picture),
   };
 }
 
@@ -138,6 +183,9 @@ export interface TourWindow {
   itemTarget(item: JsonRecord): HTMLElement | undefined;
   // A place in the pattern, in mm, on the screen, brought into view first
   placeOnScreen(model: { x: number; y: number }): { x: number; y: number } | undefined;
+  // The drawing on the screen, which a picture can frame, cut to the canvas,
+  // and the canvas's box; undefined when nothing is drawn
+  drawing(): { drawn: Box; canvas: Box } | undefined;
   // A page of the guide, as the engine links it (tutorials/tote-bag/#1-variables),
   // as a whole address
   guideAddress(link: string): string;
@@ -391,6 +439,7 @@ export class TourController {
     this.bubble.hidden = true;
     this.pointer.hidden = true;
     this.light(undefined);
+    delete document.body.dataset.tourPicture;
     window.removeEventListener('resize', this.reposition);
     await this.document.read('editor_tour_end');
   }
@@ -732,6 +781,11 @@ export class TourController {
   // at a place off the screen, or when the user hid it; Hide marker is
   // offered only when there is one to hide or show
   private place(): void {
+    this.placeBubble();
+    this.framePicture();
+  }
+
+  private placeBubble(): void {
     const step = this.step;
     if (step === undefined) {
       return;
@@ -773,5 +827,60 @@ export class TourController {
       this.arrow.style.left = `${String(Math.max(ARROW_PX, Math.min(middle, size.width - ARROW_PX)) - ARROW_PX)}px`;
       this.arrow.style.top = '';
     }
+  }
+
+  // Where the step's picture is cut from: what it frames and the bubble,
+  // with the margin, inside the window; the drawing without the bubble stays
+  // inside the canvas. Kept in the body's data only while the step is as
+  // the picture wants it: begun, or done once Show me is over
+  private framePicture(): void {
+    const step = this.step;
+    const picture = step?.picture;
+    const ready =
+      step !== undefined &&
+      picture !== undefined &&
+      !this.busy &&
+      (picture.when === 'done' ? step.status === 'done' : step.status !== 'done');
+    if (!ready) {
+      delete document.body.dataset.tourPicture;
+      return;
+    }
+    const boxes: Box[] = [];
+    let limit: Box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    if (picture.canvas) {
+      const drawing = this.window.drawing();
+      if (drawing !== undefined) {
+        boxes.push(drawing.drawn);
+        if (this.bubble.hidden !== false) {
+          limit = drawing.canvas;
+        }
+      }
+    } else if (picture.of !== undefined) {
+      const target = this.window.target(picture.of, picture.place);
+      if (target.element !== undefined && isShown(target.element)) {
+        boxes.push(target.element.getBoundingClientRect());
+      } else if (target.at !== undefined) {
+        boxes.push({ left: target.at.x, top: target.at.y, right: target.at.x, bottom: target.at.y });
+      }
+    }
+    if (this.bubble.hidden === false) {
+      boxes.push(this.bubble.getBoundingClientRect());
+    }
+    if (boxes.length === 0) {
+      delete document.body.dataset.tourPicture;
+      return;
+    }
+    const left = Math.max(limit.left, Math.min(...boxes.map((box) => box.left)) - picture.margin);
+    const top = Math.max(limit.top, Math.min(...boxes.map((box) => box.top)) - picture.margin);
+    const right = Math.min(limit.right, Math.max(...boxes.map((box) => box.right)) + picture.margin);
+    const bottom = Math.min(limit.bottom, Math.max(...boxes.map((box) => box.bottom)) + picture.margin);
+    const frame: TourPictureFrame = {
+      image: picture.image,
+      x: Math.round(left),
+      y: Math.round(top),
+      width: Math.round(right - left),
+      height: Math.round(bottom - top),
+    };
+    document.body.dataset.tourPicture = JSON.stringify(frame);
   }
 }

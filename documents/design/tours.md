@@ -359,20 +359,33 @@ The tutorial page holds its tour. Each step is an HTML comment beside the prose 
 
 ## Pictures from a step
 
-Planned with the one source. A step can ask for a picture of the app at that step, for its tutorial page. Pictures are made by a script, never taken by hand, so they can be made again after the app changes.
+A step can ask for a picture of the app at that step, for its tutorial page. Pictures are made by a script, never taken by hand, so they can be made again after the app changes.
 
 | `picture` member | Meaning |
 | --- | --- |
 | `image` | The file, under `docs/tutorials/images/`, ending `.png`: letters, digits and `-` |
-| `of` | What to frame, as `point` names it (`{"tool": "line"}`, `{"tab": "variables"}`, `{"object": "B"}`), or `{"canvas": true}`. Default: the step's `point` |
+| `of` | What to frame, as `point` names it (`{"tool": "line"}`, `{"tab": "variables"}`, `{"object": "B"}`), or `{"canvas": true}` for the drawing. Default: the step's `point` |
 | `when` | `start`: as the step begins, with the bubble. `done`: after Show me, without it. Default `start` |
-| `margin` | Room round what is framed, in CSS pixels, 0 to 400. Default 24 |
+| `margin` | Room round what is framed, in CSS pixels, 0 to 400. Default 120 |
 
-- The pictures come from the web app, so they look the same whoever makes them: one window size (1280 × 800), the light theme, Show me at full speed.
-- A script drives the built web app in a headless browser (Playwright, in the venv) through the tour. At each step with a picture it frames the target and the bubble, adds the margin, and saves the crop.
-- It runs only on request, `opensloper-make.sh docs --pictures`, as it needs a browser and the web build. The PNGs are committed.
-- The writer puts the picture on the page with a normal image link, beside the step's comment.
+**How a picture is made.**
+
+- The pictures come from the web app, so they look the same whoever makes them: one window size (1280 × 800), Show me at full speed. The web app has only a light theme.
+- `web/tools/pictures.ts` drives the built web app in headless Chromium through each tour that names a picture. It uses puppeteer-core and the helpers of the browser tests (`web/tests/browser.ts`).
+- It serves the tours from `data/tours/`, so they are the ones just written from their pages, not the web build's copies.
+- At each step with a picture, the Tour panel hides, so the picture shows the app with only the bubble and the lit button.
+- The frame is what `of` names and the bubble, with the margin, inside the window. The drawing without the bubble stays inside the canvas.
+- The engine gives the step's `picture`, with what it frames resolved (`of`, or the step's point) and that object's `place`.
+- The web Tour panel works out the frame. It keeps it in the body's data, `tourPicture`, only while the step is as the picture wants it: begun, or done once Show me is over. The script waits until the frame stays the same, then saves the crop.
+
+**Running it.**
+
+- It runs only on request, `opensloper-make.sh docs --pictures`, as it needs a browser and the web build (`opensloper-make.sh web`). The PNGs are committed.
+- The writer puts the picture on the page with a normal image link, `{ .app }`, at the end of the step's prose. The class gives it a thin border.
 - A test fails if a picture a tour names is missing. It cannot tell a stale one; they are made again before a release.
+
+**Checks.**
+
 - The apps ignore `picture`. The loader checks its shape, as the rest of the file.
 - Each picture of a tour has its own file.
 - A picture must frame something: a step with no `point` gives `of`.
