@@ -586,7 +586,7 @@ var
   Runner: TTourRunner;
   Example: TPattern;
   Index, Count: integer;
-  Status: TTourCheck;
+  Checked: TTourCheck;
   Done: boolean;
 begin
   Folder := ConcatPaths([RootFolder, 'data', 'tours']);
@@ -617,8 +617,8 @@ begin
           Continue;
         Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
         AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ': ' + Err, Done);
-        Status := Runner.Check(FDocument, Runner.ShownUI);
-        AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ' is done: ' + Status.Message, Status.Status = tsDone);
+        Checked := Runner.Check(FDocument, Runner.ShownUI);
+        AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ' is done: ' + Checked.Message, Checked.Status = tsDone);
       end;
       Done := LoadPatternFromFile(Example, ConcatPaths([RootFolder, 'docs', 'examples', Name, Name + '.sloper']), Err);
       AssertTrue(Err, Done);

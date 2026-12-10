@@ -450,9 +450,6 @@ begin
   Refused('an indented tour', ['  ' + TOUR_LINE, STEP], Format(rsTourPageLine, [1, rsTourPageNotAtStart]));
 end;
 
-// Each step's section is a heading of its tutorial page, and each other page
-// it offers is in the guide, with the heading named, so a renamed heading
-// fails here rather than leave a link that goes to the page's top
 // Every picture a bundled tour names is made: opensloper-make.sh docs
 // --pictures makes them. A stale one cannot be told
 procedure TTestDocs.TestTourPicturesExist;
@@ -477,6 +474,9 @@ begin
   end;
 end;
 
+// Each step's section is a heading of its tutorial page, and each other page
+// it offers is in the guide, with the heading named, so a renamed heading
+// fails here rather than leave a link that goes to the page's top
 procedure TTestDocs.TestTourLinksExist;
 var
   Name, Text, Err: string;

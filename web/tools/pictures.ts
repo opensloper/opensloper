@@ -20,6 +20,8 @@ const HEIGHT = 800;
 // Show me's speed, as the Tour panel keeps it: the fastest
 const SPEED_KEY = 'opensloper-tour-speed';
 const FULL_SPEED = '100';
+// A picture's file name, as the tour file allows it: never a path
+const IMAGE_NAME = /^[A-Za-z0-9-]+\.png$/u;
 // How long a picture's frame must stay the same before it is taken: the
 // canvas moves to show the drawing as a step begins
 const STILL_MS = 600;
@@ -53,8 +55,12 @@ function picturesOf(name: string): (Picture | undefined)[] {
     if (typeof picture !== 'object' || picture === null || !('image' in picture)) {
       return undefined;
     }
+    const image = String(picture.image);
+    if (!IMAGE_NAME.test(image)) {
+      throw new Error(`${name}: not a picture's name: ${image}`);
+    }
     const when = 'when' in picture && picture.when === 'done' ? 'done' : 'start';
-    return { image: String(picture.image), when };
+    return { image, when };
   });
 }
 
