@@ -44,8 +44,12 @@ function CheckName(const Name: string; out ErrorMessage: string): boolean;
 function SameName(const First, Second: string): boolean;
 // Name for a copy when Name is taken: trailing digits are stripped and the
 // next free number from 2 is appended (A -> A2, A2 -> A3, Hip2 -> Hip3).
-// Returns Name itself when it is free.
+// Returns Name itself when it is free. The result stays within
+// NAME_MAX_LENGTH: the name is shortened to make room for the number.
 function NextFreeName(const Name: string; IsTaken: TNameTakenFunc): string;
+// Name cut to at most MaxLength characters; names are ASCII, so a character
+// is a byte
+function ShortenedName(const Name: string; MaxLength: integer): string;
 // Next automatic point name, counting like spreadsheet columns: A to Z, then
 // AA to AZ, BA to ZZ, then AAA. Skips taken and reserved names. Never has
 // digits, so a trailing number always means a copy.
@@ -141,20 +145,27 @@ begin
   Result := SameText(First, Second);
 end;
 
+function ShortenedName(const Name: string; MaxLength: integer): string;
+begin
+  Result := Copy(Name, 1, MaxLength);
+end;
+
 function NextFreeName(const Name: string; IsTaken: TNameTakenFunc): string;
 var
-  Stem: string;
-  Number: integer;
+  Stem, Number: string;
+  Count: integer;
 begin
-  if not IsTaken(Name) then
-    Exit(Name);
-  Stem := Name;
+  Result := ShortenedName(Name, NAME_MAX_LENGTH);
+  if not IsTaken(Result) then
+    Exit;
+  Stem := Result;
   while (Length(Stem) > 1) and (Stem[Length(Stem)] in ['0'..'9']) do
     SetLength(Stem, Length(Stem) - 1);
-  Number := 2;
+  Count := 2;
   repeat
-    Result := Stem + IntToStr(Number);
-    Inc(Number);
+    Number := IntToStr(Count);
+    Result := ShortenedName(Stem, NAME_MAX_LENGTH - Length(Number)) + Number;
+    Inc(Count);
   until not IsTaken(Result);
 end;
 

@@ -38,7 +38,9 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - Each app's API server forgets any earlier refusal before a call (`ForgetRefusal`) and turns one during it into the call's error, in a `CallMethod` round its dispatch, so every method is covered. The web apps show it as any other refusal.
 - The design app writes a measurement file's edits itself (`ChangeMeasurementsInFile`). `TMeasurementSet.SaveToFile` and `ChangeMeasurementsInText` refuse a set over the limits, so it never writes one.
 - The edit boxes stop typing and pasting at the limit: `MaxLength` on the desktop, `maxlength` on the web. The web takes the limits from the engine (`editor_tables`), so the TypeScript keeps no copy.
-- A copy's name stays within the name limit. `NextFreeName` and a transform's `suffix` shorten the base so the whole name fits, then make it unique as now (`A`→`A2`).
+- A copy's name stays within the name limit. `NextFreeName` cuts a name to the limit and, for a copy number, shortens the name to make room for it (`ShortenedName`), then makes it unique as before (`A`→`A2`). A transform's copy keeps its whole suffix and shortens the source's name (`FreeCopyName`). Names are ASCII, so cutting never splits a character.
+- A transform's `suffix` over its limit is refused as the transform is made, with the field.
+- An edge named after its ends (`Line_A_B`) can be longer than the limit, as its name is worked out, never saved.
 
 **Imports.** Planned. They convert other files, so they shorten text rather than refuse it, and say so in the report.
 
@@ -102,7 +104,7 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 3. The limits when editing:
    1. The pattern document, names and formulas. (done)
    2. The measurement, layout and drape documents. (done)
-   3. Copy names.
+   3. Copy names. (done)
    4. The edit boxes, desktop and web.
 4. The imports.
 5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.
