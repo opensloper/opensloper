@@ -12,6 +12,7 @@ The design of OpenSloper and the reasons behind it. This file covers what every 
 | [Automation API and command line](design/automation-api.md) | The CLI, the JSON-RPC API, MCP, live editing, the Claude tabs, safety, PNG drawing |
 | [Web version](design/web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, hosted as static files |
 | [Tours](design/tours.md) | The guided tours: the tour file, the bubble, Show me and its allowlist, and the tutorial page as its source |
+| [Data standards](design/data-standards.md) | Standards every file meets: limits on text, lists and file size, and checking one file on its own |
 | [Open items](design/open-items.md) | Roadmap, to do, open questions and future ideas |
 
 ## Overview
@@ -98,6 +99,8 @@ Patterns (`.sloper`), measurements (`.slm`), layouts (`.slayout`) and drapes (`.
 - A file that fails to load says why and leaves nothing half-loaded; a formula that does not parse is kept as text and shows as an error.
 - Files come from other people, so nothing in one may crash the program: nesting past 256 levels is refused before parsing, and a number past a double's range (`1e400`) is refused (`TextToFiniteFloat`).
 - Files are written atomically (a temporary file beside it, then a rename, `WriteTextFileAtomic`), so an interrupted save leaves the old file whole and another app never reads half of one.
+
+Limits on text, lists and file size, and checking one file on its own, are in [Data standards](design/data-standards.md).
 
 **Format versions.** While nobody uses the files yet, formats are changed in place and every format stays at version 1. Once files are in use, a change raises the version: each format keeps one reader for its current version, and `Sloper.Core.FileVersions` brings an older file up to it by upgrade steps on its parsed JSON (`UpgradeFile`), one step per version. Files are always written at the current version, so opening and saving upgrades them. Raising a version needs the step, an old file in `tests/files/v<n>/` and a test. The settings, recent files, clipboard fragment and catalogue only refuse a newer version.
 
