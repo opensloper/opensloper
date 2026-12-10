@@ -610,6 +610,7 @@ resourcestring
   rsPatternInUse = '%s is used by %s';
   rsPatternNoField = '%s has no formula "%s"';
   rsPatternFormulaWhat = 'The formula';
+  rsPatternSuffixWhat = 'The suffix';
   rsPatternCannotRename = '%s cannot be renamed';
   rsPatternCannotDelete = '%s cannot be deleted';
   rsPatternLocked = '%s is locked; unlock it to change it';
@@ -1158,10 +1159,14 @@ begin
   until not Taken;
 end;
 
-// A name cannot hold a repeat point's brackets
+// A name cannot hold a repeat point's brackets. The source's name is
+// shortened so the suffix still fits.
 function TPattern.FreeCopyName(const SourceName, Suffix: string): string;
+var
+  Base: string;
 begin
-  Result := NextFreeName(StringReplace(StringReplace(SourceName, '[', '_', []), ']', '', []) + Suffix, @ObjectNameTaken);
+  Base := StringReplace(StringReplace(SourceName, '[', '_', []), ']', '', []);
+  Result := NextFreeName(ShortenedName(Base, NAME_MAX_LENGTH - Length(Suffix)) + Suffix, @ObjectNameTaken);
 end;
 
 function TPattern.BuildTransform(const Spec: TTransformSpec; const Sources: TStringArray): TTransformObject;
@@ -1179,7 +1184,12 @@ begin
   Result := nil;
   Suffix := Spec.Suffix;
   if Suffix = '' then
-    Suffix := NextSuffix(Spec.Kind);
+    Suffix := NextSuffix(Spec.Kind)
+  else if not CheckTextLength(Suffix, SUFFIX_MAX_LENGTH, rsPatternSuffixWhat, Msg) then
+  begin
+    SetError(Msg, 'suffix');
+    Exit;
+  end;
   TransformName := Spec.Name;
   if TransformName = '' then
   begin

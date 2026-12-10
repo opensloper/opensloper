@@ -52,14 +52,25 @@ type
     procedure TestNameTooLong;
     procedure TestFormulaCountedAsStored;
     procedure TestDocumentKeepsFilesWithinLimits;
+    // Copies' names are shortened to make room for their number or suffix
+    procedure TestCopyNumberFits;
+    procedure TestTransformCopyNameFits;
+    procedure TestSuffixTooLong;
   end;
 
 implementation
 
 uses
-  SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.FileCheck, Sloper.Core.Pattern,
+  SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.FileCheck, Sloper.Core.Pattern,
   Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Fragment, Sloper.Output.Layout,
-  Sloper.Core.Names, Sloper.Document.PatternDocument;
+  Sloper.Core.Names, Sloper.Document.PatternDocument, Sloper.Core.Transform;
+
+type
+  // Names in use, for NextFreeName
+  TTakenNames = class(TStringList)
+  public
+    function Taken(const Name: string): boolean;
+  end;
 
 const
   PATTERN_HEAD = '{"format": "pattern", "version": 1, "units": "mm", ';
@@ -359,6 +370,82 @@ begin
     AssertEquals(1, Document.Pattern.VariableCount);
   finally
     FreeAndNil(Document);
+  end;
+end;
+
+function TTakenNames.Taken(const Name: string): boolean;
+begin
+  Result := IndexOf(Name) >= 0;
+end;
+
+procedure TTestFileLimits.TestCopyNumberFits;
+var
+  Names: TTakenNames;
+  Long: string;
+  Index: integer;
+begin
+  Names := TTakenNames.Create;
+  try
+    Names.CaseSensitive := False;
+    Long := StringOfChar('a', NAME_MAX_LENGTH);
+    AssertEquals('free, but cut to the limit', Long, NextFreeName(Long + 'bc', @Names.Taken));
+    Names.Add(Long);
+    AssertEquals('room made for the number', StringOfChar('a', NAME_MAX_LENGTH - 1) + '2', NextFreeName(Long, @Names.Taken));
+    for Index := 2 to 9 do
+      Names.Add(StringOfChar('a', NAME_MAX_LENGTH - 1) + IntToStr(Index));
+    AssertEquals('and for two digits', StringOfChar('a', NAME_MAX_LENGTH - 2) + '10', NextFreeName(Long, @Names.Taken));
+    Names.Add('A');
+    AssertEquals('short names as before', 'A2', NextFreeName('A', @Names.Taken));
+  finally
+    FreeAndNil(Names);
+  end;
+end;
+
+function MoveSpec(const Key, Suffix: string): TTransformSpec;
+begin
+  Result := Default(TTransformSpec);
+  Result.Kind := tkMove;
+  Result.DX := '100';
+  Result.DY := '0';
+  Result.Suffix := Suffix;
+  Result.Sources := [Key];
+end;
+
+procedure TTestFileLimits.TestTransformCopyNameFits;
+var
+  Document: TPatternDocument;
+  Long: string;
+begin
+  Long := StringOfChar('P', NAME_MAX_LENGTH);
+  Document := TPatternDocument.Create;
+  try
+    Document.BeginChange('Point');
+    AssertNotNull(Document.Pattern.LastError, Document.Pattern.AddFreePoint(Long, '0', '0'));
+    AssertTrue(Document.Commit(True));
+    Document.BeginChange('Move');
+    AssertNotNull(Document.Pattern.LastError, Document.Pattern.AddTransform(MoveSpec(Document.Pattern.FindObject(Long).Key, '')));
+    AssertTrue('kept: the copy''s name fits', Document.Commit(True));
+    AssertNotNull('the suffix kept, the name shortened', Document.Pattern.FindObject(StringOfChar('P', NAME_MAX_LENGTH - 3) +
+      '_t1'));
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestFileLimits.TestSuffixTooLong;
+var
+  Pattern: TPattern;
+  Key: string;
+begin
+  Pattern := TPattern.Create;
+  try
+    Key := Pattern.AddFreePoint('P', '0', '0').Key;
+    AssertNull(Pattern.AddTransform(MoveSpec(Key, StringOfChar('s', SUFFIX_MAX_LENGTH + 1))));
+    AssertEquals('The suffix has 17 characters; the most is 16', Pattern.LastError);
+    AssertEquals('suffix', Pattern.LastErrorField);
+    AssertNotNull(Pattern.LastError, Pattern.AddTransform(MoveSpec(Key, StringOfChar('s', SUFFIX_MAX_LENGTH))));
+  finally
+    FreeAndNil(Pattern);
   end;
 end;
 
