@@ -56,6 +56,7 @@ resourcestring
   rsTourPageAfterClose = 'Nothing may follow --> on its line';
   rsTourPageMember = 'The tour comment cannot hold "%s": it gives only title, description and units';
   rsTourPageSection = 'A step''s section is written from the page''s headings, never by hand';
+  rsTourPageNotAtStart = 'A tour comment starts its line, as <!-- tour-step {: indented or after text, it would not be read';
 
 implementation
 
@@ -204,6 +205,26 @@ begin
     Rest := '';
 end;
 
+// Whether Line holds a tour comment that OpensComment does not read: one
+// indented, after text, or with no space after <!--. Refused, so a step is
+// never dropped without a word
+function IsMisplacedComment(const Line: string): boolean;
+var
+  Start: integer;
+  Rest: string;
+begin
+  Start := Pos(COMMENT_OPEN, Line);
+  while Start > 0 do
+  begin
+    Rest := TrimLeft(Copy(Line, Start + Length(COMMENT_OPEN), MaxInt));
+    if Rest.StartsWith(TOUR_KEYWORD) and ((Length(Rest) = Length(TOUR_KEYWORD)) or
+      (Rest[Length(TOUR_KEYWORD) + 1] in [' ', #9, '{', '-'])) then
+      Exit(True);
+    Start := PosEx(COMMENT_OPEN, Line, Start + 1);
+  end;
+  Result := False;
+end;
+
 function TourFromPage(const Page, Tutorial: string; out TourText, ErrorMessage: string): boolean;
 var
   Lines, Anchors: TStringArray;
@@ -246,7 +267,11 @@ begin
       end;
       IsStep := OpensComment(Line, STEP_KEYWORD, Rest);
       if not IsStep and not OpensComment(Line, TOUR_KEYWORD, Rest) then
+      begin
+        if IsMisplacedComment(Line) then
+          Exit(Fail(LineIndex, rsTourPageNotAtStart));
         Continue;
+      end;
       // The comment's text, to its -->, which ends a line
       StartLine := LineIndex;
       Body := Rest;

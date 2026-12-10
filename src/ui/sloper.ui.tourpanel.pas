@@ -781,7 +781,8 @@ begin
     FLinkButtons[Index].Visible := Index < Length(Step.More);
     if FLinkButtons[Index].Visible then
     begin
-      FLinkButtons[Index].Caption := Step.More[Index].Caption;
+      // A label's & is shown, not taken as a shortcut
+      FLinkButtons[Index].Caption := StringReplace(Step.More[Index].Caption, '&', '&&', [rfReplaceAll]);
       FLinkButtons[Index].Hint := Format(rsTourGuideLinkHint, [Step.More[Index].Caption]);
     end;
   end;

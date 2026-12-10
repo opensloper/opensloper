@@ -555,10 +555,10 @@ cmd_docs() {
       esac
     done
     # The bundled tours, each from the tutorial page that holds it
-    local tour
-    for tour in data/tours/*.tour.json; do
-      tour=$(basename "$tour" .tour.json)
-      "$cli" doc "docs/tutorials/$tour.md" -o "data/tours/$tour.tour.json" || exit 1
+    local page
+    for page in docs/tutorials/*.md; do
+      grep -q '^<!-- tour ' "$page" || continue
+      "$cli" doc "$page" -o "data/tours/$(basename "$page" .md).tour.json" || exit 1
     done
     # Tutorial pictures, as listed in docs/tutorials/images.list
     mkdir -p docs/tutorials/images
