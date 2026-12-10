@@ -31,6 +31,7 @@ import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
+import { limitBox, readTextLimits } from '../ui/limits.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { BodyFigure } from './bodyFigure.ts';
 import { CatalogueBrowser } from './catalogueBrowser.ts';
@@ -975,6 +976,9 @@ async function main(): Promise<void> {
   // Before anything shows its text
   await loadStrings(engine);
   const tables = await engine.call('measurements_tables');
+  readTextLimits(tables);
+  limitBox(nameBox, 'title');
+  limitBox(notesBox, 'notes');
   const shortcuts = new Map(
     recordsField(tables, 'shortcuts').map((row): [string, string] => [
       stringField(row, 'command') ?? '',

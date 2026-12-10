@@ -39,9 +39,12 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - The design app writes a measurement file's edits itself (`ChangeMeasurementsInFile`). `TMeasurementSet.SaveToFile` and `ChangeMeasurementsInText` refuse a set over the limits, so it never writes one.
 - The edit boxes stop typing and pasting at the limit: `MaxLength` on the desktop, `maxlength` on the web.
 - `TTextLimit` in `Sloper.Core.FileLimits` names each kind of text (`name`, `formula`, `noteText` …), with its limit in `TEXT_LIMITS`.
-- The desktop boxes take the constants: the Properties rows, the list panels' cells by column (`SetEditableColumns`), the material box, the feature fields, the sheet note, and the Measurements app's name, notes and cells.
+- The desktop boxes take the constants: the Properties rows, the list panels' cells by column (`SetEditableColumns`), the material box, the feature fields, the font boxes, the sheet note, and the Measurements app's name, notes and cells.
 - Qt and Cocoa keep `MaxLength` only in one-line boxes, not in a memo. A note's text and a sheet note are memos, so there the document's refusal stops a text over the limit.
-- Planned: the web's boxes. Each app's tables method (`editor_tables`, `measurements_tables`, `publish_tables`) gives `limits`, each kind of text by its name, so the TypeScript keeps no copy.
+- Each app's tables method (`editor_tables`, `measurements_tables`, `publish_tables`) gives `limits`, each kind of text by its name, so the TypeScript keeps no copy. Each web page reads them at start (`readTextLimits` in `web/src/ui/limits.ts`), and `limitBox` sets a box's `maxlength` by its kind.
+- The web's boxes are the same as the desktop's: the Properties rows, the list panels' and measurement grid's cells by column, the material box, the feature fields, the canvas note editor, the sheet note and its font, and the Measurements page's name and notes.
+- A browser counts `maxlength` in UTF-16 units, so a character outside the Basic Multilingual Plane counts as two. A web box can stop short of the file's limit, never past it.
+- The size name prompts (`InputQuery`, `window.prompt`) cannot take a length. `AddSize` and `RenameSize` refuse a name over the limit, with the reason.
 - A copy's name stays within the name limit. `NextFreeName` cuts a name to the limit and, for a copy number, shortens the name to make room for it (`ShortenedName`), then makes it unique as before (`A`→`A2`). A transform's copy keeps its whole suffix and shortens the source's name (`FreeCopyName`). Names are ASCII, so cutting never splits a character.
 - A transform's `suffix` over its limit is refused as the transform is made, with the field.
 - An edge named after its ends (`Line_A_B`) can be longer than the limit, as its name is worked out, never saved.
@@ -109,7 +112,7 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
    1. The pattern document, names and formulas. (done)
    2. The measurement, layout and drape documents. (done)
    3. Copy names. (done)
-   4. The edit boxes: desktop (done), then web.
+   4. The edit boxes, desktop and web. (done)
 4. The imports.
 5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.
 

@@ -27,7 +27,11 @@ export class VariablesPanel extends ListPanel {
       { caption: STRINGS.columnValue, width: 70 },
       { caption: STRINGS.columnDescription, width: 200 },
     ]);
-    this.setEditableColumns([true, true, false, true], [false, true, false, false]);
+    this.setEditableColumns(
+      [true, true, false, true],
+      [false, true, false, false],
+      ['name', 'formula', undefined, 'description'],
+    );
     const buttons = window.document.createElement('div');
     buttons.className = 'list-buttons';
     const add = window.document.createElement('button');

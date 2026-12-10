@@ -13,6 +13,7 @@ import {
   type ListPanelEvents,
   type ListPanelRow,
 } from '../ui/listPanel.ts';
+import type { TextLimit } from '../ui/limits.ts';
 import { STRINGS } from '../ui/strings.ts';
 
 // CSS pixels, as the desktop's column widths
@@ -137,6 +138,10 @@ export class MeasurementGrid extends ListPanel<MeasurementDocument> {
     this.setEditableColumns(
       columns.map(() => true),
       columns.map(() => false),
+      // The values are numbers
+      columns.map((_, column): TextLimit | undefined =>
+        column === KEY_COLUMN ? 'name' : column === columns.length - 1 ? 'description' : undefined,
+      ),
     );
   }
 
