@@ -49,6 +49,9 @@ const
   // A step's other guide pages, and their labels' length
   TOUR_MAX_MORE = 3;
   TOUR_MAX_LABEL = 60;
+  // The room round what a step's picture frames, in CSS pixels
+  TOUR_PICTURE_MARGIN = 24;
+  TOUR_MAX_MARGIN = 400;
 
   // Show me's speed, in per cent, kept in the settings: the default is the
   // pace Show me always had; the Tour panel moves it in steps
@@ -130,6 +133,23 @@ type
   end;
   TTourLinkArray = array of TTourLink;
 
+  // When a step's picture is taken: as the step begins, with the bubble, or
+  // after Show me, without it
+  TTourPictureWhen = (pwStart, pwDone);
+
+  // A picture of the web app at a step, for its tutorial page, made by
+  // opensloper-make.sh docs --pictures. The apps ignore it
+  TTourPicture = record
+    // The file under docs/tutorials/images/, as tote-body.png; '' for none
+    Image: string;
+    // What it frames: the canvas, else Target, else the step's point
+    Canvas: boolean;
+    Target: TTourTarget;
+    When: TTourPictureWhen;
+    // Room round what is framed, in CSS pixels
+    Margin: integer;
+  end;
+
   TTourStep = record
     Id: string;
     Say: string;
@@ -140,6 +160,7 @@ type
     Wait: TTourWait;
     Actions: TTourActionArray;
     More: TTourLinkArray;
+    Picture: TTourPicture;
   end;
   TTourStepArray = array of TTourStep;
 
@@ -170,6 +191,7 @@ const
   TOUR_ACTION_NAMES: array[TTourActionKind] of string = ('method', 'choose', 'open', 'select', 'click', 'drag', 'command',
     'set', 'drawAs');
   TOUR_PLACE_NAMES: array[TTourPlaceKind] of string = ('on', 'from', 'along', 'x');
+  TOUR_PICTURE_WHEN_NAMES: array[TTourPictureWhen] of string = ('start', 'done');
 
 // An action and a place as the file writes them
 function TourActionToJSON(const Action: TTourAction): TJSONObject;
@@ -177,6 +199,10 @@ function TourPlaceToJSON(const Place: TTourPlace): TJSONObject;
 // A step's point and wait as the file writes them; nil for none
 function TourTargetToJSON(const Target: TTourTarget): TJSONObject;
 function TourWaitToJSON(const Wait: TTourWait): TJSONObject;
+// A step's picture as the file writes it, with only what is not the default
+function TourPictureToJSON(const Picture: TTourPicture): TJSONObject;
+// Whether Name can be a picture's file: letters, digits and -, then .png
+function IsTourImageName(const Name: string): boolean;
 
 // Whether Path is a page of the user guide a tour may link to: relative,
 // with / between folders, letters, digits, - and _ only, ending in .md
@@ -226,6 +252,8 @@ resourcestring
   rsTourStepUnknownMember = 'Step %d has an unknown member "%s"';
   rsTourStepBad = 'Step %d''s "%s" is not valid';
   rsTourStepRepeatedId = 'Step %d has the same id as an earlier step: "%s"';
+  rsTourStepRepeatedImage = 'Step %d''s picture is an earlier step''s too: "%s"';
+  rsTourStepPictureFrames = 'Step %d''s picture frames nothing: give it "of", or the step a "point"';
   rsTourStepOneTarget = 'Step %d''s "%s" must have exactly one member';
   rsTourStepCall = 'Step %d''s action %d is not valid';
   rsTourStepsWord = 'steps';
@@ -239,7 +267,10 @@ uses
 
 const
   TOUR_MEMBERS: array[0..6] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'steps');
-  STEP_MEMBERS: array[0..6] of string = ('id', 'say', 'section', 'point', 'wait', 'do', 'more');
+  STEP_MEMBERS: array[0..7] of string = ('id', 'say', 'section', 'point', 'wait', 'do', 'more', 'picture');
+  PICTURE_MEMBERS: array[0..3] of string = ('image', 'of', 'when', 'margin');
+  // The member of a picture's of that frames the canvas
+  PICTURE_CANVAS = 'canvas';
   LINK_MEMBERS: array[0..1] of string = ('page', 'label');
   // The members each kind of action has, its own name first
   ACTION_MEMBERS: array[TTourActionKind] of string = ('method params', 'choose', 'open', 'select', 'click shift', 'drag to',
@@ -379,6 +410,14 @@ begin
   Result := IsStepId(Anchor);
 end;
 
+function IsTourImageName(const Name: string): boolean;
+const
+  EXTENSION = '.png';
+begin
+  Result := Name.EndsWith(EXTENSION) and (Length(Name) > Length(EXTENSION)) and
+    IsStepId(Copy(Name, 1, Length(Name) - Length(EXTENSION))) and (Pos('_', Name) = 0);
+end;
+
 // A Properties row's id: step ids joined by '.', as a field's name is
 // (grainline.angle)
 function IsRowId(const Id: string): boolean;
@@ -497,14 +536,14 @@ var
   end;
 
   // A step's point: one member naming the target
-  function ReadPoint(Number: integer; Data: TJSONData; out Target: TTourTarget): boolean;
+  function ReadPoint(Number: integer; Data: TJSONData; out Target: TTourTarget; const Member: string = 'point'): boolean;
   var
     Kind: TTourTargetKind;
     Value: TJSONData;
   begin
     Target := Default(TTourTarget);
     if (Data.JSONType <> jtObject) or (Data.Count <> 1) then
-      Exit(Fail(Format(rsTourStepOneTarget, [Number, 'point'])));
+      Exit(Fail(Format(rsTourStepOneTarget, [Number, Member])));
     for Kind := Succ(ttNone) to High(TTourTargetKind) do
       if TJSONObject(Data).Names[0] = TOUR_TARGET_NAMES[Kind] then
       begin
@@ -513,20 +552,20 @@ var
         if Kind = ttDrawAs then
         begin
           if (Value.JSONType <> jtBoolean) or not Value.AsBoolean then
-            Exit(Fail(Format(rsTourStepBad, [Number, 'point'])));
+            Exit(Fail(Format(rsTourStepBad, [Number, Member])));
           Exit(True);
         end;
         if Value.JSONType <> jtString then
-          Exit(Fail(Format(rsTourStepBad, [Number, 'point'])));
+          Exit(Fail(Format(rsTourStepBad, [Number, Member])));
         Target.Name := Value.AsString;
         if (Kind = ttObject) and not IsValidName(Target.Name) then
-          Exit(Fail(Format(rsTourStepBad, [Number, 'point'])));
+          Exit(Fail(Format(rsTourStepBad, [Number, Member])));
         if ((Kind = ttProperty) and not IsRowId(Target.Name)) or ((Kind <> ttObject) and (Kind <> ttProperty) and not
           IsStepId(Target.Name)) then
-          Exit(Fail(Format(rsTourStepBad, [Number, 'point'])));
+          Exit(Fail(Format(rsTourStepBad, [Number, Member])));
         Exit(True);
       end;
-    Result := Fail(Format(rsTourStepBad, [Number, 'point']));
+    Result := Fail(Format(rsTourStepBad, [Number, Member]));
   end;
 
   // A step's wait: one member saying what ends it, and match with a list
@@ -759,6 +798,64 @@ var
     Result := True;
   end;
 
+  // A step's picture: its file, what it frames, when and with what margin
+  function ReadPicture(Number: integer; Data: TJSONData; out Picture: TTourPicture): boolean;
+  var
+    Member, Earlier: integer;
+    Obj: TJSONObject;
+    Item: TJSONData;
+    Found: boolean;
+    Kind: TTourPictureWhen;
+  begin
+    Picture := Default(TTourPicture);
+    Picture.Margin := TOUR_PICTURE_MARGIN;
+    if Data.JSONType <> jtObject then
+      Exit(Fail(Format(rsTourStepBad, [Number, 'picture'])));
+    Obj := TJSONObject(Data);
+    for Member := 0 to Obj.Count - 1 do
+      if not IsMember(Obj.Names[Member], PICTURE_MEMBERS) then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'picture'])));
+    if not GetJSONString(Obj, 'image', Picture.Image) or not IsTourImageName(Picture.Image) then
+      Exit(Fail(Format(rsTourStepBad, [Number, 'picture'])));
+    for Earlier := 0 to High(Steps) do
+      if SameText(Steps[Earlier].Picture.Image, Picture.Image) then
+        Exit(Fail(Format(rsTourStepRepeatedImage, [Number, Picture.Image])));
+    Item := Obj.Find('of');
+    if Assigned(Item) and (Item.JSONType = jtObject) and (Item.Count = 1) and (TJSONObject(Item).Names[0] = PICTURE_CANVAS) then
+    begin
+      if (Item.Items[0].JSONType <> jtBoolean) or not Item.Items[0].AsBoolean then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'picture'])));
+      Picture.Canvas := True;
+    end
+    else if Assigned(Item) and not ReadPoint(Number, Item, Picture.Target, 'picture') then
+      Exit(False);
+    if not Picture.Canvas and (Picture.Target.Kind = ttNone) and (Step.Point.Kind = ttNone) then
+      Exit(Fail(Format(rsTourStepPictureFrames, [Number])));
+    Item := Obj.Find('when');
+    if Assigned(Item) then
+    begin
+      Found := False;
+      if Item.JSONType = jtString then
+        for Kind := Low(TTourPictureWhen) to High(TTourPictureWhen) do
+          if Item.AsString = TOUR_PICTURE_WHEN_NAMES[Kind] then
+          begin
+            Picture.When := Kind;
+            Found := True;
+          end;
+      if not Found then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'picture'])));
+    end;
+    Item := Obj.Find('margin');
+    if Assigned(Item) then
+    begin
+      if (Item.JSONType <> jtNumber) or (TJSONNumber(Item).NumberType <> ntInteger) or (Item.AsInteger < 0) or
+        (Item.AsInteger > TOUR_MAX_MARGIN) then
+        Exit(Fail(Format(rsTourStepBad, [Number, 'picture'])));
+      Picture.Margin := Item.AsInteger;
+    end;
+    Result := True;
+  end;
+
   function ReadStep(Number: integer; Data: TJSONData): boolean;
   var
     Obj: TJSONObject;
@@ -789,6 +886,10 @@ var
       Exit(False);
     Item := Obj.Find('more');
     if Assigned(Item) and not ReadMore(Number, Item, Step.More) then
+      Exit(False);
+    // After the point, which the picture frames when it names nothing itself
+    Item := Obj.Find('picture');
+    if Assigned(Item) and not ReadPicture(Number, Item, Step.Picture) then
       Exit(False);
     Item := Obj.Find('do');
     if Assigned(Item) then
@@ -852,6 +953,19 @@ var
 begin
   Clear;
   Result := ReadTextFile(FileName, Text, ErrorMessage) and LoadFromText(Text, ErrorMessage);
+end;
+
+function TourPictureToJSON(const Picture: TTourPicture): TJSONObject;
+begin
+  Result := TJSONObject.Create(['image', Picture.Image]);
+  if Picture.Canvas then
+    Result.Add('of', TJSONObject.Create([PICTURE_CANVAS, True]))
+  else if Picture.Target.Kind <> ttNone then
+    Result.Add('of', TourTargetToJSON(Picture.Target));
+  if Picture.When <> pwStart then
+    Result.Add('when', TOUR_PICTURE_WHEN_NAMES[Picture.When]);
+  if Picture.Margin <> TOUR_PICTURE_MARGIN then
+    Result.Add('margin', Picture.Margin);
 end;
 
 function TourTargetToJSON(const Target: TTourTarget): TJSONObject;
@@ -978,6 +1092,8 @@ begin
           else
             LinkList.Add(TJSONObject.Create(['page', Link.Page + '#' + Link.Anchor, 'label', Link.Caption]));
       end;
+      if Step.Picture.Image <> '' then
+        StepObj.Add('picture', TourPictureToJSON(Step.Picture));
     end;
     Result := JSONToText(Root);
   finally

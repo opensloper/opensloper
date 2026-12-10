@@ -230,6 +230,13 @@ resourcestring
   rsFileTourMorePage = 'The page, relative to the guide, as design/shaping.md, with # and a heading''s anchor if it likes: ' +
     'design/shaping.md#rounded-corners';
   rsFileTourMoreLabel = 'The link''s label, plain text of at most 60 characters';
+  rsFileTourStepPicture = 'A picture of the web app at the step, for its tutorial page, made by opensloper-make.sh docs ' +
+    '--pictures; the apps ignore it';
+  rsFileTourPictureImage = 'The file under docs/tutorials/images/: letters, digits and -, then .png, as tote-body.png';
+  rsFileTourPictureOf = 'What to frame, by one member as point names it, or canvas; the step''s point when left out';
+  rsFileTourPictureCanvas = 'The canvas; always true';
+  rsFileTourPictureWhen = 'start: as the step begins, with the bubble. done: after Show me, without it';
+  rsFileTourPictureMargin = 'Room round what is framed, in CSS pixels, 0 to 400; 24 when left out';
   rsFileTourStepSection = 'The anchor of the tutorial page''s heading the step sits under, as 2-the-body; written from the page, ' +
     'never by hand';
   rsFileTourStepPoint = 'What the bubble points at, by one member; the corner of the canvas when left out';
@@ -528,6 +535,9 @@ const
     '      },' + LineEnding +
     '      "wait": {' + LineEnding +
     '        "tool": "line"' + LineEnding +
+    '      },' + LineEnding +
+    '      "picture": {' + LineEnding +
+    '        "image": "tote-line-tool.png"' + LineEnding +
     '      }' + LineEnding +
     '    },' + LineEnding +
     '    {' + LineEnding +
@@ -841,6 +851,18 @@ begin
   M('steps[].more', mkList, rsFileTourStepMore);
   R('steps[].more[].page', mkText, rsFileTourMorePage);
   R('steps[].more[].label', mkText, rsFileTourMoreLabel);
+  M('steps[].picture', mkGroup, rsFileTourStepPicture);
+  R('steps[].picture.image', mkText, rsFileTourPictureImage);
+  M('steps[].picture.of', mkGroup, rsFileTourPictureOf);
+  M('steps[].picture.of.tool', mkText, rsFileTourPointTool);
+  M('steps[].picture.of.command', mkText, rsFileTourPointCommand);
+  M('steps[].picture.of.tab', mkText, rsFileTourPointTab);
+  M('steps[].picture.of.property', mkText, rsFileTourPointProperty);
+  M('steps[].picture.of.drawAs', mkFlag, rsFileTourPointDrawAs);
+  M('steps[].picture.of.object', mkText, rsFileTourPointObject);
+  M('steps[].picture.of.canvas', mkFlag, rsFileTourPictureCanvas);
+  M('steps[].picture.when', mkChoice, rsFileTourPictureWhen, Joined(TOUR_PICTURE_WHEN_NAMES));
+  M('steps[].picture.margin', mkWhole, rsFileTourPictureMargin);
 end;
 
 function FileFormatInfos: TFileFormatInfoArray;
