@@ -903,6 +903,8 @@ try {
     await page.$eval(field('name'), (shown) => (shown instanceof HTMLInputElement ? shown.maxLength : 0)),
     64,
   );
+  // A formula has none: it is shown with names but limited as stored, with IDs
+  assert.equal(await page.$eval(field('x'), (shown) => (shown instanceof HTMLInputElement ? shown.maxLength : 0)), -1);
   const pointName = await fieldText('name');
   await retype('name', 'Spot');
   await waitForData(page, 'undo', 'Rename');

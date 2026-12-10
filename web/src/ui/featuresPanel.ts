@@ -8,7 +8,6 @@
 // Apply adds ordinary objects as one undo step (editor_feature_apply).
 import type { DocumentChange, PatternDocument } from '../document/patternDocument.ts';
 import { booleanField, recordsField, stringField, stringsField, type JsonRecord } from '../engine/replies.ts';
-import { limitBox } from './limits.ts';
 import { LatestOnly } from './latestOnly.ts';
 import type { SideTabContent } from './sideTabs.ts';
 import { STRINGS } from './strings.ts';
@@ -253,10 +252,6 @@ export class FeaturesPanel implements SideTabContent {
         control.type = field.kind === 'check' ? 'checkbox' : 'text';
         control.autocomplete = 'off';
         control.spellcheck = false;
-        // A feature's text fields are formulas
-        if (field.kind !== 'check') {
-          limitBox(control, 'formula');
-        }
       }
       control.id = controlId;
       if (field.kind === 'check') {

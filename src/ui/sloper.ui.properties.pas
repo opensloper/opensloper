@@ -913,10 +913,10 @@ var
   Index: integer;
 begin
   Result := TEdit.Create(Self);
+  // A formula is shown with names but limited as stored, with IDs, so its
+  // box has no limit: the pattern refuses one too long, with the reason
   if Kind = frName then
-    Result.MaxLength := NAME_MAX_LENGTH
-  else
-    Result.MaxLength := FORMULA_MAX_LENGTH;
+    Result.MaxLength := NAME_MAX_LENGTH;
   Index := Length(FRows);
   SetLength(FRows, Index + 1);
   FRows[Index].Edit := Result;

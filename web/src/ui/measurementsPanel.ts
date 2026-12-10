@@ -68,7 +68,7 @@ export class MeasurementsPanel extends ListPanel {
       { caption: STRINGS.measurementsValue, width: 100 },
       { caption: STRINGS.columnDescription, width: 240 },
     ]);
-    this.setEditableColumns([true, true, true], [false, false, false], ['name', 'formula', 'description']);
+    this.setEditableColumns([true, true, true], [false, false, false], ['name', undefined, 'description']);
     const make = window.document.createElement.bind(window.document);
 
     const set = make('fieldset');

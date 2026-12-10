@@ -176,7 +176,8 @@ begin
   FRevertButton.ShowHint := True;
   BuildTestBar;
   SetColumns([rsMeasurementsKey, rsMeasurementsValue, rsMeasurementsDescription], [120, 100, 240]);
-  SetEditableColumns([True, True, True], [False, False, False], [NAME_MAX_LENGTH, FORMULA_MAX_LENGTH,
+  SetEditableColumns([True, True, True], [False, False, False], // The value is a number
+    [NAME_MAX_LENGTH, 0,
     DESCRIPTION_MAX_LENGTH]);
   UpdateButtons;
 end;
