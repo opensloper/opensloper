@@ -222,7 +222,7 @@ resourcestring
 implementation
 
 uses
-  Math, fpjson, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator;
+  Math, fpjson, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   BODY_KIND_NAMES: array[TDrapeBodyKind] of string = ('measurements', 'none');
@@ -535,12 +535,14 @@ var
 begin
   Clear;
   ErrorMessage := '';
-  if not ParseJSONObject(Text, Root, ErrorMessage) then
+  if not CheckFileSize(Text, DRAPE_MAX_BYTES, rsLimitDrape, ErrorMessage) or not ParseJSONObject(Text, Root, ErrorMessage) then
     Exit(False);
   try
     if not GetJSONString(Root, 'format', TextValue) or (TextValue <> DRAPE_FORMAT) or not GetJSONInteger(Root, 'version', Version) then
       Exit(Fail(rsDrapeWrongFormat));
     if not (UpgradeFile(Root, Version, DrapeFileVersions, TextValue) in [vcCurrent, vcUpgraded]) then
+      Exit(Fail(TextValue));
+    if not CheckFileLimits(Root, DRAPE_FORMAT, TextValue) then
       Exit(Fail(TextValue));
     if GetJSONString(Root, 'units', TextValue) and (TextValue <> 'mm') then
       Exit(Fail(Format(rsDrapeUnits, [TextValue])));

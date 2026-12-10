@@ -78,7 +78,7 @@ implementation
 
 uses
   Math, Generics.Collections, fpjson, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Bezier, Sloper.Core.Draft,
-  Sloper.Core.Variables, Sloper.Core.Transform, Sloper.Core.Units, Sloper.Core.Names, Sloper.Core.PatternFile;
+  Sloper.Core.Variables, Sloper.Core.Transform, Sloper.Core.Units, Sloper.Core.Names, Sloper.Core.PatternFile, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   FRAGMENT_FORMAT = 'opensloperFragment';
@@ -592,15 +592,22 @@ end;
 
 function TFragmentPaster.Paste(const Text: string; out Pasted: TFragmentPaste): boolean;
 var
-  Key: string;
+  Key, Reason: string;
   Added: TStringArray;
   Index: integer;
   Item: TJSONData;
 begin
   Pasted := Default(TFragmentPaste);
+  if not CheckFileSize(Text, PATTERN_MAX_BYTES, rsLimitPattern, FError) then
+    Exit(False);
   if not ParseJSONObject(Text, FRoot, FError) then
     Exit(Fail(rsFragmentNotFragment));
-  if not ReadHeader or not ReadSelection then
+  if not ReadHeader then
+    Exit(False);
+  // Its variables and objects become the pattern's, so they meet its limits
+  if not CheckFileLimits(FRoot, PATTERN_FORMAT, Reason) then
+    Exit(Fail(Reason));
+  if not ReadSelection then
     Exit(False);
   FNextId := FPattern.NextId;
   if not PlanVariables or not PlanObjects then

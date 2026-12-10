@@ -144,7 +144,7 @@ resourcestring
     'know, made by a later release.';
   rsDocFilesLimits = '- Text and lists have limits, given with each member of a pattern, measurement, layout or drape file. ' +
     'A formula holds at most %d characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. ' +
-    'A pattern, layout or drape file is at most %d MB, and a measurement file %d MB. A file over a limit is not valid.';
+    'A pattern, layout or drape file is at most %d MB, and a measurement file %d MB. A file over a limit does not load, and the message names the member.';
   rsDocFilesVersion = 'Version %d. JSON Schema, for files of this version: [%s](schemas/%s).';
   rsDocFilesObjects = 'Each entry in `objects` is an object whose members depend on its `type`; they are listed on ' +
     '[Operations and objects](operations.md).';

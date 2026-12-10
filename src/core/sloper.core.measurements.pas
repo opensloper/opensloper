@@ -214,7 +214,7 @@ resourcestring
 implementation
 
 uses
-  Classes, Math, Sloper.Core.Names, Sloper.Core.JSON;
+  Classes, Math, Sloper.Core.Names, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   // Enough places to tell 0.1 mm apart in each unit
@@ -654,7 +654,8 @@ var
 
 begin
   Clear;
-  if not ParseJSONObject(Text, Obj, ErrorMessage) then
+  if not CheckFileSize(Text, MEASUREMENTS_MAX_BYTES, rsLimitMeasurements, ErrorMessage) or not
+    ParseJSONObject(Text, Obj, ErrorMessage) then
     Exit(False);
   try
     if not GetJSONString(Obj, 'format', TextValue) or (TextValue <> MEASUREMENT_FORMAT) then
@@ -662,6 +663,8 @@ begin
     if not GetJSONInteger(Obj, 'version', Version) then
       Exit(Fail(rsMeasurementWrongFormat));
     if not (UpgradeFile(Obj, Version, MeasurementFileVersions, ValueError) in [vcCurrent, vcUpgraded]) then
+      Exit(Fail(ValueError));
+    if not CheckFileLimits(Obj, MEASUREMENT_FORMAT, ValueError) then
       Exit(Fail(ValueError));
     if GetJSONString(Obj, 'units', TextValue) and (TextValue <> 'mm') then
       Exit(Fail(Format(rsMeasurementUnits, [TextValue])));

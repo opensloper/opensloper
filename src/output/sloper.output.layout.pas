@@ -386,7 +386,7 @@ implementation
 
 uses
   Classes, Math, StrUtils, crc, fpjson, Clipper, Clipper.Core, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.EvalTypes,
-  Sloper.Core.PatternFile, Sloper.Core.Units, Sloper.Output.Fonts, Sloper.Output.MaterialNeeded;
+  Sloper.Core.PatternFile, Sloper.Core.Units, Sloper.Output.Fonts, Sloper.Output.MaterialNeeded, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   DEFAULT_SHEET_NOTE_SIZE = 12;
@@ -1017,12 +1017,14 @@ var
 begin
   Clear;
   ErrorMessage := '';
-  if not ParseJSONObject(Text, Root, ErrorMessage) then
+  if not CheckFileSize(Text, LAYOUT_MAX_BYTES, rsLimitLayout, ErrorMessage) or not ParseJSONObject(Text, Root, ErrorMessage) then
     Exit(False);
   try
     if not GetJSONString(Root, 'format', TextValue) or (TextValue <> LAYOUT_FORMAT) or not GetJSONInteger(Root, 'version', Version) then
       Exit(Fail(rsLayoutWrongFormat));
     if not (UpgradeFile(Root, Version, LayoutFileVersions, TextValue) in [vcCurrent, vcUpgraded]) then
+      Exit(Fail(TextValue));
+    if not CheckFileLimits(Root, LAYOUT_FORMAT, TextValue) then
       Exit(Fail(TextValue));
     if GetJSONString(Root, 'units', TextValue) and (TextValue <> 'mm') then
       Exit(Fail(Format(rsLayoutUnits, [TextValue])));

@@ -1,6 +1,6 @@
 # Data standards
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349): the limits, the member tables, the File formats page and the schemas are built; the rest is planned, as each part says.
+Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349): the limits, the member tables, the File formats page, the schemas and loading are built; the rest is planned, as each part says.
 
 ## Limits in the file formats
 
@@ -22,10 +22,12 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - A test fails for a text or list member with no limit, so a new member cannot leave one out (`TestEveryMemberHasItsLimit`).
 - The File formats and Operations pages show each member's limit, apart from the formula limit, which the rules give once. The schemas give `maxLength` and `maxItems`, and `check-schemas.py` then checks them too.
 
-**Loading.** Planned.
+**Loading.** Built.
 
-- A file over a limit is refused, with a message naming the member, and the object's ID for a pattern: `Object 6's name has 80 characters; the most is 64`. Nothing is trimmed, as a trimmed name or formula would change the pattern.
-- The size limit is checked on the bytes, before parsing: `The file is 40 MB; the most a pattern can be is 32 MB`.
+- `CheckFileLimits` (`Sloper.Core.FileCheck`) walks the parsed file by its member tables, so the loaders check exactly what the reference pages and schemas give, from one source. Members the tables do not list, and objects of an unknown type, are left to the loader.
+- Each loader runs it after the version check, before reading anything: patterns, measurements, layouts and drapes, and a pasted fragment, whose variables and objects become the pattern's.
+- A file over a limit is refused, with a message naming the member: `Object 6's name has 80 characters; the most is 64` within a pattern's object, else its path with items numbered from 1, `The member sources[2].pattern has 1025 characters; the most is 1024`. Nothing is trimmed, as a trimmed name or formula would change the pattern.
+- The size limit is checked on the text, before parsing (`CheckFileSize`): `The file is 40.2 MB; the most a pattern can be is 32 MB`. Sizes are rounded up to a tenth of a megabyte, so a file just over never reads as the limit.
 - A formula is counted in ID form, as stored. Note text counts with its `{= }` fields in ID form too.
 
 **Editing.** Planned. The apps never save a file they would refuse.
@@ -93,7 +95,7 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 **Steps.**
 
 1. `Sloper.Core.FileLimits`, the members' limits in the tables, the File formats page and the schemas, with the test that every member has one. (done)
-2. The limits in the four loaders, with tests at and over each.
+2. The limits in the four loaders, with tests at and over each. (done)
 3. The limits in the commands, the Automation API, copy names and the edit boxes, desktop and web.
 4. The imports.
 5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.

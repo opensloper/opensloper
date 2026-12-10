@@ -16,8 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// Tests of the file formats' limits: counting characters and the checks'
-// messages.
+// Tests of the file formats' limits: counting characters, the checks' messages
+// and each loader refusing a file over a limit.
 unit Sloper.Tests.FileLimits;
 
 {$mode ObjFPC}{$H+}
@@ -35,14 +35,28 @@ type
     procedure TestTextOverTheLimit;
     procedure TestTextCountsCharactersNotBytes;
     procedure TestListLength;
+    procedure TestFileSize;
+    // The loaders refuse a file over a limit, naming the member
+    procedure TestPatternVariableName;
+    procedure TestPatternObjectMembers;
+    procedure TestPatternListInAnObject;
+    procedure TestPatternAtTheLimits;
+    procedure TestPatternTooLarge;
+    procedure TestMeasurements;
+    procedure TestLayout;
+    procedure TestDrape;
+    procedure TestPastedFragment;
+    procedure TestFormatsWithoutLimits;
   end;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.FileLimits;
+  SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.FileCheck, Sloper.Core.Pattern,
+  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Fragment, Sloper.Output.Layout;
 
 const
+  PATTERN_HEAD = '{"format": "pattern", "version": 1, "units": "mm", ';
   // Two bytes in UTF-8
   E_ACUTE = #$C3#$A9;
   // Four bytes in UTF-8
@@ -95,6 +109,187 @@ begin
   AssertEquals('', Message);
   AssertFalse(CheckListLength(OBJECTS_MAX_ITEMS + 1, OBJECTS_MAX_ITEMS, 'The list of objects', Message));
   AssertEquals('The list of objects has 20001 items; the most is 20000', Message);
+end;
+
+procedure TTestFileLimits.TestFileSize;
+var
+  Message: string;
+begin
+  AssertTrue(CheckFileSize(StringOfChar(' ', MEASUREMENTS_MAX_BYTES), MEASUREMENTS_MAX_BYTES, rsLimitMeasurements, Message));
+  AssertFalse(CheckFileSize(StringOfChar(' ', MEASUREMENTS_MAX_BYTES + 1), MEASUREMENTS_MAX_BYTES, rsLimitMeasurements,
+    Message));
+  AssertEquals('The file is 4.1 MB; the most a measurement file can be is 4 MB', Message);
+end;
+
+// The message loading Text as a pattern gives; it must fail
+function PatternRefusal(const Text: string): string;
+var
+  Pattern: TPattern;
+begin
+  Pattern := TPattern.Create;
+  try
+    TAssert.AssertFalse('refused', LoadPatternFromText(Pattern, Text, Result));
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+// A formula of Count characters
+function LongFormula(Count: integer): string;
+begin
+  Result := '1' + StringOfChar(' ', Count - 1);
+end;
+
+procedure TTestFileLimits.TestPatternVariableName;
+begin
+  AssertEquals('The member variables[2].name has 65 characters; the most is 64', PatternRefusal(PATTERN_HEAD +
+    '"variables": [{"id": 1, "name": "a", "formula": "1"}, {"id": 2, "name": "' + StringOfChar('b', 65) +
+    '", "formula": "1"}]}'));
+end;
+
+procedure TTestFileLimits.TestPatternObjectMembers;
+begin
+  AssertEquals('Object 7''s name has 65 characters; the most is 64', PatternRefusal(PATTERN_HEAD +
+    '"objects": [{"id": 7, "type": "freePoint", "name": "' + StringOfChar('A', 65) + '", "x": "0", "y": "0"}]}'));
+  AssertEquals('Object 7''s x has 1001 characters; the most is 1000', PatternRefusal(PATTERN_HEAD +
+    '"objects": [{"id": 7, "type": "freePoint", "name": "A", "x": "' + LongFormula(FORMULA_MAX_LENGTH + 1) +
+    '", "y": "0"}]}'));
+  AssertEquals('Object 8''s text has 2001 characters; the most is 2000', PatternRefusal(PATTERN_HEAD +
+    '"objects": [{"id": 8, "type": "note", "x": "0", "y": "0", "text": "' + StringOfChar('t', NOTE_TEXT_MAX_LENGTH + 1) +
+    '"}]}'));
+end;
+
+procedure TTestFileLimits.TestPatternListInAnObject;
+var
+  Path: string;
+  Index: integer;
+begin
+  Path := '{"edge": 1}';
+  for Index := 2 to PATH_MAX_ITEMS + 1 do
+    Path := Path + ', {"edge": 1}';
+  AssertEquals('Object 9''s path has 2001 items; the most is 2000', PatternRefusal(PATTERN_HEAD +
+    '"objects": [{"id": 9, "type": "piece", "path": [' + Path + ']}]}'));
+  AssertEquals('Object 9''s path[2].allowance has 1001 characters; the most is 1000', PatternRefusal(PATTERN_HEAD +
+    '"objects": [{"id": 9, "type": "piece", "path": [{"edge": 1}, {"edge": 1, "allowance": "' +
+    LongFormula(FORMULA_MAX_LENGTH + 1) + '"}]}]}'));
+end;
+
+procedure TTestFileLimits.TestPatternAtTheLimits;
+var
+  Pattern: TPattern;
+  Message: string;
+begin
+  Pattern := TPattern.Create;
+  try
+    AssertTrue(Message, LoadPatternFromText(Pattern, PATTERN_HEAD + '"notes": "' + StringOfChar('n', NOTES_MAX_LENGTH) +
+      '", "variables": [{"id": 1, "name": "' + StringOfChar('v', NAME_MAX_LENGTH) + '", "formula": "' +
+      LongFormula(FORMULA_MAX_LENGTH) + '"}]}', Message));
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+procedure TTestFileLimits.TestPatternTooLarge;
+begin
+  AssertEquals('The file is 32.1 MB; the most a pattern can be is 32 MB', PatternRefusal(StringOfChar(' ',
+    PATTERN_MAX_BYTES + 1)));
+end;
+
+procedure TTestFileLimits.TestMeasurements;
+var
+  MeasurementSet: TMeasurementSet;
+  Message, Sizes: string;
+  Index: integer;
+begin
+  Sizes := '"1"';
+  for Index := 2 to SIZES_MAX_ITEMS + 1 do
+    Sizes := Sizes + ', "' + IntToStr(Index) + '"';
+  MeasurementSet := TMeasurementSet.Create;
+  try
+    AssertFalse(MeasurementSet.LoadFromText('{"format": "measurements", "version": 1, "measurements": [{"key": "' +
+      StringOfChar('k', 65) + '", "value": 1}]}', Message));
+    AssertEquals('The member measurements[1].key has 65 characters; the most is 64', Message);
+    AssertFalse(MeasurementSet.LoadFromText('{"format": "measurements", "version": 1, "sizes": [' + Sizes +
+      '], "measurements": []}', Message));
+    AssertEquals('The member sizes has 101 items; the most is 100', Message);
+    AssertFalse(MeasurementSet.LoadFromText(StringOfChar(' ', MEASUREMENTS_MAX_BYTES + 1), Message));
+    AssertEquals('The file is 4.1 MB; the most a measurement file can be is 4 MB', Message);
+  finally
+    FreeAndNil(MeasurementSet);
+  end;
+end;
+
+procedure TTestFileLimits.TestLayout;
+var
+  Layout: TLayout;
+  Message: string;
+begin
+  Layout := TLayout.Create;
+  try
+    AssertFalse(Layout.LoadFromText('{"format": "layout", "version": 1, "sources": [{"id": 1, "pattern": "' +
+      StringOfChar('p', FILE_PATH_MAX_LENGTH + 1) + '"}]}', Message));
+    AssertEquals('The member sources[1].pattern has 1025 characters; the most is 1024', Message);
+  finally
+    FreeAndNil(Layout);
+  end;
+end;
+
+procedure TTestFileLimits.TestDrape;
+var
+  Drape: TDrape;
+  Message: string;
+begin
+  Drape := TDrape.Create;
+  try
+    AssertFalse(Drape.LoadFromText('{"format": "drape", "version": 1, "name": "' + StringOfChar('d', TITLE_MAX_LENGTH + 1) +
+      '", "sources": []}', Message));
+    AssertEquals('The member name has 101 characters; the most is 100', Message);
+  finally
+    FreeAndNil(Drape);
+  end;
+end;
+
+procedure TTestFileLimits.TestPastedFragment;
+var
+  Source, Target: TPattern;
+  Root: TJSONObject;
+  Key, Message, Text: string;
+  Pasted: TFragmentPaste;
+begin
+  Source := TPattern.Create;
+  Target := TPattern.Create;
+  try
+    Source.Identity := NewPatternIdentity;
+    Target.Identity := NewPatternIdentity;
+    Key := Source.AddFreePoint('A', '0', '0').Key;
+    Source.Evaluate;
+    AssertTrue(ParseJSONObject(CopyFragment(Source, [Key]).Text, Root, Message));
+    try
+      Root.Arrays['objects'].Objects[0].Strings['name'] := StringOfChar('A', 65);
+      Text := JSONToText(Root);
+    finally
+      FreeAndNil(Root);
+    end;
+    AssertFalse(PasteFragment(Target, Text, Pasted, Message));
+    AssertEquals(Format('Object %s''s name has 65 characters; the most is 64', [Key]), Message);
+  finally
+    FreeAndNil(Target);
+    FreeAndNil(Source);
+  end;
+end;
+
+procedure TTestFileLimits.TestFormatsWithoutLimits;
+var
+  Root: TJSONObject;
+  Message: string;
+begin
+  AssertTrue(ParseJSONObject('{"format": "tour", "title": "' + StringOfChar('t', 5000) + '"}', Root, Message));
+  try
+    AssertTrue(CheckFileLimits(Root, 'tour', Message));
+    AssertTrue(CheckFileLimits(Root, 'nothing', Message));
+  finally
+    FreeAndNil(Root);
+  end;
 end;
 
 initialization
