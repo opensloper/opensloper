@@ -239,8 +239,6 @@ var
   function AddEdit(Host: TWinControl): TEdit;
   begin
     Result := TEdit.Create(Self);
-    // The lengths are formulas; the name is set below
-    Result.MaxLength := FORMULA_MAX_LENGTH;
     Result.Parent := Host;
     Result.Align := alTop;
     Result.Top := Host.ControlCount * 100;

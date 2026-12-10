@@ -196,8 +196,10 @@ export class MaterialsDialog {
     input.type = 'text';
     input.id = `material-${field}`;
     input.title = hint;
-    // The lengths are formulas
-    limitBox(input, field === 'name' ? 'name' : 'formula');
+    // The lengths are formulas, limited as stored, not as shown
+    if (field === 'name') {
+      limitBox(input, 'name');
+    }
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.addEventListener('input', () => {

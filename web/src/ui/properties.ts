@@ -46,10 +46,11 @@ const ROW_KINDS: readonly PropertyRowKind[] = [
   'font',
   'color',
 ];
-// The kind of text a typed row holds, for its most characters
+// The kind of text a typed row holds, for its most characters. A formula has
+// none here: it is shown with names but limited as stored, with IDs, and the
+// engine refuses one too long with the reason.
 const ROW_LIMITS: Partial<Record<PropertyRowKind, TextLimit>> = {
   name: 'name',
-  formula: 'formula',
   longText: 'noteText',
   font: 'shortText',
 };

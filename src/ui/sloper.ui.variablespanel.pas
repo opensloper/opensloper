@@ -93,7 +93,8 @@ begin
   AddButton(rsVariablesDelete, @DeleteClick);
   AddButton(rsVariablesImport, @ImportClick).Hint := rsVariablesImportHint;
   SetColumns([rsColumnVariableName, rsColumnFormula, rsColumnVariableValue, rsColumnDescription], [110, 150, 70, 200]);
-  SetEditableColumns([True, True, False, True], [False, True, False, False], [NAME_MAX_LENGTH, FORMULA_MAX_LENGTH, 0,
+  SetEditableColumns([True, True, False, True], [False, True, False, False], // A formula is limited as stored, not as shown
+    [NAME_MAX_LENGTH, 0, 0,
     DESCRIPTION_MAX_LENGTH]);
 end;
 
