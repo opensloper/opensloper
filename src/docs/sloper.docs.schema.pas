@@ -78,7 +78,11 @@ var
 begin
   case Member.Kind of
     mkLength, mkAngle, mkNumber, mkLengthOrRatio, mkFormula, mkText:
+    begin
       Into.Add('type', 'string');
+      if Member.MaxLength > 0 then
+        Into.Add('maxLength', Member.MaxLength);
+    end;
     mkPoint, mkEdge, mkPiece, mkObject, mkMaterial:
     begin
       Into.Add('type', 'integer');
@@ -122,6 +126,8 @@ begin
   if IsListOfValues(Member) or (Member.Kind = mkList) then
   begin
     Result.Add('type', 'array');
+    if Member.MaxItems > 0 then
+      Result.Add('maxItems', Member.MaxItems);
     Items := TJSONObject.Create;
     Result.Add('items', Items);
     if IsListOfValues(Member) then

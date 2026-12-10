@@ -1,6 +1,6 @@
 # Data standards
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Planned: everything below (#349).
+Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349): the limits, the member tables, the File formats page and the schemas are built; the rest is planned, as each part says.
 
 ## Limits in the file formats
 
@@ -11,30 +11,31 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - Every text member has a length limit, in characters (code points), not bytes, as the tour loader counts.
 - Every list has a limit on its items.
 - Every file has a size limit, checked before it is parsed.
-- The settings, recent files and catalogue are the apps' own files and keep no limits. Tours keep theirs (`TOUR_MAX_TEXT` and the others).
+- The settings, recent files and catalogue are the apps' own files and keep no limits. Tours keep theirs (`TOUR_MAX_TEXT` and the others). The Blender file is only written, for Blender.
+- `TFileFormatInfo.Limited` marks the four formats with limits.
 
-**Where the limits live.**
+**Where the limits live.** Built.
 
-- One unit, `Sloper.Core.FileLimits`, holds the constants and the checks (`CheckTextLength`, `CheckListLength`), with their messages.
-- `TOperationMember` gains `MaxLength` and `MaxItems`. The tables in `Sloper.Core.FileInfo` and `Sloper.Core.OperationInfo` give them from the constants.
-- Formula members take the formula limit by their kind, so an operation's table does not repeat it.
-- A test fails for a text or list member with no limit, so a new member cannot leave one out.
-- The File formats page shows each member's limit. The schemas give `maxLength` and `maxItems`, and `check-schemas.py` then checks them too.
+- One unit, `Sloper.Core.FileLimits`, holds the constants and the checks (`CheckTextLength`, `CheckListLength`), with their messages. `CharacterCount` counts code points.
+- `TOperationMember` has `MaxLength` and `MaxItems`, 0 for none. The tables in `Sloper.Core.FileInfo` and `Sloper.Core.OperationInfo` give them from the constants, with `LimitLength` and `LimitItems` after a member.
+- `SetDefaultLimits` gives formula members the formula limit by their kind, and a list the limit of any list, so a table gives only the others.
+- A test fails for a text or list member with no limit, so a new member cannot leave one out (`TestEveryMemberHasItsLimit`).
+- The File formats and Operations pages show each member's limit, apart from the formula limit, which the rules give once. The schemas give `maxLength` and `maxItems`, and `check-schemas.py` then checks them too.
 
-**Loading.**
+**Loading.** Planned.
 
 - A file over a limit is refused, with a message naming the member, and the object's ID for a pattern: `Object 6's name has 80 characters; the most is 64`. Nothing is trimmed, as a trimmed name or formula would change the pattern.
 - The size limit is checked on the bytes, before parsing: `The file is 40 MB; the most a pattern can be is 32 MB`.
 - A formula is counted in ID form, as stored. Note text counts with its `{= }` fields in ID form too.
 
-**Editing.** The apps never save a file they would refuse.
+**Editing.** Planned. The apps never save a file they would refuse.
 
 - Commands and the Automation API refuse a value over a limit, with the same message (`LastError`, `LastErrorField`).
 - Adding past a list's limit is refused: `The pattern has 20,000 objects, the most it can hold`.
 - The edit boxes stop typing and pasting at the limit: `MaxLength` on the desktop, `maxlength` on the web. The web takes the limits from the engine (`editor_tables`), so the TypeScript keeps no copy.
 - A copy's name stays within the name limit. `NextFreeName` and a transform's `suffix` shorten the base so the whole name fits, then make it unique as now (`A`→`A2`).
 
-**Imports.** They convert other files, so they shorten text rather than refuse it, and say so in the report.
+**Imports.** Planned. They convert other files, so they shorten text rather than refuse it, and say so in the report.
 
 - Seamly2D and Valentina measurement files: a description over the limit is shortened. A name over the name limit, which patterns would refer to, is left out and listed.
 - SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`; a drawing whose path data is over the limit is refused.
@@ -55,9 +56,9 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 | Notes | `notes` of a pattern or measurement file | 10,000 (316) |
 | File paths | `measurementFile`, `sources[].pattern`, `sources[].measurementFile`, `body.measurementFile` | 1024 (30) |
 | Identity | a pattern's `identity` | 64 (36) |
+| Colours | `materials[].color`, a piece's `fill.color`, a stamp path's `fill` and `stroke` | 7, as `#rrggbb` |
+| Object type | every object's `type` | 64 |
 | Drawing | a stamp's `paths[].d` | 1,000,000 |
-
-Colours keep their `#rrggbb` pattern, which fixes their length.
 
 | List | Limit |
 | --- | --- |
@@ -81,7 +82,7 @@ Colours keep their `#rrggbb` pattern, which fixes their length.
 | Pattern, layout, drape | 32 MB |
 | Measurements | 4 MB |
 
-**Checking one file on its own.** `opensloper-cli check` evaluates a pattern with its measurements, so it needs both. A new command checks one file's validity alone:
+**Checking one file on its own.** Planned. `opensloper-cli check` evaluates a pattern with its measurements, so it needs both. A new command checks one file's validity alone:
 
 - `opensloper-cli validate FILE [--json]` takes a `.sloper`, `.slm`, `.slayout` or `.sdrape`, by its `format`.
 - It loads the file as the apps do, with every loader check and limit, and reads no other file. It does not evaluate the draft, so a pattern needs no measurements.
@@ -91,7 +92,7 @@ Colours keep their `#rrggbb` pattern, which fixes their length.
 
 **Steps.**
 
-1. `Sloper.Core.FileLimits`, the members' limits in the tables, the File formats page and the schemas, with the test that every member has one.
+1. `Sloper.Core.FileLimits`, the members' limits in the tables, the File formats page and the schemas, with the test that every member has one. (done)
 2. The limits in the four loaders, with tests at and over each.
 3. The limits in the commands, the Automation API, copy names and the edit boxes, desktop and web.
 4. The imports.

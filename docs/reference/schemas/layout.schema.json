@@ -22,7 +22,8 @@
     },
     "name": {
       "description": "The layout's name, for the title block",
-      "type": "string"
+      "type": "string",
+      "maxLength": 100
     },
     "nextId": {
       "description": "The next source ID to hand out",
@@ -31,6 +32,7 @@
     "sources": {
       "description": "The patterns laid out, each with the measurements to draw it with",
       "type": "array",
+      "maxItems": 100,
       "items": {
         "type": "object",
         "properties": {
@@ -40,15 +42,18 @@
           },
           "pattern": {
             "description": "The pattern file, relative to the layout's folder, with / between folders",
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           },
           "measurementFile": {
             "description": "The measurement file, relative to the layout's folder, with / between folders; the pattern's own when left out",
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           },
           "size": {
             "description": "The size, for a size table; its first size when left out",
-            "type": "string"
+            "type": "string",
+            "maxLength": 32
           }
         },
         "required": [
@@ -77,7 +82,8 @@
         },
         "paper": {
           "description": "The paper size, A4, A3 or Letter, or a name of your own with its width and height",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "paperWidth": {
           "description": "The paper's width, for a size of your own",
@@ -113,11 +119,13 @@
         },
         "profile": {
           "description": "The cutting machine profile, from the settings",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "outputProfile": {
           "description": "The output profile, from the settings, which chooses what prints",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "materialWidth": {
           "description": "The material's width, for material",
@@ -133,13 +141,16 @@
         },
         "material": {
           "description": "Only pieces cut from this material, by name",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "excludedPages": {
           "description": "Pages left out of the print, by their captions",
           "type": "array",
+          "maxItems": 1000,
           "items": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 64
           }
         }
       },
@@ -148,6 +159,7 @@
     "placements": {
       "description": "Where each copy of each piece lies",
       "type": "array",
+      "maxItems": 5000,
       "items": {
         "type": "object",
         "properties": {
@@ -192,12 +204,14 @@
     "sheetNotes": {
       "description": "Text placed on the sheet, not on a piece",
       "type": "array",
+      "maxItems": 200,
       "items": {
         "type": "object",
         "properties": {
           "text": {
             "description": "The text; it may hold fields such as {date}",
-            "type": "string"
+            "type": "string",
+            "maxLength": 2000
           },
           "x": {
             "description": "Its left",
@@ -225,7 +239,8 @@
           },
           "font": {
             "description": "The font family it prints in; left out for the default sans-serif",
-            "type": "string"
+            "type": "string",
+            "maxLength": 64
           },
           "bold": {
             "description": "Whether it is bold",
@@ -259,6 +274,7 @@
         "fields": {
           "description": "What it shows, in order",
           "type": "array",
+          "maxItems": 1000,
           "items": {
             "enum": [
               "pattern.name",

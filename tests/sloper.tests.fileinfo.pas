@@ -36,6 +36,9 @@ type
     procedure TestExamplesReadBack;
     procedure TestLayoutMatchesItsUnit;
     procedure TestSchemasForEveryFormat;
+    procedure TestLimitedFormats;
+    procedure TestEveryMemberHasItsLimit;
+    procedure TestSchemasGiveTheLimits;
   end;
 
 implementation
@@ -43,7 +46,8 @@ implementation
 uses
   SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Measurements,
   Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Docs.Schema,
-  Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials, Sloper.Core.Tour;
+  Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials, Sloper.Core.Tour,
+  Sloper.Core.FileLimits;
 
 const
   // Every member outside the objects, with values that make the writer write it
@@ -347,6 +351,83 @@ begin
     AssertTrue(Info.FormatName, Pos('"const": "' + Info.FormatName + '"', Text) > 0);
   end;
   AssertFalse(FileSchema('nothing', Text));
+end;
+
+procedure TTestFileInfo.TestLimitedFormats;
+var
+  Info: TFileFormatInfo;
+begin
+  for Info in FileFormatInfos do
+    AssertEquals(Info.FormatName, (Info.FormatName = PATTERN_FORMAT) or (Info.FormatName = MEASUREMENT_FORMAT) or
+      (Info.FormatName = LAYOUT_FORMAT) or (Info.FormatName = DRAPE_FORMAT), Info.Limited);
+end;
+
+// Text gives its own limit, a formula the formulas' and a list any list's
+// unless it has its own, so a member added without one fails here
+procedure CheckMemberLimits(const Where: string; const Members: TOperationMemberArray);
+var
+  Member: TOperationMember;
+  Name: string;
+begin
+  for Member in Members do
+  begin
+    Name := Where + ': ' + Member.Name;
+    case Member.Kind of
+      mkText:
+        TAssert.AssertTrue(Name + ' has no length limit', Member.MaxLength > 0);
+      mkLength, mkAngle, mkNumber, mkLengthOrRatio, mkFormula:
+        TAssert.AssertEquals(Name, FORMULA_MAX_LENGTH, Member.MaxLength);
+      else
+        TAssert.AssertEquals(Name + ' has a length limit', 0, Member.MaxLength);
+    end;
+    TAssert.AssertEquals(Name + ': a limit on items only for a list', (Member.Kind = mkList) or Member.Name.EndsWith('[]'),
+      Member.MaxItems > 0);
+  end;
+end;
+
+procedure TTestFileInfo.TestEveryMemberHasItsLimit;
+var
+  Info: TFileFormatInfo;
+  Operation: TOperationInfo;
+  Group: TOperationGroup;
+begin
+  for Info in FileFormatInfos do
+    if Info.Limited then
+      CheckMemberLimits(Info.FormatName, Info.Members);
+  for Operation in OperationInfos do
+    CheckMemberLimits(Operation.TypeName, Operation.Members);
+  for Group := Low(TOperationGroup) to High(TOperationGroup) do
+    CheckMemberLimits('every object', CommonMembers(Group));
+end;
+
+procedure TTestFileInfo.TestSchemasGiveTheLimits;
+var
+  Text: string;
+  Schema: TJSONObject;
+  Properties: TJSONObject;
+begin
+  AssertTrue(FileSchema(PATTERN_FORMAT, Text));
+  Schema := TJSONObject(GetJSON(Text));
+  try
+    Properties := Schema.Objects['properties'];
+    AssertEquals(NOTES_MAX_LENGTH, Properties.Objects['notes'].Integers['maxLength']);
+    AssertEquals(OBJECTS_MAX_ITEMS, Properties.Objects['objects'].Integers['maxItems']);
+    AssertEquals(NAME_MAX_LENGTH, Properties.Objects['variables'].Objects['items'].Objects['properties'].Objects['name']
+      .Integers['maxLength']);
+    AssertEquals(SUFFIX_MAX_LENGTH, Schema.Objects['$defs'].Objects['mirror'].Objects['properties'].Objects['suffix']
+      .Integers['maxLength']);
+  finally
+    FreeAndNil(Schema);
+  end;
+  AssertTrue(FileSchema(MEASUREMENT_FORMAT, Text));
+  Schema := TJSONObject(GetJSON(Text));
+  try
+    Properties := Schema.Objects['properties'];
+    AssertEquals(SIZES_MAX_ITEMS, Properties.Objects['sizes'].Integers['maxItems']);
+    AssertEquals(SIZE_NAME_MAX_LENGTH, Properties.Objects['sizes'].Objects['items'].Integers['maxLength']);
+  finally
+    FreeAndNil(Schema);
+  end;
 end;
 
 initialization

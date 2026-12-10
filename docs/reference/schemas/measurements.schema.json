@@ -22,28 +22,34 @@
     },
     "name": {
       "description": "Whose measurements, or the name of the size table",
-      "type": "string"
+      "type": "string",
+      "maxLength": 100
     },
     "notes": {
       "description": "Notes, such as how they were taken",
-      "type": "string"
+      "type": "string",
+      "maxLength": 10000
     },
     "sizes": {
       "description": "A size table's sizes, as named; left out for one person's set",
       "type": "array",
+      "maxItems": 100,
       "items": {
-        "type": "string"
+        "type": "string",
+        "maxLength": 32
       }
     },
     "measurements": {
       "description": "The measurements, in the order shown",
       "type": "array",
+      "maxItems": 2000,
       "items": {
         "type": "object",
         "properties": {
           "key": {
             "description": "The name patterns use after @; letters, digits and underscore",
-            "type": "string"
+            "type": "string",
+            "maxLength": 64
           },
           "value": {
             "description": "The value, in a set with no sizes",
@@ -52,6 +58,7 @@
           "values": {
             "description": "In a size table, one value for each size in order; null for a size with no value",
             "type": "array",
+            "maxItems": 100,
             "items": {
               "type": [
                 "number",
@@ -61,7 +68,8 @@
           },
           "description": {
             "description": "What is measured",
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [

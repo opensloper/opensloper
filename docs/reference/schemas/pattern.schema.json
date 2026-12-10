@@ -26,15 +26,18 @@
     },
     "notes": {
       "description": "Notes about the pattern",
-      "type": "string"
+      "type": "string",
+      "maxLength": 10000
     },
     "measurementFile": {
       "description": "The measurement file last used with it, relative to the pattern's folder unless absolute, with / between folders; empty when there is none",
-      "type": "string"
+      "type": "string",
+      "maxLength": 1024
     },
     "identity": {
       "description": "Tells the pattern from others when objects are pasted; made when the pattern is",
-      "type": "string"
+      "type": "string",
+      "maxLength": 64
     },
     "nextId": {
       "description": "The next ID to hand out, above every ID in the file, so deleted IDs are never reused; when left out, one above the highest ID",
@@ -43,6 +46,7 @@
     "variables": {
       "description": "The # variables, in the order they were made",
       "type": "array",
+      "maxItems": 2000,
       "items": {
         "type": "object",
         "properties": {
@@ -52,15 +56,18 @@
           },
           "name": {
             "description": "The name formulas use after #",
-            "type": "string"
+            "type": "string",
+            "maxLength": 64
           },
           "formula": {
             "description": "Its value, in ID form: another object is written {12}",
-            "type": "string"
+            "type": "string",
+            "maxLength": 1000
           },
           "description": {
             "description": "What it is for",
-            "type": "string"
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
@@ -74,6 +81,7 @@
     "objects": {
       "description": "The points, edges, transforms, pieces, seams and notes, in the order they were made, each after every object it uses; their members are on the Operations and objects page",
       "type": "array",
+      "maxItems": 20000,
       "items": {
         "$ref": "#/$defs/object"
       }
@@ -81,6 +89,7 @@
     "materials": {
       "description": "The materials pieces are cut from; left out while the only one is the untouched Main",
       "type": "array",
+      "maxItems": 100,
       "items": {
         "type": "object",
         "properties": {
@@ -90,11 +99,13 @@
           },
           "name": {
             "description": "Its name, unique in the pattern",
-            "type": "string"
+            "type": "string",
+            "maxLength": 64
           },
           "color": {
             "description": "Its colour, as #RRGGBB",
-            "type": "string"
+            "type": "string",
+            "maxLength": 7
           },
           "fill": {
             "description": "How its pieces are filled on screen and in print",
@@ -151,6 +162,7 @@
         "centre": {
           "description": "The point in the middle of the window, as x and y in mm",
           "type": "array",
+          "maxItems": 1000,
           "items": {
             "type": "number"
           }
@@ -158,6 +170,7 @@
         "hiddenRoles": {
           "description": "The kinds of line hidden on the canvas",
           "type": "array",
+          "maxItems": 1000,
           "items": {
             "enum": [
               "construction",
@@ -178,6 +191,7 @@
         "hiddenPieces": {
           "description": "Pieces hidden on the canvas, by ID, with what only they use; they still print",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "integer"
           }
@@ -189,6 +203,7 @@
         "pieceOrder": {
           "description": "Pieces in drawing order on the canvas, lowest first, by ID; a piece not listed goes on top",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "integer"
           }
@@ -645,11 +660,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -663,15 +680,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -679,11 +699,13 @@
         },
         "x": {
           "description": "Distance to the right of the origin",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "y": {
           "description": "Distance down from the origin",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -702,11 +724,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -720,15 +744,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -748,19 +775,23 @@
         },
         "length": {
           "description": "polar: how far from the base",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "angle": {
           "description": "polar: which way, 0° right and 90° up",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "dx": {
           "description": "cartesian: how far to the right",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "dy": {
           "description": "cartesian: how far down",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -779,11 +810,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -797,15 +830,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -832,7 +868,8 @@
         },
         "value": {
           "description": "The distance or the ratio",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -851,11 +888,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -869,15 +908,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -902,7 +944,8 @@
         },
         "value": {
           "description": "The ratio or the distance",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -921,11 +964,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -939,15 +984,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -992,11 +1040,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -1010,15 +1060,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1031,7 +1084,8 @@
         },
         "radius": {
           "description": "The distance from the centre",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "edge": {
           "description": "The edge the circle crosses",
@@ -1063,11 +1117,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -1081,15 +1137,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1102,7 +1161,8 @@
         },
         "radiusA": {
           "description": "The distance from the first centre",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "centreB": {
           "description": "The second centre",
@@ -1111,7 +1171,8 @@
         },
         "radiusB": {
           "description": "The distance from the second centre",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "pick": {
           "description": "1: on the left going from the first centre to the second; 2: on the right",
@@ -1134,11 +1195,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -1152,15 +1215,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1185,7 +1251,8 @@
         },
         "angle": {
           "description": "angle: the direction to travel in",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "extend": {
           "description": "Let the edge run on past its ends",
@@ -1208,11 +1275,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -1226,15 +1295,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1257,7 +1329,8 @@
         },
         "count": {
           "description": "How many points",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "ends": {
           "description": "Whether the ends have points of their own",
@@ -1269,6 +1342,7 @@
         "points": {
           "description": "The points in use by other objects, each with its number and ID",
           "type": "array",
+          "maxItems": 1000,
           "items": {
             "type": "object",
             "properties": {
@@ -1301,11 +1375,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -1319,15 +1395,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1359,11 +1438,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "marker": {
           "description": "A marker drawn at the point: a hole, a button, a match dot or a buttonhole",
@@ -1377,15 +1458,18 @@
         },
         "markerSize": {
           "description": "The marker's size, when it has one; a buttonhole's length",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerAngle": {
           "description": "A buttonhole's angle, the way its slot runs",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "markerOffset": {
           "description": "How far along its angle a buttonhole's middle is from the point",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1418,11 +1502,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1468,11 +1554,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1503,19 +1591,23 @@
         },
         "angle1": {
           "description": "The direction it leaves the start in",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "length1": {
           "description": "How far the start's handle reaches",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "angle2": {
           "description": "The direction of the end's handle, pointing back along the curve",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "length2": {
           "description": "How far the end's handle reaches",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -1534,11 +1626,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1560,6 +1654,7 @@
         "nodes": {
           "description": "The points it passes through, in order",
           "type": "array",
+          "maxItems": 2000,
           "items": {
             "type": "object",
             "properties": {
@@ -1570,19 +1665,23 @@
               },
               "angle": {
                 "description": "The direction of travel at the point",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               },
               "angleIn": {
                 "description": "A corner's direction of travel arriving at the point, the angle being the one leaving it; only on an inner point, and left out where the curve is smooth",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               },
               "lengthIn": {
                 "description": "How far the handle reaches back; not on the first point",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               },
               "lengthOut": {
                 "description": "How far the handle reaches on; not on the last point",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               }
             },
             "additionalProperties": false
@@ -1605,11 +1704,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1635,7 +1736,8 @@
         },
         "radius": {
           "description": "The distance from the centre",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -1654,11 +1756,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1684,15 +1788,18 @@
         },
         "radius": {
           "description": "The distance from the centre",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "angle1": {
           "description": "Where it starts, 0° right and 90° up",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "angle2": {
           "description": "Where it ends",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -1711,11 +1818,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1742,6 +1851,7 @@
         "edges": {
           "description": "The joined edges to follow, in order",
           "type": "array",
+          "maxItems": 2000,
           "items": {
             "type": "object",
             "properties": {
@@ -1767,7 +1877,8 @@
         },
         "distance": {
           "description": "How far from the run",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "startLimit": {
           "description": "An edge the start is trimmed back or carried on straight to, as a facing's inner edge meets the edge beside it; left out for none",
@@ -1796,11 +1907,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1850,11 +1963,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1890,7 +2005,8 @@
         },
         "radius": {
           "description": "The arc's radius",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -1909,11 +2025,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "role": {
           "description": "What the edge is: an outline makes pieces, the others are drawn and printed in their own style",
@@ -1969,11 +2087,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -1982,6 +2102,7 @@
         "sources": {
           "description": "The points and edges to copy; an edge brings its ends",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "integer",
             "minimum": 1
@@ -1989,7 +2110,8 @@
         },
         "suffix": {
           "description": "Added to each copy's name",
-          "type": "string"
+          "type": "string",
+          "maxLength": 16
         },
         "pivot": {
           "description": "The point it turns about",
@@ -1998,7 +2120,8 @@
         },
         "angle": {
           "description": "How far it turns, anticlockwise",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -2017,11 +2140,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -2030,6 +2155,7 @@
         "sources": {
           "description": "The points and edges to copy; an edge brings its ends",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "integer",
             "minimum": 1
@@ -2037,7 +2163,8 @@
         },
         "suffix": {
           "description": "Added to each copy's name",
-          "type": "string"
+          "type": "string",
+          "maxLength": 16
         },
         "axis": {
           "description": "The line to reflect in: an edge, two points, or a point and an angle",
@@ -2063,7 +2190,8 @@
         },
         "angle": {
           "description": "With axis.a only: the line's direction",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -2082,11 +2210,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -2095,6 +2225,7 @@
         "sources": {
           "description": "The points and edges to copy; an edge brings its ends",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "integer",
             "minimum": 1
@@ -2102,7 +2233,8 @@
         },
         "suffix": {
           "description": "Added to each copy's name",
-          "type": "string"
+          "type": "string",
+          "maxLength": 16
         },
         "mode": {
           "description": "polar: a length at an angle; cartesian: across and down",
@@ -2113,19 +2245,23 @@
         },
         "length": {
           "description": "polar: how far",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "angle": {
           "description": "polar: which way",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "dx": {
           "description": "cartesian: how far to the right",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "dy": {
           "description": "cartesian: how far down",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "pivot": {
           "description": "With rotate: the point the copies turn about",
@@ -2134,7 +2270,8 @@
         },
         "rotate": {
           "description": "With pivot: how far the copies turn",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -2153,11 +2290,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -2166,6 +2305,7 @@
         "path": {
           "description": "The edges around the piece, clockwise",
           "type": "array",
+          "maxItems": 2000,
           "items": {
             "type": "object",
             "properties": {
@@ -2180,7 +2320,8 @@
               },
               "allowance": {
                 "description": "The edge's own seam allowance, when it has one",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               },
               "allowanceEnd": {
                 "description": "How the edge's allowance ends where it meets its neighbours: plain, where their cutting lines meet, or mirror, their allowance reflected in the edge, as a hem's ends are so it lies flat turned up. Plain when absent",
@@ -2195,7 +2336,8 @@
         },
         "allowance": {
           "description": "The seam allowance",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "grainline": {
           "description": "Left out for none",
@@ -2203,7 +2345,8 @@
           "properties": {
             "angle": {
               "description": "At an angle through the middle of the piece",
-              "type": "string"
+              "type": "string",
+              "maxLength": 1000
             },
             "start": {
               "description": "Or between two points: the first",
@@ -2221,6 +2364,7 @@
         "notches": {
           "description": "Notches on the seam line",
           "type": "array",
+          "maxItems": 500,
           "items": {
             "type": "object",
             "properties": {
@@ -2236,7 +2380,8 @@
               },
               "position": {
                 "description": "With edge: the distance from the edge's start",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               }
             },
             "additionalProperties": false
@@ -2245,6 +2390,7 @@
         "markings": {
           "description": "Points and lines marked on the piece",
           "type": "array",
+          "maxItems": 500,
           "items": {
             "type": "object",
             "properties": {
@@ -2268,11 +2414,13 @@
               },
               "spacing": {
                 "description": "stitch: the distance between holes, adjusted to fit",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               },
               "size": {
                 "description": "stitch: the hole size",
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               }
             },
             "additionalProperties": false
@@ -2281,6 +2429,7 @@
         "darts": {
           "description": "Darts whose seam allowance is a cap, shaped as the dart folds",
           "type": "array",
+          "maxItems": 500,
           "items": {
             "type": "object",
             "properties": {
@@ -2336,7 +2485,8 @@
           "properties": {
             "color": {
               "description": "Its own colour, as #rrggbb",
-              "type": "string"
+              "type": "string",
+              "maxLength": 7
             },
             "style": {
               "description": "How it is filled: as its material, a tint or a hatch",
@@ -2366,11 +2516,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -2379,6 +2531,7 @@
         "sideA": {
           "description": "The edges of side A, in order along the seam",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "object",
             "properties": {
@@ -2399,6 +2552,7 @@
         "sideB": {
           "description": "The edges of side B",
           "type": "array",
+          "maxItems": 20000,
           "items": {
             "type": "object",
             "properties": {
@@ -2422,11 +2576,13 @@
         },
         "ease": {
           "description": "How much longer side B should be than side A",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "tolerance": {
           "description": "How far the difference may be from the ease",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -2445,11 +2601,13 @@
         },
         "type": {
           "description": "The kind of object, as in the headings on this page",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "name": {
           "description": "The name shown and used in formulas; an edge named after its ends leaves it out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "locked": {
           "description": "Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not",
@@ -2476,30 +2634,36 @@
             },
             "position": {
               "description": "With edge: how far along it, 0 to 1",
-              "type": "string"
+              "type": "string",
+              "maxLength": 1000
             }
           },
           "additionalProperties": false
         },
         "x": {
           "description": "A free note: its place across",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "y": {
           "description": "A free note: its place down",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "dx": {
           "description": "A hung note: how far right of what it hangs from",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "dy": {
           "description": "A hung note: how far down",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         },
         "text": {
           "description": "The text, with draft values in {= }",
-          "type": "string"
+          "type": "string",
+          "maxLength": 2000
         },
         "size": {
           "description": "The text size in points",
@@ -2532,7 +2696,8 @@
         },
         "font": {
           "description": "The font family it prints in; left out for the default sans-serif",
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "bold": {
           "description": "Whether it is bold",
@@ -2561,20 +2726,24 @@
             "paths": {
               "description": "Its paths, drawn in order",
               "type": "array",
+              "maxItems": 1000,
               "items": {
                 "type": "object",
                 "properties": {
                   "d": {
                     "description": "Path data in mm from the drawing's top left, with only M, L, C and Z, absolute",
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000000
                   },
                   "fill": {
                     "description": "Its fill colour as #rrggbb; left out when not filled",
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 7
                   },
                   "stroke": {
                     "description": "Its stroke colour as #rrggbb; left out when not stroked",
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 7
                   },
                   "strokeWidth": {
                     "description": "Its stroke width in mm",

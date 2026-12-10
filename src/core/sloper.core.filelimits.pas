@@ -1,0 +1,131 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// The limits of the file formats: the most characters a text member holds,
+// the most items in a list and the largest file, for patterns, measurements,
+// layouts and drapes, with the checks that refuse a value over one. The
+// member tables (Sloper.Core.FileInfo, Sloper.Core.OperationInfo) give each
+// member its limit from here, so the reference pages and schemas show them.
+// See Data standards in the design. No LCL dependency.
+unit Sloper.Core.FileLimits;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+const
+  // Text, in characters (code points)
+  NAME_MAX_LENGTH = 64;
+  SUFFIX_MAX_LENGTH = 16;
+  SIZE_NAME_MAX_LENGTH = 32;
+  TITLE_MAX_LENGTH = 100;
+  // A font, paper, profile or material name, or a page's caption
+  SHORT_TEXT_MAX_LENGTH = 64;
+  // A formula as stored, in ID form
+  FORMULA_MAX_LENGTH = 1000;
+  DESCRIPTION_MAX_LENGTH = 500;
+  NOTE_TEXT_MAX_LENGTH = 2000;
+  NOTES_MAX_LENGTH = 10000;
+  FILE_PATH_MAX_LENGTH = 1024;
+  IDENTITY_MAX_LENGTH = 64;
+  // #rrggbb
+  COLOR_MAX_LENGTH = 7;
+  // A stamp's path data
+  DRAWING_DATA_MAX_LENGTH = 1000000;
+
+  // Lists, in items
+  OBJECTS_MAX_ITEMS = 20000;
+  VARIABLES_MAX_ITEMS = 2000;
+  MATERIALS_MAX_ITEMS = 100;
+  // A piece's outline, a curve path's points or an offset edge's run
+  PATH_MAX_ITEMS = 2000;
+  // A piece's notches, markings or darts
+  MARKS_MAX_ITEMS = 500;
+  DRAWING_PATHS_MAX_ITEMS = 1000;
+  // A list of object IDs, which can name every object
+  ID_LIST_MAX_ITEMS = OBJECTS_MAX_ITEMS;
+  MEASUREMENTS_MAX_ITEMS = 2000;
+  SIZES_MAX_ITEMS = 100;
+  SOURCES_MAX_ITEMS = 100;
+  PLACEMENTS_MAX_ITEMS = 5000;
+  SHEET_NOTES_MAX_ITEMS = 200;
+  EXCLUDED_PAGES_MAX_ITEMS = 1000;
+  // Any list without a limit of its own
+  LIST_MAX_ITEMS = 1000;
+
+  // Whole files, in bytes
+  PATTERN_MAX_BYTES = 32 * 1024 * 1024;
+  LAYOUT_MAX_BYTES = PATTERN_MAX_BYTES;
+  DRAPE_MAX_BYTES = PATTERN_MAX_BYTES;
+  MEASUREMENTS_MAX_BYTES = 4 * 1024 * 1024;
+
+// The characters of UTF-8 text: its code points, not its bytes
+function CharacterCount(const Text: string): integer;
+// True when Text has at most MaxLength characters; else Message says so,
+// naming the member as What gives it ("Object 6's name")
+function CheckTextLength(const Text: string; MaxLength: integer; const What: string; out Message: string): boolean;
+// True when a list of Count items is within MaxItems; else Message says so
+function CheckListLength(Count, MaxItems: integer; const What: string; out Message: string): boolean;
+
+resourcestring
+  rsLimitTextLength = '%s has %d characters; the most is %d';
+  rsLimitListLength = '%s has %d items; the most is %d';
+
+implementation
+
+uses
+  SysUtils;
+
+const
+  // The top two bits of a byte that continues a UTF-8 character
+  UTF8_CONTINUATION_MASK = $C0;
+  UTF8_CONTINUATION = $80;
+
+function CharacterCount(const Text: string): integer;
+var
+  Index: integer;
+begin
+  Result := 0;
+  for Index := 1 to Length(Text) do
+    if (Ord(Text[Index]) and UTF8_CONTINUATION_MASK) <> UTF8_CONTINUATION then
+      Inc(Result);
+end;
+
+function CheckTextLength(const Text: string; MaxLength: integer; const What: string; out Message: string): boolean;
+var
+  Count: integer;
+begin
+  Message := '';
+  // A character is at least one byte, so short text needs no counting
+  if Length(Text) <= MaxLength then
+    Exit(True);
+  Count := CharacterCount(Text);
+  Result := Count <= MaxLength;
+  if not Result then
+    Message := Format(rsLimitTextLength, [What, Count, MaxLength]);
+end;
+
+function CheckListLength(Count, MaxItems: integer; const What: string; out Message: string): boolean;
+begin
+  Message := '';
+  Result := Count <= MaxItems;
+  if not Result then
+    Message := Format(rsLimitListLength, [What, Count, MaxItems]);
+end;
+
+end.
