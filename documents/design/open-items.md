@@ -15,6 +15,7 @@ Agreed, but not built.
 **General**
 
 - **Translation**, for the community release (see Translation in the overview).
+- **Limits in the file formats** (#349): fixed limits on every text member, every list and the whole file, and a check of one file on its own. Designed in [Limits in the file formats](#limits-in-the-file-formats) below.
 
 **Web Measurements app**
 
@@ -122,6 +123,103 @@ Agreed, but not built.
 - Alt-click to cycle coincident lines on a real desktop, as some window managers take it.
 - DXF-AAMA on a real cutting system, checking the layers and file-level text.
 - Machine SVG and DXF on a real cutter, and whether labels need a single-stroke font.
+
+### Limits in the file formats
+
+Planned (#349). Most text in the files has no limit now. A pattern can hold a 50 MB name or note, and every app loads it. Drawing it is then slow wherever the text is laid out. The limits become part of each format, so every app and the schemas agree on what a valid file is.
+
+**What is limited.** Patterns, measurements, layouts and drapes, and the clipboard fragment, which is read as a pattern.
+
+- Every text member has a length limit, in characters (code points), not bytes, as the tour loader counts.
+- Every list has a limit on its items.
+- Every file has a size limit, checked before it is parsed.
+- The settings, recent files and catalogue are the apps' own files and keep no limits. Tours keep theirs (`TOUR_MAX_TEXT` and the others).
+
+**Where the limits live.**
+
+- One unit, `Sloper.Core.FileLimits`, holds the constants and the checks (`CheckTextLength`, `CheckListLength`), with their messages.
+- `TOperationMember` gains `MaxLength` and `MaxItems`. The tables in `Sloper.Core.FileInfo` and `Sloper.Core.OperationInfo` give them from the constants.
+- Formula members take the formula limit by their kind, so an operation's table does not repeat it.
+- A test fails for a text or list member with no limit, so a new member cannot leave one out.
+- The File formats page shows each member's limit. The schemas give `maxLength` and `maxItems`, and `check-schemas.py` then checks them too.
+
+**Loading.**
+
+- A file over a limit is refused, with a message naming the member, and the object's ID for a pattern: `Object 6's name has 80 characters; the most is 64`. Nothing is trimmed, as a trimmed name or formula would change the pattern.
+- The size limit is checked on the bytes, before parsing: `The file is 40 MB; the most a pattern can be is 32 MB`.
+- A formula is counted in ID form, as stored. Note text counts with its `{= }` fields in ID form too.
+
+**Editing.** The apps never save a file they would refuse.
+
+- Commands and the Automation API refuse a value over a limit, with the same message (`LastError`, `LastErrorField`).
+- Adding past a list's limit is refused: `The pattern has 20,000 objects, the most it can hold`.
+- The edit boxes stop typing and pasting at the limit: `MaxLength` on the desktop, `maxlength` on the web. The web takes the limits from the engine (`editor_tables`), so the TypeScript keeps no copy.
+- A copy's name stays within the name limit. `NextFreeName` and a transform's `suffix` shorten the base so the whole name fits, then make it unique as now (`A`→`A2`).
+
+**Imports.** They convert other files, so they shorten text rather than refuse it, and say so in the report.
+
+- Seamly2D and Valentina measurement files: a description over the limit is shortened. A name over the name limit, which patterns would refer to, is left out and listed.
+- SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`; a drawing whose path data is over the limit is refused.
+- Import Variables reads patterns, which are already within the limits.
+
+**The limits.** Starting points; a limit can be raised later, but lowering one could refuse files people have saved. The largest in the examples and regression patterns today is in brackets.
+
+| Text | Members | Limit |
+| --- | --- | --- |
+| Names | an object's `name`, `variables[].name`, `materials[].name`, `measurements[].key` | 64 (26) |
+| Copy suffix | a rotate's, mirror's or move's `suffix` | 16 |
+| Sizes | `sizes[]`, `sources[].size`, `body.size` | 32 |
+| Titles | the `name` of a measurement file, layout or drape | 100 (23) |
+| Short settings | note `font`, `sheetNotes[].font`, `output.paper`, `output.profile`, `output.outputProfile`, `output.material`, `output.excludedPages[]` | 64 |
+| Formulas | `variables[].formula` and every member an object takes as a formula | 1000 (47) |
+| Descriptions | `variables[].description`, `measurements[].description` | 500 (75) |
+| Note text | note `text`, `sheetNotes[].text` | 2000 (91) |
+| Notes | `notes` of a pattern or measurement file | 10,000 (316) |
+| File paths | `measurementFile`, `sources[].pattern`, `sources[].measurementFile`, `body.measurementFile` | 1024 (30) |
+| Identity | a pattern's `identity` | 64 (36) |
+| Drawing | a stamp's `paths[].d` | 1,000,000 |
+
+Colours keep their `#rrggbb` pattern, which fixes their length.
+
+| List | Limit |
+| --- | --- |
+| A pattern's `objects` | 20,000 (97) |
+| `variables` | 2000 (13) |
+| `materials` | 100 |
+| A path's or curve path's points (`path`, `nodes`) | 2000 (14) |
+| A piece's `notches`, `markings` | 500 each (5) |
+| A note's `paths` | 1000 |
+| A list of object IDs (a transform's objects, a seam's sides, `hiddenPieces`, `pieceOrder`) | 20,000, as `objects` |
+| `measurements` | 2000 (72, the catalogue) |
+| `sizes`, and so each measurement's `values` | 100 (5) |
+| `sources` of a layout or drape | 100 (17) |
+| `placements` of a layout or drape | 5000 (4) |
+| `sheetNotes` | 200 |
+| `output.excludedPages` | 1000 |
+| Any other list | 1000 |
+
+| File | Limit |
+| --- | --- |
+| Pattern, layout, drape | 32 MB |
+| Measurements | 4 MB |
+
+**Checking one file on its own.** `opensloper-cli check` evaluates a pattern with its measurements, so it needs both. A new command checks one file's validity alone:
+
+- `opensloper-cli validate FILE [--json]` takes a `.sloper`, `.slm`, `.slayout` or `.sdrape`, by its `format`.
+- It loads the file as the apps do, with every loader check and limit, and reads no other file. It does not evaluate the draft, so a pattern needs no measurements.
+- It exits 0 for a valid file, 1 for an invalid one with its problems, 2 for a usage error or a file it cannot read, as `check` does.
+- `--json` prints `{"valid": true}` or `{"valid": false, "problems": [...]}`.
+- It is a separate command, not an option of `check`, because it answers a different question: whether the file is well formed, not whether the draft has problems.
+
+**Steps.**
+
+1. `Sloper.Core.FileLimits`, the members' limits in the tables, the File formats page and the schemas, with the test that every member has one.
+2. The limits in the four loaders, with tests at and over each.
+3. The limits in the commands, the Automation API, copy names and the edit boxes, desktop and web.
+4. The imports.
+5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.
+
+When built, the rules move to Files in the overview, and `validate` to the Automation API and command line.
 
 ## Open questions
 
