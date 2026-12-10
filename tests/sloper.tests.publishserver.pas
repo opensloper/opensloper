@@ -961,6 +961,7 @@ begin
   AssertTrue('zoom area', Pos(';toolZoom=Z;', Commands) > 0);
   AssertTrue('back to tray', Pos(';removePiece=Delete;', Commands) > 0);
   AssertFalse('no design tools', Pos(';toolPoint=', Commands) > 0);
+  AssertEquals('the text limits', 2000, Answer.Objects['limits'].Integers['noteText']);
 end;
 
 procedure TTestPublishServer.TestNotTools;

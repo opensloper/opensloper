@@ -76,7 +76,7 @@ function MeasurementsMethods: TApiMethodArray;
 implementation
 
 uses
-  Math, Sloper.API.Rpc, Sloper.API.Server, Sloper.Core.Geometry, Sloper.Core.JSON,
+  Math, Sloper.API.Rpc, Sloper.Core.FileLimits, Sloper.API.Server, Sloper.Core.Geometry, Sloper.Core.JSON,
   Sloper.Core.Measurements, Sloper.Core.SeamlyFormat, Sloper.Core.Shortcuts, Sloper.Output.BodyFigureSVG;
 
 const
@@ -88,8 +88,9 @@ resourcestring
   rsMeasurementsText = 'The contents of the .slm file';
   rsMeasurementsUnit = 'The unit the table shows values in: mm (the default), cm or in';
   rsMeasurementsState = 'Reads the current measurement set';
-  rsMeasurementsTables = 'The Measurements app''s keyboard shortcuts';
-  rsMeasurementsTablesReturns = '`shortcuts` for the commands, as in the desktop app';
+  rsMeasurementsTables = 'The Measurements app''s keyboard shortcuts, and the most characters each kind of text can have';
+  rsMeasurementsTablesReturns = '`shortcuts` for the commands, as in the desktop app; ' +
+    '`limits`, the most characters each kind of text can have, by kind: `name`, `suffix`, `sizeName`, `title`, `shortText`, `formula`, `description`, `noteText`, `notes` and `filePath`';
   rsMeasurementsSnapshot = 'The set as text, without counting it as saved';
   rsMeasurementsSnapshotReturns = '`text`, the contents of the .slm file';
   rsMeasurementsSaved = 'Counts the text written to a file as saved. Later edits remain unsaved';
@@ -698,7 +699,7 @@ begin
       if not FDocument.OpenText(RequireString(Params, 'text'), Reason) then
         raise EApiError.Create(RPC_REFUSED, Reason);
     'measurements_state': ;
-    'measurements_tables': Exit(TJSONObject.Create(['shortcuts', ShortcutsToJSON(saMeasurements)]));
+    'measurements_tables': Exit(TJSONObject.Create(['shortcuts', ShortcutsToJSON(saMeasurements), 'limits', TextLimitsToJSON]));
     'measurements_text': Exit(TJSONObject.Create(['text', FDocument.SnapshotText]));
     'measurements_saved': FDocument.MarkTextSaved(RequireString(Params, 'text'));
     'measurements_mark_unsaved': FDocument.MarkUnsaved;

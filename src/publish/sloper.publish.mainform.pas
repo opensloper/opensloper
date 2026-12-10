@@ -280,7 +280,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
+  Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
   Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
   Sloper.Core.Settings, Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
@@ -605,6 +605,7 @@ begin
   AddLabel(rsChooseNote).WordWrap := True;
   AddLabel(rsSheetNote);
   FNoteMemo := TMemo.Create(Self);
+  FNoteMemo.MaxLength := NOTE_TEXT_MAX_LENGTH;
   FNoteMemo.Height := NOTE_MEMO_HEIGHT;
   FNoteMemo.OnChange := @NoteChange;
   PlaceRow(FNoteMemo);

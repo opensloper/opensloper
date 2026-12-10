@@ -102,7 +102,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Math, Types, LCLIntf, Sloper.Core.Materials, Sloper.Core.Units, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Math, Types, LCLIntf, Sloper.Core.FileLimits, Sloper.Core.Materials, Sloper.Core.Units, Sloper.UI.Spacing;
 
 const
   DIALOG_WIDTH96 = 640;
@@ -239,6 +239,8 @@ var
   function AddEdit(Host: TWinControl): TEdit;
   begin
     Result := TEdit.Create(Self);
+    // The lengths are formulas; the name is set below
+    Result.MaxLength := FORMULA_MAX_LENGTH;
     Result.Parent := Host;
     Result.Align := alTop;
     Result.Top := Host.ControlCount * 100;
@@ -272,6 +274,7 @@ begin
   SpaceBetween(FFields);
   AddCaption(FFields, rsMaterialsName).BorderSpacing.Top := 0;
   FNameEdit := AddEdit(FFields);
+  FNameEdit.MaxLength := NAME_MAX_LENGTH;
 
   AddCaption(FFields, rsMaterialsColour);
   Row := AddRow;

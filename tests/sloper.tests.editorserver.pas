@@ -995,6 +995,8 @@ begin
     FreeAndNil(Params);
   end;
   // The first size takes the set's values
+  Call('measurements_tables');
+  AssertEquals('the text limits', 32, Answer.Objects['limits'].Integers['sizeName']);
   Call('measurements_add_size', '{"name":"M"}');
   AssertEquals('M', Sizes);
   AssertEquals('the value kept', '700', Values);
@@ -2432,6 +2434,8 @@ var
   Found: boolean;
 begin
   Call('editor_tables');
+  AssertEquals('the text limits', 64, Answer.Objects['limits'].Integers['name']);
+  AssertEquals('formula', 1000, Answer.Objects['limits'].Integers['formula']);
   Tools := Answer.Arrays['tools'];
   AssertEquals('every tool', 12, Tools.Count);
   AssertEquals('first', 'select', Tools.Objects[0].Strings['name']);
