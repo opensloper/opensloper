@@ -13,6 +13,8 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- The file formats have limits: each text has a most characters, each list a most items, and each file a most size, given on the File formats page and in the schemas. The apps refuse to open a file over them, refuse an edit that would go over them with the reason, and stop their edit boxes at them; imported Seamly2D and Valentina measurements are shortened to fit, with a note in the report (#349).
+- `opensloper-cli validate FILE [--json]` checks that one pattern, measurement, layout or drape file is well formed and within the limits, without its measurements or evaluating it (#349).
 - Each step of a guided tour has Read more, which opens the tutorial at that part, and some steps offer other pages of the user guide beside it, such as Rounded corners or Seams (#337).
 - The tote bag and card wallet tutorials show pictures of the app at some steps, with the tour's bubble pointing at the tool or box to use, made from the web app by `opensloper-make.sh docs --pictures` (#337).
 - The web apps can open and save files in a library on a storage server the site hosting them offers, with the computer's own files a click away; without one they work as before (#331).

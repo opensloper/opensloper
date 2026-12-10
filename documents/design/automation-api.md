@@ -4,7 +4,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md).
 
 ## Command line
 
-`opensloper-cli` is built on the LCL-free core and ConsoleTools; its commands are on the generated Command line page, from the tables in `Sloper.CLI.Arguments`, which also build the parser. `check` exits with 0 for no problems, 1 for problems and 2 for a usage or file error, so it works in tests and CI. The commands are in `Sloper.CLI.Commands`, whose `RunCli` takes the arguments as a list and writes to the text files it is given, so `Sloper.Tests.CLI` runs every command in the test program, on copies of the examples, with no built program needed.
+`opensloper-cli` is built on the LCL-free core and ConsoleTools; its commands are on the generated Command line page, from the tables in `Sloper.CLI.Arguments`, which also build the parser. `check` exits with 0 for no problems, 1 for problems and 2 for a usage or file error, so it works in tests and CI. `validate FILE [--json]` checks one file on its own, as the [data standards](data-standards.md) describe, with the same exit codes. The commands are in `Sloper.CLI.Commands`, whose `RunCli` takes the arguments as a list and writes to the text files it is given, so `Sloper.Tests.CLI` runs every command in the test program, on copies of the examples, with no built program needed.
 
 ## Automation API
 

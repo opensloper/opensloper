@@ -55,6 +55,11 @@ type
     procedure TestCheckProblems;
     procedure TestCheckJSON;
     procedure TestCheckUnknownSize;
+    // validate: each kind of file on its own, valid or not, as text or JSON
+    procedure TestValidate;
+    procedure TestValidateInvalid;
+    procedure TestValidateByFormatMember;
+    procedure TestValidateNeedsAFile;
     procedure TestLayoutThenExport;
     procedure TestExportNeedsLayout;
     procedure TestExportBadFormat;
@@ -280,6 +285,79 @@ begin
   CopyExample(ConcatPaths(['skirt-block', 'skirt.slm']));
   AssertEquals(EXIT_FAILURE, Run(['check', Pattern, '-s', 'XXL']));
   AssertEquals(Format(rsMeasurementUnknownSize, ['XXL']), FErr.Trim);
+end;
+
+procedure TTestCLI.TestValidate;
+var
+  Pattern, Measurements: string;
+  Report: TJSONData;
+begin
+  // A pattern needs no measurements to be valid
+  Pattern := CopyExample(ConcatPaths(['skirt-block', 'skirt-block.sloper']));
+  AssertEquals(FErr, 0, Run(['validate', Pattern]));
+  AssertEquals(Format(rsValidateValid, ['skirt-block.sloper']), FOut.Trim);
+  Measurements := CopyExample(ConcatPaths(['skirt-block', 'skirt.slm']));
+  AssertEquals(FErr, 0, Run(['validate', Measurements]));
+  AssertEquals(FErr, 0, Run(['layout', Pattern]));
+  AssertEquals(FErr, 0, Run(['validate', InFolder('skirt-block.slayout')]));
+  AssertEquals(FErr, 0, Run(['validate', GuessedBodiceDrape]));
+  AssertEquals(FErr, 0, Run(['validate', Pattern, '--json']));
+  Report := GetJSON(FOut);
+  try
+    AssertEquals('{ "valid" : true }', Report.AsJSON);
+  finally
+    FreeAndNil(Report);
+  end;
+end;
+
+procedure TTestCLI.TestValidateInvalid;
+const
+  PROBLEM = 'The member name has 101 characters; the most is 100';
+var
+  Measurements, Err: string;
+  Report: TJSONObject;
+begin
+  Measurements := InFolder('long.slm');
+  AssertTrue(Err, WriteTextFile(Measurements, '{"format": "measurements", "version": 1, "name": "' + StringOfChar('n', 101) +
+    '", "measurements": []}', Err));
+  AssertEquals(EXIT_PROBLEMS, Run(['validate', Measurements]));
+  AssertEquals(Format(rsValidateInvalid, ['long.slm', PROBLEM]), FOut.Trim);
+  AssertEquals(EXIT_PROBLEMS, Run(['validate', Measurements, '--json']));
+  Report := TJSONObject(GetJSON(FOut));
+  try
+    AssertFalse(Report.Booleans['valid']);
+    AssertEquals(1, Report.Arrays['problems'].Count);
+    AssertEquals(PROBLEM, Report.Arrays['problems'].Strings[0]);
+  finally
+    FreeAndNil(Report);
+  end;
+  // A pattern file holding something else is not a pattern
+  AssertTrue(Err, WriteTextFile(InFolder('other.sloper'), '{"format": "measurements", "version": 1, "measurements": []}', Err));
+  AssertEquals(EXIT_PROBLEMS, Run(['validate', InFolder('other.sloper')]));
+end;
+
+procedure TTestCLI.TestValidateByFormatMember;
+var
+  Err: string;
+begin
+  AssertTrue(Err, WriteTextFile(InFolder('set.json'), '{"format": "measurements", "version": 1, "measurements": []}', Err));
+  AssertEquals(FErr, 0, Run(['validate', InFolder('set.json')]));
+  AssertTrue(Err, WriteTextFile(InFolder('none.json'), '{"version": 1}', Err));
+  AssertEquals(EXIT_PROBLEMS, Run(['validate', InFolder('none.json')]));
+  AssertEquals(Format(rsValidateInvalid, ['none.json', rsValidateNoFormat]), FOut.Trim);
+  AssertTrue(Err, WriteTextFile(InFolder('odd.json'), '{"format": "tour", "version": 1}', Err));
+  AssertEquals(EXIT_PROBLEMS, Run(['validate', InFolder('odd.json')]));
+  AssertEquals(Format(rsValidateInvalid, ['odd.json', Format(rsValidateUnknownFormat, ['tour'])]), FOut.Trim);
+  AssertTrue(Err, WriteTextFile(InFolder('broken.json'), '{"format": ', Err));
+  AssertEquals('not JSON is not valid', EXIT_PROBLEMS, Run(['validate', InFolder('broken.json')]));
+end;
+
+procedure TTestCLI.TestValidateNeedsAFile;
+begin
+  AssertEquals(EXIT_FAILURE, Run(['validate']));
+  AssertEquals(Format(rsNeedFile, ['validate']), FErr.Trim);
+  AssertEquals(EXIT_FAILURE, Run(['validate', InFolder('none.slm')]));
+  AssertEquals(Format(rsFileNotFound, [InFolder('none.slm')]), FErr.Trim);
 end;
 
 procedure TTestCLI.TestLayoutThenExport;

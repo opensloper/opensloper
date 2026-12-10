@@ -100,11 +100,13 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 | Pattern, layout, drape | 32 MB |
 | Measurements | 4 MB |
 
-**Checking one file on its own.** Planned. `opensloper-cli check` evaluates a pattern with its measurements, so it needs both. A new command checks one file's validity alone:
+**Checking one file on its own.** Built. `opensloper-cli check` evaluates a pattern with its measurements, so it needs both. A new command checks one file's validity alone:
 
-- `opensloper-cli validate FILE [--json]` takes a `.sloper`, `.slm`, `.slayout` or `.sdrape`, by its `format`.
+- `opensloper-cli validate FILE [--json]` takes a `.sloper`, `.slm`, `.slayout` or `.sdrape`.
+- It knows the format by the extension, so the loader checks the file's size before reading it. A file with another name is known by its `format` member.
 - It loads the file as the apps do, with every loader check and limit, and reads no other file. It does not evaluate the draft, so a pattern needs no measurements.
-- It exits 0 for a valid file, 1 for an invalid one with its problems, 2 for a usage error or a file it cannot read, as `check` does.
+- It exits 0 for a valid file and 1 for an invalid one, with its problem. That includes text that is not JSON, or a format it does not know. It exits 2 for a usage error, or a file that is missing or cannot be read, as `check` does.
+- The loaders stop at the first problem, so `problems` holds one.
 - `--json` prints `{"valid": true}` or `{"valid": false, "problems": [...]}`.
 - It is a separate command, not an option of `check`, because it answers a different question: whether the file is well formed, not whether the draft has problems.
 
@@ -118,6 +120,6 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
    3. Copy names. (done)
    4. The edit boxes, desktop and web. (done)
 4. The imports. (done)
-5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.
+5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`. (done)
 
-When built, `validate` is also described in the [Automation API and command line](automation-api.md).
+`validate` is also described in the [Automation API and command line](automation-api.md).
