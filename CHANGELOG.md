@@ -14,6 +14,7 @@ Changed, Fixed and Removed under each version.
 ## Unreleased
 
 - Each step of a guided tour has Read more, which opens the tutorial at that part, and some steps offer other pages of the user guide beside it, such as Rounded corners or Seams (#337).
+- The tote bag and card wallet tutorials show pictures of the app at some steps, with the tour's bubble pointing at the tool or box to use, made from the web app by `opensloper-make.sh docs --pictures` (#337).
 - The web apps can open and save files in a library on a storage server the site hosting them offers, with the computer's own files a click away; without one they work as before (#331).
 - The web Design app's Measurements tab says when saving the set's file was refused, instead of that it was saved (#331).
 - In the web Design app, the ghost of a Rotate, Mirror or Move Copy being placed follows a pointer that moves on straight after the first click, instead of staying where it was clicked until the next move (#333).

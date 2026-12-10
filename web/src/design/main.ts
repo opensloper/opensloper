@@ -1769,6 +1769,7 @@ class DesignApp {
         this.canvas.revealPlace(model);
         return this.canvas.clientAt(model);
       },
+      drawing: () => this.canvas.drawingBox(),
       guideAddress: (link) => new URL(link, this.about.guide).href,
       undo: async () => this.document.undo(),
       save: () => {

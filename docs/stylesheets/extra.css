@@ -22,3 +22,10 @@
   max-height: 80vh;
   width: auto;
 }
+
+/* A picture of the app at a tour's step, given { .app }: a thin border, so
+   it stands apart from the page */
+.md-typeset img.app {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 4px;
+}

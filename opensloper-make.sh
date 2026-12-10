@@ -51,14 +51,16 @@ Commands:
   pr-check               format, check, test and build, as before a pull
                          request; stops at the first that fails, and lists
                          the files format changed, to commit
-  docs [--serve] [--offline] [--dev] [--reinstall]
+  docs [--serve] [--offline] [--dev] [--reinstall] [--pictures]
                          regenerate docs/reference/ and build the site into
                          release/site_docs, named with APP_VERSION; --serve
                          previews it, --offline also builds the copy the
                          downloads ship into release/site_offline, --dev
                          builds it instead as the development docs (named
                          with the commit, for /dev/) into release/site_dev,
-                         --reinstall makes the Python venv again
+                         --reinstall makes the Python venv again,
+                         --pictures also makes the pictures the tours name
+                         from the web app (build it first with web)
   devdocs                build the developer documentation of the code with
                          PasDoc into release/dev_docs (PASDOC names pasdoc
                          when it is not on PATH); Pages publishes it under /dev/pasdoc/
@@ -514,14 +516,37 @@ cmd_pr_check() {
 # --offline also builds the copy of the site that package puts in each
 # download as data/help, read from disk: pages are linked as .../index.html,
 # search works without a server, and the web fonts give way to the system's.
+# The pictures the bundled tours name, into docs/tutorials/images/, by
+# web/tools/pictures.ts driving the built web app (opensloper-make.sh web)
+# through each tour in headless Chromium (CHROMIUM overrides its path)
+make_tour_pictures() {
+  local npm=""
+  if command -v npm > /dev/null; then
+    npm="$(command -v npm)"
+  elif [ -x venv/bin/npm ]; then
+    npm="$PWD/venv/bin/npm"
+  fi
+  if [ -z "$npm" ] || [ ! -d web/node_modules ]; then
+    echo "docs --pictures: needs npm, and npm ci run in web" >&2
+    return 1
+  fi
+  if [ ! -f web/out/design/index.html ]; then
+    echo "docs --pictures: build the web app first: ./opensloper-make.sh web" >&2
+    return 1
+  fi
+  echo "Tour pictures, from the web app"
+  PATH="$(dirname "$npm"):$PATH" "$npm" --prefix web run --silent pictures
+}
+
 cmd_docs() {
-  local cli=release/opensloper-cli serve=0 offline=0 dev=0 reinstall=0 arg topic
+  local cli=release/opensloper-cli serve=0 offline=0 dev=0 reinstall=0 pictures=0 arg topic
   for arg in "$@"; do
     case "$arg" in
       --serve) serve=1 ;;
       --offline) offline=1 ;;
       --dev) dev=1 ;;
       --reinstall) reinstall=1 ;;
+      --pictures) pictures=1 ;;
       *)
         echo "docs: unknown option $arg" >&2
         exit 2
@@ -560,6 +585,10 @@ cmd_docs() {
       grep -q '^<!-- tour ' "$page" || continue
       "$cli" doc "$page" -o "data/tours/$(basename "$page" .md).tour.json" || exit 1
     done
+    # The pictures the tours name, from the web app in a headless browser
+    if [ "$pictures" -eq 1 ]; then
+      make_tour_pictures || exit 1
+    fi
     # Tutorial pictures, as listed in docs/tutorials/images.list
     mkdir -p docs/tutorials/images
     grep -v '^#' docs/tutorials/images.list | while read -r image pattern upto; do

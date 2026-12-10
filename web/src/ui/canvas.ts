@@ -833,6 +833,32 @@ export class PatternCanvas implements CanvasToolHost {
     return { x: box.left + at.x, y: box.top + at.y };
   }
 
+  // The drawing on the screen, in client pixels, cut to the canvas, with the
+  // canvas's own box; undefined when nothing is drawn
+  drawingBox():
+    | {
+        drawn: { left: number; top: number; right: number; bottom: number };
+        canvas: { left: number; top: number; right: number; bottom: number };
+      }
+    | undefined {
+    const bounds = sceneBounds(this.scene);
+    if (bounds === undefined) {
+      return undefined;
+    }
+    const canvas = this.element.getBoundingClientRect();
+    const first = this.clientAt({ x: bounds.minX, y: bounds.minY });
+    const second = this.clientAt({ x: bounds.maxX, y: bounds.maxY });
+    return {
+      drawn: {
+        left: Math.max(canvas.left, Math.min(first.x, second.x)),
+        top: Math.max(canvas.top, Math.min(first.y, second.y)),
+        right: Math.min(canvas.right, Math.max(first.x, second.x)),
+        bottom: Math.min(canvas.bottom, Math.max(first.y, second.y)),
+      },
+      canvas: { left: canvas.left, top: canvas.top, right: canvas.right, bottom: canvas.bottom },
+    };
+  }
+
   // A point shown, by its name
   pointAt(id: string): Vec2 | undefined {
     return this.scene.points.find((point) => point.id === id);

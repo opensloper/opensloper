@@ -84,7 +84,9 @@ resourcestring
   rsTourStateReturns = 'The step: `index` from 0, `count`, `id`, `say`, `point` and `wait` as the tour file has them ' +
     '(null when none), `place` {x, y} in mm, the middle of the object `point` names (null when it names none drawn), ' +
     '`showMe` when it has calls, `last`, and `status` (waiting, done or differs) with `message` saying ' +
-    'what differs. Also the tour''s `title` and `tutorial`';
+    'what differs. Also the tour''s `title` and `tutorial`, the step''s links `readMore` and `more`, and `picture`: null, ' +
+    'or the picture of the step to make for its tutorial page, with `image`, `canvas` when it frames the canvas, else ' +
+    '`of`, the target it frames (the step''s point unless it names one) and its `place`, `when` (start or done) and `margin`';
   rsTourState = 'The step and whether the user has done it, from what the window shows';
   rsTourTool = 'The canvas tool chosen';
   rsTourTab = 'The side panel''s tab shown';
@@ -266,6 +268,8 @@ var
   PlaceData: TJSONData;
   More: TJSONArray;
   Link: TTourLink;
+  Framed: TTourTarget;
+  Picture: TJSONObject;
 begin
   Step := FRunner.Step;
   Check := FRunner.Check(FDocument, UIParam(Params));
@@ -289,6 +293,25 @@ begin
   Result.Add('more', More);
   for Link in Step.More do
     More.Add(TJSONObject.Create(['label', Link.Caption, 'link', TourGuideLink(Link.Page, Link.Anchor)]));
+  // The picture of the step, for the script that makes it; the apps ignore it
+  if Step.Picture.Image = '' then
+  begin
+    Result.Add('picture', TJSONNull.Create);
+    Exit;
+  end;
+  Framed := Default(TTourTarget);
+  if not Step.Picture.Canvas then
+    if Step.Picture.Target.Kind <> ttNone then
+      Framed := Step.Picture.Target
+    else
+      Framed := Step.Point;
+  Picture := TJSONObject.Create(['image', Step.Picture.Image, 'canvas', Step.Picture.Canvas, 'of',
+    OrNull(TourTargetToJSON(Framed)), 'when', TOUR_PICTURE_WHEN_NAMES[Step.Picture.When], 'margin', Step.Picture.Margin]);
+  if TourTargetPlace(FDocument.Pattern, Framed, Place) then
+    Picture.Add('place', TJSONObject.Create(['x', ReportFloat(Place.X), 'y', ReportFloat(Place.Y)]))
+  else
+    Picture.Add('place', TJSONNull.Create);
+  Result.Add('picture', Picture);
 end;
 
 // The progress given for the tour at Index; none when left out or not an object
