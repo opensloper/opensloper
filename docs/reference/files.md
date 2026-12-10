@@ -20,7 +20,7 @@ The apps keep their files as JSON text, so other programs, scripts and assistant
 - Members marked required must be there for the file to load. Others may be left out of a file written by hand, and take their defaults. A file that does not load says why, and nothing of it is used.
 - The schemas list exactly the members the apps write. The apps also read a few members older files have, which the schemas leave out.
 - Every file has a `version`. The apps read a file of any version from 1 up to the one they write, bringing an older file up to date as they load it, and save it at the current version; they refuse a file newer than they know, made by a later release.
-- Text and lists have limits, given with each member of a pattern, measurement, layout or drape file. A formula holds at most 1000 characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. A pattern, layout or drape file is at most 32 MB, and a measurement file 4 MB. A file over a limit is not valid.
+- Text and lists have limits, given with each member of a pattern, measurement, layout or drape file. A formula holds at most 1000 characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. A pattern, layout or drape file is at most 32 MB, and a measurement file 4 MB. A file over a limit does not load, and the message names the member.
 
 ## Pattern (`.sloper`)
 

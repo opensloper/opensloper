@@ -103,7 +103,7 @@ implementation
 
 uses
   Math, Sloper.Core.JSON, Sloper.Core.Evaluator, Sloper.Core.Names, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Transform,
-  Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Stamp, Sloper.Core.FormulaLexer;
+  Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Stamp, Sloper.Core.FormulaLexer, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   TYPE_FREE_POINT = 'freePoint';
@@ -2315,12 +2315,14 @@ var
   Units: TMeasureUnit;
 begin
   FPattern.Clear;
-  if not ParseJSONObject(Text, Root, FError) then
+  if not CheckFileSize(Text, PATTERN_MAX_BYTES, rsLimitPattern, FError) or not ParseJSONObject(Text, Root, FError) then
     Exit(False);
   try
     if not GetJSONString(Root, 'format', TextValue) or (TextValue <> PATTERN_FORMAT) or not GetJSONInteger(Root, 'version', Version) then
       Exit(Fail(rsPatternFileWrongFormat));
     if not (UpgradeFile(Root, Version, PatternFileVersions, Reason) in [vcCurrent, vcUpgraded]) then
+      Exit(Fail(Reason));
+    if not CheckFileLimits(Root, PATTERN_FORMAT, Reason) then
       Exit(Fail(Reason));
     if GetJSONString(Root, 'units', TextValue) then
     begin

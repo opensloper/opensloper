@@ -47,29 +47,6 @@ const
   SCHEMA_BASE_URL = 'https://docs.opensloper.com/reference/schemas/';
   OBJECT_DEF = 'object';
 
-function IsListOfValues(const Member: TOperationMember): boolean;
-begin
-  Result := Member.Name.EndsWith('[]');
-end;
-
-// The member's own name inside its parent: grainline.start is start
-function LocalName(const Member: TOperationMember; const Prefix: string): string;
-begin
-  Result := Copy(Member.Name, Length(Prefix) + 1, MaxInt);
-  if Result.EndsWith('[]') then
-    SetLength(Result, Length(Result) - 2);
-end;
-
-function IsChildOf(const Member: TOperationMember; const Prefix: string): boolean;
-var
-  Rest: string;
-begin
-  if not Member.Name.StartsWith(Prefix) then
-    Exit(False);
-  Rest := LocalName(Member, Prefix);
-  Result := (Rest <> '') and (Pos('.', Rest) = 0) and (Pos('[', Rest) = 0);
-end;
-
 procedure AddValueSchema(Into: TJSONObject; const Member: TOperationMember);
 var
   Choices: TStringArray;
@@ -153,11 +130,11 @@ begin
   Into.Add('properties', Properties);
   Required := TJSONArray.Create;
   for Member in Members do
-    if IsChildOf(Member, Prefix) then
+    if IsMemberChildOf(Member, Prefix) then
     begin
-      Properties.Add(LocalName(Member, Prefix), MemberSchema(Members, Member));
+      Properties.Add(MemberLocalName(Member, Prefix), MemberSchema(Members, Member));
       if Member.Required then
-        Required.Add(LocalName(Member, Prefix));
+        Required.Add(MemberLocalName(Member, Prefix));
     end;
   if Required.Count > 0 then
     Into.Add('required', Required)

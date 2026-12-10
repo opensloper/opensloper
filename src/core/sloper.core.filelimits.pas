@@ -81,20 +81,33 @@ function CharacterCount(const Text: string): integer;
 function CheckTextLength(const Text: string; MaxLength: integer; const What: string; out Message: string): boolean;
 // True when a list of Count items is within MaxItems; else Message says so
 function CheckListLength(Count, MaxItems: integer; const What: string; out Message: string): boolean;
+// True when a file's Text is at most MaxBytes; else Message says so, naming
+// the kind of file as KindName gives it (rsLimitPattern)
+function CheckFileSize(const Text: string; MaxBytes: integer; const KindName: string; out Message: string): boolean;
 
 resourcestring
   rsLimitTextLength = '%s has %d characters; the most is %d';
   rsLimitListLength = '%s has %d items; the most is %d';
+  rsLimitFileSize = 'The file is %s; the most a %s can be is %s';
+  rsLimitMegabytes = '%s MB';
+  rsLimitPattern = 'pattern';
+  rsLimitMeasurements = 'measurement file';
+  rsLimitLayout = 'layout';
+  rsLimitDrape = 'drape';
 
 implementation
 
 uses
-  SysUtils;
+  SysUtils, Math;
 
 const
   // The top two bits of a byte that continues a UTF-8 character
   UTF8_CONTINUATION_MASK = $C0;
   UTF8_CONTINUATION = $80;
+  BYTES_PER_MEGABYTE = 1024 * 1024;
+  // Sizes are given to a tenth of a megabyte, rounded up, so a file just
+  // over a limit never reads as the limit
+  MEGABYTE_TENTHS = 10;
 
 function CharacterCount(const Text: string): integer;
 var
@@ -126,6 +139,21 @@ begin
   Result := Count <= MaxItems;
   if not Result then
     Message := Format(rsLimitListLength, [What, Count, MaxItems]);
+end;
+
+
+function MegabytesText(Bytes: int64): string;
+begin
+  Result := Format(rsLimitMegabytes, [FormatFloat('0.#', Ceil(Bytes / BYTES_PER_MEGABYTE * MEGABYTE_TENTHS) /
+    MEGABYTE_TENTHS)]);
+end;
+
+function CheckFileSize(const Text: string; MaxBytes: integer; const KindName: string; out Message: string): boolean;
+begin
+  Message := '';
+  Result := Length(Text) <= MaxBytes;
+  if not Result then
+    Message := Format(rsLimitFileSize, [MegabytesText(Length(Text)), KindName, MegabytesText(MaxBytes)]);
 end;
 
 end.

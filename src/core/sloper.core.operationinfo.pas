@@ -82,6 +82,15 @@ type
   end;
   TOperationInfoArray = array of TOperationInfo;
 
+// A list of objects (mkList) or of values (a name ending in [])
+function IsListMember(const Member: TOperationMember): boolean;
+// A list of values, such as sources[]
+function IsListOfValues(const Member: TOperationMember): boolean;
+// The member's own name inside its parent: grainline.start is start under
+// grainline., and a list of values loses its []
+function MemberLocalName(const Member: TOperationMember; const Prefix: string): string;
+// Whether the member sits directly under Prefix, as start under grainline.
+function IsMemberChildOf(const Member: TOperationMember; const Prefix: string): boolean;
 // A formula's limit for a member that takes one, and the limit of any list
 // for a list, leaving the other limits at 0 for the table to give
 procedure SetDefaultLimits(var Member: TOperationMember);
@@ -363,13 +372,40 @@ begin
   end;
 end;
 
+function IsListMember(const Member: TOperationMember): boolean;
+begin
+  Result := (Member.Kind = mkList) or Member.Name.EndsWith('[]');
+end;
+
+function IsListOfValues(const Member: TOperationMember): boolean;
+begin
+  Result := Member.Name.EndsWith('[]');
+end;
+
+function MemberLocalName(const Member: TOperationMember; const Prefix: string): string;
+begin
+  Result := Copy(Member.Name, Length(Prefix) + 1, MaxInt);
+  if Result.EndsWith('[]') then
+    SetLength(Result, Length(Result) - 2);
+end;
+
+function IsMemberChildOf(const Member: TOperationMember; const Prefix: string): boolean;
+var
+  Rest: string;
+begin
+  if not Member.Name.StartsWith(Prefix) then
+    Exit(False);
+  Rest := MemberLocalName(Member, Prefix);
+  Result := (Rest <> '') and (Pos('.', Rest) = 0) and (Pos('[', Rest) = 0);
+end;
+
 procedure SetDefaultLimits(var Member: TOperationMember);
 begin
   Member.MaxLength := 0;
   Member.MaxItems := 0;
   if Member.Kind in [mkLength, mkAngle, mkNumber, mkLengthOrRatio, mkFormula] then
     Member.MaxLength := FORMULA_MAX_LENGTH;
-  if (Member.Kind = mkList) or Member.Name.EndsWith('[]') then
+  if IsListMember(Member) then
     Member.MaxItems := LIST_MAX_ITEMS;
 end;
 
