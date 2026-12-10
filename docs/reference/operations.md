@@ -15,8 +15,8 @@ Every kind of object a pattern holds, with its members as they are written in a 
 | Member | Value | Description |
 | --- | --- | --- |
 | `id` | whole number | The object's ID, a whole number that never changes; other objects refer to it |
-| `type` | text | The kind of object, as in the headings on this page |
-| `name` | text | The name shown and used in formulas; an edge named after its ends leaves it out |
+| `type` | text, at most 64 characters | The kind of object, as in the headings on this page |
+| `name` | text, at most 64 characters | The name shown and used in formulas; an edge named after its ends leaves it out |
 | `locked` | true or false | Locked: it cannot be moved, edited or deleted, but its formulas still run; left out when not |
 
 Edges also have:
@@ -157,7 +157,7 @@ Formulas can read: `.count`.
 | `edge` | edge ID | Along this edge, by equal length, in place of a and b |
 | `count` | number formula | How many points |
 | `ends` | one of: `include`, `exclude` | Whether the ends have points of their own |
-| `points` | list | The points in use by other objects, each with its number and ID |
+| `points` | list, at most 1000 items | The points in use by other objects, each with its number and ID |
 | `points[].index` | whole number | The point's number, from 1 |
 | `points[].id` | whole number | The ID it was given when first used |
 
@@ -219,7 +219,7 @@ Formulas can read: `.length`, `.angle1`, `.angle2`, `.node1.angle`, `.node1.leng
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `nodes` | list | The points it passes through, in order |
+| `nodes` | list, at most 2000 items | The points it passes through, in order |
 | `nodes[].point` | point ID | The point |
 | `nodes[].angle` | angle formula | The direction of travel at the point |
 | `nodes[].angleIn` | angle formula | A corner's direction of travel arriving at the point, the angle being the one leaving it; only on an inner point, and left out where the curve is smooth |
@@ -259,7 +259,7 @@ Formulas can read: `.length`, `.angle1`, `.angle2`.
 | Member | Value | Description |
 | --- | --- | --- |
 | `edge` | edge ID | One edge to follow, forwards; a run is written as edges instead |
-| `edges` | list | The joined edges to follow, in order |
+| `edges` | list, at most 2000 items | The joined edges to follow, in order |
 | `edges[].edge` | edge ID | An edge of the run |
 | `edges[].reversed` | true or false | Whether the run follows it from its end to its start |
 | `side` | one of: `left`, `right` | Which side, going along the run |
@@ -313,8 +313,8 @@ Copies of points and edges turned about a point: dart rotation, slash and spread
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `sources[]` | list, each object ID | The points and edges to copy; an edge brings its ends |
-| `suffix` | text | Added to each copy's name |
+| `sources[]` | list of at most 20000 items, each object ID | The points and edges to copy; an edge brings its ends |
+| `suffix` | text, at most 16 characters | Added to each copy's name |
 | `pivot` | point ID | The point it turns about |
 | `angle` | angle formula | How far it turns, anticlockwise |
 
@@ -324,8 +324,8 @@ Copies of points and edges reflected in a line: half a piece made whole.
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `sources[]` | list, each object ID | The points and edges to copy; an edge brings its ends |
-| `suffix` | text | Added to each copy's name |
+| `sources[]` | list of at most 20000 items, each object ID | The points and edges to copy; an edge brings its ends |
+| `suffix` | text, at most 16 characters | Added to each copy's name |
 | `axis` | group | The line to reflect in: an edge, two points, or a point and an angle |
 | `axis.edge` | edge ID | An edge to reflect in |
 | `axis.a` | point ID | A point on the line |
@@ -338,8 +338,8 @@ Copies of points and edges moved aside, and turned if wanted: developing facings
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `sources[]` | list, each object ID | The points and edges to copy; an edge brings its ends |
-| `suffix` | text | Added to each copy's name |
+| `sources[]` | list of at most 20000 items, each object ID | The points and edges to copy; an edge brings its ends |
+| `suffix` | text, at most 16 characters | Added to each copy's name |
 | `mode` | one of: `polar`, `cartesian` | polar: a length at an angle; cartesian: across and down |
 | `length` | length formula | polar: how far |
 | `angle` | angle formula | polar: which way |
@@ -358,7 +358,7 @@ Formulas can read: `.holes`.
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `path` | list | The edges around the piece, clockwise |
+| `path` | list, at most 2000 items | The edges around the piece, clockwise |
 | `path[].edge` | edge ID | An edge of the outline |
 | `path[].reversed` | true or false | Whether the path follows it from its end to its start |
 | `path[].allowance` | length formula | The edge's own seam allowance, when it has one |
@@ -368,17 +368,17 @@ Formulas can read: `.holes`.
 | `grainline.angle` | angle formula | At an angle through the middle of the piece |
 | `grainline.start` | point ID | Or between two points: the first |
 | `grainline.end` | point ID | The second point |
-| `notches` | list | Notches on the seam line |
+| `notches` | list, at most 500 items | Notches on the seam line |
 | `notches[].point` | point ID | At a point on the seam line |
 | `notches[].edge` | edge ID | Or on an edge of the piece |
 | `notches[].position` | length formula | With edge: the distance from the edge's start |
-| `markings` | list | Points and lines marked on the piece |
+| `markings` | list, at most 500 items | Points and lines marked on the piece |
 | `markings[].kind` | one of: `point`, `line`, `stitch` | point: a marked point; line: a marking line; stitch: stitch holes along an edge |
 | `markings[].point` | point ID | point: the point or repeat |
 | `markings[].edge` | edge ID | line, stitch: the edge |
 | `markings[].spacing` | length formula | stitch: the distance between holes, adjusted to fit |
 | `markings[].size` | length formula | stitch: the hole size |
-| `darts` | list | Darts whose seam allowance is a cap, shaped as the dart folds |
+| `darts` | list, at most 500 items | Darts whose seam allowance is a cap, shaped as the dart folds |
 | `darts[].first` | edge ID | One leg of the dart, an edge of the path |
 | `darts[].second` | edge ID | The other leg, next to it in the path, meeting it at the dart's point |
 | `darts[].towards` | one of: `first`, `second` | The leg whose side the dart is pressed towards |
@@ -388,7 +388,7 @@ Formulas can read: `.holes`.
 | `foldEdge` | edge ID | The edge the piece is cut on the fold of, when it is |
 | `material` | material ID | The material it is cut from |
 | `fill` | group | How it is filled on screen, when not as its material |
-| `fill.color` | text | Its own colour, as #rrggbb |
+| `fill.color` | text, at most 7 characters | Its own colour, as #rrggbb |
 | `fill.style` | one of: `material`, `tint`, `hatch` | How it is filled: as its material, a tint or a hatch |
 
 ### Seam (`seam`)
@@ -397,10 +397,10 @@ Two runs of piece edges that are sewn together, so their lengths can be checked.
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `sideA` | list | The edges of side A, in order along the seam |
+| `sideA` | list, at most 20000 items | The edges of side A, in order along the seam |
 | `sideA[].piece` | piece ID | The piece |
 | `sideA[].edge` | edge ID | The edge of that piece |
-| `sideB` | list | The edges of side B |
+| `sideB` | list, at most 20000 items | The edges of side B |
 | `sideB[].piece` | piece ID | The piece |
 | `sideB[].edge` | edge ID | The edge of that piece |
 | `reversed` | true or false | Whether side B runs the same way as its pieces' paths |
@@ -424,23 +424,23 @@ Text on the pattern, free or hung from a point, edge or piece, with draft values
 | `y` | length formula | A free note: its place down |
 | `dx` | length formula | A hung note: how far right of what it hangs from |
 | `dy` | length formula | A hung note: how far down |
-| `text` | text | The text, with draft values in {= } |
+| `text` | text, at most 2000 characters | The text, with draft values in {= } |
 | `size` | number | The text size in points |
 | `print` | true or false | Whether it prints with its piece |
 | `leader` | one of: `none`, `arrow`, `dot`, `line` | A line to what it hangs from, making it a callout |
 | `align` | one of: `left`, `centre`, `right` | How its lines line up |
 | `box` | true or false | Whether it has a white box behind it |
-| `font` | text | The font family it prints in; left out for the default sans-serif |
+| `font` | text, at most 64 characters | The font family it prints in; left out for the default sans-serif |
 | `bold` | true or false | Whether it is bold |
 | `italic` | true or false | Whether it is italic |
 | `scale` | number | A stamp: how much bigger than true size its drawing is drawn; left out at 1 |
 | `drawing` | group | A stamp: its drawing, which the text only names; left out for a note of text |
 | `drawing.width` | number | Its width in mm at true size |
 | `drawing.height` | number | Its height in mm at true size |
-| `drawing.paths` | list | Its paths, drawn in order |
-| `drawing.paths[].d` | text | Path data in mm from the drawing's top left, with only M, L, C and Z, absolute |
-| `drawing.paths[].fill` | text | Its fill colour as #rrggbb; left out when not filled |
-| `drawing.paths[].stroke` | text | Its stroke colour as #rrggbb; left out when not stroked |
+| `drawing.paths` | list, at most 1000 items | Its paths, drawn in order |
+| `drawing.paths[].d` | text, at most 1000000 characters | Path data in mm from the drawing's top left, with only M, L, C and Z, absolute |
+| `drawing.paths[].fill` | text, at most 7 characters | Its fill colour as #rrggbb; left out when not filled |
+| `drawing.paths[].stroke` | text, at most 7 characters | Its stroke colour as #rrggbb; left out when not stroked |
 | `drawing.paths[].strokeWidth` | number | Its stroke width in mm |
 | `drawing.paths[].evenOdd` | true or false | Whether it is filled by the even-odd rule rather than nonzero |
 

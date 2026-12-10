@@ -111,7 +111,10 @@ resourcestring
   rsDocKindSize = 'number';
   rsDocKindList = 'list';
   rsDocKindTexts = 'list of text';
-  rsDocKindListOf = 'list, each %s';
+  rsDocKindListOf = '%s, each %s';
+  rsDocKindMostCharacters = '%s, at most %d characters';
+  rsDocKindMostItems = '%s, at most %d items';
+  rsDocKindListMostItems = 'list of at most %d items';
   rsDocKindSizeOrNull = 'number or null';
   rsDocKindFormula = 'formula';
   rsDocKindPatternObject = 'object';
@@ -139,6 +142,9 @@ resourcestring
     '- Every file has a `version`. The apps read a file of any version from 1 up to the one they write, bringing an ' +
     'older file up to date as they load it, and save it at the current version; they refuse a file newer than they ' +
     'know, made by a later release.';
+  rsDocFilesLimits = '- Text and lists have limits, given with each member of a pattern, measurement, layout or drape file. ' +
+    'A formula holds at most %d characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. ' +
+    'A pattern, layout or drape file is at most %d MB, and a measurement file %d MB. A file over a limit is not valid.';
   rsDocFilesVersion = 'Version %d. JSON Schema, for files of this version: [%s](schemas/%s).';
   rsDocFilesObjects = 'Each entry in `objects` is an object whose members depend on its `type`; they are listed on ' +
     '[Operations and objects](operations.md).';
@@ -228,10 +234,11 @@ implementation
 uses
   SysUtils, StrUtils, Sloper.Core.Formula, Sloper.Core.FormulaLexer, Sloper.Core.Units, Sloper.Core.OperationInfo, Sloper.Core.FileInfo,
   Sloper.Core.PatternFile, Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.API.Server,
-  Sloper.API.Rpc, Sloper.API.Methods, Sloper.CLI.Arguments, Sloper.Docs.Schema,
+  Sloper.API.Rpc, Sloper.API.Methods, Sloper.CLI.Arguments, Sloper.Docs.Schema, Sloper.Core.FileLimits,
   Sloper.Docs.Python;
 
 const
+  BYTES_PER_MB = 1024 * 1024;
   MEMBER_KIND_TEXTS: array[TMemberKind] of string = (rsDocKindLength, rsDocKindAngle, rsDocKindNumber, rsDocKindLengthOrRatio,
     rsDocKindPoint, rsDocKindEdge, rsDocKindPiece, rsDocKindObject, rsDocKindMaterial, rsDocKindChoice, rsDocKindFlag,
     rsDocKindWhole, rsDocKindText, rsDocKindSize, rsDocKindSizeOrNull, rsDocKindFormula, rsDocKindPatternObject,
@@ -342,14 +349,24 @@ begin
   Result := string.Join(', ', Words);
 end;
 
+// A formula's limit is the same for all, so the rules give it once
 function KindText(const Member: TOperationMember): string;
 begin
   if Member.Kind = mkChoice then
     Result := Format(rsDocKindChoice, [CodedList(Member.Choices)])
   else
     Result := MEMBER_KIND_TEXTS[Member.Kind];
+  if (Member.Kind = mkText) and (Member.MaxLength > 0) then
+    Result := Format(rsDocKindMostCharacters, [Result, Member.MaxLength]);
   if Member.Name.EndsWith('[]') then
-    Result := Format(rsDocKindListOf, [Result]);
+  begin
+    if Member.MaxItems > 0 then
+      Result := Format(rsDocKindListOf, [Format(rsDocKindListMostItems, [Member.MaxItems]), Result])
+    else
+      Result := Format(rsDocKindListOf, [rsDocKindList, Result]);
+  end
+  else if Member.MaxItems > 0 then
+    Result := Format(rsDocKindMostItems, [Result, Member.MaxItems]);
 end;
 
 function MemberTable(const Members: TOperationMemberArray): string;
@@ -503,7 +520,8 @@ var
   SchemaName: string;
 begin
   Result := FrontMatter(rsDocFilesDescription) + Heading(1, rsDocFilesTitle) + Generated('files') + Paragraph(rsDocFilesIntro);
-  Result := Result + Heading(2, rsDocFilesRulesTitle) + Paragraph(rsDocFilesRules);
+  Result := Result + Heading(2, rsDocFilesRulesTitle) + Paragraph(rsDocFilesRules + LineEnding +
+    Format(rsDocFilesLimits, [FORMULA_MAX_LENGTH, PATTERN_MAX_BYTES div BYTES_PER_MB, MEASUREMENTS_MAX_BYTES div BYTES_PER_MB]));
   for Info in FileFormatInfos do
   begin
     SchemaName := Info.FormatName + SCHEMA_SUFFIX;

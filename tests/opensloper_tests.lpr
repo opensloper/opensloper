@@ -113,6 +113,7 @@ uses
   Sloper.Tests.SplitPieces,
   Sloper.Tests.Docs,
   Sloper.Tests.FileInfo,
+  Sloper.Tests.FileLimits,
   Sloper.Tests.Shortcuts,
   Sloper.Tests.OperationInfo,
   Sloper.Tests.ApiMethods,

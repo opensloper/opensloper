@@ -39,6 +39,9 @@ type
     Title: string;
     Summary: string;
     Members: TOperationMemberArray;
+    // Whether its text and lists have limits (Sloper.Core.FileLimits); the
+    // tour file keeps its own, and the Blender file is only written
+    Limited: boolean;
     // A short file of this kind, as the program writes it
     Example: string;
   end;
@@ -283,7 +286,7 @@ implementation
 
 uses
   SysUtils, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.TextFields,
-  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Tour;
+  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Tour, Sloper.Core.FileLimits;
 
 const
   // As the apps name them; Sloper.Output.Layout is outside the core, so a test
@@ -604,7 +607,8 @@ begin
   end;
 end;
 
-procedure FileFormat(const AFormatName, AExtension: string; AVersion: integer; const ATitle, ASummary, AExample: string);
+procedure FileFormat(const AFormatName, AExtension: string; AVersion: integer; const ATitle, ASummary, AExample: string;
+  ALimited: boolean);
 begin
   Building := Length(Table);
   SetLength(Table, Building + 1);
@@ -614,6 +618,7 @@ begin
   Table[Building].Title := ATitle;
   Table[Building].Summary := ASummary;
   Table[Building].Example := AExample;
+  Table[Building].Limited := ALimited;
 end;
 
 procedure M(const AName: string; AKind: TMemberKind; const ADescription: string; const AChoices: string = '';
@@ -621,11 +626,14 @@ procedure M(const AName: string; AKind: TMemberKind; const ADescription: string;
 var
   Member: TOperationMember;
 begin
+  Member := Default(TOperationMember);
   Member.Name := AName;
   Member.Kind := AKind;
   Member.Description := ADescription;
   Member.Choices := AChoices;
   Member.Required := ARequired;
+  if Table[Building].Limited then
+    SetDefaultLimits(Member);
   Insert(Member, Table[Building].Members, Length(Table[Building].Members));
 end;
 
@@ -635,27 +643,49 @@ begin
   M(AName, AKind, ADescription, AChoices, True);
 end;
 
+// The last member added holds at most MaxLength characters
+procedure LimitLength(MaxLength: integer);
+begin
+  Table[Building].Members[High(Table[Building].Members)].MaxLength := MaxLength;
+end;
+
+// The last member added, a list, holds at most MaxItems items
+procedure LimitItems(MaxItems: integer);
+begin
+  Table[Building].Members[High(Table[Building].Members)].MaxItems := MaxItems;
+end;
+
 procedure BuildTable;
 begin
   Table := nil;
-  FileFormat(PATTERN_FORMAT, PATTERN_EXTENSION_NAME, PATTERN_VERSION, rsFilePatternTitle, rsFilePatternSummary, PATTERN_EXAMPLE);
+  FileFormat(PATTERN_FORMAT, PATTERN_EXTENSION_NAME, PATTERN_VERSION, rsFilePatternTitle, rsFilePatternSummary, PATTERN_EXAMPLE, True);
   R('format', mkChoice, rsFileFormat, PATTERN_FORMAT);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFilePatternUnits, UnitChoices);
   M('notes', mkText, rsFilePatternNotes);
+  LimitLength(NOTES_MAX_LENGTH);
   M('measurementFile', mkText, rsFilePatternMeasurementFile);
+  LimitLength(FILE_PATH_MAX_LENGTH);
   M('identity', mkText, rsFilePatternIdentity);
+  LimitLength(IDENTITY_MAX_LENGTH);
   M('nextId', mkWhole, rsFilePatternNextId);
   M('variables', mkList, rsFilePatternVariables);
+  LimitItems(VARIABLES_MAX_ITEMS);
   R('variables[].id', mkWhole, rsFileVariableId);
   R('variables[].name', mkText, rsFileVariableName);
+  LimitLength(NAME_MAX_LENGTH);
   R('variables[].formula', mkFormula, rsFileVariableFormula);
   M('variables[].description', mkText, rsFileVariableDescription);
+  LimitLength(DESCRIPTION_MAX_LENGTH);
   M('objects[]', mkPatternObject, rsFilePatternObjects);
+  LimitItems(OBJECTS_MAX_ITEMS);
   M('materials', mkList, rsFilePatternMaterials);
+  LimitItems(MATERIALS_MAX_ITEMS);
   R('materials[].id', mkWhole, rsFileMaterialId);
   R('materials[].name', mkText, rsFileMaterialName);
+  LimitLength(NAME_MAX_LENGTH);
   R('materials[].color', mkText, rsFileMaterialColor);
+  LimitLength(COLOR_MAX_LENGTH);
   M('materials[].fill', mkChoice, rsFileMaterialFill, Joined(MATERIAL_FILL_NAMES));
   M('materials[].allowance', mkSize, rsFileMaterialAllowance);
   M('materials[].width', mkSize, rsFileMaterialWidth);
@@ -668,38 +698,54 @@ begin
   M('view.hiddenRoles[]', mkChoice, rsFileViewHiddenRoles, RoleChoices);
   M('view.hideAnnotations', mkFlag, rsFileViewHideAnnotations);
   M('view.hiddenPieces[]', mkWhole, rsFileViewHiddenPieces);
+  LimitItems(ID_LIST_MAX_ITEMS);
   M('view.isolate', mkWhole, rsFileViewIsolate);
   M('view.pieceOrder[]', mkWhole, rsFileViewPieceOrder);
+  LimitItems(ID_LIST_MAX_ITEMS);
 
   FileFormat(MEASUREMENT_FORMAT, MEASUREMENT_EXTENSION_NAME, MEASUREMENT_VERSION, rsFileMeasurementsTitle, rsFileMeasurementsSummary,
-    MEASUREMENTS_EXAMPLE);
+    MEASUREMENTS_EXAMPLE, True);
   R('format', mkChoice, rsFileFormat, MEASUREMENT_FORMAT);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFileUnitsMM, 'mm');
   M('name', mkText, rsFileMeasurementsName);
+  LimitLength(TITLE_MAX_LENGTH);
   M('notes', mkText, rsFileMeasurementsNotes);
+  LimitLength(NOTES_MAX_LENGTH);
   M('sizes[]', mkText, rsFileMeasurementsSizes);
+  LimitLength(SIZE_NAME_MAX_LENGTH);
+  LimitItems(SIZES_MAX_ITEMS);
   R('measurements', mkList, rsFileMeasurementsList);
+  LimitItems(MEASUREMENTS_MAX_ITEMS);
   R('measurements[].key', mkText, rsFileMeasurementKey);
+  LimitLength(NAME_MAX_LENGTH);
   M('measurements[].value', mkSize, rsFileMeasurementValue);
   M('measurements[].values[]', mkSizeOrNull, rsFileMeasurementValues);
+  LimitItems(SIZES_MAX_ITEMS);
   M('measurements[].description', mkText, rsFileMeasurementDescription);
+  LimitLength(DESCRIPTION_MAX_LENGTH);
 
-  FileFormat(LAYOUT_FORMAT_NAME, LAYOUT_EXTENSION_NAME, LAYOUT_FORMAT_VERSION, rsFileLayoutTitle, rsFileLayoutSummary, LAYOUT_EXAMPLE);
+  FileFormat(LAYOUT_FORMAT_NAME, LAYOUT_EXTENSION_NAME, LAYOUT_FORMAT_VERSION, rsFileLayoutTitle, rsFileLayoutSummary, LAYOUT_EXAMPLE, True);
   R('format', mkChoice, rsFileFormat, LAYOUT_FORMAT_NAME);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFileUnitsMM, 'mm');
   M('name', mkText, rsFileLayoutName);
+  LimitLength(TITLE_MAX_LENGTH);
   M('nextId', mkWhole, rsFileLayoutNextId);
   R('sources', mkList, rsFileLayoutSources);
+  LimitItems(SOURCES_MAX_ITEMS);
   R('sources[].id', mkWhole, rsFileSourceId);
   R('sources[].pattern', mkText, rsFileSourcePattern);
+  LimitLength(FILE_PATH_MAX_LENGTH);
   M('sources[].measurementFile', mkText, rsFileSourceMeasurementFile);
+  LimitLength(FILE_PATH_MAX_LENGTH);
   M('sources[].size', mkText, rsFileSourceSize);
+  LimitLength(SIZE_NAME_MAX_LENGTH);
   M('output', mkGroup, rsFileLayoutOutput);
   M('output.kind', mkChoice, rsFileOutputKind, 'tiled, large, projector, material');
   M('output.rollWidth', mkSize, rsFileOutputRollWidth);
   M('output.paper', mkText, rsFileOutputPaper);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('output.paperWidth', mkSize, rsFileOutputPaperWidth);
   M('output.paperHeight', mkSize, rsFileOutputPaperHeight);
   M('output.margin', mkSize, rsFileOutputMargin);
@@ -707,13 +753,19 @@ begin
   M('output.marks', mkChoice, rsFileOutputMarks, 'diamond, none, halfCircle');
   M('output.fill', mkChoice, rsFileOutputFill, 'none, tint, hatch');
   M('output.profile', mkText, rsFileOutputProfile);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('output.outputProfile', mkText, rsFileOutputOutputProfile);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('output.materialWidth', mkSize, rsFileOutputMaterialWidth);
   M('output.materialLength', mkSize, rsFileOutputMaterialLength);
   M('output.allowTurns', mkFlag, rsFileOutputAllowTurns);
   M('output.material', mkText, rsFileOutputMaterial);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('output.excludedPages[]', mkText, rsFileOutputExcludedPages);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
+  LimitItems(EXCLUDED_PAGES_MAX_ITEMS);
   M('placements', mkList, rsFileLayoutPlacements);
+  LimitItems(PLACEMENTS_MAX_ITEMS);
   R('placements[].source', mkWhole, rsFilePlacementSource);
   R('placements[].piece', mkWhole, rsFilePlacementPiece);
   M('placements[].copy', mkWhole, rsFilePlacementCopy);
@@ -722,13 +774,16 @@ begin
   M('placements[].rotation', mkWhole, rsFilePlacementRotation);
   M('placements[].flipped', mkFlag, rsFilePlacementFlipped);
   M('sheetNotes', mkList, rsFileLayoutSheetNotes);
+  LimitItems(SHEET_NOTES_MAX_ITEMS);
   R('sheetNotes[].text', mkText, rsFileSheetNoteText);
+  LimitLength(NOTE_TEXT_MAX_LENGTH);
   R('sheetNotes[].x', mkSize, rsFileSheetNoteX);
   R('sheetNotes[].y', mkSize, rsFileSheetNoteY);
   M('sheetNotes[].size', mkSize, rsFileSheetNoteSize);
   M('sheetNotes[].align', mkChoice, rsFileSheetNoteAlign, Joined(TEXT_ALIGN_NAMES));
   M('sheetNotes[].box', mkFlag, rsFileSheetNoteBox);
   M('sheetNotes[].font', mkText, rsFileSheetNoteFont);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('sheetNotes[].bold', mkFlag, rsFileSheetNoteBold);
   M('sheetNotes[].italic', mkFlag, rsFileSheetNoteItalic);
   M('titleBlock', mkGroup, rsFileLayoutTitleBlock);
@@ -737,24 +792,32 @@ begin
     FIELD_DATE, FIELD_CUT_LIST, FIELD_MATERIALS, FIELD_MATERIAL_NEEDED]));
   M('titleBlock.everyPage', mkFlag, rsFileTitleEveryPage);
 
-  FileFormat(DRAPE_FORMAT, DRAPE_EXTENSION, DRAPE_VERSION, rsFileDrapeTitle, rsFileDrapeSummary, DRAPE_EXAMPLE);
+  FileFormat(DRAPE_FORMAT, DRAPE_EXTENSION, DRAPE_VERSION, rsFileDrapeTitle, rsFileDrapeSummary, DRAPE_EXAMPLE, True);
   R('format', mkChoice, rsFileFormat, DRAPE_FORMAT);
   R('version', mkWhole, rsFileVersion);
   M('units', mkChoice, rsFileUnitsMM, 'mm');
   M('name', mkText, rsFileDrapeName);
+  LimitLength(TITLE_MAX_LENGTH);
   M('nextId', mkWhole, rsFileLayoutNextId);
   R('sources', mkList, rsFileDrapeSources);
+  LimitItems(SOURCES_MAX_ITEMS);
   R('sources[].id', mkWhole, rsFileSourceId);
   R('sources[].pattern', mkText, rsFileSourcePattern);
+  LimitLength(FILE_PATH_MAX_LENGTH);
   M('sources[].measurementFile', mkText, rsFileSourceMeasurementFile);
+  LimitLength(FILE_PATH_MAX_LENGTH);
   M('sources[].size', mkText, rsFileSourceSize);
+  LimitLength(SIZE_NAME_MAX_LENGTH);
   M('body', mkGroup, rsFileDrapeBody);
   R('body.kind', mkChoice, rsFileDrapeBodyKind, 'measurements, none');
   M('body.measurementFile', mkText, rsFileDrapeBodyMeasurementFile);
+  LimitLength(FILE_PATH_MAX_LENGTH);
   M('body.size', mkText, rsFileDrapeBodySize);
+  LimitLength(SIZE_NAME_MAX_LENGTH);
   M('body.arms', mkFlag, rsFileDrapeBodyArms);
   M('gap', mkSize, rsFileDrapeGap);
   M('placements', mkList, rsFileDrapePlacements);
+  LimitItems(PLACEMENTS_MAX_ITEMS);
   R('placements[].source', mkWhole, rsFilePlacementSource);
   R('placements[].piece', mkWhole, rsFilePlacementPiece);
   M('placements[].copy', mkWhole, rsFilePlacementCopy);
@@ -762,7 +825,7 @@ begin
   R('placements[].rotation[]', mkSize, rsFileDrapeRotation);
   M('placements[].attached[]', mkWhole, rsFileDrapeAttached);
 
-  FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE);
+  FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE, False);
   R('format', mkChoice, rsFileFormat, BLENDER_FORMAT);
   R('version', mkWhole, rsFileBlenderVersion);
   R('units', mkChoice, rsFileUnitsMM, 'mm');
@@ -792,7 +855,7 @@ begin
   R('seams[].pairs[].firstVertex', mkWhole, rsFileBlenderFirstVertex);
   R('seams[].pairs[].second', mkWhole, rsFileBlenderSecond);
   R('seams[].pairs[].secondVertex', mkWhole, rsFileBlenderSecondVertex);
-  FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE);
+  FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE, False);
   R('format', mkChoice, rsFileFormat, TOUR_FORMAT);
   R('version', mkWhole, rsFileVersion);
   R('units', mkChoice, rsFileTourUnits, UnitChoices);

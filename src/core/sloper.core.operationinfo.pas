@@ -61,6 +61,10 @@ type
     Description: string;
     // A file without it does not load
     Required: boolean;
+    // The most characters of text, 0 for none; a list of values gives each value's
+    MaxLength: integer;
+    // The most items of a list, 0 for none
+    MaxItems: integer;
   end;
   TOperationMemberArray = array of TOperationMember;
 
@@ -78,6 +82,9 @@ type
   end;
   TOperationInfoArray = array of TOperationInfo;
 
+// A formula's limit for a member that takes one, and the limit of any list
+// for a list, leaving the other limits at 0 for the table to give
+procedure SetDefaultLimits(var Member: TOperationMember);
 // Every type, grouped and in the order the documentation lists them
 function OperationInfos: TOperationInfoArray;
 // Members every object of the group has, besides its own
@@ -332,7 +339,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.Core.Draft, Sloper.Core.Note, Sloper.Core.Materials, Sloper.Core.Piece;
+  SysUtils, Sloper.Core.Draft, Sloper.Core.Note, Sloper.Core.Materials, Sloper.Core.Piece, Sloper.Core.FileLimits;
 
 var
   Table: TOperationInfoArray;
@@ -356,6 +363,16 @@ begin
   end;
 end;
 
+procedure SetDefaultLimits(var Member: TOperationMember);
+begin
+  Member.MaxLength := 0;
+  Member.MaxItems := 0;
+  if Member.Kind in [mkLength, mkAngle, mkNumber, mkLengthOrRatio, mkFormula] then
+    Member.MaxLength := FORMULA_MAX_LENGTH;
+  if (Member.Kind = mkList) or Member.Name.EndsWith('[]') then
+    Member.MaxItems := LIST_MAX_ITEMS;
+end;
+
 procedure Op(const ATypeName, ATitle: string; AGroup: TOperationGroup; const ASummary, AProperties: string;
   ADerived: boolean = False);
 begin
@@ -377,11 +394,31 @@ begin
   Result.Description := ADescription;
   Result.Choices := AChoices;
   Result.Required := ARequired;
+  SetDefaultLimits(Result);
+end;
+
+// A member with the most characters given
+function NewTextMember(const AName, ADescription: string; AMaxLength: integer; ARequired: boolean = False): TOperationMember;
+begin
+  Result := NewMember(AName, mkText, ADescription, '', ARequired);
+  Result.MaxLength := AMaxLength;
 end;
 
 procedure M(const AName: string; AKind: TMemberKind; const ADescription: string; const AChoices: string = '');
 begin
   Insert(NewMember(AName, AKind, ADescription, AChoices), Table[Building].Members, Length(Table[Building].Members));
+end;
+
+// The last member added holds at most MaxLength characters
+procedure LimitLength(MaxLength: integer);
+begin
+  Table[Building].Members[High(Table[Building].Members)].MaxLength := MaxLength;
+end;
+
+// The last member added, a list, holds at most MaxItems items
+procedure LimitItems(MaxItems: integer);
+begin
+  Table[Building].Members[High(Table[Building].Members)].MaxItems := MaxItems;
 end;
 
 procedure BuildTable;
@@ -460,6 +497,7 @@ begin
   M('length2', mkLength, rsMemberLength2);
   Op('curvePath', rsOpCurvePath, ogEdge, rsOpCurvePathSummary, 'length, angle1, angle2, node1.angle, node1.lengthOut, node2.lengthIn');
   M('nodes', mkList, rsMemberNodes);
+  LimitItems(PATH_MAX_ITEMS);
   M('nodes[].point', mkPoint, rsMemberNodePoint);
   M('nodes[].angle', mkAngle, rsMemberNodeAngle);
   M('nodes[].angleIn', mkAngle, rsMemberNodeAngleIn);
@@ -476,6 +514,7 @@ begin
   Op('offsetEdge', rsOpOffsetEdge, ogEdge, rsOpOffsetEdgeSummary, 'length, angle1, angle2');
   M('edge', mkEdge, rsMemberOffsetSource);
   M('edges', mkList, rsMemberOffsetRun);
+  LimitItems(PATH_MAX_ITEMS);
   M('edges[].edge', mkEdge, rsMemberRunEdge);
   M('edges[].reversed', mkFlag, rsMemberRunReversed);
   M('side', mkChoice, rsMemberSide, 'left, right');
@@ -499,12 +538,16 @@ begin
   // Transforms
   Op('rotate', rsOpRotate, ogTransform, rsOpRotateSummary, '');
   M('sources[]', mkObject, rsMemberSources);
+  LimitItems(ID_LIST_MAX_ITEMS);
   M('suffix', mkText, rsMemberSuffix);
+  LimitLength(SUFFIX_MAX_LENGTH);
   M('pivot', mkPoint, rsMemberPivot);
   M('angle', mkAngle, rsMemberTurn);
   Op('mirror', rsOpMirror, ogTransform, rsOpMirrorSummary, '');
   M('sources[]', mkObject, rsMemberSources);
+  LimitItems(ID_LIST_MAX_ITEMS);
   M('suffix', mkText, rsMemberSuffix);
+  LimitLength(SUFFIX_MAX_LENGTH);
   M('axis', mkGroup, rsMemberAxis);
   M('axis.edge', mkEdge, rsMemberAxisEdge);
   M('axis.a', mkPoint, rsMemberAxisA);
@@ -512,7 +555,9 @@ begin
   M('angle', mkAngle, rsMemberAxisAngle);
   Op('move', rsOpMove, ogTransform, rsOpMoveSummary, '');
   M('sources[]', mkObject, rsMemberSources);
+  LimitItems(ID_LIST_MAX_ITEMS);
   M('suffix', mkText, rsMemberSuffix);
+  LimitLength(SUFFIX_MAX_LENGTH);
   M('mode', mkChoice, rsMemberMoveMode, 'polar, cartesian');
   M('length', mkLength, rsMemberMoveLength);
   M('angle', mkAngle, rsMemberMoveAngle);
@@ -523,6 +568,7 @@ begin
   // Pieces and seams
   Op('piece', rsOpPiece, ogPiece, rsOpPieceSummary, 'holes');
   M('path', mkList, rsMemberPath);
+  LimitItems(PATH_MAX_ITEMS);
   M('path[].edge', mkEdge, rsMemberPathEdge);
   M('path[].reversed', mkFlag, rsMemberPathReversed);
   M('path[].allowance', mkLength, rsMemberPathAllowance);
@@ -533,16 +579,19 @@ begin
   M('grainline.start', mkPoint, rsMemberGrainStart);
   M('grainline.end', mkPoint, rsMemberGrainEnd);
   M('notches', mkList, rsMemberNotches);
+  LimitItems(MARKS_MAX_ITEMS);
   M('notches[].point', mkPoint, rsMemberNotchPoint);
   M('notches[].edge', mkEdge, rsMemberNotchEdge);
   M('notches[].position', mkLength, rsMemberNotchPosition);
   M('markings', mkList, rsMemberMarkings);
+  LimitItems(MARKS_MAX_ITEMS);
   M('markings[].kind', mkChoice, rsMemberMarkingKind, Joined(MARKING_KIND_NAMES));
   M('markings[].point', mkPoint, rsMemberMarkingPoint);
   M('markings[].edge', mkEdge, rsMemberMarkingEdge);
   M('markings[].spacing', mkLength, rsMemberMarkingSpacing);
   M('markings[].size', mkLength, rsMemberMarkingSize);
   M('darts', mkList, rsMemberDarts);
+  LimitItems(MARKS_MAX_ITEMS);
   M('darts[].first', mkEdge, rsMemberDartFirst);
   M('darts[].second', mkEdge, rsMemberDartSecond);
   M('darts[].towards', mkChoice, rsMemberDartTowards, 'first, second');
@@ -553,12 +602,15 @@ begin
   M('material', mkMaterial, rsMemberMaterial);
   M('fill', mkGroup, rsMemberFill);
   M('fill.color', mkText, rsMemberFillColor);
+  LimitLength(COLOR_MAX_LENGTH);
   M('fill.style', mkChoice, rsMemberFillStyle, Joined(PIECE_FILL_NAMES));
   Op('seam', rsOpSeam, ogPiece, rsOpSeamSummary, '');
   M('sideA', mkList, rsMemberSideA);
+  LimitItems(ID_LIST_MAX_ITEMS);
   M('sideA[].piece', mkPiece, rsMemberSidePiece);
   M('sideA[].edge', mkEdge, rsMemberSideEdge);
   M('sideB', mkList, rsMemberSideB);
+  LimitItems(ID_LIST_MAX_ITEMS);
   M('sideB[].piece', mkPiece, rsMemberSidePiece);
   M('sideB[].edge', mkEdge, rsMemberSideEdge);
   M('reversed', mkFlag, rsMemberSeamReversed);
@@ -576,12 +628,14 @@ begin
   M('dx', mkLength, rsMemberNoteDx);
   M('dy', mkLength, rsMemberNoteDy);
   M('text', mkText, rsMemberText);
+  LimitLength(NOTE_TEXT_MAX_LENGTH);
   M('size', mkSize, rsMemberSize);
   M('print', mkFlag, rsMemberPrint);
   M('leader', mkChoice, rsMemberLeader, Joined(NOTE_LEADER_NAMES));
   M('align', mkChoice, rsMemberAlign, Joined(TEXT_ALIGN_NAMES));
   M('box', mkFlag, rsMemberBox);
   M('font', mkText, rsMemberFont);
+  LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('bold', mkFlag, rsMemberBold);
   M('italic', mkFlag, rsMemberItalic);
   M('scale', mkSize, rsMemberStampScale);
@@ -589,9 +643,13 @@ begin
   M('drawing.width', mkSize, rsMemberDrawingWidth);
   M('drawing.height', mkSize, rsMemberDrawingHeight);
   M('drawing.paths', mkList, rsMemberDrawingPaths);
+  LimitItems(DRAWING_PATHS_MAX_ITEMS);
   M('drawing.paths[].d', mkText, rsMemberDrawingData);
+  LimitLength(DRAWING_DATA_MAX_LENGTH);
   M('drawing.paths[].fill', mkText, rsMemberDrawingFill);
+  LimitLength(COLOR_MAX_LENGTH);
   M('drawing.paths[].stroke', mkText, rsMemberDrawingStroke);
+  LimitLength(COLOR_MAX_LENGTH);
   M('drawing.paths[].strokeWidth', mkSize, rsMemberDrawingStrokeWidth);
   M('drawing.paths[].evenOdd', mkFlag, rsMemberDrawingEvenOdd);
 end;
@@ -605,8 +663,8 @@ end;
 
 function CommonMembers(Group: TOperationGroup): TOperationMemberArray;
 begin
-  Result := [NewMember('id', mkWhole, rsMemberId, '', True), NewMember('type', mkText, rsMemberType, '', True),
-    NewMember('name', mkText, rsMemberName)];
+  Result := [NewMember('id', mkWhole, rsMemberId, '', True), NewTextMember('type', rsMemberType, SHORT_TEXT_MAX_LENGTH, True),
+    NewTextMember('name', rsMemberName, NAME_MAX_LENGTH)];
   if Group = ogEdge then
     Insert(NewMember('role', mkChoice, rsMemberRole, RoleChoices), Result, Length(Result));
   if Group = ogPoint then

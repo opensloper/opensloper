@@ -22,7 +22,8 @@
     },
     "name": {
       "description": "The drape's name",
-      "type": "string"
+      "type": "string",
+      "maxLength": 100
     },
     "nextId": {
       "description": "The next source ID to hand out",
@@ -31,6 +32,7 @@
     "sources": {
       "description": "The patterns placed, each with the measurements to draw it with",
       "type": "array",
+      "maxItems": 100,
       "items": {
         "type": "object",
         "properties": {
@@ -40,15 +42,18 @@
           },
           "pattern": {
             "description": "The pattern file, relative to the layout's folder, with / between folders",
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           },
           "measurementFile": {
             "description": "The measurement file, relative to the layout's folder, with / between folders; the pattern's own when left out",
-            "type": "string"
+            "type": "string",
+            "maxLength": 1024
           },
           "size": {
             "description": "The size, for a size table; its first size when left out",
-            "type": "string"
+            "type": "string",
+            "maxLength": 32
           }
         },
         "required": [
@@ -71,11 +76,13 @@
         },
         "measurementFile": {
           "description": "The body's measurement file, relative to the drape file's folder, with / between folders; the first source's when left out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "size": {
           "description": "The body's size, for a size table; the first source's when left out",
-          "type": "string"
+          "type": "string",
+          "maxLength": 32
         },
         "arms": {
           "description": "Whether the figure has its arms, true when left out; false leaves them and the hands out, so a full skirt does not catch on them",
@@ -94,6 +101,7 @@
     "placements": {
       "description": "Where each copy of each piece is placed; a copy not listed is left out",
       "type": "array",
+      "maxItems": 5000,
       "items": {
         "type": "object",
         "properties": {
@@ -112,6 +120,7 @@
           "position": {
             "description": "Where the piece's anchor goes: x, y and z. The anchor is the middle of its grainline, else the middle of its seam line's extent",
             "type": "array",
+            "maxItems": 1000,
             "items": {
               "type": "number"
             }
@@ -119,6 +128,7 @@
           "rotation": {
             "description": "The turns in degrees about x, then y, then z, anticlockwise looking from the positive end of each axis: Blender's XYZ Euler angles. Unturned, a piece stands upright facing -y, as drawn",
             "type": "array",
+            "maxItems": 1000,
             "items": {
               "type": "number"
             }
@@ -126,6 +136,7 @@
           "attached": {
             "description": "The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body",
             "type": "array",
+            "maxItems": 1000,
             "items": {
               "type": "integer"
             }

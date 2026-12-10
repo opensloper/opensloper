@@ -326,6 +326,11 @@
         <UnitName Value="Sloper.Tests.FileInfo"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.filelimits.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.FileLimits"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.shortcuts.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Shortcuts"/>
