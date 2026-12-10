@@ -151,6 +151,9 @@ try {
   await waitForRows(page, 4);
   assert.equal(await page.title(), 'skirt.slm — OpenSloper Measurements');
   assert.equal(await page.$eval('#set-name', (box) => (box instanceof HTMLInputElement ? box.value : '')), 'Tutorial');
+  // The boxes stop at the file's limits, as the engine gives them
+  assert.equal(await page.$eval('#set-name', (box) => (box instanceof HTMLInputElement ? box.maxLength : 0)), 100);
+  assert.equal(await page.$eval('#set-notes', (box) => (box instanceof HTMLInputElement ? box.maxLength : 0)), 10000);
   assert.ok(
     await page.$eval('#table .list-header', (header) => header instanceof HTMLElement && header.offsetHeight === 0),
     'the table has no search box',

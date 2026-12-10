@@ -7,6 +7,7 @@
 import type { LayoutDocument } from '../document/layoutDocument.ts';
 import { EngineError } from '../engine/engine.ts';
 import { booleanField, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
+import { limitBox } from '../ui/limits.ts';
 import { LatestOnly } from '../ui/latestOnly.ts';
 import type { SideTabContent } from '../ui/sideTabs.ts';
 import { STRINGS } from '../ui/strings.ts';
@@ -90,6 +91,7 @@ export class NotesTab implements SideTabContent {
     this.text = document.createElement('textarea');
     this.text.name = 'text';
     this.text.rows = 4;
+    limitBox(this.text, 'noteText');
     this.text.spellcheck = false;
     this.text.addEventListener('input', () => {
       this.typing.push({ text: this.text.value });
@@ -123,6 +125,7 @@ export class NotesTab implements SideTabContent {
     this.font = document.createElement('input');
     this.font.type = 'text';
     this.font.name = 'font';
+    limitBox(this.font, 'shortText');
     this.font.autocomplete = 'off';
     this.font.spellcheck = false;
     this.font.placeholder = STRINGS.noteFontDefault;

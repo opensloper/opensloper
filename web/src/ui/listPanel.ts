@@ -21,6 +21,7 @@ import { EngineError } from '../engine/engine.ts';
 import { idsField, type JsonRecord } from '../engine/replies.ts';
 import type { EvalState } from '../editor/scene.ts';
 import { FormulaCompleter } from './formulaCompleter.ts';
+import { limitBox, type TextLimit } from './limits.ts';
 import { LatestOnly } from './latestOnly.ts';
 import type { SideTabContent } from './sideTabs.ts';
 import { STRINGS } from './strings.ts';
@@ -98,6 +99,7 @@ export abstract class ListPanel<D extends ListDocument = PatternDocument> implem
   private stale = true;
   private editable: boolean[] = [];
   private formula: boolean[] = [];
+  private limits: (TextLimit | undefined)[] = [];
   private currentColumn = 0;
   private open: OpenCell | undefined;
   private readonly pendingCommits = new Set<Promise<boolean>>();
@@ -205,10 +207,16 @@ export abstract class ListPanel<D extends ListDocument = PatternDocument> implem
   }
 
   // Turns on editing in the grid. Formula columns offer name completion. The
-  // current cell keeps its column while that column is still editable.
-  protected setEditableColumns(editable: readonly boolean[], formula: readonly boolean[]): void {
+  // current cell keeps its column while that column is still editable. Limits
+  // are the kind of text each column's cell holds, for its most characters.
+  protected setEditableColumns(
+    editable: readonly boolean[],
+    formula: readonly boolean[],
+    limits: readonly (TextLimit | undefined)[],
+  ): void {
     this.editable = [...editable];
     this.formula = [...formula];
+    this.limits = [...limits];
     this.multiSelect = false;
     if (this.editable[this.currentColumn] !== true) {
       this.currentColumn = Math.max(0, this.editable.indexOf(true));
@@ -504,6 +512,7 @@ export abstract class ListPanel<D extends ListDocument = PatternDocument> implem
     }
     const input = window.document.createElement('input');
     input.className = 'cell-editor';
+    limitBox(input, this.limits[column]);
     input.value =
       typed === ''
         ? (this.refusals.get(refusalKey(key, column)) ?? this.cellEditText(key, column, row.cells[column] ?? ''))

@@ -898,6 +898,11 @@ try {
     await page.keyboard.press('Enter');
   };
   await page.waitForSelector(field('name'), { timeout: TIMEOUT_MS });
+  // The name stops at the file's limit, as the engine gives it
+  assert.equal(
+    await page.$eval(field('name'), (shown) => (shown instanceof HTMLInputElement ? shown.maxLength : 0)),
+    64,
+  );
   const pointName = await fieldText('name');
   await retype('name', 'Spot');
   await waitForData(page, 'undo', 'Rename');

@@ -38,7 +38,7 @@ procedure ShowFontName(Box: TComboBox; const AName: string);
 implementation
 
 uses
-  SysUtils, Forms, Sloper.Editor.PropertyRows;
+  SysUtils, Forms, Sloper.Core.FileLimits, Sloper.Editor.PropertyRows;
 
 const
   // Fonts shown at once when the list opens
@@ -70,6 +70,7 @@ function NewFontBox(Owner: TComponent; Changed: TNotifyEvent): TComboBox;
 begin
   Result := TComboBox.Create(Owner);
   Result.Style := csDropDown;
+  Result.MaxLength := SHORT_TEXT_MAX_LENGTH;
   Result.Items.Add(rsPropFontDefault);
   Result.Items.AddStrings(SortedFontNames);
   Result.DropDownCount := FONT_LIST_ROWS;

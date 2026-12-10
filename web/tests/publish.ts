@@ -449,6 +449,17 @@ try {
   await waitForUndo(page, 'Add note');
   await waitForData(page, 'note', '0');
   await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'text');
+  // The note's boxes stop at the file's limits, as the engine gives them
+  assert.equal(
+    await page.$eval('.notes textarea[name="text"]', (text) =>
+      text instanceof HTMLTextAreaElement ? text.maxLength : 0,
+    ),
+    2000,
+  );
+  assert.equal(
+    await page.$eval('.notes input[name="font"]', (font) => (font instanceof HTMLInputElement ? font.maxLength : 0)),
+    64,
+  );
   // A font the engine cannot use is refused and said, before anything is typed
   await page.$eval('.notes input[name="font"]', (font) => {
     if (font instanceof HTMLInputElement) {

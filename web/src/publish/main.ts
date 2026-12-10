@@ -23,6 +23,7 @@ import { ProblemsPanel } from '../ui/problemsPanel.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
+import { readTextLimits } from '../ui/limits.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { PUBLISH_EXAMPLES } from './examples.ts';
 import { InfoTab } from './infoTab.ts';
@@ -941,6 +942,7 @@ async function main(): Promise<void> {
   // Before anything shows its text
   await loadStrings(engine);
   const tables = await engine.call('publish_tables');
+  readTextLimits(tables);
   const shortcuts = new Map(
     recordsField(tables, 'shortcuts').map((record): [string, string] => [
       stringField(record, 'command') ?? '',

@@ -41,6 +41,7 @@ import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
 import { helpBox, parseAbout, type AboutInfo } from '../ui/help.ts';
+import { readTextLimits } from '../ui/limits.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
 import { isShown, TourController, type TourTarget, type TourUI, type TourWindow } from '../ui/tourPanel.ts';
@@ -2078,7 +2079,9 @@ async function main(): Promise<void> {
   // Before anything shows its text
   await loadStrings(engine);
   const about = parseAbout(await engine.call('editor_about'));
-  const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')), about, await createStorage());
+  const tables = await engine.call('editor_tables');
+  readTextLimits(tables);
+  const app = new DesignApp(engine, parseTables(tables), about, await createStorage());
   await app.start();
   toolbar.append(
     helpBox(

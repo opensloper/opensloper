@@ -7,6 +7,7 @@ import type { PatternDocument } from '../document/patternDocument.ts';
 import { EngineError } from '../engine/engine.ts';
 import { stringField } from '../engine/replies.ts';
 import type { Vec2 } from '../editor/view.ts';
+import { limitBox } from './limits.ts';
 import { isMac } from './shortcuts.ts';
 
 // The smallest the text is typed at, in pixels, however far out the view is
@@ -40,6 +41,7 @@ export class NoteEditor {
     const field = document.createElement('textarea');
     field.className = 'note-editor';
     field.value = this.original;
+    limitBox(field, 'noteText');
     field.style.left = `${String(at.x)}px`;
     field.style.top = `${String(at.y)}px`;
     field.style.fontSize = `${String(Math.max(fontPixels, MIN_FONT_PIXELS))}px`;

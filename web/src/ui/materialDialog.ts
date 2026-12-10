@@ -8,6 +8,7 @@
 // holds typing not yet committed.
 import type { DocumentChange, PatternDocument } from '../document/patternDocument.ts';
 import { booleanField, stringField, type JsonRecord } from '../engine/replies.ts';
+import { limitBox } from './limits.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { MaterialGrid, paintSwatch, parseMaterials, type MaterialList } from './materialGrid.ts';
 import { STRINGS } from './strings.ts';
@@ -195,6 +196,8 @@ export class MaterialsDialog {
     input.type = 'text';
     input.id = `material-${field}`;
     input.title = hint;
+    // The lengths are formulas
+    limitBox(input, field === 'name' ? 'name' : 'formula');
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.addEventListener('input', () => {

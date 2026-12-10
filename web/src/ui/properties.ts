@@ -24,6 +24,7 @@ import {
 } from '../engine/replies.ts';
 import { FormulaCompleter } from './formulaCompleter.ts';
 import { FormulaSuggestList, type Suggestion } from './formulaSuggest.ts';
+import { limitBox, type TextLimit } from './limits.ts';
 import { LatestOnly } from './latestOnly.ts';
 import type { GradeGhost, SuggestPreview } from './patternPainter.ts';
 import { STRINGS } from './strings.ts';
@@ -45,6 +46,13 @@ const ROW_KINDS: readonly PropertyRowKind[] = [
   'font',
   'color',
 ];
+// The kind of text a typed row holds, for its most characters
+const ROW_LIMITS: Partial<Record<PropertyRowKind, TextLimit>> = {
+  name: 'name',
+  formula: 'formula',
+  longText: 'noteText',
+  font: 'shortText',
+};
 // The row that stays usable on a locked object
 const LOCKED_ROW = 'locked';
 // A grainline between two points takes effect once both are chosen: the
@@ -473,6 +481,7 @@ export class PropertiesPanel implements SideTabContent {
       field = input;
     }
     field.spellcheck = false;
+    limitBox(field, ROW_LIMITS[row.kind]);
     const refusal = window.document.createElement('div');
     refusal.className = 'property-refusal';
     refusal.hidden = true;
