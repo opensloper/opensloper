@@ -1,6 +1,6 @@
 # Data standards
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349): the limits, the member tables, the File formats page, the schemas and loading are built; the rest is planned, as each part says.
+Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349): the limits, the member tables, the File formats page, the schemas, loading and editing a pattern are built; the rest is planned, as each part says.
 
 ## Limits in the file formats
 
@@ -30,10 +30,11 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - The size limit is checked on the text, before parsing (`CheckFileSize`): `The file is 40.2 MB; the most a pattern can be is 32 MB`. Sizes are rounded up to a tenth of a megabyte, so a file just over never reads as the limit.
 - A formula is counted in ID form, as stored. Note text counts with its `{= }` fields in ID form too.
 
-**Editing.** Planned. The apps never save a file they would refuse.
+**Editing.** The apps never save a file they would refuse. Built for patterns; planned for the rest, as each line says.
 
-- Commands and the Automation API refuse a value over a limit, with the same message (`LastError`, `LastErrorField`).
-- Adding past a list's limit is refused: `The pattern has 20,000 objects, the most it can hold`.
+- A pattern change that would make a file over a limit is refused when it ends. `TPatternDocument.EndChange` checks the change's text with `CheckFileTextLimits`, as it checks locked objects. The pattern goes back to before the change, `ChangeRefused` is set and `LastError` gives the loader's message, which the Automation API returns as its error. So undo, redo and saving always give a file that opens. This covers every text and list, whatever made the change.
+- Names and formulas are refused as they are set, with the field, so the message comes at the box: `CheckName` refuses a name over the limit (`The name has 65 characters; the most is 64`), and the pattern refuses a formula whose stored form is over it (`CheckFormulaLength`). `TFormula` itself has no limit, as the code builds formulas of its own.
+- Planned: the measurement, layout and drape documents refuse a change over a limit as the pattern document does. Their `EndChange` cannot refuse yet.
 - The edit boxes stop typing and pasting at the limit: `MaxLength` on the desktop, `maxlength` on the web. The web takes the limits from the engine (`editor_tables`), so the TypeScript keeps no copy.
 - A copy's name stays within the name limit. `NextFreeName` and a transform's `suffix` shorten the base so the whole name fits, then make it unique as now (`A`→`A2`).
 
@@ -96,7 +97,11 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 
 1. `Sloper.Core.FileLimits`, the members' limits in the tables, the File formats page and the schemas, with the test that every member has one. (done)
 2. The limits in the four loaders, with tests at and over each. (done)
-3. The limits in the commands, the Automation API, copy names and the edit boxes, desktop and web.
+3. The limits when editing:
+   1. The pattern document, names and formulas. (done)
+   2. The measurement, layout and drape documents.
+   3. Copy names.
+   4. The edit boxes, desktop and web.
 4. The imports.
 5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.
 

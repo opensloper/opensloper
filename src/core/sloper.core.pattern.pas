@@ -175,6 +175,8 @@ type
     function ParseFields(Node: TEvalNode; const Names, Texts: array of string): boolean;
     // False, with LastError at the number, when the formula puts a unit where none belongs
     function CheckUnits(Node: TEvalNode; const AField: string; Formula: TFormula): boolean;
+    // The file holds a formula's stored form, so that is what is limited
+    function CheckFormulaLength(const AField: string; Formula: TFormula): boolean;
     // A point or repeat that can take a marker
     function CheckMarkerTarget(const Id: string): boolean;
     function AddPointObject(APoint: TDraftObject; const AName: string;
@@ -607,6 +609,7 @@ resourcestring
   rsPatternCycle = '%s cannot use %s, because %s already uses %s';
   rsPatternInUse = '%s is used by %s';
   rsPatternNoField = '%s has no formula "%s"';
+  rsPatternFormulaWhat = 'The formula';
   rsPatternCannotRename = '%s cannot be renamed';
   rsPatternCannotDelete = '%s cannot be deleted';
   rsPatternLocked = '%s is locked; unlock it to change it';
@@ -660,7 +663,7 @@ implementation
 
 uses
   Math, StrUtils, Sloper.Core.FormulaLexer, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge,
-  Sloper.Core.Reconnect, Sloper.Core.CurveNodes, Sloper.Core.UnitCheck;
+  Sloper.Core.Reconnect, Sloper.Core.CurveNodes, Sloper.Core.UnitCheck, Sloper.Core.FileLimits;
 
 const
   CHAIN_TOLERANCE = 0.01;
@@ -1510,7 +1513,7 @@ begin
     FieldFormula := Node.Field(Names[Index]);
     if not FieldFormula.Parse(Texts[Index], ResolverFor(Node)) then
       Exit(SetError(FieldFormula.ErrorMessage, Names[Index], FieldFormula.ErrorPos));
-    if not CheckUnits(Node, Names[Index], FieldFormula) then
+    if not CheckFormulaLength(Names[Index], FieldFormula) or not CheckUnits(Node, Names[Index], FieldFormula) then
       Exit(False);
   end;
   Result := True;
@@ -3571,6 +3574,14 @@ begin
     end;
 end;
 
+function TPattern.CheckFormulaLength(const AField: string; Formula: TFormula): boolean;
+var
+  Message: string;
+begin
+  Result := CheckTextLength(Formula.StoredText, FORMULA_MAX_LENGTH, rsPatternFormulaWhat, Message) or
+    SetError(Message, AField, 1);
+end;
+
 function TPattern.SetFormula(Node: TEvalNode; const AField, Text: string): boolean;
 var
   NewFormula: TFormula;
@@ -3580,9 +3591,10 @@ begin
   if not Assigned(Node.Field(AField)) then
     Exit(SetError(Format(rsPatternNoField, [Node.DisplayName, AField]), AField));
   NewFormula := TFormula.Create;
-  if NewFormula.Parse(Text, ResolverFor(Node)) and CheckUnits(Node, AField, NewFormula) then
+  if NewFormula.Parse(Text, ResolverFor(Node)) and CheckFormulaLength(AField, NewFormula) and
+    CheckUnits(Node, AField, NewFormula) then
     Exit(InstallFormula(Node, AField, NewFormula));
-  // CheckUnits gave its own reason
+  // The checks gave their own reasons
   Result := False;
   if not NewFormula.Valid then
     SetError(NewFormula.ErrorMessage, AField, NewFormula.ErrorPos);

@@ -47,13 +47,19 @@ type
     procedure TestDrape;
     procedure TestPastedFragment;
     procedure TestFormatsWithoutLimits;
+    // Editing: names and formulas are refused as they are set, the rest
+    // when the change ends
+    procedure TestNameTooLong;
+    procedure TestFormulaCountedAsStored;
+    procedure TestDocumentKeepsFilesWithinLimits;
   end;
 
 implementation
 
 uses
   SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.FileCheck, Sloper.Core.Pattern,
-  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Fragment, Sloper.Output.Layout;
+  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Fragment, Sloper.Output.Layout,
+  Sloper.Core.Names, Sloper.Document.PatternDocument;
 
 const
   PATTERN_HEAD = '{"format": "pattern", "version": 1, "units": "mm", ';
@@ -289,6 +295,70 @@ begin
     AssertTrue(CheckFileLimits(Root, 'nothing', Message));
   finally
     FreeAndNil(Root);
+  end;
+end;
+
+procedure TTestFileLimits.TestNameTooLong;
+var
+  Message: string;
+  Pattern: TPattern;
+begin
+  AssertTrue(CheckName(StringOfChar('a', NAME_MAX_LENGTH), Message));
+  AssertFalse(CheckName(StringOfChar('a', NAME_MAX_LENGTH + 1), Message));
+  AssertEquals('The name has 65 characters; the most is 64', Message);
+  Pattern := TPattern.Create;
+  try
+    AssertNull(Pattern.AddFreePoint(StringOfChar('A', NAME_MAX_LENGTH + 1), '0', '0'));
+    AssertEquals('The name has 65 characters; the most is 64', Pattern.LastError);
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+procedure TTestFileLimits.TestFormulaCountedAsStored;
+var
+  Pattern: TPattern;
+  LongName, Formula: string;
+  Index: integer;
+begin
+  Pattern := TPattern.Create;
+  try
+    AssertNull(Pattern.AddVariable('a', LongFormula(FORMULA_MAX_LENGTH + 1), ''));
+    AssertEquals('The formula has 1001 characters; the most is 1000', Pattern.LastError);
+    AssertNotNull(Pattern.LastError, Pattern.AddVariable('b', LongFormula(FORMULA_MAX_LENGTH), ''));
+    // Written with names it is longer than the limit; stored with IDs, well within
+    LongName := StringOfChar('v', NAME_MAX_LENGTH);
+    AssertNotNull(Pattern.LastError, Pattern.AddVariable(LongName, '1', ''));
+    Formula := '#' + LongName;
+    for Index := 2 to 20 do
+      Formula := Formula + ' + #' + LongName;
+    AssertTrue(Length(Formula) > FORMULA_MAX_LENGTH);
+    AssertNotNull(Pattern.LastError, Pattern.AddVariable('c', Formula, ''));
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+procedure TTestFileLimits.TestDocumentKeepsFilesWithinLimits;
+var
+  Document: TPatternDocument;
+begin
+  Document := TPatternDocument.Create;
+  try
+    Document.BeginChange('Variable');
+    AssertNotNull(Document.Pattern.AddVariable('a', '1', StringOfChar('d', DESCRIPTION_MAX_LENGTH + 1)));
+    AssertFalse('refused', Document.Commit(True));
+    AssertEquals('The member variables[1].description has 501 characters; the most is 500', Document.Pattern.LastError);
+    AssertEquals('taken back', 0, Document.Pattern.VariableCount);
+    AssertFalse('not an undo step', Document.CanUndo);
+    Document.BeginChange('Variable');
+    AssertNotNull(Document.Pattern.AddVariable('a', '1', StringOfChar('d', DESCRIPTION_MAX_LENGTH)));
+    AssertTrue('at the limit', Document.Commit(True));
+    AssertTrue(Document.Undo);
+    AssertTrue('and back', Document.Redo);
+    AssertEquals(1, Document.Pattern.VariableCount);
+  finally
+    FreeAndNil(Document);
   end;
 end;
 

@@ -38,7 +38,8 @@ const
 function IsValidName(const Name: string): boolean;
 function IsReservedName(const Name: string): boolean;
 function IsFunctionName(const Name: string): boolean;
-// IsValidName with a message saying what is wrong
+// IsValidName, and at most NAME_MAX_LENGTH characters, with a message saying
+// what is wrong
 function CheckName(const Name: string; out ErrorMessage: string): boolean;
 function SameName(const First, Second: string): boolean;
 // Name for a copy when Name is taken: trailing digits are stripped and the
@@ -62,6 +63,7 @@ function IsIdText(const Text: string): boolean;
 
 resourcestring
   rsNameEmpty = 'The name is empty';
+  rsNameWhat = 'The name';
   rsNameInvalid = '"%s" is not a valid name: use letters, digits and underscore, not starting with a digit';
   rsNameReserved = '"%s" is a function name and cannot be used';
   rsNameTaken = '"%s" is already used';
@@ -69,7 +71,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils;
+  SysUtils, Sloper.Core.FileLimits;
 
 function IsNameStart(Character: char): boolean;
 begin
@@ -125,6 +127,8 @@ begin
   ErrorMessage := '';
   if Name = '' then
     ErrorMessage := rsNameEmpty
+  else if not CheckTextLength(Name, NAME_MAX_LENGTH, rsNameWhat, ErrorMessage) then
+    Exit(False)
   else if IsReservedName(Name) then
     ErrorMessage := Format(rsNameReserved, [Name])
   else if not IsValidName(Name) then

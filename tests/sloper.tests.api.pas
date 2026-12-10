@@ -127,6 +127,8 @@ type
     procedure TestArrangeLeavesFormulasUnlessTold;
     procedure TestArrangeRefused;
     procedure TestArrangeRefusedForLockedPoint;
+    // A change that would make a file the apps refuse to open is refused
+    procedure TestChangeOverAFileLimitRefused;
     procedure TestAddRepeat;
     procedure TestRepeatPointAsAnInput;
     // A repeat point takes its ID inside the call's change: a call that fails
@@ -1404,6 +1406,20 @@ begin
   AssertEquals('refused', RPC_REFUSED, ErrorCode);
   AssertEquals(Format(rsPatternLocked, ['Q']), ErrorText);
   AssertNear('not moved', 10, ObjectNamed('Q').Get('x', 0.0));
+end;
+
+procedure TTestAPI.TestChangeOverAFileLimitRefused;
+begin
+  OpenTestPattern;
+  Call('add_variable', '{"name": "' + StringOfChar('v', 65) + '", "formula": "1"}');
+  AssertEquals('name', RPC_REFUSED, ErrorCode);
+  AssertEquals('The name has 65 characters; the most is 64', ErrorText);
+  Call('add_variable', '{"name": "extra", "formula": "1", "description": "' + StringOfChar('d', 501) + '"}');
+  AssertEquals('description', RPC_REFUSED, ErrorCode);
+  // Named by its place among the pattern's variables
+  AssertTrue(ErrorText, ErrorText.StartsWith('The member variables['));
+  AssertTrue(ErrorText, ErrorText.EndsWith('].description has 501 characters; the most is 500'));
+  AssertFalse('nothing added', FServer.Document.CanUndo);
 end;
 
 procedure TTestAPI.TestAddRepeat;
