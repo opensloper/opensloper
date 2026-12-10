@@ -757,7 +757,6 @@ var
     Result := True;
   end;
 
-  // Reads step Number (from 1) into Step, whose calls the tour then owns
   // A step's other guide pages: each a page under docs/, with an anchor
   // after # if it likes, and a label
   function ReadMore(Number: integer; Data: TJSONData; out More: TTourLinkArray): boolean;
@@ -856,6 +855,7 @@ var
     Result := True;
   end;
 
+  // Reads step Number (from 1) into Step, whose calls the tour then owns
   function ReadStep(Number: integer; Data: TJSONData): boolean;
   var
     Obj: TJSONObject;
