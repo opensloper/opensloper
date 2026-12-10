@@ -91,6 +91,8 @@ const
 
 // The characters of UTF-8 text: its code points, not its bytes
 function CharacterCount(const Text: string): integer;
+// Text cut to its first MaxLength characters, never inside one
+function ShortenedText(const Text: string; MaxLength: integer): string;
 // True when Text has at most MaxLength characters; else Message says so,
 // naming the member as What gives it ("Object 6's name")
 function CheckTextLength(const Text: string; MaxLength: integer; const What: string; out Message: string): boolean;
@@ -134,6 +136,21 @@ begin
   for Index := 1 to Length(Text) do
     if (Ord(Text[Index]) and UTF8_CONTINUATION_MASK) <> UTF8_CONTINUATION then
       Inc(Result);
+end;
+
+function ShortenedText(const Text: string; MaxLength: integer): string;
+var
+  Index, Count: integer;
+begin
+  Count := 0;
+  for Index := 1 to Length(Text) do
+    if (Ord(Text[Index]) and UTF8_CONTINUATION_MASK) <> UTF8_CONTINUATION then
+    begin
+      Inc(Count);
+      if Count > MaxLength then
+        Exit(Copy(Text, 1, Index - 1));
+    end;
+  Result := Text;
 end;
 
 function CheckTextLength(const Text: string; MaxLength: integer; const What: string; out Message: string): boolean;

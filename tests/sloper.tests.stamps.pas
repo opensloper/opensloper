@@ -52,6 +52,9 @@ type
     procedure TestDoctypeBackstop;
     procedure TestDoctypeUnreadable;
     procedure TestEmptyRefused;
+    // A drawing the pattern file could not keep is refused
+    procedure TestTooManyPathsRefused;
+    procedure TestPathDataTooLongRefused;
     procedure TestTransformsAndGroups;
     procedure TestRotation;
     procedure TestRelativeAndShortCommands;
@@ -76,7 +79,7 @@ type
 implementation
 
 uses
-  StrUtils, Sloper.Core.PatternFile, Sloper.Core.TextFields, Sloper.Core.Draft, Sloper.Core.Units, Sloper.Output.DraftSVG,
+  StrUtils, Sloper.Core.FileLimits, Sloper.Core.PatternFile, Sloper.Core.TextFields, Sloper.Core.Draft, Sloper.Core.Units, Sloper.Output.DraftSVG,
   Sloper.Document.PatternDocument, Sloper.Editor.PropertyRows, Sloper.Editor.ObjectList, Sloper.Editor.SelectionEdits,
   Sloper.Editor.ToolEdits;
 
@@ -242,6 +245,30 @@ begin
   AssertEquals('nothing', rsSvgEmpty, Refusal(Svg(MM_SIZE, '')));
   AssertEquals('only defs', rsSvgEmpty, Refusal(Svg(MM_SIZE, '<defs><rect width="5" height="5"/></defs>')));
   AssertEquals('neither filled nor stroked', rsSvgEmpty, Refusal(Svg(MM_SIZE, '<rect width="5" height="5" fill="none"/>')));
+end;
+
+procedure TTestStamps.TestTooManyPathsRefused;
+var
+  Body: string;
+  Index: integer;
+begin
+  Body := '';
+  for Index := 1 to DRAWING_PATHS_MAX_ITEMS + 1 do
+    Body := Body + Format('<rect x="%d" width="1" height="1"/>', [Index]);
+  AssertEquals(Format(rsStampTooManyPaths, [DRAWING_PATHS_MAX_ITEMS + 1, DRAWING_PATHS_MAX_ITEMS]), Refusal(Svg(MM_SIZE, Body)));
+end;
+
+// Curves with long numbers, within the segments a stamp can have
+procedure TTestStamps.TestPathDataTooLongRefused;
+var
+  Data: string;
+  Index: integer;
+begin
+  Data := 'M 0 0';
+  for Index := 1 to 20000 do
+    Data := Data + ' c 0.123457 0.234568 0.345679 0.456791 0.567891 0.678912';
+  AssertTrue('refused for its data', Refusal(Svg(MM_SIZE, '<path d="' + Data + '"/>')).StartsWith(
+    'A path in the drawing is too detailed for a stamp: its data has '));
 end;
 
 procedure TTestStamps.TestTransformsAndGroups;

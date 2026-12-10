@@ -50,6 +50,8 @@ resourcestring
   rsSvgDoctypeUnread = 'The drawing''s document type could not be read. Save it again without the document type';
   rsSvgNotSvg = 'The file is not an SVG drawing';
   rsSvgTooLarge = 'The file is too large for a stamp: at most %d MB';
+  rsStampTooManyPaths = 'The drawing has %d paths; a stamp can have at most %d';
+  rsStampPathTooLong = 'A path in the drawing is too detailed for a stamp: its data has %d characters; the most is %d';
   rsSvgText = 'The drawing has text, which a stamp cannot hold; convert the text to paths first (in Inkscape, Path ' +
     '> Object to Path)';
   rsSvgImage = 'The drawing holds a bitmap image; a stamp can only hold paths';
@@ -67,7 +69,7 @@ resourcestring
 implementation
 
 uses
-  Classes, Math, StrUtils, DOM, XMLRead, XMLUtils, Sloper.Core.Geometry, Sloper.Core.JSON;
+  Classes, Math, StrUtils, DOM, XMLRead, XMLUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.JSON;
 
 const
   SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -1103,6 +1105,7 @@ var
   InPixels: boolean;
   Warning: TWarning;
   Text: string;
+  Index, DataLength: integer;
 begin
   Drawing := Default(TStampDrawing);
   Warnings := nil;
@@ -1136,8 +1139,23 @@ begin
     ErrorMessage := Format(rsStampTooDetailed, [MAX_STAMP_SEGMENTS]);
     Exit(False);
   end;
+  if Length(FPaths) > DRAWING_PATHS_MAX_ITEMS then
+  begin
+    ErrorMessage := Format(rsStampTooManyPaths, [Length(FPaths), DRAWING_PATHS_MAX_ITEMS]);
+    Exit(False);
+  end;
   Drawing.Paths := FPaths;
   PlaceAtOrigin(Drawing);
+  // The pattern file keeps each path as its data, which has a limit
+  for Index := 0 to High(Drawing.Paths) do
+  begin
+    DataLength := CharacterCount(StampPathData(Drawing.Paths[Index], Vec2(0, 0), 1));
+    if DataLength > DRAWING_DATA_MAX_LENGTH then
+    begin
+      ErrorMessage := Format(rsStampPathTooLong, [DataLength, DRAWING_DATA_MAX_LENGTH]);
+      Exit(False);
+    end;
+  end;
   for Warning in FWarned do
   begin
     case Warning of

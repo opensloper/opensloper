@@ -53,6 +53,12 @@ type
     procedure TestCorrectsBadNames;
     procedure TestNumbersTakenKeys;
     procedure TestDescriptions;
+    // Text over the file's limits is shortened, and said; a name too long
+    // for a key is left out, and a set past its most measurements stops
+    procedure TestLongTextShortened;
+    procedure TestLongNameLeftOut;
+    procedure TestTakenKeyFits;
+    procedure TestFullSetStops;
     procedure TestFormulaIsReported;
     procedure TestFormulaIsCalculated;
     procedure TestFormulaInOrderOfNeed;
@@ -100,7 +106,7 @@ type
 implementation
 
 uses
-  Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Formula;
+  StrUtils, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Formula, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 function TTestSeamlyFormat.Individual(const AUnit, Items: string): string;
 begin
@@ -254,6 +260,59 @@ begin
   AssertEquals('Name', FSet.Find('b').Description);
   AssertEquals('from the catalogue', FCatalogue.Find('waist_circumference').Description, FSet.Find('waist_circumference').Description);
   AssertEquals('Mine', FSet.Find('hip_circumference').Description);
+end;
+
+procedure TTestSeamlyFormat.TestLongTextShortened;
+var
+  Text, Msg: string;
+begin
+  // Two bytes a character: shortened by characters, never inside one
+  Text := StringReplace(Individual('mm', '<m name="@a" value="1" description="' + DupeString('é', DESCRIPTION_MAX_LENGTH + 1) + '"/>'),
+    '<notes>Fitted</notes>', '<notes>' + StringOfChar('n', NOTES_MAX_LENGTH + 1) + '</notes>', []);
+  Text := StringReplace(Text, '<given-name>Sam</given-name>', '<given-name>' + StringOfChar('g', TITLE_MAX_LENGTH) + '</given-name>', []);
+  Import(Text);
+  AssertEquals(DupeString('é', DESCRIPTION_MAX_LENGTH), FSet.Find('a').Description);
+  AssertEquals(StringOfChar('n', NOTES_MAX_LENGTH), FSet.Notes);
+  AssertEquals(StringOfChar('g', TITLE_MAX_LENGTH), FSet.Name);
+  AssertTrue(HasLine(FReport.Notes, Format(rsSeamlyShortened, [Format(rsSeamlyDescriptionOf, ['a']), DESCRIPTION_MAX_LENGTH])));
+  AssertTrue(HasLine(FReport.Notes, Format(rsSeamlyShortened, [rsSeamlySetNotes, NOTES_MAX_LENGTH])));
+  AssertTrue(HasLine(FReport.Notes, Format(rsSeamlyShortened, [rsSeamlySetName, TITLE_MAX_LENGTH])));
+  AssertTrue(Msg, CheckFileTextLimits(FSet.SaveToText, MEASUREMENT_FORMAT, Msg));
+end;
+
+procedure TTestSeamlyFormat.TestLongNameLeftOut;
+var
+  Long: string;
+begin
+  Long := '@' + StringOfChar('k', NAME_MAX_LENGTH + 1);
+  Import(Individual('mm', '<m name="' + Long + '" value="1"/><m name="@fits" value="2"/>'));
+  AssertEquals('only the one that fits', 1, FSet.Count);
+  AssertNotNull(FSet.Find('fits'));
+  AssertTrue(HasLine(FReport.Notes, Format(rsSeamlyNameTooLong, [Long, NAME_MAX_LENGTH])));
+end;
+
+procedure TTestSeamlyFormat.TestTakenKeyFits;
+var
+  Long: string;
+begin
+  Long := StringOfChar('k', NAME_MAX_LENGTH);
+  Import(Individual('mm', '<m name="@' + Long + '" value="1"/><m name="' + Long + '" value="2"/>'));
+  AssertEquals(2, FSet.Count);
+  AssertNotNull('numbered within the limit', FSet.Find(StringOfChar('k', NAME_MAX_LENGTH - 1) + '2'));
+end;
+
+procedure TTestSeamlyFormat.TestFullSetStops;
+var
+  Items: string;
+  Index: integer;
+begin
+  Items := '';
+  for Index := 1 to MEASUREMENTS_MAX_ITEMS + 2 do
+    Items := Items + Format('<m name="@m%d" value="1"/>', [Index]);
+  Import(Individual('mm', Items));
+  AssertEquals(MEASUREMENTS_MAX_ITEMS, FSet.Count);
+  AssertTrue('said once', HasLine(FReport.Notes, Format(rsSeamlyTooMany, [MEASUREMENTS_MAX_ITEMS, '@m2001'])));
+  AssertFalse(HasLine(FReport.Notes, Format(rsSeamlyTooMany, [MEASUREMENTS_MAX_ITEMS, '@m2002'])));
 end;
 
 procedure TTestSeamlyFormat.TestFormulaIsReported;

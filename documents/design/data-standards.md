@@ -49,11 +49,15 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - A transform's `suffix` over its limit is refused as the transform is made, with the field.
 - An edge named after its ends (`Line_A_B`) can be longer than the limit, as its name is worked out, never saved.
 
-**Imports.** Planned. They convert other files, so they shorten text rather than refuse it, and say so in the report.
+**Imports.** Built. They convert other files, so they shorten text rather than refuse it, and say so in the report.
 
-- Seamly2D and Valentina measurement files: a description over the limit is shortened. A name over the name limit, which patterns would refer to, is left out and listed.
-- SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`; a drawing whose path data is over the limit is refused.
-- Import Variables reads patterns, which are already within the limits.
+- Seamly2D and Valentina measurement files:
+  - The set's name and notes and a measurement's description over the limit are shortened (`ShortenedText`, by characters, never inside one), each with a line in the report's notes.
+  - A name longer than a key can be is left out and listed, as patterns refer to a measurement by its key. Its value can still be used by the file's formulas.
+  - A key numbered because it is taken (`FreeKey`) is shortened to make room for the number.
+  - A file with more measurements than a set can hold stops at the limit, said once in the report.
+- SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`. A drawing with more paths than a note can hold, or a path whose data is over the limit, is refused.
+- Import Variables reads patterns, which are already within the limits. Copies' names fit (`NextFreeName`), and too many variables are refused by the pattern document.
 
 **The limits.** Starting points; a limit can be raised later, but lowering one could refuse files people have saved. The largest in the examples and regression patterns today is in brackets.
 
@@ -113,7 +117,7 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
    2. The measurement, layout and drape documents. (done)
    3. Copy names. (done)
    4. The edit boxes, desktop and web. (done)
-4. The imports.
+4. The imports. (done)
 5. `opensloper-cli validate`, with a test in `Sloper.Tests.CLI`.
 
 When built, `validate` is also described in the [Automation API and command line](automation-api.md).
