@@ -42,6 +42,8 @@ type
     Corrected: TStringArray;
     // Anything else that was left out or could not be read
     Notes: TStringArray;
+    // The set reached its most measurements, and the report said so
+    Full: boolean;
   end;
 
   TSizeNumbers = specialize TArray<integer>;
@@ -83,12 +85,19 @@ resourcestring
   rsSeamlySkipped = '%s has no value for size %s, so it was left out';
   rsSeamlyOneSize = 'The individual file holds size %s, the one selected';
   rsSeamlyNoHeights = 'A size table has no heights, so every height increase is 0 from height 176 cm';
+  rsSeamlyShortened = '%s was longer than %d characters, so it was shortened';
+  rsSeamlyNameTooLong = '%s has a name longer than %d characters, so it was left out';
+  rsSeamlyTooMany = 'The file has more than %d measurements, so %s and those after it were left out';
+  rsSeamlySetName = 'The name';
+  rsSeamlySetNotes = 'The notes';
+  rsSeamlyDescriptionOf = 'The description of %s';
   rsSeamlyNotStraight = '%s does not follow a straight line through the sizes, so at size %s it will be %s mm, not %s';
 
 implementation
 
 uses
-  Classes, Math, Generics.Collections, DOM, XMLRead, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Formula;
+  Classes, Math, Generics.Collections, DOM, XMLRead, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Formula,
+  Sloper.Core.FileLimits;
 
 const
   // How many sizes either side of a multi-size file's base become columns
@@ -206,27 +215,52 @@ begin
     Result := 'm' + Result;
 end;
 
+// The key, or with the next free number from 2 after it; the key is
+// shortened to make room for the number, so it stays within the name limit
 function FreeKey(Measurements: TMeasurementSet; const Key: string): string;
 var
   Number: integer;
+  Suffix: string;
 begin
   Result := Key;
   Number := 1;
   while Assigned(Measurements.Find(Result)) do
   begin
     Inc(Number);
-    Result := Key + IntToStr(Number);
+    Suffix := IntToStr(Number);
+    Result := ShortenedName(Key, NAME_MAX_LENGTH - Length(Suffix)) + Suffix;
   end;
 end;
 
-// Adds one measurement under the key its name comes to, reporting the change
+// The text within MaxLength characters: a longer one is shortened, and the
+// report says so, naming it as What
+function KeptText(const Text: string; MaxLength: integer; const What: string; var Report: TImportReport): string;
+begin
+  Result := Text;
+  if CharacterCount(Text) <= MaxLength then
+    Exit;
+  Result := ShortenedText(Text, MaxLength);
+  AddLine(Report.Notes, Format(rsSeamlyShortened, [What, MaxLength]));
+end;
+
+// Adds one measurement under the key its name comes to, reporting the change.
+// Nil, said in the report, when the set is full or a name is longer than a
+// key can be: a pattern names a measurement by its key, so it is not shortened.
 function AddImported(Item: TDOMElement; Catalogue: TCatalogue; Measurements: TMeasurementSet; var Report: TImportReport): TMeasurement;
 var
   Name, Custom, Wanted, Key, Description: string;
   Entry: TCatalogueEntry;
   Reason: string;
 begin
+  Result := nil;
   Name := AttributeOf(Item, 'name');
+  if Measurements.Count >= MEASUREMENTS_MAX_ITEMS then
+  begin
+    if not Report.Full then
+      AddLine(Report.Notes, Format(rsSeamlyTooMany, [MEASUREMENTS_MAX_ITEMS, Name]));
+    Report.Full := True;
+    Exit;
+  end;
   Description := AttributeOf(Item, 'description');
   if Description = '' then
     Description := AttributeOf(Item, 'full_name');
@@ -243,8 +277,13 @@ begin
     if Copy(Custom, 1, Length(CUSTOM_MARK)) = CUSTOM_MARK then
       Delete(Custom, 1, Length(CUSTOM_MARK));
     Wanted := CleanKey(Custom);
+    if CharacterCount(Wanted) > NAME_MAX_LENGTH then
+    begin
+      AddLine(Report.Notes, Format(rsSeamlyNameTooLong, [Name, NAME_MAX_LENGTH]));
+      Exit;
+    end;
     if not CheckName(Wanted, Reason) then
-      Wanted := 'm_' + Wanted;
+      Wanted := ShortenedName('m_' + Wanted, NAME_MAX_LENGTH);
   end;
   Key := FreeKey(Measurements, Wanted);
   if Assigned(Entry) and (Key = Wanted) then
@@ -255,6 +294,7 @@ begin
     AddLine(Report.Kept, Name + ' -> ' + Key)
   else
     AddLine(Report.Corrected, Name + ' -> ' + Key);
+  Description := KeptText(Description, DESCRIPTION_MAX_LENGTH, Format(rsSeamlyDescriptionOf, [Key]), Report);
   Result := Measurements.Add(Key, 0, Description);
 end;
 
@@ -452,7 +492,7 @@ begin
     Family := ChildText(Item, 'family-name');
     Given := ChildText(Item, 'given-name');
   end;
-  Measurements.Name := Trim(Given + ' ' + Family);
+  Measurements.Name := KeptText(Trim(Given + ' ' + Family), TITLE_MAX_LENGTH, rsSeamlySetName, Report);
   Item := Root.FindNode('body-measurements');
   Result := Assigned(Item);
   if not Result then
@@ -468,7 +508,13 @@ begin
         Measurement := AddImported(TDOMElement(Item), Catalogue, Measurements, Report);
         Name := AttributeOf(TDOMElement(Item), 'name');
         Text := AttributeOf(TDOMElement(Item), 'value');
-        if ParseNumber(Text, Value) then
+        // Left out, but others may still use its value
+        if not Assigned(Measurement) then
+        begin
+          if ParseNumber(Text, Value) then
+            Values.AddOrSetValue(Name, Value);
+        end
+        else if ParseNumber(Text, Value) then
         begin
           // Others may use it in the file's unit, even if it is too big in mm
           Values.AddOrSetValue(Name, Value);
@@ -524,7 +570,7 @@ begin
     ErrorMessage := rsSeamlyBadBase;
     Exit;
   end;
-  Measurements.Notes := ChildText(Root, 'notes');
+  Measurements.Notes := KeptText(ChildText(Root, 'notes'), NOTES_MAX_LENGTH, rsSeamlySetNotes, Report);
   First := Max(Round(BaseSize) - IMPORT_SIZE_SPAN * SIZE_STEP, MIN_SIZE);
   Last := Min(Round(BaseSize) + IMPORT_SIZE_SPAN * SIZE_STEP, MAX_SIZE);
   Size := First;
@@ -543,8 +589,11 @@ begin
   while Assigned(Item) do
   begin
     if (Item is TDOMElement) and (Item.NodeName = 'm') then
+      Measurement := AddImported(TDOMElement(Item), Catalogue, Measurements, Report)
+    else
+      Measurement := nil;
+    if Assigned(Measurement) then
     begin
-      Measurement := AddImported(TDOMElement(Item), Catalogue, Measurements, Report);
       if not ParseNumber(AttributeOf(TDOMElement(Item), 'base'), Base) then
       begin
         Base := 0;
@@ -609,7 +658,7 @@ begin
     ErrorMessage := Format(rsSeamlyBadUnit, [AUnit]);
     Exit;
   end;
-  Measurements.Notes := ChildText(Root, 'notes');
+  Measurements.Notes := KeptText(ChildText(Root, 'notes'), NOTES_MAX_LENGTH, rsSeamlySetNotes, Report);
   if MultiSize then
     Result := ReadMultiSize(Root, Catalogue, Measurements, AUnit, Report, ErrorMessage)
   else
@@ -679,7 +728,7 @@ begin
     Exit(False);
   Result := ImportSeamly(Text, Catalogue, Measurements, Report, ErrorMessage);
   if Result and (Measurements.Name = '') then
-    Measurements.Name := ChangeFileExt(ExtractFileName(FileName), '');
+    Measurements.Name := ShortenedText(ChangeFileExt(ExtractFileName(FileName), ''), TITLE_MAX_LENGTH);
 end;
 
 function SeamlyFileKind(const FileName: string; out MultiSize: boolean): boolean;

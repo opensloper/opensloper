@@ -58,6 +58,7 @@ type
     procedure TestSuffixTooLong;
     // Every kind of text limit by its name, for the web's edit boxes
     procedure TestTextLimitsByName;
+    procedure TestShortenedText;
   end;
 
 implementation
@@ -466,6 +467,15 @@ begin
   finally
     FreeAndNil(Limits);
   end;
+end;
+
+procedure TTestFileLimits.TestShortenedText;
+begin
+  AssertEquals('as it is', 'abc', ShortenedText('abc', 3));
+  AssertEquals('ab', ShortenedText('abc', 2));
+  AssertEquals('by characters, not bytes', 'aé', ShortenedText('aéü', 2));
+  AssertEquals('a four-byte character whole', 'a😀', ShortenedText('a😀b', 2));
+  AssertEquals('', ShortenedText('abc', 0));
 end;
 
 initialization
