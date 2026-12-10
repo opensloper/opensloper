@@ -54,6 +54,8 @@ type
     FChangeOpen: boolean;
     FBefore, FDescription: string;
     FOnChange: TNotifyEvent;
+    FLastRefusal: string;
+    FOnRefused: TNotifyEvent;
     function GetModified: boolean;
     function GetCanUndo: boolean;
     function GetCanRedo: boolean;
@@ -67,6 +69,8 @@ type
     function FreeKey: string;
     function GetMissing: TMissingMeasurementArray;
     function AddKey(const Key, Description: string): TMeasurement;
+    // EndChange, with LastRefusal as the message; True when not refused
+    function EndChecked(out ErrorMessage: string): boolean;
   public
     constructor Create;
     destructor Destroy; override;
@@ -101,9 +105,12 @@ type
     // that does not read is left for whoever is writing it. True when it was.
     function CheckPattern: boolean;
 
+    procedure ForgetRefusal;
     procedure BeginChange(const Description: string);
     // A step that matches the last one's non-empty key, within a second, joins it
-    procedure EndChange(const MergeKey: string = '');
+    // False when nothing changed, or when the change is refused and taken
+    // back because the file would be over a limit (LastRefusal says why)
+    function EndChange(const MergeKey: string = ''): boolean;
     procedure CancelChange;
     procedure Undo;
     procedure Redo;
@@ -111,6 +118,7 @@ type
     // One undo step each. Those that can be refused say why and change nothing.
     procedure SetName(const AName: string);
     procedure SetNotes(const ANotes: string);
+    // nil when the set holds the most it can
     function AddMeasurement: TMeasurement;
     // A named one, as from the catalogue
     function AddKnown(const Key, Description: string; out ErrorMessage: string): boolean;
@@ -140,6 +148,11 @@ type
     property CanRedo: boolean read GetCanRedo;
     property UndoDescription: string read GetUndoDescription;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    // Why the last change was refused, '' when it was not; an API call clears
+    // it with ForgetRefusal first, to tell whether its own change was
+    property LastRefusal: string read FLastRefusal;
+    // A change refused, for the window to show LastRefusal
+    property OnRefused: TNotifyEvent read FOnRefused write FOnRefused;
   end;
 
 resourcestring
@@ -162,7 +175,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.PatternCheck;
+  Sloper.Core.JSON, Sloper.Core.PatternCheck, Sloper.Core.FileCheck;
 
 const
   NEW_KEY_STEM = 'measurement';
@@ -477,22 +490,42 @@ begin
   Result := True;
 end;
 
+procedure TMeasurementDocument.ForgetRefusal;
+begin
+  FLastRefusal := '';
+end;
+
 procedure TMeasurementDocument.BeginChange(const Description: string);
 begin
+  FLastRefusal := '';
   FBefore := FSet.SaveToText;
   FDescription := Description;
   FChangeOpen := True;
 end;
 
-procedure TMeasurementDocument.EndChange(const MergeKey: string);
+function TMeasurementDocument.EndChange(const MergeKey: string): boolean;
+var
+  After: string;
 begin
+  Result := False;
   if not FChangeOpen then
     Exit;
   FChangeOpen := False;
-  if FSet.SaveToText = FBefore then
+  After := FSet.SaveToText;
+  if After = FBefore then
     Exit;
+  // A file the loader would refuse is never kept, so undo, redo and saving
+  // always give one that opens
+  if not CheckFileTextLimits(After, MEASUREMENT_FORMAT, FLastRefusal) then
+  begin
+    Restore(FBefore);
+    if Assigned(FOnRefused) then
+      FOnRefused(Self);
+    Exit;
+  end;
   FHistory.Add(FBefore, FDescription, MergeKey);
   Changed;
+  Result := True;
 end;
 
 procedure TMeasurementDocument.CancelChange;
@@ -563,7 +596,16 @@ begin
   Result := FSet.Add(Key, 0, Description);
   for Index := 0 to FSet.SizeCount - 1 do
     Result.ClearValueFor(Index);
+  // Refused, the set is read again and the measurement is gone
+  if not EndChange and (FLastRefusal <> '') then
+    Result := nil;
+end;
+
+function TMeasurementDocument.EndChecked(out ErrorMessage: string): boolean;
+begin
   EndChange;
+  ErrorMessage := FLastRefusal;
+  Result := ErrorMessage = '';
 end;
 
 function TMeasurementDocument.AddMeasurement: TMeasurement;
@@ -574,8 +616,11 @@ end;
 function TMeasurementDocument.AddKnown(const Key, Description: string; out ErrorMessage: string): boolean;
 begin
   Result := FSet.CheckKey(Key, nil, ErrorMessage);
-  if Result then
-    AddKey(Key, Description);
+  if Result and not Assigned(AddKey(Key, Description)) then
+  begin
+    ErrorMessage := FLastRefusal;
+    Result := False;
+  end;
 end;
 
 procedure TMeasurementDocument.DeleteMeasurement(Index: integer);
@@ -599,7 +644,7 @@ begin
     Exit;
   BeginChange(rsChangeRename);
   FSet.Rename(FSet[Index], NewKey);
-  EndChange;
+  Result := EndChecked(ErrorMessage);
 end;
 
 procedure TMeasurementDocument.SetDescription(Index: integer; const Description: string);
@@ -652,7 +697,7 @@ begin
     Exit;
   BeginChange(rsChangeAddSize);
   FSet.AddSize(Size);
-  EndChange;
+  Result := EndChecked(ErrorMessage);
 end;
 
 function TMeasurementDocument.RenameSize(Index: integer; const NewSize: string; out ErrorMessage: string): boolean;
@@ -662,7 +707,7 @@ begin
     Exit;
   BeginChange(rsChangeRenameSize);
   FSet.RenameSize(Index, NewSize);
-  EndChange;
+  Result := EndChecked(ErrorMessage);
 end;
 
 function TMeasurementDocument.DeleteSize(Index: integer; out ErrorMessage: string): boolean;

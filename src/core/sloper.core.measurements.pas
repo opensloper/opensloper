@@ -117,6 +117,7 @@ type
     function SaveToText: string;
     // On failure the set is left empty and ErrorMessage says why
     function LoadFromText(const Text: string; out ErrorMessage: string): boolean;
+    // Refuses a set over the file's limits, which the loader would refuse
     function SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
     function LoadFromFile(const FileName: string; out ErrorMessage: string): boolean;
     property Count: integer read GetCount;
@@ -697,7 +698,8 @@ end;
 
 function TMeasurementSet.SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
 begin
-  Result := WriteTextFileAtomic(FileName, SaveToText, ErrorMessage);
+  Result := CheckFileTextLimits(SaveToText, MEASUREMENT_FORMAT, ErrorMessage) and
+    WriteTextFileAtomic(FileName, SaveToText, ErrorMessage);
 end;
 
 function TMeasurementSet.LoadFromFile(const FileName: string; out ErrorMessage: string): boolean;
@@ -778,7 +780,7 @@ begin
     if not OpenMeasurementsForEdit(MeasurementSet, FileName, Size, ErrorMessage) or not ApplyMeasurementEdit(MeasurementSet,
       Key, Value, Description, KeepDescription, Change, ErrorMessage) then
       Exit;
-    Result := WriteTextFileAtomic(FileName, MeasurementSet.SaveToText, ErrorMessage);
+    Result := MeasurementSet.SaveToFile(FileName, ErrorMessage);
   finally
     FreeAndNil(MeasurementSet);
   end;
@@ -807,7 +809,8 @@ begin
         Exit;
       end;
     NewText := MeasurementSet.SaveToText;
-    Result := True;
+    // Never write a file the loader would refuse
+    Result := CheckFileTextLimits(NewText, MEASUREMENT_FORMAT, ErrorMessage);
   finally
     FreeAndNil(MeasurementSet);
   end;

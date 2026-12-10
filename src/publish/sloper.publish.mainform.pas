@@ -116,6 +116,8 @@ type
     function AddLabel(const ACaption: string): TLabel;
     function AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
     procedure DocumentChanged(Sender: TObject);
+    // A change over a file's limits, which the document has taken back
+    procedure DocumentRefused(Sender: TObject);
     procedure SelectionChanged(Sender: TObject);
     procedure ProblemSelect(Sender: TObject; const Key: string);
     procedure RefreshControls;
@@ -335,6 +337,7 @@ begin
   FDocument.Layout.OutputProfiles := UserOutputProfiles;
   FDocument.Layout.Calibration := UserCalibration;
   FDocument.OnChange := @DocumentChanged;
+  FDocument.OnRefused := @DocumentRefused;
   BuildMenu;
   FStatus := TStatusBar.Create(Self);
   FStatus.Parent := Self;
@@ -1158,6 +1161,11 @@ begin
     FPreview.Selected := StrToIntDef(Copy(Key, Length(PLACEMENT_KEY) + 1, Length(Key)), -1)
   else if StartsStr(NOTE_KEY, Key) then
     FPreview.SelectedNote := StrToIntDef(Copy(Key, Length(NOTE_KEY) + 1, Length(Key)), -1);
+end;
+
+procedure TPublishForm.DocumentRefused(Sender: TObject);
+begin
+  ShowStatus(FDocument.LastRefusal);
 end;
 
 procedure TPublishForm.DocumentChanged(Sender: TObject);

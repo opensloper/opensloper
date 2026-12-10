@@ -67,6 +67,7 @@ type
     function DoSetTitle(Params: TJSONObject): TJSONData;
     function DoSave: TJSONData;
     function DoExport(Params: TJSONObject): TJSONData;
+    function DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
   public
     constructor Create;
     destructor Destroy; override;
@@ -1066,7 +1067,19 @@ begin
   Result := TJSONObject.Create(['base64', EncodeStringBase64(Bytes)]);
 end;
 
+// A change over a file's limits is taken back by the document, and refused here
 function TPublishApiServer.CallMethod(const Method: string; Params: TJSONObject): TJSONData;
+begin
+  FDocument.ForgetRefusal;
+  Result := DispatchMethod(Method, Params);
+  if FDocument.LastRefusal <> '' then
+  begin
+    FreeAndNil(Result);
+    raise EApiError.Create(RPC_REFUSED, FDocument.LastRefusal);
+  end;
+end;
+
+function TPublishApiServer.DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
 var
   Command: string;
 begin

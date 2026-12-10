@@ -102,6 +102,8 @@ type
     procedure AddKnownClick(Sender: TObject);
     function AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
     procedure DocumentChanged(Sender: TObject);
+    // A change over a file's limits, which the document has taken back
+    procedure DocumentRefused(Sender: TObject);
     procedure RefreshLater(Data: PtrInt);
     procedure RefreshAll;
     procedure RefreshCommands;
@@ -270,6 +272,7 @@ begin
   FCatalogue := TCatalogue.Create;
   FDocument := TMeasurementDocument.Create;
   FDocument.OnChange := @DocumentChanged;
+  FDocument.OnRefused := @DocumentRefused;
   BuildMenu;
   FStatus := TStatusBar.Create(Self);
   FStatus.Parent := Self;
@@ -1036,6 +1039,11 @@ begin
 end;
 
 // A change made while the grid is finishing an edit is drawn once it has
+procedure TMeasurementsForm.DocumentRefused(Sender: TObject);
+begin
+  ShowStatus(FDocument.LastRefusal);
+end;
+
 procedure TMeasurementsForm.DocumentChanged(Sender: TObject);
 begin
   Application.QueueAsyncCall(@RefreshLater, 0);
@@ -1508,7 +1516,9 @@ end;
 
 procedure TMeasurementsForm.AddClick(Sender: TObject);
 begin
-  FDocument.AddMeasurement;
+  // Refused when the set holds the most it can, which the document has shown
+  if not Assigned(FDocument.AddMeasurement) then
+    Exit;
   SelectCell(FDocument.Measurements.Count - 1, KEY_COLUMN);
   FGrid.SetFocus;
 end;

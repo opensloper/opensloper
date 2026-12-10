@@ -132,12 +132,14 @@ type
     procedure TestUndoAndRedo;
     procedure TestCancelRestores;
     procedure TestSkirtFrontDrawnOverForm;
+    // A change over the file's limits is taken back, and said why
+    procedure TestChangeOverALimitRefused;
   end;
 
 implementation
 
 uses
-  Classes, Math;
+  Classes, Math, Sloper.Core.FileLimits;
 
 function PolylineLength3(const Points: TVec3Array): double;
 var
@@ -1239,6 +1241,23 @@ begin
     Document.Undo;
     AssertEquals('nothing', 0, Length(Document.Drape.Items));
     AssertFalse('as saved', Document.Modified);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestChangeOverALimitRefused;
+var
+  Document: TDrapeDocument;
+begin
+  Document := TDrapeDocument.Create;
+  try
+    Document.BeginChange('Name');
+    Document.Drape.Name := StringOfChar('d', TITLE_MAX_LENGTH + 1);
+    AssertFalse('refused', Document.EndChange);
+    AssertEquals('The member name has 101 characters; the most is 100', Document.LastRefusal);
+    AssertEquals('taken back', '', Document.Drape.Name);
+    AssertFalse('not an undo step', Document.CanUndo);
   finally
     FreeAndNil(Document);
   end;

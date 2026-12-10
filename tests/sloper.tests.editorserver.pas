@@ -1004,6 +1004,9 @@ begin
   AssertEquals('the new size empty', '700', Values);
   Call('measurements_add_size', '{"name":"m"}');
   AssertEquals('a name in use, ignoring case', RPC_REFUSED, ErrorCode);
+  Call('measurements_add_size', '{"name":"' + StringOfChar('s', 33) + '"}');
+  AssertEquals('a name longer than the file allows', 'The member sizes[3] has 33 characters; the most is 32',
+    TJSONObject(FReply.Find('error')).Get('message', ''));
   Call('measurements_add_size', '{"name":""}');
   AssertEquals('no name', RPC_REFUSED, ErrorCode);
   AssertEquals('with the reason', 'A size needs a name', TJSONObject(FReply.Find('error')).Get('message', ''));

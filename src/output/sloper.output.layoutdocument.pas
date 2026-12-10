@@ -41,6 +41,8 @@ type
     // The files' stamps last time CheckSources saw them differ
     FPendingStamps: string;
     FOnChange: TNotifyEvent;
+    FLastRefusal: string;
+    FOnRefused: TNotifyEvent;
     function GetModified: boolean;
     function GetCanUndo: boolean;
     function GetCanRedo: boolean;
@@ -75,9 +77,12 @@ type
     // Call regularly: reads the sources again once a saved file has stopped
     // changing, and returns the names of the patterns read, '' when none
     function CheckSources: string;
+    procedure ForgetRefusal;
     procedure BeginChange(const Description: string);
     // A step that matches the last one's non-empty key, within a second, joins it
-    procedure EndChange(const MergeKey: string = '');
+    // False when nothing changed, or when the change is refused and taken
+    // back because the file would be over a limit (LastRefusal says why)
+    function EndChange(const MergeKey: string = ''): boolean;
     procedure CancelChange;
     // Redraws without recording anything, during a drag
     procedure LiveUpdate;
@@ -126,6 +131,11 @@ type
     property CanRedo: boolean read GetCanRedo;
     property UndoDescription: string read GetUndoDescription;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    // Why the last change was refused, '' when it was not; an API call clears
+    // it with ForgetRefusal first, to tell whether its own change was
+    property LastRefusal: string read FLastRefusal;
+    // A change refused, for the window to show LastRefusal
+    property OnRefused: TNotifyEvent read FOnRefused write FOnRefused;
     // A change is open, as during a drag
     property ChangeOpen: boolean read FChangeOpen;
     // Counts the files it has held: New and Open add one, so what an
@@ -154,7 +164,7 @@ resourcestring
 implementation
 
 uses
-  Math, Sloper.Output.Tiling;
+  Math, Sloper.Output.Tiling, Sloper.Core.FileCheck;
 
 const
   // A new note's text size, in points, and its gap below the pieces, in mm
@@ -318,22 +328,42 @@ begin
   Result := FHistory.UndoDescription;
 end;
 
+procedure TLayoutDocument.ForgetRefusal;
+begin
+  FLastRefusal := '';
+end;
+
 procedure TLayoutDocument.BeginChange(const Description: string);
 begin
+  FLastRefusal := '';
   FBefore := FLayout.SaveToText;
   FDescription := Description;
   FChangeOpen := True;
 end;
 
-procedure TLayoutDocument.EndChange(const MergeKey: string);
+function TLayoutDocument.EndChange(const MergeKey: string): boolean;
+var
+  After: string;
 begin
+  Result := False;
   if not FChangeOpen then
     Exit;
   FChangeOpen := False;
-  if FLayout.SaveToText = FBefore then
+  After := FLayout.SaveToText;
+  if After = FBefore then
     Exit;
+  // A file the loader would refuse is never kept, so undo, redo and saving
+  // always give one that opens
+  if not CheckFileTextLimits(After, LAYOUT_FORMAT, FLastRefusal) then
+  begin
+    Restore(FBefore);
+    if Assigned(FOnRefused) then
+      FOnRefused(Self);
+    Exit;
+  end;
   FHistory.Add(FBefore, FDescription, MergeKey);
   Changed;
+  Result := True;
 end;
 
 procedure TLayoutDocument.CancelChange;
