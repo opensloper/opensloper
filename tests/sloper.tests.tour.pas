@@ -31,6 +31,7 @@ type
   TTestTour = class(TOSTestCase)
   published
     procedure TestLoadsSteps;
+    procedure TestPictures;
     procedure TestRefusedFiles;
     procedure TestTooManySteps;
     procedure TestTutorialPaths;
@@ -104,10 +105,52 @@ begin
   end;
 end;
 
+procedure TTestTour.TestPictures;
+var
+  Tour, Again: TTour;
+  Err: string;
+begin
+  Tour := TTour.Create;
+  Again := TTour.Create;
+  try
+    AssertTrue(Err, Tour.LoadFromText(HEAD + '"steps": [' +
+      '{"id": "tool", "say": "Line", "point": {"tool": "line"}, "picture": {"image": "tote-line.png"}},' +
+      '{"id": "tab", "say": "Tab", "picture": {"image": "tote-tab.png", "of": {"tab": "variables"}, "when": "done", "margin": 0}},' +
+      '{"id": "all", "say": "All", "picture": {"image": "tote-all.png", "of": {"canvas": true}, "margin": 400}},' +
+      '{"id": "none", "say": "None"}]}', Err));
+    // The defaults: the step's point, as it begins, with the usual margin
+    AssertEquals('tote-line.png', Tour.Steps[0].Picture.Image);
+    AssertFalse(Tour.Steps[0].Picture.Canvas);
+    AssertTrue(Tour.Steps[0].Picture.Target.Kind = ttNone);
+    AssertTrue(Tour.Steps[0].Picture.When = pwStart);
+    AssertEquals(TOUR_PICTURE_MARGIN, Tour.Steps[0].Picture.Margin);
+    AssertTrue(Tour.Steps[1].Picture.Target.Kind = ttTab);
+    AssertEquals('variables', Tour.Steps[1].Picture.Target.Name);
+    AssertTrue(Tour.Steps[1].Picture.When = pwDone);
+    AssertEquals(0, Tour.Steps[1].Picture.Margin);
+    AssertTrue(Tour.Steps[2].Picture.Canvas);
+    AssertEquals(400, Tour.Steps[2].Picture.Margin);
+    AssertEquals('', Tour.Steps[3].Picture.Image);
+    // Written back as read, with only what is not the default
+    AssertTrue(Err, Again.LoadFromText(Tour.SaveToText, Err));
+    AssertEquals(Tour.SaveToText, Again.SaveToText);
+    AssertTrue('only the image when the rest is the default', Pos('"picture": {' + LineEnding + '        "image": "tote-line.png"' +
+      LineEnding + '      }', Tour.SaveToText) > 0);
+    // One file a picture
+    AssertFalse('a repeated picture', Tour.LoadFromText(HEAD + '"steps": [' +
+      '{"id": "a", "say": "A", "picture": {"image": "same.png", "of": {"canvas": true}}},' +
+      '{"id": "b", "say": "B", "picture": {"image": "Same.png", "of": {"canvas": true}}}]}', Err));
+    AssertTrue(Err, Pos('earlier step', Err) > 0);
+  finally
+    FreeAndNil(Again);
+    FreeAndNil(Tour);
+  end;
+end;
+
 procedure TTestTour.TestRefusedFiles;
 const
   // Each is refused with the words given in its message
-  CASES: array[0..47, 0..1] of string = (
+  CASES: array[0..62, 0..1] of string = (
     ('{"format": "pattern", "version": 1, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
     ('{"format": "tour", "version": 2, "units": "cm", "title": "T", ' + ONE_STEP, 'version 2'),
     ('{"format": "tour", "version": 0, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
@@ -156,7 +199,22 @@ const
     ('"more": [{"page": "a.md#", "label": "A"}]', '"more"'),
     ('"more": [{"page": "a.md"}]', '"more"'),
     ('"more": [{"page": "a.md", "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]', '"more"'),
-    ('"more": [{"page": "a.md", "label": "A", "url": "https://example.com"}]', '"more"'));
+    ('"more": [{"page": "a.md", "label": "A", "url": "https://example.com"}]', '"more"'),
+    ('"picture": {"image": "a.png"}', 'frames nothing'),
+    ('"picture": "a.png"', '"picture"'),
+    ('"picture": {"of": {"canvas": true}}', '"picture"'),
+    ('"picture": {"image": "a.jpg", "of": {"canvas": true}}', '"picture"'),
+    ('"picture": {"image": "../a.png", "of": {"canvas": true}}', '"picture"'),
+    ('"picture": {"image": "images/a.png", "of": {"canvas": true}}', '"picture"'),
+    ('"picture": {"image": "a_b.png", "of": {"canvas": true}}', '"picture"'),
+    ('"picture": {"image": ".png", "of": {"canvas": true}}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"canvas": false}}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"window": "main"}}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"canvas": true}, "when": "end"}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"canvas": true}, "margin": 401}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"canvas": true}, "margin": -1}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"canvas": true}, "margin": 2.5}', '"picture"'),
+    ('"picture": {"image": "a.png", "of": {"canvas": true}, "crop": [0, 0]}', '"picture"'));
 var
   Tour: TTour;
   Err, Text: string;

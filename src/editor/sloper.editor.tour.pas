@@ -1292,23 +1292,31 @@ var
   Command: TSelectionCommand;
   Name: string;
   Made: boolean;
+
+// A step's point, or what its picture frames
+  procedure CheckTarget(const Id: string; const Target: TTourTarget);
+  begin
+    case Target.Kind of
+      ttTool:
+        if not InNames(Target.Name, CANVAS_TOOL_NAMES) then
+          ErrorMessage := Format(rsTourUnknownTool, [Id, Target.Name]);
+      ttTab:
+        if not InNames(Target.Name, TOUR_TAB_NAMES) then
+          ErrorMessage := Format(rsTourUnknownTab, [Id, Target.Name]);
+      ttCommand:
+        if not IsCommandName(Target.Name) then
+          ErrorMessage := Format(rsTourUnknownCommand, [Id, Target.Name]);
+      // A row depends on the object, and an object on the pattern
+      ttNone, ttDrawAs, ttProperty, ttObject: ;
+    end;
+  end;
+
 begin
   ErrorMessage := '';
   for Step in ATour.Steps do
   begin
-    case Step.Point.Kind of
-      ttTool:
-        if not InNames(Step.Point.Name, CANVAS_TOOL_NAMES) then
-          ErrorMessage := Format(rsTourUnknownTool, [Step.Id, Step.Point.Name]);
-      ttTab:
-        if not InNames(Step.Point.Name, TOUR_TAB_NAMES) then
-          ErrorMessage := Format(rsTourUnknownTab, [Step.Id, Step.Point.Name]);
-      ttCommand:
-        if not IsCommandName(Step.Point.Name) then
-          ErrorMessage := Format(rsTourUnknownCommand, [Step.Id, Step.Point.Name]);
-      // A row depends on the object, and an object on the pattern
-      ttNone, ttDrawAs, ttProperty, ttObject: ;
-    end;
+    CheckTarget(Step.Id, Step.Point);
+    CheckTarget(Step.Id, Step.Picture.Target);
     case Step.Wait.Kind of
       twTool:
         if not InNames(Step.Wait.Name, CANVAS_TOOL_NAMES) then

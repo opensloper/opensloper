@@ -382,8 +382,10 @@ end;
 
 procedure TTestTourRunner.TestTourNames;
 const
-  BAD: array[0..5, 0..1] of string = (
+  BAD: array[0..7, 0..1] of string = (
     ('"point": {"tool": "pencil"}', 'tool there is not: pencil'),
+    ('"picture": {"image": "a.png", "of": {"tool": "pencil"}}', 'tool there is not: pencil'),
+    ('"picture": {"image": "a.png", "of": {"tab": "claude"}}', 'tab there is not: claude'),
     ('"wait": {"tool": "pencil"}', 'tool there is not: pencil'),
     ('"point": {"tab": "claude"}', 'tab there is not: claude'),
     ('"point": {"command": "explode"}', 'command there is not: explode'),

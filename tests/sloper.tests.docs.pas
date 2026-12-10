@@ -47,6 +47,7 @@ type
     procedure TestTourPageSections;
     procedure TestTourPageRefusals;
     procedure TestTourLinksExist;
+    procedure TestTourPicturesExist;
   end;
 
 implementation
@@ -452,6 +453,30 @@ end;
 // Each step's section is a heading of its tutorial page, and each other page
 // it offers is in the guide, with the heading named, so a renamed heading
 // fails here rather than leave a link that goes to the page's top
+// Every picture a bundled tour names is made: opensloper-make.sh docs
+// --pictures makes them. A stale one cannot be told
+procedure TTestDocs.TestTourPicturesExist;
+var
+  Name, Text, Err: string;
+  Tour: TTour;
+  Step: TTourStep;
+begin
+  for Name in BUNDLED_TOURS do
+  begin
+    AssertTrue(Err, ReadTextFile(ConcatPaths([ExtractFileDir(DocsFolder), 'data', 'tours', Name + TOUR_EXTENSION]), Text, Err));
+    Tour := TTour.Create;
+    try
+      AssertTrue(Err, Tour.LoadFromText(Text, Err));
+      for Step in Tour.Steps do
+        if Step.Picture.Image <> '' then
+          AssertTrue(Name + ', ' + Step.Id + ': ' + Step.Picture.Image + ' is not made: run ./opensloper-make.sh docs --pictures',
+            FileExists(ConcatPaths([DocsFolder, TOUR_PAGE_FOLDER, 'images', Step.Picture.Image])));
+    finally
+      FreeAndNil(Tour);
+    end;
+  end;
+end;
+
 procedure TTestDocs.TestTourLinksExist;
 var
   Name, Text, Err: string;

@@ -374,5 +374,7 @@ Planned with the one source. A step can ask for a picture of the app at that ste
 - The writer puts the picture on the page with a normal image link, beside the step's comment.
 - A test fails if a picture a tour names is missing. It cannot tell a stale one; they are made again before a release.
 - The apps ignore `picture`. The loader checks its shape, as the rest of the file.
+- Each picture of a tour has its own file.
+- A picture must frame something: a step with no `point` gives `of`.
 - Draft pictures stay as they are, drawn from `images.list`.
 

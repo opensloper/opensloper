@@ -89,9 +89,12 @@ const
   FULL_TOUR =
     '{"format": "tour", "version": 1, "units": "cm", "title": "Tote", "description": "A bag", "tutorial": "tutorials/tote-bag.md",' +
     ' "steps": [{"id": "a", "say": "Tool", "section": "2-the-body", "point": {"tool": "line"}, "wait": {"tool": "line"},' +
-    ' "more": [{"page": "design/shaping.md#rounded-corners", "label": "Rounded corners"}]},' +
-    ' {"id": "b", "say": "Command", "point": {"command": "roundCorner"}, "wait": {"tab": "variables"}},' +
-    ' {"id": "c", "say": "Tab", "point": {"tab": "variables"}, "wait": {"select": ["A"]}},' +
+    ' "more": [{"page": "design/shaping.md#rounded-corners", "label": "Rounded corners"}],' +
+    ' "picture": {"image": "a.png", "of": {"tool": "line"}, "when": "done", "margin": 0}},' +
+    ' {"id": "b", "say": "Command", "point": {"command": "roundCorner"}, "wait": {"tab": "variables"},' +
+    ' "picture": {"image": "b.png", "of": {"command": "roundCorner"}}},' +
+    ' {"id": "c", "say": "Tab", "point": {"tab": "variables"}, "wait": {"select": ["A"]},' +
+    ' "picture": {"image": "c.png", "of": {"tab": "variables"}}},' +
     ' {"id": "d", "say": "Row", "point": {"property": "length"}, "wait": {"objects": ["A"], "match": "kind"},' +
     ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}, {"choose": "line"},' +
     ' {"open": "variables"}, {"select": ["A"]}, {"click": {"on": "A"}}, {"click": {"from": "A", "dx": 40, "dy": -2.5}, "shift": true},' +
@@ -99,8 +102,12 @@ const
     ' {"drag": "D", "to": {"along": "Top", "at": 0.25}}, {"click": {"x": 0, "y": 12.5}}, {"drag": "E", "to": {"x": 1, "y": 2}}, {"command": "roundCorner"}, {"set": "length", "value": "#width"},'
     +
     ' {"drawAs": "placement"}]},' +
-    ' {"id": "e", "say": "Draw as", "point": {"drawAs": true}, "wait": {"variables": ["width"]}},' +
-    ' {"id": "f", "say": "Object", "point": {"object": "A"}, "wait": {"materials": ["Lining"]}}]}';
+    ' {"id": "e", "say": "Draw as", "point": {"drawAs": true}, "wait": {"variables": ["width"]},' +
+    ' "picture": {"image": "e.png", "of": {"drawAs": true}}},' +
+    ' {"id": "f", "say": "Object", "point": {"object": "A"}, "wait": {"materials": ["Lining"]},' +
+    ' "picture": {"image": "f.png", "of": {"object": "A"}}},' +
+    ' {"id": "g", "say": "Row", "picture": {"image": "g.png", "of": {"property": "length"}}},' +
+    ' {"id": "h", "say": "Canvas", "picture": {"image": "h.png", "of": {"canvas": true}}}]}';
 
 // The Blender scene of the bodice block example, placed by guesses, an edge
 // attached and its material denim, with every member the export writes

@@ -300,6 +300,66 @@
               ],
               "additionalProperties": false
             }
+          },
+          "picture": {
+            "description": "A picture of the web app at the step, for its tutorial page, made by opensloper-make.sh docs --pictures; the apps ignore it",
+            "type": "object",
+            "properties": {
+              "image": {
+                "description": "The file under docs/tutorials/images/: letters, digits and -, then .png, as tote-body.png",
+                "type": "string"
+              },
+              "of": {
+                "description": "What to frame, by one member as point names it, or canvas; the step's point when left out",
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "description": "A canvas tool, such as line",
+                    "type": "string"
+                  },
+                  "command": {
+                    "description": "A command, as the editor's tables name it, such as roundCorner",
+                    "type": "string"
+                  },
+                  "tab": {
+                    "description": "A tab of the side panel, such as variables",
+                    "type": "string"
+                  },
+                  "property": {
+                    "description": "A row of the Properties tab, such as length",
+                    "type": "string"
+                  },
+                  "drawAs": {
+                    "description": "The Draw as box; always true",
+                    "type": "boolean"
+                  },
+                  "object": {
+                    "description": "An object of the pattern, by name",
+                    "type": "string"
+                  },
+                  "canvas": {
+                    "description": "The canvas; always true",
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "when": {
+                "description": "start: as the step begins, with the bubble. done: after Show me, without it",
+                "enum": [
+                  "start",
+                  "done"
+                ]
+              },
+              "margin": {
+                "description": "Room round what is framed, in CSS pixels, 0 to 400; 24 when left out",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "image"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
