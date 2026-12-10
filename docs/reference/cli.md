@@ -24,6 +24,14 @@ Evaluate a pattern and report problems
 opensloper-cli check PATTERN [-m FILE] [-s SIZE] [--json]
 ```
 
+### validate
+
+Check that one pattern, measurement, layout or drape file is well formed and within the file format's limits, as the apps load it. Reads no other file and does not evaluate the draft
+
+```
+opensloper-cli validate FILE [--json]
+```
+
 ### export
 
 Export a layout file as PDF, SVG or DXF
@@ -116,7 +124,7 @@ opensloper-cli doc
 | `-m`, `--measurements` | file | Measurement file (.slm); default: the one the pattern names |
 | `-s`, `--size` | size | check, layout: the size to use from a size table, default the first; measurements: the size to list or set |
 | `-d`, `--description` | text | measurements set: the description; default: keep the one it has |
-| `--json` |  | check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file |
+| `--json` |  | check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; validate: print whether the file is valid, and its problems |
 | `-o`, `--output` | file | layout, export, export-draft, doc: the file to write; drape: the scene file, with the meshes written beside it |
 | `--format` | format | export: pdf, svg, dxf or machine-dxf; default: the extension of --output, or pdf. export-draft: svg or png; default: the extension of --output, or svg |
 | `--profile` | name | export: a machine profile from the settings, in place of the layout's |
@@ -147,5 +155,5 @@ After the command, in this order; each command takes the ones it needs.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | check: the pattern has problems |
+| 1 | check: the pattern has problems; validate: the file is not valid |
 | 2 | A usage error, a file that could not be read or written, check-connection: no answer, or drape --run: Blender could not be found or did not finish |

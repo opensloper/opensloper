@@ -60,7 +60,8 @@ resourcestring
   rsOptMeasurements = 'Measurement file (.slm); default: the one the pattern names';
   rsOptSize = 'check, layout: the size to use from a size table, default the first; measurements: the size to list or set';
   rsOptDescription = 'measurements set: the description; default: keep the one it has';
-  rsOptJSON = 'check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file';
+  rsOptJSON = 'check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; ' +
+    'validate: print whether the file is valid, and its problems';
   rsOptOutput = 'layout, export, export-draft, doc: the file to write; drape: the scene file, with the meshes written beside it';
   rsOptSpacing = 'drape: how far apart the mesh''s points are, in mm; default: 10';
   rsOptLabels = 'export-draft: name the points and pieces';
@@ -80,6 +81,8 @@ resourcestring
   rsArgKey = 'measurements set: the key; measurements missing: the pattern file';
   rsArgValue = 'measurements set: the value in mm';
   rsCmdCheck = 'Evaluate a pattern and report problems';
+  rsCmdValidate = 'Check that one pattern, measurement, layout or drape file is well formed and within the file ' +
+    'format''s limits, as the apps load it. Reads no other file and does not evaluate the draft';
   rsCmdExport = 'Export a layout file as PDF, SVG or DXF';
   rsCmdExportDraft = 'Export a pattern''s draft as SVG or a PNG image, as the drafting window shows it';
   rsCmdLayout = 'Start a layout file for a pattern, with every piece placed';
@@ -98,14 +101,15 @@ resourcestring
     'topic, list the topics. A tutorial page (docs/tutorials/NAME.md) as the topic writes the tour it holds, ' +
     'for data/tours/NAME.tour.json';
   rsExitSuccess = 'Success';
-  rsExitProblems = 'check: the pattern has problems';
+  rsExitProblems = 'check: the pattern has problems; validate: the file is not valid';
   rsExitFailure = 'A usage error, a file that could not be read or written, check-connection: no answer, or drape --run: ' +
     'Blender could not be found or did not finish';
 
 const
   CLI_TITLE = 'opensloper-cli';
-  CLI_COMMANDS: array[0..10] of TCliCommand = (
+  CLI_COMMANDS: array[0..11] of TCliCommand = (
     (Name: 'check'; Usage: 'check PATTERN [-m FILE] [-s SIZE] [--json]'; Description: rsCmdCheck),
+    (Name: 'validate'; Usage: 'validate FILE [--json]'; Description: rsCmdValidate),
     (Name: 'export'; Usage: 'export LAYOUT [-o FILE] [--format=FORMAT] [--profile=NAME]'; Description: rsCmdExport),
     (Name: 'export-draft'; Usage: 'export-draft PATTERN [-o FILE] [-m FILE] [-s SIZE] [--format=FORMAT] [--width=PIXELS] [--labels] [--upto=NAME]';
     Description: rsCmdExportDraft),

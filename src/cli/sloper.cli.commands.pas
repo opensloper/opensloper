@@ -50,6 +50,7 @@ resourcestring
   rsMissingKey = '  @%s is not in the file';
   rsMissingSizes = '  @%s has no value for size %s';
   rsNeedPattern = 'The %s command needs a pattern file.';
+  rsNeedFile = 'The %s command needs a file.';
   rsLoadFailed = '%s: %s';
   rsFileNotFound = 'File not found: %s';
   rsCheckWith = '%s with %s';
@@ -57,6 +58,10 @@ resourcestring
   rsCheckClean = '%s: no problems (%d objects)';
   rsCheckProblems = '%s: problems found: %d';
   rsCheckBlocked = 'Blocked by these problems: %d more';
+  rsValidateValid = '%s: valid';
+  rsValidateInvalid = '%s: not valid: %s';
+  rsValidateNoFormat = 'The file does not say which format it is in; use a .sloper, .slm, .slayout or .sdrape file';
+  rsValidateUnknownFormat = 'The file''s format "%s" is not a pattern, measurements, layout or drape';
   rsDrapeNeedsDrape = 'The drape command needs a drape file (%s). Make one with opensloper-drape.';
   rsDrapeSpacing = 'The spacing must be a number of millimetres from %s to %s, such as 10';
   rsDrapeFrames = 'The frames must be a whole number from %d to %d, such as 120';
@@ -193,6 +198,127 @@ begin
     FreeAndNil(Pattern);
     FreeAndNil(Measurements);
   end;
+end;
+
+// Loads Text as the apps load a file of this format, with every check and
+// limit; ErrorMessage says why it is not valid
+function ValidText(const FormatName, Text: string; out ErrorMessage: string): boolean;
+var
+  Pattern: TPattern;
+  Measurements: TMeasurementSet;
+  Layout: TLayout;
+  Drape: TDrape;
+begin
+  if FormatName = PATTERN_FORMAT then
+  begin
+    Pattern := TPattern.Create;
+    try
+      Result := LoadPatternFromText(Pattern, Text, ErrorMessage);
+    finally
+      FreeAndNil(Pattern);
+    end;
+  end
+  else if FormatName = MEASUREMENT_FORMAT then
+  begin
+    Measurements := TMeasurementSet.Create;
+    try
+      Result := Measurements.LoadFromText(Text, ErrorMessage);
+    finally
+      FreeAndNil(Measurements);
+    end;
+  end
+  else if FormatName = LAYOUT_FORMAT then
+  begin
+    Layout := TLayout.Create;
+    try
+      Result := Layout.LoadFromText(Text, ErrorMessage);
+    finally
+      FreeAndNil(Layout);
+    end;
+  end
+  else if FormatName = DRAPE_FORMAT then
+  begin
+    Drape := TDrape.Create;
+    try
+      Result := Drape.LoadFromText(Text, ErrorMessage);
+    finally
+      FreeAndNil(Drape);
+    end;
+  end
+  else
+  begin
+    ErrorMessage := Format(rsValidateUnknownFormat, [FormatName]);
+    Result := False;
+  end;
+end;
+
+// The format a file is in: by its extension, so the loader checks its size
+// before reading it, or else by its format member
+function FileFormatOf(const FileName, Text: string; out FormatName, ErrorMessage: string): boolean;
+var
+  Root: TJSONObject;
+  Extension: string;
+begin
+  Extension := LowerCase(ExtractFileExt(FileName));
+  if Extension = PATTERN_FILE_EXT then
+    FormatName := PATTERN_FORMAT
+  else if Extension = MEASUREMENT_FILE_EXT then
+    FormatName := MEASUREMENT_FORMAT
+  else if Extension = LAYOUT_EXTENSION then
+    FormatName := LAYOUT_FORMAT
+  else if Extension = DRAPE_EXTENSION then
+    FormatName := DRAPE_FORMAT
+  else
+    FormatName := '';
+  if FormatName <> '' then
+    Exit(True);
+  Result := ParseJSONObject(Text, Root, ErrorMessage);
+  if not Result then
+    Exit;
+  try
+    Result := GetJSONString(Root, 'format', FormatName) and (FormatName <> '');
+    if not Result then
+      ErrorMessage := rsValidateNoFormat;
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+// Checks one file on its own, with no other file and no evaluation. Returns
+// the exit code: a file that is not valid has problems.
+function RunValidate(const FileName: string; AsJSON: boolean): integer;
+var
+  Text, FormatName, Err: string;
+  Valid: boolean;
+  Report: TJSONObject;
+begin
+  if not CheckFileExists(FileName) then
+    Exit(EXIT_FAILURE);
+  if not ReadTextFile(FileName, Text, Err) then
+  begin
+    WriteLn(CliErr^, Format(rsLoadFailed, [FileName, Err]));
+    Exit(EXIT_FAILURE);
+  end;
+  Valid := FileFormatOf(FileName, Text, FormatName, Err) and ValidText(FormatName, Text, Err);
+  if AsJSON then
+  begin
+    Report := TJSONObject.Create(['valid', Valid]);
+    try
+      if not Valid then
+        Report.Add('problems', TJSONArray.Create([Err]));
+      Write(CliOut^, JSONToText(Report));
+    finally
+      FreeAndNil(Report);
+    end;
+  end
+  else if Valid then
+    WriteLn(CliOut^, Format(rsValidateValid, [ExtractFileName(FileName)]))
+  else
+    WriteLn(CliOut^, Format(rsValidateInvalid, [ExtractFileName(FileName), Err]));
+  if Valid then
+    Result := 0
+  else
+    Result := EXIT_PROBLEMS;
 end;
 
 // Starts a layout beside the pattern, with every piece placed in rows
@@ -947,13 +1073,21 @@ begin
       Result := RunDoc(PatternFile, Parser.GetOptionValueAsString('output'));
       Exit;
     end;
+    if (PatternFile = '') and (CommandName = 'validate') then
+    begin
+      WriteLn(CliErr^, Format(rsNeedFile, [CommandName]));
+      Result := EXIT_FAILURE;
+      Exit;
+    end;
     if PatternFile = '' then
     begin
       WriteLn(CliErr^, Format(rsNeedPattern, [CommandName]));
       Result := EXIT_FAILURE;
       Exit;
     end;
-    if CommandName = 'check' then
+    if CommandName = 'validate' then
+      Result := RunValidate(PatternFile, Parser.IsOption('json'))
+    else if CommandName = 'check' then
       Result := RunCheck(PatternFile, Parser.GetOptionValueAsString('measurements'), Parser.GetOptionValueAsString('size'),
         Parser.IsOption('json'))
     else if CommandName = 'layout' then
