@@ -89,7 +89,7 @@ resourcestring
 implementation
 
 uses
-  Graphics, Math, Sloper.Core.Pattern, Sloper.UI.Spacing;
+  Graphics, Math, Sloper.Core.FileLimits, Sloper.Core.Pattern, Sloper.UI.Spacing;
 
 const
   // The list of features, about four rows, at 96 pixels per inch
@@ -185,6 +185,8 @@ begin
       ffkText:
       begin
         Edit := TEdit.Create(Self);
+        // A feature's text fields are formulas
+        Edit.MaxLength := FORMULA_MAX_LENGTH;
         Edit.OnChange := @FieldChange;
         Item.Control := Edit;
       end;

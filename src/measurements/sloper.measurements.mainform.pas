@@ -125,6 +125,7 @@ type
     procedure SelectCell(Index, Column: integer);
     procedure GridValidate(Sender: TObject; ACol, ARow: integer; const OldValue: string; var NewValue: string);
     procedure GridEditText(Sender: TObject; ACol, ARow: integer; const Value: string);
+    procedure GridSelectEditor(Sender: TObject; ACol, ARow: integer; var Editor: TWinControl);
     function CommitCell(Column, Index: integer; const NewText: string): boolean;
     procedure ShowHeader;
     procedure HeaderDone(Sender: TObject);
@@ -235,7 +236,8 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.AppPaths, Sloper.Core.RecentFiles, Sloper.Core.SeamlyFormat, Sloper.Core.Settings,
+  Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.FileLimits, Sloper.Core.AppPaths, Sloper.Core.RecentFiles,
+  Sloper.Core.SeamlyFormat, Sloper.Core.Settings,
   Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.UI.Spacing, Sloper.API.Endpoint;
 
 const
@@ -416,7 +418,9 @@ begin
   Row.BevelOuter := bvNone;
   SpaceChildren(Row);
   FNameEdit := AddField(rsName, 240);
+  FNameEdit.MaxLength := TITLE_MAX_LENGTH;
   FNotesEdit := AddField(rsNotes, 420);
+  FNotesEdit.MaxLength := NOTES_MAX_LENGTH;
 end;
 
 function TMeasurementsForm.AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
@@ -482,6 +486,7 @@ begin
   FGrid.Options := FGrid.Options + [goEditing, goColSizing, goTabs, goAlwaysShowEditor] - [goRangeSelect];
   FGrid.OnValidateEntry := @GridValidate;
   FGrid.OnSetEditText := @GridEditText;
+  FGrid.OnSelectEditor := @GridSelectEditor;
   FGrid.OnSelection := @GridSelection;
   FGrid.OnMouseMove := @GridMouseMove;
   FGrid.OnMouseLeave := @GridMouseLeave;
@@ -1104,6 +1109,19 @@ begin
 end;
 
 // Keys are checked as they are typed; the edit itself is made on leaving the cell
+// The cell's editor takes no more than the file keeps; values are numbers
+procedure TMeasurementsForm.GridSelectEditor(Sender: TObject; ACol, ARow: integer; var Editor: TWinControl);
+begin
+  if not (Editor is TCustomEdit) then
+    Exit;
+  if ACol = KEY_COLUMN then
+    TCustomEdit(Editor).MaxLength := NAME_MAX_LENGTH
+  else if ACol = DescriptionColumn then
+    TCustomEdit(Editor).MaxLength := DESCRIPTION_MAX_LENGTH
+  else
+    TCustomEdit(Editor).MaxLength := 0;
+end;
+
 procedure TMeasurementsForm.GridEditText(Sender: TObject; ACol, ARow: integer; const Value: string);
 var
   Index: integer;

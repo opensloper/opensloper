@@ -112,7 +112,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Sloper.Core.EvalTypes, Sloper.Core.FileLimits, Sloper.Core.Measurements, Sloper.UI.Spacing;
 
 const
   // Test size steps, in percent either way
@@ -176,7 +176,8 @@ begin
   FRevertButton.ShowHint := True;
   BuildTestBar;
   SetColumns([rsMeasurementsKey, rsMeasurementsValue, rsMeasurementsDescription], [120, 100, 240]);
-  SetEditableColumns([True, True, True], [False, False, False]);
+  SetEditableColumns([True, True, True], [False, False, False], [NAME_MAX_LENGTH, FORMULA_MAX_LENGTH,
+    DESCRIPTION_MAX_LENGTH]);
   UpdateButtons;
 end;
 

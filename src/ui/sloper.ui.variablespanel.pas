@@ -58,7 +58,8 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Forms, Sloper.Core.DeleteInUse, Sloper.Core.Evaluator, Sloper.Core.Variables, Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits,
+  Sloper.Editor.Captions, Forms, Sloper.Core.FileLimits, Sloper.Core.DeleteInUse, Sloper.Core.Evaluator, Sloper.Core.Variables,
+  Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits,
   Sloper.UI.DeleteDialog, Sloper.UI.Spacing;
 
 constructor TVariablesPanel.Create(AOwner: TComponent);
@@ -92,7 +93,8 @@ begin
   AddButton(rsVariablesDelete, @DeleteClick);
   AddButton(rsVariablesImport, @ImportClick).Hint := rsVariablesImportHint;
   SetColumns([rsColumnVariableName, rsColumnFormula, rsColumnVariableValue, rsColumnDescription], [110, 150, 70, 200]);
-  SetEditableColumns([True, True, False, True], [False, True, False, False]);
+  SetEditableColumns([True, True, False, True], [False, True, False, False], [NAME_MAX_LENGTH, FORMULA_MAX_LENGTH, 0,
+    DESCRIPTION_MAX_LENGTH]);
 end;
 
 function TVariablesPanel.CommitCell(const Key: string; Column: integer; const AText: string; out Reason: string): boolean;

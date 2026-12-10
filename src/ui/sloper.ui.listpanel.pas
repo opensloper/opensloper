@@ -69,6 +69,7 @@ type
     FMultiSelect: boolean;
     FEditableColumns: array of boolean;
     FFormulaColumns: array of boolean;
+    FColumnMaxLengths: array of integer;
     FRefusals: TListPanelRefusalArray;
     FCompleter: TFormulaCompleter;
     // The cell the open editor belongs to, by key, as rows may move
@@ -116,7 +117,8 @@ type
     // Column widths are at 96 pixels per inch
     procedure SetColumns(const Captions: array of string; const Widths96: array of integer);
     // Turns on editing in the grid. Formula columns offer name completion.
-    procedure SetEditableColumns(const Editable, Formula: array of boolean);
+    // MaxLengths are the most characters each column's cell can take.
+    procedure SetEditableColumns(const Editable, Formula: array of boolean; const MaxLengths: array of integer);
     function BuildRows: TListPanelRowArray; virtual; abstract;
     // Whether this row's cell can be edited; the default is its column's setting
     function CellEditable(const Key: string; Column: integer): boolean; virtual;
@@ -318,10 +320,13 @@ begin
   end;
 end;
 
-procedure TListPanel.SetEditableColumns(const Editable, Formula: array of boolean);
+procedure TListPanel.SetEditableColumns(const Editable, Formula: array of boolean; const MaxLengths: array of integer);
 var
   Column: integer;
 begin
+  SetLength(FColumnMaxLengths, Length(MaxLengths));
+  for Column := 0 to High(MaxLengths) do
+    FColumnMaxLengths[Column] := MaxLengths[Column];
   SetLength(FEditableColumns, Length(Editable));
   for Column := 0 to High(Editable) do
     FEditableColumns[Column] := Editable[Column];
@@ -687,6 +692,10 @@ begin
     Editor := nil;
     Exit;
   end;
+  if ACol <= High(FColumnMaxLengths) then
+    FCellEditor.MaxLength := FColumnMaxLengths[ACol]
+  else
+    FCellEditor.MaxLength := 0;
   Editor := FCellEditor;
 end;
 

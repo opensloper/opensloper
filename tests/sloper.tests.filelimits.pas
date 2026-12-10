@@ -56,6 +56,8 @@ type
     procedure TestCopyNumberFits;
     procedure TestTransformCopyNameFits;
     procedure TestSuffixTooLong;
+    // Every kind of text limit by its name, for the web's edit boxes
+    procedure TestTextLimitsByName;
   end;
 
 implementation
@@ -446,6 +448,23 @@ begin
     AssertNotNull(Pattern.LastError, Pattern.AddTransform(MoveSpec(Key, StringOfChar('s', SUFFIX_MAX_LENGTH))));
   finally
     FreeAndNil(Pattern);
+  end;
+end;
+
+procedure TTestFileLimits.TestTextLimitsByName;
+var
+  Limits: TJSONObject;
+  Limit: TTextLimit;
+begin
+  Limits := TextLimitsToJSON;
+  try
+    AssertEquals('every kind', Ord(High(TTextLimit)) + 1, Limits.Count);
+    for Limit in TTextLimit do
+      AssertEquals(TEXT_LIMIT_NAMES[Limit], TEXT_LIMITS[Limit], Limits.Get(TEXT_LIMIT_NAMES[Limit], -1));
+    AssertEquals(NAME_MAX_LENGTH, Limits.Integers['name']);
+    AssertEquals(NOTE_TEXT_MAX_LENGTH, Limits.Integers['noteText']);
+  finally
+    FreeAndNil(Limits);
   end;
 end;
 

@@ -319,7 +319,8 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Math, Spin, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Transform,
+  Sloper.Editor.Captions, Math, Spin, Sloper.Core.FileLimits, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.Piece,
+  Sloper.Core.Seam, Sloper.Core.Transform,
   Sloper.Core.Note, Sloper.Core.Settings, Sloper.UI.GridColumns, Sloper.Editor.ObjectList, Sloper.UI.PieceProperties,
   Sloper.Editor.PropertyText, Sloper.UI.Spacing,
   Sloper.UI.FontBox, Sloper.Editor.Completion, Sloper.UI.Icons, Sloper.Core.IconSet, Sloper.Core.Drag, Sloper.Core.Stamp;
@@ -912,6 +913,10 @@ var
   Index: integer;
 begin
   Result := TEdit.Create(Self);
+  if Kind = frName then
+    Result.MaxLength := NAME_MAX_LENGTH
+  else
+    Result.MaxLength := FORMULA_MAX_LENGTH;
   Index := Length(FRows);
   SetLength(FRows, Index + 1);
   FRows[Index].Edit := Result;
@@ -2204,6 +2209,7 @@ end;
 procedure TNoteSection.AddTextRow(Note: TNoteObject);
 begin
   FNoteText := TMemo.Create(Panel);
+  FNoteText.MaxLength := NOTE_TEXT_MAX_LENGTH;
   FNoteText.Height := Panel.Scale96ToForm(NOTE_TEXT_HEIGHT96);
   FNoteText.ScrollBars := ssAutoVertical;
   FNoteText.WantReturns := True;

@@ -689,7 +689,7 @@ resourcestring
   rsEditorNoDrag = 'No drag is open: call editor_drag_begin first';
   rsEditorDragOpen = 'A drag is already open';
   rsEditorTables = 'The design app''s tables the editor reads instead of copying: its canvas tools, its commands with ' +
-    'their icons and menus, and its keys and mouse actions.';
+    'their icons and menus, its keys and mouse actions, and the most characters each kind of text can have.';
   rsEditorTablesReturns = '`tools`, each with `name`, `caption`, `hint`, `icon` and `keys`; `commands`, each with ' +
     '`name`, `icon`, `place`, `menu`, `keys` and `description`; `shortcuts`, each with `command`, `keys`, `kind`, ' +
     '`group` and `description`. Keys are written as Mod+Shift+S, Mod being Ctrl, or Cmd on macOS. `roles`, each edge ' +
@@ -703,12 +703,13 @@ resourcestring
     'with its `caption`, `hint` and `icon`, run with editor_seam_suggestions and editor_add_seams. `convertUnits`, ' +
     'Tools > Convert Pattern Units, with its `caption` and `hint`, run with editor_convert_plan and editor_convert_units. ' +
     '`newPattern`, File > New, run with editor_new: its `caption`, `hint`, `icon`, its box''s `title`, `unit` and ' +
-    '`create` captions, and `units`, each with `name` and `caption`.';
+    '`create` captions, and `units`, each with `name` and `caption`. ' +
+    '`limits`, the most characters each kind of text can have, by kind: `name`, `suffix`, `sizeName`, `title`, `shortText`, `formula`, `description`, `noteText`, `notes` and `filePath`.';
 
 implementation
 
 uses
-  TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Editor.EndGrips,
+  TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.FileLimits, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Editor.EndGrips,
   Sloper.Core.Reconnect, Sloper.Core.EvalTypes, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Transform, Sloper.Core.PatternCheck, Sloper.Core.Materials,
   Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.API.WebText, Sloper.Editor.UnitChoice, Sloper.Editor.Scene,
@@ -3910,7 +3911,7 @@ begin
         'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON, 'transforms', TransformsToJSON,
         'pieceViews', PieceViewsToJSON, 'suggestSeams', TJSONObject.Create(['caption', rsIconSuggestSeams, 'hint',
         rsIconSuggestSeamsText, 'icon', APP_ICON_NAMES[aiSuggestSeams]]), 'convertUnits', TJSONObject.Create(['caption',
-        rsConvertMenu, 'hint', rsConvertHint]), 'newPattern', NewPatternToJSON]);
+        rsConvertMenu, 'hint', rsConvertHint]), 'newPattern', NewPatternToJSON, 'limits', TextLimitsToJSON]);
     else
       if StartsStr(TOUR_METHOD_PREFIX, Method) then
       begin

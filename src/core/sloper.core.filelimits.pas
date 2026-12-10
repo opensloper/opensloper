@@ -28,6 +28,9 @@ unit Sloper.Core.FileLimits;
 
 interface
 
+uses
+  fpjson;
+
 const
   // Text, in characters (code points)
   NAME_MAX_LENGTH = 64;
@@ -74,6 +77,18 @@ const
   DRAPE_MAX_BYTES = PATTERN_MAX_BYTES;
   MEASUREMENTS_MAX_BYTES = 4 * 1024 * 1024;
 
+type
+  // The kinds of text an edit box can hold, for its most characters
+  TTextLimit = (tlName, tlSuffix, tlSizeName, tlTitle, tlShortText, tlFormula, tlDescription, tlNoteText, tlNotes, tlFilePath);
+
+const
+  // The names the apps' tables methods give the limits by, for the web's boxes
+  TEXT_LIMIT_NAMES: array[TTextLimit] of string = ('name', 'suffix', 'sizeName', 'title', 'shortText', 'formula',
+    'description', 'noteText', 'notes', 'filePath');
+  TEXT_LIMITS: array[TTextLimit] of integer = (NAME_MAX_LENGTH, SUFFIX_MAX_LENGTH, SIZE_NAME_MAX_LENGTH, TITLE_MAX_LENGTH,
+    SHORT_TEXT_MAX_LENGTH, FORMULA_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH, NOTES_MAX_LENGTH,
+    FILE_PATH_MAX_LENGTH);
+
 // The characters of UTF-8 text: its code points, not its bytes
 function CharacterCount(const Text: string): integer;
 // True when Text has at most MaxLength characters; else Message says so,
@@ -84,6 +99,8 @@ function CheckListLength(Count, MaxItems: integer; const What: string; out Messa
 // True when a file's Text is at most MaxBytes; else Message says so, naming
 // the kind of file as KindName gives it (rsLimitPattern)
 function CheckFileSize(const Text: string; MaxBytes: integer; const KindName: string; out Message: string): boolean;
+// Each text limit by its name in TEXT_LIMIT_NAMES: {"name": 64, …}
+function TextLimitsToJSON: TJSONObject;
 
 resourcestring
   rsLimitTextLength = '%s has %d characters; the most is %d';
@@ -154,6 +171,15 @@ begin
   Result := Length(Text) <= MaxBytes;
   if not Result then
     Message := Format(rsLimitFileSize, [MegabytesText(Length(Text)), KindName, MegabytesText(MaxBytes)]);
+end;
+
+function TextLimitsToJSON: TJSONObject;
+var
+  Limit: TTextLimit;
+begin
+  Result := TJSONObject.Create;
+  for Limit in TTextLimit do
+    Result.Integers[TEXT_LIMIT_NAMES[Limit]] := TEXT_LIMITS[Limit];
 end;
 
 end.
