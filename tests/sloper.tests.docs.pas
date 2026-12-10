@@ -441,6 +441,12 @@ begin
   Refused('a step that does not load', [TOUR_LINE, '<!-- tour-step {"id": "a"} -->'], Format(rsTourStepBad, [1, 'say']));
   Refused('a tool that does not exist', [TOUR_LINE, '<!-- tour-step {"id": "a", "say": "Hi", "point": {"tool": "nothing"}} -->'],
     Format(rsTourUnknownTool, ['a', 'nothing']));
+  // A comment the generator would not read is refused, not dropped
+  Refused('an indented step', [TOUR_LINE, '1. Click', '   ' + STEP], Format(rsTourPageLine, [3, rsTourPageNotAtStart]));
+  Refused('no space after <!--', [TOUR_LINE, '<!--tour-step {"id": "a", "say": "Hello"} -->'],
+    Format(rsTourPageLine, [2, rsTourPageNotAtStart]));
+  Refused('after text', [TOUR_LINE, 'Text ' + STEP], Format(rsTourPageLine, [2, rsTourPageNotAtStart]));
+  Refused('an indented tour', ['  ' + TOUR_LINE, STEP], Format(rsTourPageLine, [1, rsTourPageNotAtStart]));
 end;
 
 // Each step's section is a heading of its tutorial page, and each other page
