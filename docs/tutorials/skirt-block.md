@@ -333,7 +333,8 @@ centre front.
     {"set": "length1", "value": "@waist_to_hip / 3"},
     {"set": "angle2", "value": "90"},
     {"set": "length2", "value": "@waist_to_hip / 3"}
-  ]
+  ],
+  "picture": {"image": "skirt-curve-handles.png", "of": {"property": "angle1"}, "when": "done", "margin": 220}
 } -->
 
 With the Curve tool (++c++), draw a curve from I to G, the back's hip, and one
@@ -348,6 +349,8 @@ out over the hip and runs straight down below it:
 Angles point the way the handle goes: 270 is straight down, and the end angle
 points back along the curve, so 90 is straight up. Finally draw the line
 `Line_G_H` down the side.
+
+![A curve's handles in the properties](images/skirt-curve-handles.png){ .app }
 
 <!-- tour-step {
   "id": "split",
@@ -521,7 +524,8 @@ R to Q at the front, then the waist between the darts:
   ],
   "more": [
     {"page": "design/pieces.md#cut-and-fold", "label": "Cut and fold"}
-  ]
+  ],
+  "picture": {"image": "skirt-fold.png", "of": {"property": "fold"}, "when": "done", "margin": 220}
 } -->
 
 <!-- tour-step {
@@ -553,6 +557,8 @@ names are printed on the pieces.
   sewn.
 
 Both pieces start with a 10 mm seam allowance and a grainline straight down.
+
+![The front on the fold](images/skirt-fold.png){ .app }
 
 ![The finished pieces](images/skirt-4-pieces.svg){ .draft }
 
