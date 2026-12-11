@@ -674,7 +674,15 @@
           "set": "length2",
           "value": "@waist_to_hip / 3"
         }
-      ]
+      ],
+      "picture": {
+        "image": "skirt-curve-handles.png",
+        "of": {
+          "property": "angle1"
+        },
+        "when": "done",
+        "margin": 220
+      }
     },
     {
       "id": "split",
@@ -1090,7 +1098,15 @@
           "page": "design/pieces.md#cut-and-fold",
           "label": "Cut and fold"
         }
-      ]
+      ],
+      "picture": {
+        "image": "skirt-fold.png",
+        "of": {
+          "property": "fold"
+        },
+        "when": "done",
+        "margin": 220
+      }
     },
     {
       "id": "notch",

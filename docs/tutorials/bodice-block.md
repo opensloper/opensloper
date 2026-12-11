@@ -515,7 +515,8 @@ to `#half_width * 2 + 10` and Y to `0`.
   ],
   "more": [
     {"page": "design/points.md#dragging-with-the-point-tool", "label": "Dragging with the Point tool"}
-  ]
+  ],
+  "picture": {"image": "bodice-front-centre.png", "of": {"canvas": true}, "when": "done"}
 } -->
 
 The centre front runs down from O. A click below O lines up with every point
@@ -532,6 +533,8 @@ already on the line, and the nearest wins, so tie each point to O as you go:
 | Q | `@neck_back_to_waist` | The centre front waist |
 | R | `#scye_depth * 0.6` | The level of the across-chest measurement |
 | S | `#scye_depth` | The centre front at the level of the underarm |
+
+![The centre front, measured from O](images/bodice-front-centre.png){ .app }
 
 <!-- tour-step {
   "id": "front-side",
@@ -788,7 +791,8 @@ as outlines: Q to AA, the dart's sides AA to AC and AC to AB, and AB to U.
   "more": [
     {"page": "design/pieces.md#cut-and-fold", "label": "Cut and fold"},
     {"page": "design/pieces.md#notches", "label": "Notches"}
-  ]
+  ],
+  "picture": {"image": "bodice-fold.png", "of": {"property": "fold"}, "when": "done", "margin": 220}
 } -->
 
 With the Piece tool (++k++), click inside the back, then inside the front, and
@@ -800,6 +804,8 @@ name them **Back** and **Front**. Then, for each:
 - Mark the across-back and across-chest points, where a sleeve will match:
   with the Notch tool (++t++), click on J on the back's armhole and on Y on
   the front's.
+
+![The front on the fold](images/bodice-fold.png){ .app }
 
 ## 8. Seams
 

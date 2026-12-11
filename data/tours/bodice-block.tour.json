@@ -1086,7 +1086,14 @@
           "page": "design/points.md#dragging-with-the-point-tool",
           "label": "Dragging with the Point tool"
         }
-      ]
+      ],
+      "picture": {
+        "image": "bodice-front-centre.png",
+        "of": {
+          "canvas": true
+        },
+        "when": "done"
+      }
     },
     {
       "id": "front-side",
@@ -1768,7 +1775,15 @@
           "page": "design/pieces.md#notches",
           "label": "Notches"
         }
-      ]
+      ],
+      "picture": {
+        "image": "bodice-fold.png",
+        "of": {
+          "property": "fold"
+        },
+        "when": "done",
+        "margin": 220
+      }
     },
     {
       "id": "seams",
