@@ -130,6 +130,10 @@ type
     function RebaseFrom(Params: TJSONObject): string;
     function DoRebaseSnap(Params: TJSONObject): TJSONData;
     function DoRebasePoint(Params: TJSONObject): TJSONData;
+    function DoSnapChoices(Params: TJSONObject): TJSONData;
+    // Where the drop of PointKey lands: on the base Params chooses, or where
+    // it snaps. '' when it can, else why not
+    function DropOrChoice(Params: TJSONObject; const PointKey: string; out Drop: TSnap): string;
     function DoImportStamp(Params: TJSONObject): TJSONData;
     function KeysParam(Params: TJSONObject; const AName: string): TStringArray;
     function ShownKeysParam(Params: TJSONObject; const AName: string): TStringArray;
@@ -313,12 +317,23 @@ resourcestring
     'and `startObjects`, what it works from, when given. A line''s or curve''s end in open space is `offset`, across ' +
     'and down from the start';
   rsEditorRebaseSnap = 'Where the Point tool''s drag from a point would drop, and what the drop would do: onto ' +
-    'another point, place the dragged one across and down from it; in open space, make it free.';
+    'another point, or level with or square to one, place the dragged one across and down from it; in open space, ' +
+    'make it free.';
+  rsEditorSnapChoices = 'The points the snap ring offers for a Point tool click, or with `from` for the drop of a ' +
+    'drag from a point, nearest first; the first is what a plain click or drop does. A click: the points the spot ' +
+    'lines up with, when no point, crossing or edge is there. A drop: the points on the spot, else those it lines ' +
+    'up with, leaving out the dragged point and those that read it. At most eight.';
+  rsEditorSnapChoicesFrom = 'For a drop: where the drag started, a group of `x`, `y` and `radius`, which must be on ' +
+    'a point';
+  rsEditorSnapChoicesReturns = '`choices`, a list of `id`, the point placed from, `kind`, `x` and `y`, where the ' +
+    'point goes, and `description`, what the status bar says';
+  rsEditorBase = 'The point chosen in the snap ring to place from, one of editor_snap_choices''; refused when it is ' +
+    'not one. Leave it out for the nearest';
   rsEditorRebaseFrom = 'Where the drag started: a group of `x`, `y` and `radius`, which must be on a point';
   rsEditorRebaseSnapReturns = 'As editor_snap gives it, with `from`, the dragged point (`id`, `x`, `y`), or null ' +
     'when the drag did not start on a point';
-  rsEditorRebasePoint = 'Drops the Point tool''s drag from a point: onto another point the dragged one is placed ' +
-    'across and down from it, in open space it is made free, staying where it is, as one undo step. Only free and ' +
+  rsEditorRebasePoint = 'Drops the Point tool''s drag from a point: onto another point, or level with or square ' +
+    'to one, the dragged one is placed across and down from it, in open space it is made free, staying where it is, as one undo step. Only free and ' +
     'offset points; a drop on an edge is refused, and one back on the point does nothing.';
   rsEditorToolClick = 'Does what a click of a canvas tool does, as one undo step: point adds the point it snaps to; ' +
     'line and curve take a first click, then make the edge with its points, carrying on from its end; circle and ' +
@@ -845,6 +860,12 @@ begin
     AddApiParam(Built, 'start', apGroup, False, rsEditorStart);
     AddApiParam(Built, 'extend', apReference, False, rsEditorExtend);
     AddApiParam(Built, 'role', apChoice, False, rsEditorRole, string.Join(', ', EDGE_ROLE_NAMES));
+    AddApiParam(Built, 'base', apReference, False, rsEditorBase);
+    AddApiMethod(Built, 'editor_snap_choices', rsEditorSnapChoices, rsEditorSnapChoicesReturns, True);
+    AddApiParam(Built, 'from', apGroup, False, rsEditorSnapChoicesFrom);
+    AddApiParam(Built, 'x', apNumber, True, rsEditorX);
+    AddApiParam(Built, 'y', apNumber, True, rsEditorY);
+    AddApiParam(Built, 'radius', apNumber, True, rsEditorRadius);
     AddApiMethod(Built, 'editor_rebase_snap', rsEditorRebaseSnap, rsEditorRebaseSnapReturns, True);
     AddApiParam(Built, 'from', apGroup, True, rsEditorRebaseFrom);
     AddApiParam(Built, 'x', apNumber, True, rsEditorX);
@@ -855,6 +876,7 @@ begin
     AddApiParam(Built, 'x', apNumber, True, rsEditorX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorY);
     AddApiParam(Built, 'radius', apNumber, True, rsEditorRadius);
+    AddApiParam(Built, 'base', apReference, False, rsEditorBase);
     AddApiMethod(Built, 'editor_label_keys', rsEditorLabelKeys, rsEditorLabelKeysReturns, True);
     AddApiParam(Built, 'mode', apChoice, False, rsEditorLabelMode, string.Join(', ', LABEL_MODE_NAMES));
     AddApiParam(Built, 'selection', apReferences, False, rsEditorShownSelection);
@@ -1855,7 +1877,10 @@ var
   Point: TPointObject;
 begin
   PointKey := RebaseFrom(Params);
-  Drop := SnapOf(Params, '');
+  if PointKey = '' then
+    Drop := SnapOf(Params, '')
+  else
+    Drop := FindDropSnap(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey);
   Answer := SnapToJSON(Drop);
   if PointKey = '' then
   begin
@@ -1884,14 +1909,70 @@ end;
 
 function TEditorApiServer.DoRebasePoint(Params: TJSONObject): TJSONData;
 var
-  PointKey: string;
+  PointKey, Reason: string;
+  Drop: TSnap;
+  Edit: TSelectionEdit;
 begin
   if Document.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
   PointKey := RebaseFrom(Params);
   if PointKey = '' then
     Exit(EditToJSON(Default(TSelectionEdit)));
-  Result := EditToJSON(RebasePointStep(Document, PointKey, SnapOf(Params, '')));
+  Reason := DropOrChoice(Params, PointKey, Drop);
+  if Reason <> '' then
+  begin
+    Edit := Default(TSelectionEdit);
+    Edit.Message := Reason;
+    Exit(EditToJSON(Edit));
+  end;
+  Result := EditToJSON(RebasePointStep(Document, PointKey, Drop));
+end;
+
+function TEditorApiServer.DropOrChoice(Params: TJSONObject; const PointKey: string; out Drop: TSnap): string;
+var
+  BaseKey: string;
+begin
+  Result := '';
+  if not Assigned(Params.Find('base')) then
+  begin
+    Drop := FindDropSnap(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey);
+    Exit;
+  end;
+  BaseKey := Reference(Params, 'base', False);
+  if not ChosenSnap(SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey), BaseKey,
+    Drop) then
+    Result := Format(rsToolNotAChoice, [Document.Pattern.FindNode(BaseKey).DisplayName]);
+end;
+
+function TEditorApiServer.DoSnapChoices(Params: TJSONObject): TJSONData;
+var
+  Group: TJSONData;
+  PointKey: string;
+  Choice: TSnap;
+  Item: TJSONObject;
+  Choices: TJSONArray;
+begin
+  PointKey := '';
+  Group := Params.Find('from');
+  if Assigned(Group) then
+  begin
+    PointKey := RebaseFrom(Params);
+    // A drag from open space drops nothing
+    if PointKey = '' then
+      Exit(TJSONObject.Create(['choices', TJSONArray.Create]));
+  end;
+  Choices := TJSONArray.Create;
+  for Choice in SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey) do
+  begin
+    Item := SnapToJSON(Choice);
+    Item.Add('id', KeyToJSON(Choice.PointKey));
+    if PointKey = '' then
+      Item.Add('description', SnapDescription(Document.Pattern, Choice))
+    else
+      Item.Add('description', RebaseDescription(Document.Pattern, PointKey, Choice));
+    Choices.Add(Item);
+  end;
+  Result := TJSONObject.Create(['choices', Choices]);
 end;
 
 function TEditorApiServer.DoToolClick(Params: TJSONObject): TJSONData;
@@ -1949,6 +2030,8 @@ begin
     Click.StartAt := PlaceOf(Group);
   if (ToolName = 'curve') and Assigned(Params.Find('extend')) then
     Click.ExtendCurve := Reference(Params, 'extend', False);
+  if (ToolName = 'point') and Assigned(Params.Find('base')) then
+    Click.Base := Reference(Params, 'base', False);
   Edit := ToolClickStep(Document, Click, EndKey);
   Answer := EditToJSON(Edit);
   Answer.Add('started', False);
@@ -3846,6 +3929,7 @@ begin
     'editor_tool_click': Result := DoToolClick(Params);
     'editor_rebase_snap': Result := DoRebaseSnap(Params);
     'editor_rebase_point': Result := DoRebasePoint(Params);
+    'editor_snap_choices': Result := DoSnapChoices(Params);
     'editor_import_stamp': Result := DoImportStamp(Params);
     'editor_label_keys': Result := DoLabelKeys(Params);
     'editor_seam_pick': Result := DoSeamPick(Params);

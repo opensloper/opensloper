@@ -64,8 +64,10 @@ A free or offset point can be placed from another point by dragging:
 1. Choose the Point tool (++p++).
 2. Press on the point and drag. A blue line follows the pointer, and the
    status bar says what the drop will do.
-3. Let go on another point to place it across and down from that point, or
-   in open space to make it a free point.
+3. Let go on another point to place it across and down from that point.
+   Let go level with or straight above or below a point to place it from
+   that point in the same way. Let go anywhere else in open space to make it
+   a free point.
 
 It stays where it is, and the change is one undo step. Letting go on an
 edge, on the point itself or on a point that is placed from it does nothing,

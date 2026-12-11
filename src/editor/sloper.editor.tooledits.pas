@@ -53,9 +53,9 @@ function AddEdgeFromSnaps(Document: TPatternDocument; const Start, Finish: TSnap
 // one in Role instead. EndKey as for AddEdgeFromSnaps.
 function ExtendCurveToSnap(Document: TPatternDocument; const CurveKey: string; const Start, Finish: TSnap; Role: TEdgeRole;
   out EndKey: string): TSelectionEdit;
-// The Point tool's drag from the point PointKey, dropped where Drop snapped:
-// onto another point it becomes an offset across and down from that one, in
-// open space a free point; it stays where it is, as one undo step (Change
+// The Point tool's drag from the point PointKey, dropped where Drop snapped
+// (FindDropSnap): onto another point, or level with or square to one, it
+// becomes an offset across and down from that one, in open space a free point; it stays where it is, as one undo step (Change
 // point type). Only free and offset points are re-pointed; a drop on an edge
 // or crossing is refused, saying why, and one back on the point does nothing.
 function RebasePointStep(Document: TPatternDocument; const PointKey: string; const Drop: TSnap): TSelectionEdit;
@@ -119,6 +119,9 @@ type
     StartAt: TVec2;
     // The curve a Shift+click with the Curve tool carries on, or ''
     ExtendCurve: string;
+    // The Point tool's point chosen in the snap ring to place from, or ''
+    // for the nearest (SnapChoices)
+    Base: string;
   end;
 
 const
@@ -164,6 +167,7 @@ resourcestring
   rsToolRebaseFree = 'Make %s a free point';
   rsToolRebaseOnPoint = 'Drop on a point to place %s from it, or in open space to make it free';
   rsToolRebaseNotFreeOrOffset = 'Only a free or offset point can be placed from another by dragging; %s is not one';
+  rsToolNotAChoice = 'Cannot place from %s here: it is not on or lined up with this spot';
 
 implementation
 
@@ -179,11 +183,30 @@ end;
 function ToolClickStep(Document: TPatternDocument; const Click: TToolClick; out EndKey: string): TSelectionEdit;
 var
   Snap: TSnap;
+
+  function BaseName: string;
+  var
+    Node: TEvalNode;
+  begin
+    Node := Document.Pattern.FindNode(Click.Base);
+    if Assigned(Node) then
+      Result := Node.DisplayName
+    else
+      Result := Click.Base;
+  end;
+
 begin
   EndKey := '';
   Result := Default(TSelectionEdit);
   case Click.Tool of
-    'point': Result := AddPointFromSnap(Document, FindSnap(Document.Pattern, Click.At, Click.Radius));
+    'point':
+      if Click.Base = '' then
+        Result := AddPointFromSnap(Document, FindSnap(Document.Pattern, Click.At, Click.Radius))
+      else if ChosenSnap(SnapChoices(Document.Pattern, Click.At, Click.Radius), Click.Base, Snap) then
+        Result := AddPointFromSnap(Document, Snap)
+      else
+        // Refused, saying why
+        Result.Message := Format(rsToolNotAChoice, [BaseName]);
     'line', 'curve':
     begin
       Snap := FindLineEndSnap(Document.Pattern, Click.At, Click.Radius, Click.Start);
@@ -351,7 +374,7 @@ begin
     Exit;
   Name := Pattern.FindNode(PointKey).DisplayName;
   case Drop.Kind of
-    snPoint:
+    snPoint, snHorizontal, snVertical:
       if Drop.PointKey = PointKey then
         Result := ''
       else
@@ -371,7 +394,7 @@ begin
   if Reason <> '' then
     Exit(Refused(Reason));
   case Drop.Kind of
-    snPoint:
+    snPoint, snHorizontal, snVertical:
       if Drop.PointKey = PointKey then
         Result := Default(TSelectionEdit)
       else

@@ -61,6 +61,14 @@ type
     procedure TestRectangleTooThin;
     procedure TestInPatternUnit;
     procedure TestOutlineOverConstruction;
+    // The snap ring's choices (#365)
+    procedure TestChoicesLinedUp;
+    procedure TestNoChoicesOnSomething;
+    procedure TestChoicesForDrop;
+    procedure TestDropLeavesOutWhatReadsIt;
+    procedure TestDropSnapNeverOnItself;
+    procedure TestChoicesAtMostEight;
+    procedure TestChosenSnap;
   end;
 
 implementation
@@ -405,6 +413,110 @@ begin
   Result := Snap(30, 0.5);
   AssertTrue('on an edge', Result.Kind = snEdge);
   AssertEquals('the outline', Part.Key, Result.EdgeKey);
+end;
+
+// Below C and D: both are offered, the nearer first, as FindSnap picks it
+procedure TTestSnap.TestChoicesLinedUp;
+var
+  Choices: TSnapArray;
+begin
+  Choices := SnapChoices(FPattern, Vec2(50.5, 200), RADIUS);
+  AssertEquals('two', 2, Length(Choices));
+  AssertEquals('C first', '3', Choices[0].PointKey);
+  AssertEquals('then D', '4', Choices[1].PointKey);
+  AssertEquals('the first is FindSnap''s', Snap(50.5, 200).PointKey, Choices[0].PointKey);
+  AssertTrue('square', Choices[1].Kind = snVertical);
+  AssertNear('from D', 250, Choices[1].Distance);
+  AssertMakes('below D', Choices[1], 'TOffsetPoint', 50, 200);
+  AssertEquals('from D', '4', TOffsetPoint(FPattern.Objects[FPattern.ObjectCount - 1]).Base);
+  // Level with A and B, beyond Line_A_B's end
+  Choices := SnapChoices(FPattern, Vec2(300, 0.5), RADIUS);
+  AssertEquals('both', 2, Length(Choices));
+  AssertEquals('B first', '2', Choices[0].PointKey);
+  AssertTrue('level', Choices[0].Kind = snHorizontal);
+end;
+
+// A point, an edge or a crossing wins outright, and open space offers nothing
+procedure TTestSnap.TestNoChoicesOnSomething;
+begin
+  AssertEquals('on a point', 0, Length(SnapChoices(FPattern, Vec2(99, 1), RADIUS)));
+  AssertEquals('on an edge', 0, Length(SnapChoices(FPattern, Vec2(20, 1), RADIUS)));
+  AssertEquals('on a crossing', 0, Length(SnapChoices(FPattern, Vec2(50.6, 0.7), RADIUS)));
+  AssertEquals('in open space', 0, Length(SnapChoices(FPattern, Vec2(300, 300), RADIUS)));
+end;
+
+// A drop offers the points on the spot, the last of equals first, as
+// FindSnap picks it; the dragged point is left out
+procedure TTestSnap.TestChoicesForDrop;
+var
+  Choices: TSnapArray;
+begin
+  FPattern.AddFreePoint('B2', '100', '0');
+  FPattern.AddFreePoint('E', '0', '30');
+  FPattern.Evaluate;
+  Choices := SnapChoices(FPattern, Vec2(100.3, 0), RADIUS, '8');
+  AssertEquals('B and B2', 2, Length(Choices));
+  AssertEquals('B2 first', '7', Choices[0].PointKey);
+  AssertEquals('as FindSnap', Snap(100.3, 0).PointKey, Choices[0].PointKey);
+  AssertEquals('then B', '2', Choices[1].PointKey);
+  AssertTrue('on it', Choices[1].Kind = snPoint);
+  // Below A and E: E is the one dragged
+  Choices := SnapChoices(FPattern, Vec2(0.5, 300), RADIUS, '8');
+  AssertEquals('A only', 1, Length(Choices));
+  AssertEquals('A', '1', Choices[0].PointKey);
+  // Back on itself, nothing to choose
+  AssertEquals('on itself', 0, Length(SnapChoices(FPattern, Vec2(0.5, 30), RADIUS, '8')));
+end;
+
+procedure TTestSnap.TestDropLeavesOutWhatReadsIt;
+var
+  Choices: TSnapArray;
+begin
+  FPattern.AddFreePoint('E', '200', '0');
+  FPattern.AddOffsetPoint('F', '7', omCartesian, '0', '100');
+  FPattern.Evaluate;
+  // Below E and F, dragging E: F reads it
+  Choices := SnapChoices(FPattern, Vec2(200.5, 300), RADIUS, '7');
+  AssertEquals('nothing left', 0, Length(Choices));
+  // Dragging A, both are offered
+  AssertEquals('both', 2, Length(SnapChoices(FPattern, Vec2(200.5, 300), RADIUS, '1')));
+end;
+
+// Lined up only with itself, a drop is in open space
+procedure TTestSnap.TestDropSnapNeverOnItself;
+var
+  Drop: TSnap;
+begin
+  FPattern.AddFreePoint('E', '300', '300');
+  FPattern.Evaluate;
+  Drop := FindDropSnap(FPattern, Vec2(300.5, 500), RADIUS, '7');
+  AssertTrue('free', Drop.Kind = snFree);
+  Drop := FindDropSnap(FPattern, Vec2(50.5, 200), RADIUS, '7');
+  AssertTrue('square to C', Drop.Kind = snVertical);
+  AssertEquals('C', '3', Drop.PointKey);
+end;
+
+procedure TTestSnap.TestChoicesAtMostEight;
+var
+  Index: integer;
+  Choices: TSnapArray;
+begin
+  for Index := 0 to 9 do
+    FPattern.AddFreePoint('P' + IntToStr(Index), '500', IntToStr(Index * 100));
+  FPattern.Evaluate;
+  Choices := SnapChoices(FPattern, Vec2(500.5, 2000), RADIUS);
+  AssertEquals('eight', SNAP_CHOICES_MAX, Length(Choices));
+  AssertEquals('the nearest first', 'P9', FPattern.FindNode(Choices[0].PointKey).DisplayName);
+  AssertEquals('the furthest kept', 'P2', FPattern.FindNode(Choices[7].PointKey).DisplayName);
+end;
+
+procedure TTestSnap.TestChosenSnap;
+var
+  Chosen: TSnap;
+begin
+  AssertTrue('D is one', ChosenSnap(SnapChoices(FPattern, Vec2(50.5, 200), RADIUS), '4', Chosen));
+  AssertEquals('D', '4', Chosen.PointKey);
+  AssertFalse('A is not', ChosenSnap(SnapChoices(FPattern, Vec2(50.5, 200), RADIUS), '1', Chosen));
 end;
 
 initialization
