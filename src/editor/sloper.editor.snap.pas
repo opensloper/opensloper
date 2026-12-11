@@ -58,9 +58,28 @@ type
     Base: TVec2;
   end;
 
+  TSnapArray = array of TSnap;
+
+const
+  // The most points the snap ring offers at once (SnapChoices)
+  SNAP_CHOICES_MAX = 8;
+
 // The snap for a click at At, looking Radius mm around it. AnchorKey, when
 // given, is the point a line starts from: lining up with it comes first.
 function FindSnap(Pattern: TPattern; const At: TVec2; Radius: double; const AnchorKey: string = ''): TSnap;
+// The snaps the Point tool could make at At, for the snap ring, nearest
+// first, at most SNAP_CHOICES_MAX. Placing (no DragKey): the points the spot
+// lines up with, level or square, when no point, crossing or edge is there;
+// the first is FindSnap's. Dropping the dragged point DragKey: the points on
+// the spot, within Radius; with none there and no edge, the points it lines
+// up with. A drop leaves out the dragged point and the points that read it.
+function SnapChoices(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string = ''): TSnapArray;
+// Where a drop of the dragged point DragKey at At snaps: the first of its
+// SnapChoices, else FindSnap's, open space where that only lines up with a
+// point SnapChoices leaves out
+function FindDropSnap(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string): TSnap;
+// The choice placed from the point BaseKey; False when none is
+function ChosenSnap(const Choices: TSnapArray; const BaseKey: string; out Snap: TSnap): boolean;
 // Where a Line or Curve's second click at At snaps, Start being its first:
 // lining up with the start comes first, also while the start is not a point
 // yet, so a line begun in open space can end level with its start. Then
@@ -352,6 +371,103 @@ begin
     if (DraftObject is TPointObject) and IsUsable(Pattern, DraftObject) then
       LineUp(TPointObject(DraftObject), At, Radius, Result, BestGap);
   end;
+end;
+
+function SnapChoices(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string): TSnapArray;
+var
+  Gaps: array of double;
+  Dragged: TEvalNode;
+  Point: TPointObject;
+  DraftObject: TDraftObject;
+  Lined: TSnap;
+  Gap: double;
+  Index: integer;
+
+  function LeftOut(Node: TEvalNode): boolean;
+  begin
+    Result := Assigned(Dragged) and ((Node = Dragged) or Pattern.Reaches(Node, Dragged));
+  end;
+
+  // In order of Gap; among equals before the others when First, else after
+  procedure Add(const Snap: TSnap; AGap: double; First: boolean);
+  var
+    Place: integer;
+  begin
+    Place := Length(Result);
+    while (Place > 0) and ((AGap < Gaps[Place - 1]) or (First and (AGap <= Gaps[Place - 1]))) do
+      Dec(Place);
+    Insert(Snap, Result, Place);
+    Insert(AGap, Gaps, Place);
+  end;
+
+begin
+  Result := nil;
+  Gaps := nil;
+  Dragged := nil;
+  if DragKey <> '' then
+    Dragged := Pattern.FindNode(DragKey);
+  if Assigned(PointAt(Pattern, At, Radius)) then
+  begin
+    // Only a drop chooses among the points on the spot; a click selects one.
+    // As PointAt, the last of equals wins, so it comes first
+    if Assigned(Dragged) then
+      for Point in Pattern.AllPoints do
+      begin
+        Gap := Distance(Point.Position, At);
+        if (Gap > Radius) or not Point.HasResult or not Pattern.IsActive(Point) or LeftOut(Point) then
+          Continue;
+        Lined := Default(TSnap);
+        Lined.Kind := snPoint;
+        Lined.Position := Point.Position;
+        Lined.PointKey := Point.Key;
+        Add(Lined, Gap, True);
+      end;
+  end
+  else if Length(NearbyEdges(Pattern, At, Radius)) = 0 then
+    // As FindSnap, the first of equals wins
+    for Index := 0 to Pattern.ObjectCount - 1 do
+    begin
+      DraftObject := Pattern.Objects[Index];
+      if not (DraftObject is TPointObject) or not IsUsable(Pattern, DraftObject) or LeftOut(DraftObject) then
+        Continue;
+      Lined := Default(TSnap);
+      Lined.Position := At;
+      Gap := MaxDouble;
+      if LineUp(TPointObject(DraftObject), At, Radius, Lined, Gap) then
+        Add(Lined, Gap, False);
+    end;
+  if Length(Result) > SNAP_CHOICES_MAX then
+    SetLength(Result, SNAP_CHOICES_MAX);
+end;
+
+function FindDropSnap(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string): TSnap;
+var
+  Choices: TSnapArray;
+begin
+  Choices := SnapChoices(Pattern, At, Radius, DragKey);
+  if Length(Choices) > 0 then
+    Exit(Choices[0]);
+  Result := FindSnap(Pattern, At, Radius);
+  if Result.Kind in [snHorizontal, snVertical] then
+  begin
+    Result := Default(TSnap);
+    Result.Kind := snFree;
+    Result.Position := At;
+  end;
+end;
+
+function ChosenSnap(const Choices: TSnapArray; const BaseKey: string; out Snap: TSnap): boolean;
+var
+  Choice: TSnap;
+begin
+  Snap := Default(TSnap);
+  for Choice in Choices do
+    if Choice.PointKey = BaseKey then
+    begin
+      Snap := Choice;
+      Exit(True);
+    end;
+  Result := False;
 end;
 
 function FindLineEndSnap(Pattern: TPattern; const At: TVec2; Radius: double; const Start: TSnap): TSnap;

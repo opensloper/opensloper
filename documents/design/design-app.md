@@ -138,6 +138,7 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - Dropping: the points on the spot, within the snap radius. With none, and no edge or crossing there, the points the spot lines up with.
   - A drop leaves out the dragged point and what `RebasePointStep` would refuse, such as a point placed from it.
   - At most eight; the nearest are kept.
+  - A plain drop lands as `FindDropSnap` says: the first candidate, else what `FindSnap` finds, in open space where that lines up only with a point left out.
 - **Opening the ring.** The user holds the button still on a spot with two or more candidates for `SNAP_RING_HOLD_MS` (400 ms): pressed there to place a point, or paused there while dragging one. A quick click or drop works as before.
   - The desktop Point tool places a point when the button is let go, not pressed, so a hold can open the ring. The other tools are unchanged.
 - **The ring.** Round the spot, one handle per candidate, evenly spaced, each labelled with its point's name. The snap mark stays on the spot.

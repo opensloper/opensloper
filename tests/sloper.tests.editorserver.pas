@@ -70,6 +70,11 @@ type
     procedure TestRebasePoint;
     // Drags it refuses, saying why, or ignores
     procedure TestRebaseRefused;
+    // The snap ring (#365)
+    procedure TestSnapChoices;
+    procedure TestClickChoosesBase;
+    procedure TestRebaseLinedUp;
+    procedure TestRebaseChoosesBase;
     procedure TestShapeTools;
     // A region with a piece already selects it
     procedure TestPieceTool;
@@ -723,6 +728,106 @@ begin
   AssertFalse('nothing', Answer.Booleans['done']);
   Call('editor_changes');
   AssertEquals('no step made', 'Add alongEdgePoint', Answer.Strings['undo']);
+end;
+
+// Below B and C, beside the square: both offered, C first
+procedure TTestEditorServer.TestSnapChoices;
+var
+  Choices: TJSONArray;
+begin
+  AddSquare;
+  Call('editor_snap_choices', '{"x": 100.5, "y": 300, "radius": 2}');
+  Choices := Answer.Arrays['choices'];
+  AssertEquals('two', 2, Choices.Count);
+  AssertEquals('C first', IdOf('C'), Choices.Objects[0].Integers['id']);
+  AssertEquals('then B', IdOf('B'), Choices.Objects[1].Integers['id']);
+  AssertEquals('square', 'vertical', Choices.Objects[1].Strings['kind']);
+  AssertNear('on the line', 100, Choices.Objects[1].Floats['x'], TOLERANCE);
+  AssertTrue('says what it makes', Pos('below B', Choices.Objects[1].Strings['description']) > 0);
+  // On a point there is nothing to choose
+  Call('editor_snap_choices', '{"x": 100.5, "y": 0, "radius": 2}');
+  AssertEquals('none', 0, Answer.Arrays['choices'].Count);
+  // A drop: dragging D, the points it is dropped on
+  Call('add_point', '{"type": "freePoint", "name": "B2", "x": 100, "y": 0}');
+  Answer;
+  Call('editor_snap_choices', '{"from": {"x": 0, "y": 100, "radius": 2}, "x": 100.5, "y": 0, "radius": 2}');
+  Choices := Answer.Arrays['choices'];
+  AssertEquals('B2 and B', 2, Choices.Count);
+  AssertEquals('B2 first', IdOf('B2'), Choices.Objects[0].Integers['id']);
+  AssertEquals('says what the drop does', Format(rsToolRebaseOffset, ['D', 'B']), Choices.Objects[1].Strings['description']);
+  // A drag from open space drops nothing
+  Call('editor_snap_choices', '{"from": {"x": 300, "y": 300, "radius": 2}, "x": 100.5, "y": 0, "radius": 2}');
+  AssertEquals('nothing dragged', 0, Answer.Arrays['choices'].Count);
+end;
+
+procedure TTestEditorServer.TestClickChoosesBase;
+var
+  Point: TDraftObject;
+begin
+  AddSquare;
+  Call('editor_tool_click', '{"tool": "point", "x": 100.5, "y": 300, "radius": 2, "base": "B"}');
+  AssertTrue('made', Answer.Booleans['done']);
+  Point := FServer.Document.Pattern.Objects[FServer.Document.Pattern.ObjectCount - 1];
+  AssertTrue('an offset', Point is TOffsetPoint);
+  AssertEquals('from B, not the nearer C', IntToStr(IdOf('B')), TOffsetPoint(Point).Base);
+  Call('get_object', '{"id": ' + Point.Key + '}');
+  AssertNear('on the line', 100, Answer.Floats['x'], TOLERANCE);
+  AssertNear('where clicked', 300, Answer.Floats['y'], TOLERANCE);
+  // Without a base, the nearest: the point just made
+  Call('editor_tool_click', '{"tool": "point", "x": 100.5, "y": 400, "radius": 2}');
+  AssertTrue('made', Answer.Booleans['done']);
+  AssertEquals('from the nearest', Point.Key,
+    TOffsetPoint(FServer.Document.Pattern.Objects[FServer.Document.Pattern.ObjectCount - 1]).Base);
+  // A base the spot does not line up with is refused, saying why
+  Call('editor_tool_click', '{"tool": "point", "x": 100.5, "y": 500, "radius": 2, "base": "A"}');
+  AssertFalse('refused', Answer.Booleans['done']);
+  AssertEquals('says why', Format(rsToolNotAChoice, ['A']), Answer.Strings['message']);
+end;
+
+// Dropped level with a point, it is placed from that point
+procedure TTestEditorServer.TestRebaseLinedUp;
+var
+  Point: TDraftObject;
+begin
+  AddSquare;
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": 300, "y": 50}');
+  Answer;
+  Call('editor_rebase_snap', '{"from": {"x": 300, "y": 50, "radius": 2}, "x": 250, "y": 100.5, "radius": 2}');
+  AssertEquals('level', 'horizontal', Answer.Strings['kind']);
+  AssertEquals('with C', Format(rsToolRebaseOffset, ['P', 'C']), Answer.Strings['description']);
+  Call('editor_rebase_point', '{"from": {"x": 300, "y": 50, "radius": 2}, "x": 250, "y": 100.5, "radius": 2}');
+  AssertTrue('done', Answer.Booleans['done']);
+  Point := FServer.Document.Pattern.FindObject('P');
+  AssertTrue('an offset', Point is TOffsetPoint);
+  AssertEquals('from C', IntToStr(IdOf('C')), TOffsetPoint(Point).Base);
+  Call('get_object', '{"name": "P"}');
+  AssertNear('where it was', 300, Answer.Floats['x'], TOLERANCE);
+  AssertNear('where it was', 50, Answer.Floats['y'], TOLERANCE);
+  // Lined up only with itself, it is made free
+  Call('editor_rebase_point', '{"from": {"x": 300, "y": 50, "radius": 2}, "x": 300.5, "y": 400, "radius": 2}');
+  AssertTrue('freed', Answer.Booleans['done']);
+  AssertTrue('free', FServer.Document.Pattern.FindObject('P') is TFreePoint);
+end;
+
+procedure TTestEditorServer.TestRebaseChoosesBase;
+var
+  Point: TDraftObject;
+begin
+  AddSquare;
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": 300, "y": 50}');
+  Answer;
+  // Level with C and D, choosing D, the further
+  Call('editor_rebase_point', '{"from": {"x": 300, "y": 50, "radius": 2}, "x": 250, "y": 100.5, "radius": 2, ' +
+    '"base": "D"}');
+  AssertTrue('done', Answer.Booleans['done']);
+  Point := FServer.Document.Pattern.FindObject('P');
+  AssertEquals('from D', IntToStr(IdOf('D')), TOffsetPoint(Point).Base);
+  // Not one of the spot's
+  Call('editor_rebase_point', '{"from": {"x": 300, "y": 50, "radius": 2}, "x": 250, "y": 100.5, "radius": 2, ' +
+    '"base": "A"}');
+  AssertFalse('refused', Answer.Booleans['done']);
+  AssertEquals('says why', Format(rsToolNotAChoice, ['A']), Answer.Strings['message']);
+  AssertEquals('still from D', IntToStr(IdOf('D')), TOffsetPoint(FServer.Document.Pattern.FindObject('P')).Base);
 end;
 
 procedure TTestEditorServer.TestCurveToolCarriesOn;

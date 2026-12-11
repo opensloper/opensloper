@@ -135,6 +135,8 @@ type
     // Shift was held for the click being handled
     FShiftClick: boolean;
     procedure UpdateSnap(X, Y: integer);
+    // Where the pointer at At snaps, AnchorKey lining up first
+    function SnapAt(const At: TVec2; Radius: double; const AnchorKey: string): TSnap; virtual;
     // Where the second click snaps, given where the first did
     function SecondSnap(const Snap: TSnap; const At: TVec2; Radius: double): TSnap; virtual;
     // What the status bar says about the snap
@@ -165,6 +167,7 @@ type
     FPressPos: TPoint;
     procedure EndDrag;
   protected
+    function SnapAt(const At: TVec2; Radius: double; const AnchorKey: string): TSnap; override;
     function SnapMessage: string; override;
     procedure Click; override;
   public
@@ -406,13 +409,18 @@ begin
   // A line lines up with its start first, once that start is a point
   if FHasStart and (FStart.Kind = snPoint) then
     AnchorKey := FStart.PointKey;
-  FSnap := FindSnap(Host.Document.Pattern, ModelAt(X, Y), Host.View.PixelsToMM(SNAP_RADIUS), AnchorKey);
+  FSnap := SnapAt(ModelAt(X, Y), Host.View.PixelsToMM(SNAP_RADIUS), AnchorKey);
   if FHasStart then
     FSnap := SecondSnap(FSnap, ModelAt(X, Y), Host.View.PixelsToMM(SNAP_RADIUS));
   FSnapClick := ModelAt(X, Y);
   FSnapShown := True;
   Host.ShowMessage(SnapMessage);
   Host.Refresh;
+end;
+
+function TSnapTool.SnapAt(const At: TVec2; Radius: double; const AnchorKey: string): TSnap;
+begin
+  Result := FindSnap(Host.Document.Pattern, At, Radius, AnchorKey);
 end;
 
 function TSnapTool.SecondSnap(const Snap: TSnap; const At: TVec2; Radius: double): TSnap;
@@ -497,6 +505,15 @@ end;
 procedure TPointTool.Click;
 begin
   ApplyEdit(AddPointFromSnap(Host.Document, FSnap));
+end;
+
+// A drag drops as FindDropSnap says, never on the dragged point's own line-up
+function TPointTool.SnapAt(const At: TVec2; Radius: double; const AnchorKey: string): TSnap;
+begin
+  if FDragging then
+    Result := FindDropSnap(Host.Document.Pattern, At, Radius, FDragKey)
+  else
+    Result := inherited SnapAt(At, Radius, AnchorKey);
 end;
 
 procedure TPointTool.EndDrag;

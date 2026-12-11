@@ -873,7 +873,7 @@ begin
         end;
         if not TourPlaceAt(Document.Pattern, Action.Place, At, ErrorMessage) then
           Exit(False);
-        Edit := RebasePointStep(Document, Found.Key, FindSnap(Document.Pattern, At, TOUR_SNAP_RADIUS, Found.Key));
+        Edit := RebasePointStep(Document, Found.Key, FindDropSnap(Document.Pattern, At, TOUR_SNAP_RADIUS, Found.Key));
         if not Edit.Done then
         begin
           ErrorMessage := Edit.Message;

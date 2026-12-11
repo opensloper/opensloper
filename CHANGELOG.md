@@ -13,6 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- With the Point tool, a point dragged and let go level with, or straight above or below, another point is placed from that point, across and down, instead of becoming a free point. Where the drop lines up with several points, the nearest wins (#365).
 - Guided tours for the straight skirt block and the bodice block tutorials, in Help → Tours…, desktop and web. A tour can now start its pattern with a measurement set, which the desktop's first save writes beside the pattern, or takes from the file already there (#362).
 - The skirt block and bodice block tutorials and their examples measure each point from the one a click actually lines up with first, the nearer point; the bodice's front points are tied to O by dragging (#362).
 - The file formats have limits: each text has a most characters, each list a most items, and each file a most size, given on the File formats page and in the schemas. The apps refuse to open a file over them, refuse an edit that would go over them with the reason, and stop their edit boxes at them; imported Seamly2D and Valentina measurements are shortened to fit, with a note in the report (#349).
