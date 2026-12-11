@@ -386,7 +386,10 @@ type
   TInputSection = class(TPropertySection)
   private
     FTexts: array of TGridLabel;
+    // An offset point's From, the point it is placed from
+    FBaseBox: TComboBox;
     FModeBox, FEndBox: TComboBox;
+    procedure BaseChange(Sender: TObject);
     procedure EndChange(Sender: TObject);
     procedure ModeChange(Sender: TObject);
     // ItemIndex is the mode box's choice
@@ -474,6 +477,7 @@ const
   QUEUED_MEASURE_END = 4;
   // Data is the node's index, doubled, plus 1 for a corner
   QUEUED_CORNER = 5;
+  QUEUED_BASE = 6;
 
 function SameNames(const First, Second: TStringArray): boolean;
 var
@@ -2004,8 +2008,15 @@ begin
   if Place <> spInputs then
     Exit;
   FTexts := nil;
-  for Input in PointInputs(Node) do
-    Insert(Panel.AddTextRow(Input.Caption, ''), FTexts, Length(FTexts));
+  FBaseBox := nil;
+  // An offset point's From can be changed; the other inputs are read only
+  if Node is TOffsetPoint then
+    for Input in PointInputs(Node) do
+      FBaseBox := Panel.AddChoiceRow(Input.Caption, OffsetBaseChoices(Panel.Document.Pattern, TOffsetPoint(Node)), @BaseChange,
+        PROPERTY_ROW_BASE)
+  else
+    for Input in PointInputs(Node) do
+      Insert(Panel.AddTextRow(Input.Caption, ''), FTexts, Length(FTexts));
   FModeBox := nil;
   FEndBox := nil;
   if Node is TOffsetPoint then
@@ -2033,6 +2044,11 @@ begin
     Panel.QueueChange(Self, QUEUED_MEASURE_MODE, FModeBox.ItemIndex);
 end;
 
+procedure TInputSection.BaseChange(Sender: TObject);
+begin
+  Panel.QueueChange(Self, QUEUED_BASE, FBaseBox.ItemIndex);
+end;
+
 procedure TInputSection.EndChange(Sender: TObject);
 begin
   Panel.QueueChange(Self, QUEUED_MEASURE_END, FEndBox.ItemIndex);
@@ -2044,6 +2060,7 @@ begin
     QUEUED_OFFSET_MODE: ChangeMode(PROPERTY_ROW_OFFSET_MODE, Data);
     QUEUED_MEASURE_MODE: ChangeMode(PROPERTY_ROW_MEASURE_MODE, Data);
     QUEUED_MEASURE_END: ChangeMode(PROPERTY_ROW_MEASURE_END, Data);
+    QUEUED_BASE: ChangeMode(PROPERTY_ROW_BASE, Data);
   end;
 end;
 
@@ -2077,6 +2094,12 @@ begin
       FTexts[Index].Caption := Found.DisplayName
     else
       FTexts[Index].Caption := Inputs[Index].Key;
+  end;
+  if Assigned(FBaseBox) and (Node is TOffsetPoint) then
+  begin
+    // Points come and go while the point stays selected
+    FBaseBox.Items.SetStrings(OffsetBaseChoices(Panel.Document.Pattern, TOffsetPoint(Node)));
+    FBaseBox.ItemIndex := OffsetBaseIndex(Panel.Document.Pattern, TOffsetPoint(Node));
   end;
   if Assigned(FModeBox) then
     if Node is TOffsetPoint then

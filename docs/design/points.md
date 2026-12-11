@@ -119,6 +119,19 @@ The status bar says why. A change is refused:
 With the Automation API, `convert_point` makes the same change; see
 [Automation API](../reference/api.md).
 
+### Changing the point it is placed from
+
+For an offset point, **From** in Properties lists the points it can be placed
+from. Choose another to place it from that point instead.
+
+- It stays where it is, and keeps *Length and angle* or *Across and down*.
+- Its numbers are worked out from the new point, so formulas become numbers.
+- The list leaves out the point itself and the points placed from it.
+- The change is one undo step.
+
+This does the same as [dragging with the Point tool](#dragging-with-the-point-tool),
+without finding the point on the canvas.
+
 ### Changing how a point is measured
 
 For a point along an edge or between two points, use **Measure by** in
