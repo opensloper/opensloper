@@ -62,6 +62,7 @@ type
     procedure TestActionsRefused;
     procedure TestPlaces;
     procedure TestBundledToursGiveTheirExamples;
+    procedure TestTourGivesItsMeasurements;
     procedure TestShowMeDrawsAsTheTourDoes;
     procedure TestSetOpensProperties;
     procedure TestVariableFormulasIgnoreCase;
@@ -633,6 +634,21 @@ begin
     FindClose(Search);
   end;
   AssertEquals('every bundled tour is there', Length(BUNDLED_TOURS), Count);
+end;
+
+// A tour with a set starts its pattern with it, in memory under its name
+procedure TTestTourRunner.TestTourGivesItsMeasurements;
+const
+  MEASURED_TOUR = '{"format": "tour", "version": 1, "units": "cm", "title": "Measured", "measurements": {"file": "mini.slm", ' +
+    '"set": {"format": "measurements", "version": 1, "units": "mm", "measurements": [{"key": "waist", "value": 660}]}}, ' +
+    '"steps": [{"id": "a", "say": "A", "wait": {"objects": ["A"]},' +
+    ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "@waist / 4", "y": "0"}}]}, {"id": "done", "say": "Done"}]}';
+begin
+  UseTour(FTour, MEASURED_TOUR);
+  AtStep('done');
+  AssertTrue('in memory', FDocument.MeasurementsInMemory);
+  AssertEquals('under its name', 'mini.slm', FDocument.Pattern.MeasurementFile);
+  AssertTrue('read, in the pattern''s unit', Abs(TPointObject(FDocument.Pattern.FindObject('A')).Position.X - 165) < 0.01);
 end;
 
 // The window's Draw as is the user's, not the tour's: Show me draws as the

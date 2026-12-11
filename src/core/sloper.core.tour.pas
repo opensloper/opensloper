@@ -173,6 +173,10 @@ type
     Units: TMeasureUnit;
     // The tutorial page it follows, under docs/, as tutorials/tote-bag.md
     Tutorial: string;
+    // The measurement set the new pattern starts with, as a measurement
+    // file's text, and the file name the pattern records for it, as
+    // skirt.slm; both '' for none
+    MeasurementFile, MeasurementText: string;
     Steps: TTourStepArray;
     destructor Destroy; override;
     procedure Clear;
@@ -203,6 +207,9 @@ function TourWaitToJSON(const Wait: TTourWait): TJSONObject;
 function TourPictureToJSON(const Picture: TTourPicture): TJSONObject;
 // Whether Name can be a picture's file: letters, digits and -, then .png
 function IsTourImageName(const Name: string): boolean;
+// Whether Name can be the file name a tour's measurement set is recorded
+// as: letters, digits, - and _, then .slm, with no folder
+function IsTourMeasurementFileName(const Name: string): boolean;
 
 // Whether Path is a page of the user guide a tour may link to: relative,
 // with / between folders, letters, digits, - and _ only, ending in .md
@@ -239,7 +246,7 @@ const
   TOUR_STEP_LINE_MAX = 80;
   // The bundled tours, by file name without TOUR_FILE_SUFFIX, in the order
   // the Tours dialog offers them; web/src/ui/toursDialog.ts lists the same
-  BUNDLED_TOURS: array[0..1] of string = ('tote-bag', 'card-wallet');
+  BUNDLED_TOURS: array[0..3] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block');
   TOUR_FILE_SUFFIX = '.tour.json';
 
 resourcestring
@@ -263,10 +270,12 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.Names;
+  Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Measurements, Sloper.Core.Version;
 
 const
-  TOUR_MEMBERS: array[0..6] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'steps');
+  TOUR_MEMBERS: array[0..7] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'measurements',
+    'steps');
+  MEASUREMENTS_MEMBERS: array[0..1] of string = ('file', 'set');
   STEP_MEMBERS: array[0..7] of string = ('id', 'say', 'section', 'point', 'wait', 'do', 'more', 'picture');
   PICTURE_MEMBERS: array[0..3] of string = ('image', 'of', 'when', 'margin');
   // The member of a picture's of that frames the canvas
@@ -418,6 +427,12 @@ begin
     IsStepId(Copy(Name, 1, Length(Name) - Length(EXTENSION))) and (Pos('_', Name) = 0);
 end;
 
+function IsTourMeasurementFileName(const Name: string): boolean;
+begin
+  Result := Name.EndsWith(MEASUREMENT_FILE_EXT) and (Length(Name) > Length(MEASUREMENT_FILE_EXT)) and
+    IsStepId(Copy(Name, 1, Length(Name) - Length(MEASUREMENT_FILE_EXT)));
+end;
+
 // A Properties row's id: step ids joined by '.', as a field's name is
 // (grainline.angle)
 function IsRowId(const Id: string): boolean;
@@ -467,6 +482,8 @@ begin
   Description := '';
   Units := muMillimetre;
   Tutorial := '';
+  MeasurementFile := '';
+  MeasurementText := '';
   Steps := nil;
 end;
 
@@ -907,6 +924,37 @@ var
     Result := True;
   end;
 
+  // The set the new pattern starts with: its file name, and the set, which
+  // loads as a measurement file does and is kept as that file's text
+  function ReadMeasurements(Item: TJSONData): boolean;
+  var
+    SetData: TJSONData;
+    MeasurementSet: TMeasurementSet;
+    Member: integer;
+    Err: string;
+  begin
+    Result := False;
+    if Item.JSONType <> jtObject then
+      Exit;
+    for Member := 0 to Item.Count - 1 do
+      if not IsMember(TJSONObject(Item).Names[Member], MEASUREMENTS_MEMBERS) then
+        Exit;
+    if not GetJSONString(TJSONObject(Item), 'file', MeasurementFile) or not IsTourMeasurementFileName(MeasurementFile) then
+      Exit;
+    SetData := TJSONObject(Item).Find('set');
+    if not Assigned(SetData) or (SetData.JSONType <> jtObject) then
+      Exit;
+    MeasurementSet := TMeasurementSet.Create;
+    try
+      if not MeasurementSet.LoadFromText(JSONToText(TJSONObject(SetData)), Err) then
+        Exit;
+      MeasurementText := MeasurementSet.SaveToText;
+    finally
+      FreeAndNil(MeasurementSet);
+    end;
+    Result := True;
+  end;
+
 begin
   Clear;
   ErrorMessage := '';
@@ -931,6 +979,9 @@ begin
       Exit(Fail(Format(rsTourBadMember, ['description'])));
     if Assigned(Root.Find('tutorial')) and (not GetJSONString(Root, 'tutorial', Tutorial) or not IsTourTutorialPath(Tutorial)) then
       Exit(Fail(Format(rsTourBadMember, ['tutorial'])));
+    Data := Root.Find('measurements');
+    if Assigned(Data) and not ReadMeasurements(Data) then
+      Exit(Fail(Format(rsTourBadMember, ['measurements'])));
     Data := Root.Find('steps');
     if not Assigned(Data) or (Data.JSONType <> jtArray) then
       Exit(Fail(Format(rsTourBadMember, ['steps'])));
@@ -1049,9 +1100,11 @@ function TTour.SaveToText: string;
 var
   Root, StepObj: TJSONObject;
   StepList, CallList, LinkList: TJSONArray;
+  SetObj: TJSONObject;
   Step: TTourStep;
   Action: TTourAction;
   Link: TTourLink;
+  Err: string;
 begin
   Root := TJSONObject.Create;
   try
@@ -1063,6 +1116,8 @@ begin
     Root.Add('units', MEASURE_UNIT_NAMES[Units]);
     if Tutorial <> '' then
       Root.Add('tutorial', Tutorial);
+    if (MeasurementText <> '') and ParseJSONObject(MeasurementText, SetObj, Err) then
+      Root.Add('measurements', TJSONObject.Create(['file', MeasurementFile, 'set', SetObj]));
     StepList := TJSONArray.Create;
     Root.Add('steps', StepList);
     for Step in Steps do

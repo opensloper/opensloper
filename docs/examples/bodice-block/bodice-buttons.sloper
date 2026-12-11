@@ -107,9 +107,9 @@
       "id": 12,
       "type": "offsetPoint",
       "name": "C",
-      "base": 10,
+      "base": 11,
       "mode": "polar",
-      "length": "@neck_back_to_waist",
+      "length": "@neck_back_to_waist - {4}",
       "angle": "270"
     },
     {
@@ -311,66 +311,64 @@
     },
     {
       "id": 36,
-      "type": "offsetPoint",
+      "type": "freePoint",
       "name": "O",
-      "base": 10,
-      "mode": "polar",
-      "length": "{3} * 2 + 10",
-      "angle": "0"
+      "x": "{3} * 2 + 10",
+      "y": "0"
     },
     {
       "id": 37,
       "type": "offsetPoint",
       "name": "P",
       "base": 36,
-      "mode": "polar",
-      "length": "{5} + 1",
-      "angle": "270"
+      "mode": "cartesian",
+      "dx": "0",
+      "dy": "{5} + 1"
     },
     {
       "id": 38,
       "type": "offsetPoint",
       "name": "Q",
       "base": 36,
-      "mode": "polar",
-      "length": "@neck_back_to_waist",
-      "angle": "270"
+      "mode": "cartesian",
+      "dx": "0",
+      "dy": "@neck_back_to_waist"
     },
     {
       "id": 39,
       "type": "offsetPoint",
       "name": "R",
       "base": 36,
-      "mode": "polar",
-      "length": "{4} * 0.6",
-      "angle": "270"
+      "mode": "cartesian",
+      "dx": "0",
+      "dy": "{4} * 0.6"
     },
     {
       "id": 40,
       "type": "offsetPoint",
       "name": "S",
       "base": 36,
-      "mode": "polar",
-      "length": "{4}",
-      "angle": "270"
+      "mode": "cartesian",
+      "dx": "0",
+      "dy": "{4}"
     },
     {
       "id": 41,
       "type": "offsetPoint",
       "name": "T",
       "base": 40,
-      "mode": "polar",
-      "length": "{3}",
-      "angle": "180"
+      "mode": "cartesian",
+      "dx": "-{3}",
+      "dy": "0"
     },
     {
       "id": 42,
       "type": "offsetPoint",
       "name": "U",
       "base": 38,
-      "mode": "polar",
-      "length": "{3} - {7}",
-      "angle": "180"
+      "mode": "cartesian",
+      "dx": "-({3} - {7})",
+      "dy": "0"
     },
     {
       "id": 43,

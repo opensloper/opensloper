@@ -230,6 +230,10 @@ resourcestring
   rsFileTourTitleMember = 'The tour''s name in the list of tours';
   rsFileTourDescription = 'One sentence for the list of tours';
   rsFileTourTutorial = 'The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md';
+  rsFileTourMeasurements = 'The measurement set the new pattern starts with, for a tour whose pattern takes measurements';
+  rsFileTourMeasurementsFile = 'The file name the pattern records for the set, beside it: letters, digits, - and _, ' +
+    'then .slm, as skirt.slm';
+  rsFileTourMeasurementsSet = 'The set, as a measurement file holds it';
   rsFileTourSteps = 'The steps, in order';
   rsFileTourStepId = 'The step''s name, unique in the tour: letters, digits, - and _';
   rsFileTourStepSay = 'What the bubble says, plain text; a blank line starts a paragraph';
@@ -873,6 +877,9 @@ begin
   R('title', mkText, rsFileTourTitleMember);
   M('description', mkText, rsFileTourDescription);
   M('tutorial', mkText, rsFileTourTutorial);
+  M('measurements', mkGroup, rsFileTourMeasurements);
+  R('measurements.file', mkText, rsFileTourMeasurementsFile);
+  R('measurements.set', mkAnyObject, rsFileTourMeasurementsSet);
   R('steps', mkList, rsFileTourSteps);
   R('steps[].id', mkText, rsFileTourStepId);
   R('steps[].say', mkText, rsFileTourStepSay);

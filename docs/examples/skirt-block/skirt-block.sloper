@@ -83,9 +83,9 @@
       "id": 12,
       "type": "offsetPoint",
       "name": "C",
-      "base": 10,
+      "base": 11,
       "mode": "polar",
-      "length": "@skirt_length",
+      "length": "@skirt_length - @waist_to_hip",
       "angle": "270"
     },
     {
@@ -108,10 +108,10 @@
       "id": 15,
       "type": "offsetPoint",
       "name": "E",
-      "base": 11,
+      "base": 13,
       "mode": "polar",
-      "length": "{3}",
-      "angle": "0"
+      "length": "@waist_to_hip",
+      "angle": "270"
     },
     {
       "id": 16,
@@ -124,10 +124,10 @@
       "id": 17,
       "type": "offsetPoint",
       "name": "F",
-      "base": 12,
+      "base": 15,
       "mode": "polar",
-      "length": "{3}",
-      "angle": "0"
+      "length": "@skirt_length - @waist_to_hip",
+      "angle": "270"
     },
     {
       "id": 18,

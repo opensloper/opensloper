@@ -82,6 +82,10 @@ type
     // and no file is read for them, even one by that name
     procedure TestTextKeepsMeasurementReference;
     procedure TestTextMeasurementsNotWatched;
+    // A tour's set, held in memory under a bare name, goes beside the pattern
+    // on its first save, or the file there is used
+    procedure TestTextSetWrittenBesideOnFirstSave;
+    procedure TestTextSetTakesTheFileBeside;
     procedure TestSaveToTextCountsAsSaved;
     procedure TestMeasurementWatchWaitsForAStableFile;
     procedure TestMeasurementWatchKeepsSize;
@@ -664,6 +668,38 @@ begin
   AssertEquals('kept', 'sets/bill.slm', FDocument.Pattern.MeasurementFile);
   AssertFalse('so unchanged', FDocument.Modified);
   AssertTrue('the reference saved', Pos('"sets/bill.slm"', FDocument.SaveToText) > 0);
+end;
+
+procedure TTestDocument.TestTextSetWrittenBesideOnFirstSave;
+var
+  Err, SetText, Written: string;
+begin
+  AssertTrue(ReadTextFile(WriteSet('bill.slm', 720), SetText, Err));
+  AssertTrue(Err, FDocument.UseMeasurementsText(SetText, 'tour.slm', Err));
+  AddPoint('A', '@waist / 4');
+  AssertTrue(Err, FDocument.SaveToFile(ConcatPaths([FFolder, 'skirt.sloper']), Err));
+  AssertTrue('written beside', ReadTextFile(ConcatPaths([FFolder, 'tour.slm']), Written, Err));
+  AssertEquals('as it was held', SetText, Written);
+  AssertFalse('a file''s from now on', FDocument.MeasurementsInMemory);
+  AssertEquals('recorded beside it', 'tour.slm', FDocument.Pattern.MeasurementFile);
+  AssertNear('the same values', 180, PointX('A'));
+end;
+
+procedure TTestDocument.TestTextSetTakesTheFileBeside;
+var
+  Err, SetText: string;
+begin
+  // The tutorial's own file is already there, with other values
+  WriteSet('bill.slm', 800);
+  AssertTrue(ReadTextFile(WriteSet('tour.slm', 720), SetText, Err));
+  AssertTrue(Err, FDocument.UseMeasurementsText(SetText, 'bill.slm', Err));
+  AddPoint('A', '@waist / 4');
+  AssertNear('the tour''s values', 180, PointX('A'));
+  AssertTrue(Err, FDocument.SaveToFile(ConcatPaths([FFolder, 'sets', 'skirt.sloper']), Err));
+  AssertFalse('the file there is used', FDocument.MeasurementsInMemory);
+  AssertNear('as opening the pattern would', 200, PointX('A'));
+  AssertTrue(ReadTextFile(ConcatPaths([FFolder, 'sets', 'bill.slm']), SetText, Err));
+  AssertTrue('left as it was', Pos('800', SetText) > 0);
 end;
 
 procedure TTestDocument.TestTextMeasurementsNotWatched;

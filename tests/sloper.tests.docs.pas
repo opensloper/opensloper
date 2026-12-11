@@ -46,6 +46,7 @@ type
     procedure TestHeadingAnchors;
     procedure TestTourPageSections;
     procedure TestTourPageRefusals;
+    procedure TestTourPageMeasurements;
     procedure TestTourLinksExist;
     procedure TestTourPicturesExist;
   end;
@@ -350,7 +351,7 @@ begin
   for Name in BUNDLED_TOURS do
   begin
     AssertTrue(Err, ReadTextFile(ConcatPaths([DocsFolder, TOUR_PAGE_FOLDER, Name + '.md']), Page, Err));
-    AssertTrue(Name + '.md: ' + Err, TourFromPage(Page, TOUR_PAGE_FOLDER + '/' + Name + '.md', Expected, Err));
+    AssertTrue(Name + '.md: ' + Err, TourFromPage(Page, TOUR_PAGE_FOLDER + '/' + Name + '.md', DocsFolder, Expected, Err));
     AssertTrue(Err, ReadTextFile(ConcatPaths([ExtractFileDir(DocsFolder), 'data', 'tours', Name + TOUR_EXTENSION]), Committed, Err));
     AssertEquals('data/tours/' + Name + TOUR_EXTENSION + ' is out of date with its tutorial page: run ./opensloper-make.sh build ' +
       'then ./opensloper-make.sh docs', Expected, Committed);
@@ -377,7 +378,7 @@ var
   Text: string;
 begin
   Tour := TTour.Create;
-  Result := TourFromPage(string.Join(LineEnding, Lines), 'tutorials/mini.md', Text, Err) and Tour.LoadFromText(Text, Err);
+  Result := TourFromPage(string.Join(LineEnding, Lines), 'tutorials/mini.md', DocsFolder, Text, Err) and Tour.LoadFromText(Text, Err);
 end;
 
 // Each step gets the anchor of the heading it sits under, as the site makes
@@ -448,6 +449,29 @@ begin
     Format(rsTourPageLine, [2, rsTourPageNotAtStart]));
   Refused('after text', [TOUR_LINE, 'Text ' + STEP], Format(rsTourPageLine, [2, rsTourPageNotAtStart]));
   Refused('an indented tour', ['  ' + TOUR_LINE, STEP], Format(rsTourPageLine, [1, rsTourPageNotAtStart]));
+end;
+
+// The tour comment names a measurement file under docs/, which the tour
+// carries, so the apps read no file for it
+procedure TTestDocs.TestTourPageMeasurements;
+var
+  Tour: TTour;
+  Err, Path: string;
+begin
+  AssertTrue(Err, PageTour(['<!-- tour {"title": "Mini", "units": "mm", "measurements": "examples/skirt-block/skirt.slm"} -->',
+    '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));
+  try
+    AssertEquals('skirt.slm', Tour.MeasurementFile);
+    AssertTrue('the file''s set', Pos('"skirt_length"', Tour.MeasurementText) > 0);
+  finally
+    FreeAndNil(Tour);
+  end;
+  for Path in ['../examples/skirt-block/skirt.slm', 'examples/skirt-block/skirt.md', '/etc/x.slm'] do
+  begin
+    AssertFalse(Path, PageTour(['<!-- tour {"title": "Mini", "units": "mm", "measurements": "' + Path + '"} -->',
+      '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));
+    FreeAndNil(Tour);
+  end;
 end;
 
 // Every picture a bundled tour names is made: opensloper-make.sh docs

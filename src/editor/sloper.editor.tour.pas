@@ -94,6 +94,7 @@ type
     // The actor for the user's pattern: the window as Show me and Replay leave it
     FActor: TTourActor;
     function NewReference: TPatternDocument;
+    function StartPattern(Document: TPatternDocument; out ErrorMessage: string): boolean;
     function RunStep(Document: TPatternDocument; Actor: TTourActor; Index: integer; out ErrorMessage: string): boolean;
     function DoItem(Document: TPatternDocument; Actor: TTourActor; const Action: TTourAction; out ErrorMessage: string): boolean;
     function DoSet(Document: TPatternDocument; Actor: TTourActor; const Action: TTourAction; out ErrorMessage: string): boolean;
@@ -574,10 +575,24 @@ begin
   inherited Destroy;
 end;
 
+// A new pattern in the tour's unit, with its measurement set, if it has one,
+// held in memory under the file name the tour gives
+function TTourRunner.StartPattern(Document: TPatternDocument; out ErrorMessage: string): boolean;
+begin
+  ErrorMessage := '';
+  Document.NewPattern(FTour.Units);
+  Result := (FTour.MeasurementText = '') or Document.UseMeasurementsText(FTour.MeasurementText, FTour.MeasurementFile,
+    ErrorMessage);
+end;
+
 function TTourRunner.NewReference: TPatternDocument;
+var
+  Err: string;
 begin
   Result := TPatternDocument.Create;
-  Result.NewPattern(FTour.Units);
+  // The tour's set loaded when the tour did, so it loads again here; were
+  // it to fail, the steps that use it fail with their own message
+  StartPattern(Result, Err);
 end;
 
 function TourTargetPlace(Pattern: TPattern; const Target: TTourTarget; out Place: TVec2): boolean;
@@ -912,8 +927,8 @@ function TTourRunner.ReplayWith(Document: TPatternDocument; Actor: TTourActor; I
 var
   Earlier: integer;
 begin
-  ErrorMessage := '';
-  Document.NewPattern(FTour.Units);
+  if not StartPattern(Document, ErrorMessage) then
+    Exit(False);
   Actor.UI := Default(TTourUIState);
   Actor.StopTool;
   for Earlier := 0 to Index - 1 do

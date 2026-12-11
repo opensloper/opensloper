@@ -128,6 +128,9 @@ type
     procedure TrimUndo;
     procedure RequireNoChange;
     function MeasurementFileFor(const PatternFileName: string): string;
+    // Before a first save: a set in memory under a bare file name is put
+    // beside the pattern, as SaveToFile says. False when it cannot be written
+    function PlaceMeasurementsBeside(const PatternFileName: string; out ErrorMessage: string): boolean;
     procedure ApplySnapshot(const Text: string);
     // Text is the file as ASet was read from it, so a write since is still
     // seen; InMemory when it came as text, not read from APath
@@ -147,6 +150,10 @@ type
     // file is loaded too; if that fails the pattern still opens, without a
     // measurement set, and MeasurementError says why.
     function LoadFromFile(const FileName: string; out ErrorMessage: string): boolean;
+    // Writes the pattern. A set held in memory under a bare file name, as a
+    // tour's, goes beside the pattern on its first save: the file there is
+    // used if there is one, as opening the pattern would, or the set is
+    // written there. Either way the set is a file's from then on.
     function SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
     // A pattern file's contents, for the web, where files are not opened by
     // path: the pattern opens with no file name and no measurement set, its
@@ -543,12 +550,48 @@ begin
   Result := True;
 end;
 
+function TPatternDocument.PlaceMeasurementsBeside(const PatternFileName: string; out ErrorMessage: string): boolean;
+var
+  SetPath, SetText: string;
+  NewSet: TMeasurementSet;
+begin
+  ErrorMessage := '';
+  if not FMeasurementsInMemory or (FFileName <> '') or (FMeasurementPath = '') or
+    (ExtractFileName(FMeasurementPath) <> FMeasurementPath) then
+    Exit(True);
+  SetPath := ConcatPaths([ExtractFileDir(PatternFileName), FMeasurementPath]);
+  if FileExists(SetPath) then
+  begin
+    NewSet := TMeasurementSet.Create;
+    try
+      // A file there that does not load is left alone, and the set stays in memory
+      if not ReadTextFile(SetPath, SetText, ErrorMessage) or not NewSet.LoadFromText(SetText, ErrorMessage) then
+      begin
+        ErrorMessage := '';
+        Exit(True);
+      end;
+      ReplaceMeasurements(NewSet, SetPath, SetText, False);
+      NewSet := nil;
+    finally
+      FreeAndNil(NewSet);
+    end;
+    Exit(True);
+  end;
+  if not WriteTextFileAtomic(SetPath, FMeasurementText, ErrorMessage) then
+    Exit(False);
+  FMeasurementsInMemory := False;
+  FMeasurementPath := SetPath;
+  Result := True;
+end;
+
 function TPatternDocument.SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
 var
   FullName: string;
 begin
   RequireNoChange;
   FullName := ExpandFileName(FileName);
+  if not PlaceMeasurementsBeside(FullName, ErrorMessage) then
+    Exit(False);
   // The measurement file is stored relative to where the pattern now goes
   FPattern.MeasurementFile := MeasurementFileFor(FullName);
   if not WriteTextFileAtomic(FullName, SavePatternToText(FPattern), ErrorMessage) then

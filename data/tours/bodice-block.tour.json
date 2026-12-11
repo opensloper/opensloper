@@ -1,0 +1,1990 @@
+{
+  "format": "tour",
+  "version": 1,
+  "title": "A bodice block",
+  "description": "Draft a close-fitting bodice block from eight measurements, with waist darts, curved armholes and seams checked for length.",
+  "units": "cm",
+  "tutorial": "tutorials/bodice-block.md",
+  "measurements": {
+    "file": "bodice.slm",
+    "set": {
+      "format": "measurements",
+      "version": 1,
+      "units": "mm",
+      "name": "Tutorial",
+      "notes": "Measurements for the bodice block tutorial",
+      "measurements": [
+        {
+          "key": "bust_circumference",
+          "value": 920,
+          "description": "Around the fullest part of the bust"
+        },
+        {
+          "key": "waist_circumference",
+          "value": 740,
+          "description": "Around the natural waist"
+        },
+        {
+          "key": "neck_circumference",
+          "value": 370,
+          "description": "Around the base of the neck"
+        },
+        {
+          "key": "shoulder_length",
+          "value": 124,
+          "description": "Neck side point to shoulder point"
+        },
+        {
+          "key": "across_back",
+          "value": 350,
+          "description": "Across the back between the arm creases"
+        },
+        {
+          "key": "across_chest",
+          "value": 330,
+          "description": "Across the chest between the arm creases"
+        },
+        {
+          "key": "bust_point_separation",
+          "value": 190,
+          "description": "Between the bust points"
+        },
+        {
+          "key": "neck_back_to_waist",
+          "value": 410,
+          "description": "Back neck to waist, at the centre back"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "welcome",
+      "say": "This tour drafts a close-fitting bodice block from eight measurements: half the back and half the front, each with a waist dart, cut on the fold. New here are points placed at an angle, curves that read the angle of a line, armholes made of two curves, seams checked for length, and notes.\n\nThe draft is simplified to show one idea a step: make a toile before cutting good cloth. Do each step yourself, or click Show me and the app does it."
+    },
+    {
+      "id": "measurements",
+      "say": "The tour has given the pattern the tutorial's eight measurements, named as in the measurement catalogue. Open the Measurements tab to see them. The file is in millimetres; the pattern reads them in centimetres.",
+      "section": "1-measurements-and-variables",
+      "point": {
+        "tab": "measurements"
+      },
+      "wait": {
+        "tab": "measurements"
+      },
+      "do": [
+        {
+          "open": "measurements"
+        }
+      ],
+      "more": [
+        {
+          "page": "measure/in-design.md#the-measurements-tab",
+          "label": "The Measurements tab"
+        }
+      ]
+    },
+    {
+      "id": "variables",
+      "say": "In the Variables tab, add bust_ease, waist_ease, half_width, scye_depth, neck_width, shaping, side_shaping, dart and shoulder_ease, as the tutorial's table gives them.",
+      "section": "1-measurements-and-variables",
+      "point": {
+        "tab": "variables"
+      },
+      "wait": {
+        "variables": [
+          "bust_ease",
+          "waist_ease",
+          "half_width",
+          "scye_depth",
+          "neck_width",
+          "shaping",
+          "side_shaping",
+          "dart",
+          "shoulder_ease"
+        ]
+      },
+      "do": [
+        {
+          "open": "variables"
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "bust_ease",
+            "formula": "8",
+            "description": "Ease added round the bust"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "waist_ease",
+            "formula": "4",
+            "description": "Ease added round the waist"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "half_width",
+            "formula": "@bust_circumference / 4 + #bust_ease / 4",
+            "description": "Width of each half piece at the bust"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "scye_depth",
+            "formula": "@bust_circumference / 8 + 9",
+            "description": "From the back neck down to the underarm"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "neck_width",
+            "formula": "@neck_circumference / 5 - 0.2",
+            "description": "From the centre to the neck point"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "shaping",
+            "formula": "#half_width - (@waist_circumference / 4 + #waist_ease / 4)",
+            "description": "Taken out at the waist on each half, at the side and in the dart"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "side_shaping",
+            "formula": "#shaping * 0.4",
+            "description": "Taken in at each side seam"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "dart",
+            "formula": "#shaping * 0.6",
+            "description": "Width of each waist dart"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "shoulder_ease",
+            "formula": "1",
+            "description": "How much longer the back shoulder is than the front, eased in"
+          }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#variables",
+          "label": "Variables"
+        }
+      ]
+    },
+    {
+      "id": "back-centre",
+      "say": "The back has the centre back on the left. With the Point tool, make A and set X and Y to 0: the centre back neck. Click straight below A, about 20.5 cm down, for B, Length #scye_depth from the wand. Then click below B, about 20.5 cm further, for C, the waist: C is measured from B, the nearer point, so type @neck_back_to_waist - #scye_depth.",
+      "section": "2-the-back-frame",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "click": {
+            "from": "A",
+            "dx": 0,
+            "dy": 20.5
+          }
+        },
+        {
+          "click": {
+            "from": "B",
+            "dx": 0,
+            "dy": 20.5
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "A"
+          ]
+        },
+        {
+          "set": "x",
+          "value": "0"
+        },
+        {
+          "set": "y",
+          "value": "0"
+        },
+        {
+          "select": [
+            "B"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "#scye_depth"
+        },
+        {
+          "select": [
+            "C"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@neck_back_to_waist - #scye_depth"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#formula-suggestions",
+          "label": "Formula suggestions"
+        }
+      ]
+    },
+    {
+      "id": "back-side",
+      "say": "Click about 25 cm right of B for D, Length #half_width: the underarm at the side seam. Click right of C for E, Length #half_width - #side_shaping: the waist at the side seam.",
+      "section": "2-the-back-frame",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "D",
+          "E"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "B",
+            "dx": 25,
+            "dy": 0
+          }
+        },
+        {
+          "click": {
+            "from": "C",
+            "dx": 23,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "D"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "#half_width"
+        },
+        {
+          "select": [
+            "E"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "#half_width - #side_shaping"
+        }
+      ]
+    },
+    {
+      "id": "back-lines",
+      "say": "With the Line tool, draw A to C and name it Centre_back: the piece is folded along it. Then draw B to D and C to E, and set their Role to Construction.",
+      "section": "2-the-back-frame",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "objects": [
+          "Centre_back",
+          "Line_B_D",
+          "Line_C_E"
+        ]
+      },
+      "do": [
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "A"
+          }
+        },
+        {
+          "click": {
+            "on": "C"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "B"
+          }
+        },
+        {
+          "click": {
+            "on": "D"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "C"
+          }
+        },
+        {
+          "click": {
+            "on": "E"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_A_C"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Centre_back"
+        },
+        {
+          "select": [
+            "Line_B_D"
+          ]
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        },
+        {
+          "select": [
+            "Line_C_E"
+          ]
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        }
+      ]
+    },
+    {
+      "id": "neck-point",
+      "say": "With the Point tool, click right of A for F, Length #neck_width, then straight above F for G, Length 2: the back neck point. Then click right of G for H, the shoulder point, with Length @shoulder_length + #shoulder_ease and Angle 342: 18° below level, the slope of the shoulder.",
+      "section": "3-the-back-neck-and-shoulder",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "F",
+          "G",
+          "H"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "A",
+            "dx": 7,
+            "dy": 0
+          }
+        },
+        {
+          "click": {
+            "from": "F",
+            "dx": 0,
+            "dy": -2
+          }
+        },
+        {
+          "click": {
+            "from": "G",
+            "dx": 13,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "F"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "#neck_width"
+        },
+        {
+          "select": [
+            "G"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "2"
+        },
+        {
+          "select": [
+            "H"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@shoulder_length + #shoulder_ease"
+        },
+        {
+          "set": "angle",
+          "value": "342"
+        }
+      ]
+    },
+    {
+      "id": "back-shoulder",
+      "say": "With the Line tool, draw G to H and name it Back_shoulder: other formulas read its angle.",
+      "section": "3-the-back-neck-and-shoulder",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "objects": [
+          "Back_shoulder"
+        ]
+      },
+      "do": [
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "G"
+          }
+        },
+        {
+          "click": {
+            "on": "H"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_G_H"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Back_shoulder"
+        }
+      ]
+    },
+    {
+      "id": "back-neck",
+      "say": "The back neck curves from A up to G and meets the shoulder square. With the Curve tool, draw A to G, then set Start angle 0, Start handle #neck_width / 2, End angle Back_shoulder.angle + 270 and End handle 1.5. The curve reads the shoulder's angle, so the neck follows it.",
+      "section": "3-the-back-neck-and-shoulder",
+      "point": {
+        "tool": "curve"
+      },
+      "wait": {
+        "objects": [
+          "Curve_A_G"
+        ]
+      },
+      "do": [
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "A"
+          }
+        },
+        {
+          "click": {
+            "on": "G"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Curve_A_G"
+          ]
+        },
+        {
+          "set": "angle1",
+          "value": "0"
+        },
+        {
+          "set": "length1",
+          "value": "#neck_width / 2"
+        },
+        {
+          "set": "angle2",
+          "value": "Back_shoulder.angle + 270"
+        },
+        {
+          "set": "length2",
+          "value": "1.5"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#reading-objects",
+          "label": "Reading objects"
+        }
+      ]
+    },
+    {
+      "id": "across-back",
+      "say": "With the Point tool, click on Centre_back, nearer A, for I, and set its Distance or ratio to #scye_depth * 0.55. Then click level with I, to its right, for J, the across-back point, Length @across_back / 2.",
+      "section": "4-the-back-armhole",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "I",
+          "J"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "along": "Centre_back",
+            "at": 0.27
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "I"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "#scye_depth * 0.55"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "I",
+            "dx": 17.5,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "J"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@across_back / 2"
+        }
+      ]
+    },
+    {
+      "id": "back-armhole",
+      "say": "The armhole is two curves that meet at J. With the Curve tool, draw H to J, then J to D. Then draw the side seam, D to E, with the Line tool.",
+      "section": "4-the-back-armhole",
+      "point": {
+        "tool": "curve"
+      },
+      "wait": {
+        "objects": [
+          "Curve_H_J",
+          "Curve_J_D",
+          "Line_D_E"
+        ],
+        "match": "kind"
+      },
+      "do": [
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "H"
+          }
+        },
+        {
+          "click": {
+            "on": "J"
+          }
+        },
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "J"
+          }
+        },
+        {
+          "click": {
+            "on": "D"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "D"
+          }
+        },
+        {
+          "click": {
+            "on": "E"
+          }
+        }
+      ]
+    },
+    {
+      "id": "back-armhole-handles",
+      "say": "Set the curves' handles, as the tutorial's table gives them. Curve_H_J: Back_shoulder.angle - 90, 3, 90, 3. Curve_J_D: 270, #scye_depth / 4, 180, (#half_width - @across_back / 2) * 0.6.",
+      "section": "4-the-back-armhole",
+      "point": {
+        "object": "Curve_H_J"
+      },
+      "wait": {
+        "objects": [
+          "Curve_H_J",
+          "Curve_J_D"
+        ]
+      },
+      "do": [
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Curve_H_J"
+          ]
+        },
+        {
+          "set": "angle1",
+          "value": "Back_shoulder.angle - 90"
+        },
+        {
+          "set": "length1",
+          "value": "3"
+        },
+        {
+          "set": "angle2",
+          "value": "90"
+        },
+        {
+          "set": "length2",
+          "value": "3"
+        },
+        {
+          "select": [
+            "Curve_J_D"
+          ]
+        },
+        {
+          "set": "angle1",
+          "value": "270"
+        },
+        {
+          "set": "length1",
+          "value": "#scye_depth / 4"
+        },
+        {
+          "set": "angle2",
+          "value": "180"
+        },
+        {
+          "set": "length2",
+          "value": "(#half_width - @across_back / 2) * 0.6"
+        }
+      ]
+    },
+    {
+      "id": "back-dart",
+      "say": "The back dart: with the Point tool, click on Line_C_E nearer C, a little away from each other, for K, L and M. Set their Distance or ratio to #half_width / 2, (#half_width - #dart) / 2 and (#half_width + #dart) / 2. Then click straight above K for N, the dart's point, Length @neck_back_to_waist - #scye_depth - 2.",
+      "section": "5-the-back-dart",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "K",
+          "L",
+          "M",
+          "N"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "along": "Line_C_E",
+            "at": 0.3
+          }
+        },
+        {
+          "click": {
+            "along": "Line_C_E",
+            "at": 0.25
+          }
+        },
+        {
+          "click": {
+            "along": "Line_C_E",
+            "at": 0.35
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "K"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "#half_width / 2"
+        },
+        {
+          "select": [
+            "L"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "(#half_width - #dart) / 2"
+        },
+        {
+          "select": [
+            "M"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "(#half_width + #dart) / 2"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "K",
+            "dx": 0,
+            "dy": -18.5
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "N"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@neck_back_to_waist - #scye_depth - 2"
+        }
+      ]
+    },
+    {
+      "id": "back-dart-lines",
+      "say": "With the Line tool, draw the waist and the dart: C to L, L to N to M, and M to E. The back is now a closed outline.",
+      "section": "5-the-back-dart",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "objects": [
+          "Line_C_L",
+          "Line_L_N",
+          "Line_N_M",
+          "Line_M_E"
+        ],
+        "match": "kind"
+      },
+      "do": [
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "C"
+          }
+        },
+        {
+          "click": {
+            "on": "L"
+          }
+        },
+        {
+          "click": {
+            "on": "N"
+          }
+        },
+        {
+          "click": {
+            "on": "M"
+          }
+        },
+        {
+          "click": {
+            "on": "E"
+          }
+        }
+      ]
+    },
+    {
+      "id": "front-top",
+      "say": "The front goes beside the back, with the centre front on the right. A click level with A would line up with F, the nearer point, so place O by X and Y: with the Point tool, click in open space above the right of the back, then set X to #half_width * 2 + 10 and Y to 0.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "O"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "x": 60,
+            "y": -10
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "O"
+          ]
+        },
+        {
+          "set": "x",
+          "value": "#half_width * 2 + 10"
+        },
+        {
+          "set": "y",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "id": "front-centre",
+      "say": "The centre front runs down from O, but a click below O lines up with every point already there, and the nearest wins. So for each of P, Q, R and S: click straight below O, then press on the new point with the Point tool, drag it onto O, and set Across 0 and Down as the tutorial's table gives: #neck_width + 1, @neck_back_to_waist, #scye_depth * 0.6 and #scye_depth.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "P",
+          "Q",
+          "R",
+          "S"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "O",
+            "dx": 0,
+            "dy": 8.2
+          }
+        },
+        {
+          "drag": "P",
+          "to": {
+            "on": "O"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "P"
+          ]
+        },
+        {
+          "set": "dx",
+          "value": "0"
+        },
+        {
+          "set": "dy",
+          "value": "#neck_width + 1"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "P",
+            "dx": 0,
+            "dy": 32.8
+          }
+        },
+        {
+          "drag": "Q",
+          "to": {
+            "on": "O"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Q"
+          ]
+        },
+        {
+          "set": "dx",
+          "value": "0"
+        },
+        {
+          "set": "dy",
+          "value": "@neck_back_to_waist"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "P",
+            "dx": 0,
+            "dy": 4.1
+          }
+        },
+        {
+          "drag": "R",
+          "to": {
+            "on": "O"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "R"
+          ]
+        },
+        {
+          "set": "dx",
+          "value": "0"
+        },
+        {
+          "set": "dy",
+          "value": "#scye_depth * 0.6"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "R",
+            "dx": 0,
+            "dy": 8.2
+          }
+        },
+        {
+          "drag": "S",
+          "to": {
+            "on": "O"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "S"
+          ]
+        },
+        {
+          "set": "dx",
+          "value": "0"
+        },
+        {
+          "set": "dy",
+          "value": "#scye_depth"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/points.md#dragging-with-the-point-tool",
+          "label": "Dragging with the Point tool"
+        }
+      ]
+    },
+    {
+      "id": "front-side",
+      "say": "Click left of S for T, and left of Q for U. Each lines up with a nearer point on the back, D and E, so drag T onto S and U onto Q. Set Down to 0, and Across to -#half_width for T and -(#half_width - #side_shaping) for U.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "T",
+          "U"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "S",
+            "dx": -25,
+            "dy": 0
+          }
+        },
+        {
+          "drag": "T",
+          "to": {
+            "on": "S"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "T"
+          ]
+        },
+        {
+          "set": "dx",
+          "value": "-#half_width"
+        },
+        {
+          "set": "dy",
+          "value": "0"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "Q",
+            "dx": -23,
+            "dy": 0
+          }
+        },
+        {
+          "drag": "U",
+          "to": {
+            "on": "Q"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "U"
+          ]
+        },
+        {
+          "set": "dx",
+          "value": "-(#half_width - #side_shaping)"
+        },
+        {
+          "set": "dy",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "id": "front-lines",
+      "say": "With the Line tool, draw P to Q and name it Centre_front. Then draw S to T and Q to U, and set their Role to Construction.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "objects": [
+          "Centre_front",
+          "Line_S_T",
+          "Line_Q_U"
+        ]
+      },
+      "do": [
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "P"
+          }
+        },
+        {
+          "click": {
+            "on": "Q"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "S"
+          }
+        },
+        {
+          "click": {
+            "on": "T"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "Q"
+          }
+        },
+        {
+          "click": {
+            "on": "U"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_P_Q"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Centre_front"
+        },
+        {
+          "select": [
+            "Line_S_T"
+          ]
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        },
+        {
+          "select": [
+            "Line_Q_U"
+          ]
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        }
+      ]
+    },
+    {
+      "id": "front-neck",
+      "say": "The neck and shoulder. With the Point tool, click left of O for V, Length #neck_width, then above V for W, Length 2: the front neck point. Click left of W for X, the shoulder point, with Length @shoulder_length and Angle 202: 22° below level, going left.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "V",
+          "W",
+          "X"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "O",
+            "dx": -7,
+            "dy": 0
+          }
+        },
+        {
+          "click": {
+            "from": "V",
+            "dx": 0,
+            "dy": -2
+          }
+        },
+        {
+          "click": {
+            "from": "W",
+            "dx": -12,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "V"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "#neck_width"
+        },
+        {
+          "select": [
+            "W"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "2"
+        },
+        {
+          "select": [
+            "X"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@shoulder_length"
+        },
+        {
+          "set": "angle",
+          "value": "202"
+        }
+      ]
+    },
+    {
+      "id": "front-shoulder",
+      "say": "Draw W to X and name it Front_shoulder. Then draw the curve from W to P, with Start angle Front_shoulder.angle + 90, Start handle #neck_width / 2, End angle 180 and End handle #neck_width / 2.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "objects": [
+          "Front_shoulder",
+          "Curve_W_P"
+        ]
+      },
+      "do": [
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "W"
+          }
+        },
+        {
+          "click": {
+            "on": "X"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_W_X"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Front_shoulder"
+        },
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "W"
+          }
+        },
+        {
+          "click": {
+            "on": "P"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Curve_W_P"
+          ]
+        },
+        {
+          "set": "angle1",
+          "value": "Front_shoulder.angle + 90"
+        },
+        {
+          "set": "length1",
+          "value": "#neck_width / 2"
+        },
+        {
+          "set": "angle2",
+          "value": "180"
+        },
+        {
+          "set": "length2",
+          "value": "#neck_width / 2"
+        }
+      ]
+    },
+    {
+      "id": "front-armhole",
+      "say": "The armhole. Click level with R, to its left, for Y, Length @across_chest / 2. Draw the curves X to Y and Y to T, and the side seam T to U, then set the curves' handles as the tutorial's table gives them.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "Y",
+          "Curve_X_Y",
+          "Curve_Y_T",
+          "Line_T_U"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "R",
+            "dx": -16.5,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Y"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@across_chest / 2"
+        },
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "X"
+          }
+        },
+        {
+          "click": {
+            "on": "Y"
+          }
+        },
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "Y"
+          }
+        },
+        {
+          "click": {
+            "on": "T"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "T"
+          }
+        },
+        {
+          "click": {
+            "on": "U"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Curve_X_Y"
+          ]
+        },
+        {
+          "set": "angle1",
+          "value": "Front_shoulder.angle + 90"
+        },
+        {
+          "set": "length1",
+          "value": "3"
+        },
+        {
+          "set": "angle2",
+          "value": "90"
+        },
+        {
+          "set": "length2",
+          "value": "3"
+        },
+        {
+          "select": [
+            "Curve_Y_T"
+          ]
+        },
+        {
+          "set": "angle1",
+          "value": "270"
+        },
+        {
+          "set": "length1",
+          "value": "#scye_depth / 4"
+        },
+        {
+          "set": "angle2",
+          "value": "0"
+        },
+        {
+          "set": "length2",
+          "value": "(#half_width - @across_chest / 2) * 0.6"
+        }
+      ]
+    },
+    {
+      "id": "front-dart",
+      "say": "The front dart, under the bust point. Click on Line_Q_U nearer Q for Z, AA and AB, with @bust_point_separation / 2, (@bust_point_separation - #dart) / 2 and (@bust_point_separation + #dart) / 2. Click straight above Z for AC, the bust point, Length @neck_back_to_waist - #scye_depth - 3. Then draw Q to AA, AA to AC to AB, and AB to U.",
+      "section": "6-the-front",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "Z",
+          "AA",
+          "AB",
+          "AC",
+          "Line_Q_AA",
+          "Line_AA_AC",
+          "Line_AC_AB",
+          "Line_AB_U"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "along": "Line_Q_U",
+            "at": 0.3
+          }
+        },
+        {
+          "click": {
+            "along": "Line_Q_U",
+            "at": 0.25
+          }
+        },
+        {
+          "click": {
+            "along": "Line_Q_U",
+            "at": 0.35
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Z"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "@bust_point_separation / 2"
+        },
+        {
+          "select": [
+            "AA"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "(@bust_point_separation - #dart) / 2"
+        },
+        {
+          "select": [
+            "AB"
+          ]
+        },
+        {
+          "set": "value",
+          "value": "(@bust_point_separation + #dart) / 2"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "Z",
+            "dx": 0,
+            "dy": -15.5
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AC"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@neck_back_to_waist - #scye_depth - 3"
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "Q"
+          }
+        },
+        {
+          "click": {
+            "on": "AA"
+          }
+        },
+        {
+          "click": {
+            "on": "AC"
+          }
+        },
+        {
+          "click": {
+            "on": "AB"
+          }
+        },
+        {
+          "click": {
+            "on": "U"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pieces",
+      "say": "With the Piece tool, click inside the back, then inside the front, and name them Back and Front.",
+      "section": "7-pieces",
+      "point": {
+        "tool": "piece"
+      },
+      "wait": {
+        "objects": [
+          "Back",
+          "Front"
+        ],
+        "match": "kind"
+      },
+      "do": [
+        {
+          "choose": "piece"
+        },
+        {
+          "click": {
+            "from": "A",
+            "dx": 6,
+            "dy": 30
+          }
+        },
+        {
+          "set": "name",
+          "value": "Back"
+        },
+        {
+          "click": {
+            "from": "O",
+            "dx": -6,
+            "dy": 30
+          }
+        },
+        {
+          "set": "name",
+          "value": "Front"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#make-a-piece",
+          "label": "Pieces"
+        }
+      ]
+    },
+    {
+      "id": "piece-settings",
+      "say": "Each piece is cut once, on the fold: choose Centre_back under Back's Fold, and Centre_front under Front's. Set both pieces' seam allowance to 1.5. Then, with the Notch tool, click on J on the back's armhole and on Y on the front's.",
+      "section": "7-pieces",
+      "point": {
+        "tab": "properties"
+      },
+      "wait": {
+        "objects": [
+          "Back",
+          "Front"
+        ]
+      },
+      "do": [
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Back"
+          ]
+        },
+        {
+          "set": "fold",
+          "value": "Centre_back"
+        },
+        {
+          "set": "allowance",
+          "value": "1.5"
+        },
+        {
+          "select": [
+            "Front"
+          ]
+        },
+        {
+          "set": "fold",
+          "value": "Centre_front"
+        },
+        {
+          "set": "allowance",
+          "value": "1.5"
+        },
+        {
+          "choose": "notch"
+        },
+        {
+          "click": {
+            "on": "J"
+          }
+        },
+        {
+          "click": {
+            "on": "Y"
+          }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#cut-and-fold",
+          "label": "Cut and fold"
+        },
+        {
+          "page": "design/pieces.md#notches",
+          "label": "Notches"
+        }
+      ]
+    },
+    {
+      "id": "seams",
+      "say": "With the Seam tool, click Front_shoulder, press Tab, click Back_shoulder and press Enter; then Line_T_U, Tab, Line_D_E, Enter. Name them Shoulder_seam and Side_seam. The back shoulder is 1 cm longer on purpose, to be eased in: select Shoulder_seam and set its Ease to #shoulder_ease.",
+      "section": "8-seams",
+      "point": {
+        "tool": "seam"
+      },
+      "wait": {
+        "objects": [
+          "Shoulder_seam",
+          "Side_seam"
+        ]
+      },
+      "do": [
+        {
+          "choose": "seam"
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Shoulder_seam",
+            "sideA": [
+              {
+                "piece": "Front",
+                "edge": "Front_shoulder"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Back",
+                "edge": "Back_shoulder"
+              }
+            ]
+          }
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Side_seam",
+            "sideA": [
+              {
+                "piece": "Front",
+                "edge": "Line_T_U"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Back",
+                "edge": "Line_D_E"
+              }
+            ]
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Shoulder_seam"
+          ]
+        },
+        {
+          "set": "ease",
+          "value": "#shoulder_ease"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#seams",
+          "label": "Seams"
+        }
+      ]
+    },
+    {
+      "id": "dart-seams",
+      "say": "Each dart is a seam too. With the Seam tool, click Line_L_N, Tab, Line_N_M, Enter, and on the front Line_AA_AC, Tab, Line_AC_AB, Enter. Name them Back_dart and Front_dart.",
+      "section": "8-seams",
+      "point": {
+        "tool": "seam"
+      },
+      "wait": {
+        "objects": [
+          "Back_dart",
+          "Front_dart"
+        ]
+      },
+      "do": [
+        {
+          "choose": "seam"
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Back_dart",
+            "sideA": [
+              {
+                "piece": "Back",
+                "edge": "Line_L_N"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Back",
+                "edge": "Line_N_M"
+              }
+            ]
+          }
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Front_dart",
+            "sideA": [
+              {
+                "piece": "Front",
+                "edge": "Line_AA_AC"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Front",
+                "edge": "Line_AC_AB"
+              }
+            ]
+          }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/garment.md",
+          "label": "The Garment tab"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "say": "Notes put instructions on the pattern. With the Text tool, click on H and type Ease the back shoulder, then by {=#shoulder_ease} cm on the next line. Set Lines to Centred, Across to -4 and Down to 4. Then with the Callout tool, click on AC, then a little above and to its right, and type Bust point; set Across to 2 and Down to -4.",
+      "section": "9-notes",
+      "point": {
+        "tool": "text"
+      },
+      "wait": {
+        "objects": [
+          "Note",
+          "Note2"
+        ]
+      },
+      "do": [
+        {
+          "choose": "text"
+        },
+        {
+          "click": {
+            "on": "H"
+          }
+        },
+        {
+          "set": "noteText",
+          "value": "Ease the back shoulder\nby {=#shoulder_ease} cm"
+        },
+        {
+          "set": "noteAlign",
+          "value": "Centred"
+        },
+        {
+          "set": "dx",
+          "value": "-4"
+        },
+        {
+          "set": "dy",
+          "value": "4"
+        },
+        {
+          "choose": "callout"
+        },
+        {
+          "click": {
+            "on": "AC"
+          }
+        },
+        {
+          "click": {
+            "from": "AC",
+            "dx": 2,
+            "dy": -4
+          }
+        },
+        {
+          "set": "noteText",
+          "value": "Bust point"
+        },
+        {
+          "set": "dx",
+          "value": "2"
+        },
+        {
+          "set": "dy",
+          "value": "-4"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/notes.md#add-a-note",
+          "label": "Notes"
+        },
+        {
+          "page": "design/notes.md#values-from-the-draft",
+          "label": "Values from the draft"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "say": "The bodice block is drafted. Change bust_ease, or the dart's share of shaping, and watch both pieces and the seams follow. Save the pattern to keep it: the measurements are saved beside it as bodice.slm.",
+      "section": "what-next"
+    }
+  ]
+}
