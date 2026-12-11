@@ -116,7 +116,7 @@ A step ends when the user has done what it asks, checked after each change and e
 | `{"choose": "line"}` | Chooses a canvas tool |
 | `{"open": "variables"}` | Shows a side panel tab |
 | `{"select": ["Top", "L"]}` | Selects those objects, and no others |
-| `{"click": PLACE}` | Clicks with the chosen tool at a place; `"shift": true` for Shift+click |
+| `{"click": PLACE}` | Clicks with the chosen tool at a place; `"shift": true` for Shift+click; `"base": "O"` for a Point tool click measured from O (below) |
 | `{"drag": "R", "to": PLACE}` | Drags from a point with the chosen tool and drops it at a place: the Point tool's re-pointing |
 | `{"command": "roundCorner"}` | Runs a selection command on the selection, as `SELECTION_COMMAND_NAMES` names it: never a File, Edit or View command |
 | `{"set": "length", "value": "#width / 2"}` | Types into a row of the Properties tab for the one selected object, by the row's id: a name, formula, choice (as shown), box (`true` or `false`), number, long text, font or colour. Never a button. The window opens the Properties tab first, as the user would |
@@ -134,6 +134,14 @@ A step ends when the user has done what it asks, checked after each change and e
 - Offsets and places are at most `TOUR_MAX_OFFSET` (10000) units from where they are measured from.
 - A Line or Curve tool's first click in open space, or level with a point, only starts the line: its point is made with the edge, at the second click, as for the user. So the second click cannot be placed from it. It is placed from another point, or in open space. A second click level with the start still makes a Length from it, as for the user.
 
+- **Choosing the point measured from** (issue #373). A spot can line up with several points, and a click measures from the nearest. A Point tool click may name another as `base`, as the user chooses it in the snap ring (see Choosing the snap target in the [Design app](design-app.md)).
+  - `base` sits beside the click, as `shift` does: `{"click": {"from": "O", "dx": 0, "dy": 8.2}, "base": "O"}`. It is a point's name.
+  - It must be one of the ring's choices at the place (`SnapChoices`). Otherwise the click is refused (`rsToolNotAChoice`), which fails the tour's test.
+  - Only the Point tool takes it. A `base` on another tool's click is an error in the tour.
+  - Show me makes the point from `base` (`TToolClick.Base`). It moves the pointer to the place as for any click, and does not draw the ring.
+  - The step's `say` tells the user to hold the button still and let go on that point's handle. It also says that **From** in Properties does the same after a plain click.
+  - The step's wait already checks it: both `match` kinds compare what the point is placed from. The difference reads *P should be measured from O, not E*, a message of its own for an offset's base, in place of the general *P's base should be O, not E*.
+  - Before it, the tutorials clicked and then dragged the new point onto the one wanted. The bodice block's front-centre and front-side steps use `base` instead.
 - A click snaps as the user's would, with a fixed radius in mm (`TOUR_SNAP_RADIUS`), the same in the reference, on the desktop and on the web, whatever the zoom. So a click level with A makes an offset from A, as the tutorial says.
 - The Line and Curve tools carry on from click to click within a step, as they do for the user. Choosing a tool, or the step's end, stops them.
 - `select`, `choose`, `open` and `drawAs` change only the window, not the pattern. Without a window, as for the reference and the tests, the runner keeps them as its own state, so a `command` or `set` after a `select` works there too.
@@ -145,7 +153,7 @@ A step ends when the user has done what it asks, checked after each change and e
 - Show me goes item by item, so the window can show each one. `TTourRunner` starts it with `BeginShowMe`, from the tool and *Draw as* the tour's earlier steps leave and the window's tab and selection, so Show me makes what the step checks for; `ActionPlace` gives an item's place in mm, `DoAction` does it, and `ShownUI` is the window after it. The window moves a pointer to the place, or lights up the tool, tab, command or row, then asks the runner to do it. It then follows the tool, tab, selection and *Draw as* role the runner reports.
 - The engine offers the same as `editor_tour_actions`, which checks `MatchesBefore` and begins Show me, and `editor_tour_act`, refused until it has begun. Show me ends at its last item, on a failure, and when the step changes. With `look`, `editor_tour_act` only gives the place, so the window can move the pointer there first; otherwise it does the item and gives the window's state after it (`tool`, `tab`, `selection`, `drawAs`).
 
-**Checks.** `CheckTourNames` also checks the actions' tools, tabs, commands, rows' kinds and roles, and that each place's names exist when the item runs. A click that makes nothing, or makes something other than what the step waits for, fails the tour's test, as a failing API call does.
+**Checks.** `CheckTourNames` also checks the actions' tools, tabs, commands, rows' kinds and roles, and that each place's names exist when the item runs. So does a click's `base`, and that its tool is the Point tool. A click that makes nothing, or makes something other than what the step waits for, fails the tour's test, as a failing API call does.
 
 **The allowlist** still covers API calls only. UI actions can do no more than the user can with the mouse, and only through the same document edits.
 
