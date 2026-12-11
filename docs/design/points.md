@@ -69,6 +69,13 @@ A free or offset point can be placed from another point by dragging:
    that point in the same way. Let go anywhere else in open space to make it
    a free point.
 
+Where the drop lines up with several points, or lands on several points in
+the same place, the nearest is used. To choose another, stop and hold the
+button still: the snap ring opens, as when
+[placing a point](drawing.md#choosing-the-point-it-is-measured-from). Let go
+on a handle to place it from that point. Moving well away from the ring closes
+it, and the drag goes on.
+
 It stays where it is, and the change is one undo step. Letting go on an
 edge, on the point itself or on a point that is placed from it does nothing,
 and the status bar says why. Press ++escape++ during the drag to drop it.

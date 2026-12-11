@@ -28,7 +28,7 @@ unit Sloper.UI.Canvas;
 interface
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, Menus, Graphics, LCLType, LMessages, Sloper.Core.Geometry,
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Menus, Graphics, LCLType, LMessages, Sloper.Core.Geometry,
   Sloper.Core.Draft, Sloper.Core.Drag, Sloper.Core.Piece, Sloper.Core.Pattern, Sloper.Core.Transform, Sloper.Core.Settings,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Note, Sloper.Core.TextFields, Sloper.Core.Fragment,
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
@@ -50,6 +50,8 @@ type
     FDocument: TPatternDocument;
     FView: TViewTransform;
     FPainter: TPatternPainter;
+    // Tells the tool when the button has been held still long enough (StartHold)
+    FHoldTimer: TTimer;
     FRoleStyles: TRoleDisplayStyles;
     FSelection: TStringArray;
     FHoverKey: string;
@@ -184,6 +186,7 @@ type
     procedure DragTo(X, Y: integer);
     function UpdateHoverHandle(X, Y: integer): boolean;
     procedure CancelDrag;
+    procedure HoldTimerFired(Sender: TObject);
     procedure Nudge(DX, DY: double);
     procedure SetTool(Value: TCanvasTool);
     procedure CMWantSpecialKey(var Message: TCMWantSpecialKey); message CM_WANTSPECIALKEY;
@@ -400,6 +403,8 @@ type
     procedure ShowMessage(const AText: string); override;
     procedure Refresh; override;
     procedure NoteAdded; override;
+    procedure StartHold(Milliseconds: integer); override;
+    procedure StopHold; override;
   end;
 
 constructor TCanvasHost.Create(ACanvas: TPatternCanvas);
@@ -444,6 +449,18 @@ begin
     FCanvas.FOnNoteAdded(FCanvas);
 end;
 
+procedure TCanvasHost.StartHold(Milliseconds: integer);
+begin
+  FCanvas.FHoldTimer.Enabled := False;
+  FCanvas.FHoldTimer.Interval := Milliseconds;
+  FCanvas.FHoldTimer.Enabled := True;
+end;
+
+procedure TCanvasHost.StopHold;
+begin
+  FCanvas.FHoldTimer.Enabled := False;
+end;
+
 { TPatternCanvas }
 
 constructor TPatternCanvas.Create(AOwner: TComponent);
@@ -460,6 +477,9 @@ begin
   FGridUnit := muMillimetre;
   FGridStep := DEFAULT_GRID_STEPS[muMillimetre];
   FPainter := TPatternPainter.Create;
+  FHoldTimer := TTimer.Create(Self);
+  FHoldTimer.Enabled := False;
+  FHoldTimer.OnTimer := @HoldTimerFired;
   FToolHost := TCanvasHost.Create(Self);
   FTools := CreateCanvasTools(FToolHost);
   for KeyTool := Low(TCanvasTool) to High(TCanvasTool) do
@@ -1055,6 +1075,14 @@ begin
   FInput.Mode := cmIdle;
   FDraggingHandle := False;
   FreeAndNil(FSelectionDrag);
+end;
+
+// Only while the tool's drag still holds the button
+procedure TPatternCanvas.HoldTimerFired(Sender: TObject);
+begin
+  FHoldTimer.Enabled := False;
+  if (FInput.Mode = cmToolDrag) and Assigned(FDocument) then
+    ActiveTool.HoldElapsed;
 end;
 
 // True when the cursor moved on or off a handle, or to another one

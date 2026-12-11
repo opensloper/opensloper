@@ -26,6 +26,22 @@ A marker shows the kind of snap, a dotted guide shows the point it lines up
 with, and the status bar says what the click will make, such as *New point
 30 mm right of B*. While drawing a line, its start point is lined up with first.
 
+### Choosing the point it is measured from
+
+A spot can line up with several points. A click measures from the nearest.
+To measure from another, use the snap ring with the Point tool:
+
+1. Press on the spot and hold the button still.
+2. After a moment a ring opens round the spot, with a handle for each point
+   it lines up with.
+3. Move onto a handle. It lights, a guide runs to its point, and the status
+   bar says what letting go will make.
+4. Let go on the handle.
+
+Letting go anywhere else uses the nearest point, as a click does. Press
+++escape++ to make nothing. The Point tool makes its point when you let go of
+the button, so a quick click works as before.
+
 Distances are rounded to a tenth of a millimetre (or 0.1 cm, 0.01 in in those
 units), ready to be replaced by a formula in the Properties tab. When a snap
 made the wrong kind of point, [change its type](points.md#changing-a-points-type)

@@ -69,6 +69,9 @@ type
     procedure TestDropSnapNeverOnItself;
     procedure TestChoicesAtMostEight;
     procedure TestChosenSnap;
+    procedure TestRingHandles;
+    procedure TestRingHandleAt;
+    procedure TestRingLeft;
   end;
 
 implementation
@@ -517,6 +520,36 @@ begin
   AssertTrue('D is one', ChosenSnap(SnapChoices(FPattern, Vec2(50.5, 200), RADIUS), '4', Chosen));
   AssertEquals('D', '4', Chosen.PointKey);
   AssertFalse('A is not', ChosenSnap(SnapChoices(FPattern, Vec2(50.5, 200), RADIUS), '1', Chosen));
+end;
+
+// The first straight up, the rest clockwise, as seen on screen with y down
+procedure TTestSnap.TestRingHandles;
+begin
+  AssertNear('first x', 0, SnapRingHandle(0, 4).X);
+  AssertNear('first up', -SNAP_RING_RADIUS, SnapRingHandle(0, 4).Y);
+  AssertNear('second right', SNAP_RING_RADIUS, SnapRingHandle(1, 4).X);
+  AssertNear('second y', 0, SnapRingHandle(1, 4).Y);
+  AssertNear('third down', SNAP_RING_RADIUS, SnapRingHandle(2, 4).Y);
+  AssertNear('fourth left', -SNAP_RING_RADIUS, SnapRingHandle(3, 4).X);
+end;
+
+procedure TTestSnap.TestRingHandleAt;
+begin
+  AssertEquals('on the first', 0, SnapRingHandleAt(3, SnapRingHandle(0, 3)));
+  AssertEquals('on the third', 2, SnapRingHandleAt(3, SnapRingHandle(2, 3)));
+  // Just left of straight up is still the first's slice
+  AssertEquals('wraps round', 0, SnapRingHandleAt(4, Vec2(-10, -SNAP_RING_RADIUS)));
+  AssertEquals('between, nearer the second', 1, SnapRingHandleAt(4, Vec2(SNAP_RING_RADIUS, -10)));
+  AssertEquals('the centre is none', -1, SnapRingHandleAt(3, Vec2(2, 2)));
+  AssertEquals('too far out is none', -1, SnapRingHandleAt(3, Vec2(0, -2 * SNAP_RING_RADIUS)));
+  AssertEquals('no handles', -1, SnapRingHandleAt(0, SnapRingHandle(0, 1)));
+end;
+
+procedure TTestSnap.TestRingLeft;
+begin
+  AssertFalse('on a handle', SnapRingLeft(SnapRingHandle(1, 2)));
+  AssertFalse('just inside', SnapRingLeft(Vec2(0, 2 * SNAP_RING_RADIUS - 1)));
+  AssertTrue('past twice the radius', SnapRingLeft(Vec2(2 * SNAP_RING_RADIUS + 1, 0)));
 end;
 
 initialization

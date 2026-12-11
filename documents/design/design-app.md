@@ -141,7 +141,9 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - A plain drop lands as `FindDropSnap` says: the first candidate, else what `FindSnap` finds, in open space where that lines up only with a point left out.
 - **Opening the ring.** The user holds the button still on a spot with two or more candidates for `SNAP_RING_HOLD_MS` (400 ms): pressed there to place a point, or paused there while dragging one. A quick click or drop works as before.
   - The desktop Point tool places a point when the button is let go, not pressed, so a hold can open the ring. The other tools are unchanged.
-- **The ring.** Round the spot, one handle per candidate, evenly spaced, each labelled with its point's name. The snap mark stays on the spot.
+- **The ring.** Round the spot, one handle per candidate, evenly spaced, the first straight up and the rest clockwise, each labelled with its point's name. The snap mark stays on the spot, drawn over the ring.
+  - Its size and slices are shared (`SnapRingHandle`, `SnapRingHandleAt`, `SnapRingLeft` in `Sloper.Editor.Snap`): radius `SNAP_RING_RADIUS` (56 px). A handle takes the slice of the ring round it, from half the radius out to one and a half, so it is easy to hit.
+  - Desktop: the canvas's hold timer (`StartHold`, `HoldElapsed` in `Sloper.UI.CanvasTools`) and `TPatternPainter.DrawSnapRing`.
   - The handle under the pointer lights. A line runs from the spot to its point, and the status bar says what letting go there makes.
   - Let go on a handle: that candidate. Let go anywhere else: the first, the nearest, as a plain click or drop. Escape: nothing is made or changed.
   - While dragging, moving the pointer more than twice the ring's radius from the spot closes it, and the drag goes on.
