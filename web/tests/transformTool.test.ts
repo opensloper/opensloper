@@ -29,6 +29,7 @@ function transformTool(replies: JsonRecord[], gate: Promise<void> = Promise.reso
     drawRole: '',
     select: (ids) => selected.push(ids),
     showSnap: () => undefined,
+    showSnapRing: () => undefined,
     showMessage: () => undefined,
     showToolObjects: () => undefined,
     showSeamSides: () => undefined,

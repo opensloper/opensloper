@@ -69,6 +69,7 @@ import {
   type DraggedTip,
   type FieldGuide,
   type SnapMarker,
+  type SnapRing,
   type SuggestPreview,
 } from './patternPainter.ts';
 import { isMac } from './shortcuts.ts';
@@ -230,6 +231,7 @@ export class PatternCanvas implements CanvasToolHost {
   private problemIds = new Set<string>();
   private hoverId = '';
   private snap: SnapMarker | undefined;
+  private snapRing: SnapRing | undefined;
   private tool = SELECT_TOOL;
   private mode: CanvasMode = 'idle';
   private pointerId: number | undefined;
@@ -624,6 +626,11 @@ export class PatternCanvas implements CanvasToolHost {
       this.mode = 'refused';
       return;
     }
+    if (this.mode === 'pressed' && this.tool !== SELECT_TOOL && this.tools.get(this.tool)?.cancel() === true) {
+      // Dropped, as the Point tool's ring; the release that follows does nothing
+      this.mode = 'refused';
+      return;
+    }
     if (this.mode === 'cancelling' || this.tools.get(this.tool)?.cancel() === true) {
       return;
     }
@@ -724,6 +731,11 @@ export class PatternCanvas implements CanvasToolHost {
 
   showSnap(snap: SnapMarker | undefined): void {
     this.snap = snap;
+    this.repaint();
+  }
+
+  showSnapRing(ring: SnapRing | undefined): void {
+    this.snapRing = ring;
     this.repaint();
   }
 
@@ -988,6 +1000,7 @@ export class PatternCanvas implements CanvasToolHost {
       pieceFills: this.showPieceFills,
       hoverId: this.hoverId,
       snap: this.snap,
+      snapRing: this.snapRing,
       box,
       labelIds: this.labelIds,
       seamA: this.seamA,
@@ -1021,6 +1034,7 @@ export class PatternCanvas implements CanvasToolHost {
     }
     this.painter.drawLabels(this.scene);
     this.painter.drawTransformGhost();
+    this.painter.drawSnapRing();
     this.painter.drawSnap();
     this.painter.drawBox();
     this.painter.drawFieldGuide();
@@ -1249,6 +1263,9 @@ export class PatternCanvas implements CanvasToolHost {
       this.mode = 'pressed';
       this.pressShift = event.shiftKey;
       this.pressKeep = isMac() ? event.metaKey : event.ctrlKey;
+      if (this.tool !== SELECT_TOOL) {
+        this.tools.get(this.tool)?.press(at);
+      }
       this.selectedBefore = [this.selectedBefore[1], this.selection.size === 1 ? [...this.selection].join('') : ''];
       this.pressGrip = undefined;
       if (this.tool === SELECT_TOOL) {
@@ -1383,7 +1400,8 @@ export class PatternCanvas implements CanvasToolHost {
     this.pointerId = undefined;
     if (this.mode === 'starting' || this.mode === 'dragging') {
       this.cancelDrag();
-    } else if (this.mode === 'toolDragging') {
+    } else if (this.mode === 'toolDragging' || (this.mode === 'pressed' && this.tool !== SELECT_TOOL)) {
+      // A press held may have a hold or ring to drop
       this.tools.get(this.tool)?.cancel();
       this.mode = 'idle';
     } else if (this.mode !== 'cancelling') {

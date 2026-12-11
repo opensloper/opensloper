@@ -654,6 +654,76 @@ try {
     added,
   );
   const lined = await bodyData(page, 'selection');
+
+  // Holding the button still where a spot lines up with two points opens the
+  // snap ring, its handles on their points' sides; letting go on one places
+  // the new point from that point
+  const third = { x: second.x, y: second.y + 80 };
+  await page.mouse.move(third.x, third.y + 20);
+  await page.mouse.click(third.x, third.y + 20);
+  await page.waitForFunction(
+    (before) => !['', ...before].includes(document.body.dataset.selection ?? ''),
+    { timeout: TIMEOUT_MS },
+    [added, lined],
+  );
+  const lower = await bodyData(page, 'selection');
+  // Below the first point, level with the third, which is nearer
+  const spot = { x: at.x, y: third.y + 20 };
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.waitForFunction(() => document.querySelector('#status')?.textContent?.includes('left of') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  // To the first point's handle, at the top
+  await page.mouse.move(spot.x, spot.y - 30);
+  await page.mouse.move(spot.x, spot.y - 56);
+  await page.waitForFunction(() => document.querySelector('#status')?.textContent?.includes('below') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  await page.mouse.up();
+  await page.waitForFunction(
+    (before) => !['', ...before].includes(document.body.dataset.selection ?? ''),
+    { timeout: TIMEOUT_MS },
+    [added, lined, lower],
+  );
+  await waitForData(page, 'undo', 'Add point');
+
+  // Dragging the third point and holding it level with the first two opens
+  // the ring for the drop; letting go on the second's handle places it from
+  // the second, not the nearer first
+  const level = { x: at.x - 40, y: at.y };
+  await page.mouse.move(third.x, third.y + 20);
+  await page.mouse.down();
+  for (let step = 1; step <= 5; step++) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.mouse.move(
+      third.x + ((level.x - third.x) * step) / 5,
+      third.y + 20 + ((level.y - third.y - 20) * step) / 5,
+    );
+  }
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const nearest = await status(page);
+  // The first's handle is on the right, the second's beside it, clockwise
+  await page.mouse.move(level.x + 30, level.y + 30);
+  await page.mouse.move(level.x + 40, level.y + 40);
+  await page.waitForFunction(
+    (before) => document.querySelector('#status')?.textContent !== before,
+    {
+      timeout: TIMEOUT_MS,
+    },
+    nearest,
+  );
+  await page.mouse.up();
+  await waitForData(page, 'undo', 'Change point type');
+  assert.equal(await bodyData(page, 'selection'), lower, 'the dropped point is selected');
+  // All three undone; the engine takes the steps in turn, so the drag below
+  // comes after them
+  await pressWithMod(page, 'z');
+  await pressWithMod(page, 'z');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add point');
+
   await page.mouse.move(second.x, second.y);
   await page.mouse.down();
   for (let step = 1; step <= 4; step++) {

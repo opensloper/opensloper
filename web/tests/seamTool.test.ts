@@ -24,6 +24,7 @@ function seamTool() {
     drawRole: '',
     select: () => undefined,
     showSnap: () => undefined,
+    showSnapRing: () => undefined,
     showMessage: () => undefined,
     showToolObjects: () => undefined,
     showSeamSides: (sideA) => shown.push(sideA),

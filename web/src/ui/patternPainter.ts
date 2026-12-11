@@ -24,6 +24,7 @@ import type {
 import { DEFAULT_GRID_STEPS, gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
 import type { EndGrip } from '../editor/endGrips.ts';
 import type { Rect2, Vec2, ViewTransform } from '../editor/view.ts';
+import { SNAP_RING_RADIUS, snapRingHandle } from '../editor/snapRing.ts';
 
 // Screen pixels
 const MARKING_LINE_WIDTH = 1.5;
@@ -119,6 +120,10 @@ const SELECTED_INK = rgba(37, 116, 214);
 // A transform's ghost point, in pixels
 const TRANSFORM_GHOST_POINT = 2.5;
 const SNAP_INK = rgba(196, 48, 140);
+// The snap ring: how much of the pattern shows through the disc behind it,
+// and the space round a handle's name, in pixels
+const SNAP_RING_WASH_ALPHA = 190;
+const SNAP_RING_PAD = 5;
 const BOX_FILL = rgba(37, 116, 214, 20);
 const PIECE_HOVER_TINT = rgba(37, 116, 214, 30);
 const HOVER_HALO = rgba(37, 116, 214, 60);
@@ -177,6 +182,15 @@ export interface SnapMarker {
   preview?: { kind: SnapPreview; from: Vec2 } | undefined;
 }
 
+// The snap ring, as Sloper.Editor.Snap lays it out: its centre on the
+// screen, a handle per name at its angle, and the one lit, -1 for none
+export interface SnapRing {
+  centre: Vec2;
+  names: readonly string[];
+  angles: readonly number[];
+  lit: number;
+}
+
 // What the canvas shows besides the pattern itself
 export interface DependencyArrow {
   from: Vec2;
@@ -202,6 +216,7 @@ export interface PaintState {
   pieceFills: boolean;
   hoverId: string;
   snap: SnapMarker | undefined;
+  snapRing: SnapRing | undefined;
   // The selection box's screen corners, while one is dragged
   box: [Vec2, Vec2] | undefined;
   // The objects to label
@@ -450,6 +465,47 @@ export class PatternPainter {
         context.fillText(label.text, place.x, place.y);
       }
     });
+  }
+
+  // The snap ring, as TPatternPainter.DrawSnapRing draws it, under the snap
+  drawSnapRing(): void {
+    const ring = this.paintState().snapRing;
+    if (ring === undefined) {
+      return;
+    }
+    const context = this.context;
+    const { centre } = ring;
+    context.setLineDash([]);
+    context.fillStyle = css({ ...PAPER, alpha: SNAP_RING_WASH_ALPHA });
+    context.beginPath();
+    context.arc(centre.x, centre.y, (SNAP_RING_RADIUS * 3) / 2, 0, 2 * Math.PI);
+    context.fill();
+    context.strokeStyle = css(SNAP_INK);
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(centre.x, centre.y, SNAP_RING_RADIUS, 0, 2 * Math.PI);
+    context.stroke();
+    context.font = LABEL_FONT;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    ring.names.forEach((name, index) => {
+      const handle = snapRingHandle(ring.angles[index] ?? 0);
+      const at = { x: centre.x + handle.x, y: centre.y + handle.y };
+      const halfHeight = LABEL_FONT_HEIGHT / 2 + SNAP_RING_PAD;
+      const halfWidth = Math.max(context.measureText(name).width / 2 + SNAP_RING_PAD, halfHeight);
+      const lit = index === ring.lit;
+      context.beginPath();
+      context.roundRect(at.x - halfWidth, at.y - halfHeight, 2 * halfWidth, 2 * halfHeight, halfHeight);
+      context.fillStyle = css(lit ? SNAP_INK : PAPER);
+      context.fill();
+      context.strokeStyle = css(SNAP_INK);
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.fillStyle = css(lit ? PAPER : INK);
+      context.fillText(name, at.x, at.y);
+    });
+    context.textAlign = 'start';
+    context.textBaseline = 'alphabetic';
   }
 
   // The snap marker, a guide to the point it lines up with, and what the

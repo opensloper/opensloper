@@ -149,6 +149,7 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - Points on the spot itself, for a drop onto several, have no side. Their handles are spread evenly, the first at the top.
   - Its size and hit areas are shared (`SnapRingHandle`, `SnapRingHandleAt`, `SnapRingLeft` in `Sloper.Editor.Snap`): radius `SNAP_RING_RADIUS` (56 px). The pointer is on the handle nearest in angle, within 45°, from half the radius out to one and a half, so it is easy to hit.
   - Desktop: the canvas's hold timer (`StartHold`, `HoldElapsed` in `Sloper.UI.CanvasTools`) and `TPatternPainter.DrawSnapRing`.
+  - Web: the Point tool (`SnapTool` in `canvasTools.ts`) times the hold itself, from the canvas's `press`. It draws with `drawSnapRing` in `patternPainter.ts`. `web/src/editor/snapRing.ts` copies the hit areas, and the engine gives each handle's `angle` and point `name` in `editor_snap_choices`.
   - The handle under the pointer lights. A line runs from the spot to its point, and the status bar says what letting go there makes.
   - Let go on a handle: that candidate. Let go anywhere else: the first, the nearest, as a plain click or drop. Escape: nothing is made or changed.
   - While dragging, moving the pointer more than twice the ring's radius from the spot closes it, and the drag goes on.

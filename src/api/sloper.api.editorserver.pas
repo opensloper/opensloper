@@ -325,8 +325,9 @@ resourcestring
     'up with, leaving out the dragged point and those that read it. At most eight.';
   rsEditorSnapChoicesFrom = 'For a drop: where the drag started, a group of `x`, `y` and `radius`, which must be on ' +
     'a point';
-  rsEditorSnapChoicesReturns = '`choices`, a list of `id`, the point placed from, `kind`, `x` and `y`, where the ' +
-    'point goes, and `description`, what the status bar says';
+  rsEditorSnapChoicesReturns = '`choices`, a list of `id` and `name`, the point placed from, `kind`, `x` and `y`, where the ' +
+    'point goes, `description`, what the status bar says, and `angle`, where its handle sits on the ring, in ' +
+    'degrees clockwise from straight up, on the side its point is on';
   rsEditorBase = 'The point chosen in the snap ring to place from, one of editor_snap_choices''; refused when it is ' +
     'not one. Leave it out for the nearest';
   rsEditorRebaseFrom = 'Where the drag started: a group of `x`, `y` and `radius`, which must be on a point';
@@ -1948,7 +1949,9 @@ function TEditorApiServer.DoSnapChoices(Params: TJSONObject): TJSONData;
 var
   Group: TJSONData;
   PointKey: string;
-  Choice: TSnap;
+  Found: TSnapArray;
+  Angles: TSnapRingAngles;
+  Index: integer;
   Item: TJSONObject;
   Choices: TJSONArray;
 begin
@@ -1962,14 +1965,18 @@ begin
       Exit(TJSONObject.Create(['choices', TJSONArray.Create]));
   end;
   Choices := TJSONArray.Create;
-  for Choice in SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey) do
+  Found := SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey);
+  Angles := SnapRingAngles(Found);
+  for Index := 0 to High(Found) do
   begin
-    Item := SnapToJSON(Choice);
-    Item.Add('id', KeyToJSON(Choice.PointKey));
+    Item := SnapToJSON(Found[Index]);
+    Item.Add('id', KeyToJSON(Found[Index].PointKey));
+    Item.Add('name', Document.Pattern.FindNode(Found[Index].PointKey).DisplayName);
     if PointKey = '' then
-      Item.Add('description', SnapDescription(Document.Pattern, Choice))
+      Item.Add('description', SnapDescription(Document.Pattern, Found[Index]))
     else
-      Item.Add('description', RebaseDescription(Document.Pattern, PointKey, Choice));
+      Item.Add('description', RebaseDescription(Document.Pattern, PointKey, Found[Index]));
+    Item.Add('angle', ReportFloat(Angles[Index]));
     Choices.Add(Item);
   end;
   Result := TJSONObject.Create(['choices', Choices]);
