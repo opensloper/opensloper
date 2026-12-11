@@ -111,7 +111,7 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
 
 **Re-pointing with the Point tool** (issue #115). A drag from a free or offset point with the Point tool places it from where it is dropped, through `ConvertPointSelection`, so it stays put and is one undo step.
 
-- On another point it becomes an offset across and down from that point; in open space, a free point. Formulas it had become numbers, as with Change To.
+- On another point it becomes an offset across and down from that point. Dropped in open space level with or square to a point, it becomes an offset from that point too (#365). In open space lined up with no point, a free point. Formulas it had become numbers, as with Change To.
 - An edge, a crossing, the point itself, other point types, and a point placed from the dragged one are refused or ignored, with the reason in the status bar.
 - `RebasePointStep` and `RebaseDescription` in `Sloper.Editor.ToolEdits` decide it for both editors: the desktop canvas's `cmToolDrag` mode hands the drag to the tool (`Holds`, `Release`); the web canvas's `toolDragging` mode does the same (`dragStart`, `dragMove`, `dragEnd`) through `editor_rebase_snap` and `editor_rebase_point`. A press that moves without starting on a point stays a click, as before.
 
@@ -130,6 +130,23 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
 - A ratio needs a length above zero, and a point between points must lie between them.
 - One undo step, *Change point measurement*. Undo brings the formula back.
 - The API's `convert_point` takes `mode` (`length` or `ratio`) for `alongEdgePoint` and `betweenPoint`, and `end` (`start` or `end`) for `alongEdgePoint`. The same mode and end are refused as already so.
+
+**Choosing the snap target** (issue #365). A spot can line up with several points, and the nearest wins. The snap ring lets the user pick another. It works with the Point tool, when placing a point and when re-pointing one by dragging.
+
+- **Candidates** (`SnapChoices` in `Sloper.Editor.Snap`), nearest first, so the first is what a plain click or drop gives:
+  - Placing: the points a spot lines up with, level or square, when nothing nearer wins (a point, a crossing or an edge, as `FindSnap` orders them).
+  - Dropping: the points on the spot, within the snap radius. With none, and no edge or crossing there, the points the spot lines up with.
+  - A drop leaves out the dragged point and what `RebasePointStep` would refuse, such as a point placed from it.
+  - At most eight; the nearest are kept.
+- **Opening the ring.** The user holds the button still on a spot with two or more candidates for `SNAP_RING_HOLD_MS` (400 ms): pressed there to place a point, or paused there while dragging one. A quick click or drop works as before.
+  - The desktop Point tool places a point when the button is let go, not pressed, so a hold can open the ring. The other tools are unchanged.
+- **The ring.** Round the spot, one handle per candidate, evenly spaced, each labelled with its point's name. The snap mark stays on the spot.
+  - The handle under the pointer lights. A line runs from the spot to its point, and the status bar says what letting go there makes.
+  - Let go on a handle: that candidate. Let go anywhere else: the first, the nearest, as a plain click or drop. Escape: nothing is made or changed.
+  - While dragging, moving the pointer more than twice the ring's radius from the spot closes it, and the drag goes on.
+- **One candidate.** No ring. A drop lined up with one point re-links to it, as above.
+- **Both apps.** The shared Pascal decides the candidates and what each makes. The web asks for them with `editor_snap_choices`. `editor_tool_click` and `editor_rebase_point` take the chosen point as `base`, refused when it is not a candidate of the spot.
+- **Later:** the Line and Curve tools, and a tour step's click naming its `base`, so the tutorials can drop the steps that drag a new point onto the one wanted.
 
 The canvas feels like Inkscape, but every point records how it was placed relative to others. Inkscape itself was rejected as the drawing tool: it stores absolute coordinates.
 
