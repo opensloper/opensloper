@@ -35,6 +35,7 @@ type
     procedure TestRefusedFiles;
     procedure TestTooManySteps;
     procedure TestTutorialPaths;
+    procedure TestMeasurements;
     procedure TestGuidePages;
     procedure TestStepLines;
     procedure TestProgress;
@@ -255,6 +256,47 @@ begin
     AssertFalse(Tour.LoadFromText(HEAD + '"steps": [' + Steps + ']}', Err));
     AssertTrue(Err, Pos(IntToStr(TOUR_MAX_STEPS), Err) > 0);
   finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+// The set a tour's pattern starts with, kept as a measurement file's text
+procedure TTestTour.TestMeasurements;
+const
+  SET_TEXT = '{"format": "measurements", "version": 1, "units": "mm", "measurements": [{"key": "waist", "value": 660}]}';
+var
+  Tour, Again: TTour;
+  Err: string;
+begin
+  Tour := TTour.Create;
+  Again := TTour.Create;
+  try
+    AssertTrue(Err, Tour.LoadFromText(HEAD + '"measurements": {"file": "skirt.slm", "set": ' + SET_TEXT + '}, ' + ONE_STEP, Err));
+    AssertEquals('skirt.slm', Tour.MeasurementFile);
+    AssertTrue('the set', Pos('"waist"', Tour.MeasurementText) > 0);
+    AssertTrue(Err, Again.LoadFromText(Tour.SaveToText, Err));
+    AssertEquals('written back as read', Tour.SaveToText, Again.SaveToText);
+    AssertEquals(Tour.MeasurementText, Again.MeasurementText);
+    AssertTrue(Err, Tour.LoadFromText(HEAD + ONE_STEP, Err));
+    AssertEquals('none', '', Tour.MeasurementText);
+    AssertFalse('none written', Pos('measurements', Tour.SaveToText) > 0);
+    // The file is a bare name, and the set must load
+    AssertFalse('a folder', Tour.LoadFromText(HEAD + '"measurements": {"file": "../skirt.slm", "set": ' + SET_TEXT + '}, ' +
+      ONE_STEP, Err));
+    AssertEquals(Format(rsTourBadMember, ['measurements']), Err);
+    AssertFalse('not .slm', Tour.LoadFromText(HEAD + '"measurements": {"file": "skirt.txt", "set": ' + SET_TEXT + '}, ' +
+      ONE_STEP, Err));
+    AssertFalse('no set', Tour.LoadFromText(HEAD + '"measurements": {"file": "skirt.slm"}, ' + ONE_STEP, Err));
+    AssertFalse('a set that does not load', Tour.LoadFromText(HEAD + '"measurements": {"file": "skirt.slm", "set": ' +
+      '{"format": "pattern"}}, ' + ONE_STEP, Err));
+    AssertFalse('an unknown member', Tour.LoadFromText(HEAD + '"measurements": {"file": "skirt.slm", "path": "/x", "set": ' +
+      SET_TEXT + '}, ' + ONE_STEP, Err));
+    AssertFalse('nothing kept', Tour.MeasurementFile <> '');
+    AssertTrue(IsTourMeasurementFileName('bodice-2.slm'));
+    AssertFalse(IsTourMeasurementFileName('.slm'));
+    AssertFalse(IsTourMeasurementFileName('a/b.slm'));
+  finally
+    FreeAndNil(Again);
     FreeAndNil(Tour);
   end;
 end;

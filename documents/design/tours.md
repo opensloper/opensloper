@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag and card wallet tours (`data/tours/tote-bag.tour.json`, `card-wallet.tour.json`), and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog; the tutorial page as the tour's one source, with each step's Read more and other guide pages; and pictures of a step, made from the web app, for the tote bag and the card wallet.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292). Built: the tour file, the methods Show me may call, the runner with UI actions, the engine's methods, the tote bag, card wallet, skirt block and bodice block tours (`data/tours/*.tour.json`), with the measurement set a block tour starts with, and on the desktop and the web the Tour panel, the bubble, the Tours dialog and the progress kept, with Continue and Start from step…, and the first-use hint; and the site's link to the web app's Tours dialog; the tutorial page as the tour's one source, with each step's Read more and other guide pages; and pictures of a step, made from the web app, for the tote bag and the card wallet.
 
 A tour walks a new user through a tutorial inside the app. The Tour panel, above the canvas, says what to do next. A small bubble points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -16,6 +16,7 @@ A tour is data, not code: a JSON file (`.tour.json`, `format` `tour`, `version` 
 | `description` | One sentence for the list, plain text |
 | `units` | The unit of the new pattern the tour starts with: `mm`, `cm` or `in` |
 | `tutorial` | The tutorial page it follows, a path under `docs/` (`tutorials/tote-bag.md`), for the link at the end |
+| `measurements` | Optional: the measurement set the new pattern starts with (below) |
 | `steps` | The steps, in order |
 
 Each step:
@@ -40,6 +41,24 @@ Each step:
   - Limits: 500 steps, 200 calls a step, 200 names a wait, 2000 characters a `say`, 200 a title or name (`TOUR_MAX_*`).
 - Loading checks only the file's shape. `CheckTourNames` checks that tools, tabs and commands exist (`CANVAS_TOOL_NAMES`, `TOUR_TAB_NAMES`, the selection commands, transforms, piece views and `suggestSeams`, `convertUnits`, `newPattern`), and the caller checks the methods. A Properties row depends on the object, so the front end checks it when it shows the step.
 - A tour that fails to load or check is not offered; the tests load every bundled tour.
+
+## A tour's measurements
+
+A tutorial that drafts from measurements, as the skirt and bodice blocks do, needs its set in the pattern. A tour cannot read files, and `use_measurements` and `set_measurement` are not allowed. So the tour carries its set.
+
+| `measurements` member | Meaning |
+| --- | --- |
+| `file` | The file name the pattern records for the set: letters, digits, `-` and `_`, then `.slm`, with no folder (`skirt.slm`) |
+| `set` | The set, as a measurement file holds it |
+
+- The loader loads `set` as a measurement file is loaded, with its checks and limits, and keeps it as that file's text (`TTour.MeasurementText`).
+- Wherever the runner makes the tour's new pattern, for the user and for the reference, it attaches the set in memory under `file` (`UseMeasurementsText`). So Replay, Start over and Start from step… give it too.
+- The set is never read from or written to disk while the tour runs. The Measurements tab shows it, and its edits change the set in memory.
+- When the pattern is saved:
+  - The web saves the set beside the pattern, as it saves any set given as text.
+  - The desktop's first save puts it beside the pattern (`TPatternDocument.SaveToFile`). If a file of that name is there already, as when the reader saved the tutorial's file first, the pattern uses that file, as opening the pattern would. Otherwise the set is written there. From then on it is a file's.
+  - This holds for any set given as text under a bare file name, such as one an Automation API client gives.
+- The tutorial page's tour comment names the example's file under `docs/` (`"measurements": "examples/skirt-block/skirt.slm"`). The generator reads it and puts the set in the tour file, so the example's file stays the one source.
 
 ## What the bubble points at
 
@@ -131,7 +150,7 @@ A step ends when the user has done what it asks, checked after each change and e
 **The allowlist** still covers API calls only. UI actions can do no more than the user can with the mouse, and only through the same document edits.
 
 - Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`, set by `ForTours` in `Sloper.API.Methods`), off by default, so a new method is never allowed by accident.
-- Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of.
+- Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of. A tour's measurements come with the tour instead (see A tour's measurements).
 - `TTestTour` checks that no allowed method only reads, is one of those, or has a file parameter.
 - The calls are made by `TApiTourCaller` (`Sloper.API.TourCaller`), which refuses any other method before the server sees it. The runner gets the caller from the API layer, as `src/editor` may not use `src/api`.
 - Each call is one undo step, labelled `Tour: <description>`, through the server's `ChangePrefix`, as the assistant's are.
@@ -307,12 +326,17 @@ A tour can do no more than edit the pattern, and Undo reverses that.
 ## Tours and the tutorials
 
 - The tote bag tour comes first. Its example pattern was built through the API in the tutorial's click order, so the tour's `do` calls are those calls and its points get the tutorial's names. Then the card wallet, the same way.
+- Then the skirt block and the bodice block, which start with their tutorial's measurement set.
+- Each tutorial's text and example are written as the clicks make them:
+  - A click that lines up with more than one point is measured from the nearer one, so the skirt's C, E and F and the bodice's C are measured from the point just above.
+  - Where that is not the point wanted, the tutorial ties the new point to it by dragging, as the bodice's front points are dragged onto O, then given Across and Down.
+- The Tours dialog offers them in `BUNDLED_TOURS`' order: the tote bag, the card wallet, the skirt block, the bodice block. The first-use hint and the site's link start the tote bag, which needs no measurements.
 - A test replays every bundled tour and compares the result with its example pattern, `docs/examples/<name>/<name>.sloper`, object by object (`PatternDifferences`), so a tour that drifts from its tutorial fails. It also checks that each step's Show me ends with the step done.
 - Tours are in English, as the user guide is. When the apps are translated, a tour's texts are translated with them, a file per language beside the English one (`tote-bag.de.json`, its `say` only).
 
 ## One source: the tutorial page
 
-Built for the tote bag and the card wallet, the only tours until the user guide settles. The other tutorials keep no tour.
+Built for the tote bag, the card wallet, the skirt block and the bodice block. The feature tutorials (zip, dart, hem, facing, buttons) keep no tour.
 
 The tutorial page holds its tour. Each step is an HTML comment beside the prose it follows, so the writer edits one file and the two cannot drift apart.
 
@@ -325,7 +349,7 @@ The tutorial page holds its tour. Each step is an HTML comment beside the prose 
 
 | Comment | Holds |
 | --- | --- |
-| `<!-- tour {…} -->` | Once, before any step: `title`, `description` and `units`, and nothing else. `tutorial` is the page's own path, `tutorials/NAME.md` |
+| `<!-- tour {…} -->` | Once, before any step: `title`, `description`, `units` and, for a tour with measurements, `measurements`, a measurement file under `docs/`, and nothing else. `tutorial` is the page's own path, `tutorials/NAME.md` |
 | `<!-- tour-step {…} -->` | A step: the members of a step in the tour file (`id`, `say`, `point`, `wait`, `do`, `more`, `picture`) as JSON; the generator adds `section` |
 
 - The tour's `title` and `description` are its own, not the front matter's. The front matter's are written for search engines. The Tours dialog wants a short name and one sentence.

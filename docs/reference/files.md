@@ -464,6 +464,9 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `title` | text | yes | The tour's name in the list of tours |
 | `description` | text |  | One sentence for the list of tours |
 | `tutorial` | text |  | The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md |
+| `measurements` | group |  | The measurement set the new pattern starts with, for a tour whose pattern takes measurements |
+| `measurements.file` | text | yes | The file name the pattern records for the set, beside it: letters, digits, - and _, then .slm, as skirt.slm |
+| `measurements.set` | object | yes | The set, as a measurement file holds it |
 | `steps` | list | yes | The steps, in order |
 | `steps[].id` | text | yes | The step's name, unique in the tour: letters, digits, - and _ |
 | `steps[].say` | text | yes | What the bubble says, plain text; a blank line starts a paragraph |

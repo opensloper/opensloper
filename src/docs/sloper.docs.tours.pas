@@ -36,9 +36,11 @@ const
   TOUR_PAGE_FOLDER = 'tutorials';
 
 // The tour file's text from the tutorial page's text. Tutorial is the page's
-// path under docs/, as tutorials/tote-bag.md. False, with the reason and the
-// page's line, when the comments are not a tour that loads and checks
-function TourFromPage(const Page, Tutorial: string; out TourText, ErrorMessage: string): boolean;
+// path under docs/, as tutorials/tote-bag.md, and DocsDir the docs folder,
+// from which the tour comment's measurements file is read. False, with the
+// reason and the page's line, when the comments are not a tour that loads
+// and checks
+function TourFromPage(const Page, Tutorial, DocsDir: string; out TourText, ErrorMessage: string): boolean;
 // The anchor the site gives a heading's text: Python-Markdown's toc slug, in
 // lower case, with punctuation dropped and spaces made -. Letters beyond
 // ASCII are dropped, where the site keeps an accented letter's base letter
@@ -54,14 +56,16 @@ resourcestring
   rsTourPageUnclosed = 'The comment is not closed with -->';
   rsTourPageDashes = 'A tour comment cannot hold --';
   rsTourPageAfterClose = 'Nothing may follow --> on its line';
-  rsTourPageMember = 'The tour comment cannot hold "%s": it gives only title, description and units';
+  rsTourPageMember = 'The tour comment cannot hold "%s": it gives only title, description, units and measurements';
+  rsTourPageMeasurements = 'The tour comment''s measurements is a measurement file under docs/, as ' +
+    'examples/skirt-block/skirt.slm';
   rsTourPageSection = 'A step''s section is written from the page''s headings, never by hand';
   rsTourPageNotAtStart = 'A tour comment starts its line, as <!-- tour-step {: indented or after text, it would not be read';
 
 implementation
 
 uses
-  StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.API.TourCaller;
+  StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Version, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.API.TourCaller;
 
 const
   COMMENT_OPEN = '<!--';
@@ -69,7 +73,8 @@ const
   TOUR_KEYWORD = 'tour';
   STEP_KEYWORD = 'tour-step';
   // The members the tour comment gives; the rest are the page's
-  TOUR_COMMENT_MEMBERS: array[0..2] of string = ('title', 'description', 'units');
+  TOUR_COMMENT_MEMBERS: array[0..3] of string = ('title', 'description', 'units', 'measurements');
+  MEASUREMENTS_MEMBER = 'measurements';
 
 function HeadingAnchor(const Heading: string): string;
 var
@@ -225,10 +230,39 @@ begin
   Result := False;
 end;
 
-function TourFromPage(const Page, Tutorial: string; out TourText, ErrorMessage: string): boolean;
+// Whether Path is a measurement file under docs/: relative, with / between
+// folders, letters, digits, - and _ only, ending in .slm
+function IsDocsMeasurementPath(const Path: string): boolean;
+begin
+  Result := Path.EndsWith(MEASUREMENT_FILE_EXT) and
+    IsTourTutorialPath(Copy(Path, 1, Length(Path) - Length(MEASUREMENT_FILE_EXT)) + '.md');
+end;
+
+// The tour file's measurements from the comment's: the file's name and its
+// set, read from under DocsDir. The tour's loader checks the set
+function ReadMeasurements(Item: TJSONData; const DocsDir: string; out Measurements: TJSONObject;
+  out ErrorMessage: string): boolean;
+var
+  Path, Text: string;
+  SetObj: TJSONObject;
+begin
+  Measurements := nil;
+  ErrorMessage := rsTourPageMeasurements;
+  if (Item.JSONType <> jtString) or not IsDocsMeasurementPath(Item.AsString) then
+    Exit(False);
+  Path := Item.AsString;
+  if not ReadTextFile(ConcatPaths([DocsDir, StringReplace(Path, '/', PathDelim, [rfReplaceAll])]), Text, ErrorMessage) or
+    not ParseJSONObject(Text, SetObj, ErrorMessage) then
+    Exit(False);
+  Measurements := TJSONObject.Create(['file', Copy(Path, RPos('/', Path) + 1, MaxInt), 'set', SetObj]);
+  ErrorMessage := '';
+  Result := True;
+end;
+
+function TourFromPage(const Page, Tutorial, DocsDir: string; out TourText, ErrorMessage: string): boolean;
 var
   Lines, Anchors: TStringArray;
-  Root, Comment: TJSONObject;
+  Root, Comment, Measurements: TJSONObject;
   Steps: TJSONArray;
   Tour: TTour;
   Caller: TApiTourCaller;
@@ -318,7 +352,14 @@ begin
         begin
           if not AnsiMatchStr(Comment.Names[Member], TOUR_COMMENT_MEMBERS) then
             Exit(Fail(StartLine, Format(rsTourPageMember, [Comment.Names[Member]])));
-          Root.Add(Comment.Names[Member], Comment.Items[Member].Clone);
+          if Comment.Names[Member] = MEASUREMENTS_MEMBER then
+          begin
+            if not ReadMeasurements(Comment.Items[Member], DocsDir, Measurements, Err) then
+              Exit(Fail(StartLine, Err));
+            Root.Add(MEASUREMENTS_MEMBER, Measurements);
+          end
+          else
+            Root.Add(Comment.Names[Member], Comment.Items[Member].Clone);
         end;
       finally
         FreeAndNil(Comment);

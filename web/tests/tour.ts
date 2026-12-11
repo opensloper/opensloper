@@ -393,8 +393,8 @@ try {
   await page.waitForSelector('dialog.tours-dialog[open] option[data-tour="tote-bag"]', { timeout: TIMEOUT_MS });
   assert.deepEqual(
     await page.$$eval('.tours-list option', (items) => items.map((item) => item.getAttribute('data-tour'))),
-    ['tote-bag', 'card-wallet'],
-    'both tours offered',
+    ['tote-bag', 'card-wallet', 'skirt-block', 'bodice-block'],
+    'the bundled tours offered',
   );
   assert.ok(
     await page.$$eval('dialog.tours-dialog button[data-action]', (buttons) =>
@@ -588,6 +588,35 @@ try {
   await shoot(page, 'wallet-end');
   assert.match(await status(page), /end of the tour/, 'the wallet is done');
 
+  // The block tours, which start with their measurement set, to the end with Show me
+  const blockCounts: number[] = [];
+  for (const [name, title, file] of [
+    ['skirt-block', 'A straight skirt block', 'skirt.slm'],
+    ['bodice-block', 'A bodice block', 'bodice.slm'],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop
+    await openTours(page);
+    mayDiscard = true;
+    // oxlint-disable-next-line no-await-in-loop
+    await chooseTour(page, name, 'start');
+    // oxlint-disable-next-line no-await-in-loop
+    await page.waitForFunction(
+      (start: string) => document.querySelector('.tour-heading')?.textContent.startsWith(start) === true,
+      { timeout: TIMEOUT_MS },
+      `${title} · Step 1 of`,
+    );
+    // oxlint-disable-next-line no-await-in-loop
+    const blockCount = Number(/of (\d+)/u.exec(await heading(page))?.[1] ?? 0);
+    blockCounts.push(blockCount);
+    // oxlint-disable-next-line no-await-in-loop
+    await runToEnd(page, 1, blockCount, name);
+    // oxlint-disable-next-line no-await-in-loop
+    assert.match(await status(page), /end of the tour/, `the ${name} is done`);
+    // oxlint-disable-next-line no-await-in-loop
+    const fileShown = await page.$eval('#measurement-file', (label) => label.textContent);
+    assert.equal(fileShown, file, `the ${name}'s measurements`);
+  }
+
   // A link naming a tour opens the dialog at it, and the address loses it; a tour was started, so no hint
   await page.goto(`http://127.0.0.1:${String(port)}/?tour=card-wallet`);
   await waitForData(page, 'ready', 'true');
@@ -635,7 +664,7 @@ try {
   await leaveDuringShowMe(startingPage);
   await starting.close();
   console.log(
-    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
+    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the skirt and bodice blocks' ${blockCounts.join(' and ')}, with their measurements; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
   );
 } finally {
   await browser.close();

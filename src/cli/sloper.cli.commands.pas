@@ -980,7 +980,8 @@ begin
   // A tutorial page gives the tour it holds
   if Topic.EndsWith('.md') then
   begin
-    if not ReadTextFile(Topic, Page, Err) or not TourFromPage(Page, TOUR_PAGE_FOLDER + '/' + ExtractFileName(Topic), Markdown, Err) then
+    if not ReadTextFile(Topic, Page, Err) or not TourFromPage(Page, TOUR_PAGE_FOLDER + '/' + ExtractFileName(Topic),
+      ExtractFileDir(ExtractFileDir(ExpandFileName(Topic))), Markdown, Err) then
     begin
       WriteLn(CliErr^, ExtractFileName(Topic) + ': ' + Err);
       Exit(EXIT_FAILURE);
