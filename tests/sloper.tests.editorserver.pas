@@ -198,6 +198,7 @@ type
     // Its edits, each one undo step, refused with the reason
     procedure TestPropertyEdits;
     procedure TestOffsetModeEdit;
+    procedure TestOffsetBaseEdit;
     procedure TestPointMeasurementEdits;
     // An inner node's Corner box
     procedure TestCornerRows;
@@ -3121,7 +3122,8 @@ begin
   Call('add_point', '{"type": "intersectPoint", "name": "S", "edgeA": "Line_A_B", "edgeB": "Line_B_C"}');
   Call('add_point', '{"type": "projectPoint", "name": "T", "point": "A", "edge": "Line_B_C", ' +
     '"direction": "perpendicular"}');
-  AssertEquals('an offset', 'From: A', Inputs('P'));
+  // An offset's From is a choice (TestOffsetBaseEdit)
+  AssertEquals('an offset', '', Inputs('P'));
   AssertEquals('along an edge', 'Along: Line_A_B', Inputs('Q'));
   AssertEquals('between', 'From: A; To: C', Inputs('R'));
   AssertEquals('a crossing', 'First edge: Line_A_B; Second edge: Line_B_C', Inputs('S'));
@@ -3133,10 +3135,10 @@ begin
   Ids := '';
   for Index := 0 to Rows.Count - 1 do
     Ids := Ids + Rows.Objects[Index].Strings['id'] + ' ';
-  AssertEquals('in order', 'type name locked input0 offsetMode dx dy marker markedOn result problem ', Ids);
+  AssertEquals('in order', 'type name locked base offsetMode dx dy marker markedOn result problem ', Ids);
   // Names follow a rename
   Call('rename', '{"name": "A", "newName": "Start"}');
-  AssertEquals('renamed', 'From: Start', Inputs('P'));
+  AssertEquals('renamed', 'From: Start; To: C', Inputs('R'));
 end;
 
 procedure TTestEditorServer.TestPropertyEdits;
@@ -3372,6 +3374,44 @@ begin
   AssertTrue('already so, nothing to do', Answer.Booleans['done']);
   Call('editor_property_set', '{"id": ' + IdP + ', "row": "offsetMode", "value": 2}');
   AssertFalse('no such mode', Answer.Booleans['done']);
+end;
+
+// From is a choice of the points the offset point may be placed from; a
+// change keeps it in place and keeps its mode
+procedure TTestEditorServer.TestOffsetBaseEdit;
+var
+  IdP: string;
+begin
+  AddSquare;
+  Call('add_point', '{"type": "offsetPoint", "name": "P", "base": "A", "mode": "cartesian", "dx": "15 * 2", "dy": "-40"}');
+  Call('add_point', '{"type": "offsetPoint", "name": "Q", "base": "P", "mode": "cartesian", "dx": "10", "dy": "0"}');
+  IdP := IntToStr(IdOf('P'));
+  Call('editor_properties', '{"selection": [' + IdP + ']}');
+  AssertEquals('a choice', 'choice', PropertyRow('base').Strings['kind']);
+  AssertEquals('captioned', 'From', PropertyRow('base').Strings['caption']);
+  // Not itself, nor Q, which reads it
+  AssertEquals('the square''s corners', 4, PropertyRow('base').Arrays['choices'].Count);
+  AssertEquals('from A', 0, PropertyRow('base').Integers['choice']);
+  AssertEquals('A first', 'A', PropertyRow('base').Arrays['choices'].Strings[0]);
+  Call('editor_property_set', '{"id": ' + IdP + ', "row": "base", "value": 1}');
+  AssertTrue('from B', Answer.Booleans['done']);
+  Call('editor_changes');
+  AssertEquals('its step', 'Change the point it is placed from', Answer.Strings['undo']);
+  Call('get_object', '{"name": "P"}');
+  AssertEquals('stays across', 30, Answer.Get('x', 0.0), 0.1);
+  AssertEquals('and up', -40, Answer.Get('y', 0.0), 0.1);
+  Call('editor_properties', '{"selection": [' + IdP + ']}');
+  AssertEquals('still across and down', 1, PropertyRow('offsetMode').Integers['choice']);
+  AssertEquals('from B now', 1, PropertyRow('base').Integers['choice']);
+  AssertEquals('across from B', '-70', PropertyRow('dx').Strings['text']);
+  Call('editor_property_set', '{"id": ' + IdP + ', "row": "base", "value": 1}');
+  AssertTrue('already so, nothing to do', Answer.Booleans['done']);
+  Call('editor_property_set', '{"id": ' + IdP + ', "row": "base", "value": 4}');
+  AssertFalse('no such point', Answer.Booleans['done']);
+  Call('undo');
+  Call('editor_properties', '{"selection": [' + IdP + ']}');
+  AssertEquals('A again', 0, PropertyRow('base').Integers['choice']);
+  AssertEquals('its formula back', '15 * 2', PropertyRow('dx').Strings['text']);
 end;
 
 procedure TTestEditorServer.TestPiecePropertyEdits;

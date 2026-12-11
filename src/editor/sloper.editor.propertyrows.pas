@@ -132,6 +132,8 @@ const
   PROPERTY_ROW_INPUT = 'input';
   // An offset point's mode: length and angle, or across and down
   PROPERTY_ROW_OFFSET_MODE = 'offsetMode';
+  // An offset point's From: the point it is placed from
+  PROPERTY_ROW_BASE = 'base';
   PROPERTY_ROW_MEASURE_MODE = 'measureMode';
   PROPERTY_ROW_MEASURE_END = 'measureEnd';
   MAX_CUT_COUNT = 99;
@@ -216,6 +218,15 @@ function ConvertEdgeStep(Document: TPatternDocument; Node: TEvalNode; Choice: in
 function SetOffsetModeStep(Document: TPatternDocument; Node: TEvalNode; Mode: TOffsetMode; out Reason: string): boolean;
 // The offset mode row's items, in TOffsetMode's order
 function OffsetModeChoices: TStringArray;
+// The points an offset point can be placed from: every point but itself and
+// those that read it; their names, and the place of the one it has
+function OffsetBaseKeys(Pattern: TPattern; Point: TOffsetPoint): TStringArray;
+function OffsetBaseChoices(Pattern: TPattern; Point: TOffsetPoint): TStringArray;
+function OffsetBaseIndex(Pattern: TPattern; Point: TOffsetPoint): integer;
+// Places the offset point from the point at Choice in OffsetBaseKeys. It stays
+// where it is and keeps its mode; its numbers are worked out again, so its
+// formulas become numbers.
+function SetOffsetBaseStep(Document: TPatternDocument; Node: TEvalNode; Choice: integer; out Reason: string): boolean;
 // The Measure by row's items, in TAlongMode's order: length, then ratio
 function PointMeasureChoices: TStringArray;
 // The Measured from row's items: the edge's start, then its end, each with
@@ -340,6 +351,7 @@ resourcestring
   rsPropOffsetPolar = 'Length and angle';
   rsPropOffsetCartesian = 'Across and down';
   rsPropChangeOffsetMode = 'Change offset';
+  rsPropChangeBase = 'Change the point it is placed from';
   rsPropEdit = 'Change %s';
   rsPropRename = 'Rename';
   rsPropChangeRole = 'Change role';
@@ -660,7 +672,12 @@ var
 begin
   Inputs := PointInputs(Node);
   for Index := 0 to High(Inputs) do
-    Builder.Add(PROPERTY_ROW_INPUT + IntToStr(Index), prkText, Inputs[Index].Caption, NameOf(Pattern, Inputs[Index].Key));
+    // An offset point's From can be changed; the other inputs are read only
+    if Node is TOffsetPoint then
+      Builder.AddChoice(PROPERTY_ROW_BASE, Inputs[Index].Caption, OffsetBaseChoices(Pattern, TOffsetPoint(Node)),
+        OffsetBaseIndex(Pattern, TOffsetPoint(Node)))
+    else
+      Builder.Add(PROPERTY_ROW_INPUT + IntToStr(Index), prkText, Inputs[Index].Caption, NameOf(Pattern, Inputs[Index].Key));
   if Node is TOffsetPoint then
     Builder.AddChoice(PROPERTY_ROW_OFFSET_MODE, rsPropOffsetBy, OffsetModeChoices, Ord(TOffsetPoint(Node).Mode))
   else if Node is TAlongEdgePoint then
@@ -1354,6 +1371,47 @@ begin
     [TOffsetPoint(Node).Base], Mode)), Reason);
 end;
 
+function OffsetBaseKeys(Pattern: TPattern; Point: TOffsetPoint): TStringArray;
+var
+  Other: TPointObject;
+begin
+  Result := nil;
+  for Other in Pattern.AllPoints do
+    if (Other <> Point) and not Pattern.Reaches(Other, Point) then
+      Insert(Other.Key, Result, Length(Result));
+end;
+
+function OffsetBaseChoices(Pattern: TPattern; Point: TOffsetPoint): TStringArray;
+var
+  Key: string;
+begin
+  Result := nil;
+  for Key in OffsetBaseKeys(Pattern, Point) do
+    Insert(NameOf(Pattern, Key), Result, Length(Result));
+end;
+
+function OffsetBaseIndex(Pattern: TPattern; Point: TOffsetPoint): integer;
+begin
+  Result := IndexOfText(OffsetBaseKeys(Pattern, Point), Point.Base);
+end;
+
+function SetOffsetBaseStep(Document: TPatternDocument; Node: TEvalNode; Choice: integer; out Reason: string): boolean;
+var
+  Keys: TStringArray;
+begin
+  Reason := '';
+  if not (Node is TOffsetPoint) then
+    Exit(Refuse(Reason));
+  Keys := OffsetBaseKeys(Document.Pattern, TOffsetPoint(Node));
+  if BadChoice(Choice, Length(Keys), Reason) then
+    Exit(False);
+  if Keys[Choice] = TOffsetPoint(Node).Base then
+    Exit(True);
+  Document.BeginChange(rsPropChangeBase);
+  Result := FinishStep(Document, Assigned(Document.Pattern.ConvertPoint(TPointObject(Node), pcOffset, [Keys[Choice]],
+    TOffsetPoint(Node).Mode)), Reason);
+end;
+
 function SetEdgeEndStep(Document: TPatternDocument; Node: TEvalNode; AtStart: boolean; Choice: integer; out Reason: string): boolean;
 var
   Keys: TStringArray;
@@ -1891,6 +1949,8 @@ begin
     if not BadChoice(Value, Ord(High(TOffsetMode)) + 1, Reason) then
       Result := SetOffsetModeStep(Document, Node, TOffsetMode(Value), Reason);
   end
+  else if RowId = PROPERTY_ROW_BASE then
+    Result := SetOffsetBaseStep(Document, Node, Value, Reason)
   else if RowId = PROPERTY_ROW_MEASURE_MODE then
   begin
     if not BadChoice(Value, Length(PointMeasureChoices), Reason) then

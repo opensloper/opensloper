@@ -111,6 +111,8 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
 
 **Re-pointing with the Point tool** (issue #115). A drag from a free or offset point with the Point tool places it from where it is dropped, through `ConvertPointSelection`, so it stays put and is one undo step.
 
+- **From in Properties.** An offset point's From row is a box of the points it can be placed from (`OffsetBaseKeys` in `Sloper.Editor.PropertyRows`): every point but itself and those that read it. Choosing one (`SetOffsetBaseStep`, row `base`) converts it to an offset from that point with the mode it has, so it stays put, as one undo step. Both apps, the web through `editor_property_set`.
+
 - On another point it becomes an offset across and down from that point. Dropped in open space level with or square to a point, it becomes an offset from that point too (#365). In open space lined up with no point, a free point. Formulas it had become numbers, as with Change To.
 - An edge, a crossing, the point itself, other point types, and a point placed from the dragged one are refused or ignored, with the reason in the status bar.
 - `RebasePointStep` and `RebaseDescription` in `Sloper.Editor.ToolEdits` decide it for both editors: the desktop canvas's `cmToolDrag` mode hands the drag to the tool (`Holds`, `Release`); the web canvas's `toolDragging` mode does the same (`dragStart`, `dragMove`, `dragEnd`) through `editor_rebase_snap` and `editor_rebase_point`. A press that moves without starting on a point stays a click, as before.
