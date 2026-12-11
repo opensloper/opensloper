@@ -249,7 +249,7 @@ uses
   Sloper.Core.JSON, Sloper.Core.Piece, Sloper.API.Mcp, Sloper.API.Methods, Sloper.API.MeasurementsServer, Sloper.Editor.PanelEdits,
   Sloper.Editor.PropertyRows, Sloper.Editor.FeatureForms, base64,
   Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.AppPaths, Sloper.Core.Catalogue, Sloper.Core.Geometry,
-  Sloper.Core.Measurements, Sloper.Core.IconSet, Sloper.Core.Version, StrUtils;
+  Sloper.Core.Measurements, Sloper.Core.IconSet, Sloper.Core.Version, Sloper.Editor.Snap, StrUtils;
 
 const
   TOLERANCE = 1e-6;
@@ -742,9 +742,13 @@ begin
   AssertEquals('two', 2, Choices.Count);
   AssertEquals('C first', IdOf('C'), Choices.Objects[0].Integers['id']);
   AssertEquals('then B', IdOf('B'), Choices.Objects[1].Integers['id']);
+  AssertEquals('named', 'B', Choices.Objects[1].Strings['name']);
   AssertEquals('square', 'vertical', Choices.Objects[1].Strings['kind']);
   AssertNear('on the line', 100, Choices.Objects[1].Floats['x'], TOLERANCE);
   AssertTrue('says what it makes', Pos('below B', Choices.Objects[1].Strings['description']) > 0);
+  // Each handle on its point's side: C and B are above the spot
+  AssertNear('C on top', 0, Choices.Objects[0].Floats['angle'], TOLERANCE);
+  AssertNear('B beside it', SNAP_RING_SPACING, Choices.Objects[1].Floats['angle'], TOLERANCE);
   // On a point there is nothing to choose
   Call('editor_snap_choices', '{"x": 100.5, "y": 0, "radius": 2}');
   AssertEquals('none', 0, Answer.Arrays['choices'].Count);
