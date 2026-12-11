@@ -115,6 +115,8 @@ type
     Method: string;
     // Owned by the tour; nil for a call with no parameters
     Params: TJSONObject;
+    // The tool, tab, command, role or dragged point named; a click's base,
+    // the point a Point tool click is measured from, '' for the nearest
     Name: string;
     Names: TStringArray;
     Place: TTourPlace;
@@ -282,7 +284,7 @@ const
   PICTURE_CANVAS = 'canvas';
   LINK_MEMBERS: array[0..1] of string = ('page', 'label');
   // The members each kind of action has, its own name first
-  ACTION_MEMBERS: array[TTourActionKind] of string = ('method params', 'choose', 'open', 'select', 'click shift', 'drag to',
+  ACTION_MEMBERS: array[TTourActionKind] of string = ('method params', 'choose', 'open', 'select', 'click shift base', 'drag to',
     'command', 'set value', 'drawAs');
   PLACE_MEMBERS: array[TTourPlaceKind] of string = ('on', 'from dx dy', 'along at', 'x y');
 
@@ -735,6 +737,8 @@ var
               Exit(False);
             if Assigned(Obj.Find('shift')) and not GetJSONBoolean(Obj, 'shift', Action.Shift) then
               Exit(False);
+            if Assigned(Obj.Find('base')) and (not GetJSONString(Obj, 'base', Action.Name) or not IsValidName(Action.Name)) then
+              Exit(False);
           end;
           taDrag:
             if not GetJSONString(Obj, 'drag', Action.Name) or not IsValidName(Action.Name) or not Assigned(Obj.Find('to')) or
@@ -1090,6 +1094,8 @@ begin
       Result := TJSONObject.Create(['click', TourPlaceToJSON(Action.Place)]);
       if Action.Shift then
         Result.Add('shift', True);
+      if Action.Name <> '' then
+        Result.Add('base', Action.Name);
     end;
     taDrag: Result := TJSONObject.Create(['drag', Action.Name, 'to', TourPlaceToJSON(Action.Place)]);
     taSet: Result := TJSONObject.Create(['set', Action.Name, 'value', Action.Value]);

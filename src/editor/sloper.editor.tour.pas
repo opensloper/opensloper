@@ -207,6 +207,8 @@ resourcestring
   rsTourNoObject = 'There is no %s to select';
   rsTourNotClickTool = 'The %s tool does not click';
   rsTourDragTool = 'Only the Point tool drags a point to place it';
+  rsTourBaseTool = 'Only the Point tool''s click names the point it is measured from';
+  rsTourNoBase = 'There is no point %s to measure from';
   rsTourClickNothing = 'The click made nothing';
   rsTourOneSelected = 'Typing into a row needs one object selected';
   rsTourNoRow = '%s has no row %s that can be typed into';
@@ -220,6 +222,8 @@ resourcestring
   rsTourNoStep = 'The tour has no step %d';
   rsTourDiffType = '%s should be: %s (it is: %s)';
   rsTourDiffMember = '%s''s %s should be %s, not %s';
+  // An offset point's base: P should be measured from O, not E
+  rsTourDiffBase = '%s should be measured from %s, not %s';
   rsTourNothing = 'nothing';
   rsTourNotThere = '%s is missing';
   rsTourNotExpected = '%s should not be there';
@@ -429,6 +433,15 @@ begin
   Result := False;
 end;
 
+// How one member differs: an offset point's base in words of its own
+function MemberDifference(const Name, Path, Member, Want, Have: string): string;
+begin
+  if (Path = 'base') and (Want <> rsTourNothing) and (Have <> rsTourNothing) then
+    Result := Format(rsTourDiffBase, [Name, Want, Have])
+  else
+    Result := Format(rsTourDiffMember, [Name, Member, Want, Have]);
+end;
+
 // The first way Lines differ from Expected, as a message; '' when they match
 function ShapeDifference(const Name: string; const Expected, Lines: TShapeLines; Match: TTourMatch): string;
 var
@@ -444,7 +457,7 @@ begin
     else
       Value := rsTourNothing;
     if not SameText(Value, Want.Value) then
-      Exit(Format(rsTourDiffMember, [Name, Want.Member, Want.Value, Value]));
+      Exit(MemberDifference(Name, Want.Path, Want.Member, Want.Value, Value));
   end;
   for Have in Lines do
     if ((Match = tmAll) or Have.Structural) and not FindLine(Expected, Have.Path, Want) then
@@ -820,6 +833,11 @@ begin
           ErrorMessage := Format(rsTourNotClickTool, [Actor.UI.Tool]);
           Exit(False);
         end;
+        if (Action.Name <> '') and (Actor.UI.Tool <> 'point') then
+        begin
+          ErrorMessage := rsTourBaseTool;
+          Exit(False);
+        end;
         Click := Default(TToolClick);
         Click.Tool := Actor.UI.Tool;
         Click.Role := RoleNamed(Actor.UI.DrawAs);
@@ -838,6 +856,17 @@ begin
         Click.StartAt := Actor.StartAt;
         if Action.Shift and (Click.Tool = 'curve') then
           Click.ExtendCurve := Actor.Curve;
+        // The point chosen in the snap ring; refused where it is not one
+        if Action.Name <> '' then
+        begin
+          Found := Document.Pattern.FindObject(Action.Name);
+          if not (Found is TPointObject) then
+          begin
+            ErrorMessage := Format(rsTourNoBase, [Action.Name]);
+            Exit(False);
+          end;
+          Click.Base := Found.Key;
+        end;
         Edit := ToolClickStep(Document, Click, EndKey);
         if not Edit.Done then
         begin

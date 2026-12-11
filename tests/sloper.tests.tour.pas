@@ -151,7 +151,7 @@ end;
 procedure TTestTour.TestRefusedFiles;
 const
   // Each is refused with the words given in its message
-  CASES: array[0..62, 0..1] of string = (
+  CASES: array[0..64, 0..1] of string = (
     ('{"format": "pattern", "version": 1, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
     ('{"format": "tour", "version": 2, "units": "cm", "title": "T", ' + ONE_STEP, 'version 2'),
     ('{"format": "tour", "version": 0, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
@@ -190,6 +190,8 @@ const
     ('"do": [{"click": {"x": 1}}]', 'action 1'),
     ('"do": [{"set": "length"}]', 'action 1'),
     ('"do": [{"drag": "R"}]', 'action 1'),
+    ('"do": [{"click": {"x": 0, "y": 0}, "base": "1A"}]', 'action 1'),
+    ('"do": [{"drag": "R", "to": {"on": "A"}, "base": "A"}]', 'action 1'),
     ('"do": [{"select": ["1A"]}]', 'action 1'),
     ('"more": []', '"more"'),
     ('"more": [{"page": "a.md", "label": "A"}, {"page": "b.md", "label": "B"}, {"page": "c.md", "label": "C"}, ' +

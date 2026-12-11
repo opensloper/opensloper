@@ -57,6 +57,7 @@ type
     procedure TestCallerRefusesFilesAndReading;
     procedure TestTourNames;
     procedure TestClicksMakeTheReference;
+    procedure TestClickChoosesBase;
     procedure TestShowMeItemByItem;
     procedure TestActionNamesChecked;
     procedure TestActionsRefused;
@@ -281,6 +282,13 @@ begin
   Outcome := CheckNow;
   AssertTrue(Outcome.Status = tsDiffers);
   AssertEquals('B''s mode should be polar, not cartesian', Outcome.Message);
+  // Placed from another point, said in words of its own
+  FDocument.Undo;
+  Call('add_point', '{"type": "freePoint", "name": "Z", "x": "0", "y": "50"}');
+  Call('add_point', '{"type": "offsetPoint", "name": "B", "base": "Z", "mode": "polar", "length": "30", "angle": "0"}');
+  Outcome := CheckNow;
+  AssertTrue(Outcome.Status = tsDiffers);
+  AssertEquals('B should be measured from A, not Z', Outcome.Message);
 end;
 
 procedure TTestTourRunner.TestAllMatchesFormulas;
@@ -447,6 +455,43 @@ begin
   AssertEquals('re-pointed onto A', FRunner.Reference.FindObject('A').Key, TOffsetPoint(C).Base);
 end;
 
+// A spot below A and level with B: the nearer, A, unless the click names B
+procedure TTestTourRunner.TestClickChoosesBase;
+
+  function BaseOfC(const Click: string): string;
+  var
+    Err: string;
+    Other: TTour;
+    Runner: TTourRunner;
+    C: TDraftObject;
+  begin
+    Other := TTour.Create;
+    Runner := nil;
+    try
+      UseTour(Other, '{"format": "tour", "version": 1, "units": "cm", "title": "T", "steps": [' +
+        '{"id": "a", "say": "A", "wait": {"objects": ["A", "B"]}, "do": [' +
+        '{"method": "add_point", "params": {"type": "freePoint", "name": "A", "x": "0", "y": "0"}},' +
+        '{"method": "add_point", "params": {"type": "freePoint", "name": "B", "x": "40", "y": "30"}}]},' +
+        '{"id": "c", "say": "C", "wait": {"objects": ["C"], "match": "kind"}, "do": [{"choose": "point"}, ' + Click + ']}]}');
+      AssertTrue(Err, CheckTourNames(Other, FCaller, Err));
+      // Written back as read
+      AssertEquals('base kept', Pos('"base"', Click) > 0, Pos('"base"', Other.SaveToText) > 0);
+      Runner := TTourRunner.Create(Other, FCaller);
+      AssertTrue(Err, Runner.GoToStep(1, Err));
+      C := Runner.Reference.FindObject('C');
+      AssertTrue('an offset', C is TOffsetPoint);
+      Result := Runner.Reference.FindNode(TOffsetPoint(C).Base).DisplayName;
+    finally
+      FreeAndNil(Runner);
+      FreeAndNil(Other);
+    end;
+  end;
+
+begin
+  AssertEquals('the nearer', 'A', BaseOfC('{"click": {"from": "A", "dx": 0, "dy": 30}}'));
+  AssertEquals('as named', 'B', BaseOfC('{"click": {"from": "A", "dx": 0, "dy": 30}, "base": "B"}'));
+end;
+
 procedure TTestTourRunner.TestShowMeItemByItem;
 var
   Err: string;
@@ -506,8 +551,11 @@ end;
 procedure TTestTourRunner.TestActionsRefused;
 const
   // Each fails when run, saying why
-  BAD: array[0..6, 0..1] of string = (
+  BAD: array[0..9, 0..1] of string = (
     ('{"choose": "line"}, {"click": {"on": "Z"}}', 'no point Z'),
+    ('{"choose": "line"}, {"click": {"x": 0, "y": 5}, "base": "A"}', 'Only the Point tool''s click'),
+    ('{"choose": "point"}, {"click": {"x": 0, "y": 5}, "base": "Z"}', 'no point Z to measure from'),
+    ('{"choose": "point"}, {"click": {"x": 5, "y": 5}, "base": "A"}', 'not on or lined up'),
     ('{"choose": "line"}, {"click": {"along": "A", "at": 0.5}}', 'no edge A'),
     ('{"choose": "select"}, {"click": {"x": 0, "y": 0}}', 'select tool does not click'),
     ('{"choose": "line"}, {"drag": "A", "to": {"x": 5, "y": 5}}', 'Only the Point tool'),
