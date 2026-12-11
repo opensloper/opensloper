@@ -178,9 +178,10 @@ type
     FPressPos: TPoint;
     // Where the pointer was when the hold began, and where it is
     FHoldPos, FPointer: TPoint;
-    // The snap ring's choices, nil while it is closed; its centre, and the
-    // handle lit, -1 for none
+    // The snap ring's choices, nil while it is closed; where their handles
+    // sit, its centre, and the handle lit, -1 for none
     FChoices: TSnapArray;
+    FAngles: TSnapRingAngles;
     FRingCentre: TPoint;
     FLit: integer;
     procedure EndDrag;
@@ -608,7 +609,7 @@ begin
     Offset := Vec2(X - FRingCentre.X, Y - FRingCentre.Y);
     if not (FDragging and SnapRingLeft(Offset)) then
     begin
-      FLit := SnapRingHandleAt(Length(FChoices), Offset);
+      FLit := SnapRingHandleAt(FAngles, Offset);
       ShowChoice;
       Exit;
     end;
@@ -640,6 +641,7 @@ begin
   if Length(Choices) < 2 then
     Exit;
   FChoices := Choices;
+  FAngles := SnapRingAngles(Choices);
   FRingCentre := FPointer;
   FLit := -1;
   ShowChoice;
@@ -719,7 +721,7 @@ begin
       if Assigned(Node) then
         Names[Index] := Node.DisplayName;
     end;
-    Painter.DrawSnapRing(FRingCentre, Names, FLit);
+    Painter.DrawSnapRing(FRingCentre, Names, FAngles, FLit);
   end;
   Node := nil;
   if FDragging then
