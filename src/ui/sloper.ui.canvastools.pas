@@ -47,6 +47,10 @@ type
     procedure Refresh; virtual; abstract;
     // A note was placed and selected, ready for its text
     procedure NoteAdded; virtual; abstract;
+    // Calls the tool's HoldElapsed after Milliseconds, while its drag still
+    // holds the button, unless started again or stopped first
+    procedure StartHold(Milliseconds: integer); virtual; abstract;
+    procedure StopHold; virtual; abstract;
   end;
 
   // A tool does nothing unless it says otherwise. Positions are in screen
@@ -75,6 +79,8 @@ type
     function Holds: boolean; virtual;
     // The release that ends the tool's drag
     procedure Release(X, Y: integer); virtual;
+    // The button was held as long as the tool's StartHold asked
+    procedure HoldElapsed; virtual;
     // Escape: True when it dropped something the tool was part way through
     function Cancel: boolean; virtual;
     // Keys besides Escape that the tool takes, which the canvas then keeps from moving the focus
@@ -155,17 +161,32 @@ type
     procedure Paint(Painter: TPatternPainter); override;
   end;
 
-  // A click adds a point, or selects one it is on. Dragging from a free or
-  // offset point places it from the point it is dropped on, or makes it free
-  // in open space (RebasePointStep).
+  // A click adds a point, or selects one it is on, when the button is let go.
+  // Dragging from a free or offset point places it from the point it is
+  // dropped on or lined up with, or makes it free in open space
+  // (RebasePointStep). Holding the button still on a spot with two or more
+  // choices (SnapChoices) opens the snap ring, to pick the point the new or
+  // dropped point is placed from.
   TPointTool = class(TSnapTool)
   private
+    // The left button is held
+    FPressed: boolean;
     // The point pressed on, which a drag places from another; '' for none
     FDragKey: string;
     // The drag has gone far enough to count
     FDragging: boolean;
     FPressPos: TPoint;
+    // Where the pointer was when the hold began, and where it is
+    FHoldPos, FPointer: TPoint;
+    // The snap ring's choices, nil while it is closed; its centre, and the
+    // handle lit, -1 for none
+    FChoices: TSnapArray;
+    FRingCentre: TPoint;
+    FLit: integer;
     procedure EndDrag;
+    procedure StartHold(X, Y: integer);
+    // Shows the ring's choice: the one lit, else the first
+    procedure ShowChoice;
   protected
     function SnapAt(const At: TVec2; Radius: double; const AnchorKey: string): TSnap; override;
     function SnapMessage: string; override;
@@ -177,14 +198,12 @@ type
     function Holds: boolean; override;
     procedure Move(X, Y: integer); override;
     procedure Release(X, Y: integer); override;
+    procedure HoldElapsed; override;
     function Cancel: boolean; override;
     function LabelKeys: TStringArray; override;
     procedure Paint(Painter: TPatternPainter); override;
   end;
 
-  // Lines and curves carry on from the end of the last, as a chain. A
-  // Shift+click carries the last curve on through the point instead, as one
-  // curve path.
   TEdgeTool = class(TSnapTool)
   private
     FCurve: boolean;
@@ -340,6 +359,10 @@ begin
 end;
 
 procedure TCanvasToolHandler.Release(X, Y: integer);
+begin
+end;
+
+procedure TCanvasToolHandler.HoldElapsed;
 begin
 end;
 
@@ -518,8 +541,28 @@ end;
 
 procedure TPointTool.EndDrag;
 begin
+  FPressed := False;
   FDragKey := '';
   FDragging := False;
+  FChoices := nil;
+  Host.StopHold;
+end;
+
+procedure TPointTool.StartHold(X, Y: integer);
+begin
+  FHoldPos := Point(X, Y);
+  Host.StartHold(SNAP_RING_HOLD_MS);
+end;
+
+procedure TPointTool.ShowChoice;
+begin
+  if FLit >= 0 then
+    FSnap := FChoices[FLit]
+  else
+    FSnap := FChoices[0];
+  FSnapShown := True;
+  Host.ShowMessage(SnapMessage);
+  Host.Refresh;
 end;
 
 procedure TPointTool.Reset;
@@ -528,53 +571,118 @@ begin
   EndDrag;
 end;
 
-// A press on a point may start a drag from it
+// Nothing is made until the button is let go, so holding it can open the
+// ring. A press on a point may start a drag from it.
 procedure TPointTool.Press(Button: TCanvasButton; Shift: TShiftState; X, Y: integer);
 begin
   EndDrag;
-  inherited Press(Button, Shift, X, Y);
-  if (Button = cbLeft) and (FSnap.Kind = snPoint) then
+  if Button <> cbLeft then
   begin
-    FDragKey := FSnap.PointKey;
-    FPressPos := Point(X, Y);
+    inherited Press(Button, Shift, X, Y);
+    Exit;
   end;
+  UpdateSnap(X, Y);
+  FPressed := True;
+  FPressPos := Point(X, Y);
+  FPointer := FPressPos;
+  if FSnap.Kind = snPoint then
+    FDragKey := FSnap.PointKey;
+  StartHold(X, Y);
 end;
 
 function TPointTool.Holds: boolean;
 begin
-  Result := FDragKey <> '';
+  Result := FPressed;
 end;
 
+// With the ring open the pointer picks a handle; during a drag, moving well
+// away closes the ring and the drag goes on. Otherwise a move of more than a
+// few pixels starts the hold again.
 procedure TPointTool.Move(X, Y: integer);
+var
+  Offset: TVec2;
 begin
+  FPointer := Point(X, Y);
+  if Length(FChoices) > 0 then
+  begin
+    Offset := Vec2(X - FRingCentre.X, Y - FRingCentre.Y);
+    if not (FDragging and SnapRingLeft(Offset)) then
+    begin
+      FLit := SnapRingHandleAt(Length(FChoices), Offset);
+      ShowChoice;
+      Exit;
+    end;
+    FChoices := nil;
+  end;
   if (FDragKey <> '') and (Max(Abs(X - FPressPos.X), Abs(Y - FPressPos.Y)) >= POINT_DRAG_THRESHOLD) then
     FDragging := True;
   inherited Move(X, Y);
+  if FPressed and (Max(Abs(X - FHoldPos.X), Abs(Y - FHoldPos.Y)) >= POINT_DRAG_THRESHOLD) then
+    StartHold(X, Y);
 end;
 
+// Opens the ring where the pointer rests, when it offers two or more
+// choices. A press on a point offers none until it is dragged.
+procedure TPointTool.HoldElapsed;
+var
+  Choices: TSnapArray;
+  At: TVec2;
+  Radius: double;
+begin
+  if not FPressed or (Length(FChoices) > 0) or (not FDragging and (FDragKey <> '')) then
+    Exit;
+  At := ModelAt(FPointer.X, FPointer.Y);
+  Radius := Host.View.PixelsToMM(SNAP_RADIUS);
+  if FDragging then
+    Choices := SnapChoices(Host.Document.Pattern, At, Radius, FDragKey)
+  else
+    Choices := SnapChoices(Host.Document.Pattern, At, Radius);
+  if Length(Choices) < 2 then
+    Exit;
+  FChoices := Choices;
+  FRingCentre := FPointer;
+  FLit := -1;
+  ShowChoice;
+end;
+
+// The ring's lit choice, else its first; with no ring, where the pointer
+// snaps
 procedure TPointTool.Release(X, Y: integer);
 var
   Key: string;
+  Chosen: TSnap;
+  Dragging: boolean;
 begin
   Key := FDragKey;
-  if FDragging then
+  Dragging := FDragging;
+  if Length(FChoices) > 0 then
   begin
-    UpdateSnap(X, Y);
-    EndDrag;
-    ApplyEdit(RebasePointStep(Host.Document, Key, FSnap));
+    if FLit >= 0 then
+      Chosen := FChoices[FLit]
+    else
+      Chosen := FChoices[0];
   end
   else
-    EndDrag;
+  begin
+    UpdateSnap(X, Y);
+    Chosen := FSnap;
+  end;
+  EndDrag;
+  FSnap := Chosen;
+  if Dragging then
+    ApplyEdit(RebasePointStep(Host.Document, Key, Chosen))
+  else
+    Click;
   Host.Refresh;
 end;
 
+// Escape while the button is held makes and changes nothing
 function TPointTool.Cancel: boolean;
 begin
-  if FDragKey = '' then
+  if not FPressed then
     Exit(inherited Cancel);
   EndDrag;
-  Host.ShowMessage(SnapMessage);
-  Host.Refresh;
+  UpdateSnap(FPointer.X, FPointer.Y);
   Result := True;
 end;
 
@@ -593,11 +701,26 @@ begin
     Insert(FDragKey, Result, Length(Result));
 end;
 
-// The drag's line, from the point to where it would drop
+// The ring with the names of the points it offers, then over it the drag's
+// line, from the point to where it would drop, and the snap
 procedure TPointTool.Paint(Painter: TPatternPainter);
 var
   Node: TEvalNode;
+  Names: TStringArray;
+  Index: integer;
 begin
+  if Length(FChoices) > 0 then
+  begin
+    Names := nil;
+    SetLength(Names, Length(FChoices));
+    for Index := 0 to High(FChoices) do
+    begin
+      Node := Host.Document.Pattern.FindNode(FChoices[Index].PointKey);
+      if Assigned(Node) then
+        Names[Index] := Node.DisplayName;
+    end;
+    Painter.DrawSnapRing(FRingCentre, Names, FLit);
+  end;
   Node := nil;
   if FDragging then
     Node := Host.Document.Pattern.FindNode(FDragKey);

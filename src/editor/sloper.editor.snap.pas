@@ -63,6 +63,10 @@ type
 const
   // The most points the snap ring offers at once (SnapChoices)
   SNAP_CHOICES_MAX = 8;
+  // How long the button is held still on a spot before the snap ring opens
+  SNAP_RING_HOLD_MS = 400;
+  // The ring's radius, from its centre to its handles' centres, in screen pixels
+  SNAP_RING_RADIUS = 56;
 
 // The snap for a click at At, looking Radius mm around it. AnchorKey, when
 // given, is the point a line starts from: lining up with it comes first.
@@ -80,6 +84,16 @@ function SnapChoices(Pattern: TPattern; const At: TVec2; Radius: double; const D
 function FindDropSnap(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string): TSnap;
 // The choice placed from the point BaseKey; False when none is
 function ChosenSnap(const Choices: TSnapArray; const BaseKey: string; out Snap: TSnap): boolean;
+// Where handle Index of Count sits on the snap ring, from its centre, in
+// screen pixels: the first straight up, the rest clockwise
+function SnapRingHandle(Index, Count: integer): TVec2;
+// The handle of Count the pointer is on, Offset pixels from the ring's
+// centre, or -1. A handle has the slice of the ring round it, from half the
+// radius out to half as far again, so it is easy to hit.
+function SnapRingHandleAt(Count: integer; const Offset: TVec2): integer;
+// True when a pointer Offset pixels from the ring's centre has left it, which
+// closes it during a drag: more than twice its radius away
+function SnapRingLeft(const Offset: TVec2): boolean;
 // Where a Line or Curve's second click at At snaps, Start being its first:
 // lining up with the start comes first, also while the start is not a point
 // yet, so a line begun in open space can end level with its start. Then
@@ -468,6 +482,34 @@ begin
       Exit(True);
     end;
   Result := False;
+end;
+
+function SnapRingHandle(Index, Count: integer): TVec2;
+var
+  Angle: double;
+begin
+  Angle := 2 * Pi * Index / Max(Count, 1);
+  Result := Vec2(SNAP_RING_RADIUS * Sin(Angle), -SNAP_RING_RADIUS * Cos(Angle));
+end;
+
+function SnapRingHandleAt(Count: integer; const Offset: TVec2): integer;
+var
+  Reach, Turn: double;
+begin
+  Result := -1;
+  Reach := Offset.Length;
+  if (Count < 1) or (Reach < SNAP_RING_RADIUS / 2) or (Reach > SNAP_RING_RADIUS * 3 / 2) then
+    Exit;
+  // Clockwise from straight up, in handles
+  Turn := ArcTan2(Offset.X, -Offset.Y) / (2 * Pi) * Count;
+  Result := Round(Turn) mod Count;
+  if Result < 0 then
+    Inc(Result, Count);
+end;
+
+function SnapRingLeft(const Offset: TVec2): boolean;
+begin
+  Result := Offset.Length > 2 * SNAP_RING_RADIUS;
 end;
 
 function FindLineEndSnap(Pattern: TPattern; const At: TVec2; Radius: double; const Start: TSnap): TSnap;
