@@ -59,6 +59,7 @@ type
   end;
 
   TSnapArray = array of TSnap;
+  TSnapRingAngles = array of double;
 
 const
   // The most points the snap ring offers at once (SnapChoices)
@@ -67,6 +68,8 @@ const
   SNAP_RING_HOLD_MS = 400;
   // The ring's radius, from its centre to its handles' centres, in screen pixels
   SNAP_RING_RADIUS = 56;
+  // Degrees between handles on the same side: SNAP_CHOICES_MAX fit round
+  SNAP_RING_SPACING = 45;
 
 // The snap for a click at At, looking Radius mm around it. AnchorKey, when
 // given, is the point a line starts from: lining up with it comes first.
@@ -84,13 +87,18 @@ function SnapChoices(Pattern: TPattern; const At: TVec2; Radius: double; const D
 function FindDropSnap(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string): TSnap;
 // The choice placed from the point BaseKey; False when none is
 function ChosenSnap(const Choices: TSnapArray; const BaseKey: string; out Snap: TSnap): boolean;
-// Where handle Index of Count sits on the snap ring, from its centre, in
-// screen pixels: the first straight up, the rest clockwise
-function SnapRingHandle(Index, Count: integer): TVec2;
-// The handle of Count the pointer is on, Offset pixels from the ring's
-// centre, or -1. A handle has the slice of the ring round it, from half the
-// radius out to half as far again, so it is easy to hit.
-function SnapRingHandleAt(Count: integer; const Offset: TVec2): integer;
+// Where each choice's handle sits on the snap ring, in degrees clockwise
+// from straight up, as seen on screen: on the side its point is on, so a
+// point above has its handle at the top. Handles on the same side sit side by
+// side round it, SNAP_RING_SPACING apart. Choices with no side, points on
+// the spot itself, are spread evenly round the ring.
+function SnapRingAngles(const Choices: TSnapArray): TSnapRingAngles;
+// Where the handle at Angle sits, from the ring's centre, in screen pixels
+function SnapRingHandle(Angle: double): TVec2;
+// The handle the pointer is on, Offset pixels from the ring's centre, or -1:
+// the one nearest in angle, within SNAP_RING_SPACING, from half the radius
+// out to half as far again, so it is easy to hit
+function SnapRingHandleAt(const Angles: TSnapRingAngles; const Offset: TVec2): integer;
 // True when a pointer Offset pixels from the ring's centre has left it, which
 // closes it during a drag: more than twice its radius away
 function SnapRingLeft(const Offset: TVec2): boolean;
@@ -484,27 +492,97 @@ begin
   Result := False;
 end;
 
-function SnapRingHandle(Index, Count: integer): TVec2;
-var
-  Angle: double;
+// Degrees clockwise from straight up, as seen on screen with y down
+function ClockAngle(const Offset: TVec2): double;
 begin
-  Angle := 2 * Pi * Index / Max(Count, 1);
-  Result := Vec2(SNAP_RING_RADIUS * Sin(Angle), -SNAP_RING_RADIUS * Cos(Angle));
+  Result := RadToDeg(ArcTan2(Offset.X, -Offset.Y));
+  if Result < 0 then
+    Result := Result + 360;
 end;
 
-function SnapRingHandleAt(Count: integer; const Offset: TVec2): integer;
+// Between two clock angles, the shorter way round
+function AngleApart(First, Second: double): double;
+begin
+  Result := Abs(First - Second);
+  if Result > 180 then
+    Result := 360 - Result;
+end;
+
+function SnapRingAngles(const Choices: TSnapArray): TSnapRingAngles;
+const
+  SLOTS = 360 div SNAP_RING_SPACING;
 var
-  Reach, Turn: double;
+  Taken: array[0..SLOTS - 1] of boolean;
+  Side: TVec2;
+  Index, Slot, Best, Wanted: integer;
+  Sided: boolean;
+begin
+  Result := nil;
+  SetLength(Result, Length(Choices));
+  Sided := False;
+  for Index := 0 to High(Choices) do
+    if Choices[Index].Kind in [snHorizontal, snVertical] then
+      Sided := True;
+  if not Sided then
+  begin
+    for Index := 0 to High(Choices) do
+      Result[Index] := 360 * Index / Length(Choices);
+    Exit;
+  end;
+  // Nearest first, each to the free slot nearest its side; between two as
+  // near, the clockwise one
+  FillChar(Taken, SizeOf(Taken), 0);
+  for Index := 0 to Min(High(Choices), SLOTS - 1) do
+  begin
+    Wanted := 0;
+    if Choices[Index].Kind in [snHorizontal, snVertical] then
+    begin
+      Side := Choices[Index].Base - Choices[Index].Position;
+      Wanted := Round(ClockAngle(Side) / SNAP_RING_SPACING) mod SLOTS;
+    end;
+    Best := -1;
+    for Slot := 0 to SLOTS - 1 do
+      if not Taken[(Wanted + Slot) mod SLOTS] then
+      begin
+        Best := (Wanted + Slot) mod SLOTS;
+        Break;
+      end
+      else if not Taken[(Wanted - Slot + SLOTS) mod SLOTS] then
+      begin
+        Best := (Wanted - Slot + SLOTS) mod SLOTS;
+        Break;
+      end;
+    Taken[Best] := True;
+    Result[Index] := Best * SNAP_RING_SPACING;
+  end;
+end;
+
+function SnapRingHandle(Angle: double): TVec2;
+begin
+  Result := Vec2(SNAP_RING_RADIUS * Sin(DegToRad(Angle)), -SNAP_RING_RADIUS * Cos(DegToRad(Angle)));
+end;
+
+function SnapRingHandleAt(const Angles: TSnapRingAngles; const Offset: TVec2): integer;
+var
+  Reach, Pointing, Apart, BestApart: double;
+  Index: integer;
 begin
   Result := -1;
   Reach := Offset.Length;
-  if (Count < 1) or (Reach < SNAP_RING_RADIUS / 2) or (Reach > SNAP_RING_RADIUS * 3 / 2) then
+  if (Reach < SNAP_RING_RADIUS / 2) or (Reach > SNAP_RING_RADIUS * 3 / 2) then
     Exit;
-  // Clockwise from straight up, in handles
-  Turn := ArcTan2(Offset.X, -Offset.Y) / (2 * Pi) * Count;
-  Result := Round(Turn) mod Count;
-  if Result < 0 then
-    Inc(Result, Count);
+  Pointing := ClockAngle(Offset);
+  // Within the spacing; between two as near, the first
+  BestApart := SNAP_RING_SPACING + 1e-9;
+  for Index := 0 to High(Angles) do
+  begin
+    Apart := AngleApart(Pointing, Angles[Index]);
+    if Apart < BestApart then
+    begin
+      Result := Index;
+      BestApart := Apart;
+    end;
+  end;
 end;
 
 function SnapRingLeft(const Offset: TVec2): boolean;

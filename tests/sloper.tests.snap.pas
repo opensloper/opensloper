@@ -69,7 +69,10 @@ type
     procedure TestDropSnapNeverOnItself;
     procedure TestChoicesAtMostEight;
     procedure TestChosenSnap;
-    procedure TestRingHandles;
+    procedure TestChoicesBothWays;
+    procedure TestRingSides;
+    procedure TestRingSameSide;
+    procedure TestRingNoSides;
     procedure TestRingHandleAt;
     procedure TestRingLeft;
   end;
@@ -522,32 +525,117 @@ begin
   AssertFalse('A is not', ChosenSnap(SnapChoices(FPattern, Vec2(50.5, 200), RADIUS), '1', Chosen));
 end;
 
-// The first straight up, the rest clockwise, as seen on screen with y down
-procedure TTestSnap.TestRingHandles;
+// Where the line through two points crosses the level of a third, the ring
+// offers all three
+procedure TTestSnap.TestChoicesBothWays;
+var
+  Pattern: TPattern;
+  Choices: TSnapArray;
 begin
-  AssertNear('first x', 0, SnapRingHandle(0, 4).X);
-  AssertNear('first up', -SNAP_RING_RADIUS, SnapRingHandle(0, 4).Y);
-  AssertNear('second right', SNAP_RING_RADIUS, SnapRingHandle(1, 4).X);
-  AssertNear('second y', 0, SnapRingHandle(1, 4).Y);
-  AssertNear('third down', SNAP_RING_RADIUS, SnapRingHandle(2, 4).Y);
-  AssertNear('fourth left', -SNAP_RING_RADIUS, SnapRingHandle(3, 4).X);
+  Pattern := TPattern.Create;
+  try
+    Pattern.AddFreePoint('A', '30', '17.5');
+    Pattern.AddFreePoint('B', '38.5', '127.5');
+    Pattern.AddFreePoint('C', '138.5', '240');
+    Pattern.AddFreePoint('E', '30', '157');
+    Pattern.Evaluate;
+    Choices := SnapChoices(Pattern, Vec2(30.5, 128), RADIUS, '3');
+    AssertEquals('A, E and B', 3, Length(Choices));
+    // Off B's level, only the line through A and E
+    Choices := SnapChoices(Pattern, Vec2(30.5, 140), RADIUS, '3');
+    AssertEquals('A and E', 2, Length(Choices));
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+// Choices lined up with points at Bases, from the spot At
+function LinedUp(const At: TVec2; const Bases: array of TVec2): TSnapArray;
+var
+  Index: integer;
+begin
+  Result := nil;
+  SetLength(Result, Length(Bases));
+  for Index := 0 to High(Bases) do
+  begin
+    if Abs(Bases[Index].X - At.X) < Abs(Bases[Index].Y - At.Y) then
+    begin
+      Result[Index].Kind := snVertical;
+      Result[Index].Position := Vec2(Bases[Index].X, At.Y);
+    end
+    else
+    begin
+      Result[Index].Kind := snHorizontal;
+      Result[Index].Position := Vec2(At.X, Bases[Index].Y);
+    end;
+    Result[Index].Base := Bases[Index];
+  end;
+end;
+
+// Each on the side its point is on, as seen on screen with y down: the
+// nearest first, here a point below, then one above and one to the left
+procedure TTestSnap.TestRingSides;
+var
+  Angles: TSnapRingAngles;
+begin
+  Angles := SnapRingAngles(LinedUp(Vec2(0, 0), [Vec2(0, 20), Vec2(0, -100), Vec2(-50, 0)]));
+  AssertEquals(3, Length(Angles));
+  AssertNear('below at the bottom', 180, Angles[0]);
+  AssertNear('above at the top', 0, Angles[1]);
+  AssertNear('left on the left', 270, Angles[2]);
+  AssertNear('top is up', -SNAP_RING_RADIUS, SnapRingHandle(Angles[1]).Y);
+  AssertNear('left is left', -SNAP_RING_RADIUS, SnapRingHandle(Angles[2]).X);
+end;
+
+// Two on the same side sit side by side round it, the nearer on it
+procedure TTestSnap.TestRingSameSide;
+var
+  Angles: TSnapRingAngles;
+begin
+  Angles := SnapRingAngles(LinedUp(Vec2(0, 0), [Vec2(0, -20), Vec2(0, -100), Vec2(0, -200)]));
+  AssertNear('nearest on top', 0, Angles[0]);
+  AssertNear('next clockwise', SNAP_RING_SPACING, Angles[1]);
+  AssertNear('then anticlockwise', 360 - SNAP_RING_SPACING, Angles[2]);
+end;
+
+// Points on the spot have no side: spread evenly
+procedure TTestSnap.TestRingNoSides;
+var
+  Choices: TSnapArray;
+  Angles: TSnapRingAngles;
+begin
+  Choices := nil;
+  SetLength(Choices, 2);
+  Choices[0].Kind := snPoint;
+  Choices[1].Kind := snPoint;
+  Angles := SnapRingAngles(Choices);
+  AssertNear('first on top', 0, Angles[0]);
+  AssertNear('second opposite', 180, Angles[1]);
 end;
 
 procedure TTestSnap.TestRingHandleAt;
+var
+  Angles: TSnapRingAngles;
 begin
-  AssertEquals('on the first', 0, SnapRingHandleAt(3, SnapRingHandle(0, 3)));
-  AssertEquals('on the third', 2, SnapRingHandleAt(3, SnapRingHandle(2, 3)));
-  // Just left of straight up is still the first's slice
-  AssertEquals('wraps round', 0, SnapRingHandleAt(4, Vec2(-10, -SNAP_RING_RADIUS)));
-  AssertEquals('between, nearer the second', 1, SnapRingHandleAt(4, Vec2(SNAP_RING_RADIUS, -10)));
-  AssertEquals('the centre is none', -1, SnapRingHandleAt(3, Vec2(2, 2)));
-  AssertEquals('too far out is none', -1, SnapRingHandleAt(3, Vec2(0, -2 * SNAP_RING_RADIUS)));
-  AssertEquals('no handles', -1, SnapRingHandleAt(0, SnapRingHandle(0, 1)));
+  Angles := nil;
+  SetLength(Angles, 3);
+  Angles[0] := 180;
+  Angles[1] := 0;
+  Angles[2] := 270;
+  AssertEquals('on the bottom', 0, SnapRingHandleAt(Angles, SnapRingHandle(180)));
+  AssertEquals('on the top', 1, SnapRingHandleAt(Angles, SnapRingHandle(0)));
+  AssertEquals('near the left', 2, SnapRingHandleAt(Angles, SnapRingHandle(250)));
+  // Just left of straight up is still the top's
+  AssertEquals('wraps round', 1, SnapRingHandleAt(Angles, Vec2(-10, -SNAP_RING_RADIUS)));
+  AssertEquals('right is none of them', -1, SnapRingHandleAt(Angles, SnapRingHandle(90)));
+  AssertEquals('the centre is none', -1, SnapRingHandleAt(Angles, Vec2(2, 2)));
+  AssertEquals('too far out is none', -1, SnapRingHandleAt(Angles, Vec2(0, -2 * SNAP_RING_RADIUS)));
+  AssertEquals('no handles', -1, SnapRingHandleAt(nil, SnapRingHandle(0)));
 end;
 
 procedure TTestSnap.TestRingLeft;
 begin
-  AssertFalse('on a handle', SnapRingLeft(SnapRingHandle(1, 2)));
+  AssertFalse('on a handle', SnapRingLeft(SnapRingHandle(90)));
   AssertFalse('just inside', SnapRingLeft(Vec2(0, 2 * SNAP_RING_RADIUS - 1)));
   AssertTrue('past twice the radius', SnapRingLeft(Vec2(2 * SNAP_RING_RADIUS + 1, 0)));
 end;

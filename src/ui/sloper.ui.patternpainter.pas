@@ -114,9 +114,9 @@ type
     // The snap marker, a guide to the point it lines up with, and what the
     // second click would make from StartAt
     procedure DrawSnap(const Snap: TSnap; Preview: TSnapPreview; const StartAt: TVec2);
-    // The snap ring round Centre, in screen pixels: a handle per name, as
-    // SnapRingHandle places them, Lit lit (-1 for none)
-    procedure DrawSnapRing(const Centre: TPoint; const Names: TStringArray; Lit: integer);
+    // The snap ring round Centre, in screen pixels: a handle per name at its
+    // angle (SnapRingAngles), Lit lit (-1 for none)
+    procedure DrawSnapRing(const Centre: TPoint; const Names: TStringArray; const Angles: TSnapRingAngles; Lit: integer);
     // The selection box between two screen corners
     procedure DrawBox(const Corner, OtherCorner: TPoint);
     // The path a drag locked to one field keeps the point on (formula suggestions)
@@ -1305,7 +1305,8 @@ begin
   end;
 end;
 
-procedure TPatternPainter.DrawSnapRing(const Centre: TPoint; const Names: TStringArray; Lit: integer);
+procedure TPatternPainter.DrawSnapRing(const Centre: TPoint; const Names: TStringArray; const Angles: TSnapRingAngles;
+  Lit: integer);
 var
   Wash, Fill, Text: TBGRAPixel;
   Index: integer;
@@ -1319,7 +1320,7 @@ begin
   FBitmap.EllipseAntialias(Centre.X, Centre.Y, SNAP_RING_RADIUS, SNAP_RING_RADIUS, SnapInk, 1);
   for Index := 0 to High(Names) do
   begin
-    Spot := Vec2(Centre.X, Centre.Y) + SnapRingHandle(Index, Length(Names));
+    Spot := Vec2(Centre.X, Centre.Y) + SnapRingHandle(Angles[Index]);
     Size := FBitmap.TextSize(Names[Index]);
     HalfHeight := Size.cy / 2 + SNAP_RING_PAD;
     HalfWidth := Max(Size.cx / 2 + SNAP_RING_PAD, HalfHeight);

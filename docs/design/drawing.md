@@ -33,7 +33,8 @@ To measure from another, use the snap ring with the Point tool:
 
 1. Press on the spot and hold the button still.
 2. After a moment a ring opens round the spot, with a handle for each point
-   it lines up with.
+   it lines up with. Each handle is on the side its point is on: a point
+   above has its handle at the top.
 3. Move onto a handle. It lights, a guide runs to its point, and the status
    bar says what letting go will make.
 4. Let go on the handle.
