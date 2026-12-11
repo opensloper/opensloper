@@ -455,8 +455,8 @@ The back is complete: a closed outline from A round to C and back up.
 The front is drafted beside the back, mirrored, with the centre front on the
 right. It follows the same steps, so this section lists them, with one
 difference: the front's points line up with the back's, so some clicks find a
-nearer point than the one wanted. Those points are tied to the right one by
-dragging.
+nearer point than the one wanted. For those, hold the button still and choose
+the right one in the snap ring.
 
 <!-- tour-step {
   "id": "front-top",
@@ -480,52 +480,47 @@ to `#half_width * 2 + 10` and Y to `0`.
 
 <!-- tour-step {
   "id": "front-centre",
-  "say": "The centre front runs down from O, but a click below O lines up with every point already there, and the nearest wins. So for each of P, Q, R and S: click straight below O, then press on the new point with the Point tool, drag it onto O, and set Across 0 and Down as the tutorial's table gives: #neck_width + 1, @neck_back_to_waist, #scye_depth * 0.6 and #scye_depth.",
+  "say": "The centre front runs down from O, but a click below O lines up with every point already there, and the nearest wins. So for each of P, Q, R and S: with the Point tool, press straight below O and hold the button still until the snap ring opens, then let go on O's handle. Set its Length as the tutorial's table gives: #neck_width + 1, @neck_back_to_waist, #scye_depth * 0.6 and #scye_depth.\n\nOr click, then choose O in From in the Properties tab.",
   "point": {"tool": "point"},
   "wait": {"objects": ["P", "Q", "R", "S"]},
   "do": [
     {"choose": "point"},
-    {"click": {"from": "O", "dx": 0, "dy": 8.2}},
-    {"drag": "P", "to": {"on": "O"}},
+    {"click": {"from": "O", "dx": 0, "dy": 8.2}, "base": "O"},
     {"choose": "select"},
     {"select": ["P"]},
-    {"set": "dx", "value": "0"},
-    {"set": "dy", "value": "#neck_width + 1"},
+    {"set": "length", "value": "#neck_width + 1"},
     {"choose": "point"},
-    {"click": {"from": "P", "dx": 0, "dy": 32.8}},
-    {"drag": "Q", "to": {"on": "O"}},
+    {"click": {"from": "P", "dx": 0, "dy": 32.8}, "base": "O"},
     {"choose": "select"},
     {"select": ["Q"]},
-    {"set": "dx", "value": "0"},
-    {"set": "dy", "value": "@neck_back_to_waist"},
+    {"set": "length", "value": "@neck_back_to_waist"},
     {"choose": "point"},
-    {"click": {"from": "P", "dx": 0, "dy": 4.1}},
-    {"drag": "R", "to": {"on": "O"}},
+    {"click": {"from": "P", "dx": 0, "dy": 4.1}, "base": "O"},
     {"choose": "select"},
     {"select": ["R"]},
-    {"set": "dx", "value": "0"},
-    {"set": "dy", "value": "#scye_depth * 0.6"},
+    {"set": "length", "value": "#scye_depth * 0.6"},
     {"choose": "point"},
-    {"click": {"from": "R", "dx": 0, "dy": 8.2}},
-    {"drag": "S", "to": {"on": "O"}},
+    {"click": {"from": "R", "dx": 0, "dy": 8.2}, "base": "O"},
     {"choose": "select"},
     {"select": ["S"]},
-    {"set": "dx", "value": "0"},
-    {"set": "dy", "value": "#scye_depth"}
+    {"set": "length", "value": "#scye_depth"}
   ],
   "more": [
-    {"page": "design/points.md#dragging-with-the-point-tool", "label": "Dragging with the Point tool"}
+    {"page": "design/drawing.md#choosing-the-point-it-is-measured-from", "label": "Choosing the point it is measured from"}
   ],
   "picture": {"image": "bodice-front-centre.png", "of": {"canvas": true}, "when": "done"}
 } -->
 
 The centre front runs down from O. A click below O lines up with every point
-already on the line, and the nearest wins, so tie each point to O as you go:
+already on the line, and the nearest wins. So measure each point from O with
+the snap ring:
 
-1. Click straight below O for the point.
-2. With the Point tool still chosen, press on the new point and drag it onto
-   O. It becomes measured from O, Across and Down.
-3. Set Across to `0` and Down as the table gives.
+1. With the Point tool, press straight below O and hold the button still. The
+   snap ring opens round the spot.
+2. Let go on O's handle. The point is measured from O, by Length and angle.
+3. Set Length as the table gives.
+
+Or click, then choose O in **From** in the Properties tab.
 
 | Point | Down from O | What it is |
 | --- | --- | --- |
@@ -538,37 +533,32 @@ already on the line, and the nearest wins, so tie each point to O as you go:
 
 <!-- tour-step {
   "id": "front-side",
-  "say": "Click left of S for T, and left of Q for U. Each lines up with a nearer point on the back, D and E, so drag T onto S and U onto Q. Set Down to 0, and Across to -#half_width for T and -(#half_width - #side_shaping) for U.",
+  "say": "Click left of S for T, and left of Q for U. Each lines up with a nearer point on the back, D and E, so hold the button still and let go on S's handle for T, and on Q's handle for U. Set Length to #half_width for T and #half_width - #side_shaping for U.",
   "point": {"tool": "point"},
   "wait": {"objects": ["T", "U"]},
   "do": [
     {"choose": "point"},
-    {"click": {"from": "S", "dx": -25, "dy": 0}},
-    {"drag": "T", "to": {"on": "S"}},
+    {"click": {"from": "S", "dx": -25, "dy": 0}, "base": "S"},
     {"choose": "select"},
     {"select": ["T"]},
-    {"set": "dx", "value": "-#half_width"},
-    {"set": "dy", "value": "0"},
+    {"set": "length", "value": "#half_width"},
     {"choose": "point"},
-    {"click": {"from": "Q", "dx": -23, "dy": 0}},
-    {"drag": "U", "to": {"on": "Q"}},
+    {"click": {"from": "Q", "dx": -23, "dy": 0}, "base": "Q"},
     {"choose": "select"},
     {"select": ["U"]},
-    {"set": "dx", "value": "-(#half_width - #side_shaping)"},
-    {"set": "dy", "value": "0"}
+    {"set": "length", "value": "#half_width - #side_shaping"}
   ]
 } -->
 
 Then the side seam. Click left of S for **T**, the underarm at the side seam,
 and left of Q for **U**, the waist at the side seam. Each also lines up with
-a point on the back, D and E, which are nearer. So drag T onto S and U onto
-Q, and set Down to `0` and Across as below. Across is negative, as they lie to
-the left:
+a point on the back, D and E, which are nearer. So hold the button still, let
+go on S's handle for T and on Q's handle for U, and set Length as below:
 
-| Point | From | Across |
+| Point | From | Length |
 | --- | --- | --- |
-| T | S | `-#half_width` |
-| U | Q | `-(#half_width - #side_shaping)` |
+| T | S | `#half_width` |
+| U | Q | `#half_width - #side_shaping` |
 
 <!-- tour-step {
   "id": "front-lines",

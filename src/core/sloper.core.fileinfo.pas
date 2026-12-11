@@ -275,6 +275,8 @@ resourcestring
   rsFileTourActionSelect = 'Selects these objects, and no others; an empty list selects nothing';
   rsFileTourActionClick = 'Clicks with the chosen tool at a place: on a point, from a point, along an edge, or at x and y';
   rsFileTourActionShift = 'Whether Shift is held for the click';
+  rsFileTourActionBase = 'A Point tool click''s point to measure from, as chosen in the snap ring: one the place lines ' +
+    'up with. Without it, the nearest';
   rsFileTourActionDrag = 'Drags this point with the chosen tool, dropping it at to: the Point tool''s re-pointing';
   rsFileTourActionTo = 'Where the dragged point is dropped, as a click''s place';
   rsFileTourPlaceOn = 'On this point';
@@ -915,6 +917,7 @@ begin
   M('steps[].do[].click.x', mkSize, rsFileTourPlaceX);
   M('steps[].do[].click.y', mkSize, rsFileTourPlaceY);
   M('steps[].do[].shift', mkFlag, rsFileTourActionShift);
+  M('steps[].do[].base', mkText, rsFileTourActionBase);
   M('steps[].do[].drag', mkText, rsFileTourActionDrag);
   M('steps[].do[].to', mkGroup, rsFileTourActionTo);
   M('steps[].do[].to.on', mkText, rsFileTourPlaceOn);

@@ -938,7 +938,7 @@
     },
     {
       "id": "front-centre",
-      "say": "The centre front runs down from O, but a click below O lines up with every point already there, and the nearest wins. So for each of P, Q, R and S: click straight below O, then press on the new point with the Point tool, drag it onto O, and set Across 0 and Down as the tutorial's table gives: #neck_width + 1, @neck_back_to_waist, #scye_depth * 0.6 and #scye_depth.",
+      "say": "The centre front runs down from O, but a click below O lines up with every point already there, and the nearest wins. So for each of P, Q, R and S: with the Point tool, press straight below O and hold the button still until the snap ring opens, then let go on O's handle. Set its Length as the tutorial's table gives: #neck_width + 1, @neck_back_to_waist, #scye_depth * 0.6 and #scye_depth.\n\nOr click, then choose O in From in the Properties tab.",
       "section": "6-the-front",
       "point": {
         "tool": "point"
@@ -960,13 +960,8 @@
             "from": "O",
             "dx": 0,
             "dy": 8.2
-          }
-        },
-        {
-          "drag": "P",
-          "to": {
-            "on": "O"
-          }
+          },
+          "base": "O"
         },
         {
           "choose": "select"
@@ -977,11 +972,7 @@
           ]
         },
         {
-          "set": "dx",
-          "value": "0"
-        },
-        {
-          "set": "dy",
+          "set": "length",
           "value": "#neck_width + 1"
         },
         {
@@ -992,13 +983,8 @@
             "from": "P",
             "dx": 0,
             "dy": 32.8
-          }
-        },
-        {
-          "drag": "Q",
-          "to": {
-            "on": "O"
-          }
+          },
+          "base": "O"
         },
         {
           "choose": "select"
@@ -1009,11 +995,7 @@
           ]
         },
         {
-          "set": "dx",
-          "value": "0"
-        },
-        {
-          "set": "dy",
+          "set": "length",
           "value": "@neck_back_to_waist"
         },
         {
@@ -1024,13 +1006,8 @@
             "from": "P",
             "dx": 0,
             "dy": 4.1
-          }
-        },
-        {
-          "drag": "R",
-          "to": {
-            "on": "O"
-          }
+          },
+          "base": "O"
         },
         {
           "choose": "select"
@@ -1041,11 +1018,7 @@
           ]
         },
         {
-          "set": "dx",
-          "value": "0"
-        },
-        {
-          "set": "dy",
+          "set": "length",
           "value": "#scye_depth * 0.6"
         },
         {
@@ -1056,13 +1029,8 @@
             "from": "R",
             "dx": 0,
             "dy": 8.2
-          }
-        },
-        {
-          "drag": "S",
-          "to": {
-            "on": "O"
-          }
+          },
+          "base": "O"
         },
         {
           "choose": "select"
@@ -1073,18 +1041,14 @@
           ]
         },
         {
-          "set": "dx",
-          "value": "0"
-        },
-        {
-          "set": "dy",
+          "set": "length",
           "value": "#scye_depth"
         }
       ],
       "more": [
         {
-          "page": "design/points.md#dragging-with-the-point-tool",
-          "label": "Dragging with the Point tool"
+          "page": "design/drawing.md#choosing-the-point-it-is-measured-from",
+          "label": "Choosing the point it is measured from"
         }
       ],
       "picture": {
@@ -1097,7 +1061,7 @@
     },
     {
       "id": "front-side",
-      "say": "Click left of S for T, and left of Q for U. Each lines up with a nearer point on the back, D and E, so drag T onto S and U onto Q. Set Down to 0, and Across to -#half_width for T and -(#half_width - #side_shaping) for U.",
+      "say": "Click left of S for T, and left of Q for U. Each lines up with a nearer point on the back, D and E, so hold the button still and let go on S's handle for T, and on Q's handle for U. Set Length to #half_width for T and #half_width - #side_shaping for U.",
       "section": "6-the-front",
       "point": {
         "tool": "point"
@@ -1117,13 +1081,8 @@
             "from": "S",
             "dx": -25,
             "dy": 0
-          }
-        },
-        {
-          "drag": "T",
-          "to": {
-            "on": "S"
-          }
+          },
+          "base": "S"
         },
         {
           "choose": "select"
@@ -1134,12 +1093,8 @@
           ]
         },
         {
-          "set": "dx",
-          "value": "-#half_width"
-        },
-        {
-          "set": "dy",
-          "value": "0"
+          "set": "length",
+          "value": "#half_width"
         },
         {
           "choose": "point"
@@ -1149,13 +1104,8 @@
             "from": "Q",
             "dx": -23,
             "dy": 0
-          }
-        },
-        {
-          "drag": "U",
-          "to": {
-            "on": "Q"
-          }
+          },
+          "base": "Q"
         },
         {
           "choose": "select"
@@ -1166,12 +1116,8 @@
           ]
         },
         {
-          "set": "dx",
-          "value": "-(#half_width - #side_shaping)"
-        },
-        {
-          "set": "dy",
-          "value": "0"
+          "set": "length",
+          "value": "#half_width - #side_shaping"
         }
       ]
     },

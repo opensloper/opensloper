@@ -502,6 +502,7 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `steps[].do[].click.x` | number |  | In open space: how far across in the pattern, in its unit, with y |
 | `steps[].do[].click.y` | number |  | In open space: how far down in the pattern, in its unit, with x |
 | `steps[].do[].shift` | true or false |  | Whether Shift is held for the click |
+| `steps[].do[].base` | text |  | A Point tool click's point to measure from, as chosen in the snap ring: one the place lines up with. Without it, the nearest |
 | `steps[].do[].drag` | text |  | Drags this point with the chosen tool, dropping it at to: the Point tool's re-pointing |
 | `steps[].do[].to` | group |  | Where the dragged point is dropped, as a click's place |
 | `steps[].do[].to.on` | text |  | On this point |

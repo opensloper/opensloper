@@ -297,54 +297,54 @@
       "type": "offsetPoint",
       "name": "P",
       "base": 36,
-      "mode": "cartesian",
-      "dx": "0",
-      "dy": "{5} + 1"
+      "mode": "polar",
+      "length": "{5} + 1",
+      "angle": "270"
     },
     {
       "id": 38,
       "type": "offsetPoint",
       "name": "Q",
       "base": 36,
-      "mode": "cartesian",
-      "dx": "0",
-      "dy": "@neck_back_to_waist"
+      "mode": "polar",
+      "length": "@neck_back_to_waist",
+      "angle": "270"
     },
     {
       "id": 39,
       "type": "offsetPoint",
       "name": "R",
       "base": 36,
-      "mode": "cartesian",
-      "dx": "0",
-      "dy": "{4} * 0.6"
+      "mode": "polar",
+      "length": "{4} * 0.6",
+      "angle": "270"
     },
     {
       "id": 40,
       "type": "offsetPoint",
       "name": "S",
       "base": 36,
-      "mode": "cartesian",
-      "dx": "0",
-      "dy": "{4}"
+      "mode": "polar",
+      "length": "{4}",
+      "angle": "270"
     },
     {
       "id": 41,
       "type": "offsetPoint",
       "name": "T",
       "base": 40,
-      "mode": "cartesian",
-      "dx": "-{3}",
-      "dy": "0"
+      "mode": "polar",
+      "length": "{3}",
+      "angle": "180"
     },
     {
       "id": 42,
       "type": "offsetPoint",
       "name": "U",
       "base": 38,
-      "mode": "cartesian",
-      "dx": "-({3} - {7})",
-      "dy": "0"
+      "mode": "polar",
+      "length": "{3} - {7}",
+      "angle": "180"
     },
     {
       "id": 43,

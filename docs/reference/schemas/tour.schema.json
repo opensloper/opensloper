@@ -226,6 +226,10 @@
                   "description": "Whether Shift is held for the click",
                   "type": "boolean"
                 },
+                "base": {
+                  "description": "A Point tool click's point to measure from, as chosen in the snap ring: one the place lines up with. Without it, the nearest",
+                  "type": "string"
+                },
                 "drag": {
                   "description": "Drags this point with the chosen tool, dropping it at to: the Point tool's re-pointing",
                   "type": "string"
