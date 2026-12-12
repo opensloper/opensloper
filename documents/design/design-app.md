@@ -133,7 +133,7 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
 - One undo step, *Change point measurement*. Undo brings the formula back.
 - The API's `convert_point` takes `mode` (`length` or `ratio`) for `alongEdgePoint` and `betweenPoint`, and `end` (`start` or `end`) for `alongEdgePoint`. The same mode and end are refused as already so.
 
-**Choosing the snap target** (issue #365). A spot can line up with several points, and the nearest wins. The snap ring lets the user pick another. It works with the Point tool, when placing a point and when re-pointing one by dragging.
+**Choosing the snap target** (issue #365). A spot can line up with several points, and the nearest wins. The snap ring lets the user pick another. It works with the Point tool, when placing a point and when re-pointing one by dragging. It works with the Line and Curve tools too, for each point they place (issue #372).
 
 - **Candidates** (`SnapChoices` in `Sloper.Editor.Snap`), nearest first, so the first is what a plain click or drop gives:
   - Placing: the points a spot lines up with, level or square, when nothing nearer wins (a point, a crossing or an edge, as `FindSnap` orders them).
@@ -141,8 +141,13 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - A drop leaves out the dragged point and what `RebasePointStep` would refuse, such as a point placed from it.
   - At most eight; the nearest are kept.
   - A plain drop lands as `FindDropSnap` says: the first candidate, else what `FindSnap` finds, in open space where that lines up only with a point left out.
+  - A line's end, given its start (Line and Curve tools): the points the spot lines up with, as for placing, and the start among them, first. The first is `FindLineEndSnap`'s.
+    - The start comes first even when it is not a point yet: a line begun in open space can end level with its start. Its handle is labelled *the start*, as the status bar names it.
+    - "Across and down from the start", what open space makes, is not a candidate. A spot lined up with one other point snaps to it, as now, and opens no ring.
+  - A line's first click has no start, so it offers what placing does.
 - **Opening the ring.** The user holds the button still on a spot with two or more candidates for `SNAP_RING_HOLD_MS` (400 ms): pressed there to place a point, or paused there while dragging one. A quick click or drop works as before.
-  - The desktop Point tool places a point when the button is let go, not pressed, so a hold can open the ring. The other tools are unchanged.
+  - The desktop Point, Line and Curve tools place a point when the button is let go, not pressed, so a hold can open the ring. The other tools are unchanged.
+  - The hold, the ring and placing on release live in `TSnapTool`, which `TPointTool` and `TEdgeTool` share. The web's `SnapTool` already serves all three.
 - **The ring.** Round the spot, one handle per candidate, each labelled with its point's name. The snap mark stays on the spot, drawn over the ring.
   - Each handle is on the side its point is on (`SnapRingAngles`): a point above has its handle at the top, one to the left on the left. So each handle points the way its guide runs.
   - Handles on the same side sit side by side round it, `SNAP_RING_SPACING` (45°) apart. Nearest first, each takes the free place nearest its side.
@@ -155,7 +160,9 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - While dragging, moving the pointer more than twice the ring's radius from the spot closes it, and the drag goes on.
 - **One candidate.** No ring. A drop lined up with one point re-links to it, as above.
 - **Both apps.** The shared Pascal decides the candidates and what each makes. The web asks for them with `editor_snap_choices`. `editor_tool_click` and `editor_rebase_point` take the chosen point as `base`, refused when it is not a candidate of the spot.
-- **Later:** the Line and Curve tools, and a tour step's click naming its `base`, so the tutorials can drop the steps that drag a new point onto the one wanted.
+  - For a line's end, `editor_snap_choices` takes `start`, the line's start as `editor_tool_click` gives it. A start in open space has no point, so its choice has no `id`.
+  - `editor_tool_click` takes `base` for the `line` and `curve` tools too. Leaving it out gives the first candidate, which is the start whenever the spot lines up with it. So a start not yet a point needs no name.
+- **Curve tool's Shift+click**, which carries the last curve on, works as before. Shift decides which edge the new end joins; the ring decides what the end is placed from.
 
 The canvas feels like Inkscape, but every point records how it was placed relative to others. Inkscape itself was rejected as the drawing tool: it stores absolute coordinates.
 
@@ -167,6 +174,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 - A later click in open space makes an offset point across and down from the line's start, the point before (`LineEndSnap`, snap kind `offset`). The chain hangs together: moving the first point moves the outline.
 - Clicks on a point, crossing or edge, or level with or square to the start, snap as above; level and square ones stay offsets by length and angle.
 - Lining up with the start comes first, also while the start is still open space and not yet a point (`FindLineEndSnap`). So a line begun in open space can end level with its start, as an offset by length from it.
+- A spot that lines up with the start and with other points opens the snap ring on a hold, to measure from another (see Choosing the snap target, issue #372). A quick click still takes the start.
 - Each point reads the one before, so changing an offset moves every point after it. Detaching a deleted point in the middle places the next from the one before. Changing which point an offset is from is issue #115.
 
 **Canvas** (`Sloper.UI.Canvas`, with the LCL-free `Sloper.Editor.View`, `Sloper.Editor.Scene`, `Sloper.UI.CanvasInput`, `Sloper.Core.Drag`):
