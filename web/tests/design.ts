@@ -1050,6 +1050,33 @@ try {
   await clickAt(page, box, 200, 120);
   await waitForData(page, 'undo', 'Add line');
   await page.keyboard.press('Escape');
+  // A line's end held still level with its start, not a point yet, and below
+  // the first line's start opens the snap ring; letting go on that point's
+  // handle, at the top, measures the end from it (#372)
+  const firstLine = await bodyData(page, 'selection');
+  await clickAt(page, box, 220, 200);
+  const lineEnd = { x: box.x + 60, y: box.y + 200 };
+  await page.mouse.move(lineEnd.x, lineEnd.y);
+  await page.mouse.down();
+  await page.waitForFunction(() => document.querySelector('#status')?.textContent?.includes('the start') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  await page.mouse.move(lineEnd.x, lineEnd.y - 30);
+  await page.mouse.move(lineEnd.x, lineEnd.y - 56);
+  await page.waitForFunction(() => document.querySelector('#status')?.textContent?.includes('below') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  await page.mouse.up();
+  await page.waitForFunction(
+    (before) => (document.body.dataset.selection ?? before) !== before,
+    { timeout: TIMEOUT_MS },
+    firstLine,
+  );
+  await waitForData(page, 'undo', 'Add line');
+  await page.keyboard.press('Escape');
+  await pressWithMod(page, 'z');
+  await page.waitForSelector('#toolbar button[title="Redo Add line"]', { timeout: TIMEOUT_MS });
 
   // The Tools box: the line made a curve, one undo step, then a command the
   // selection does not fit, refused with the reason; the box goes back to its caption

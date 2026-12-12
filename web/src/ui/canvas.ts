@@ -1264,7 +1264,7 @@ export class PatternCanvas implements CanvasToolHost {
       this.pressShift = event.shiftKey;
       this.pressKeep = isMac() ? event.metaKey : event.ctrlKey;
       if (this.tool !== SELECT_TOOL) {
-        this.tools.get(this.tool)?.press(at);
+        this.tools.get(this.tool)?.press(at, this.pressShift);
       }
       this.selectedBefore = [this.selectedBefore[1], this.selection.size === 1 ? [...this.selection].join('') : ''];
       this.pressGrip = undefined;

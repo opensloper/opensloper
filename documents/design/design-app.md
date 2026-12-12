@@ -154,13 +154,14 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - Points on the spot itself, for a drop onto several, have no side. Their handles are spread evenly, the first at the top.
   - Its size and hit areas are shared (`SnapRingHandle`, `SnapRingHandleAt`, `SnapRingLeft` in `Sloper.Editor.Snap`): radius `SNAP_RING_RADIUS` (56 px). The pointer is on the handle nearest in angle, within 45°, from half the radius out to one and a half, so it is easy to hit.
   - Desktop: the canvas's hold timer (`StartHold`, `HoldElapsed` in `Sloper.UI.CanvasTools`) and `TPatternPainter.DrawSnapRing`.
-  - Web: the Point tool (`SnapTool` in `canvasTools.ts`) times the hold itself, from the canvas's `press`. It draws with `drawSnapRing` in `patternPainter.ts`. `web/src/editor/snapRing.ts` copies the hit areas, and the engine gives each handle's `angle` and point `name` in `editor_snap_choices`.
+  - Web: `SnapTool` in `canvasTools.ts` times the hold itself, from the canvas's `press`, for the Point, Line and Curve tools. A Line or Curve press that moves is still a click, where it is let go. It draws with `drawSnapRing` in `patternPainter.ts`. `web/src/editor/snapRing.ts` copies the hit areas, and the engine gives each handle's `angle` and point `name` in `editor_snap_choices`.
   - The handle under the pointer lights. A line runs from the spot to its point, and the status bar says what letting go there makes.
   - Let go on a handle: that candidate. Let go anywhere else: the first, the nearest, as a plain click or drop. Escape: nothing is made or changed.
   - While dragging, moving the pointer more than twice the ring's radius from the spot closes it, and the drag goes on.
 - **One candidate.** No ring. A drop lined up with one point re-links to it, as above.
 - **Both apps.** The shared Pascal decides the candidates and what each makes. The web asks for them with `editor_snap_choices`. `editor_tool_click` and `editor_rebase_point` take the chosen point as `base`, refused when it is not a candidate of the spot.
   - For a line's end, `editor_snap_choices` takes `start`, the line's start as `editor_tool_click` gives it. A start in open space has no point, so its choice has no `id`.
+  - A line's first click chosen in the ring sends `base` too. The web keeps it in the `start` group it sends with each later call, so the start stays the choice and is not snapped again to the nearest. A base no longer a choice there is refused.
   - `editor_tool_click` takes `base` for the `line` and `curve` tools too. Leaving it out gives the first candidate, which is the start whenever the spot lines up with it. So a start not yet a point needs no name.
 - **Curve tool's Shift+click**, which carries the last curve on, works as before. Shift decides which edge the new end joins; the ring decides what the end is placed from.
 

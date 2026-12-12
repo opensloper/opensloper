@@ -78,6 +78,7 @@ type
     // The ring for a Line or Curve tool's end (#372)
     procedure TestLineEndSnapChoices;
     procedure TestLineClickChoosesBase;
+    procedure TestLineStartChoosesBase;
     procedure TestShapeTools;
     // A region with a piece already selects it
     procedure TestPieceTool;
@@ -836,6 +837,40 @@ begin
   Call('editor_tool_click', '{"tool": "curve", "start": {"x": 0, "y": 100, "radius": 2}, "x": 300, "y": 200.5, ' +
     '"radius": 2, "base": "A"}');
   AssertFalse('refused', Answer.Booleans['done']);
+  AssertEquals('says why', Format(rsToolNotAChoice, ['A']), Answer.Strings['message']);
+end;
+
+// A line's first click chosen in the ring: its start is placed from that point
+procedure TTestEditorServer.TestLineStartChoosesBase;
+var
+  Pattern: TPattern;
+  Index: integer;
+  StartPoint: TDraftObject;
+begin
+  AddSquare;
+  Pattern := FServer.Document.Pattern;
+  // Level with D and C: C is nearer, D chosen
+  Call('editor_tool_click', '{"tool": "line", "x": 300, "y": 100.5, "radius": 2, "base": "D"}');
+  AssertTrue('started', Answer.Booleans['started']);
+  Call('editor_snap_choices', '{"start": {"x": 300, "y": 100.5, "radius": 2, "base": "D"}, "x": 300, "y": 300.5, ' +
+    '"radius": 2}');
+  AssertEquals('only the start lines up', 1, Answer.Arrays['choices'].Count);
+  AssertTrue('not a point yet', Answer.Arrays['choices'].Objects[0].Nulls['id']);
+  AssertNear('below the chosen start', 300, Answer.Arrays['choices'].Objects[0].Floats['x'], TOLERANCE);
+  Call('editor_tool_click', '{"tool": "line", "start": {"x": 300, "y": 100.5, "radius": 2, "base": "D"}, "x": 300, ' +
+    '"y": 300.5, "radius": 2}');
+  AssertTrue('made', Answer.Booleans['done']);
+  // The start is the first of the two points made
+  Index := Pattern.ObjectCount - 1;
+  while not (Pattern.Objects[Index] is TPointObject) do
+    Dec(Index);
+  Dec(Index);
+  StartPoint := Pattern.Objects[Index];
+  AssertTrue('an offset', StartPoint is TOffsetPoint);
+  AssertEquals('from D, not the nearer C', IntToStr(IdOf('D')), TOffsetPoint(StartPoint).Base);
+  // A base the spot does not line up with is refused at the first click
+  Call('editor_tool_click', '{"tool": "line", "x": 300, "y": 100.5, "radius": 2, "base": "A"}');
+  AssertFalse('not started', Answer.Booleans['started']);
   AssertEquals('says why', Format(rsToolNotAChoice, ['A']), Answer.Strings['message']);
 end;
 

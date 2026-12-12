@@ -29,7 +29,7 @@ with, and the status bar says what the click will make, such as *New point
 ### Choosing the point it is measured from
 
 A spot can line up with several points. A click measures from the nearest.
-To measure from another, use the snap ring with the Point tool:
+To measure from another, use the snap ring with the Point, Line or Curve tool:
 
 1. Press on the spot and hold the button still.
 2. After a moment a ring opens round the spot, with a handle for each point
@@ -40,8 +40,12 @@ To measure from another, use the snap ring with the Point tool:
 4. Let go on the handle.
 
 Letting go anywhere else uses the nearest point, as a click does. Press
-++escape++ to make nothing. The Point tool makes its point when you let go of
+++escape++ to make nothing. These tools make their point when you let go of
 the button, so a quick click works as before.
+
+While drawing a line, the point it starts from is always offered first, as
+*the start* until it is made. So a click level with the start measures from
+it, and the ring can measure from another point instead.
 
 Distances are rounded to a tenth of a millimetre (or 0.1 cm, 0.01 in in those
 units), ready to be replaced by a formula in the Properties tab. When a snap
