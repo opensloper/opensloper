@@ -135,8 +135,8 @@ begin
     // Written back as read, with only what is not the default
     AssertTrue(Err, Again.LoadFromText(Tour.SaveToText, Err));
     AssertEquals(Tour.SaveToText, Again.SaveToText);
-    AssertTrue('only the image when the rest is the default', Pos('"picture": {' + LineEnding + '        "image": "tote-line.png"' +
-      LineEnding + '      }', Tour.SaveToText) > 0);
+    AssertTrue('only the image when the rest is the default', Pos('"picture": {' + #10 + '        "image": "tote-line.png"' +
+      #10 + '      }', Tour.SaveToText) > 0);
     // One file a picture
     AssertFalse('a repeated picture', Tour.LoadFromText(HEAD + '"steps": [' +
       '{"id": "a", "say": "A", "picture": {"image": "same.png", "of": {"canvas": true}}},' +
