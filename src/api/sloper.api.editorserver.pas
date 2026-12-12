@@ -319,17 +319,20 @@ resourcestring
   rsEditorRebaseSnap = 'Where the Point tool''s drag from a point would drop, and what the drop would do: onto ' +
     'another point, or level with or square to one, place the dragged one across and down from it; in open space, ' +
     'make it free.';
-  rsEditorSnapChoices = 'The points the snap ring offers for a Point tool click, or with `from` for the drop of a ' +
-    'drag from a point, nearest first; the first is what a plain click or drop does. A click: the points the spot ' +
-    'lines up with, when no point, crossing or edge is there. A drop: the points on the spot, else those it lines ' +
-    'up with, leaving out the dragged point and those that read it. At most eight.';
+  rsEditorSnapChoices = 'The points the snap ring offers for a Point tool click, with `start` for a Line or Curve ' +
+    'tool''s end, or with `from` for the drop of a drag from a point, nearest first; the first is what a plain click ' +
+    'or drop does. A click: the points the spot lines up with, when no point, crossing or edge is there. A line''s ' +
+    'end: the same, its start first when the spot lines up with it. A drop: the points on the spot, else those it ' +
+    'lines up with, leaving out the dragged point and those that read it. At most eight.';
+  rsEditorSnapChoicesStart = 'For a Line or Curve tool''s end: the line''s start, as editor_tool_click takes it';
   rsEditorSnapChoicesFrom = 'For a drop: where the drag started, a group of `x`, `y` and `radius`, which must be on ' +
     'a point';
-  rsEditorSnapChoicesReturns = '`choices`, a list of `id` and `name`, the point placed from, `kind`, `x` and `y`, where the ' +
+  rsEditorSnapChoicesReturns = '`choices`, a list of `id` and `name`, the point placed from (`id` null for a ' +
+    'line''s start that is not a point yet), `kind`, `x` and `y`, where the ' +
     'point goes, `description`, what the status bar says, and `angle`, where its handle sits on the ring, in ' +
     'degrees clockwise from straight up, on the side its point is on';
   rsEditorBase = 'The point chosen in the snap ring to place from, one of editor_snap_choices''; refused when it is ' +
-    'not one. Leave it out for the nearest';
+    'not one. Leave it out for the nearest. For the point, line and curve tools; a line''s start comes first';
   rsEditorRebaseFrom = 'Where the drag started: a group of `x`, `y` and `radius`, which must be on a point';
   rsEditorRebaseSnapReturns = 'As editor_snap gives it, with `from`, the dragged point (`id`, `x`, `y`), or null ' +
     'when the drag did not start on a point';
@@ -348,6 +351,7 @@ resourcestring
     'keep as `start`; `select`, the IDs to select, or null to leave the selection; `message` for the status bar; ' +
     'for line and curve, `end`, where the next one starts (`x`, `y`), and for a curve `curve`, the edge to carry on';
   rsEditorBusy = 'Finish the drag first';
+  rsEditorFromOrStart = 'Give `from` for a drop or `start` for a line''s end, not both';
   rsEditorFileName = 'The pattern file''s name, for the {pattern.name} field in notes; by default the file it was opened from';
   rsEditorNoteMargin = 'How near a note''s text must be, in mm; 0 by default';
   rsEditorLabelKeys = 'Which objects the canvas labels: in contextual mode the hovered object, the selection with ' +
@@ -864,6 +868,7 @@ begin
     AddApiParam(Built, 'base', apReference, False, rsEditorBase);
     AddApiMethod(Built, 'editor_snap_choices', rsEditorSnapChoices, rsEditorSnapChoicesReturns, True);
     AddApiParam(Built, 'from', apGroup, False, rsEditorSnapChoicesFrom);
+    AddApiParam(Built, 'start', apGroup, False, rsEditorSnapChoicesStart);
     AddApiParam(Built, 'x', apNumber, True, rsEditorX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorY);
     AddApiParam(Built, 'radius', apNumber, True, rsEditorRadius);
@@ -1948,6 +1953,7 @@ end;
 function TEditorApiServer.DoSnapChoices(Params: TJSONObject): TJSONData;
 var
   Group: TJSONData;
+  Start: TJSONObject;
   PointKey: string;
   Found: TSnapArray;
   Angles: TSnapRingAngles;
@@ -1957,6 +1963,9 @@ var
 begin
   PointKey := '';
   Group := Params.Find('from');
+  Start := StartGroup(Params);
+  if Assigned(Group) and Assigned(Start) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, rsEditorFromOrStart);
   if Assigned(Group) then
   begin
     PointKey := RebaseFrom(Params);
@@ -1965,13 +1974,25 @@ begin
       Exit(TJSONObject.Create(['choices', TJSONArray.Create]));
   end;
   Choices := TJSONArray.Create;
-  Found := SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey);
+  if Assigned(Start) then
+    Found := LineEndChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), SnapOf(Start, ''))
+  else
+    Found := SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey);
   Angles := SnapRingAngles(Found);
   for Index := 0 to High(Found) do
   begin
     Item := SnapToJSON(Found[Index]);
-    Item.Add('id', KeyToJSON(Found[Index].PointKey));
-    Item.Add('name', Document.Pattern.FindNode(Found[Index].PointKey).DisplayName);
+    // A line's start that is not a point yet
+    if Found[Index].PointKey = '' then
+    begin
+      Item.Add('id', TJSONNull.Create);
+      Item.Add('name', rsSnapTheStart);
+    end
+    else
+    begin
+      Item.Add('id', KeyToJSON(Found[Index].PointKey));
+      Item.Add('name', Document.Pattern.FindNode(Found[Index].PointKey).DisplayName);
+    end;
     if PointKey = '' then
       Item.Add('description', SnapDescription(Document.Pattern, Found[Index]))
     else
@@ -2037,7 +2058,7 @@ begin
     Click.StartAt := PlaceOf(Group);
   if (ToolName = 'curve') and Assigned(Params.Find('extend')) then
     Click.ExtendCurve := Reference(Params, 'extend', False);
-  if (ToolName = 'point') and Assigned(Params.Find('base')) then
+  if ((ToolName = 'point') or (ToolName = 'line') or (ToolName = 'curve')) and Assigned(Params.Find('base')) then
     Click.Base := Reference(Params, 'base', False);
   Edit := ToolClickStep(Document, Click, EndKey);
   Answer := EditToJSON(Edit);

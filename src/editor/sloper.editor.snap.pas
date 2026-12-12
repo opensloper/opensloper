@@ -85,6 +85,12 @@ function SnapChoices(Pattern: TPattern; const At: TVec2; Radius: double; const D
 // SnapChoices, else FindSnap's, open space where that only lines up with a
 // point SnapChoices leaves out
 function FindDropSnap(Pattern: TPattern; const At: TVec2; Radius: double; const DragKey: string): TSnap;
+// The snaps a Line or Curve's second click at At could make, Start being
+// its first, for the snap ring, nearest first, at most SNAP_CHOICES_MAX: the
+// points the spot lines up with, as SnapChoices gives them, with the start
+// first when it lines up with it, also while it is not a point yet (its
+// PointKey is then ''). The first is FindLineEndSnap's.
+function LineEndChoices(Pattern: TPattern; const At: TVec2; Radius: double; const Start: TSnap): TSnapArray;
 // The choice placed from the point BaseKey; False when none is
 function ChosenSnap(const Choices: TSnapArray; const BaseKey: string; out Snap: TSnap): boolean;
 // Where each choice's handle sits on the snap ring, in degrees clockwise
@@ -476,6 +482,39 @@ begin
     Result.Kind := snFree;
     Result.Position := At;
   end;
+end;
+
+function LineEndChoices(Pattern: TPattern; const At: TVec2; Radius: double; const Start: TSnap): TSnapArray;
+var
+  Lined, Choice: TSnap;
+  Anchor: TEvalNode;
+  StartKey: string;
+  Gap: double;
+  StartLinesUp: boolean;
+begin
+  Result := nil;
+  // A point, a crossing or an edge wins outright, as in FindSnap
+  if Assigned(PointAt(Pattern, At, Radius)) or (Length(NearbyEdges(Pattern, At, Radius)) > 0) then
+    Exit;
+  Lined := Default(TSnap);
+  Lined.Position := At;
+  Gap := MaxDouble;
+  StartKey := '';
+  // As FindLineEndSnap: a start that is a point lines up only when usable
+  if Start.Kind = snPoint then
+  begin
+    StartKey := Start.PointKey;
+    Anchor := Pattern.FindNode(StartKey);
+    StartLinesUp := (Anchor is TPointObject) and IsUsable(Pattern, TPointObject(Anchor)) and
+      LineUp(TPointObject(Anchor), At, Radius, Lined, Gap);
+  end
+  else
+    StartLinesUp := LineUpAt(Start.Position, '', At, Radius, Lined, Gap);
+  if StartLinesUp then
+    Insert(Lined, Result, 0);
+  for Choice in SnapChoices(Pattern, At, Radius) do
+    if (Length(Result) < SNAP_CHOICES_MAX) and ((StartKey = '') or (Choice.PointKey <> StartKey)) then
+      Insert(Choice, Result, Length(Result));
 end;
 
 function ChosenSnap(const Choices: TSnapArray; const BaseKey: string; out Snap: TSnap): boolean;
