@@ -11,7 +11,7 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
-## Unreleased
+## 0.13.0 — 2026-12-12
 
 - The snap ring works with the Line and Curve tools too: hold the button still where a line's point lines up with several points to choose the one it is measured from. While drawing, the line's start is offered first, as *the start* until it is made. These tools now make their point when the button is let go. Desktop and web (#372).
 - With the Point tool, a point dragged and let go level with, or straight above or below, another point is placed from that point, across and down, instead of becoming a free point. Where the drop lines up with several points, the nearest wins (#365).
