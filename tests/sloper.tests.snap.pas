@@ -75,6 +75,11 @@ type
     procedure TestRingNoSides;
     procedure TestRingHandleAt;
     procedure TestRingLeft;
+    // The ring for a Line or Curve tool's end (#372)
+    procedure TestLineEndChoicesStartFirst;
+    procedure TestLineEndChoicesUnmadeStart;
+    procedure TestLineEndChoicesOnSomething;
+    procedure TestLineClickChoosesBase;
   end;
 
 implementation
@@ -638,6 +643,111 @@ begin
   AssertFalse('on a handle', SnapRingLeft(SnapRingHandle(90)));
   AssertFalse('just inside', SnapRingLeft(Vec2(0, 2 * SNAP_RING_RADIUS - 1)));
   AssertTrue('past twice the radius', SnapRingLeft(Vec2(2 * SNAP_RING_RADIUS + 1, 0)));
+end;
+
+// The start comes first, though B lines up more closely, as FindLineEndSnap
+// gives it; a start that does not line up keeps the nearest first
+procedure TTestSnap.TestLineEndChoicesStartFirst;
+var
+  Start: TSnap;
+  Choices: TSnapArray;
+begin
+  Start := Snap(0, 0);
+  AssertTrue('the start is A', (Start.Kind = snPoint) and (Start.PointKey = '1'));
+  // Level with A and B, beyond Line_A_B's end
+  Choices := LineEndChoices(FPattern, Vec2(300, 0.5), RADIUS, Start);
+  AssertEquals('both', 2, Length(Choices));
+  AssertEquals('A first', '1', Choices[0].PointKey);
+  AssertEquals('then B', '2', Choices[1].PointKey);
+  AssertEquals('the first is FindLineEndSnap''s', FindLineEndSnap(FPattern, Vec2(300, 0.5), RADIUS, Start).PointKey,
+    Choices[0].PointKey);
+  // Square to B and level with C; A lines up with neither
+  Choices := LineEndChoices(FPattern, Vec2(100.5, 50.8), RADIUS, Start);
+  AssertEquals('B and C', 2, Length(Choices));
+  AssertEquals('B first, the nearer', '2', Choices[0].PointKey);
+  // With C the start, C comes first
+  Choices := LineEndChoices(FPattern, Vec2(100.5, 50.8), RADIUS, Snap(50, 50));
+  AssertEquals('C first', '3', Choices[0].PointKey);
+  AssertEquals('then B', '2', Choices[1].PointKey);
+  // Lined up with the start alone: one choice, so no ring
+  AssertEquals('only A', 1, Length(LineEndChoices(FPattern, Vec2(0.5, 200), RADIUS, Start)));
+end;
+
+// A start in open space comes first, with no point
+procedure TTestSnap.TestLineEndChoicesUnmadeStart;
+var
+  Start: TSnap;
+  Choices: TSnapArray;
+  Angles: TSnapRingAngles;
+begin
+  Start := Snap(300, 300);
+  Choices := LineEndChoices(FPattern, Vec2(100.5, 300.6), RADIUS, Start);
+  AssertEquals('the start and B', 2, Length(Choices));
+  AssertTrue('level with the start', Choices[0].Kind = snHorizontal);
+  AssertEquals('not a point yet', '', Choices[0].PointKey);
+  AssertTrue('square to B', (Choices[1].Kind = snVertical) and (Choices[1].PointKey = '2'));
+  // The start's handle is on its side, the right; B's at the top
+  Angles := SnapRingAngles(Choices);
+  AssertNear('the start on the right', 90, Angles[0]);
+  AssertNear('B on top', 0, Angles[1]);
+end;
+
+procedure TTestSnap.TestLineEndChoicesOnSomething;
+var
+  Start: TSnap;
+begin
+  Start := Snap(300, 300);
+  AssertEquals('on a point', 0, Length(LineEndChoices(FPattern, Vec2(99, 1), RADIUS, Start)));
+  AssertEquals('on an edge', 0, Length(LineEndChoices(FPattern, Vec2(20, 1), RADIUS, Start)));
+  AssertEquals('in open space', 0, Length(LineEndChoices(FPattern, Vec2(200, 200), RADIUS, Start)));
+end;
+
+// A line's end placed from the point chosen, not the start; a point that is
+// not a choice is refused
+procedure TTestSnap.TestLineClickChoosesBase;
+var
+  Document: TPatternDocument;
+  Click: TToolClick;
+  Edit: TSelectionEdit;
+  EndKey: string;
+  Made: TDraftObject;
+begin
+  Document := TPatternDocument.Create;
+  try
+    Document.Pattern.AddFreePoint('A', '0', '0');
+    Document.Pattern.AddFreePoint('B', '100', '0');
+    Document.Pattern.AddFreePoint('C', '200', '-100');
+    Document.Pattern.Evaluate;
+    Click := Default(TToolClick);
+    Click.Tool := 'line';
+    Click.Radius := RADIUS;
+    Click.HasStart := True;
+    Click.Start := FindSnap(Document.Pattern, Vec2(0, 0), RADIUS);
+    Click.StartAt := Vec2(0, 0);
+    // Level with A and straight below C
+    Click.At := Vec2(200.5, 0);
+    Click.Base := '3';
+    Edit := ToolClickStep(Document, Click, EndKey);
+    AssertTrue('a line', Edit.Done);
+    Made := Document.Pattern.FindNode(EndKey) as TDraftObject;
+    AssertTrue('an offset point', Made is TOffsetPoint);
+    AssertEquals('from C, not the start', '3', TOffsetPoint(Made).Base);
+    AssertPointsNear('below C, level with A', Vec2(200, 0), TPointObject(Made).Position);
+    // Without a base, from the start
+    Click.Start := FindSnap(Document.Pattern, Vec2(0, 0), RADIUS);
+    Click.At := Vec2(300.5, 0.8);
+    Click.Base := '';
+    AssertTrue('a line', ToolClickStep(Document, Click, EndKey).Done);
+    AssertEquals('from the start', '1', TOffsetPoint(Document.Pattern.FindNode(EndKey)).Base);
+    // B is not lined up with this spot
+    Click.At := Vec2(400.5, 300.8);
+    Click.Base := '2';
+    Edit := ToolClickStep(Document, Click, EndKey);
+    AssertFalse('refused', Edit.Done);
+    AssertEquals('says why', Format(rsToolNotAChoice, ['B']), Edit.Message);
+  finally
+    FreeAndNil(Document);
+  end;
 end;
 
 initialization

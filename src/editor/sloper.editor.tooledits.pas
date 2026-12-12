@@ -119,8 +119,9 @@ type
     StartAt: TVec2;
     // The curve a Shift+click with the Curve tool carries on, or ''
     ExtendCurve: string;
-    // The Point tool's point chosen in the snap ring to place from, or ''
-    // for the nearest (SnapChoices)
+    // The point chosen in the snap ring to place from, or '' for the
+    // nearest: for the Point tool, one of SnapChoices; for the Line and
+    // Curve tools, one of LineEndChoices
     Base: string;
   end;
 
@@ -209,7 +210,14 @@ begin
         Result.Message := Format(rsToolNotAChoice, [BaseName]);
     'line', 'curve':
     begin
-      Snap := FindLineEndSnap(Document.Pattern, Click.At, Click.Radius, Click.Start);
+      if Click.Base = '' then
+        Snap := FindLineEndSnap(Document.Pattern, Click.At, Click.Radius, Click.Start)
+      else if not ChosenSnap(LineEndChoices(Document.Pattern, Click.At, Click.Radius, Click.Start), Click.Base, Snap) then
+      begin
+        // Refused, saying why
+        Result.Message := Format(rsToolNotAChoice, [BaseName]);
+        Exit;
+      end;
       if (Click.Tool = 'curve') and (Click.ExtendCurve <> '') then
         Result := ExtendCurveToSnap(Document, Click.ExtendCurve, Click.Start, Snap, Click.Role, EndKey)
       else

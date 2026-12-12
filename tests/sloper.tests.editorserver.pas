@@ -75,6 +75,9 @@ type
     procedure TestClickChoosesBase;
     procedure TestRebaseLinedUp;
     procedure TestRebaseChoosesBase;
+    // The ring for a Line or Curve tool's end (#372)
+    procedure TestLineEndSnapChoices;
+    procedure TestLineClickChoosesBase;
     procedure TestShapeTools;
     // A region with a piece already selects it
     procedure TestPieceTool;
@@ -785,6 +788,53 @@ begin
     TOffsetPoint(FServer.Document.Pattern.Objects[FServer.Document.Pattern.ObjectCount - 1]).Base);
   // A base the spot does not line up with is refused, saying why
   Call('editor_tool_click', '{"tool": "point", "x": 100.5, "y": 500, "radius": 2, "base": "A"}');
+  AssertFalse('refused', Answer.Booleans['done']);
+  AssertEquals('says why', Format(rsToolNotAChoice, ['A']), Answer.Strings['message']);
+end;
+
+procedure TTestEditorServer.TestLineEndSnapChoices;
+var
+  Choices: TJSONArray;
+begin
+  AddSquare;
+  // From D, level with D and C: the start first, though C is nearer
+  Call('editor_snap_choices', '{"start": {"x": 0, "y": 100, "radius": 2}, "x": 300, "y": 100.5, "radius": 2}');
+  Choices := Answer.Arrays['choices'];
+  AssertEquals('D and C', 2, Choices.Count);
+  AssertEquals('D first', IdOf('D'), Choices.Objects[0].Integers['id']);
+  AssertEquals('then C', IdOf('C'), Choices.Objects[1].Integers['id']);
+  // From open space: the start has no point
+  Call('editor_snap_choices', '{"start": {"x": 300, "y": 400, "radius": 2}, "x": 100.5, "y": 400.5, "radius": 2}');
+  Choices := Answer.Arrays['choices'];
+  AssertEquals('the start, C and B', 3, Choices.Count);
+  AssertTrue('no id', Choices.Objects[0].Nulls['id']);
+  AssertEquals('named', rsSnapTheStart, Choices.Objects[0].Strings['name']);
+  AssertEquals('C next', IdOf('C'), Choices.Objects[1].Integers['id']);
+  // Not both a drop and a line
+  Call('editor_snap_choices', '{"from": {"x": 0, "y": 100, "radius": 2}, "start": {"x": 0, "y": 100, "radius": 2}, ' +
+    '"x": 300, "y": 100.5, "radius": 2}');
+  AssertEquals('refused', RPC_INVALID_PARAMS, ErrorCode);
+end;
+
+procedure TTestEditorServer.TestLineClickChoosesBase;
+var
+  EndPoint: TDraftObject;
+  Index: integer;
+begin
+  AddSquare;
+  Call('editor_tool_click', '{"tool": "line", "start": {"x": 0, "y": 100, "radius": 2}, "x": 300, "y": 100.5, ' +
+    '"radius": 2, "base": "C"}');
+  AssertTrue('made', Answer.Booleans['done']);
+  // The line's end, the last point made
+  Index := FServer.Document.Pattern.ObjectCount - 1;
+  while not (FServer.Document.Pattern.Objects[Index] is TPointObject) do
+    Dec(Index);
+  EndPoint := FServer.Document.Pattern.Objects[Index];
+  AssertTrue('an offset', EndPoint is TOffsetPoint);
+  AssertEquals('from C, not the start', IntToStr(IdOf('C')), TOffsetPoint(EndPoint).Base);
+  // A curve takes it too; A is not a choice here
+  Call('editor_tool_click', '{"tool": "curve", "start": {"x": 0, "y": 100, "radius": 2}, "x": 300, "y": 200.5, ' +
+    '"radius": 2, "base": "A"}');
   AssertFalse('refused', Answer.Booleans['done']);
   AssertEquals('says why', Format(rsToolNotAChoice, ['A']), Answer.Strings['message']);
 end;
