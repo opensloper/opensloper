@@ -13,6 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- The snap ring works with the Line and Curve tools too: hold the button still where a line's point lines up with several points to choose the one it is measured from. While drawing, the line's start is offered first, as *the start* until it is made. These tools now make their point when the button is let go. Desktop and web (#372).
 - With the Point tool, a point dragged and let go level with, or straight above or below, another point is placed from that point, across and down, instead of becoming a free point. Where the drop lines up with several points, the nearest wins (#365).
 - An offset point's **From** in Properties is now a box of points: choose another to place the point from it, without dragging. It stays where it is and keeps its offset mode (#365).
 - A tour's Point tool click can name the point the new point is measured from (`base`), as chosen in the snap ring. The bodice block tutorial and tour now measure the front's points from O, S and Q with the ring, as Length and angle, instead of dragging each new point onto them; its example files match. A step whose point is measured from the wrong one says *P should be measured from O, not E* (#373).
