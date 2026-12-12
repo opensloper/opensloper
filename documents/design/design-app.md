@@ -147,7 +147,7 @@ A pattern is one drafting area, drawn in pattern order with pieces under edges a
   - A line's first click has no start, so it offers what placing does.
 - **Opening the ring.** The user holds the button still on a spot with two or more candidates for `SNAP_RING_HOLD_MS` (400 ms): pressed there to place a point, or paused there while dragging one. A quick click or drop works as before.
   - The desktop Point, Line and Curve tools place a point when the button is let go, not pressed, so a hold can open the ring. The other tools are unchanged.
-  - The hold, the ring and placing on release live in `TSnapTool`, which `TPointTool` and `TEdgeTool` share. The web's `SnapTool` already serves all three.
+  - The hold, the ring and placing on release live in `TRingTool`, a `TSnapTool` that `TPointTool` and `TEdgeTool` build on. Each gives its candidates (`RingChoices`). The Point tool adds the drag, and what a drop makes. The shape, text and callout tools still act on press. The web's `SnapTool` already serves all three.
 - **The ring.** Round the spot, one handle per candidate, each labelled with its point's name. The snap mark stays on the spot, drawn over the ring.
   - Each handle is on the side its point is on (`SnapRingAngles`): a point above has its handle at the top, one to the left on the left. So each handle points the way its guide runs.
   - Handles on the same side sit side by side round it, `SNAP_RING_SPACING` (45°) apart. Nearest first, each takes the free place nearest its side.
