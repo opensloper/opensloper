@@ -117,6 +117,15 @@ function idParam(id: string): number | string {
   return /^\d+$/.test(id) ? Number(id) : id;
 }
 
+// The tools whose press opens the snap ring when held still
+const RING_TOOLS = new Set(['point', 'line', 'curve']);
+
+// A choice's base as editor_tool_click takes it; none for a line's start
+// that is not a point yet, which is the first choice
+function baseParam(choice: RingChoice): { base?: number | string } {
+  return choice.id === '' ? {} : { base: idParam(choice.id) };
+}
+
 export abstract class CanvasToolHandler {
   protected readonly host: CanvasToolHost;
   // The engine's name for the tool
@@ -130,8 +139,9 @@ export abstract class CanvasToolHandler {
   // Back to the tool's first step, as when it is chosen again
   reset(): void {}
 
-  // The left button pressed at a screen place; a click or drag follows
-  press(_at: Vec2): void {}
+  // The left button pressed at a screen place, shift when Shift was held; a
+  // click or drag follows
+  press(_at: Vec2, _shift = false): void {}
 
   // A left click at a screen place, when the button is let go; shift when
   // Shift was held, modifier when Ctrl was, or Cmd on macOS
@@ -206,10 +216,12 @@ const PREVIEWS: Record<string, SnapPreview> = {
 // Shows where a click would snap as the pointer moves, asking the engine for
 // the newest place only. Point makes a point at each click; line, curve,
 // circle and rectangle keep their first click as the start, and a line or
-// curve carries on from the end of the last.
+// curve carries on from the end of the last. Holding the button still with
+// point, line or curve opens the snap ring (RING_TOOLS).
 export class SnapTool extends CanvasToolHandler {
   private readonly snaps: LatestOnly<Vec2>;
-  private start: ToolPlace | undefined;
+  // The first click, with the point chosen in the snap ring, if one was
+  private start: (ToolPlace & { base?: number | string }) | undefined;
   // Where the first click snapped, which the preview is drawn from
   private startAt: Vec2 | undefined;
   // The curve the last click made, which Shift+click carries on
@@ -221,9 +233,10 @@ export class SnapTool extends CanvasToolHandler {
   private readonly dragSnaps: LatestOnly<Vec2>;
   // Whether the drag is from a point, and where it is, once the engine says
   private dragFromAt: Vec2 | undefined;
-  // The Point tool's button is held; where the pointer is, and where the
-  // hold began, which a move of a few pixels starts again
+  // The button is held, with Shift if pressed with it; where the pointer is,
+  // and where the hold began, which a move of a few pixels starts again
   private held = false;
+  private pressShift = false;
   private pointer: Vec2 | undefined;
   private holdAt: Vec2 | undefined;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -248,19 +261,24 @@ export class SnapTool extends CanvasToolHandler {
   }
 
   // Holding the button still opens the snap ring where it offers a choice
-  override press(at: Vec2): void {
-    if (this.name !== 'point') {
+  override press(at: Vec2, shift = false): void {
+    if (!RING_TOOLS.has(this.name)) {
       return;
     }
     this.closeRing();
     this.held = true;
+    this.pressShift = shift;
     this.pointer = at;
     this.startHold(at);
   }
 
+  // A line or curve's press moved is still a click, where it is let go
   override dragStart(pressAt: Vec2): boolean {
-    if (this.name !== 'point') {
+    if (!RING_TOOLS.has(this.name)) {
       return false;
+    }
+    if (this.name !== 'point') {
+      return true;
     }
     this.snaps.clear();
     // A ring opened by the press stays: the pointer is going to a handle
@@ -294,6 +312,8 @@ export class SnapTool extends CanvasToolHandler {
     }
     if (this.dragFrom !== undefined) {
       this.dragSnaps.push(at);
+    } else if (this.name !== 'point') {
+      this.snaps.push(at);
     }
     if (this.held && (this.holdAt === undefined || distanceApart(at, this.holdAt) >= HOLD_MOVE_PIXELS)) {
       this.startHold(at);
@@ -302,12 +322,19 @@ export class SnapTool extends CanvasToolHandler {
 
   override dragEnd(at: Vec2): void {
     const ring = this.ring;
+    const shift = this.pressShift;
     this.endHold();
     if (ring !== undefined) {
       const from = this.dragFrom;
       this.dragSnaps.clear();
       this.dragFrom = undefined;
-      this.chooseFromRing(ring, at, from).catch((error: unknown) => {
+      this.chooseFromRing(ring, at, shift, from).catch((error: unknown) => {
+        this.report(error);
+      });
+      return;
+    }
+    if (this.name !== 'point') {
+      this.commit(at, shift).catch((error: unknown) => {
         this.report(error);
       });
       return;
@@ -340,7 +367,8 @@ export class SnapTool extends CanvasToolHandler {
   }
 
   // Opens the ring where the pointer rests, when it offers two or more
-  // choices: a drop's while a point is dragged, else a click's
+  // choices: a drop's while a point is dragged, a line's end once it has a
+  // start, else a click's
   private async holdElapsed(count: number): Promise<void> {
     const at = this.pointer;
     if (!this.held || this.ring !== undefined || at === undefined) {
@@ -350,7 +378,11 @@ export class SnapTool extends CanvasToolHandler {
     const dropping = this.dragFrom !== undefined && this.dragFromAt !== undefined;
     const answer = await this.host.document.read(
       'editor_snap_choices',
-      dropping ? { from: this.dragFrom, ...place } : place,
+      dropping
+        ? { from: this.dragFrom, ...place }
+        : this.start !== undefined && this.name !== 'point'
+          ? { start: this.start, ...place }
+          : place,
     );
     if (count !== this.holdCount || !this.held) {
       return;
@@ -396,14 +428,16 @@ export class SnapTool extends CanvasToolHandler {
       angles: ring.choices.map((each) => each.angle),
       lit: ring.lit,
     });
+    const lined = choice.kind === 'horizontal' || choice.kind === 'vertical';
     this.host.showSnap({
       kind: choice.kind,
       at: choice.at,
-      guideFrom: choice.kind === 'horizontal' || choice.kind === 'vertical' ? this.host.pointAt(choice.id) : undefined,
+      // A line's start lines up too, before it is a point
+      guideFrom: lined ? (choice.id === '' ? this.startAt : this.host.pointAt(choice.id)) : undefined,
       preview: ring.dropping && this.dragFromAt !== undefined ? { kind: 'line', from: this.dragFromAt } : undefined,
     });
     this.host.showMessage(choice.description);
-    this.host.showToolObjects([choice.id]);
+    this.host.showToolObjects(choice.id === '' ? [] : [choice.id]);
   }
 
   private closeRing(): void {
@@ -415,8 +449,8 @@ export class SnapTool extends CanvasToolHandler {
   }
 
   // Let go with the ring open: the handle under the pointer, else the first.
-  // From is where a drop's drag started.
-  private async chooseFromRing(ring: OpenRing, at: Vec2, from?: ToolPlace): Promise<void> {
+  // Shift was held for the press; from is where a drop's drag started.
+  private async chooseFromRing(ring: OpenRing, at: Vec2, shift: boolean, from?: ToolPlace): Promise<void> {
     this.closeRing();
     const choice = ring.choices[ring.lit >= 0 ? ring.lit : 0];
     if (choice === undefined) {
@@ -426,7 +460,7 @@ export class SnapTool extends CanvasToolHandler {
       const answer = await this.host.document.call('editor_rebase_point', {
         from,
         ...ring.place,
-        base: idParam(choice.id),
+        ...baseParam(choice),
       });
       if (answer.select !== null) {
         this.host.select(idsField(answer, 'select'));
@@ -436,8 +470,7 @@ export class SnapTool extends CanvasToolHandler {
       this.host.showMessage(stringField(answer, 'message') ?? '');
       return;
     }
-    await this.toolClick({ ...ring.place, role: this.host.drawRole, base: idParam(choice.id) });
-    this.snaps.push(at);
+    await this.commit(at, shift, { ...ring.place, ...baseParam(choice) });
   }
 
   // A drag from a point re-points it; one from anywhere else is the click it was before
@@ -511,6 +544,7 @@ export class SnapTool extends CanvasToolHandler {
   // Escape with the ring open, or while a drag is held, makes and changes nothing
   override cancel(): boolean {
     const hadRing = this.ring !== undefined;
+    const wasHeld = this.held;
     this.endHold();
     this.closeRing();
     if (hadRing) {
@@ -528,6 +562,11 @@ export class SnapTool extends CanvasToolHandler {
       this.host.showMessage('');
       return true;
     }
+    // A line or curve's press held makes nothing, and the line goes on
+    if (wasHeld && this.name !== 'point') {
+      this.host.showMessage('');
+      return true;
+    }
     if (this.start === undefined) {
       return false;
     }
@@ -542,7 +581,7 @@ export class SnapTool extends CanvasToolHandler {
     const ring = this.ring;
     this.endHold();
     if (ring !== undefined) {
-      this.chooseFromRing(ring, at).catch((error: unknown) => {
+      this.chooseFromRing(ring, at, shift).catch((error: unknown) => {
         this.report(error);
       });
       return;
@@ -558,11 +597,12 @@ export class SnapTool extends CanvasToolHandler {
     this.lastCurve = '';
   }
 
-  private async commit(at: Vec2, shift: boolean): Promise<void> {
+  // Chosen is the place and base of the snap ring's choice, if one was made
+  private async commit(at: Vec2, shift: boolean, chosen?: ToolPlace & { base?: number | string }): Promise<void> {
     // The snap shown is the one clicked: wait for it to catch up
     this.snaps.clear();
     await this.snaps.idle();
-    const here = this.place(at);
+    const here = chosen ?? this.place(at);
     const params: Record<string, unknown> = { ...here, role: this.host.drawRole };
     if (this.start !== undefined) {
       params.start = this.start;

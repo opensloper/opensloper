@@ -124,6 +124,12 @@ type
     function DoPropertySet(Params: TJSONObject): TJSONData;
     // The snap of a place given as a group of x, y and radius
     function SnapOf(Group: TJSONObject; const AnchorKey: string): TSnap;
+    // Where a line's start snapped: the snap ring's choice its base names,
+    // else as SnapOf; refused when the base is not one
+    function StartOf(Group: TJSONObject): TSnap;
+    // '' when Params' base, if any, is one of the snap ring's choices at its
+    // place, else why not
+    function BaseRefusal(Params: TJSONObject): string;
     function DoToolSnap(Params: TJSONObject): TJSONData;
     function DoToolClick(Params: TJSONObject): TJSONData;
     // The point the Point tool's drag starts from, or '' when it starts on none
@@ -312,7 +318,8 @@ resourcestring
     'description, or for a circle or rectangle after its first click the size it would have.';
   rsEditorTool = 'The tool, as editor_tables names it';
   rsEditorStart = 'The tool''s first click, for line, curve, circle and rectangle: a group of `x`, `y` and `radius` ' +
-    'as the click gave them. A line or curve lines up with its start first, once that is a point.';
+    'as the click gave them, and for a line or curve `base`, the point chosen in the snap ring, if one was. A line ' +
+    'or curve lines up with its start first, once that is a point.';
   rsEditorToolSnapReturns = 'As editor_snap gives it, with `start`, where the first click snapped (`kind`, `x`, `y`), ' +
     'and `startObjects`, what it works from, when given. A line''s or curve''s end in open space is `offset`, across ' +
     'and down from the start';
@@ -1803,6 +1810,32 @@ begin
   Result := Vec2(RequireNumber(Group, 'x'), RequireNumber(Group, 'y'));
 end;
 
+function TEditorApiServer.BaseRefusal(Params: TJSONObject): string;
+var
+  BaseKey: string;
+  Snap: TSnap;
+begin
+  Result := '';
+  if not Assigned(Params.Find('base')) then
+    Exit;
+  BaseKey := Reference(Params, 'base', False);
+  if not ChosenSnap(SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius')), BaseKey, Snap) then
+    Result := Format(rsToolNotAChoice, [Document.Pattern.FindNode(BaseKey).DisplayName]);
+end;
+
+function TEditorApiServer.StartOf(Group: TJSONObject): TSnap;
+var
+  Refusal: string;
+begin
+  if not Assigned(Group.Find('base')) then
+    Exit(SnapOf(Group, ''));
+  Refusal := BaseRefusal(Group);
+  if Refusal <> '' then
+    raise EApiError.Create(RPC_REFUSED, Refusal);
+  ChosenSnap(SnapChoices(Document.Pattern, PlaceOf(Group), RequireNumber(Group, 'radius')), Reference(Group, 'base', False),
+    Result);
+end;
+
 // The call's start group, or nil when it has none
 function StartGroup(Params: TJSONObject): TJSONObject;
 var
@@ -1835,7 +1868,7 @@ begin
   Group := StartGroup(Params);
   Start := Default(TSnap);
   if Assigned(Group) then
-    Start := SnapOf(Group, '');
+    Start := StartOf(Group);
   if Assigned(Group) and ((ToolName = 'line') or (ToolName = 'curve')) then
     Snap := FindLineEndSnap(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), Start)
   else
@@ -1975,7 +2008,7 @@ begin
   end;
   Choices := TJSONArray.Create;
   if Assigned(Start) then
-    Found := LineEndChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), SnapOf(Start, ''))
+    Found := LineEndChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), StartOf(Start))
   else
     Found := SnapChoices(Document.Pattern, PlaceOf(Params), RequireNumber(Params, 'radius'), PointKey);
   Angles := SnapRingAngles(Found);
@@ -2023,7 +2056,7 @@ begin
   Group := StartGroup(Params);
   Start := Default(TSnap);
   if Assigned(Group) then
-    Start := SnapOf(Group, '');
+    Start := StartOf(Group);
   EndKey := '';
   // The first click of a two-click tool is kept by the editor; nothing changes yet
   if not Assigned(Group) and IsTwoClickTool(ToolName) then
@@ -2038,7 +2071,10 @@ begin
         Answer.Strings['message'] := rsToolCalloutBox;
       Exit(Answer);
     end;
-    Answer.Add('started', True);
+    // A line's start chosen in the snap ring must be one of its choices
+    if (ToolName = 'line') or (ToolName = 'curve') then
+      Answer.Strings['message'] := BaseRefusal(Params);
+    Answer.Add('started', Answer.Strings['message'] = '');
     if ToolName = 'circle' then
       Answer.Strings['message'] := rsToolCircleRim
     else if ToolName = 'rectangle' then
