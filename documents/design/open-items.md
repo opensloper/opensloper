@@ -111,9 +111,6 @@ Agreed, but not built.
   - Sewn pairs may now be slightly apart, so a short sewing phase closes them (`--sewing-frames`, default 10 here).
   - It falls back to placements when copies are added or removed, a seam's pairing changes, or the result's hash does not match the previous export.
   - It works with **Re-draping in place** and the Blender add-on with a live link.
-- **Curve tolerance on seams** (#202). The mesher adds outline points on tight curves (The mesher in drape-app.md), but seam pairing does not see them yet.
-  - On a seam, the finer spacing is to be used on both sides at the same fractions of length, so pairing stays even.
-  - Until then, the added points between a seam's paired points are not sewn.
 
 **To try on real hardware**
 
