@@ -39,7 +39,7 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 
 ## The mesher
 
-`Sloper.Core.Mesher` (our own: Clipper2's triangulation does not compile with FPC 3.2.2). Cloth simulation needs even, well-shaped triangles, so a piece's seam line (opened on a fold) is resampled at an even spacing, 10 mm by default, keeping corners over 20° and any point the caller pins; the inside is a hexagonal grid at the same spacing. Points are triangulated by Delaunay's rule (Bowyer-Watson), outline edges the triangulation misses are split until they appear, so the outline is kept exactly, and three rounds of smoothing follow, never folding a triangle. The outline's points come first in the mesh, so an exporter finds them by index. Triangles run anticlockwise on screen, facing the right side out once placed.
+`Sloper.Core.Mesher` (our own: Clipper2's triangulation does not compile with FPC 3.2.2). Cloth simulation needs even, well-shaped triangles, so a piece's seam line (opened on a fold) is resampled at an even spacing, 10 mm by default, keeping corners over 20° and any point the caller pins. A step that strays from the curve by more than 0.5 mm (`MESH_TOLERANCE`) is divided again, so a tight sleeve cap or neckline keeps its shape without a finer mesh everywhere; the inside is a hexagonal grid at the same spacing. Points are triangulated by Delaunay's rule (Bowyer-Watson), outline edges the triangulation misses are split until they appear, so the outline is kept exactly, and three rounds of smoothing follow, never folding a triangle. The outline's points come first in the mesh, so an exporter finds them by index. Triangles run anticlockwise on screen, facing the right side out once placed.
 
 ## Seam pairing
 

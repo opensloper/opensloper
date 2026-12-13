@@ -19,7 +19,8 @@
 // Triangle meshes of flat pieces for cloth simulation, which needs evenly
 // sized, well shaped triangles: plain ear clipping gives slivers that make
 // cloth crease and jitter. The outline is resampled at an even spacing,
-// keeping its corners and any points asked for (seam ends); the inside is
+// keeping its corners and any points asked for (seam ends), with more points
+// where a step would cut across a tight curve; the inside is
 // filled with a hexagonal grid of points at the same spacing; the points are
 // triangulated by Delaunay's rule (Bowyer-Watson), and an outline edge the
 // triangulation misses is split at its middle until it appears, so the
@@ -42,6 +43,8 @@ const
   DEFAULT_SMOOTHING = 3;
   // The outline turning by more than this (degrees) at a point keeps it
   MESH_CORNER_ANGLE = 20;
+  // How far a step of a resampled outline may stray from the outline, in mm
+  MESH_TOLERANCE = 0.5;
 
 type
   TMeshTriangle = record
@@ -64,14 +67,17 @@ type
   end;
 
 // The outline resampled so no step is longer than Spacing: each run between
-// kept points is divided evenly. A point is kept when Keep says so (Keep may
-// be nil or shorter) or when the outline turns there by more than a corner.
-// Closed, without repeating its first point.
-function ResampleOutline(const Points: TVec2Array; const Keep: TBooleanArray; Spacing: double): TVec2Array; overload;
+// kept points is divided evenly, then a step that strays from the outline by
+// more than Tolerance (none when 0) is divided evenly again, until none does.
+// A point is kept when Keep says so (Keep may be nil or shorter) or when the
+// outline turns there by more than a corner. Closed, without repeating its
+// first point.
+function ResampleOutline(const Points: TVec2Array; const Keep: TBooleanArray; Spacing: double;
+  Tolerance: double = MESH_TOLERANCE): TVec2Array; overload;
 // As above; KeptAt gives, for each of Points, its index in the result when it
 // is kept, else -1
 function ResampleOutline(const Points: TVec2Array; const Keep: TBooleanArray; Spacing: double;
-  out KeptAt: TMeshIndexArray): TVec2Array; overload;
+  out KeptAt: TMeshIndexArray; Tolerance: double = MESH_TOLERANCE): TVec2Array; overload;
 // How far a polyline turns at Point, in degrees: 0 straight on, 180 straight back
 function TurnAt(const Previous, Point, Next: TVec2): double;
 // A mesh of the inside of a closed outline, used as it is (resample it first),
@@ -102,6 +108,10 @@ const
   BIG_CELL_LIMIT = 64;
   // Cells are this many times the spacing
   CELL_SPACINGS = 2;
+  // A step is not divided for the tolerance more times than this, nor below
+  // this length (mm)
+  MAX_TOLERANCE_DEPTH = 8;
+  MIN_TOLERANCE_STEP = 0.01;
   // Room for this many triangles at first
   MIN_CAPACITY = 64;
 
@@ -377,20 +387,80 @@ begin
   Result := RadToDeg(ArcCos(EnsureRange(Dot(Incoming, Outgoing), -1, 1)));
 end;
 
-function ResampleOutline(const Points: TVec2Array; const Keep: TBooleanArray; Spacing: double): TVec2Array;
+function ResampleOutline(const Points: TVec2Array; const Keep: TBooleanArray; Spacing, Tolerance: double): TVec2Array;
 var
   KeptAt: TMeshIndexArray;
 begin
-  Result := ResampleOutline(Points, Keep, Spacing, KeptAt);
+  Result := ResampleOutline(Points, Keep, Spacing, KeptAt, Tolerance);
+end;
+
+// The point Along a polyline, given the length to each of its points
+function PointAlong(const Run: TVec2Array; const Lengths: TDoubleArray; Along: double): TVec2;
+var
+  Low, High, Middle: integer;
+  Segment: double;
+begin
+  // The last segment starting at or before Along
+  Low := 0;
+  High := System.High(Run) - 1;
+  while Low < High do
+  begin
+    Middle := (Low + High + 1) div 2;
+    if Lengths[Middle] <= Along then
+      Low := Middle
+    else
+      High := Middle - 1;
+  end;
+  Segment := Lengths[Low + 1] - Lengths[Low];
+  if Segment > EPSILON then
+    Result := Lerp(Run[Low], Run[Low + 1], EnsureRange((Along - Lengths[Low]) / Segment, 0, 1))
+  else
+    Result := Run[Low];
+end;
+
+// How far the polyline strays between From and Till (lengths along it) from
+// the straight step between their points
+function StepStray(const Run: TVec2Array; const Lengths: TDoubleArray; From, Till: double): double;
+var
+  Step: TLine2;
+  Index: integer;
+begin
+  Result := 0;
+  Step := Line2(PointAlong(Run, Lengths, From), PointAlong(Run, Lengths, Till));
+  for Index := 1 to System.High(Run) - 1 do
+    if (Lengths[Index] > From) and (Lengths[Index] < Till) then
+      Result := Max(Result, Distance(Run[Index], Step.ClosestPoint(Run[Index], False)));
+end;
+
+// The points after From up to Till along the polyline, with the step divided
+// evenly while it strays by more than Tolerance. Bending by about the square
+// of a step's length, a step that strays by Stray is divided into
+// Sqrt(Stray / Tolerance) steps, each then checked again.
+procedure AddSteps(var Result: TVec2Array; const Run: TVec2Array; const Lengths: TDoubleArray;
+  From, Till, Tolerance: double; Depth: integer);
+var
+  Stray: double;
+  Pieces, Step: integer;
+begin
+  Stray := StepStray(Run, Lengths, From, Till);
+  if (Tolerance > 0) and (Stray > Tolerance) and (Depth < MAX_TOLERANCE_DEPTH) and (Till - From > MIN_TOLERANCE_STEP) then
+  begin
+    Pieces := Max(2, Ceil(Sqrt(Stray / Tolerance)));
+    for Step := 1 to Pieces do
+      AddSteps(Result, Run, Lengths, From + (Till - From) * (Step - 1) / Pieces, From + (Till - From) * Step / Pieces,
+        Tolerance, Depth + 1);
+  end
+  else
+    System.Insert(PointAlong(Run, Lengths, Till), Result, System.Length(Result));
 end;
 
 function ResampleOutline(const Points: TVec2Array; const Keep: TBooleanArray; Spacing: double;
-  out KeptAt: TMeshIndexArray): TVec2Array;
+  out KeptAt: TMeshIndexArray; Tolerance: double): TVec2Array;
 var
-  Count, Index, Start, Next, Step, Pieces, Walk: integer;
+  Count, Index, Start, Next, Step, Pieces: integer;
   Kept: array of boolean;
   Run: TVec2Array;
-  Length, Along, Wanted, Segment: double;
+  Lengths: TDoubleArray;
   Found: boolean;
 begin
   Result := nil;
@@ -432,27 +502,18 @@ begin
         Break;
       Next := (Next + 1) mod Count;
     end;
-    Length := PolylineLength(Run);
-    Pieces := Max(1, Ceil(Length / Spacing - 1e-9));
+    Lengths := nil;
+    SetLength(Lengths, System.Length(Run));
+    for Step := 1 to System.High(Run) do
+      Lengths[Step] := Lengths[Step - 1] + Distance(Run[Step - 1], Run[Step]);
+    Pieces := Max(1, Ceil(Lengths[System.High(Run)] / Spacing - 1e-9));
     KeptAt[Index] := System.Length(Result);
     System.Insert(Run[0], Result, System.Length(Result));
-    Walk := 0;
-    Along := 0;
-    for Step := 1 to Pieces - 1 do
-    begin
-      Wanted := Length * Step / Pieces;
-      Segment := Distance(Run[Walk], Run[Walk + 1]);
-      while (Along + Segment < Wanted) and (Walk < System.High(Run) - 1) do
-      begin
-        Along := Along + Segment;
-        Inc(Walk);
-        Segment := Distance(Run[Walk], Run[Walk + 1]);
-      end;
-      if Segment > EPSILON then
-        System.Insert(Lerp(Run[Walk], Run[Walk + 1], (Wanted - Along) / Segment), Result, System.Length(Result))
-      else
-        System.Insert(Run[Walk], Result, System.Length(Result));
-    end;
+    for Step := 1 to Pieces do
+      AddSteps(Result, Run, Lengths, Lengths[System.High(Run)] * (Step - 1) / Pieces,
+        Lengths[System.High(Run)] * Step / Pieces, Tolerance, 0);
+    // The run's last point is the next run's first
+    System.Delete(Result, System.High(Result), 1);
     Index := Next;
   until Index = Start;
 end;

@@ -35,10 +35,15 @@ type
     // edge in the mesh, every point in a triangle, the outline kept in order
     procedure CheckMesh(const Name: string; const Outline: TVec2Array; const Mesh: TFlatMesh);
     function SmallestAngle(const Mesh: TFlatMesh): double;
+    function Circle(Radius: double): TVec2Array;
   published
     procedure TestResampleKeepsCorners;
     procedure TestResampleKeepsAskedPoints;
     procedure TestResampleCircle;
+    procedure TestResampleTightCurve;
+    procedure TestResampleGentleCurve;
+    procedure TestResampleTightCurveKeepsAskedPoints;
+    procedure TestTightCircle;
     procedure TestRectangle;
     procedure TestRectangleTrianglesAreWellShaped;
     procedure TestConcaveShape;
@@ -140,6 +145,16 @@ begin
   end;
 end;
 
+function TTestMesher.Circle(Radius: double): TVec2Array;
+var
+  Index: integer;
+begin
+  Result := nil;
+  SetLength(Result, 360);
+  for Index := 0 to 359 do
+    Result[Index] := PolarPoint(Vec2(0, 0), Radius, Index);
+end;
+
 procedure TTestMesher.TestResampleKeepsCorners;
 var
   Points: TVec2Array;
@@ -177,16 +192,70 @@ end;
 
 procedure TTestMesher.TestResampleCircle;
 var
-  Circle, Points: TVec2Array;
+  Outline, Points: TVec2Array;
+begin
+  Outline := Circle(100);
+  Points := ResampleOutline(Outline, nil, SPACING);
+  Insert(Outline[0], Outline, Length(Outline));
+  AssertEquals('steps round', Ceil(PolylineLength(Outline) / SPACING), Length(Points));
+end;
+
+procedure TTestMesher.TestResampleTightCurve;
+var
+  Points: TVec2Array;
+  Index: integer;
+  Middle: TVec2;
+begin
+  // At 10 mm, a step cuts across a circle of radius 15 by about 0.73 mm, so
+  // each is halved, then strays by about 0.18 mm
+  Points := ResampleOutline(Circle(15), nil, SPACING);
+  AssertEquals('steps round', 20, Length(Points));
+  for Index := 0 to High(Points) do
+  begin
+    AssertNear('on the curve', 15, Points[Index].Length, 0.01);
+    Middle := Lerp(Points[Index], Points[(Index + 1) mod Length(Points)], 0.5);
+    AssertTrue('within the tolerance', 15 - Middle.Length <= MESH_TOLERANCE);
+  end;
+  // With no tolerance, the steps are only as long as the spacing
+  AssertEquals('no tolerance', 10, Length(ResampleOutline(Circle(15), nil, SPACING, 0)));
+end;
+
+procedure TTestMesher.TestResampleGentleCurve;
+var
+  Outline: TVec2Array;
+begin
+  // At 10 mm, a step cuts across a circle of radius 50 by about 0.25 mm
+  Outline := Circle(50);
+  AssertEquals('steps round', Length(ResampleOutline(Outline, nil, SPACING, 0)),
+    Length(ResampleOutline(Outline, nil, SPACING)));
+end;
+
+procedure TTestMesher.TestResampleTightCurveKeepsAskedPoints;
+var
+  Outline, Points: TVec2Array;
+  Keep: TBooleanArray;
+  KeptAt: TMeshIndexArray;
   Index: integer;
 begin
-  Circle := nil;
-  SetLength(Circle, 360);
-  for Index := 0 to 359 do
-    Circle[Index] := PolarPoint(Vec2(0, 0), 100, Index);
-  Points := ResampleOutline(Circle, nil, SPACING);
-  Insert(Circle[0], Circle, Length(Circle));
-  AssertEquals('steps round', Ceil(PolylineLength(Circle) / SPACING), Length(Points));
+  Outline := Circle(15);
+  Keep := nil;
+  SetLength(Keep, Length(Outline));
+  Keep[0] := True;
+  Keep[100] := True;
+  Points := ResampleOutline(Outline, Keep, SPACING, KeptAt);
+  AssertPointsNear('first kept', Outline[0], Points[KeptAt[0]]);
+  AssertPointsNear('second kept', Outline[100], Points[KeptAt[100]]);
+  for Index := 1 to High(Outline) do
+    if Index <> 100 then
+      AssertEquals('not kept', -1, KeptAt[Index]);
+end;
+
+procedure TTestMesher.TestTightCircle;
+var
+  Outline: TVec2Array;
+begin
+  Outline := ResampleOutline(Circle(15), nil, SPACING);
+  CheckMesh('tight circle', Outline, MeshPolygon(Outline, SPACING));
 end;
 
 procedure TTestMesher.TestRectangle;
