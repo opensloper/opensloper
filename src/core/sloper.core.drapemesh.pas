@@ -23,7 +23,8 @@
 // points are pinned in each piece's outline before it is resampled and
 // meshed. Every edge end on either side is a break, and a corner on either
 // side is one unless it is close to another; between breaks the points are no
-// further apart than the spacing on the longer side. A side with a gap (a waist
+// further apart than the spacing on the longer side, and closer on a tight
+// curve on either side, as the mesher's outline steps. A side with a gap (a waist
 // either side of a dart), or that goes on to another piece, has two points at
 // the break, both sewn to the other side's one. A dart's legs pair from the
 // apex out, the apex sewn to nothing. An edge in several seams gets every
@@ -93,6 +94,10 @@ const
   ALONG_TOLERANCE = 1e-6;
   // Fractions of a seam's length closer than this are the same
   FRACTION_TOLERANCE = 1e-9;
+  // A seam's step is not divided for the mesher's tolerance more times than
+  // this, nor below this length (mm), as the mesher's outline steps
+  MAX_TOLERANCE_DEPTH = 8;
+  MIN_TOLERANCE_STEP = 0.01;
 
 type
   TDoubleList = specialize TList<double>;
@@ -199,6 +204,10 @@ type
     function SideSegments(Seam: TSeamObject; OnSideB: boolean; const Roles: TSeamRoleArray; const Group: TSeamInstanceArray;
       out Parts: TSeamSegmentArray; out Total: double): boolean;
     procedure AddCorners(Breaks: TSeamBreakList; const Parts: TSeamSegmentArray; Total: double);
+    // How far a side strays, between two fractions of its length, from the
+    // straight step between their points; 0 when the step is not within one
+    // of its parts
+    function SideStray(const Parts: TSeamSegmentArray; Total, From, Till: double): double;
     function SeamFractions(const PartsA, PartsB: TSeamSegmentArray; TotalA, TotalB: double): TDoubleArray;
     function AddPin(Item: integer; Position: double): integer;
     function PinsAt(const Parts: TSeamSegmentArray; Total, Fraction: double): TPinRefArray;
@@ -448,7 +457,58 @@ begin
   end;
 end;
 
+function TDrapeMesher.SideStray(const Parts: TSeamSegmentArray; Total, From, Till: double): double;
+var
+  Part: TSeamSegment;
+  Done, Start, Finish, Lowest, Highest: double;
+  Step: TLine2;
+  Index, Count: integer;
+  Line: TItemLine;
+begin
+  Result := 0;
+  Done := 0;
+  for Part in Parts do
+  begin
+    if (From * Total >= Done - ALONG_TOLERANCE) and (Till * Total <= Done + Part.Length + ALONG_TOLERANCE) then
+    begin
+      Start := PositionIn(Part, From * Total - Done);
+      Finish := PositionIn(Part, Till * Total - Done);
+      Step := Line2(PointAlong(Part.Item, Start), PointAlong(Part.Item, Finish));
+      Lowest := Min(Start, Finish);
+      Highest := Max(Start, Finish);
+      Line := FLines[Part.Item];
+      Count := Length(Line.Points);
+      for Index := 0 to Count do
+        if (Line.Along[Index] > Lowest + ALONG_TOLERANCE) and (Line.Along[Index] < Highest - ALONG_TOLERANCE) then
+          Result := Max(Result, Distance(Line.Points[Index mod Count], Step.ClosestPoint(Line.Points[Index mod Count], False)));
+      Exit;
+    end;
+    Done := Done + Part.Length;
+  end;
+end;
+
 function TDrapeMesher.SeamFractions(const PartsA, PartsB: TSeamSegmentArray; TotalA, TotalB: double): TDoubleArray;
+
+  // Adds From, and where either side strays from the step to Till by more
+  // than the mesher's tolerance, the points the step is divided at, as
+  // ResampleOutline divides an outline's steps, so both sides get them at the
+  // same fractions
+  procedure AddStep(From, Till: double; Depth: integer);
+  var
+    Stray: double;
+    Pieces, Share: integer;
+  begin
+    Stray := Max(SideStray(PartsA, TotalA, From, Till), SideStray(PartsB, TotalB, From, Till));
+    if (Stray > MESH_TOLERANCE) and (Depth < MAX_TOLERANCE_DEPTH) and ((Till - From) * Max(TotalA, TotalB) > MIN_TOLERANCE_STEP) then
+    begin
+      Pieces := Max(2, Ceil(Sqrt(Stray / MESH_TOLERANCE)));
+      for Share := 0 to Pieces - 1 do
+        AddStep(From + (Till - From) * Share / Pieces, From + (Till - From) * (Share + 1) / Pieces, Depth + 1);
+    end
+    else
+      Insert(From, Result, Length(Result));
+  end;
+
 var
   Breaks: TSeamBreakList;
   Kept: TDoubleList;
@@ -495,7 +555,7 @@ begin
       end;
     Kept.Sort;
     // Each stretch between breaks divided evenly, no step longer than the
-    // spacing on the longer side
+    // spacing on the longer side, then divided again on tight curves
     for Index := 0 to Kept.Count - 2 do
     begin
       Low := Kept[Index];
@@ -504,7 +564,7 @@ begin
         Continue;
       Steps := Max(1, Ceil((High - Low) * Longer / FSpacing - 1e-9));
       for Step := 0 to Steps - 1 do
-        Insert(Low + (High - Low) * Step / Steps, Result, Length(Result));
+        AddStep(Low + (High - Low) * Step / Steps, Low + (High - Low) * (Step + 1) / Steps, 0);
     end;
     Insert(1.0, Result, Length(Result));
   finally

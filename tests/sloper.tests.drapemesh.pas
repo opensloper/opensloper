@@ -29,6 +29,10 @@ uses
   Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement, Sloper.Core.DrapeFile,
   Sloper.Core.Mesher, Sloper.Core.DrapeMesh;
 
+const
+  // Mesh area compared with the piece's, in mm²
+  AREA_TOLERANCE = 1e-6;
+
 type
   TTestDrapeMesh = class(TOSTestCase)
   private
@@ -42,8 +46,13 @@ type
     function Place(Piece: TPieceObject; Copy: integer; X: double): integer;
     // A front and a back, joined by a side seam 200 long
     procedure FrontAndBack(out Front, Back: TPieceObject; BackHeight: double = 200);
+    // A piece of a straight edge 40 long at X and a tight curve over it,
+    // returning the curve's key
+    function Hump(const AName: string; X: double; out CurveKey: string): TPieceObject;
     function Vertex(const Meshing: TDrapeMeshing; Item, Index: integer): TVec2;
-    procedure AssertMeshesWhole(const Meshing: TDrapeMeshing);
+    // The area as drafted, within AreaTolerance (mm²): steps across a curve cut
+    // a little off it
+    procedure AssertMeshesWhole(const Meshing: TDrapeMeshing; AreaTolerance: double = AREA_TOLERANCE);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -60,14 +69,13 @@ type
     procedure TestSameEdgeSewsTwoCopies;
     procedure TestOwnPieceSewnToNearestCopy;
     procedure TestAttachedEdgeVertices;
+    procedure TestTightCurveSewnEvenly;
   end;
 
 implementation
 
 const
   SPACING = 10;
-  // Mesh area compared with the piece's, in mm²
-  AREA_TOLERANCE = 1e-6;
 
 procedure TTestDrapeMesh.SetUp;
 begin
@@ -153,12 +161,33 @@ begin
   FPattern.Evaluate;
 end;
 
+function TTestDrapeMesh.Hump(const AName: string; X: double; out CurveKey: string): TPieceObject;
+var
+  A, B: string;
+  Path: TPiecePath;
+begin
+  A := FPattern.AddFreePoint('', FloatToStr(X), '0').Key;
+  B := FPattern.AddFreePoint('', FloatToStr(X + 40), '0').Key;
+  Path := nil;
+  SetLength(Path, 2);
+  Path[0].EdgeKey := FPattern.AddLine(A, B, erOutline).Key;
+  Path[0].Reversed := False;
+  // Bulging up, about 19 high
+  CurveKey := FPattern.AddCurve(A, B, '90', '25', '90', '25', erOutline).Key;
+  Path[1].EdgeKey := CurveKey;
+  Path[1].Reversed := True;
+  FPattern.Evaluate;
+  Result := FPattern.AddPiece(AName, Path, '10');
+  AssertNotNull(FPattern.LastError, Result);
+  FPattern.Evaluate;
+end;
+
 function TTestDrapeMesh.Vertex(const Meshing: TDrapeMeshing; Item, Index: integer): TVec2;
 begin
   Result := Meshing.Meshes[Item].Points[Index];
 end;
 
-procedure TTestDrapeMesh.AssertMeshesWhole(const Meshing: TDrapeMeshing);
+procedure TTestDrapeMesh.AssertMeshesWhole(const Meshing: TDrapeMeshing; AreaTolerance: double);
 var
   Item: integer;
   Pair: TDrapeSeamPair;
@@ -168,7 +197,7 @@ begin
   for Item := 0 to High(FDrape.Items) do
   begin
     AssertTrue('found', FDrape.FindPiece(FDrape.Items[Item].Piece, Piece));
-    AssertNear('area', Abs(SignedArea(PlacedSeamLine(Piece))), MeshArea(Meshing.Meshes[Item]), AREA_TOLERANCE);
+    AssertNear('area', Abs(SignedArea(PlacedSeamLine(Piece))), MeshArea(Meshing.Meshes[Item]), AreaTolerance);
   end;
   for Pair in Meshing.Pairs do
   begin
@@ -524,6 +553,52 @@ begin
   end;
   AssertNear('the half as drafted', 120, Highest);
   AssertNear('the mirrored half', -120, Lowest);
+end;
+
+procedure TTestDrapeMesh.TestTightCurveSewnEvenly;
+var
+  Cap, Hole: TPieceObject;
+  CapCurve, HoleCurve: string;
+  CapItem, HoleItem, Index, Count: integer;
+  Meshing: TDrapeMeshing;
+  Pair: TDrapeSeamPair;
+  Sewn: array of boolean;
+  CapPoint, HolePoint: TVec2;
+begin
+  Cap := Hump('Cap', 0, CapCurve);
+  Hole := Hump('Hole', 100, HoleCurve);
+  AssertNotNull(FPattern.LastError, FPattern.AddSeam('Head', Side([Cap], [CapCurve]), Side([Hole], [HoleCurve])));
+  FPattern.Evaluate;
+  CapItem := Place(Cap, 1, -150);
+  HoleItem := Place(Hole, 1, 150);
+  Meshing := MeshDrape(FDrape, SPACING);
+  // Each step cuts off at most the tolerance across the curve, about 64 long
+  AssertMeshesWhole(Meshing, 64 * MESH_TOLERANCE);
+  AssertEquals('problems', 0, Length(Meshing.Problems));
+  // The curve is about 64 long: 8 steps at the spacing, each divided on the curve
+  AssertTrue('more pairs than at the spacing', Length(Meshing.Pairs) > 9);
+  Sewn := nil;
+  SetLength(Sewn, Meshing.Meshes[CapItem].OutlineCount);
+  for Pair in Meshing.Pairs do
+  begin
+    AssertEquals('side A on the cap', CapItem, Pair.FirstItem);
+    AssertEquals('side B on the hole', HoleItem, Pair.SecondItem);
+    CapPoint := Vertex(Meshing, Pair.FirstItem, Pair.FirstVertex);
+    HolePoint := Vertex(Meshing, Pair.SecondItem, Pair.SecondVertex);
+    // The same symmetric curve 100 along, sewn end to end the other way, so
+    // the matching point is the mirror of the cap's
+    AssertPointsNear('same fraction', Vec2(140 - CapPoint.X, CapPoint.Y), HolePoint, 1e-6);
+    Sewn[Pair.FirstVertex] := True;
+  end;
+  // Every outline point on the curve, above the straight edge, is sewn
+  Count := 0;
+  for Index := 0 to Meshing.Meshes[CapItem].OutlineCount - 1 do
+    if Vertex(Meshing, CapItem, Index).Y < -0.01 then
+    begin
+      AssertTrue(Format('point %d sewn', [Index]), Sewn[Index]);
+      Inc(Count);
+    end;
+  AssertEquals('points on the curve', Length(Meshing.Pairs) - 2, Count);
 end;
 
 initialization

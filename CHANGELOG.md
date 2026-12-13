@@ -13,7 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
-- Drape meshes follow tight curves, such as a small sleeve cap or a neckline: the outline gets extra points where a step would cut across the curve by more than 0.5 mm, without making the rest of the mesh finer (#202).
+- Drape meshes follow tight curves, such as a small sleeve cap or a neckline: the outline gets extra points where a step would cut across the curve by more than 0.5 mm, without making the rest of the mesh finer. On a seam, both sides get the extra points at the same shares of their length, so every point is sewn (#202).
 - The web Measurements app works on a phone: the page fits the screen, the toolbar shows only icons, and the side panel starts hidden and shows under the table, with a button at its foot to hide it again. On any screen a button at the end of the bar over the table hides or shows the side panel, which narrows on a tablet to keep beside the table (#385).
 
 ## 0.13.0 — 2026-12-12

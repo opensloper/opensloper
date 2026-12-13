@@ -46,6 +46,7 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 `MeshDrape` (`Sloper.Core.DrapeMesh`) meshes every placed copy with its seams' points pinned, and lists the vertex pairs to sew.
 
 - Both sides get points at the same fractions of their lengths, so ease is spread evenly. Every edge end is a break; between breaks points are no further apart than the spacing on the longer side. A dart pairs from the apex out.
+- A step that strays by more than the mesher's tolerance on either side is divided on both, at the same fractions, so a tight sleeve cap and its armhole stay paired point for point.
 - **Which copies sew together goes by placement:** each copy of the piece with the most on the seam takes the nearest unused copy of each other piece, so left sews to left however they were placed, and when there are too few, the copy left open is the one furthest away. A piece on both sides of a seam may sew a copy to itself (a dart, a sleeve's underarm) unless the sides share an edge (a centre back on a mirrored pair).
 - A copy without a partner is a problem ("seam … is left open on a copy of …"). `DrapeSeamProblems` finds these without meshing, so the Problems tab lists them after every change.
 
