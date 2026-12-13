@@ -30,7 +30,7 @@ Goals:
 
 ## Technology and licence
 
-Lazarus/Free Pascal, licensed GPLv3 or later, matching Valentina and Seamly2D so code can be studied, borrowed and shared in both directions. `LICENSE` holds the full text and every unit starts with the GPL header; code translated from Valentina or Seamly2D keeps their copyright line. The About box shows the licence and no-warranty notice. The user documentation is CC BY-SA 4.0.
+Lazarus/Free Pascal, licensed GPLv3 or later, matching Valentina and Seamly2D so code can be studied, borrowed and shared in both directions. `LICENSE` holds the full text and every unit starts with the GPL header; code translated from Valentina or Seamly2D keeps their copyright line. The About box shows the licence and no-warranty notice. The user documentation is CC BY-SA 4.0. Outside contributions come under the Contributor Licence Agreement (`CLA.md`): contributors keep their copyright and give the project a licence to their work, which stays available under the GPL.
 
 **Why Pascal.**
 

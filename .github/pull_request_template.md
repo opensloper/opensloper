@@ -15,4 +15,4 @@ issue check fails until the title names an issue of this repository. -->
 - [ ] User changes go through undoable `TCommand`s
 - [ ] The design document is updated, if a design decision changed
 - [ ] Nothing in `src/packages/` is changed
-- [ ] I agree that my contribution is licensed under GPLv3 or later (see `CONTRIBUTING.md`)
+- [ ] I have agreed to the [Contributor Licence Agreement](https://github.com/opensloper/opensloper/blob/development/CLA.md) in a comment on this or an earlier pull request
