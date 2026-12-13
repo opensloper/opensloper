@@ -53,7 +53,7 @@ type
 // beside a downloaded drape is not run.
 function FindBlender(const Configured: string): string;
 // What Blender is given to run Script in the background on the scene file
-// Scene, Frames frames. Script is the program's own (TAppPaths.BlenderScriptFile),
+// Scene, Frames frames, writing the result beside the scene. Script is the program's own (TAppPaths.BlenderScriptFile),
 // not the copy the export writes beside the scene, which anyone who can write
 // to that folder could change between writing and running.
 function BlenderParameters(const Script, Scene: string; Frames: integer): TStringArray;
@@ -181,9 +181,10 @@ end;
 function BlenderParameters(const Script, Scene: string; Frames: integer): TStringArray;
 begin
   // Factory settings, so the user's add-ons and preferences do not change the
-  // result; a failing script ends Blender with 1
+  // result; a failing script ends Blender with 1. The draped vertices are
+  // written for the fit maps.
   Result := ['--background', '--factory-startup', '--python-exit-code', '1', '--python', Script, '--', '--scene', Scene, '--frames',
-    IntToStr(Frames)];
+    IntToStr(Frames), '--result'];
 end;
 
 function BlenderOpenParameters(const Blend: string): TStringArray;

@@ -25,7 +25,9 @@ It imports the pieces and the body, joins each pattern's pieces into one cloth
 object with a loose edge between every pair of vertices a seam sews, holds the
 vertices of attached edges on the body (or where they are placed, without
 one), sets up the cloth and collisions, runs the simulation and saves
-NAME.blend, at its last frame. Options go after "--":
+NAME.blend, at its last frame. With --result it also writes each object's
+vertices at the last frame to NAME.result.json, for OpenSloper's fit maps.
+Options go after "--":
 
     blender --background --python NAME.blender.py -- --frames 80 --output dress.blend
 
@@ -46,6 +48,13 @@ SCENE_FORMAT = "blender"
 SCENE_VERSION = 1
 SCRIPT_SUFFIX = ".blender.py"
 SCENE_SUFFIX = ".blender.json"
+# The draped vertices, written with --result, and the scene's hash they were
+# drawn from, so OpenSloper never lays them on another export's meshes
+RESULT_FORMAT = "blender-result"
+RESULT_VERSION = 1
+RESULT_SUFFIX = ".result.json"
+# Decimals of a draped coordinate in mm
+RESULT_DECIMALS = 2
 # The export is in mm; Blender works in metres
 METRES_PER_MM = 0.001
 DEFAULT_FRAMES = 120
@@ -102,12 +111,14 @@ def arguments():
     parser.add_argument("--sewing-force", type=float, default=SEWING_FORCE, help="the most a sewing edge pulls with; 0 for no limit")
     parser.add_argument("--output", help="the .blend file to save (default: beside the scene file)")
     parser.add_argument("--no-simulate", action="store_true", help="set up the scene only")
+    parser.add_argument("--result", action="store_true", help="write the vertices at the last frame beside the scene file")
     options = parser.parse_args(argv)
     if not options.scene:
         parser.error("give --scene")
+    base = options.scene[: -len(SCENE_SUFFIX)] if options.scene.endswith(SCENE_SUFFIX) else os.path.splitext(options.scene)[0]
     if not options.output:
-        base = options.scene[: -len(SCENE_SUFFIX)] if options.scene.endswith(SCENE_SUFFIX) else os.path.splitext(options.scene)[0]
         options.output = base + ".blend"
+    options.result_file = base + RESULT_SUFFIX
     return options
 
 
@@ -214,7 +225,7 @@ def build_garment(name, indexes, scene, imported, materials):
         group.add(list(members), 1.0, "REPLACE")
     if attached:
         garment.vertex_groups.new(name=ATTACHED_GROUP).add(attached, 1.0, "REPLACE")
-    return garment, len(edges), len(attached), fabrics
+    return garment, starts, len(edges), len(attached), fabrics
 
 
 def set_stiffness(garment, settings, name, values, group_setting, settings_pairs):
@@ -315,6 +326,9 @@ def main():
     options = arguments()
     scene = read_scene(options.scene)
     folder = os.path.dirname(os.path.abspath(options.scene))
+    # A result from an earlier run must not outlive this one
+    if options.result and os.path.exists(options.result_file):
+        os.remove(options.result_file)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.length_unit = "MILLIMETERS"
     report("importing the pieces")
@@ -325,12 +339,15 @@ def main():
         by_source.setdefault(entry["source"], []).append(index)
     materials = {}
     garments = []
+    # Each garment and where each of its objects' vertices start in it
+    placed = []
     for indexes in by_source.values():
         name = scene["objects"][indexes[0]]["name"].rsplit(" ", 2)[0] if len(by_source) > 1 else scene.get("name") or "Garment"
-        garment, sewn, held, fabrics = build_garment(name, indexes, scene, imported, materials)
+        garment, starts, sewn, held, fabrics = build_garment(name, indexes, scene, imported, materials)
         report(f"{name}: {len(garment.data.vertices)} vertices, {sewn} sewing edges, {held} attached, "
                + ", ".join(sorted(set(fabrics))))
         garments.append((garment, fabrics))
+        placed.append((garment, starts))
     for item in imported.values():
         bpy.data.objects.remove(item)
     for garment, fabrics in garments:
@@ -344,10 +361,47 @@ def main():
         for frame in range(1, options.frames + 1):
             target.frame_set(frame)
             report(f"frame {frame} of {options.frames}")
+        if options.result:
+            write_result(options.result_file, scene, placed, options.frames)
+            report(f"wrote {os.path.abspath(options.result_file)}")
         bake_from_memory(garments)
     output = os.path.abspath(options.output)
     bpy.ops.wm.save_as_mainfile(filepath=output)
     report(f"saved {output}")
+
+
+def write_result(path, scene, placed, frame):
+    """Each object's vertices at this frame, in mm with Blender's axes, in the
+    scene's order, which is the pieces' OBJ's, with the scene's hash. Written
+    whole or not at all."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    objects = [None] * len(scene["objects"])
+    for garment, starts in placed:
+        evaluated = garment.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        try:
+            world = evaluated.matrix_world
+            for index, start in starts.items():
+                entry = scene["objects"][index]
+                vertices = []
+                for vertex in range(start, start + entry["vertices"]):
+                    point = world @ mesh.vertices[vertex].co
+                    vertices.append([round(value / METRES_PER_MM, RESULT_DECIMALS) for value in point])
+                objects[index] = {"name": entry["name"], "vertices": vertices}
+        finally:
+            evaluated.to_mesh_clear()
+    result = {
+        "format": RESULT_FORMAT,
+        "version": RESULT_VERSION,
+        "units": "mm",
+        "hash": scene.get("hash", ""),
+        "frame": frame,
+        "objects": objects,
+    }
+    partial = path + ".part"
+    with open(partial, "w", encoding="utf-8") as file:
+        json.dump(result, file, separators=(",", ":"))
+    os.replace(partial, path)
 
 
 def bake_from_memory(garments):

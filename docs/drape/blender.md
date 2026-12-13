@@ -31,6 +31,7 @@ opensloper-cli drape skirt.sdrape --run
 | `skirt.body.obj` | The body, when the drape has one |
 | `skirt.blender.json` | Where each piece goes, its material and colour, its attached vertices, and which vertices each seam sews together |
 | `skirt.blender.py` | The script that drapes them in Blender |
+| `skirt.result.json` | Written by Blender once it has draped: where every point of the pieces ended up, for fit maps to come |
 
 `--spacing` sets how far apart the mesh's points are, 10 mm unless given:
 smaller follows curves more closely but simulates more slowly. Both sides of
@@ -85,8 +86,13 @@ skirt three and a half. A larger `--spacing` is quicker for a first look.
 
 After `--` the script takes options of its own, such as
 `--frames`, `--sewing-frames`, `--mass` (each vertex's, in kg, in place of the fabrics'),
-`--quality` and `--no-simulate` (set up the scene without running it);
-`blender --background --python skirt.blender.py -- --help` lists them.
+`--quality`, `--no-simulate` (set up the scene without running it) and
+`--result` (write `skirt.result.json`, as the drape app and `--run` always
+do); `blender --background --python skirt.blender.py -- --help` lists them.
+
+The result holds the scene file's `hash`, which changes whenever the pieces,
+their placements, the seams or the body change, so a result is only ever
+used with the files it was draped from.
 
 ## Examples
 

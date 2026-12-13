@@ -370,6 +370,7 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
 | `pieces` | text | yes | The pieces' OBJ file, relative to this file's folder: one object for each entry of objects, in the same order and with the same names |
 | `body` | text |  | The body's OBJ file, relative to this file's folder; left out when the drape has no body |
 | `spacing` | number | yes | About how far apart the meshes' points are |
+| `hash` | text | yes | SHA-1 of this file without its hash and of both OBJ files, as 40 lowercase hex digits with no 0x: the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from |
 | `objects` | list | yes | Every placed copy of a piece that could be meshed |
 | `objects[].name` | text | yes | Its object's name in the OBJ file: the pattern file's name, the piece's and the copy |
 | `objects[].source` | whole number | yes | The drape file's source the piece is from |
@@ -404,6 +405,7 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
   "pieces": "skirt.pieces.obj",
   "body": "skirt.body.obj",
   "spacing": 10,
+  "hash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",
   "objects": [
     {
       "name": "skirt Front 1",

@@ -21,7 +21,9 @@
 // material, its fabric, colour and its vertices held to the body, and the pairs of
 // vertices each seam sews; the meshes
 // are OBJ files beside it, the pieces' (NAME.pieces.obj) and the body's
-// (NAME.body.obj). Each piece's mesh is in its own frame, its anchor at the
+// (NAME.body.obj). The scene's hash is of the scene without it and both
+// meshes, so a result the script writes (NAME.result.json, with the hash it
+// was drawn from) can be matched to the export it belongs to. Each piece's mesh is in its own frame, its anchor at the
 // origin (Sloper.Core.DrapePlacement), so its placement sets the Blender
 // object's location and rotation_euler as they are; a mirrored copy is
 // mirrored in its mesh, its triangles turned round so they face the right
@@ -42,8 +44,8 @@ type
   // The files of an export, all in one folder
   TDrapeExportFiles = record
     Scene, Pieces, Body, Script: string;
-    // What the script saves once it has run
-    Blend: string;
+    // What the script saves once it has run, and the vertices it writes
+    Blend, Draped: string;
   end;
 
   // What is written: the drape meshed and paired, the items that become
@@ -66,11 +68,14 @@ function BuildDrapeExport(Drape: TDrape; Spacing: double = DEFAULT_MESH_SPACING)
 // Each object's name, as in both the scene and the pieces' OBJ, with any
 // control characters made spaces
 function DrapeObjectName(Drape: TDrape; Item: integer): string;
-// The scene file's text; PiecesFile and BodyFile are the meshes' file names,
-// relative to its folder
+// The scene file's text, with its hash; PiecesFile and BodyFile are the
+// meshes' file names, relative to its folder
 function DrapeSceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double): string;
 function DrapePiecesOBJ(Drape: TDrape; const Exported: TDrapeExport): string;
 function BodyOBJ(const Mesh: TBodyMesh): string;
+// The hash of an export: SHA-1, in hex, of the scene's text without its hash
+// and the meshes' texts ('' for no body)
+function DrapeExportHash(const SceneText, PiecesText, BodyText: string): string;
 // Writes the scene and its meshes, the body's only when there is one, and a
 // copy of ScriptSource, the Blender script; with none (or '') the script is
 // left out, with a problem. False, with a message, when a file cannot be
@@ -85,7 +90,7 @@ resourcestring
 implementation
 
 uses
-  fpjson, Generics.Collections, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
+  fpjson, Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
   Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement;
 
@@ -118,6 +123,7 @@ begin
   Result.Body := Base + BLENDER_BODY_EXTENSION;
   Result.Script := Base + BLENDER_SCRIPT_EXTENSION;
   Result.Blend := Base + BLEND_EXTENSION;
+  Result.Draped := Base + BLENDER_RESULT_EXTENSION;
 end;
 
 function ObjNumber(Value: double; Decimals: integer): string;
@@ -291,7 +297,9 @@ begin
   end;
 end;
 
-function DrapeSceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double): string;
+// The scene's text, with Hash unless it is ''
+function SceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double;
+  const Hash: string): string;
 var
   Root: TJSONObject;
   Objects: TJSONArray;
@@ -307,6 +315,8 @@ begin
     if Exported.HasBody then
       Root.Add('body', BodyFile);
     Root.Add('spacing', JSONFloat(Spacing));
+    if Hash <> '' then
+      Root.Add('hash', Hash);
     Objects := TJSONArray.Create;
     Root.Add('objects', Objects);
     for Item in Exported.ObjectItems do
@@ -316,6 +326,32 @@ begin
   finally
     FreeAndNil(Root);
   end;
+end;
+
+function DrapeExportHash(const SceneText, PiecesText, BodyText: string): string;
+begin
+  // Each text ends at a zero, so no two sets of texts run together the same
+  Result := SHA1Print(SHA1String(SceneText + #0 + PiecesText + #0 + BodyText + #0));
+end;
+
+// The meshes' texts and the scene's, with the hash of all three
+procedure ExportTexts(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double;
+  out Scene, Pieces, Body: string);
+begin
+  Pieces := DrapePiecesOBJ(Drape, Exported);
+  if Exported.HasBody then
+    Body := BodyOBJ(Exported.Body)
+  else
+    Body := '';
+  Scene := SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing,
+    DrapeExportHash(SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing, ''), Pieces, Body));
+end;
+
+function DrapeSceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double): string;
+var
+  Pieces, Body: string;
+begin
+  ExportTexts(Drape, Exported, PiecesFile, BodyFile, Spacing, Result, Pieces, Body);
 end;
 
 function ObjVertex(const Point: TVec3): string;
@@ -403,17 +439,16 @@ function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; co
 var
   Files: TDrapeExportFiles;
   Exported: TDrapeExport;
-  Script: string;
+  Script, Scene, Pieces, Body: string;
   Problem: TDrapeProblem;
 begin
   Files := DrapeExportFiles(SceneFile);
   Exported := BuildDrapeExport(Drape, Spacing);
   Problems := Exported.Problems;
   ErrorMessage := '';
-  Result := WriteTextFile(Files.Pieces, DrapePiecesOBJ(Drape, Exported), ErrorMessage) and
-    (not Exported.HasBody or WriteTextFile(Files.Body, BodyOBJ(Exported.Body), ErrorMessage)) and
-    WriteTextFile(Files.Scene, DrapeSceneText(Drape, Exported, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing),
-    ErrorMessage);
+  ExportTexts(Drape, Exported, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing, Scene, Pieces, Body);
+  Result := WriteTextFile(Files.Pieces, Pieces, ErrorMessage) and (not Exported.HasBody or WriteTextFile(Files.Body, Body, ErrorMessage)) and
+    WriteTextFile(Files.Scene, Scene, ErrorMessage);
   if not Result then
     Exit;
   if (ScriptSource = '') or not FileExists(ScriptSource) then

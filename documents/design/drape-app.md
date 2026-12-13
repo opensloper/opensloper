@@ -55,6 +55,9 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 `Sloper.Output.DrapeExport` writes three files beside the scene file, by default named after the drape: `NAME.blender.json`, `NAME.pieces.obj` and `NAME.body.obj`, plus a copy of the script as `NAME.blender.py`.
 
 - **The scene** (format `blender`, with a schema, read by no app) names the OBJ files, lists each placed copy as an object (name, source, piece, copy, mirrored, material, colour, fabric, vertex count, `position`, `rotation`, `attached` vertices) and each seam's vertex pairs.
+- **The scene's `hash`** is SHA-1 of the scene without its hash and of both OBJ files, as 40 lowercase hex digits with no `0x`. Readers compare it as text, exactly.
+  - The same drape exports with the same hash. A change to a mesh, a placement, a seam or the body gives a new one, even when the vertex counts stay the same.
+  - It ties a draped result to the meshes it was draped from.
 - **Each piece is in its own frame**, its anchor at the origin, so the placement sets the Blender object's `location` and `rotation_euler` unchanged and the piece can be moved in Blender as in the app. A mirrored copy's mesh is mirrored and its triangles reversed.
 - The OBJ files are in mm with Blender's axes, imported with forward Y and up Z; vertices are in the mesher's order, which Blender's importer keeps per object, so the pairs hold. Texture coordinates are the piece's frame in metres, so a fabric photo can be laid on at real scale. Object names have control characters made spaces, so a file name cannot add lines to the OBJ.
 - Unplaced copies and open seams are warnings; the files are still written.
@@ -67,9 +70,14 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 - **Sewing goes first, without gravity:** gravity is keyed 0 for the first 40 frames and 1 after, up to 120, as pieces with gravity from the start slid off before they were sewn. The frames are baked, so the saved `NAME.blend` opens at its last frame.
 - **Fabrics.** Each material's fabric has its cloth settings in the script (mass, tension, shear, bending, from Blender's presets), so the numbers live with the simulator they are for. Blender's stiffness can vary per vertex but its mass cannot, so each stiffness is the least of the cloth's fabrics with a vertex group raising it to the most, and the mass is the average.
 - **Attachments.** An attached edge's vertices go in an `Attached` group, the cloth's pin group; on a body a Shrinkwrap puts them on its surface first, so a waist stays on the hips while the rest falls. With no body they are pinned where placed, so a bag hangs from its top. An attached edge cannot move, so it is placed where it sits once sewn.
-- Progress lines start `OpenSloper:`. It refuses a scene of another format or a newer version. Options after `--` include `--frames`, `--sewing-frames`, `--mass`, `--quality`, `--sewing-force`, `--output` and `--no-simulate`.
+- Progress lines start `OpenSloper:`. It refuses a scene of another format or a newer version. Options after `--` include `--frames`, `--sewing-frames`, `--mass`, `--quality`, `--sewing-force`, `--output`, `--no-simulate` and `--result`.
+- **The result.** With `--result`, after the last frame and before saving, it writes `NAME.result.json` beside the scene, for the fit maps.
+  - Format `blender-result`, version 1, `units` mm, the scene's `hash`, the last `frame`, and `objects`: each object's `name` and `vertices`.
+  - Objects are in the scene's order, which is the pieces' OBJ's. Vertices are in the OBJ's order within each object, as `[x, y, z]` in mm with Blender's axes, to 0.01 mm.
+  - Any older result is deleted when the run starts, and the new one is written to a `.part` file and renamed. A failed run never leaves a stale result, and a reader never sees half a file.
+  - `RunBlender` always passes `--result`, so Drape in Blender… and `opensloper-cli drape --run` both write it.
 
-Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none).
+Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none), which also checks the result against the scene.
 
 ## Running Blender
 
