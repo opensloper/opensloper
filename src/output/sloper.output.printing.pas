@@ -70,6 +70,12 @@ function MediaName(const Paper: string; AWidth, AHeight: double): string;
 function PrintMedia(Layout: TLayout): string;
 // lp's arguments, which print FileName, a PDF of PageCount pages
 function PrintArguments(const Request: TPrintRequest; const Media, FileName: string; PageCount: integer): TStringArray;
+// ListPrinters with the lpstat program given, which a test replaces; '' lists none
+procedure ListPrintersFrom(const Lpstat: string; out Printers: TStringArray; out DefaultPrinter: string);
+{$IFNDEF WINDOWS}
+// PrintLayout with the lp program given, which a test replaces; '' is no print service
+function PrintLayoutThrough(const Lp: string; Layout: TLayout; const Request: TPrintRequest; out Reply: string): boolean;
+{$ENDIF}
 
 resourcestring
   rsPrintNoSystem = 'No print service was found (CUPS lp). Export the PDF and print it at 100% (actual size) from a PDF viewer.';
@@ -234,13 +240,17 @@ begin
 end;
 
 procedure ListPrinters(out Printers: TStringArray; out DefaultPrinter: string);
+begin
+  ListPrintersFrom(ToolPath(LPSTAT_PROGRAM), Printers, DefaultPrinter);
+end;
+
+procedure ListPrintersFrom(const Lpstat: string; out Printers: TStringArray; out DefaultPrinter: string);
 var
-  Lpstat, Output: string;
+  Output: string;
   ExitCode: integer;
 begin
   Printers := nil;
   DefaultPrinter := '';
-  Lpstat := ToolPath(LPSTAT_PROGRAM);
   if Lpstat = '' then
     Exit;
   if RunTool(Lpstat, ['-a'], Output, ExitCode) and (ExitCode = 0) then
@@ -350,14 +360,18 @@ end;
 {$ELSE}
 
 function PrintLayout(Layout: TLayout; const Request: TPrintRequest; out Reply: string): boolean;
+begin
+  Result := PrintLayoutThrough(ToolPath(LP_PROGRAM), Layout, Request, Reply);
+end;
+
+function PrintLayoutThrough(const Lp: string; Layout: TLayout; const Request: TPrintRequest; out Reply: string): boolean;
 var
-  Lp, Output, FileName: string;
+  Output, FileName: string;
   ExitCode: integer;
 begin
   Reply := Layout.Refusal;
   if Reply <> '' then
     Exit(False);
-  Lp := ToolPath(LP_PROGRAM);
   if Lp = '' then
   begin
     Reply := rsPrintNoSystem;

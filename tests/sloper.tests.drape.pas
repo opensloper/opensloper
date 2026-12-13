@@ -128,18 +128,34 @@ type
   end;
 
   TTestDrapeDocument = class(TOSTestCase)
+  private
+    FFolder: string;
+    FChanges, FRefusals: integer;
+    procedure Change(Sender: TObject);
+    procedure Refused(Sender: TObject);
+    // The skirt block example pattern, copied into FFolder; its path
+    function CopiedPattern: string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
   published
     procedure TestUndoAndRedo;
     procedure TestCancelRestores;
     procedure TestSkirtFrontDrawnOverForm;
     // A change over the file's limits is taken back, and said why
     procedure TestChangeOverALimitRefused;
+    procedure TestNewEmptyStartsClean;
+    procedure TestSaveAndOpen;
+    procedure TestOpenFailureSaysWhy;
+    // A changed pattern is read again once it reads the same twice running
+    procedure TestWatchWaitsForAStableFile;
+    procedure TestChangesAndRefusalsAreTold;
   end;
 
 implementation
 
 uses
-  Classes, Math, Sloper.Core.FileLimits;
+  Classes, Math, Sloper.Core.FileLimits, Sloper.Core.JSON;
 
 function PolylineLength3(const Points: TVec3Array): double;
 var
@@ -1215,6 +1231,166 @@ begin
 end;
 
 { TTestDrapeDocument }
+
+procedure TTestDrapeDocument.SetUp;
+begin
+  FFolder := IncludeTrailingPathDelimiter(GetTempDir) + 'sloper-drapedoc-' + IntToStr(Random(MaxInt));
+  ForceDirectories(FFolder);
+  FChanges := 0;
+  FRefusals := 0;
+end;
+
+procedure TTestDrapeDocument.TearDown;
+var
+  Found: TSearchRec;
+begin
+  if FindFirst(ConcatPaths([FFolder, '*']), faAnyFile, Found) = 0 then
+  begin
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') then
+        DeleteFile(ConcatPaths([FFolder, Found.Name]));
+    until FindNext(Found) <> 0;
+    FindClose(Found);
+  end;
+  RemoveDir(FFolder);
+end;
+
+procedure TTestDrapeDocument.Change(Sender: TObject);
+begin
+  Inc(FChanges);
+end;
+
+procedure TTestDrapeDocument.Refused(Sender: TObject);
+begin
+  Inc(FRefusals);
+end;
+
+function TTestDrapeDocument.CopiedPattern: string;
+const
+  // The pattern and the measurements it reads
+  FILES: array[0..1] of string = ('skirt.slm', 'skirt-block.sloper');
+var
+  Example, Text, Reason, FileName: string;
+begin
+  Example := ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', 'skirt-block']);
+  for FileName in FILES do
+  begin
+    AssertTrue(Reason, ReadTextFile(ConcatPaths([Example, FileName]), Text, Reason));
+    AssertTrue(Reason, WriteTextFile(ConcatPaths([FFolder, FileName]), Text, Reason));
+  end;
+  Result := ConcatPaths([FFolder, 'skirt-block.sloper']);
+end;
+
+procedure TTestDrapeDocument.TestNewEmptyStartsClean;
+var
+  Document: TDrapeDocument;
+  Generation: integer;
+begin
+  Document := TDrapeDocument.Create;
+  try
+    Document.NewForPattern(CopiedPattern);
+    Generation := Document.Generation;
+    AssertTrue('a new drape is unsaved', Document.Modified);
+    Document.OnChange := @Change;
+    Document.NewEmpty;
+    AssertEquals('told', 1, FChanges);
+    AssertEquals('a new document', Generation + 1, Document.Generation);
+    AssertEquals('no sources', 0, Document.Drape.Sources.Count);
+    AssertEquals('no file', '', Document.Drape.FileName);
+    AssertFalse('empty is as saved', Document.Modified);
+    AssertFalse('no undo', Document.CanUndo);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestSaveAndOpen;
+var
+  Document: TDrapeDocument;
+  FileName, Reason: string;
+  Placed: integer;
+begin
+  Document := TDrapeDocument.Create;
+  try
+    Document.NewForPattern(CopiedPattern);
+    Placed := Length(Document.Drape.Items);
+    AssertTrue('placed', Placed > 0);
+    FileName := Document.Drape.FileName;
+    AssertEquals('beside the pattern', ConcatPaths([FFolder, 'skirt-block.sdrape']), FileName);
+    Document.OnChange := @Change;
+    AssertTrue(Reason, Document.Save(FileName, Reason));
+    AssertEquals('told', 1, FChanges);
+    AssertFalse('saved', Document.Modified);
+    Document.NewEmpty;
+    AssertTrue(Reason, Document.Open(FileName, Reason));
+    AssertEquals('as saved', Placed, Length(Document.Drape.Items));
+    AssertEquals('sources read', '', Document.Drape.Sources[0].LoadError);
+    AssertFalse('not modified', Document.Modified);
+    AssertFalse('no undo', Document.CanUndo);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestOpenFailureSaysWhy;
+var
+  Document: TDrapeDocument;
+  Reason: string;
+begin
+  Document := TDrapeDocument.Create;
+  try
+    Document.OnChange := @Change;
+    AssertFalse(Document.Open(ConcatPaths([FFolder, 'missing.sdrape']), Reason));
+    AssertTrue('said why', Reason <> '');
+    AssertEquals('nothing told', 0, FChanges);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestWatchWaitsForAStableFile;
+var
+  Document: TDrapeDocument;
+  Pattern, Text, Reason: string;
+begin
+  Document := TDrapeDocument.Create;
+  try
+    Pattern := CopiedPattern;
+    Document.NewForPattern(Pattern);
+    AssertEquals('unchanged', '', Document.CheckSources);
+    AssertTrue(Reason, ReadTextFile(Pattern, Text, Reason));
+    AssertTrue(Reason, WriteTextFile(Pattern, Text + LineEnding, Reason));
+    Document.OnChange := @Change;
+    AssertEquals('first sight waits', '', Document.CheckSources);
+    AssertEquals('not read yet', 0, FChanges);
+    AssertEquals('settled, so read', 'skirt-block.sloper', Document.CheckSources);
+    AssertEquals('read again', 1, FChanges);
+    AssertEquals('quiet again', '', Document.CheckSources);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestChangesAndRefusalsAreTold;
+var
+  Document: TDrapeDocument;
+begin
+  Document := TDrapeDocument.Create;
+  try
+    Document.OnChange := @Change;
+    Document.OnRefused := @Refused;
+    Document.LiveUpdate;
+    AssertEquals('a live update', 1, FChanges);
+    Document.BeginChange('Name');
+    Document.Drape.Name := StringOfChar('d', TITLE_MAX_LENGTH + 1);
+    AssertFalse('refused', Document.EndChange);
+    AssertEquals('told of the refusal', 1, FRefusals);
+    Document.ForgetRefusal;
+    AssertEquals('forgotten', '', Document.LastRefusal);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
 
 procedure TTestDrapeDocument.TestUndoAndRedo;
 var
