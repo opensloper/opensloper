@@ -527,6 +527,10 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
 - **Saving** writes the set to its file in browsers with File System Access. Save As picks another file, and Save downloads where the browser has no file picker. The page refuses to overwrite a set that changed on disk since it was read or written.
 - **Work in progress and offline use** use the same browser storage and service worker as Design and Publish. A closed tab's unsaved set can be recovered and saved to the file it came from.
 - **The title** names the file, with the modified mark while it has changes. **The status bar** has a message.
+- **Narrow screens** (640 px or less, as a phone's; issue #385). Measurements are most likely typed on a phone, so this page must work there:
+  - The page never scrolls sideways. The toolbar, Name and Notes and the bar over the table wrap; a table wider than the screen scrolls in its own box.
+  - The toolbar's buttons show only their icons. Their captions stay their names (`aria-label`), and their hints their tooltips.
+  - The side panel starts hidden. Shown, it is under the table, which keeps the screen's height, and the page scrolls down to it.
 - **Name and Notes** are above the table, as on the desktop.
   - Enter, or leaving the field, commits it, as the desktop's `EditingDone`. Each change is one undo step; unchanged text makes none.
   - Escape puts back the set's text.
@@ -546,6 +550,8 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
   - The grid's styles are in `ui/listPanel.css`, which the design page links too.
 - **Show in**, over the table at its end as on the desktop, chooses mm, cm or inches. The engine formats the values in it (`FormatMeasure`), so they read as the desktop shows them. It starts at mm and is not kept yet.
 - **The side panel** is on the right, as on the desktop, beside Name and Notes, the bar and the table. The body figure fills it over **Add From the Catalogue**, which is at its foot (`CatalogueBrowser` in `measurements/catalogueBrowser.ts`).
+  - The button at the bar's end hides or shows it, as the Design page's button over its tabs. The desktop has no such button.
+  - It is 430 px wide on a wide screen, and narrows to 280 px with the window, so a tablet keeps it beside the table.
   - A group, a search, and the catalogue's measurements the set does not have yet, as the desktop lists them.
   - Under the list, the details of the measurement chosen in it, else of the table's row: its name, description, how to take it, and its typical range in the unit shown.
   - **Add to the file**, a double-click or Enter adds the one chosen at the end, with its key and description. Its row is chosen at its value, ready to type, and the list's choice is cleared.

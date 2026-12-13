@@ -41,6 +41,11 @@ async function waitForRows(page: Page, count: number): Promise<void> {
   await page.waitForFunction((expected) => document.querySelectorAll('#table tbody tr').length === expected, {}, count);
 }
 
+// The table's width, which grows while the side panel is hidden
+async function tableWidth(page: Page): Promise<number> {
+  return page.$eval('#table', (element) => element.clientWidth);
+}
+
 // The table's cell, from 1 as CSS counts
 function cellAt(row: number, column: number): string {
   return `#table tbody tr:nth-child(${String(row)}) td:nth-child(${String(column)})`;
@@ -506,6 +511,61 @@ try {
     await page.$eval('#examples', (select) => (select instanceof HTMLSelectElement ? select.value : '')),
     '',
   );
+
+  // Beside the table, the side panel hides and shows again
+  assert.equal(await page.$eval('#side-toggle', (button) => button.getAttribute('aria-expanded')), 'true');
+  const besideWidth = await tableWidth(page);
+  await page.click('#side-toggle');
+  assert.ok(
+    await page.$eval('#side', (element) => element instanceof HTMLElement && element.offsetHeight === 0),
+    'the side panel is hidden',
+  );
+  assert.ok((await tableWidth(page)) > besideWidth, 'the table takes the width of the panel');
+  await page.click('#side-toggle');
+  assert.equal(await tableWidth(page), besideWidth);
+
+  // On a phone's screen (issue #385) the page fits its width, the toolbar's
+  // buttons show only their icons, and the side panel starts hidden; shown,
+  // it is under the table, not over it
+  const phone = await browser.newPage();
+  const phoneProblems = watchProblems(phone);
+  await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await phone.goto(`http://127.0.0.1:${String(app.port)}/`);
+  await waitForData(phone, 'ready', 'true');
+  await phone.select('#examples', 'measurements/size-table.slm');
+  await waitForStatus(phone, 'Opened size-table.slm');
+  const fitsWidth = async (): Promise<boolean> =>
+    phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  assert.ok(await fitsWidth(), 'the page fits the width of a phone');
+  assert.ok(
+    await phone.$$eval('#toolbar button img + span', (captions) =>
+      captions.every((caption) => caption instanceof HTMLElement && caption.offsetWidth === 0),
+    ),
+    'the toolbar shows only icons',
+  );
+  assert.ok(
+    await phone.$$eval('#toolbar button:has(img + span)', (buttons) =>
+      buttons.every((button) => button.getAttribute('aria-label') === button.querySelector('span')?.textContent),
+    ),
+    'each button keeps its caption as its name',
+  );
+  assert.equal(await phone.$eval('#side-toggle', (button) => button.getAttribute('aria-expanded')), 'false');
+  assert.ok(
+    await phone.$eval('#side', (element) => element instanceof HTMLElement && element.offsetHeight === 0),
+    'the side panel starts hidden',
+  );
+  await phone.click('#side-toggle');
+  assert.ok(await fitsWidth(), 'the shown panel fits the width');
+  assert.ok(
+    await phone.$eval('#side', (element) => {
+      const tableBox = document.getElementById('table')?.getBoundingClientRect();
+      const sideBox = element.getBoundingClientRect();
+      return tableBox !== undefined && sideBox.height > 0 && sideBox.top >= tableBox.bottom;
+    }),
+    'the side panel is under the table',
+  );
+  assert.deepEqual(phoneProblems, []);
+  await phone.close();
 
   // SCREENSHOT names a PNG file to keep what the page shows at the end
   if ((process.env.SCREENSHOT ?? '') !== '') {

@@ -91,8 +91,10 @@
         display: flex;
         align-items: center;
         gap: 6px;
+        max-width: 100%;
       }
       #header input {
+        min-width: 0;
         font: inherit;
         padding: 2px 4px;
         border: 1px solid #d8d6cf;
@@ -107,17 +109,20 @@
       /* Over the table: Add, Delete, Up and Down, the size buttons, then Show in at its end, as on the desktop */
       #table-bar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
         padding: 4px 8px;
       }
       #table-buttons {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
         margin-right: auto;
       }
       .size-buttons {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
         margin-left: 18px;
       }
@@ -128,23 +133,39 @@
       #table-bar select {
         font: inherit;
       }
+      #side-toggle[aria-expanded='true'] {
+        border-color: #c8c5bc;
+        background: #e4e2db;
+      }
       #show-in-label {
         white-space: nowrap;
       }
       #main {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 430px;
+        /* Narrower on a smaller screen, as a tablet's */
+        grid-template-columns: minmax(0, 1fr) clamp(280px, 36vw, 430px);
         min-height: 0;
+      }
+      #main.side-hidden {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #side[hidden] {
+        display: none;
       }
       #left {
         display: grid;
         grid-template-rows: auto auto 1fr auto;
+        grid-template-columns: minmax(0, 1fr);
         min-width: 0;
         min-height: 0;
       }
       #table {
         display: flex;
         min-height: 0;
+      }
+      /* A table wider than the screen scrolls in its own box */
+      #table > * {
+        min-width: 0;
       }
       /* Pattern Check, under the table while the set is checked against a
          pattern, as the desktop's */
@@ -241,6 +262,39 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+      /* A phone's screen: the toolbar's buttons show only their icons, Name and
+         Notes take the width, and the side panel, when shown, is under the
+         table, the page scrolling down to it */
+      @media (max-width: 640px) {
+        #toolbar button img + span {
+          display: none;
+        }
+        #header label {
+          flex: 1 1 100%;
+        }
+        #header input {
+          flex: 1;
+        }
+        #set-name,
+        #set-notes {
+          width: auto;
+        }
+        .size-buttons {
+          margin-left: 0;
+        }
+        #main:not(.side-hidden) {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: 100% max-content;
+          overflow-y: auto;
+        }
+        #side {
+          padding: 6px 8px;
+        }
+        .body-figure {
+          flex: none;
+          height: 320px;
+        }
       }
       #open-input,
       #import-input,

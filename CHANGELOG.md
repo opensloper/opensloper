@@ -13,6 +13,8 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- The web Measurements app works on a phone: the page fits the screen, the toolbar shows only icons, and the side panel starts hidden and shows under the table. On any screen a button at the end of the bar over the table hides or shows the side panel, which narrows on a tablet to keep beside the table (#385).
+
 ## 0.13.0 — 2026-12-12
 
 - The snap ring works with the Line and Curve tools too: hold the button still where a line's point lines up with several points to choose the one it is measured from. While drawing, the line's start is offered first, as *the start* until it is made. These tools now make their point when the button is let go. Desktop and web (#372).
