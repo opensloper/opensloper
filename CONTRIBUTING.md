@@ -55,6 +55,7 @@ CI runs the same checks on every pull request, with the Linked issue check, and 
 - **Third-party code.** Don't edit `src/packages/`. Send changes to Clipper2, BGRABitmap or ConsoleTools to their own projects.
 - **Changelog.** Add a line for anything a user would notice to `CHANGELOG.md`, under `## Unreleased`, with the issue number if there is one. A release with no notes there lists its commits instead, so a fix also says `Closes #N` in its commit message.
 - **Commits.** Write commit messages that say what the change does and why.
+- **The agreement.** You have agreed to the [Contributor Licence Agreement](CLA.md) (see Licence below).
 
 ## Pascal source documentation
 
@@ -65,4 +66,6 @@ your `PATH`.
 
 ## Licence
 
-OpenSloper is licensed under the GNU GPL, version 3 or later. By submitting a pull request, you agree that your contribution is licensed under the same terms. Every new source file starts with the header in `documents/gpl-header.txt`. Code translated from Valentina or Seamly2D keeps their copyright line.
+OpenSloper is licensed under the GNU GPL, version 3 or later.
+
+A pull request can be merged only once its author has agreed to the [Contributor Licence Agreement](CLA.md). You keep the copyright in your work and give the project a licence to it, and your contribution stays available under the GPL. To agree, add the comment that `CLA.md` gives to your pull request. Once is enough: it covers your later pull requests too. Every new source file starts with the header in `documents/gpl-header.txt`. Code translated from Valentina or Seamly2D keeps their copyright line.
