@@ -1,6 +1,6 @@
 # OpenSloper Contributor Licence Agreement
 
-This agreement is between you and **[MAINTAINER: legal name of the person or company]** (the "Maintainer"), who runs the OpenSloper project at <https://github.com/opensloper/opensloper>. It covers every Contribution you submit to the project from now on, and any you submitted before that you say it covers.
+This agreement is between you and **the owner of the GitHub account [billbsing](https://github.com/billbsing)** (the "Maintainer"), who runs the OpenSloper project at <https://github.com/opensloper/opensloper>. It covers every Contribution you submit to the project from now on, and any you submitted before that you say it covers.
 
 You keep the copyright in your Contributions. This agreement gives the Maintainer a licence to them; it does not transfer ownership.
 
