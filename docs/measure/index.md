@@ -85,6 +85,10 @@ open in both.
   the file.
 - **Check Against Pattern…** reads a pattern once. It is not read again
   when the pattern is saved, as it is on the desktop.
+- The button at the end of the bar over the table hides or shows the side
+  panel, the body figure and Add From the Catalogue.
+- On a phone, the toolbar shows only its buttons' icons. The side panel
+  starts hidden, and when shown it is under the table: scroll down to it.
 - There is no Preferences window: Show in starts at millimetres.
 - In Chrome and Edge, Save writes back to the file. Other browsers save as a
   download.

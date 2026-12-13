@@ -12,6 +12,9 @@
 // Examples… opens one of the user guide's measurement files. Import… reads
 // a Seamly2D or Valentina file as a new set, and Export… downloads the set
 // as one.
+// On a narrow screen, as a phone's, the toolbar's buttons show only their
+// icons, and the side panel starts hidden; the button at the end of the bar
+// over the table shows it under the table (issue #385).
 // Nothing leaves the machine: the files are read in the browser and given to
 // the engine as text.
 import {
@@ -68,6 +71,10 @@ const table = element('table', HTMLElement);
 const empty = element('empty', HTMLElement);
 const tableButtons = element('table-buttons', HTMLElement);
 const side = element('side', HTMLElement);
+const mainArea = element('main', HTMLElement);
+const tableBar = element('table-bar', HTMLElement);
+// As the design and publish pages, where the side panel starts folded
+const NARROW_SCREEN = '(max-width: 640px)';
 
 function showMessage(text: string): void {
   message.textContent = text;
@@ -97,6 +104,8 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
   const label = document.createElement('span');
   label.textContent = caption;
   button.append(image, label);
+  // Its name while a narrow screen hides the caption
+  button.setAttribute('aria-label', caption);
   button.addEventListener('click', action);
   return button;
 }
@@ -393,6 +402,7 @@ class MeasurementsApp {
       }
     });
     side.append(this.figure.element, this.catalogue.element);
+    tableBar.append(this.sidePanelToggle(window.matchMedia(NARROW_SCREEN).matches));
     this.grid.element.addEventListener('mouseover', (event) => {
       const row = event.target instanceof Element ? event.target.closest('tr') : null;
       this.gridHover = row?.dataset.key ?? '';
@@ -516,6 +526,36 @@ class MeasurementsApp {
     if (handle !== undefined) {
       await this.openFile(await this.files.read(handle), handle);
     }
+  }
+
+  // Shows or hides the side panel, as the design page's button over its tabs
+  private sidePanelToggle(hidden: boolean): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'side-toggle';
+    button.setAttribute('aria-controls', side.id);
+    const image = document.createElement('img');
+    image.src = 'icons/layout-sidebar-right.svg';
+    image.alt = '';
+    button.append(image);
+    let shown = !hidden;
+    const show = (hide: boolean): void => {
+      shown = !hide;
+      side.hidden = hide;
+      mainArea.classList.toggle('side-hidden', hide);
+      button.title = hide ? STRINGS.showSidePanel : STRINGS.hideSidePanel;
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-expanded', String(!hide));
+    };
+    button.addEventListener('click', () => {
+      show(shown);
+      if (shown) {
+        // Under the table on a narrow screen, so brought into view
+        side.scrollIntoView({ block: 'start' });
+      }
+    });
+    show(hidden);
+    return button;
   }
 
   // The user guide's measurement files, fetched from the site as Publish's examples
