@@ -152,6 +152,10 @@
       #side[hidden] {
         display: none;
       }
+      /* At the panel's foot only on a narrow screen, where it is under the table */
+      #side-hide {
+        display: none;
+      }
       #left {
         display: grid;
         grid-template-rows: auto auto 1fr auto;
@@ -294,6 +298,13 @@
         .body-figure {
           flex: none;
           height: 320px;
+        }
+        #side-hide {
+          display: flex;
+          align-self: stretch;
+          justify-content: center;
+          border-color: #c8c5bc;
+          background: #fbfaf7;
         }
       }
       #open-input,

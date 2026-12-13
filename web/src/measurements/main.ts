@@ -14,7 +14,8 @@
 // as one.
 // On a narrow screen, as a phone's, the toolbar's buttons show only their
 // icons, and the side panel starts hidden; the button at the end of the bar
-// over the table shows it under the table (issue #385).
+// over the table shows it under the table, and one at its foot hides it
+// again (issue #385).
 // Nothing leaves the machine: the files are read in the browser and given to
 // the engine as text.
 import {
@@ -528,7 +529,9 @@ class MeasurementsApp {
     }
   }
 
-  // Shows or hides the side panel, as the design page's button over its tabs
+  // Shows or hides the side panel, as the design page's button over its tabs.
+  // On a narrow screen, where the panel is under the table, a button at its
+  // foot hides it too, and brings the table back into view.
   private sidePanelToggle(hidden: boolean): HTMLButtonElement {
     const button = document.createElement('button');
     button.type = 'button';
@@ -554,6 +557,14 @@ class MeasurementsApp {
         side.scrollIntoView({ block: 'start' });
       }
     });
+    const footButton = iconButton('layout-sidebar-right', STRINGS.hideSidePanel, STRINGS.hideSidePanel, () => {
+      show(true);
+      mainArea.scrollTop = 0;
+      button.focus();
+    });
+    footButton.id = 'side-hide';
+    footButton.setAttribute('aria-controls', side.id);
+    side.append(footButton);
     show(hidden);
     return button;
   }
