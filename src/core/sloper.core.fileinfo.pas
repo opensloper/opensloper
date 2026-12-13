@@ -198,6 +198,8 @@ resourcestring
     'in the same order and with the same names';
   rsFileBlenderBody = 'The body''s OBJ file, relative to this file''s folder; left out when the drape has no body';
   rsFileBlenderSpacing = 'About how far apart the meshes'' points are';
+  rsFileBlenderHash = 'SHA-1 of this file without its hash and of both OBJ files, as 40 lowercase hex digits with no 0x: ' +
+    'the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from';
   rsFileBlenderObjects = 'Every placed copy of a piece that could be meshed';
   rsFileBlenderObjectName = 'Its object''s name in the OBJ file: the pattern file''s name, the piece''s and the copy';
   rsFileBlenderSource = 'The drape file''s source the piece is from';
@@ -485,6 +487,7 @@ const
     '  "pieces": "skirt.pieces.obj",' + LineEnding +
     '  "body": "skirt.body.obj",' + LineEnding +
     '  "spacing": 10,' + LineEnding +
+    '  "hash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",' + LineEnding +
     '  "objects": [' + LineEnding +
     '    {' + LineEnding +
     '      "name": "skirt Front 1",' + LineEnding +
@@ -850,6 +853,7 @@ begin
   R('pieces', mkText, rsFileBlenderPieces);
   M('body', mkText, rsFileBlenderBody);
   R('spacing', mkSize, rsFileBlenderSpacing);
+  R('hash', mkText, rsFileBlenderHash);
   R('objects', mkList, rsFileBlenderObjects);
   R('objects[].name', mkText, rsFileBlenderObjectName);
   R('objects[].source', mkWhole, rsFileBlenderSource);

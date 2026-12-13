@@ -57,6 +57,7 @@ type
   published
     procedure TestFileNames;
     procedure TestSceneListsObjectsAndSeams;
+    procedure TestSceneHash;
     procedure TestPairsMeetWhenPlaced;
     procedure TestMeshesFaceTheRightSide;
     procedure TestMirroredCopyMirrored;
@@ -242,9 +243,56 @@ begin
   Files := DrapeExportFiles(ConcatPaths(['out', 'skirt.blender.json']));
   AssertEquals(ConcatPaths(['out', 'skirt.pieces.obj']), Files.Pieces);
   AssertEquals(ConcatPaths(['out', 'skirt.body.obj']), Files.Body);
+  AssertEquals(ConcatPaths(['out', 'skirt.result.json']), Files.Draped);
   // Any other name loses its extension
   Files := DrapeExportFiles('scene.json');
   AssertEquals('scene.pieces.obj', Files.Pieces);
+end;
+
+// The hash covers the scene and both meshes, so a result is never laid on
+// meshes that have changed, even with as many vertices
+procedure TTestDrapeExport.TestSceneHash;
+var
+  Front, Back: TPieceObject;
+  Exported: TDrapeExport;
+  Root: TJSONObject;
+  Hash, Pieces, Body: string;
+  Index: integer;
+begin
+  FrontAndBack(Front, Back);
+  Exported := BuildDrapeExport(FDrape, SPACING);
+  Root := Scene(Exported);
+  try
+    Hash := Root.Get('hash', '');
+    AssertEquals('SHA-1 in hex', 40, Length(Hash));
+    for Index := 1 to Length(Hash) do
+      AssertTrue('lowercase hex, no 0x', Hash[Index] in ['0'..'9', 'a'..'f']);
+    Root.Delete('hash');
+    Pieces := DrapePiecesOBJ(FDrape, Exported);
+    if Exported.HasBody then
+      Body := BodyOBJ(Exported.Body)
+    else
+      Body := '';
+    AssertEquals('the scene without it and the meshes', DrapeExportHash(JSONToText(Root), Pieces, Body), Hash);
+    AssertTrue('a mesh moved', DrapeExportHash(JSONToText(Root), Pieces + ' ', Body) <> Hash);
+    AssertTrue('the body changed', DrapeExportHash(JSONToText(Root), Pieces, Body + ' ') <> Hash);
+    AssertTrue('the texts run together otherwise', DrapeExportHash('a', 'b', '') <> DrapeExportHash('', 'ab', ''));
+  finally
+    FreeAndNil(Root);
+  end;
+  Root := Scene(BuildDrapeExport(FDrape, SPACING));
+  try
+    AssertEquals('the same drape, the same hash', Hash, Root.Get('hash', ''));
+  finally
+    FreeAndNil(Root);
+  end;
+  FDrape.Place(DrapePieceCopy(FSource.Id, Front.Key, 1), UprightPlacement(Vec3(-160, -200, 1000)));
+  Root := Scene(BuildDrapeExport(FDrape, SPACING));
+  try
+    AssertTrue('placed elsewhere', Hash <> Root.Get('hash', ''));
+  finally
+    FreeAndNil(Root);
+  end;
 end;
 
 procedure TTestDrapeExport.TestSceneListsObjectsAndSeams;
@@ -468,6 +516,9 @@ begin
   AssertTrue('scene version', Pos('SCENE_VERSION = ' + IntToStr(BLENDER_VERSION), Script) > 0);
   AssertTrue('script name', Pos('SCRIPT_SUFFIX = "' + BLENDER_SCRIPT_EXTENSION + '"', Script) > 0);
   AssertTrue('scene name', Pos('SCENE_SUFFIX = "' + BLENDER_EXTENSION + '"', Script) > 0);
+  AssertTrue('result format', Pos('RESULT_FORMAT = "' + BLENDER_RESULT_FORMAT + '"', Script) > 0);
+  AssertTrue('result version', Pos('RESULT_VERSION = ' + IntToStr(BLENDER_RESULT_VERSION), Script) > 0);
+  AssertTrue('result name', Pos('RESULT_SUFFIX = "' + BLENDER_RESULT_EXTENSION + '"', Script) > 0);
   AssertTrue('frames', Pos('DEFAULT_FRAMES = ' + IntToStr(DEFAULT_DRAPE_FRAMES), Script) > 0);
   AssertTrue('Blender version', Pos('BLENDER_VERSION = (' + StringReplace(BLENDER_SCRIPT_VERSION, '.', ', ', []) + ')', Script) > 0);
   // Cloth settings for every fabric a material can take, and cotton for none
@@ -491,6 +542,7 @@ begin
     ' -- --scene skirt.blender.json --frames 80'));
   AssertTrue('a failing script fails Blender', string.Join(' ', Parameters).Contains('--python-exit-code 1'));
   AssertTrue('without the user''s add-ons', string.Join(' ', Parameters).Contains('--factory-startup'));
+  AssertEquals('the draped vertices written', '--result', Parameters[High(Parameters)]);
 end;
 
 procedure TTestDrapeExport.TestOpenParameters;

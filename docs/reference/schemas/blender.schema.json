@@ -36,6 +36,10 @@
       "description": "About how far apart the meshes' points are",
       "type": "number"
     },
+    "hash": {
+      "description": "SHA-1 of this file without its hash and of both OBJ files, as 40 lowercase hex digits with no 0x: the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from",
+      "type": "string"
+    },
     "objects": {
       "description": "Every placed copy of a piece that could be meshed",
       "type": "array",
@@ -188,6 +192,7 @@
     "units",
     "pieces",
     "spacing",
+    "hash",
     "objects",
     "seams"
   ],

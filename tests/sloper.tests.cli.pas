@@ -541,6 +541,9 @@ end;
 
 // Only where Blender is installed: CI has none
 procedure TTestCLI.TestDrapeRunInBlender;
+var
+  Scene, Draped: TJSONData;
+  Index: integer;
 begin
   if FindBlender('') = '' then
     Exit;
@@ -548,6 +551,29 @@ begin
   AssertTrue(FOut, Pos('frame 2 of 2', FOut) > 0);
   AssertTrue('says where', OutLines[High(OutLines)].EndsWith(InFolder('bodice.blend')));
   AssertTrue('saved', FileExists(InFolder('bodice.blend')));
+  // The draped vertices, for the export they were draped from
+  AssertTrue('says where the result is', Pos(InFolder('bodice.result.json'), FOut) > 0);
+  Scene := GetJSON(ReadWholeFile(InFolder('bodice.blender.json')));
+  Draped := GetJSON(ReadWholeFile(InFolder('bodice.result.json')));
+  try
+    AssertEquals(BLENDER_RESULT_FORMAT, Draped.FindPath('format').AsString);
+    AssertEquals(BLENDER_RESULT_VERSION, Draped.FindPath('version').AsInteger);
+    AssertEquals('mm', Draped.FindPath('units').AsString);
+    AssertEquals('the last frame', 2, Draped.FindPath('frame').AsInteger);
+    AssertEquals('the scene''s hash', Scene.FindPath('hash').AsString, Draped.FindPath('hash').AsString);
+    AssertEquals('every object', Scene.FindPath('objects').Count, Draped.FindPath('objects').Count);
+    for Index := 0 to Scene.FindPath('objects').Count - 1 do
+    begin
+      AssertEquals('in order', Scene.FindPath(Format('objects[%d].name', [Index])).AsString,
+        Draped.FindPath(Format('objects[%d].name', [Index])).AsString);
+      AssertEquals('every vertex', Scene.FindPath(Format('objects[%d].vertices', [Index])).AsInteger,
+        Draped.FindPath(Format('objects[%d].vertices', [Index])).Count);
+      AssertEquals('x, y and z', 3, Draped.FindPath(Format('objects[%d].vertices[0]', [Index])).Count);
+    end;
+  finally
+    FreeAndNil(Draped);
+    FreeAndNil(Scene);
+  end;
 end;
 
 // Windows and macOS keep a file's name as typed, .SLAYOUT included

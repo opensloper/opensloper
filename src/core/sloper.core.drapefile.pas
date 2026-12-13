@@ -46,6 +46,11 @@ const
   BLENDER_PIECES_EXTENSION = '.pieces.obj';
   BLENDER_BODY_EXTENSION = '.body.obj';
   BLENDER_SCRIPT_EXTENSION = '.blender.py';
+  // What the script writes beside the scene once it has run, with --result:
+  // each object's vertices at the last frame
+  BLENDER_RESULT_FORMAT = 'blender-result';
+  BLENDER_RESULT_VERSION = 1;
+  BLENDER_RESULT_EXTENSION = '.result.json';
 
 type
   // bkMeasurements builds a generic body from a measurement set; bkNone has no

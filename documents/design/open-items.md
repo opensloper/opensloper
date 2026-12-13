@@ -92,8 +92,9 @@ Agreed, but not built.
     - Stretch along and across the grain is |F·g| and |F·g⊥|, where g is the grainline direction. So "tight across the back" and "dragging down the front" can be told apart.
     - Compression (a principal stretch below 1) shows where fabric bunches.
   - **Ease.** The distance from each vertex to the body surface, signed by the body's outward normals. Negative means the cloth sits inside the body: a bad drape rather than a tight fit.
-  - `drape.py` gains `--result`. After the last frame it writes `NAME.result.json` next to the scene: each copy's final vertex positions in the order of `NAME.pieces.obj`, plus the format, version and a hash of the scene file.
+  - `drape.py --result` writes the draped vertices with the export's hash (The Blender script in drape-app.md).
   - The core (`Sloper.Core.DrapeFit`) reads it, checks the hash and the vertex counts, and computes both maps. A result whose hash does not match the current export is refused, never shown on the wrong mesh.
+  - The result file gets its schema and limits with the reader.
   - The script also stores the maps on the cloth objects as colour attributes named `Stretch` and `Ease`, to view in Blender.
   - The drape app shows a summary for each copy in a **Fit** tab: the area-weighted 95th percentile and the largest stretch, the smallest ease, and where each happens, by nearest seam or edge.
   - The design app gains **View → Fit Map**. It lays the latest result over the pieces in their drafted positions, so a sewist sees where to add or take out ease and changes the formula there.
