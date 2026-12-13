@@ -103,6 +103,7 @@ uses
   Sloper.Tests.Facing,
   Sloper.Tests.Buttons,
   Sloper.Tests.Printing,
+  Sloper.Tests.FeatureForms,
   Sloper.Tests.MeasurementDocument,
   Sloper.Tests.Catalogue,
   Sloper.Tests.SeamlyFormat,
