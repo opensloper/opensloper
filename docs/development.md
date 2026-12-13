@@ -73,7 +73,12 @@ command-line program, for a quick check.
 ./opensloper-make.sh format    # format the sources
 ./opensloper-make.sh check     # the coding rules the formatter cannot check
 ./opensloper-make.sh pr-check  # all of these and the build, as CI runs them
+./opensloper-make.sh coverage  # which source lines the tests run
 ```
+
+`coverage` needs [kcov](https://github.com/SimonKagstrom/kcov) for the
+Pascal tests. It writes `release/coverage/pascal/index.html` and, for the
+web unit tests, `release/coverage/web/lcov.info`.
 
 Always build and test through `opensloper-make.sh`. It sets the compiler
 flags and checks the results. `./opensloper-make.sh help` lists every command.
