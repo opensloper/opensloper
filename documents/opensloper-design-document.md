@@ -210,6 +210,8 @@ FPCUnit with the console runner, in `tests/`, run by `opensloper-make.sh test` w
 
 **What is covered:** geometry (with a tolerance helper, never exact float equality), formulas, evaluation order and states, IDs never reused, every operation against hand-checked cases and failures, piece detection and allowance, markings, transforms, seams, notes, materials, units and conversion, copy and paste, measurement files and merges, undo restoring the exact earlier state, save → load → save giving identical JSON, tiling, packing, PDF, SVG and DXF bytes, the mesher and the drape export, and the CLI commands through `RunCli`. Tables that document the program (operations, file members, API methods, CLI options, shortcuts, icons) are held to the code, and committed reference pages and schemas must match what the program writes.
 
+**Coverage:** `opensloper-make.sh coverage` runs the tests under kcov, which counts lines from the test program's DWARF information, as FPC has no coverage of its own. The web unit tests use Node's built-in coverage. It is a report, not a check: no threshold fails a build.
+
 **Regression patterns** in `tests/patterns/`: patterns with two measurement sets each and the expected `opensloper-cli check --json` report (each value, state and position to 1e-6 mm), so a change that silently alters a draft fails. `tests/patterns/README.md` says how to make one.
 
 **Habits:** core tests alongside or before geometry and formula code; a failing test before every bug fix; the UI kept thin; end-to-end checks through `opensloper-cli serve` and its renders, and the GUI checked by hand on a private Xvfb display; `test` and `check` before every commit; `opensloper-make.sh pr-check` before a pull request.

@@ -48,6 +48,13 @@ Commands:
                          format the sources with jcfsettings.cfg, and with no
                          files the TypeScript with Prettier; --check lists
                          the files that need it and changes nothing
+  coverage [RUNNER OPTIONS]
+                         line coverage of the tests into release/coverage:
+                         the Pascal tests run under kcov (pascal/index.html),
+                         the web unit tests with Node's coverage
+                         (web/lcov.info); runner options pass through, so
+                         --suite=TTestFacing covers one suite; reports only,
+                         leaks and thresholds are not checked
   pr-check               format, check, test and build, as before a pull
                          request; stops at the first that fails, and lists
                          the files format changed, to commit
@@ -218,6 +225,51 @@ cmd_test() {
     exit 1
   fi
   echo "All tests passed, no leaks."
+}
+
+# coverage: which source lines the tests run (issue #391). FPC has no
+# coverage of its own, so kcov runs the test program and counts lines from its
+# DWARF debug information; only src/ outside the submodules is reported. The
+# web unit tests use Node's built-in coverage, through npm run coverage. The
+# results are a report, not a check: failures are listed but leaks are not.
+cmd_coverage() {
+  local out=release/coverage
+  if ! command -v kcov > /dev/null; then
+    echo "kcov is not installed (Arch/Manjaro: pacman -S kcov; Debian/Ubuntu: apt install kcov)" >&2
+    exit 1
+  fi
+  git submodule update --init --recursive
+  "$LAZBUILD" "${PCP_ARGS[@]}" -q -B tests/opensloper_tests.lpi
+  rm -rf "$out"
+  mkdir -p "$out/web"
+
+  local status
+  set +e
+  # heaptrc's report would only add noise here: leaks are the test command's
+  HEAPTRC="log=/dev/null" kcov --include-path="$PWD/src" --exclude-path="$PWD/src/packages" \
+    "$out/pascal" ./tests/opensloper_tests --all --format=plain "$@" > "$out/pascal-tests.txt" 2>&1
+  status=$?
+  set -e
+  grep -E '^Number of (run tests|errors|failures):' "$out/pascal-tests.txt" || true
+  if [ "$status" -ne 0 ]; then
+    echo "Note: some tests failed (exit $status), so coverage may be low; see $out/pascal-tests.txt" >&2
+  fi
+  perl -MJSON::PP -e '
+    local $/; open my $f, "<", $ARGV[0] or die "No kcov report: $ARGV[0]\n";
+    my $r = decode_json(<$f>);
+    printf "Pascal: %s%% of %d lines\n", $r->{percent_covered}, $r->{total_lines};
+    my @files = sort { $a->{percent_covered} <=> $b->{percent_covered} } @{$r->{files}};
+    print "Least covered units:\n";
+    for my $u (@files[0 .. ($#files < 14 ? $#files : 14)]) {
+      (my $name = $u->{file}) =~ s{.*/src/}{src/};
+      printf "  %6s%%  %5d lines  %s\n", $u->{percent_covered}, $u->{total_lines}, $name;
+    }' "$out/pascal/opensloper_tests/coverage.json"
+  echo "Pascal report: $out/pascal/index.html (only the units the test program links)"
+
+  # Each passing test's line is left out: the counts and the table remain
+  typescript_step coverage | grep -v '^✔' || echo "Note: the web unit tests failed; see above" >&2
+  [ -f "$out/web/lcov.info" ] && echo "Web report: $out/web/lcov.info"
+  return 0
 }
 
 # Qt6 needs its Pascal bindings (libQt6Pas), not just Qt6 itself
@@ -1190,6 +1242,7 @@ case "$COMMAND" in
   web) cmd_web "$@" ;;
   check) cmd_check "$@" ;;
   format) cmd_format "$@" ;;
+  coverage) cmd_coverage "$@" ;;
   pr-check) cmd_pr_check "$@" ;;
   docs) cmd_docs "$@" ;;
   devdocs) cmd_devdocs "$@" ;;
