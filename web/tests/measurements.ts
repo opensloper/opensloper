@@ -514,6 +514,10 @@ try {
 
   // Beside the table, the side panel hides and shows again
   assert.equal(await page.$eval('#side-toggle', (button) => button.getAttribute('aria-expanded')), 'true');
+  assert.ok(
+    await page.$eval('#side-hide', (button) => button instanceof HTMLElement && button.offsetHeight === 0),
+    'the button at the foot of the panel is only for narrow screens',
+  );
   const besideWidth = await tableWidth(page);
   await page.click('#side-toggle');
   assert.ok(
@@ -564,6 +568,14 @@ try {
     }),
     'the side panel is under the table',
   );
+  // The button at its foot hides it too, and brings the table back
+  await phone.click('#side-hide');
+  assert.ok(
+    await phone.$eval('#side', (element) => element instanceof HTMLElement && element.offsetHeight === 0),
+    'the button at the foot hides the side panel',
+  );
+  assert.equal(await phone.$eval('#side-toggle', (button) => button.getAttribute('aria-expanded')), 'false');
+  assert.equal(await phone.$eval('#main', (element) => element.scrollTop), 0);
   assert.deepEqual(phoneProblems, []);
   await phone.close();
 

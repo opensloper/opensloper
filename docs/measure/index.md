@@ -89,6 +89,7 @@ open in both.
   panel, the body figure and Add From the Catalogue.
 - On a phone, the toolbar shows only its buttons' icons. The side panel
   starts hidden, and when shown it is under the table: scroll down to it.
+  **Hide side panel** at its foot hides it again.
 - There is no Preferences window: Show in starts at millimetres.
 - In Chrome and Edge, Save writes back to the file. Other browsers save as a
   download.

@@ -531,6 +531,7 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
   - The page never scrolls sideways. The toolbar, Name and Notes and the bar over the table wrap; a table wider than the screen scrolls in its own box.
   - The toolbar's buttons show only their icons. Their captions stay their names (`aria-label`), and their hints their tooltips.
   - The side panel starts hidden. Shown, it is under the table, which keeps the screen's height, and the page scrolls down to it.
+  - **Hide side panel** at the panel's foot hides it again and scrolls back to the table, so the button over the table need not be scrolled back to. Wider screens do not show it.
 - **Name and Notes** are above the table, as on the desktop.
   - Enter, or leaving the field, commits it, as the desktop's `EditingDone`. Each change is one undo step; unchanged text makes none.
   - Escape puts back the set's text.
