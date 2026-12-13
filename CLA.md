@@ -28,7 +28,7 @@ If you hold a patent that your Contribution infringes, alone or combined with th
 - Each Contribution is your original work, or you have the right to submit it under this agreement.
 - If your employer or anyone else has rights in work you create, you have their permission to submit your Contributions under this agreement, or they have waived those rights.
 - You will say, when you submit it, if any part of a Contribution is someone else's work, with its source and licence.
-- You will tell the Maintainer if any of these stops being true.
+- You will tell the Maintainer, at contact@opensloper.com, if any of these stops being true.
 
 ## 6. Agreeing for an organisation
 
@@ -45,3 +45,5 @@ Add this comment to your pull request, once, with your name:
 > I have read the OpenSloper Contributor Licence Agreement (CLA.md) and agree to it. — *Your Name*
 
 A comment on your first pull request covers your later ones too.
+
+Questions about this agreement go to contact@opensloper.com.
