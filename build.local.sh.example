@@ -10,3 +10,7 @@ LAZARUS_PCP="$HOME/Packages/fpc_build/config_lazarus"
 # PasDoc for opensloper-make.sh devdocs, when it is not on PATH: built from
 # https://github.com/pasdoc/pasdoc with make build-fpc-release
 #PASDOC="$HOME/Packages/pasdoc/bin/pasdoc"
+# Test processes opensloper-make.sh test runs at once, one suite each; the
+# default is the number of processors. 1 runs the tests in one process, for a
+# machine whose cores slow each other down, as a low-power one's can.
+#TEST_JOBS=1

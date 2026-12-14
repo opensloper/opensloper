@@ -34,7 +34,7 @@ The design is in `documents/opensloper-design-document.md`, the overview and ind
 ```
 git submodule update --init --recursive
 ./opensloper-make.sh help     # the commands and their options
-./opensloper-make.sh test     # tests, with heaptrc leak check
+./opensloper-make.sh test     # tests, with heaptrc leak check: a process per suite, --jobs=N at a time (TEST_JOBS, else the processors)
 ./opensloper-make.sh test --suite=TTestFacing  # one suite (runner options pass through)
 ./opensloper-make.sh test --rebuild  # build the tests first even when nothing has changed (test skips the build while its stamp matches)
 ./opensloper-make.sh build    # GUI apps and CLI, into release/ (not in git)
@@ -54,7 +54,7 @@ git submodule update --init --recursive
 
 Always build, test, format, check and make docs through `./opensloper-make.sh`, even for a quick check: never call `lazbuild`, the compiler or `tests/opensloper_tests` directly, as the script sets the flags (`-B`, heaptrc, the widgetset) and checks the results.
 
-Toolchain overrides (`LAZBUILD`, `LAZARUS_PCP`, `LCL_WIDGETSET`, `JCF_SOURCE`, `PASDOC`) go in the gitignored `build.local.sh`; see `build.local.sh.example`.
+Toolchain overrides (`LAZBUILD`, `LAZARUS_PCP`, `LCL_WIDGETSET`, `JCF_SOURCE`, `PASDOC`, `TEST_JOBS`) go in the gitignored `build.local.sh`; see `build.local.sh.example`.
 
 Requires FPC 3.2.0 or later; CI (`.github/workflows/ci.yml`) uses the release Lazarus 4.8 with FPC 3.2.2, and its formatter is the reference. Linux uses the Qt5/Qt6 widgetset; macOS uses Cocoa. Run `opensloper-make.sh test` and `opensloper-make.sh check` before every commit. Pull request rules are in `CONTRIBUTING.md`.
 

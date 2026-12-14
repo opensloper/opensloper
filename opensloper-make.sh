@@ -32,11 +32,14 @@ usage() {
 Usage: ./opensloper-make.sh COMMAND [OPTIONS]
 
 Commands:
-  test [--rebuild] [RUNNER OPTIONS]
+  test [--rebuild] [--jobs=N] [RUNNER OPTIONS]
                          build and run the tests, with the heaptrc leak check
                          (run before every commit); the build is skipped
                          while nothing it is made from has changed, unless
-                         --rebuild; LEAK_CHECK=warn reports leaks
+                         --rebuild; the suites run in parallel, a process
+                         each, N at a time (TEST_JOBS, else the number of
+                         processors), or in one process with --jobs=1 or
+                         any runner option; LEAK_CHECK=warn reports leaks
                          without failing (the macOS CI only)
   build [APP...] [LAZBUILD OPTIONS]
                          build the GUI apps and the CLI into release/, or
@@ -257,19 +260,41 @@ source_files() {
 
 # test: build and run the test suite
 cmd_test() {
-  # --rebuild is the script's; the other options are the test runner's
-  local arg REBUILD=0
+  # --rebuild and --jobs are the script's; the other options are the test
+  # runner's, and with any of them the tests run in one process
+  local arg REBUILD=0 jobs=
   for arg in "$@"; do
     shift
-    if [ "$arg" = --rebuild ]; then
-      REBUILD=1
-    else
-      set -- "$@" "$arg"
-    fi
+    case "$arg" in
+      --rebuild) REBUILD=1 ;;
+      --jobs=*) jobs=${arg#--jobs=} ;;
+      *) set -- "$@" "$arg" ;;
+    esac
   done
+  # TEST_JOBS (build.local.sh) sets the default: 1 on a machine whose cores
+  # slow each other down, as a low-power one can
+  [ -z "$jobs" ] && jobs=${TEST_JOBS:-$(cpu_count)}
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "--jobs and TEST_JOBS need a number of processes, such as 4" >&2
+    exit 1
+  fi
   git submodule update --init --recursive
   build_test_program
 
+  if [ $# -gt 0 ] || [ "$jobs" -eq 1 ]; then
+    test_in_one_process "$@"
+  else
+    test_in_parallel "$jobs"
+  fi
+}
+
+# The number of processors, for the test processes run at once
+cpu_count() {
+  nproc 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || echo 2
+}
+
+# The whole suite, or what the runner options choose, in one test process
+test_in_one_process() {
   HEAPLOG="$(mktemp)"
   RESULTS="$(mktemp)"
   trap 'rm -f "$HEAPLOG" "$RESULTS"' EXIT
@@ -290,20 +315,110 @@ cmd_test() {
     echo "Tests did not finish or did not pass" >&2
     exit 1
   fi
-  if ! grep -q '^0 unfreed memory blocks' "$HEAPLOG" 2>/dev/null; then
-    # LEAK_CHECK=warn: FPC 3.2.4rc1 on Apple silicon leaves some dynamic-array
-    # temporaries unfreed (in BGRABitmap and the nesting), which FPC 3.2.2
-    # frees, so the macOS CI reports leaks without failing (issue #406)
-    if [ "${LEAK_CHECK:-fail}" = warn ] && [ -f "$HEAPLOG" ]; then
-      local leaks
-      leaks=$(grep -m1 'unfreed memory blocks' "$HEAPLOG")
-      echo "Warning: heaptrc reported memory leaks ($leaks); LEAK_CHECK=warn, so the tests pass" >&2
-      [ -n "${GITHUB_ACTIONS:-}" ] && echo "::warning::heaptrc reported memory leaks: $leaks"
-      echo "All tests passed, with leaks."
+  if ! grep -q '^0 unfreed memory blocks' "$HEAPLOG" 2> /dev/null; then
+    if leaks_allowed "$(grep -m1 'unfreed memory blocks' "$HEAPLOG" 2> /dev/null || true)"; then
       return 0
     fi
-    cat "$HEAPLOG" >&2 2>/dev/null || echo "No heaptrc report was written" >&2
+    cat "$HEAPLOG" >&2 2> /dev/null || echo "No heaptrc report was written" >&2
     echo "heaptrc reported memory leaks" >&2
+    exit 1
+  fi
+  echo "All tests passed, no leaks."
+}
+
+# LEAK_CHECK=warn: FPC 3.2.4rc1 on Apple silicon leaves some dynamic-array
+# temporaries unfreed (in BGRABitmap and the nesting), which FPC 3.2.2 frees,
+# so the macOS CI reports leaks without failing (issue #406). True, after the
+# warning, when leaks are allowed; LEAKS is heaptrc's count.
+leaks_allowed() {
+  local leaks=$1
+  [ "${LEAK_CHECK:-fail}" = warn ] && [ -n "$leaks" ] || return 1
+  echo "Warning: heaptrc reported memory leaks ($leaks); LEAK_CHECK=warn, so the tests pass" >&2
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "::warning::heaptrc reported memory leaks: $leaks"
+  fi
+  echo "All tests passed, with leaks."
+}
+
+# The test suites, as the tests register them, slowest first by the times of
+# the last parallel run (TEST_TIMES), then in name order
+TEST_TIMES=tests/lib/suite-times.txt
+test_suites() {
+  grep -ho 'RegisterTest(T[A-Za-z0-9]*)' tests/*.pas | sed 's/RegisterTest(\(.*\))/\1/' | sort -u |
+    awk -v times="$TEST_TIMES" 'BEGIN { while ((getline line < times) > 0) { split(line, f, " "); t[f[1]] = f[2] } }
+      { print (($1 in t) ? t[$1] : 0), $1 }' | sort -k1,1nr -k2,2 | cut -d' ' -f2
+}
+
+# One suite in its own test process, for test_in_parallel: its output, its
+# heaptrc log, and its exit status and time in seconds, in the folder given
+run_test_suite() {
+  local suite=$1 folder=$2 start status=0
+  start=$(date +%s)
+  HEAPTRC="log=$folder/$suite.heap" ./tests/opensloper_tests --suite="$suite" --format=plain > "$folder/$suite.out" 2>&1 ||
+    status=$?
+  echo "$status $(($(date +%s) - start))" > "$folder/$suite.status"
+}
+
+# Every suite in its own test process, JOBS at a time (issue #414). Their
+# output is printed in turn, then the totals, in the runner's own words
+test_in_parallel() {
+  local jobs=$1 folder suite status seconds line
+  local run=0 errors=0 failures=0 started
+  local unfinished="" leaked="" leak_total=0
+  folder=$(mktemp -d)
+  # Expanded now: the variable is gone by the time the script exits
+  trap "rm -rf '$folder'" EXIT
+  started=$(date +%s)
+  test_suites > "$folder/suites"
+  echo "Running $(wc -l < "$folder/suites" | tr -d ' ') suites, $jobs at a time"
+  export -f run_test_suite
+  xargs -P "$jobs" -I{} bash -c 'run_test_suite "$1" "$2"' _ {} "$folder" < "$folder/suites"
+
+  : > "$folder/times"
+  while IFS= read -r suite; do
+    grep -v '^Number of \|^$' "$folder/$suite.out" || true
+    read -r status seconds < "$folder/$suite.status"
+    echo "$suite $seconds" >> "$folder/times"
+    line=$(grep -m1 '^Number of run tests:' "$folder/$suite.out" || true)
+    if [ -z "$line" ] || [ "$status" -ne 0 ]; then
+      unfinished="$unfinished $suite"
+      continue
+    fi
+    run=$((run + ${line##*: }))
+    line=$(grep -m1 '^Number of errors:' "$folder/$suite.out")
+    errors=$((errors + ${line##* }))
+    line=$(grep -m1 '^Number of failures:' "$folder/$suite.out")
+    failures=$((failures + ${line##* }))
+    if ! grep -q '^0 unfreed memory blocks' "$folder/$suite.heap" 2> /dev/null; then
+      leaked="$leaked $suite"
+      line=$(grep -m1 'unfreed memory blocks' "$folder/$suite.heap" 2> /dev/null || echo 0)
+      leak_total=$((leak_total + ${line%% *}))
+    fi
+  done < "$folder/suites"
+  mkdir -p "$(dirname "$TEST_TIMES")"
+  cp "$folder/times" "$TEST_TIMES"
+
+  echo "Number of run tests: $run"
+  echo "Number of errors:    $errors"
+  echo "Number of failures:  $failures"
+  echo "Time: $(($(date +%s) - started)) s, $jobs processes"
+  if [ -n "$unfinished" ]; then
+    echo "Tests failed or did not finish in:$unfinished" >&2
+    exit 1
+  fi
+  if [ "$errors" -ne 0 ] || [ "$failures" -ne 0 ]; then
+    echo "Tests did not pass" >&2
+    exit 1
+  fi
+  if [ -n "$leaked" ]; then
+    if leaks_allowed "$leak_total unfreed memory blocks in$leaked"; then
+      return 0
+    fi
+    for suite in $leaked; do
+      echo "heaptrc report of $suite:" >&2
+      cat "$folder/$suite.heap" >&2 2> /dev/null || echo "No heaptrc report was written" >&2
+    done
+    echo "heaptrc reported memory leaks in:$leaked" >&2
     exit 1
   fi
   echo "All tests passed, no leaks."
