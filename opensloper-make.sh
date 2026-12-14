@@ -15,10 +15,17 @@ if [ -f build.local.sh ]; then
   . ./build.local.sh
 fi
 LAZBUILD="${LAZBUILD:-lazbuild}"
-PCP_ARGS=()
-if [ -n "${LAZARUS_PCP:-}" ]; then
-  PCP_ARGS=(--pcp="$LAZARUS_PCP")
-fi
+
+# lazbuild, with the configuration folder LAZARUS_PCP when it is set. A
+# function, not an option list: macOS's bash 3.2 treats an empty list as unset
+# under set -u
+run_lazbuild() {
+  if [ -n "${LAZARUS_PCP:-}" ]; then
+    "$LAZBUILD" --pcp="$LAZARUS_PCP" "$@"
+  else
+    "$LAZBUILD" "$@"
+  fi
+}
 
 usage() {
   cat <<'EOF'
@@ -197,7 +204,7 @@ cmd_test() {
 
   # -B: lazbuild compares file times to the second, so an edit made in the
   # same second as the last build could otherwise be skipped
-  "$LAZBUILD" "${PCP_ARGS[@]}" -q -B tests/opensloper_tests.lpi
+  run_lazbuild -q -B tests/opensloper_tests.lpi
 
   HEAPLOG="$(mktemp)"
   RESULTS="$(mktemp)"
@@ -239,7 +246,7 @@ cmd_coverage() {
     exit 1
   fi
   git submodule update --init --recursive
-  "$LAZBUILD" "${PCP_ARGS[@]}" -q -B tests/opensloper_tests.lpi
+  run_lazbuild -q -B tests/opensloper_tests.lpi
   rm -rf "$out"
   mkdir -p "$out/web"
 
@@ -321,9 +328,9 @@ cmd_build() {
 
   for app in "${apps[@]}"; do
     case "$app" in
-      cli) "$LAZBUILD" "${PCP_ARGS[@]}" -q src/cli/opensloper_cli.lpi "$@" ;;
-      tests) "$LAZBUILD" "${PCP_ARGS[@]}" -q tests/opensloper_tests.lpi "$@" ;;
-      *) "$LAZBUILD" "${PCP_ARGS[@]}" -q --ws="$ws" "src/$app/opensloper_$app.lpi" "$@" ;;
+      cli) run_lazbuild -q src/cli/opensloper_cli.lpi "$@" ;;
+      tests) run_lazbuild -q tests/opensloper_tests.lpi "$@" ;;
+      *) run_lazbuild -q --ws="$ws" "src/$app/opensloper_$app.lpi" "$@" ;;
     esac
   done
 }
@@ -412,7 +419,9 @@ typescript_step() {
 cmd_check() {
   local files=("$@")
   if [ ${#files[@]} -eq 0 ]; then
-    mapfile -t files < <(source_files)
+    # A loop, not mapfile, which macOS's bash 3.2 lacks
+    files=()
+    while IFS= read -r f; do files+=("$f"); done < <(source_files)
     # Types, lint and layout of the TypeScript, when checking everything
     typescript_step check || exit 1
   fi
@@ -473,7 +482,9 @@ cmd_format() {
   files=("$@")
   local everything=0
   if [ ${#files[@]} -eq 0 ]; then
-    mapfile -t files < <(source_files)
+    # A loop, not mapfile, which macOS's bash 3.2 lacks
+    files=()
+    while IFS= read -r f; do files+=("$f"); done < <(source_files)
     everything=1
   fi
 
