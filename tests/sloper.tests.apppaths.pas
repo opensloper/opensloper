@@ -38,6 +38,9 @@ type
     procedure TestPortableBesideTheProgram;
     procedure TestPortableBesideTheBundle;
     procedure TestPortableFilesApartFromShippedData;
+    procedure TestBesideThisProgram;
+    procedure TestCacheDirEndsWithAppName;
+    procedure TestForceDirMakesTheFolder;
   end;
 
 implementation
@@ -172,6 +175,43 @@ begin
   Root := PathDelim + 'stick';
   AssertEquals(ConcatPaths([Root, 'user', 'config']), TAppPaths.PortableDirIn(Root, 'config'));
   AssertEquals(ConcatPaths([Root, 'user', 'data']), TAppPaths.PortableDirIn(Root, 'data'));
+end;
+
+// The paths without a folder are those beside the running program
+procedure TTestAppPaths.TestBesideThisProgram;
+var
+  Folder: string;
+begin
+  Folder := ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
+  AssertEquals('publish', TAppPaths.PublishProgramIn(Folder), TAppPaths.PublishProgram);
+  AssertEquals('drape', TAppPaths.DrapeProgramIn(Folder), TAppPaths.DrapeProgram);
+  AssertEquals('measurements', TAppPaths.MeasurementsProgramIn(Folder), TAppPaths.MeasurementsProgram);
+  AssertEquals('guide', TAppPaths.UserGuideFileIn(Folder), TAppPaths.UserGuideFile);
+  AssertEquals('library', TAppPaths.LibraryDirIn(Folder), TAppPaths.LibraryDir);
+end;
+
+procedure TTestAppPaths.TestCacheDirEndsWithAppName;
+begin
+  if TAppPaths.IsPortable then
+    Exit;
+  AssertTrue(TAppPaths.CacheDir, AnsiEndsText('opensloper', TAppPaths.CacheDir));
+  AssertTrue(TAppPaths.DefaultDocumentsDir, AnsiEndsText('OpenSloper', TAppPaths.DefaultDocumentsDir));
+end;
+
+procedure TTestAppPaths.TestForceDirMakesTheFolder;
+var
+  Root, Dir: string;
+begin
+  Root := ConcatPaths([GetTempDir, 'opensloper-force-dir-test']);
+  Dir := ConcatPaths([Root, 'inner']);
+  try
+    AssertEquals(Dir, TAppPaths.ForceDir(Dir));
+    AssertTrue('made', DirectoryExists(Dir));
+    AssertEquals('already there', Dir, TAppPaths.ForceDir(Dir));
+  finally
+    RemoveDir(Dir);
+    RemoveDir(Root);
+  end;
 end;
 
 initialization

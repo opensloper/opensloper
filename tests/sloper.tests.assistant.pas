@@ -31,13 +31,16 @@ uses
 
 type
   // Answers each Post with the next scripted reply: a status and a body,
-  // written to the sink in small pieces as a stream would arrive
+  // written to the sink in small pieces as a stream would arrive; status 0
+  // is a connection that fails
   TScriptedTransport = class(TAssistantTransport)
   public
     Statuses: array of integer;
     Bodies: TStringList;
     Requests: TStringList;
     CancelOn: integer;
+    // The Retry-After given with an answer that is not a success
+    RetryAfterSeconds: integer;
     Conversation: TAssistantConversation;
     constructor Create;
     destructor Destroy; override;
@@ -86,6 +89,24 @@ type
     // history whole: its tools are answered as stopped
     procedure TestUnknownStopReasonKeepsHistoryWhole;
     procedure TestStepLimit;
+    procedure TestHttpErrorSaid;
+    procedure TestHttpErrorPlainText;
+    procedure TestRetriesRunOut;
+    procedure TestStopDuringRetryAfter;
+    procedure TestNetworkFailure;
+    procedure TestStopShutsTheConnection;
+    procedure TestStreamErrorSaid;
+    procedure TestStopInAToolStopsTheRest;
+    procedure TestToolInputNotAnObject;
+    procedure TestNoToolHandler;
+    procedure TestFailingToolMarked;
+    // A question after a stopped one that fails leaves the history as it was
+    procedure TestFailedQuestionAfterStopTakenBack;
+    procedure TestCutOffWithoutTools;
+    procedure TestUnknownStopReasonWithoutTools;
+    procedure TestCreateForAnotherApp;
+    procedure TestMeasurementsNotShared;
+    procedure TestClear;
     // Only the last few images of the draft stay in the history
     procedure TestOldImagesDropped;
     // A tool's reply as content: a PNG as an image, an SVG as text, else JSON
@@ -123,7 +144,7 @@ implementation
 
 uses
   Math, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sockets, ssockets, Sloper.Core.JSON, Sloper.Assistant.Stream,
-  Sloper.Assistant.Key, Sloper.API.Rpc, Sloper.API.Server, Sloper.API.MCP, Sloper.Tests.TlsServer;
+  Sloper.Assistant.Key, Sloper.API.Methods, Sloper.API.Rpc, Sloper.API.Server, Sloper.API.MCP, Sloper.Tests.TlsServer;
 
 const
   // Bytes per write, so events and lines arrive split
@@ -207,9 +228,16 @@ begin
     raise Exception.Create('no reply scripted');
   Result := Statuses[Requests.Count - 1];
   Text := Bodies[Requests.Count - 1];
+  if Result = 0 then
+  begin
+    if CancelOn = Requests.Count - 1 then
+      Conversation.Cancel;
+    raise Exception.Create('connection reset');
+  end;
   if (Result < 200) or (Result > 299) then
   begin
     ErrorText := Text;
+    RetryAfter := RetryAfterSeconds;
     Exit;
   end;
   At := 1;
@@ -243,6 +271,9 @@ function TTestAssistant.RunTool(const ToolName: string; Input: TJSONObject; out 
 begin
   FToolCalls := FToolCalls + ToolName + Input.AsJSON + ';';
   IsError := ToolName = 'fails';
+  // As the user pressing Stop while the tool runs
+  if ToolName = 'stop' then
+    FConversation.Cancel;
   if ToolName = 'render' then
     Result := TJSONArray.Create([TJSONObject.Create(['type', 'image', 'source', TJSONObject.Create(['type', 'base64',
       'media_type', 'image/png', 'data', 'png' + IntToStr(Length(FToolCalls))])])])
@@ -675,6 +706,250 @@ begin
     FTransport.Reply(200, Start + ToolBlock(0, 'toolu_' + IntToStr(Index), 'evaluate', '{}', '') + Finish('tool_use'));
   AssertFalse(FConversation.Ask('Loop', Problem));
   AssertEquals(Format(rsAssistantTooManySteps, [ASSISTANT_MAX_STEPS]), Problem);
+end;
+
+const
+  OVERLOADED = '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}';
+
+// The content of the tool_result blocks of the last message
+function LastResults(Conversation: TAssistantConversation): TJSONArray;
+begin
+  Result := Conversation.Messages.Objects[Conversation.Messages.Count - 1].Arrays['content'];
+end;
+
+procedure TTestAssistant.TestHttpErrorSaid;
+var
+  Problem: string;
+begin
+  FTransport.Reply(400, '{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens is too large"}}');
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals('the API''s own message', Format(rsAssistantHttp, [400, 'max_tokens is too large']), Problem);
+  AssertEquals('not retried', 1, FTransport.Requests.Count);
+  AssertEquals('the question is taken back', 0, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestHttpErrorPlainText;
+var
+  Problem: string;
+begin
+  FTransport.Reply(403, 'Forbidden');
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals(Format(rsAssistantHttp, [403, 'Forbidden']), Problem);
+end;
+
+procedure TTestAssistant.TestRetriesRunOut;
+var
+  Problem: string;
+  Index: integer;
+begin
+  for Index := 1 to 4 do
+    FTransport.Reply(529, OVERLOADED);
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals(Format(rsAssistantHttp, [529, 'Overloaded']), Problem);
+  AssertEquals('the first and three more', 4, FTransport.Requests.Count);
+end;
+
+procedure TTestAssistant.TestStopDuringRetryAfter;
+var
+  Problem: string;
+begin
+  // Stopped before the wait the API asked for, so the test does not wait it
+  FConversation.OnNote := @StopOnNote;
+  FTransport.RetryAfterSeconds := 30;
+  FTransport.Reply(429, OVERLOADED);
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals(rsAssistantStopped, Problem);
+  AssertEquals('asked once', 1, FTransport.Requests.Count);
+end;
+
+procedure TTestAssistant.TestNetworkFailure;
+var
+  Problem: string;
+begin
+  FTransport.Reply(0, '');
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals(Format(rsAssistantNetwork, ['connection reset']), Problem);
+  AssertEquals('the question is taken back', 0, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestStopShutsTheConnection;
+var
+  Problem: string;
+begin
+  FTransport.CancelOn := 0;
+  FTransport.Reply(0, '');
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals('stopped, not a network failure', rsAssistantStopped, Problem);
+end;
+
+procedure TTestAssistant.TestStreamErrorSaid;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'Part') + Sse('error', OVERLOADED));
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals('Overloaded', Problem);
+  AssertEquals('the question is taken back', 0, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestStopInAToolStopsTheRest;
+var
+  Problem: string;
+  Results: TJSONArray;
+begin
+  FTransport.Reply(200, Start + ToolBlock(0, 'toolu_1', 'stop', '{}', '') + ToolBlock(1, 'toolu_2', 'evaluate', '{}', '') +
+    Finish('tool_use'));
+  AssertFalse(FConversation.Ask('Two things', Problem));
+  AssertEquals(rsAssistantStopped, Problem);
+  AssertEquals('only the first ran', 'stop{};', FToolCalls);
+  Results := LastResults(FConversation);
+  AssertEquals('a result for each', 2, Results.Count);
+  AssertFalse('the first ran', Results.Objects[0].Get('is_error', False));
+  AssertEquals('toolu_2', Results.Objects[1].Get('tool_use_id', ''));
+  AssertEquals(rsAssistantStoppedTool, Results.Objects[1].Get('content', ''));
+  AssertTrue(Results.Objects[1].Get('is_error', False));
+end;
+
+procedure TTestAssistant.TestToolInputNotAnObject;
+var
+  Problem: string;
+  Results: TJSONArray;
+begin
+  // A tool_use whose input is a string and no deltas change it
+  FTransport.Reply(200, Start + Sse('content_block_start', '{"type":"content_block_start","index":0,"content_block":' +
+    '{"type":"tool_use","id":"toolu_1","name":"evaluate","input":"all"}}') + Sse('content_block_stop',
+    '{"type":"content_block_stop","index":0}') + Finish('tool_use'));
+  FTransport.Reply(200, Start + TextBlock(0, 'Sorry') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Check', Problem));
+  AssertEquals('not run', '', FToolCalls);
+  Results := FConversation.Messages.Objects[2].Arrays['content'];
+  AssertEquals(rsAssistantBadInput, Results.Objects[0].Get('content', ''));
+  AssertTrue(Results.Objects[0].Get('is_error', False));
+end;
+
+procedure TTestAssistant.TestNoToolHandler;
+var
+  Problem: string;
+  Results: TJSONArray;
+begin
+  FConversation.OnTool := nil;
+  FTransport.Reply(200, Start + ToolBlock(0, 'toolu_1', 'evaluate', '{}', '') + Finish('tool_use'));
+  FTransport.Reply(200, Start + TextBlock(0, 'Sorry') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Check', Problem));
+  Results := FConversation.Messages.Objects[2].Arrays['content'];
+  AssertEquals(rsAssistantBadInput, Results.Objects[0].Get('content', ''));
+  AssertTrue(Results.Objects[0].Get('is_error', False));
+end;
+
+procedure TTestAssistant.TestFailingToolMarked;
+var
+  Problem: string;
+  Results: TJSONArray;
+begin
+  FTransport.Reply(200, Start + ToolBlock(0, 'toolu_1', 'fails', '{}', '') + ToolBlock(1, 'toolu_2', 'evaluate', '{}', '') +
+    Finish('tool_use'));
+  FTransport.Reply(200, Start + TextBlock(0, 'One failed') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Two things', Problem));
+  Results := FConversation.Messages.Objects[2].Arrays['content'];
+  AssertTrue('the failure', Results.Objects[0].Get('is_error', False));
+  AssertEquals('done fails', Results.Objects[0].Arrays['content'].Objects[0].Get('text', ''));
+  AssertNull('the success', Results.Objects[1].Find('is_error'));
+end;
+
+procedure TTestAssistant.TestFailedQuestionAfterStopTakenBack;
+var
+  Problem: string;
+begin
+  FTransport.CancelOn := 1;
+  FTransport.Reply(200, Start + ToolBlock(0, 'toolu_1', 'evaluate', '{}', '') + Finish('tool_use'));
+  FTransport.Reply(200, Start + TextBlock(0, 'Deleting the rest') + Finish('end_turn'));
+  FTransport.Reply(401, '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}');
+  AssertFalse(FConversation.Ask('Delete the construction points', Problem));
+  AssertEquals('question, tool use, results', 3, FConversation.Messages.Count);
+  AssertFalse(FConversation.Ask('Where is A?', Problem));
+  AssertEquals(rsAssistantNoKey, Problem);
+  AssertEquals('as it was', 3, FConversation.Messages.Count);
+  AssertEquals('only the result', 1, LastResults(FConversation).Count);
+end;
+
+procedure TTestAssistant.TestCutOffWithoutTools;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'A long answer') + Finish('max_tokens'));
+  AssertFalse(FConversation.Ask('Explain', Problem));
+  AssertEquals(rsAssistantTooLong, Problem);
+  AssertEquals('question and answer, no results', 2, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestUnknownStopReasonWithoutTools;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('something_new'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  AssertEquals('question and answer, no results', 2, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestCreateForAnotherApp;
+var
+  Transport: TScriptedTransport;
+  Conversation: TAssistantConversation;
+  Problem: string;
+  Sent: TJSONObject;
+  Evaluate: TApiMethod;
+begin
+  AssertTrue(FindApiMethod('evaluate', Evaluate));
+  Transport := TScriptedTransport.Create;
+  Conversation := TAssistantConversation.CreateFor(Transport, [Evaluate], 'Lay out the pieces.');
+  try
+    Transport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+    AssertTrue(Problem, Conversation.Ask('Hello', Problem));
+    AssertTrue(Transport.Requests[0], ParseJSONObject(Transport.Requests[0], Sent, Problem));
+    try
+      AssertEquals('its own instructions', 'Lay out the pieces.', Sent.Get('system', ''));
+      AssertEquals('its own tools', 1, Sent.Arrays['tools'].Count);
+      AssertEquals('evaluate', Sent.Arrays['tools'].Objects[0].Get('name', ''));
+    finally
+      FreeAndNil(Sent);
+    end;
+  finally
+    FreeAndNil(Conversation);
+  end;
+end;
+
+procedure TTestAssistant.TestMeasurementsNotShared;
+var
+  Problem: string;
+  Sent: TJSONObject;
+  Tools: TJSONArray;
+  Index: integer;
+begin
+  AssertTrue('shared unless set', FConversation.SharesMeasurements);
+  FConversation.SharesMeasurements := False;
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  Sent := Request(0);
+  try
+    Tools := Sent.Arrays['tools'];
+    AssertTrue('some tools', Tools.Count > 0);
+    for Index := 0 to Tools.Count - 1 do
+      AssertTrue('no measurement tools', Tools.Objects[Index].Get('name', '') <> 'get_measurements');
+  finally
+    FreeAndNil(Sent);
+  end;
+end;
+
+procedure TTestAssistant.TestClear;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  AssertEquals(2, FConversation.Messages.Count);
+  FConversation.Clear;
+  AssertEquals('a new conversation', 0, FConversation.Messages.Count);
 end;
 
 procedure TTestAssistant.TestSystemPrompt;
