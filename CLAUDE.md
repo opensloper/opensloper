@@ -36,6 +36,7 @@ git submodule update --init --recursive
 ./opensloper-make.sh help     # the commands and their options
 ./opensloper-make.sh test     # tests, with heaptrc leak check
 ./opensloper-make.sh test --suite=TTestFacing  # one suite (runner options pass through)
+./opensloper-make.sh test --rebuild  # build the tests first even when nothing has changed (test skips the build while its stamp matches)
 ./opensloper-make.sh build    # GUI apps and CLI, into release/ (not in git)
 ./opensloper-make.sh build cli tests  # only those (cli, design, publish, measurements, drape, tests), for a quick check
 ./opensloper-make.sh web      # the web engine for Wasm into web/engine/out, with FPC trunk (web/engine/README.md); --strip-names drops the function names

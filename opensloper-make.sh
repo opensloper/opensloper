@@ -32,9 +32,12 @@ usage() {
 Usage: ./opensloper-make.sh COMMAND [OPTIONS]
 
 Commands:
-  test [RUNNER OPTIONS]  build and run the tests, with the heaptrc leak check
-                         (run before every commit); LEAK_CHECK=warn reports
-                         leaks without failing (the macOS CI only)
+  test [--rebuild] [RUNNER OPTIONS]
+                         build and run the tests, with the heaptrc leak check
+                         (run before every commit); the build is skipped
+                         while nothing it is made from has changed, unless
+                         --rebuild; LEAK_CHECK=warn reports leaks
+                         without failing (the macOS CI only)
   build [APP...] [LAZBUILD OPTIONS]
                          build the GUI apps and the CLI into release/, or
                          only the APPs named: cli, design, publish,
@@ -56,7 +59,7 @@ Commands:
                          format the sources with jcfsettings.cfg, and with no
                          files the TypeScript with Prettier; --check lists
                          the files that need it and changes nothing
-  coverage [RUNNER OPTIONS]
+  coverage [--rebuild] [RUNNER OPTIONS]
                          line coverage of the tests into release/coverage:
                          the Pascal tests run under kcov (pascal/index.html),
                          the web unit tests with Node's coverage
@@ -192,6 +195,59 @@ cmd_bump() {
   echo "Version $current -> $next: src/core/sloper.core.version.pas and CHANGELOG.md changed, not committed"
 }
 
+# The test program, and the stamp of its last build: test and coverage skip
+# the build while the stamp still matches, so a run after no change starts at
+# once (issue #410). The stamp holds the fingerprint of what the program was
+# built from and a hash of the program, so one built another way is rebuilt.
+TEST_PROGRAM=tests/opensloper_tests
+TEST_STAMP=tests/lib/opensloper_tests.stamp
+
+# SHA-1 of the files named, or of standard input: sha1sum, or macOS's shasum
+if command -v sha1sum > /dev/null; then
+  SHA1=(sha1sum)
+else
+  SHA1=(shasum -a 1)
+fi
+
+# What the test program is built from: the build line, the toolchain and every
+# source under src and tests, the submodules' too
+test_fingerprint() {
+  {
+    echo "lazbuild -q -B tests/opensloper_tests.lpi LAZBUILD=$LAZBUILD LAZARUS_PCP=${LAZARUS_PCP:-}"
+    "$LAZBUILD" --version 2> /dev/null | head -1 || true
+    fpc -iV 2> /dev/null || true
+    find src tests -type f \( -name '*.pas' -o -name '*.pp' -o -name '*.inc' -o -name '*.lpr' -o -name '*.lpi' \
+      -o -name '*.lpk' \) -not -path '*/lib/*' -not -path '*/backup/*' -print0 | sort -z | xargs -0 "${SHA1[@]}"
+  } | "${SHA1[@]}" | cut -c1-40
+}
+
+# A hash of the test program, or nothing when it is not built
+test_program_hash() {
+  local program=$TEST_PROGRAM
+  [ -f "$program.exe" ] && program=$program.exe
+  [ -f "$program" ] && "${SHA1[@]}" < "$program" | cut -c1-40
+}
+
+# Builds the test program with -B, unless the stamp shows nothing has changed
+# since the last build (REBUILD=1 forces it). -B: lazbuild compares file times
+# to the second, so an edit made in the same second as the last build could
+# otherwise be skipped.
+build_test_program() {
+  local fingerprint stamp
+  fingerprint=$(test_fingerprint)
+  if [ "${REBUILD:-0}" != 1 ] && [ -f "$TEST_STAMP" ]; then
+    stamp="$fingerprint $(test_program_hash || true)"
+    if [ "$(cat "$TEST_STAMP")" = "$stamp" ]; then
+      echo "The test program is up to date: not rebuilt (--rebuild to force)"
+      return
+    fi
+  fi
+  rm -f "$TEST_STAMP"
+  run_lazbuild -q -B tests/opensloper_tests.lpi
+  mkdir -p "$(dirname "$TEST_STAMP")"
+  echo "$fingerprint $(test_program_hash)" > "$TEST_STAMP"
+}
+
 # The Pascal sources the formatter and the standards check look at:
 # src/packages/ and the Lazarus-generated package unit osclipper2.pas are left alone
 source_files() {
@@ -201,11 +257,18 @@ source_files() {
 
 # test: build and run the test suite
 cmd_test() {
+  # --rebuild is the script's; the other options are the test runner's
+  local arg REBUILD=0
+  for arg in "$@"; do
+    shift
+    if [ "$arg" = --rebuild ]; then
+      REBUILD=1
+    else
+      set -- "$@" "$arg"
+    fi
+  done
   git submodule update --init --recursive
-
-  # -B: lazbuild compares file times to the second, so an edit made in the
-  # same second as the last build could otherwise be skipped
-  run_lazbuild -q -B tests/opensloper_tests.lpi
+  build_test_program
 
   HEAPLOG="$(mktemp)"
   RESULTS="$(mktemp)"
@@ -257,8 +320,17 @@ cmd_coverage() {
     echo "kcov is not installed (Arch/Manjaro: pacman -S kcov; Debian/Ubuntu: apt install kcov)" >&2
     exit 1
   fi
+  local arg REBUILD=0
+  for arg in "$@"; do
+    shift
+    if [ "$arg" = --rebuild ]; then
+      REBUILD=1
+    else
+      set -- "$@" "$arg"
+    fi
+  done
   git submodule update --init --recursive
-  run_lazbuild -q -B tests/opensloper_tests.lpi
+  build_test_program
   rm -rf "$out"
   mkdir -p "$out/web"
 
@@ -341,7 +413,11 @@ cmd_build() {
   for app in "${apps[@]}"; do
     case "$app" in
       cli) run_lazbuild -q src/cli/opensloper_cli.lpi "$@" ;;
-      tests) run_lazbuild -q tests/opensloper_tests.lpi "$@" ;;
+      tests)
+        # Built with other options, perhaps: test then builds it again
+        rm -f "$TEST_STAMP"
+        run_lazbuild -q tests/opensloper_tests.lpi "$@"
+        ;;
       *) run_lazbuild -q --ws="$ws" "src/$app/opensloper_$app.lpi" "$@" ;;
     esac
   done
