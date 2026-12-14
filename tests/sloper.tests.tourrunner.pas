@@ -39,8 +39,6 @@ type
     procedure Call(const Method, Params: string);
     function CheckNow: TTourCheck;
     function CheckWith(const UI: TTourUIState): TTourCheck;
-    // Show me does the runner's step on FDocument, and the step is then done
-    procedure ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -64,7 +62,7 @@ type
     procedure TestActionNamesChecked;
     procedure TestActionsRefused;
     procedure TestPlaces;
-    procedure TestBundledToursGiveTheirExamples;
+    procedure TestEveryBundledTourHasASuite;
     procedure TestTourGivesItsMeasurements;
     procedure TestShowMeDrawsAsTheTourDoes;
     procedure TestSetOpensProperties;
@@ -73,6 +71,42 @@ type
     procedure TestBubblePlace;
     procedure TestSpeedDelay;
     procedure TestProgressView;
+  end;
+
+  // A bundled tour, followed as a user follows it: each tour is a suite of its
+  // own, so the tests run the tours side by side (issue #414)
+  TBundledTourTestCase = class(TOSTestCase)
+  private
+    FCaller: TApiTourCaller;
+    FDocument: TPatternDocument;
+    // Show me does the runner's step on FDocument, and the step is then done
+    procedure ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+    // The tour, walked through and then jumped to its last step, gives its
+    // example in docs/examples both ways
+    procedure AssertTourGivesItsExample(const Name: string);
+  end;
+
+  TTestToteBagTour = class(TBundledTourTestCase)
+  published
+    procedure TestGivesItsExample;
+  end;
+
+  TTestCardWalletTour = class(TBundledTourTestCase)
+  published
+    procedure TestGivesItsExample;
+  end;
+
+  TTestSkirtBlockTour = class(TBundledTourTestCase)
+  published
+    procedure TestGivesItsExample;
+  end;
+
+  TTestBodiceBlockTour = class(TBundledTourTestCase)
+  published
+    procedure TestGivesItsExample;
   end;
 
 implementation
@@ -627,82 +661,29 @@ end;
 
 // Every bundled tour checks, each step's Show me ends it done, and its last
 // step gives its tutorial's example pattern
-procedure TTestTourRunner.ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
-var
-  Err: string;
-  Done: boolean;
-  Checked: TTourCheck;
-begin
-  Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
-  AssertTrue(TourName + ', ' + StepId + ': ' + Err, Done);
-  Checked := Runner.Check(FDocument, Runner.ShownUI);
-  AssertTrue(TourName + ', ' + StepId + ' is done: ' + Checked.Message, Checked.Status = tsDone);
-end;
-
-procedure TTestTourRunner.TestBundledToursGiveTheirExamples;
+// The tours in data/tours are BUNDLED_TOURS, and each has a suite below
+procedure TTestTourRunner.TestEveryBundledTourHasASuite;
 const
-  SUFFIX = '.tour.json';
+  WITH_SUITES: array[0..3] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block');
 var
   Search: TSearchRec;
-  Folder, Name, Text, Err: string;
-  Tour: TTour;
-  Runner: TTourRunner;
-  Example: TPattern;
-  Index, Count: integer;
-  Done: boolean;
+  Name: string;
+  Count: integer;
 begin
-  Folder := ConcatPaths([RootFolder, 'data', 'tours']);
   Count := 0;
-  if FindFirst(ConcatPaths([Folder, '*' + SUFFIX]), faAnyFile, Search) = 0 then
+  if FindFirst(ConcatPaths([RootFolder, 'data', 'tours', '*' + TOUR_FILE_SUFFIX]), faAnyFile, Search) = 0 then
   try
     repeat
       Inc(Count);
-      Name := Copy(Search.Name, 1, Length(Search.Name) - Length(SUFFIX));
+      Name := Copy(Search.Name, 1, Length(Search.Name) - Length(TOUR_FILE_SUFFIX));
       AssertTrue(Name + ' is in BUNDLED_TOURS, for the Tours dialog', AnsiMatchStr(Name, BUNDLED_TOURS));
-      AssertTrue(Err, ReadTextFile(ConcatPaths([Folder, Search.Name]), Text, Err));
-      Tour := TTour.Create;
-      Runner := nil;
-      Example := TPattern.Create;
-    try
-      Done := Tour.LoadFromText(Text, Err);
-      AssertTrue(Name + ': ' + Err, Done);
-      Done := CheckTourNames(Tour, FCaller, Err);
-      AssertTrue(Name + ': ' + Err, Done);
-      Runner := TTourRunner.Create(Tour, FCaller);
-      Done := LoadPatternFromFile(Example, ConcatPaths([RootFolder, 'docs', 'examples', Name, Name + '.sloper']), Err);
-      AssertTrue(Err, Done);
-      // Through the tour once, as a user follows it: each step's Show me works
-      // on the pattern the step before left
-      Done := Runner.GoToStep(0, Err) and Runner.Replay(FDocument, 0, Err);
-      AssertTrue(Name + ': ' + Err, Done);
-      for Index := 0 to High(Tour.Steps) do
-      begin
-        if Index > 0 then
-        begin
-          Done := Runner.Next(Err);
-          AssertTrue(Name + ': ' + Err, Done);
-        end;
-        if Length(Tour.Steps[Index].Actions) > 0 then
-          ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
-      end;
-      AssertEquals(Name + ' gives its example', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
-      // A jump to the last step replays the steps before it from the start
-      Index := High(Tour.Steps);
-      Done := Runner.GoToStep(Index, Err) and Runner.Replay(FDocument, Index, Err);
-      AssertTrue(Name + ': ' + Err, Done);
-      if Length(Tour.Steps[Index].Actions) > 0 then
-        ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
-      AssertEquals(Name + ' gives its example after a jump', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
-    finally
-      FreeAndNil(Runner);
-      FreeAndNil(Example);
-      FreeAndNil(Tour);
-    end;
+      AssertTrue(Name + ' has a suite that follows it, such as TTestToteBagTour', AnsiMatchStr(Name, WITH_SUITES));
     until FindNext(Search) <> 0;
   finally
     FindClose(Search);
   end;
   AssertEquals('every bundled tour is there', Length(BUNDLED_TOURS), Count);
+  AssertEquals('every bundled tour has a suite', Length(BUNDLED_TOURS), Length(WITH_SUITES));
 end;
 
 // A tour with a set starts its pattern with it, in memory under its name
@@ -865,7 +846,105 @@ begin
   AssertEquals('level with it', 100, At.Y);
 end;
 
+procedure TBundledTourTestCase.SetUp;
+begin
+  FCaller := TApiTourCaller.Create;
+  FDocument := TPatternDocument.Create;
+end;
+
+procedure TBundledTourTestCase.TearDown;
+begin
+  FreeAndNil(FCaller);
+  FreeAndNil(FDocument);
+end;
+
+procedure TBundledTourTestCase.ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
+var
+  Err: string;
+  Done: boolean;
+  Checked: TTourCheck;
+begin
+  Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
+  AssertTrue(TourName + ', ' + StepId + ': ' + Err, Done);
+  Checked := Runner.Check(FDocument, Runner.ShownUI);
+  AssertTrue(TourName + ', ' + StepId + ' is done: ' + Checked.Message, Checked.Status = tsDone);
+end;
+
+procedure TBundledTourTestCase.AssertTourGivesItsExample(const Name: string);
+var
+  Text, Err: string;
+  Tour: TTour;
+  Runner: TTourRunner;
+  Example: TPattern;
+  Index: integer;
+  Done: boolean;
+begin
+  AssertTrue(Err, ReadTextFile(ConcatPaths([RootFolder, 'data', 'tours', Name + TOUR_FILE_SUFFIX]), Text, Err));
+  Tour := TTour.Create;
+  Runner := nil;
+  Example := TPattern.Create;
+  try
+    Done := Tour.LoadFromText(Text, Err);
+    AssertTrue(Name + ': ' + Err, Done);
+    Done := CheckTourNames(Tour, FCaller, Err);
+    AssertTrue(Name + ': ' + Err, Done);
+    Runner := TTourRunner.Create(Tour, FCaller);
+    Done := LoadPatternFromFile(Example, ConcatPaths([RootFolder, 'docs', 'examples', Name, Name + '.sloper']), Err);
+    AssertTrue(Err, Done);
+    // Through the tour once, as a user follows it: each step's Show me works
+    // on the pattern the step before left
+    Done := Runner.GoToStep(0, Err) and Runner.Replay(FDocument, 0, Err);
+    AssertTrue(Name + ': ' + Err, Done);
+    for Index := 0 to High(Tour.Steps) do
+    begin
+      if Index > 0 then
+      begin
+        Done := Runner.Next(Err);
+        AssertTrue(Name + ': ' + Err, Done);
+      end;
+      if Length(Tour.Steps[Index].Actions) > 0 then
+        ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
+    end;
+    AssertEquals(Name + ' gives its example', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
+    // A jump to the last step replays the steps before it from the start
+    Index := High(Tour.Steps);
+    Done := Runner.GoToStep(Index, Err) and Runner.Replay(FDocument, Index, Err);
+    AssertTrue(Name + ': ' + Err, Done);
+    if Length(Tour.Steps[Index].Actions) > 0 then
+      ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
+    AssertEquals(Name + ' gives its example after a jump', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
+  finally
+    FreeAndNil(Runner);
+    FreeAndNil(Example);
+    FreeAndNil(Tour);
+  end;
+end;
+
+procedure TTestToteBagTour.TestGivesItsExample;
+begin
+  AssertTourGivesItsExample('tote-bag');
+end;
+
+procedure TTestCardWalletTour.TestGivesItsExample;
+begin
+  AssertTourGivesItsExample('card-wallet');
+end;
+
+procedure TTestSkirtBlockTour.TestGivesItsExample;
+begin
+  AssertTourGivesItsExample('skirt-block');
+end;
+
+procedure TTestBodiceBlockTour.TestGivesItsExample;
+begin
+  AssertTourGivesItsExample('bodice-block');
+end;
+
 initialization
   RegisterTest(TTestTourRunner);
+  RegisterTest(TTestToteBagTour);
+  RegisterTest(TTestCardWalletTour);
+  RegisterTest(TTestSkirtBlockTour);
+  RegisterTest(TTestBodiceBlockTour);
 
 end.
