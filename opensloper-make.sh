@@ -26,7 +26,8 @@ Usage: ./opensloper-make.sh COMMAND [OPTIONS]
 
 Commands:
   test [RUNNER OPTIONS]  build and run the tests, with the heaptrc leak check
-                         (run before every commit)
+                         (run before every commit); LEAK_CHECK=warn reports
+                         leaks without failing (the macOS CI only)
   build [APP...] [LAZBUILD OPTIONS]
                          build the GUI apps and the CLI into release/, or
                          only the APPs named: cli, design, publish,
@@ -220,6 +221,17 @@ cmd_test() {
     exit 1
   fi
   if ! grep -q '^0 unfreed memory blocks' "$HEAPLOG" 2>/dev/null; then
+    # LEAK_CHECK=warn: FPC 3.2.4rc1 on Apple silicon leaves some dynamic-array
+    # temporaries unfreed (in BGRABitmap and the nesting), which FPC 3.2.2
+    # frees, so the macOS CI reports leaks without failing (issue #406)
+    if [ "${LEAK_CHECK:-fail}" = warn ] && [ -f "$HEAPLOG" ]; then
+      local leaks
+      leaks=$(grep -m1 'unfreed memory blocks' "$HEAPLOG")
+      echo "Warning: heaptrc reported memory leaks ($leaks); LEAK_CHECK=warn, so the tests pass" >&2
+      [ -n "${GITHUB_ACTIONS:-}" ] && echo "::warning::heaptrc reported memory leaks: $leaks"
+      echo "All tests passed, with leaks."
+      return 0
+    fi
     cat "$HEAPLOG" >&2 2>/dev/null || echo "No heaptrc report was written" >&2
     echo "heaptrc reported memory leaks" >&2
     exit 1
