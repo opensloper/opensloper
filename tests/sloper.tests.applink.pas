@@ -181,7 +181,7 @@ var
   Lines: TSocketLines;
   Line: string;
 begin
-  WriteLn(StdErr, 'DIAG pid=', GetProcessID, ' folder=', AutomationFolder, ' stale=', Stale.InfoPath);
+  WriteLn(StdErr, 'DIAG pid=', GetProcessID, ' stale=', Stale.InfoPath);
   for Endpoint in ReadAutomationEndpoints(PUBLISH_KIND) do
   begin
     WriteLn(StdErr, 'DIAG endpoint ', Endpoint.InfoPath, ' socket=', Endpoint.SocketPath, ' exists=',
