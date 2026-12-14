@@ -31,15 +31,11 @@ uses
   Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestOperations = class(TOSTestCase)
+  TTestOperations = class(TPatternTestCase)
   private
     FSet: TMeasurementSet;
-    FPattern: TPattern;
-    function Pt(const AName: string; X, Y: double): TPointObject;
     function Line(const FromName, ToName: string): TEdgeObject;
     function Arch: TEdgeObject;
-    function Check(Obj: TObject): TObject;
-    procedure AssertAt(const Msg: string; P: TPointObject; X, Y: double);
     procedure AssertInvalid(const Msg: string; P: TPointObject; const Expected: string);
   protected
     procedure SetUp; override;
@@ -78,26 +74,14 @@ procedure TTestOperations.SetUp;
 begin
   FSet := TMeasurementSet.Create;
   FSet.Add('waist', 720);
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FPattern.Measurements := FSet;
 end;
 
 procedure TTestOperations.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
   FreeAndNil(FSet);
-end;
-
-function TTestOperations.Check(Obj: TObject): TObject;
-begin
-  if not Assigned(Obj) then
-    Fail('Refused: ' + FPattern.LastError);
-  Result := Obj;
-end;
-
-function TTestOperations.Pt(const AName: string; X, Y: double): TPointObject;
-begin
-  Result := TPointObject(Check(FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y))));
 end;
 
 function TTestOperations.Line(const FromName, ToName: string): TEdgeObject;
@@ -109,16 +93,10 @@ end;
 // The arch curve from A0 (0, 0) to A1 (100, 0)
 function TTestOperations.Arch: TEdgeObject;
 begin
-  Pt('A0', 0, 0);
-  Pt('A1', 100, 0);
+  AddPoint('A0', 0, 0);
+  AddPoint('A1', 100, 0);
   Result := TEdgeObject(Check(FPattern.AddCurve(FPattern.FindObject('A0').Key,
     FPattern.FindObject('A1').Key, '90', '100', '90', '100')));
-end;
-
-procedure TTestOperations.AssertAt(const Msg: string; P: TPointObject; X, Y: double);
-begin
-  AssertTrue(Msg + ' state: ' + P.Message, P.State = esValid);
-  AssertPointsNear(Msg, Vec2(X, Y), P.Position);
 end;
 
 procedure TTestOperations.AssertInvalid(const Msg: string; P: TPointObject;
@@ -133,10 +111,10 @@ var
   First, Second: TEdgeObject;
   X: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
-  Pt('C', 0, 100);
-  Pt('D', 100, 100);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
+  AddPoint('C', 0, 100);
+  AddPoint('D', 100, 100);
   First := Line('A', 'D');
   Second := Line('C', 'B');
   X := TPointObject(Check(FPattern.AddIntersectPoint('X', First.Key, Second.Key, False, False, 1)));
@@ -149,10 +127,10 @@ var
   First, Second: TEdgeObject;
   X: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
-  Pt('C', 0, 10);
-  Pt('D', 100, 10);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
+  AddPoint('C', 0, 10);
+  AddPoint('D', 100, 10);
   First := Line('A', 'B');
   Second := Line('C', 'D');
   X := TPointObject(Check(FPattern.AddIntersectPoint('X', First.Key, Second.Key, True, True, 1)));
@@ -165,10 +143,10 @@ var
   First, Second: TEdgeObject;
   Neither, OnlyFirst, Both: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 10, 0);
-  Pt('C', 50, 10);
-  Pt('D', 50, 20);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 10, 0);
+  AddPoint('C', 50, 10);
+  AddPoint('D', 50, 20);
   First := Line('A', 'B');
   Second := Line('C', 'D');
   Neither := TPointObject(Check(FPattern.AddIntersectPoint('N', First.Key, Second.Key, False, False, 1)));
@@ -186,8 +164,8 @@ var
   First, Second, Third: TPointObject;
 begin
   Curve := Arch;
-  Pt('L', -10, -56.25);
-  Pt('R', 110, -56.25);
+  AddPoint('L', -10, -56.25);
+  AddPoint('R', 110, -56.25);
   Across := Line('L', 'R');
   First := TPointObject(Check(FPattern.AddIntersectPoint('X1', Across.Key, Curve.Key, False, False, 1)));
   Second := TPointObject(Check(FPattern.AddIntersectPoint('X2', Across.Key, Curve.Key, False, False, 2)));
@@ -204,8 +182,8 @@ var
   AlongLine, AlongCurve: TPointObject;
 begin
   Curve := Arch;
-  Pt('L', -10, -56.25);
-  Pt('R', 110, -56.25);
+  AddPoint('L', -10, -56.25);
+  AddPoint('R', 110, -56.25);
   Backwards := Line('R', 'L');
   AlongLine := TPointObject(Check(FPattern.AddIntersectPoint('X1', Backwards.Key, Curve.Key, False, False, 1)));
   AlongCurve := TPointObject(Check(FPattern.AddIntersectPoint('X2', Curve.Key, Backwards.Key, False, False, 1)));
@@ -220,8 +198,8 @@ var
   Plain, StartRay, EndRay: TPointObject;
 begin
   Curve := Arch;
-  Pt('M', -50, 20);
-  Pt('N', 150, 20);
+  AddPoint('M', -50, 20);
+  AddPoint('N', 150, 20);
   Below := Line('M', 'N');
   Plain := TPointObject(Check(FPattern.AddIntersectPoint('X0', Curve.Key, Below.Key, False, False, 1)));
   StartRay := TPointObject(Check(FPattern.AddIntersectPoint('X1', Curve.Key, Below.Key, True, False, 1)));
@@ -241,8 +219,8 @@ begin
   Curve := Arch;
   // The arch flipped about y = -56.25: x(t) is the same, so they meet where
   // 300t(1 - t) = 56.25, at t = 0.25 and 0.75
-  Pt('F0', 0, -112.5);
-  Pt('F1', 100, -112.5);
+  AddPoint('F0', 0, -112.5);
+  AddPoint('F1', 100, -112.5);
   Flipped := TEdgeObject(Check(FPattern.AddCurve(FPattern.FindObject('F0').Key,
     FPattern.FindObject('F1').Key, '270', '100', '270', '100')));
   First := TPointObject(Check(FPattern.AddIntersectPoint('X1', Curve.Key, Flipped.Key, False, False, 1)));
@@ -257,8 +235,8 @@ var
   Diagonal: TEdgeObject;
   Step: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('D', 100, 100);
+  AddPoint('A', 0, 0);
+  AddPoint('D', 100, 100);
   Diagonal := Line('A', 'D');
   Step := TPointObject(Check(FPattern.AddCircleEdgePoint('S', FPattern.FindObject('A').Key,
     '@waist / 14.4', Diagonal.Key, False, 1)));
@@ -272,8 +250,8 @@ var
   Short, Behind, Ahead: TPointObject;
   CentreKey: string;
 begin
-  Pt('A', 0, 0);
-  Pt('D', 100, 100);
+  AddPoint('A', 0, 0);
+  AddPoint('D', 100, 100);
   Diagonal := Line('A', 'D');
   CentreKey := FPattern.FindObject('A').Key;
   Short := TPointObject(Check(FPattern.AddCircleEdgePoint('S', CentreKey, '200', Diagonal.Key, False, 1)));
@@ -290,9 +268,9 @@ var
   Base: TEdgeObject;
   First, Second: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
-  Pt('M', 50, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
+  AddPoint('M', 50, 0);
   Base := Line('A', 'B');
   First := TPointObject(Check(FPattern.AddCircleEdgePoint('C1', FPattern.FindObject('M').Key,
     '30', Base.Key, False, 1)));
@@ -309,7 +287,7 @@ var
   First, Second: TPointObject;
 begin
   Curve := Arch;
-  Pt('M', 50, 0);
+  AddPoint('M', 50, 0);
   First := TPointObject(Check(FPattern.AddCircleEdgePoint('C1', FPattern.FindObject('M').Key,
     'sqrt(34.375^2 + 56.25^2)', Curve.Key, False, 1)));
   Second := TPointObject(Check(FPattern.AddCircleEdgePoint('C2', FPattern.FindObject('M').Key,
@@ -324,8 +302,8 @@ var
   Base: TEdgeObject;
   Step: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   Base := Line('A', 'B');
   Step := TPointObject(Check(FPattern.AddCircleEdgePoint('S', FPattern.FindObject('A').Key,
     '-5', Base.Key, False, 1)));
@@ -338,10 +316,10 @@ var
   Base: TEdgeObject;
   Over, Beyond, BeyondExtended: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
-  Pt('P', 30, 40);
-  Pt('Q', 150, 40);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
+  AddPoint('P', 30, 40);
+  AddPoint('Q', 150, 40);
   Base := Line('A', 'B');
   Over := TPointObject(Check(FPattern.AddProjectPoint('F1', FPattern.FindObject('P').Key,
     Base.Key, pdPerpendicular, '', False)));
@@ -361,9 +339,9 @@ var
   Down, Slanted, SlantedExtended: TPointObject;
   SourceKey: string;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
-  Pt('P', 30, -40);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
+  AddPoint('P', 30, -40);
   Base := Line('A', 'B');
   SourceKey := FPattern.FindObject('P').Key;
   Down := TPointObject(Check(FPattern.AddProjectPoint('D', SourceKey, Base.Key, pdAngle, '270', False)));
@@ -382,8 +360,8 @@ var
   Square, Down: TPointObject;
 begin
   Curve := Arch;
-  Pt('P', 50, -100);
-  Pt('Q', 15.625, -100);
+  AddPoint('P', 50, -100);
+  AddPoint('Q', 15.625, -100);
   Square := TPointObject(Check(FPattern.AddProjectPoint('F', FPattern.FindObject('P').Key,
     Curve.Key, pdPerpendicular, '', False)));
   Down := TPointObject(Check(FPattern.AddProjectPoint('D', FPattern.FindObject('Q').Key,
@@ -401,12 +379,12 @@ var
   Param: double;
   Tangent: TVec2;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   // A U hanging down the screen, and a point just above its left tip
   Curve := TEdgeObject(Check(FPattern.AddCurve(FPattern.FindObject('A').Key, FPattern.FindObject('B').Key,
     '270', '100', '270', '100')));
-  Pt('P', -1, -5);
+  AddPoint('P', -1, -5);
   Foot := TPointObject(Check(FPattern.AddProjectPoint('F', FPattern.FindObject('P').Key, Curve.Key, pdPerpendicular, '', False)));
   FPattern.Evaluate;
   AssertTrue(Foot.Message, Foot.State = esValid);
@@ -423,8 +401,8 @@ var
   Wrong: TLineObject;
   Repeated: TRepeatObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   Base := Line('A', 'B');
   // Only a damaged file or a bug could make these; the loader refuses them
   Wrong := TLineObject.Create('900', Base.Key, FPattern.FindObject('B').Key);
@@ -447,7 +425,7 @@ var
 begin
   Curve := Arch;
   // A horizontal line through P meets the arch on both sides
-  Pt('P', 70, -56.25);
+  AddPoint('P', 70, -56.25);
   Across := TPointObject(Check(FPattern.AddProjectPoint('X', FPattern.FindObject('P').Key,
     Curve.Key, pdAngle, '0', False)));
   FPattern.Evaluate;
@@ -459,8 +437,8 @@ var
   Base: TEdgeObject;
   PointKey: string;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   Base := Line('A', 'B');
   PointKey := FPattern.FindObject('A').Key;
   AssertNull('same edge', FPattern.AddIntersectPoint('X', Base.Key, Base.Key, False, False, 1));
@@ -479,10 +457,10 @@ var
   First, Second: TEdgeObject;
   X, Above: TPointObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
-  Pt('C', 0, -100);
-  Pt('D', 100, -100);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
+  AddPoint('C', 0, -100);
+  AddPoint('D', 100, -100);
   First := Line('A', 'D');
   Second := Line('C', 'B');
   X := TPointObject(Check(FPattern.AddIntersectPoint('X', First.Key, Second.Key, False, False, 1)));

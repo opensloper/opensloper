@@ -16,7 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// Base test case with tolerance helpers. Never compare floats exactly.
+// Base test cases: tolerance helpers, and a pattern to build in with its
+// helpers. Never compare floats exactly.
 unit Sloper.Tests.TestCase;
 
 {$mode ObjFPC}{$H+}
@@ -24,7 +25,15 @@ unit Sloper.Tests.TestCase;
 interface
 
 uses
-  fpcunit, Sloper.Core.Geometry;
+  fpcunit, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Pattern;
+
+const
+  // The same sum worked out another way
+  EXACT_TOLERANCE = 1e-9;
+  FINE_TOLERANCE = 1e-6;
+  // A curve approximated, or a value rounded as it is shown; DEFAULT_TOLERANCE,
+  // 0.001 mm, is between
+  LOOSE_TOLERANCE = 0.01;
 
 type
   TOSTestCase = class(TTestCase)
@@ -35,10 +44,37 @@ type
       Tolerance: double = DEFAULT_TOLERANCE);
   end;
 
+  // A test with a pattern of its own, FPattern, made empty for each test
+  TPatternTestCase = class(TOSTestCase)
+  protected
+    FPattern: TPattern;
+    procedure SetUp; override;
+    procedure TearDown; override;
+    // Obj, or the test fails with the pattern's reason for refusing it
+    function Check(Obj: TObject): TObject;
+    // A free point at X, Y, or at the formulas XText, YText, named AName or,
+    // without one, the next free name
+    function AddPoint(const AName: string; X, Y: double): TFreePoint; overload;
+    function AddPoint(X, Y: double): TFreePoint; overload;
+    function AddPoint(const AName, XText, YText: string): TFreePoint; overload;
+    // The point is valid and at X, Y
+    procedure AssertAt(const Msg: string; Point: TPointObject; X, Y: double); overload;
+    procedure AssertAt(const Msg, Key: string; X, Y: double); overload;
+  end;
+
 implementation
 
 uses
-  SysUtils;
+  SysUtils, Sloper.Core.EvalTypes;
+
+function NumberText(Value: double): string;
+var
+  Fixed: TFormatSettings;
+begin
+  Fixed := DefaultFormatSettings;
+  Fixed.DecimalSeparator := '.';
+  Result := FloatToStr(Value, Fixed);
+end;
 
 procedure TOSTestCase.AssertNear(const Msg: string; Expected, Actual: double;
   Tolerance: double);
@@ -52,6 +88,52 @@ begin
   if not PointsNear(Expected, Actual, Tolerance) then
     Fail(Format('%s: expected (%.4f, %.4f) but was (%.4f, %.4f)',
       [Msg, Expected.X, Expected.Y, Actual.X, Actual.Y]));
+end;
+
+{ TPatternTestCase }
+
+procedure TPatternTestCase.SetUp;
+begin
+  FPattern := TPattern.Create;
+end;
+
+procedure TPatternTestCase.TearDown;
+begin
+  FreeAndNil(FPattern);
+end;
+
+function TPatternTestCase.Check(Obj: TObject): TObject;
+begin
+  if not Assigned(Obj) then
+    Fail('Refused: ' + FPattern.LastError);
+  Result := Obj;
+end;
+
+function TPatternTestCase.AddPoint(const AName: string; X, Y: double): TFreePoint;
+begin
+  Result := AddPoint(AName, NumberText(X), NumberText(Y));
+end;
+
+function TPatternTestCase.AddPoint(X, Y: double): TFreePoint;
+begin
+  Result := AddPoint('', X, Y);
+end;
+
+function TPatternTestCase.AddPoint(const AName, XText, YText: string): TFreePoint;
+begin
+  Result := TFreePoint(Check(FPattern.AddFreePoint(AName, XText, YText)));
+end;
+
+procedure TPatternTestCase.AssertAt(const Msg: string; Point: TPointObject; X, Y: double);
+begin
+  AssertNotNull(Msg + ': no point', Point);
+  AssertTrue(Msg + ' state: ' + Point.Message, Point.State = esValid);
+  AssertPointsNear(Msg, Vec2(X, Y), Point.Position);
+end;
+
+procedure TPatternTestCase.AssertAt(const Msg, Key: string; X, Y: double);
+begin
+  AssertAt(Msg, FPattern.FindNode(Key) as TPointObject, X, Y);
 end;
 
 end.

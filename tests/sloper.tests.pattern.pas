@@ -27,14 +27,11 @@ uses
   Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestPattern = class(TOSTestCase)
+  TTestPattern = class(TPatternTestCase)
   private
     FSet: TMeasurementSet;
-    FPattern: TPattern;
     // A at (0, 0) and B at (100, 0), joined by Line_A_B
     procedure Basic(out A, B: TPointObject; out L: TLineObject);
-    procedure AssertAt(const Msg: string; P: TPointObject; X, Y: double);
-    function Check(Obj: TObject): TObject;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -78,21 +75,14 @@ begin
   FSet := TMeasurementSet.Create;
   FSet.Add('waist', 720);
   FSet.Add('hip', 960);
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FPattern.Measurements := FSet;
 end;
 
 procedure TTestPattern.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
   FreeAndNil(FSet);
-end;
-
-function TTestPattern.Check(Obj: TObject): TObject;
-begin
-  if not Assigned(Obj) then
-    Fail('Refused: ' + FPattern.LastError);
-  Result := Obj;
 end;
 
 procedure TTestPattern.Basic(out A, B: TPointObject; out L: TLineObject);
@@ -100,12 +90,6 @@ begin
   A := TPointObject(Check(FPattern.AddFreePoint('', '0', '0')));
   B := TPointObject(Check(FPattern.AddOffsetPoint('', A.Key, omPolar, '100', '0')));
   L := TLineObject(Check(FPattern.AddLine(A.Key, B.Key)));
-end;
-
-procedure TTestPattern.AssertAt(const Msg: string; P: TPointObject; X, Y: double);
-begin
-  AssertTrue(Msg + ' state: ' + P.Message, P.State = esValid);
-  AssertPointsNear(Msg, Vec2(X, Y), P.Position);
 end;
 
 procedure TTestPattern.TestFreePointAndAutoNames;
