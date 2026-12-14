@@ -33,9 +33,8 @@ type
     Neck, CentreFront, Waist, Side, Armhole, Shoulder: string;
   end;
 
-  TTestFacing = class(TOSTestCase)
+  TTestFacing = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     // A front with its centre front at x = Left, or a back mirrored to its
     // right with its centre back at x = Left: the neck curving from the
     // shoulder at (Left ± 70, 0) to the centre at (Left, 80), square to it
@@ -80,12 +79,12 @@ uses
 
 procedure TTestFacing.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestFacing.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
 end;
 
 function TTestFacing.Bodice(Left: double; Back: boolean; const AName: string; out Edges: TBodiceEdges): TPieceObject;
@@ -94,21 +93,22 @@ var
   ShoulderNeck, CentreNeck, CentreWaist, SideWaist, Underarm, ShoulderEnd, Reason: string;
   Path: TPiecePath;
 
-  function Pt(X, Y: double): string;
+// A point of the bodice, X across the front, mirrored for the back
+  function BodicePoint(X, Y: double): string;
   begin
-    Result := FPattern.AddFreePoint('', FloatToStr(Left + Across * X), FloatToStr(Y)).Key;
+    Result := AddPoint(Left + Across * X, Y).Key;
   end;
 
 begin
   Across := 1;
   if Back then
     Across := -1;
-  ShoulderNeck := Pt(70, 0);
-  CentreNeck := Pt(0, 80);
-  CentreWaist := Pt(0, 300);
-  SideWaist := Pt(200, 300);
-  Underarm := Pt(200, 150);
-  ShoulderEnd := Pt(180, 30);
+  ShoulderNeck := BodicePoint(70, 0);
+  CentreNeck := BodicePoint(0, 80);
+  CentreWaist := BodicePoint(0, 300);
+  SideWaist := BodicePoint(200, 300);
+  Underarm := BodicePoint(200, 150);
+  ShoulderEnd := BodicePoint(180, 30);
   // Leaving the shoulder straight down, and reaching the centre square to it
   Edges.Neck := FPattern.AddCurve(ShoulderNeck, CentreNeck, '270', '50', FloatToStr(90 - 90 * Across), '40', erOutline).Key;
   Edges.CentreFront := FPattern.AddLine(CentreNeck, CentreWaist, erOutline).Key;
@@ -213,7 +213,7 @@ begin
   Area := Piece.Area;
   AssertTrue(FPattern.LastError, Face([Edges.Neck], Made));
   AssertTrue(Piece.Message, Piece.State = esValid);
-  AssertNear('the same shape', Area, Piece.Area, 0.01);
+  AssertNear('the same shape', Area, Piece.Area, LOOSE_TOLERANCE);
   AssertEquals('the shoulder and centre front split', 8, Length(Piece.Path));
   AssertTrue('the facing is smaller', Facing(Made).Area < Area / 2);
 end;
@@ -410,7 +410,7 @@ begin
   AssertNotNull('the material is added', FPattern.FindMaterialNamed('Interfacing'));
   AssertTrue('on it', FPattern.MaterialOf(Interfacing) = FPattern.FindMaterialNamed('Interfacing'));
   AssertTrue('not the facing', FPattern.MaterialOf(Facing(Made)) <> FPattern.MaterialOf(Interfacing));
-  AssertNear('the facing''s shape', Facing(Made).Area, Interfacing.Area, 0.01);
+  AssertNear('the facing''s shape', Facing(Made).Area, Interfacing.Area, LOOSE_TOLERANCE);
 end;
 
 procedure TTestFacing.TestFacingIsOneUndoStep;
@@ -462,7 +462,7 @@ begin
     Loaded.Evaluate;
     Piece := TPieceObject(Loaded.FindObject(FACING_PREFIX + 'Front'));
     AssertTrue(Piece.Message, Piece.State = esValid);
-    AssertNear('the same facing', Facing(Made).Area, Piece.Area, 0.01);
+    AssertNear('the same facing', Facing(Made).Area, Piece.Area, LOOSE_TOLERANCE);
     AssertEquals('saved as it was', Text, SavePatternToText(Loaded));
   finally
     FreeAndNil(Loaded);
@@ -474,7 +474,7 @@ var
   Loose: string;
   Made: TFacingMade;
 begin
-  Loose := FPattern.AddLine(FPattern.AddFreePoint('', '0', '0').Key, FPattern.AddFreePoint('', '50', '0').Key, erOutline).Key;
+  Loose := FPattern.AddLine(AddPoint(0, 0).Key, AddPoint(50, 0).Key, erOutline).Key;
   AssertFalse('a loose line', Face([Loose], Made));
   AssertTrue(FPattern.LastError, Pos('no piece', FPattern.LastError) > 0);
   AssertFalse('no edge', Face([], Made));

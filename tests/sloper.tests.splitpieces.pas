@@ -28,9 +28,8 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Pattern;
 
 type
-  TTestSplitPieces = class(TOSTestCase)
+  TTestSplitPieces = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     // Corners at (Left, 0) and (Left + Width, Height); Top runs left to right
     function Panel(const AName: string; Left, Width, Height: double; out Top, Right: string): TPieceObject;
     function MidPoint(const EdgeKey: string; Along: double): string;
@@ -57,12 +56,12 @@ uses
 
 procedure TTestSplitPieces.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestSplitPieces.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
 end;
 
 function TTestSplitPieces.Panel(const AName: string; Left, Width, Height: double; out Top, Right: string): TPieceObject;
@@ -70,16 +69,11 @@ var
   A, B, C, D, Reason: string;
   Path: TPiecePath;
 
-  function Pt(X, Y: double): string;
-  begin
-    Result := FPattern.AddFreePoint('', FloatToStr(X), FloatToStr(Y)).Key;
-  end;
-
 begin
-  A := Pt(Left, 0);
-  B := Pt(Left + Width, 0);
-  C := Pt(Left + Width, Height);
-  D := Pt(Left, Height);
+  A := AddPoint(Left, 0).Key;
+  B := AddPoint(Left + Width, 0).Key;
+  C := AddPoint(Left + Width, Height).Key;
+  D := AddPoint(Left, Height).Key;
   Top := FPattern.AddLine(A, B, erOutline).Key;
   Right := FPattern.AddLine(B, C, erOutline).Key;
   FPattern.AddLine(C, D, erOutline);
@@ -231,8 +225,8 @@ begin
   Left := Panel('Left', 0, 100, 200, Top, Shared);
   B := TEdgeObject(FPattern.FindNode(Shared)).StartKey;
   C := TEdgeObject(FPattern.FindNode(Shared)).EndKey;
-  E := FPattern.AddFreePoint('', '200', '0').Key;
-  F := FPattern.AddFreePoint('', '200', '200').Key;
+  E := AddPoint(200, 0).Key;
+  F := AddPoint(200, 200).Key;
   FPattern.AddLine(B, E, erOutline);
   FPattern.AddLine(E, F, erOutline);
   FPattern.AddLine(F, C, erOutline);
@@ -286,7 +280,7 @@ var
 begin
   Piece := Panel('Front', 0, 100, 200, Top, Right);
   Path := PathText(Piece);
-  Split(Top, FPattern.AddFreePoint('Off', '50', '30').Key, First, Second);
+  Split(Top, AddPoint('Off', 50, 30).Key, First, Second);
   AssertEquals('unchanged', Path, PathText(Piece));
 end;
 
