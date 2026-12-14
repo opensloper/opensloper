@@ -29,10 +29,8 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestMergePoints = class(TOSTestCase)
+  TTestMergePoints = class(TPatternTestCase)
   private
-    FPattern: TPattern;
-    function Pt(const AName: string; X, Y: double): string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -68,17 +66,12 @@ uses
 
 procedure TTestMergePoints.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestMergePoints.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestMergePoints.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  inherited TearDown;
 end;
 
 procedure TTestMergePoints.TestMergedName;
@@ -101,9 +94,9 @@ var
   M, N, Reader, Line: string;
   Kept: TPointObject;
 begin
-  M := Pt('M', 10, 10);
-  N := Pt('N', 12, 10);
-  Line := FPattern.AddLine(N, Pt('B', 100, 0)).Key;
+  M := AddPoint('M', 10, 10).Key;
+  N := AddPoint('N', 12, 10).Key;
+  Line := FPattern.AddLine(N, AddPoint('B', 100, 0).Key).Key;
   Reader := FPattern.AddOffsetPoint('R', N, omCartesian, 'N.x + 5', '0').Key;
   Kept := FPattern.MergePoints([M, N]);
   AssertNotNull(FPattern.LastError, Kept);
@@ -123,9 +116,9 @@ var
   M, MyNode, O: string;
   Kept: TPointObject;
 begin
-  M := Pt('M', 0, 0);
-  MyNode := Pt('MyNode', 5, 5);
-  O := Pt('O', 9, 9);
+  M := AddPoint('M', 0, 0).Key;
+  MyNode := AddPoint('MyNode', 5, 5).Key;
+  O := AddPoint('O', 9, 9).Key;
   Kept := FPattern.MergePoints([M, MyNode, O]);
   AssertNotNull(FPattern.LastError, Kept);
   AssertEquals('MyNode', Kept.Name);
@@ -142,7 +135,7 @@ var
   M, MyNode: string;
   Kept: TPointObject;
 begin
-  M := Pt('M', 3, 4);
+  M := AddPoint('M', 3, 4).Key;
   MyNode := FPattern.AddOffsetPoint('MyNode', M, omCartesian, '10', '0').Key;
   Kept := FPattern.MergePoints([M, MyNode]);
   AssertNotNull(FPattern.LastError, Kept);
@@ -157,10 +150,10 @@ procedure TTestMergePoints.TestLineBetweenIsDeleted;
 var
   M, N, Between, Other: string;
 begin
-  M := Pt('M', 0, 0);
-  N := Pt('N', 1, 0);
+  M := AddPoint('M', 0, 0).Key;
+  N := AddPoint('N', 1, 0).Key;
   Between := FPattern.AddLine(M, N).Key;
-  Other := FPattern.AddLine(N, Pt('B', 50, 50)).Key;
+  Other := FPattern.AddLine(N, AddPoint('B', 50, 50).Key).Key;
   AssertNotNull(FPattern.LastError, FPattern.MergePoints([M, N]));
   AssertNull('the line between them is gone', FPattern.FindNode(Between));
   AssertNotNull('the other stays', FPattern.FindNode(Other));
@@ -170,8 +163,8 @@ procedure TTestMergePoints.TestUsedLineBetweenRefused;
 var
   M, N, Between: string;
 begin
-  M := Pt('M', 0, 0);
-  N := Pt('N', 10, 0);
+  M := AddPoint('M', 0, 0).Key;
+  N := AddPoint('N', 10, 0).Key;
   Between := FPattern.AddLine(M, N).Key;
   AssertNotNull(FPattern.LastError, FPattern.AddAlongEdgePoint('Q', Between, False, amRatio, '0.5'));
   AssertNull('refused', FPattern.MergePoints([M, N]));
@@ -184,9 +177,9 @@ procedure TTestMergePoints.TestPathThroughBothRefused;
 var
   M, N: string;
 begin
-  M := Pt('M', 10, 0);
-  N := Pt('N', 20, 0);
-  AssertNotNull(FPattern.LastError, FPattern.AddCurvePath([Pt('A', 0, 0), M, N, Pt('B', 30, 0)], ['0', '0', '0', '0'],
+  M := AddPoint('M', 10, 0).Key;
+  N := AddPoint('N', 20, 0).Key;
+  AssertNotNull(FPattern.LastError, FPattern.AddCurvePath([AddPoint('A', 0, 0).Key, M, N, AddPoint('B', 30, 0).Key], ['0', '0', '0', '0'],
     ['', '3', '3', '3'], ['3', '3', '3', '']));
   AssertNull('refused', FPattern.MergePoints([M, N]));
   AssertNotNull('nothing changed', FPattern.FindNode(N));
@@ -198,10 +191,10 @@ var
   Path: TPiecePath;
   Piece: TPieceObject;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  C := Pt('C', 100, 100);
-  D := Pt('D', 0, 100);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 100, 100).Key;
+  D := AddPoint('D', 0, 100).Key;
   FPattern.AddLine(A, B, erOutline);
   FPattern.AddLine(B, C, erOutline);
   FPattern.AddLine(C, D, erOutline);
@@ -209,7 +202,7 @@ begin
   FPattern.Evaluate;
   AssertTrue(Err, DetectPiecePath(FPattern, Vec2(50, 50), Path, Err));
   Piece := FPattern.AddPiece('Front', Path, '10');
-  N := Pt('N', 50, 0);
+  N := AddPoint('N', 50, 0).Key;
   AssertTrue(FPattern.LastError, FPattern.AddPointNotch(Piece, N));
   AssertNotNull(FPattern.LastError, FPattern.MergePoints([B, N]));
   AssertEquals('the notch is at B', B, TPieceObject(FPattern.FindObject('Front')).Notches[0].PointKey);
@@ -219,7 +212,7 @@ procedure TTestMergePoints.TestTooFewRefused;
 var
   M: string;
 begin
-  M := Pt('M', 0, 0);
+  M := AddPoint('M', 0, 0).Key;
   AssertNull('one point', FPattern.MergePoints([M]));
   AssertNull('the same point twice', FPattern.MergePoints([M, M]));
 end;
@@ -228,9 +221,9 @@ procedure TTestMergePoints.TestEdgeRefused;
 var
   M, N: string;
 begin
-  M := Pt('M', 0, 0);
-  N := Pt('N', 10, 0);
-  AssertNull('an edge', FPattern.MergePoints([M, FPattern.AddLine(N, Pt('B', 9, 9)).Key]));
+  M := AddPoint('M', 0, 0).Key;
+  N := AddPoint('N', 10, 0).Key;
+  AssertNull('an edge', FPattern.MergePoints([M, FPattern.AddLine(N, AddPoint('B', 9, 9).Key).Key]));
   AssertNotNull(FPattern.FindNode(M));
 end;
 
@@ -239,8 +232,8 @@ var
   Spec: TTransformSpec;
   M, N: string;
 begin
-  M := Pt('M', 0, 0);
-  N := Pt('N', 10, 0);
+  M := AddPoint('M', 0, 0).Key;
+  N := AddPoint('N', 10, 0).Key;
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
   Spec.Sources := [N];
@@ -258,8 +251,8 @@ var
   Copy: TDraftObject;
   Kept: TPointObject;
 begin
-  M := Pt('M', 0, 0);
-  N := Pt('N', 10, 0);
+  M := AddPoint('M', 0, 0).Key;
+  N := AddPoint('N', 10, 0).Key;
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
   Spec.Sources := [N];
@@ -280,9 +273,9 @@ var
   M, N, Err: string;
   Loaded: TPattern;
 begin
-  N := Pt('N', 10, 0);
-  FPattern.AddLine(N, Pt('B', 50, 0));
-  M := Pt('MyNode', 0, 0);
+  N := AddPoint('N', 10, 0).Key;
+  FPattern.AddLine(N, AddPoint('B', 50, 0).Key);
+  M := AddPoint('MyNode', 0, 0).Key;
   AssertNotNull(FPattern.LastError, FPattern.MergePoints([M, N]));
   Loaded := TPattern.Create;
   try
@@ -298,10 +291,10 @@ var
   M, First, Second, Third: string;
   Broken: TPointObjectArray;
 begin
-  M := Pt('M', 50, 0);
-  First := FPattern.AddLine(Pt('A', 0, 0), M).Key;
-  Second := FPattern.AddLine(M, Pt('B', 100, 0)).Key;
-  Third := FPattern.AddLine(M, Pt('C', 50, 50)).Key;
+  M := AddPoint('M', 50, 0).Key;
+  First := FPattern.AddLine(AddPoint('A', 0, 0).Key, M).Key;
+  Second := FPattern.AddLine(M, AddPoint('B', 100, 0).Key).Key;
+  Third := FPattern.AddLine(M, AddPoint('C', 50, 50).Key).Key;
   Broken := FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)));
   AssertEquals(FPattern.LastError, 3, Length(Broken));
   AssertEquals('the point stays first', M, Broken[0].Key);
@@ -319,9 +312,9 @@ var
   M: string;
   Broken: TPointObjectArray;
 begin
-  M := Pt('M', 50, 0);
-  FPattern.AddLine(Pt('A', 0, 0), M);
-  FPattern.AddLine(M, Pt('B', 100, 0));
+  M := AddPoint('M', 50, 0).Key;
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, M);
+  FPattern.AddLine(M, AddPoint('B', 100, 0).Key);
   Broken := FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)));
   AssertEquals(FPattern.LastError, 2, Length(Broken));
   AssertTrue('placed from M1', Broken[1] is TOffsetPoint);
@@ -338,9 +331,9 @@ procedure TTestMergePoints.TestBreakKeepsOtherUsers;
 var
   M, Reader: string;
 begin
-  M := Pt('M', 50, 0);
-  FPattern.AddLine(Pt('A', 0, 0), M);
-  FPattern.AddLine(M, Pt('B', 100, 0));
+  M := AddPoint('M', 50, 0).Key;
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, M);
+  FPattern.AddLine(M, AddPoint('B', 100, 0).Key);
   Reader := FPattern.AddOffsetPoint('R', M, omCartesian, 'M.x', '0').Key;
   AssertEquals(FPattern.LastError, 2, Length(FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)))));
   AssertEquals(M, TOffsetPoint(FPattern.FindNode(Reader)).Base);
@@ -352,10 +345,10 @@ var
   M: string;
   Broken: TPointObjectArray;
 begin
-  Pt('M2', 9, 9);
-  M := Pt('M', 50, 0);
-  FPattern.AddLine(Pt('A', 0, 0), M);
-  FPattern.AddLine(M, Pt('B', 100, 0));
+  AddPoint('M2', 9, 9);
+  M := AddPoint('M', 50, 0).Key;
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, M);
+  FPattern.AddLine(M, AddPoint('B', 100, 0).Key);
   Broken := FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)));
   AssertEquals(FPattern.LastError, 2, Length(Broken));
   AssertEquals('M1', Broken[0].Name);
@@ -367,9 +360,9 @@ var
   M: string;
   Broken: TPointObjectArray;
 begin
-  M := Pt('M1', 50, 0);
-  FPattern.AddLine(Pt('A', 0, 0), M);
-  FPattern.AddLine(M, Pt('B', 100, 0));
+  M := AddPoint('M1', 50, 0).Key;
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, M);
+  FPattern.AddLine(M, AddPoint('B', 100, 0).Key);
   Broken := FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)));
   AssertEquals(FPattern.LastError, 2, Length(Broken));
   AssertEquals('keeps its own number', 'M1', Broken[0].Name);
@@ -381,11 +374,11 @@ procedure TTestMergePoints.TestBreakPathCountsOnce;
 var
   M: string;
 begin
-  M := Pt('M', 10, 0);
-  AssertNotNull(FPattern.LastError, FPattern.AddCurvePath([Pt('A', 0, 0), M, Pt('B', 30, 0)], ['0', '0', '0'], ['', '3', '3'],
+  M := AddPoint('M', 10, 0).Key;
+  AssertNotNull(FPattern.LastError, FPattern.AddCurvePath([AddPoint('A', 0, 0).Key, M, AddPoint('B', 30, 0).Key], ['0', '0', '0'], ['', '3', '3'],
     ['3', '3', '']));
   AssertEquals('one edge', 0, Length(FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)))));
-  FPattern.AddLine(M, Pt('C', 10, 50));
+  FPattern.AddLine(M, AddPoint('C', 10, 50).Key);
   AssertEquals(FPattern.LastError, 2, Length(FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)))));
 end;
 
@@ -393,8 +386,8 @@ procedure TTestMergePoints.TestBreakTooFewRefused;
 var
   M: string;
 begin
-  M := Pt('M', 50, 0);
-  FPattern.AddLine(Pt('A', 0, 0), M);
+  M := AddPoint('M', 50, 0).Key;
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, M);
   AssertEquals('one edge', 0, Length(FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)))));
   AssertTrue(FPattern.LastError, Pos('M', FPattern.LastError) > 0);
   AssertEquals('not renamed', 'M', FPattern.FindNode(M).DisplayName);
@@ -405,9 +398,9 @@ var
   M, Second: string;
   Broken: TPointObjectArray;
 begin
-  M := Pt('M', 50, 0);
-  FPattern.AddLine(Pt('A', 0, 0), M);
-  Second := FPattern.AddLine(M, Pt('B', 100, 0)).Key;
+  M := AddPoint('M', 50, 0).Key;
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, M);
+  Second := FPattern.AddLine(M, AddPoint('B', 100, 0).Key).Key;
   Broken := FPattern.BreakPoint(TPointObject(FPattern.FindNode(M)));
   AssertEquals(FPattern.LastError, 2, Length(Broken));
   AssertNotNull(FPattern.LastError, FPattern.MergePoints([Broken[0].Key, Broken[1].Key]));

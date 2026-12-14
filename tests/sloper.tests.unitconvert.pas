@@ -29,12 +29,9 @@ uses
   Sloper.Core.UnitConvert;
 
 type
-  TTestUnitConvert = class(TOSTestCase)
+  TTestUnitConvert = class(TPatternTestCase)
   private
     FSet: TMeasurementSet;
-    FPattern: TPattern;
-    function Check(Obj: TObject): TObject;
-    function Pt(const AName, X, Y: string): TPointObject;
     // The numbers of one field, in order, as "value:power" or "value:?"
     function Roles(Node: TObject; const FieldName: string; const Marks: TUnitMarkArray): string;
     function Roles(Node: TObject; const FieldName: string): string;
@@ -80,26 +77,14 @@ procedure TTestUnitConvert.SetUp;
 begin
   FSet := TMeasurementSet.Create;
   FSet.Add('waist', 720);
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FPattern.Measurements := FSet;
 end;
 
 procedure TTestUnitConvert.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
   FreeAndNil(FSet);
-end;
-
-function TTestUnitConvert.Check(Obj: TObject): TObject;
-begin
-  if not Assigned(Obj) then
-    Fail('Refused: ' + FPattern.LastError);
-  Result := Obj;
-end;
-
-function TTestUnitConvert.Pt(const AName, X, Y: string): TPointObject;
-begin
-  Result := TPointObject(Check(FPattern.AddFreePoint(AName, X, Y)));
 end;
 
 function TTestUnitConvert.Roles(Node: TObject; const FieldName: string; const Marks: TUnitMarkArray): string;
@@ -130,7 +115,7 @@ procedure TTestUnitConvert.TestFieldSettlesALiteral;
 var
   A: TPointObject;
 begin
-  A := Pt('A', '400', '-25');
+  A := AddPoint('A', '400', '-25');
   AssertEquals('x', '400:1', Roles(A, 'x'));
   AssertEquals('y', '25:1', Roles(A, 'y'));
 end;
@@ -139,7 +124,7 @@ procedure TTestUnitConvert.TestFactorsOfALength;
 var
   A: TPointObject;
 begin
-  A := Pt('A', '@waist * 2', '@waist / 4 + 10');
+  A := AddPoint('A', '@waist * 2', '@waist / 4 + 10');
   AssertEquals('times a length', '2:0', Roles(A, 'x'));
   AssertEquals('divides a length; added to a length', '4:0 10:1', Roles(A, 'y'));
 end;
@@ -150,7 +135,7 @@ var
   Edge: TLineObject;
   Repeated: TRepeatObject;
 begin
-  A := Pt('A', '0', '0');
+  A := AddPoint('A', '0', '0');
   B := TPointObject(Check(FPattern.AddOffsetPoint('B', A.Key, omPolar, '50', '45 + 2 * 10')));
   Edge := TLineObject(Check(FPattern.AddLine(A.Key, B.Key)));
   Repeated := TRepeatObject(Check(FPattern.AddRepeatOnEdge('R', Edge.Key, '3', False)));
@@ -162,7 +147,7 @@ procedure TTestUnitConvert.TestPowersAndRoots;
 var
   A: TPointObject;
 begin
-  A := Pt('A', 'sqrt(400^2 + 300^2)', '100 * sin(30)');
+  A := AddPoint('A', 'sqrt(400^2 + 300^2)', '100 * sin(30)');
   AssertEquals('Pythagoras', '400:1 2:0 300:1 2:0', Roles(A, 'x'));
   AssertEquals('a length times a sine', '100:1 30:0', Roles(A, 'y'));
 end;
@@ -171,7 +156,7 @@ procedure TTestUnitConvert.TestTwoBareNumbersUndecided;
 var
   A: TPointObject;
 begin
-  A := Pt('A', '400 * 2', '0');
+  A := AddPoint('A', '400 * 2', '0');
   AssertEquals('either could be the length', '400:? 2:?', Roles(A, 'x'));
 end;
 
@@ -181,7 +166,7 @@ var
   Analysis: TUnitAnalysis;
   Marks: TUnitMarkArray;
 begin
-  A := Pt('A', '400 * 2', '0');
+  A := AddPoint('A', '400 * 2', '0');
   Analysis := AnalyseUnits(FPattern, nil);
   AssertEquals('both open', 2, UndecidedCount(Analysis.Numbers));
   Marks := [MarkFor(Analysis.Numbers[1], False)];
@@ -193,7 +178,7 @@ var
   Ease: TVariable;
 begin
   Ease := TVariable(Check(FPattern.AddVariable('ease', '10 + @waist / 100')));
-  Pt('A', '#ease', '0');
+  AddPoint('A', '#ease', '0');
   AssertEquals('a length, from its use', '10:1 100:0', Roles(Ease, 'formula'));
 end;
 
@@ -203,8 +188,8 @@ var
   A: TPointObject;
 begin
   Many := TVariable(Check(FPattern.AddVariable('many', '5')));
-  A := Pt('A', '#many', '0');
-  Check(FPattern.AddRepeatBetween('R', A.Key, Pt('B', '100', '0').Key, '#many', False));
+  A := AddPoint('A', '#many', '0');
+  Check(FPattern.AddRepeatBetween('R', A.Key, AddPoint('B', '100', '0').Key, '#many', False));
   AssertEquals('a length and a count', '5:?', Roles(Many, 'formula'));
 end;
 
@@ -222,7 +207,7 @@ var
   Edge: TLineObject;
   ByLength, ByRatio: TPointObject;
 begin
-  Edge := TLineObject(Check(FPattern.AddLine(Pt('A', '0', '0').Key, Pt('B', '100', '0').Key)));
+  Edge := TLineObject(Check(FPattern.AddLine(AddPoint('A', '0', '0').Key, AddPoint('B', '100', '0').Key)));
   ByLength := TPointObject(Check(FPattern.AddAlongEdgePoint('C', Edge.Key, False, amLength, '30')));
   ByRatio := TPointObject(Check(FPattern.AddAlongEdgePoint('D', Edge.Key, False, amRatio, '0.5')));
   AssertEquals('length', '30:1', Roles(ByLength, 'value'));
@@ -233,7 +218,7 @@ procedure TTestUnitConvert.TestSuffixIsNotANumber;
 var
   A: TPointObject;
 begin
-  A := Pt('A', '2in * 3', '1cm + 4');
+  A := AddPoint('A', '2in * 3', '1cm + 4');
   AssertEquals('times a length', '3:0', Roles(A, 'x'));
   AssertEquals('added to a length', '4:1', Roles(A, 'y'));
 end;
@@ -260,7 +245,7 @@ procedure TTestUnitConvert.TestConvertRewritesLengthsOnly;
 var
   A: TPointObject;
 begin
-  A := Pt('A', '@waist / 4 + 20', '-(30 + 2in) * 2');
+  A := AddPoint('A', '@waist / 4 + 20', '-(30 + 2in) * 2');
   Convert(Ord(muCentimetre));
   AssertTrue('the pattern is in cm', FPattern.Units = muCentimetre);
   AssertEquals('x', '@waist / 4 + 2', FPattern.FormulaText(A, 'x'));
@@ -272,7 +257,7 @@ procedure TTestUnitConvert.TestConvertRefusesUndecided;
 var
   Err: string;
 begin
-  Pt('A', '400 * 2', '0');
+  AddPoint('A', '400 * 2', '0');
   AssertFalse(ConvertPatternUnits(FPattern, muInch, AnalyseUnits(FPattern, nil).Numbers, Err));
   AssertEquals(Format(rsConvertUndecided, [2]), Err);
   AssertTrue('unchanged', FPattern.Units = muMillimetre);
@@ -316,8 +301,8 @@ var
   Reason: string;
 begin
   Check(FPattern.AddVariable('ease', '10 + @waist / 72'));
-  A := Pt('A', '0', '0');
-  B := Pt('B', '@waist / 4 + #ease', '0');
+  A := AddPoint('A', '0', '0');
+  B := AddPoint('B', '@waist / 4 + #ease', '0');
   C := TPointObject(Check(FPattern.AddOffsetPoint('C', B.Key, omCartesian, '0', '200')));
   D := TPointObject(Check(FPattern.AddOffsetPoint('D', A.Key, omPolar, '200', '270')));
   AB := TEdgeObject(Check(FPattern.AddLine(A.Key, B.Key, erOutline)));
@@ -335,7 +320,7 @@ begin
   Check(FPattern.AddArc(A.Key, '20', '0', '90'));
   Check(FPattern.AddCircle(C.Key, '10'));
   Check(FPattern.AddOffsetEdge(Curve.Key, '10', osLeft, erConstruction));
-  Path := Pt('L', '50', '100');
+  Path := AddPoint('L', '50', '100');
   Check(FPattern.AddCurvePath([A.Key, Path.Key, C.Key], ['-45', '0', '45'], ['', '20', '30'], ['20', '30', '']));
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Path.Key, pmButton, '15'));
   Spec := Default(TTransformSpec);

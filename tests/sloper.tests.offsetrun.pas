@@ -30,9 +30,9 @@ uses
   Sloper.Core.Piece;
 
 type
-  TTestOffsetRun = class(TOSTestCase)
+  TTestOffsetRun = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
+    FLoaded: TPattern;
     function Run(const Keys: array of string; const Reversed: array of boolean): TRunEdgeArray;
     // A (0, 0) to B (100, 0) to C (100, 100): right, then down the screen
     function Corner(out First, Second: string): TRunEdgeArray;
@@ -42,7 +42,6 @@ type
     procedure SetUp; override;
     procedure TearDown; override;
   public
-    function Pt(const AName: string; X: double = 0; Y: double = 0): string;
     function Line(const A, B: string): string;
   published
     procedure TestOuterCornerMitres;
@@ -86,19 +85,12 @@ uses
 procedure TTestOffsetRun.SetUp;
 begin
   inherited SetUp;
-  FPattern := TPattern.Create;
 end;
 
 procedure TTestOffsetRun.TearDown;
 begin
-  FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
   inherited TearDown;
-end;
-
-function TTestOffsetRun.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  FreeAndNil(FLoaded);
 end;
 
 function TTestOffsetRun.Line(const A, B: string): string;
@@ -123,9 +115,9 @@ function TTestOffsetRun.Corner(out First, Second: string): TRunEdgeArray;
 var
   B: string;
 begin
-  B := Pt('B', 100, 0);
-  First := Line(Pt('A'), B);
-  Second := Line(B, Pt('C', 100, 100));
+  B := AddPoint('B', 100, 0).Key;
+  First := Line(AddPoint('A', 0, 0).Key, B);
+  Second := Line(B, AddPoint('C', 100, 100).Key);
   Result := Run([First, Second], [False, False]);
 end;
 
@@ -136,7 +128,7 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  AssertTrue(FPattern.LastError, FPattern.AddRectangle(Pt('O'), '100', '100', erOutline, Edges));
+  AssertTrue(FPattern.LastError, FPattern.AddRectangle(AddPoint('O', 0, 0).Key, '100', '100', erOutline, Edges));
   FPattern.Evaluate;
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(50, 50), Path, Reason));
   Result := FPattern.AddPiece('Square', Path, '10');
@@ -166,7 +158,7 @@ begin
   AssertPointsNear('start', Vec2(0, -10), Edge.PointAtLength(0));
   AssertPointsNear('mitre', Vec2(110, -10), Edge.PointAtLength(110));
   AssertPointsNear('end', Vec2(110, 100), Edge.PointAtLength(Edge.Length));
-  AssertEquals(220, Edge.Length, 1e-6);
+  AssertEquals(220, Edge.Length, FINE_TOLERANCE);
 end;
 
 procedure TTestOffsetRun.TestInnerCornerTrims;
@@ -180,7 +172,7 @@ begin
   AssertPointsNear('start', Vec2(0, 10), Edge.PointAtLength(0));
   AssertPointsNear('trimmed corner', Vec2(90, 10), Edge.PointAtLength(90));
   AssertPointsNear('end', Vec2(90, 100), Edge.PointAtLength(Edge.Length));
-  AssertEquals(180, Edge.Length, 1e-6);
+  AssertEquals(180, Edge.Length, FINE_TOLERANCE);
 end;
 
 procedure TTestOffsetRun.TestReversedEdgeFollowsRun;
@@ -188,20 +180,21 @@ var
   B: string;
   Edge: TOffsetEdge;
 begin
-  B := Pt('B', 100, 0);
+  B := AddPoint('B', 100, 0).Key;
   // The second edge is drawn from C up to B
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), B), Line(Pt('C', 100, 100), B)], [False, True]), '10', osLeft);
+  Edge := FPattern.AddOffsetRun(Run([Line(AddPoint('A', 0, 0).Key, B), Line(AddPoint('C', 100, 100).Key, B)], [False, True]), '10', osLeft);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
   AssertPointsNear('end', Vec2(110, 100), Edge.PointAtLength(Edge.Length));
-  AssertEquals(220, Edge.Length, 1e-6);
+  AssertEquals(220, Edge.Length, FINE_TOLERANCE);
 end;
 
 procedure TTestOffsetRun.TestGapIsInvalid;
 var
   Edge: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), Pt('B', 100, 0)), Line(Pt('C', 120, 0), Pt('D', 120, 100))], [False, False]), '10', osLeft);
+  Edge := FPattern.AddOffsetRun(Run([Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key), Line(AddPoint('C', 120, 0).Key, AddPoint('D', 120, 100).Key)],
+    [False, False]), '10', osLeft);
   FPattern.Evaluate;
   AssertTrue(Edge.State = esInvalid);
   AssertEquals(Format(rsDraftRunGap, ['Line_A_B', 'Line_C_D']), Edge.Message);
@@ -213,8 +206,8 @@ var
   B: string;
   Edge: TOffsetEdge;
 begin
-  B := Pt('B', 100, 0);
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), B), Line(B, Pt('C', 0, -5))], [False, False]), '10', osRight);
+  B := AddPoint('B', 100, 0).Key;
+  Edge := FPattern.AddOffsetRun(Run([Line(AddPoint('A', 0, 0).Key, B), Line(B, AddPoint('C', 0, -5).Key)], [False, False]), '10', osRight);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
   // A mitre would reach about 400 mm out; the second edge's own offset starts
@@ -228,8 +221,8 @@ var
   B: string;
   Edge: TOffsetEdge;
 begin
-  B := Pt('B', 5, 0);
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), B), Line(B, Pt('C', 5, 100))], [False, False]), '10', osRight);
+  B := AddPoint('B', 5, 0).Key;
+  Edge := FPattern.AddOffsetRun(Run([Line(AddPoint('A', 0, 0).Key, B), Line(B, AddPoint('C', 5, 100).Key)], [False, False]), '10', osRight);
   FPattern.Evaluate;
   AssertTrue(Edge.State = esInvalid);
   AssertEquals(Format(rsDraftOffsetCollapses, ['Line_B_C']), Edge.Message);
@@ -240,9 +233,9 @@ var
   B, C: string;
   Edge: TOffsetEdge;
 begin
-  B := Pt('B', 100, 0);
-  C := Pt('C', 110, 0);
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), B), Line(B, C), Line(C, Pt('D', 110, 200))], [False, False, False]), '30',
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 110, 0).Key;
+  Edge := FPattern.AddOffsetRun(Run([Line(AddPoint('A', 0, 0).Key, B), Line(B, C), Line(C, AddPoint('D', 110, 200).Key)], [False, False, False]), '30',
     osRight);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
@@ -260,15 +253,15 @@ var
   Curve: TCurveObject;
   Edge: TOffsetEdge;
 begin
-  B := Pt('B', 100, 100);
-  C := Pt('C', 110, 100);
+  B := AddPoint('B', 100, 100).Key;
+  C := AddPoint('C', 110, 100).Key;
   // From the top, leaving straight down and arriving travelling right
-  Curve := FPattern.AddCurve(Pt('A', 30, 0), B, '270', '50', '180', '40', erOutline);
-  Edge := FPattern.AddOffsetRun(Run([Curve.Key, Line(B, C), Line(C, Pt('D', 110, 300))], [False, False, False]), '30', osRight);
+  Curve := FPattern.AddCurve(AddPoint('A', 30, 0).Key, B, '270', '50', '180', '40', erOutline);
+  Edge := FPattern.AddOffsetRun(Run([Curve.Key, Line(B, C), Line(C, AddPoint('D', 110, 300).Key)], [False, False, False]), '30', osRight);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
   AssertPointsNear('ends down the long part', Vec2(80, 300), Edge.PointAtLength(Edge.Length));
-  AssertNear('the corner on the curve''s offset', 80, Edge.PointAtLength(Edge.Length - 170).X, 0.01);
+  AssertNear('the corner on the curve''s offset', 80, Edge.PointAtLength(Edge.Length - 170).X, LOOSE_TOLERANCE);
   AssertNear('level with the step''s offset', 130, Edge.PointAtLength(Edge.Length - 170).Y, 0.5);
 end;
 
@@ -277,7 +270,7 @@ var
   Arc: TArcObject;
   Edge: TOffsetEdge;
 begin
-  Arc := FPattern.AddArc(Pt('O'), '5', '0', '180', erOutline);
+  Arc := FPattern.AddArc(AddPoint('O', 0, 0).Key, '5', '0', '180', erOutline);
   // Anticlockwise, the left side is towards the centre
   Edge := FPattern.AddOffsetEdge(Arc.Key, '10', osLeft);
   FPattern.Evaluate;
@@ -290,11 +283,11 @@ var
   Arc: TArcObject;
   Edge: TOffsetEdge;
 begin
-  Arc := FPattern.AddArc(Pt('O'), '5', '0', '180', erOutline);
+  Arc := FPattern.AddArc(AddPoint('O', 0, 0).Key, '5', '0', '180', erOutline);
   Edge := FPattern.AddOffsetEdge(Arc.Key, '10', osRight);
   FPattern.Evaluate;
   AssertTrue('away from the centre', Edge.State = esValid);
-  AssertEquals(15, Distance(Edge.PointAtLength(Edge.Length / 2), Vec2(0, 0)), 0.01);
+  AssertEquals(15, Distance(Edge.PointAtLength(Edge.Length / 2), Vec2(0, 0)), LOOSE_TOLERANCE);
 end;
 
 procedure TTestOffsetRun.TestZeroHandleOffsetAllAlong;
@@ -305,19 +298,19 @@ var
   Index: integer;
   Along: double;
 begin
-  A := Pt('A');
-  B := Pt('B', 100, 0);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
   Curve := FPattern.AddCurve(A, B, '60', '0', '120', '0', erOutline);
   Edge := FPattern.AddOffsetEdge(Curve.Key, '10', osLeft);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
-  AssertEquals('from the start', 10, Distance(Edge.PointAtLength(0), Vec2(0, 0)), 0.01);
-  AssertEquals('to the end', 10, Distance(Edge.PointAtLength(Edge.Length), Vec2(100, 0)), 0.01);
+  AssertEquals('from the start', 10, Distance(Edge.PointAtLength(0), Vec2(0, 0)), LOOSE_TOLERANCE);
+  AssertEquals('to the end', 10, Distance(Edge.PointAtLength(Edge.Length), Vec2(100, 0)), LOOSE_TOLERANCE);
   // Both handles are zero here, so the curve is the straight line
   for Index := 0 to 10 do
   begin
     Along := Edge.Length * Index / 10;
-    AssertEquals('parallel', 10, Abs(Edge.PointAtLength(Along).Y), 0.01);
+    AssertEquals('parallel', 10, Abs(Edge.PointAtLength(Along).Y), LOOSE_TOLERANCE);
   end;
 end;
 
@@ -338,7 +331,7 @@ begin
   Edge := FPattern.AddOffsetRun(Edges, '10', Side);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
-  AssertEquals('an 80 mm square', 320, Edge.Length, 1e-6);
+  AssertEquals('an 80 mm square', 320, Edge.Length, FINE_TOLERANCE);
   AssertPointsNear('closed', Edge.PointAtLength(0), Edge.PointAtLength(Edge.Length));
 end;
 
@@ -351,7 +344,7 @@ begin
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(FPattern.FindObject('C'), 'y', '50'));
   FPattern.Evaluate;
-  AssertEquals(170, Edge.Length, 1e-6);
+  AssertEquals(170, Edge.Length, FINE_TOLERANCE);
 end;
 
 // Followed the way the first edge given is drawn, here C up to B
@@ -360,9 +353,9 @@ var
   AB, CB, CD: string;
   Edges: TRunEdgeArray;
 begin
-  AB := Line(Pt('A'), Pt('B', 100, 0));
-  CB := Line(Pt('C', 100, 100), FPattern.FindObject('B').Key);
-  CD := Line(FPattern.FindObject('C').Key, Pt('D', 0, 100));
+  AB := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
+  CB := Line(AddPoint('C', 100, 100).Key, FPattern.FindObject('B').Key);
+  CD := Line(FPattern.FindObject('C').Key, AddPoint('D', 0, 100).Key);
   FPattern.Evaluate;
   AssertTrue(FPattern.LastError, FPattern.ChainRun([CB, CD, AB], Edges));
   AssertEquals(3, Length(Edges));
@@ -379,12 +372,12 @@ var
   B: string;
   Edges: TRunEdgeArray;
 begin
-  B := Pt('B', 100, 0);
-  Line(Pt('A'), B);
-  Line(Pt('C', 200, 0), Pt('D', 300, 0));
+  B := AddPoint('B', 100, 0).Key;
+  Line(AddPoint('A', 0, 0).Key, B);
+  Line(AddPoint('C', 200, 0).Key, AddPoint('D', 300, 0).Key);
   // And a branch off B
-  Line(B, Pt('E', 100, 50));
-  Line(B, Pt('F', 100, -50));
+  Line(B, AddPoint('E', 100, 50).Key);
+  Line(B, AddPoint('F', 100, -50).Key);
   FPattern.Evaluate;
   AssertFalse('a gap', FPattern.ChainRun([FPattern.FindObject('Line_A_B').Key, FPattern.FindObject('Line_C_D').Key], Edges));
   AssertEquals(rsPatternRunNotJoined, FPattern.LastError);
@@ -443,7 +436,7 @@ begin
   Piece := Square;
   AssertFalse(FPattern.PieceRun(Piece, [Piece.Path[0].EdgeKey, Piece.Path[2].EdgeKey], True, Edges, Side));
   AssertEquals(rsPatternRunNotJoined, FPattern.LastError);
-  AssertFalse('not on the piece', FPattern.PieceRun(Piece, [Line(Pt('P', 500, 500), Pt('Q', 600, 500))], True, Edges, Side));
+  AssertFalse('not on the piece', FPattern.PieceRun(Piece, [Line(AddPoint('P', 500, 500).Key, AddPoint('Q', 600, 500).Key)], True, Edges, Side));
 end;
 
 // The offset reads only the edges, so a stitch line inside its own piece
@@ -469,7 +462,7 @@ var
   Reason: string;
   Edge, Back: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetRun(Run([Line(Pt('A'), Pt('B', 100, 0)), Line(Pt('C', 100, 100), FPattern.FindObject('B').Key)],
+  Edge := FPattern.AddOffsetRun(Run([Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key), Line(AddPoint('C', 100, 100).Key, FPattern.FindObject('B').Key)],
     [False, True]), '10', osLeft);
   FPattern.Evaluate;
   FLoaded := TPattern.Create;
@@ -478,21 +471,21 @@ begin
   Back := TOffsetEdge(FLoaded.FindNode(Edge.Key));
   AssertEquals(2, Length(Back.Run));
   AssertTrue(Back.Run[1].Reversed);
-  AssertEquals(Edge.Length, Back.Length, 1e-9);
+  AssertEquals(Edge.Length, Back.Length, EXACT_TOLERANCE);
   AssertEquals(SavePatternToText(FPattern), SavePatternToText(FLoaded));
   AssertTrue('the run is written out', Pos('"edges"', SavePatternToText(FPattern)) > 0);
 end;
 
 procedure TTestOffsetRun.TestSingleEdgeWrittenAsBefore;
 begin
-  FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100, 0)), '10', osLeft);
+  FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key), '10', osLeft);
   AssertEquals(0, Pos('"edges"', SavePatternToText(FPattern)));
 end;
 
 // A vertical line at X from Top to Bottom
 function VerticalLimit(Test: TTestOffsetRun; X, Top, Bottom: double): string;
 begin
-  Result := Test.Line(Test.Pt('', X, Top), Test.Pt('', X, Bottom));
+  Result := Test.Line(Test.AddPoint('', X, Top).Key, Test.AddPoint('', X, Bottom).Key);
 end;
 
 procedure TTestOffsetRun.TestLimitsTrimTheEnds;
@@ -502,7 +495,7 @@ var
 begin
   // One statement each: the order a call's arguments are made in is not
   // Pascal's to give, and the limits' points would take the names A and B
-  Source := Line(Pt('A'), Pt('B', 100, 0));
+  Source := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   StartLimit := VerticalLimit(Self, 20, -50, 50);
   EndLimit := VerticalLimit(Self, 80, -50, 50);
   Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', StartLimit, EndLimit);
@@ -521,7 +514,7 @@ var
 begin
   // One statement each: the order a call's arguments are made in is not
   // Pascal's to give, and the limits' points would take the names A and B
-  Source := Line(Pt('A'), Pt('B', 100, 0));
+  Source := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   StartLimit := VerticalLimit(Self, -20, -50, 50);
   EndLimit := VerticalLimit(Self, 130, -50, 50);
   Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', StartLimit, EndLimit);
@@ -541,8 +534,8 @@ var
   Source: string;
   Position, Offset: double;
 begin
-  Source := Line(Pt('A'), Pt('B', 100, 0));
-  Limit := TEdgeObject(FPattern.FindNode(Line(Pt('', 90, -50), Pt('', 120, 50))));
+  Source := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
+  Limit := TEdgeObject(FPattern.FindNode(Line(AddPoint('', 90, -50).Key, AddPoint('', 120, 50).Key)));
   Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', '', Limit.Key);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
@@ -556,7 +549,7 @@ var
   Edge: TOffsetEdge;
   Source, EndLimit: string;
 begin
-  Source := Line(Pt('A'), Pt('B', 100, 0));
+  Source := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   EndLimit := VerticalLimit(Self, 130, 30, 50);
   Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', '', EndLimit);
   FPattern.Evaluate;
@@ -571,7 +564,7 @@ var
 begin
   // One statement each: the order a call's arguments are made in is not
   // Pascal's to give, and the limits' points would take the names A and B
-  Source := Line(Pt('A'), Pt('B', 100, 0));
+  Source := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   StartLimit := VerticalLimit(Self, 20, -50, 50);
   EndLimit := VerticalLimit(Self, 80, -50, 50);
   Edge := FPattern.AddOffsetRun(Run([Source], [False]), '10', osLeft, erOutline, '', StartLimit, EndLimit);

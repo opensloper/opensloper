@@ -28,10 +28,8 @@ uses
   Sloper.Core.Piece, Sloper.Core.PieceDetect, Sloper.Core.Numeric, Sloper.Core.SeamAllowance;
 
 type
-  TTestPiece = class(TOSTestCase)
+  TTestPiece = class(TPatternTestCase)
   private
-    FPattern: TPattern;
-    function Pt(const AName: string; X, Y: double): string;
     function Line(const A, B: string): TLineObject;
     // Outline square of Size with its corner at the origin; returns the corner keys
     procedure Square(Size: double; out A, B, C, D: string);
@@ -141,28 +139,19 @@ var
   P: TVec2;
 begin
   for P in Points do
-    if PointsNear(P, Vec2(X, Y), 0.01) then
+    if PointsNear(P, Vec2(X, Y), LOOSE_TOLERANCE) then
       Exit(True);
   Result := False;
 end;
 
 procedure TTestPiece.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestPiece.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestPiece.Pt(const AName: string; X, Y: double): string;
-var
-  Point: TFreePoint;
-begin
-  Point := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y));
-  AssertNotNull(FPattern.LastError, Point);
-  Result := Point.Key;
+  inherited TearDown;
 end;
 
 function TTestPiece.Line(const A, B: string): TLineObject;
@@ -173,10 +162,10 @@ end;
 
 procedure TTestPiece.Square(Size: double; out A, B, C, D: string);
 begin
-  A := Pt('', 0, 0);
-  B := Pt('', Size, 0);
-  C := Pt('', Size, Size);
-  D := Pt('', 0, Size);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', Size, 0).Key;
+  C := AddPoint('', Size, Size).Key;
+  D := AddPoint('', 0, Size).Key;
   Line(A, B);
   Line(B, C);
   Line(C, D);
@@ -337,10 +326,10 @@ var
   A, B, C, D: string;
   Piece: TPieceObject;
 begin
-  A := Pt('', 0, 0);
-  B := Pt('', 100, 0);
-  C := Pt('', 100, 100);
-  D := Pt('', 0, 100);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
+  C := AddPoint('', 100, 100).Key;
+  D := AddPoint('', 0, 100).Key;
   Line(A, B);
   Line(C, B);
   Line(C, D);
@@ -375,7 +364,7 @@ var
   A, B, C, D: string;
 begin
   Square(100, A, B, C, D);
-  Line(C, Pt('', 150, 150));
+  Line(C, AddPoint('', 150, 150).Key);
   AssertEquals('edges', 4, Length(Detect(50, 50)));
 end;
 
@@ -396,11 +385,11 @@ var
 begin
   // Two panels stand on one long base and meet at its middle, like a hem
   // drawn once under a front and a back: the base needs a split there
-  A := Pt('', 0, 0);
-  B := Pt('', 200, 0);
-  C := Pt('', 200, 100);
-  D := Pt('', 0, 100);
-  Middle := Pt('M', 100, 0);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 200, 0).Key;
+  C := AddPoint('', 200, 100).Key;
+  D := AddPoint('', 0, 100).Key;
+  Middle := AddPoint('M', 100, 0).Key;
   Line(A, B);
   Line(B, C);
   Line(C, Middle);
@@ -415,19 +404,19 @@ var
   Path: TPiecePath;
 begin
   // Two rectangles sharing no edge, overlapping between x = 80 and x = 120
-  A := Pt('', 0, 0);
-  B := Pt('', 120, 0);
-  C := Pt('', 120, 100);
-  D := Pt('', 0, 100);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 120, 0).Key;
+  C := AddPoint('', 120, 100).Key;
+  D := AddPoint('', 0, 100).Key;
   Line(A, B);
   Line(B, C);
   Line(C, D);
   Line(D, A);
-  E := Pt('', 80, 20);
-  F := Pt('', 200, 20);
+  E := AddPoint('', 80, 20).Key;
+  F := AddPoint('', 200, 20).Key;
   Line(E, F);
-  G := Pt('', 200, 80);
-  H := Pt('', 80, 80);
+  G := AddPoint('', 200, 80).Key;
+  H := AddPoint('', 80, 80).Key;
   Line(F, G);
   Line(G, H);
   Line(H, E);
@@ -444,10 +433,10 @@ var
   Bottom: TLineObject;
   First, Second: TSplitPart;
 begin
-  A := Pt('', 0, 0);
-  B := Pt('', 100, 0);
-  C := Pt('', 100, 100);
-  D := Pt('', 0, 100);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
+  C := AddPoint('', 100, 100).Key;
+  D := AddPoint('', 0, 100).Key;
   Bottom := Line(A, B);
   Line(B, C);
   Line(C, D);
@@ -464,8 +453,8 @@ var
   Curve: TCurveObject;
   Path: TPiecePath;
 begin
-  A := Pt('', 0, 0);
-  B := Pt('', 100, 0);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
   Line(A, B);
   Curve := FPattern.AddCurve(A, B, '90', '50', '90', '50', erOutline);
   AssertNotNull(FPattern.LastError, Curve);
@@ -547,11 +536,11 @@ var
   end;
 
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  C := Pt('C', 100, 100);
-  D := Pt('D', 5, 5);
-  Near := Pt('E', 0.005, 0);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 100, 100).Key;
+  D := AddPoint('D', 5, 5).Key;
+  Near := AddPoint('E', 0.005, 0).Key;
   Path := nil;
   SetLength(Path, 3);
   Path[0] := Entry(Line(A, B));
@@ -653,8 +642,8 @@ var
   P: TVec2;
   Position, Gap: double;
 begin
-  A := Pt('', 0, 0);
-  B := Pt('', 100, 0);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
   Line(A, B);
   Curve := FPattern.AddCurve(A, B, '90', '50', '90', '50', erOutline);
   Piece := FPattern.AddPiece('', Detect(50, -10), '10');
@@ -699,7 +688,7 @@ var
   Piece: TPieceObject;
 begin
   Piece := SquarePiece('10');
-  AssertTrue(FPattern.LastError, FPattern.SetGrainPoints(Piece, Pt('G1', 10, 10), Pt('G2', 90, 10)));
+  AssertTrue(FPattern.LastError, FPattern.SetGrainPoints(Piece, AddPoint('G1', 10, 10).Key, AddPoint('G2', 90, 10).Key));
   FPattern.Evaluate;
   AssertTrue(Piece.Message, Piece.State = esValid);
   AssertPointsNear('start', Vec2(10, 10), Piece.Grainline.P1);
@@ -742,10 +731,10 @@ var
   Piece: TPieceObject;
 begin
   // Drawn so that the top edge runs with the clockwise path, unreversed
-  A := Pt('', 0, 0);
-  B := Pt('', 100, 0);
-  C := Pt('', 100, 100);
-  D := Pt('', 0, 100);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
+  C := AddPoint('', 100, 100).Key;
+  D := AddPoint('', 0, 100).Key;
   Line(A, B);
   Line(B, C);
   Line(D, C);
@@ -777,7 +766,7 @@ var
   Piece: TPieceObject;
 begin
   Piece := SquarePiece('10');
-  AssertTrue(FPattern.AddPointNotch(Piece, Pt('Off', 50, 50)));
+  AssertTrue(FPattern.AddPointNotch(Piece, AddPoint('Off', 50, 50).Key));
   FPattern.Evaluate;
   AssertTrue(Piece.State = esInvalid);
   AssertEquals(Format(rsPieceNotchOffPiece, ['Off']), Piece.Message);
@@ -856,7 +845,7 @@ begin
   Spot := FPattern.AddAlongEdgePoint('N', FPattern.FindObject('Line_B_C').Key, False, amLength, '40');
   AssertTrue(FPattern.AddPointNotch(Piece, Spot.Key));
   AssertTrue(FPattern.AddEdgeNotch(Piece, Piece.Path[0].EdgeKey, '25'));
-  AssertTrue(FPattern.SetGrainPoints(Piece, Pt('G1', 10, 10), Pt('G2', 90, 10)));
+  AssertTrue(FPattern.SetGrainPoints(Piece, AddPoint('G1', 10, 10).Key, AddPoint('G2', 90, 10).Key));
   FPattern.Evaluate;
   Text := SavePatternToText(FPattern);
   Loaded := TPattern.Create;
@@ -973,14 +962,14 @@ var
   Piece: TPieceObject;
   Curve: TCurveObject;
 begin
-  A := Pt('', 0, 0);
-  B := Pt('', 100, 0);
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
   Line(A, B);
   Curve := FPattern.AddCurve(A, B, '90', '50', '90', '50', erOutline);
   Piece := FPattern.AddPiece('', Detect(50, -10), '10');
   AssertFalse('curved', FPattern.SetFoldEdge(Piece, Curve.Key));
   AssertEquals(Format(rsPatternFoldNotStraight, [Curve.Name]), FPattern.LastError);
-  Line(B, Pt('', 200, 0));
+  Line(B, AddPoint('', 200, 0).Key);
   AssertFalse('not in the piece', FPattern.SetFoldEdge(Piece, FPattern.Objects[FPattern.ObjectCount - 1].Key));
 end;
 
