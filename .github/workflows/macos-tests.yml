@@ -77,14 +77,15 @@ jobs:
           unzip -q "$LAZARUS_ZIP" -d "$RUNNER_TEMP"
           fpc -iV
           echo "LAZBUILD=$RUNNER_TEMP/lazarus/lazbuild" >> "$GITHUB_ENV"
+          # Set for every step, as in the release: macOS's bash 3.2 treats the
+          # empty option list opensloper-make.sh keeps without it as unset
+          echo "LAZARUS_PCP=$RUNNER_TEMP/lazarus-config" >> "$GITHUB_ENV"
 
       # opensloper-make.sh test gives its options to the test runner, not to
       # lazbuild, so this first build sets the Lazarus folder and the compiler
-      # in the configuration folder that the test step then uses
+      # in the configuration folder (LAZARUS_PCP) that the test step then uses
       - name: Set up the Lazarus configuration
-        run: |
-          ./opensloper-make.sh build tests --pcp="$RUNNER_TEMP/lazarus-config" --lazarusdir="$RUNNER_TEMP/lazarus" \
-            --compiler="$(command -v fpc)"
+        run: ./opensloper-make.sh build tests --lazarusdir="$RUNNER_TEMP/lazarus" --compiler="$(command -v fpc)"
 
       - name: Tests and leak check
-        run: LAZARUS_PCP="$RUNNER_TEMP/lazarus-config" ./opensloper-make.sh test
+        run: ./opensloper-make.sh test
