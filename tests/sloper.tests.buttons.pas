@@ -28,9 +28,8 @@ uses
   Sloper.Core.Features;
 
 type
-  TTestButtons = class(TOSTestCase)
+  TTestButtons = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     // A front 200 wide and 400 long, its centre front down the left side at
     // x = Left, drawn from the top; or, mirrored, down the right side at
     // x = Left + 200, drawn from the bottom
@@ -65,12 +64,12 @@ uses
 
 procedure TTestButtons.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestButtons.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
 end;
 
 function TTestButtons.Front(Left: double; Mirrored: boolean; const AName: string; out CentreFront: string): TPieceObject;
@@ -78,16 +77,11 @@ var
   TopLeft, TopRight, BottomRight, BottomLeft, Reason: string;
   Path: TPiecePath;
 
-  function Pt(X, Y: double): string;
-  begin
-    Result := FPattern.AddFreePoint('', FloatToStr(Left + X), FloatToStr(Y)).Key;
-  end;
-
 begin
-  TopLeft := Pt(0, 0);
-  TopRight := Pt(200, 0);
-  BottomRight := Pt(200, 400);
-  BottomLeft := Pt(0, 400);
+  TopLeft := AddPoint(Left, 0).Key;
+  TopRight := AddPoint(Left + 200, 0).Key;
+  BottomRight := AddPoint(Left + 200, 400).Key;
+  BottomLeft := AddPoint(Left, 400).Key;
   FPattern.AddLine(TopLeft, TopRight, erOutline);
   FPattern.AddLine(BottomRight, BottomLeft, erOutline);
   if Mirrored then
@@ -225,7 +219,7 @@ begin
   AssertEquals('two lines out and the extension', 3, Length(Made.ExtensionKeys));
   AssertEquals('the centre front is no longer the outline', -1, Piece.PathIndexOf(CentreFront));
   AssertEquals('they take its place', 6, Length(Piece.Path));
-  AssertNear('15 mm wider', 200 * 400 + 15 * 400, Piece.Area, 0.01);
+  AssertNear('15 mm wider', 200 * 400 + 15 * 400, Piece.Area, LOOSE_TOLERANCE);
   Edge := TEdgeObject(FPattern.FindNode(CentreFront));
   AssertTrue('a placement line', Edge.Role = erPlacement);
   AssertTrue('marked on the piece', Piece.LineMarkingOf(CentreFront) >= 0);
@@ -271,7 +265,7 @@ begin
   Mark := MarkOf(Right, Made.ButtonsKey);
   AssertPointsNear('the top button level with the top hole', Vec2(500, 20), Mark.Centres[0]);
   AssertEquals('both fronts extended', 6, Length(Made.ExtensionKeys));
-  AssertNear('the right front too', 200 * 400 + 15 * 400, Right.Area, 0.01);
+  AssertNear('the right front too', 200 * 400 + 15 * 400, Right.Area, LOOSE_TOLERANCE);
 end;
 
 procedure TTestButtons.TestButtonsAreOneUndoStep;
@@ -339,7 +333,7 @@ var
   Loose: string;
   Made: TButtonsMade;
 begin
-  Loose := FPattern.AddLine(FPattern.AddFreePoint('', '0', '0').Key, FPattern.AddFreePoint('', '0', '300').Key, erOutline).Key;
+  Loose := FPattern.AddLine(AddPoint(0, 0).Key, AddPoint(0, 300).Key, erOutline).Key;
   AssertFalse('a loose line', Apply(DefaultButtons(FPattern, Loose), Made));
   AssertTrue(FPattern.LastError, Pos('no piece', FPattern.LastError) > 0);
   AssertFalse('no edge', Apply(DefaultButtons(FPattern, ''), Made));

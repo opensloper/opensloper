@@ -28,9 +28,9 @@ uses
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.PieceDetect, Sloper.Core.Seam, Sloper.Core.PatternFile, Sloper.Core.PatternCheck, Sloper.Core.SeamSuggest;
 
 type
-  TTestSeam = class(TOSTestCase)
+  TTestSeam = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
+    FLoaded: TPattern;
     // Outline rectangle at (Left, 0), clockwise as a piece. Edges of its top
     // (Width) and right side (Height) are kept for the tests.
     function Panel(const AName: string; Left, Width, Height: double; out Top, Right: string): TPieceObject;
@@ -77,16 +77,11 @@ var
   A, B, C, D, Reason: string;
   Path: TPiecePath;
 
-  function Pt(X, Y: double): string;
-  begin
-    Result := FPattern.AddFreePoint('', FloatToStr(X), FloatToStr(Y)).Key;
-  end;
-
 begin
-  A := Pt(Left, 0);
-  B := Pt(Left + Width, 0);
-  C := Pt(Left + Width, Height);
-  D := Pt(Left, Height);
+  A := AddPoint(Left, 0).Key;
+  B := AddPoint(Left + Width, 0).Key;
+  C := AddPoint(Left + Width, Height).Key;
+  D := AddPoint(Left, Height).Key;
   Top := FPattern.AddLine(A, B, erOutline).Key;
   Right := FPattern.AddLine(B, C, erOutline).Key;
   FPattern.AddLine(C, D, erOutline);
@@ -119,14 +114,14 @@ end;
 
 procedure TTestSeam.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FLoaded := TPattern.Create;
 end;
 
 procedure TTestSeam.TearDown;
 begin
+  inherited TearDown;
   FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
 end;
 
 procedure TTestSeam.TestSideLengths;
@@ -368,12 +363,12 @@ var
   Path: TPiecePath;
   Seam: TSeamObject;
 begin
-  A := FPattern.AddFreePoint('', '0', '0').Key;
-  B := FPattern.AddFreePoint('', '100', '0').Key;
-  C := FPattern.AddFreePoint('', '200', '0').Key;
-  D := FPattern.AddFreePoint('', '200', '100').Key;
-  E := FPattern.AddFreePoint('', '100', '100').Key;
-  F := FPattern.AddFreePoint('', '0', '100').Key;
+  A := AddPoint(0, 0).Key;
+  B := AddPoint(100, 0).Key;
+  C := AddPoint(200, 0).Key;
+  D := AddPoint(200, 100).Key;
+  E := AddPoint(100, 100).Key;
+  F := AddPoint(0, 100).Key;
   FPattern.AddLine(A, B, erOutline);
   Shared := FPattern.AddLine(B, E, erOutline).Key;
   FPattern.AddLine(E, F, erOutline);
@@ -415,8 +410,8 @@ var
 begin
   Front := Panel('Front', 0, 100, 200, Top, Right);
   AssertNotNull(FPattern.LastError, FPattern.AddSeam('', Side(Front, Top), Side(Front, Right)));
-  Corner := FPattern.AddFreePoint('Grain', '10', '10');
-  AssertTrue(FPattern.LastError, FPattern.SetGrainPoints(Front, Corner.Key, FPattern.AddFreePoint('Grain2', '10', '100').Key));
+  Corner := AddPoint('Grain', 10, 10);
+  AssertTrue(FPattern.LastError, FPattern.SetGrainPoints(Front, Corner.Key, AddPoint('Grain2', 10, 100).Key));
   AssertTrue(Err, LoadPatternFromText(FLoaded, Saved, Err));
 end;
 
@@ -505,12 +500,12 @@ var
   Path: TPiecePath;
   Suggestions: TSeamSuggestionArray;
 begin
-  A := FPattern.AddFreePoint('', '0', '0').Key;
-  B := FPattern.AddFreePoint('', '100', '0').Key;
-  C := FPattern.AddFreePoint('', '250', '0').Key;
-  D := FPattern.AddFreePoint('', '250', '100').Key;
-  E := FPattern.AddFreePoint('', '100', '100').Key;
-  F := FPattern.AddFreePoint('', '0', '100').Key;
+  A := AddPoint(0, 0).Key;
+  B := AddPoint(100, 0).Key;
+  C := AddPoint(250, 0).Key;
+  D := AddPoint(250, 100).Key;
+  E := AddPoint(100, 100).Key;
+  F := AddPoint(0, 100).Key;
   FPattern.AddLine(A, B, erOutline);
   Shared := FPattern.AddLine(B, E, erOutline).Key;
   FPattern.AddLine(E, F, erOutline);

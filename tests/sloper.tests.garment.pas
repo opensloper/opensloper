@@ -39,10 +39,8 @@ type
     procedure TestTwoDartsBothClose;
   end;
 
-  TTestGarment = class(TOSTestCase)
+  TTestGarment = class(TPatternTestCase)
   private
-    FPattern: TPattern;
-    function Pt(X, Y: double): string;
     // A closed outline through the points, as a piece
     function Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
     function Side(Piece: TPieceObject; const EdgeKey: string): TSeamSide;
@@ -50,9 +48,6 @@ type
     // (110, 0) to the apex at (100, 60), and the dart seam
     function DartedSquare(out Seam: TSeamObject): TPieceObject;
     function FindPiece(const Scene: TGarmentScene; const AName: string): TGarmentPiece;
-  protected
-    procedure SetUp; override;
-    procedure TearDown; override;
   published
     procedure TestPlainPieceKeepsItsPlace;
     procedure TestDartCloses;
@@ -117,13 +112,13 @@ var
 begin
   Square := [Vec2(0, 0), Vec2(90, 0), Vec2(100, 60), Vec2(110, 0), Vec2(200, 0), Vec2(200, 200), Vec2(0, 200)];
   AssertTrue(MakeDartClosing(Vec2(100, 60), Vec2(90, 0), Vec2(110, 0), Square, Dart));
-  AssertNear('opening', 2 * RadToDeg(ArcTan(double(10) / 60)), Dart.Opening, 1e-9);
-  AssertNear('points up', 90, Dart.Bisector, 1e-9);
+  AssertNear('opening', 2 * RadToDeg(ArcTan(double(10) / 60)), Dart.Opening, EXACT_TOLERANCE);
+  AssertNear('points up', 90, Dart.Bisector, EXACT_TOLERANCE);
   Warp := TPieceWarp.Create;
   try
     Warp.AddDart(Dart);
-    AssertPointsNear('legs meet', Warp.Close(Vec2(90, 0)), Warp.Close(Vec2(110, 0)), 1e-6);
-    AssertPointsNear('on the bisector', ClosedDartEnd(Dart), Warp.Close(Vec2(90, 0)), 1e-6);
+    AssertPointsNear('legs meet', Warp.Close(Vec2(90, 0)), Warp.Close(Vec2(110, 0)), FINE_TOLERANCE);
+    AssertPointsNear('on the bisector', ClosedDartEnd(Dart), Warp.Close(Vec2(90, 0)), FINE_TOLERANCE);
     AssertPointsNear('apex stays', Vec2(100, 60), Warp.Close(Vec2(100, 60)));
   finally
     FreeAndNil(Warp);
@@ -141,7 +136,7 @@ begin
   Warp := TPieceWarp.Create;
   try
     Warp.AddDart(Dart);
-    AssertPointsNear('legs meet', Warp.Close(Vec2(90, 0)), Warp.Close(Vec2(110, -20)), 1e-6);
+    AssertPointsNear('legs meet', Warp.Close(Vec2(90, 0)), Warp.Close(Vec2(110, -20)), FINE_TOLERANCE);
     AssertNear('halfway', (Distance(Vec2(100, 60), Vec2(90, 0)) + Distance(Vec2(100, 60), Vec2(110, -20))) / 2,
       Distance(Vec2(100, 60), Warp.Close(Vec2(90, 0))), 1e-6);
   finally
@@ -162,7 +157,7 @@ begin
   try
     Warp.AddDart(Dart);
     Opposite := Vec2(100, 200);
-    AssertPointsNear('opposite', Opposite, Warp.Close(Opposite), 1e-9);
+    AssertPointsNear('opposite', Opposite, Warp.Close(Opposite), EXACT_TOLERANCE);
     // Beside the dart moves most
     Beside := Vec2(80, 0);
     AssertTrue('beside moves', Distance(Beside, Warp.Close(Beside)) > Distance(Vec2(0, 200), Warp.Close(Vec2(0, 200))));
@@ -195,29 +190,14 @@ begin
   try
     Warp.AddDart(First);
     Warp.AddDart(Second);
-    AssertPointsNear('first', Warp.Close(Vec2(40, 0)), Warp.Close(Vec2(60, 0)), 1e-6);
-    AssertPointsNear('second', Warp.Close(Vec2(140, 0)), Warp.Close(Vec2(160, 0)), 1e-6);
+    AssertPointsNear('first', Warp.Close(Vec2(40, 0)), Warp.Close(Vec2(60, 0)), FINE_TOLERANCE);
+    AssertPointsNear('second', Warp.Close(Vec2(140, 0)), Warp.Close(Vec2(160, 0)), FINE_TOLERANCE);
   finally
     FreeAndNil(Warp);
   end;
 end;
 
 { TTestGarment }
-
-procedure TTestGarment.SetUp;
-begin
-  FPattern := TPattern.Create;
-end;
-
-procedure TTestGarment.TearDown;
-begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestGarment.Pt(X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint('', FloatToStr(X), FloatToStr(Y)).Key;
-end;
 
 function TTestGarment.Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
 var
@@ -228,7 +208,7 @@ begin
   Keys := nil;
   SetLength(Keys, Length(Xs));
   for Index := 0 to High(Xs) do
-    Keys[Index] := Pt(Xs[Index], Ys[Index]);
+    Keys[Index] := AddPoint(Xs[Index], Ys[Index]).Key;
   Path := nil;
   SetLength(Path, Length(Keys));
   for Index := 0 to High(Keys) do
@@ -321,7 +301,7 @@ begin
   Stitch := Piece.Stitches[0];
   AssertEquals('seam', Seam.Key, Stitch.SeamKey);
   AssertEquals(2, Length(Stitch.Points));
-  AssertNear('stitch is the leg length', Distance(Vec2(100, 60), Vec2(90, 0)), Distance(Stitch.Points[0], Stitch.Points[1]), 1e-6);
+  AssertNear('stitch is the leg length', Distance(Vec2(100, 60), Vec2(90, 0)), Distance(Stitch.Points[0], Stitch.Points[1]), FINE_TOLERANCE);
   // The outline reaches the end of the closed dart
   for Point in Piece.Outline do
     AssertTrue('no apex in the outline', Distance(Point, Stitch.Points[0]) > 1);
@@ -336,8 +316,8 @@ var
   Piece: TGarmentPiece;
 begin
   Shape('Skirt', [10, 110, 110, 10], [20, 20, 220, 220]);
-  FPattern.AddLine(FPattern.AddFreePoint('P', '60', '40').Key, FPattern.AddFreePoint('Q', '60', '200').Key, erFold);
-  FPattern.AddLine(FPattern.AddFreePoint('S', '30', '40').Key, FPattern.AddFreePoint('T', '30', '200').Key, erStitch);
+  FPattern.AddLine(AddPoint('P', 60, 40).Key, AddPoint('Q', 60, 200).Key, erFold);
+  FPattern.AddLine(AddPoint('S', 30, 40).Key, AddPoint('T', 30, 200).Key, erStitch);
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
   Piece := Scene.Pieces[0];
@@ -362,7 +342,7 @@ begin
   // One of the bottom corners, furthest from the apex, stays exactly
   Kept := False;
   for Point in Piece.Outline do
-    Kept := Kept or PointsNear(Point, Vec2(0, 200), 1e-6) or PointsNear(Point, Vec2(200, 200), 1e-6);
+    Kept := Kept or PointsNear(Point, Vec2(0, 200), FINE_TOLERANCE) or PointsNear(Point, Vec2(200, 200), FINE_TOLERANCE);
   AssertTrue('a far corner stays', Kept);
   // And the piece does not drift far
   AssertTrue('stays near', Abs(Piece.Bounds.MinX) < 20);
@@ -417,9 +397,9 @@ begin
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
   Finished := Scene.Pieces[0];
-  AssertNear('opened left', -100, Finished.Bounds.MinX, 1e-6);
-  AssertNear('right stays', 100, Finished.Bounds.MaxX, 1e-6);
-  AssertNear('area doubles', 2 * Piece.Area, Abs(SignedArea(Finished.Outline)), 1e-6);
+  AssertNear('opened left', -100, Finished.Bounds.MinX, FINE_TOLERANCE);
+  AssertNear('right stays', 100, Finished.Bounds.MaxX, FINE_TOLERANCE);
+  AssertNear('area doubles', 2 * Piece.Area, Abs(SignedArea(Finished.Outline)), FINE_TOLERANCE);
   // Three edges on each half; the fold has none
   AssertEquals('edges', 6, Length(Finished.Edges));
 end;
@@ -433,10 +413,10 @@ begin
   AssertTrue(FPattern.LastError, FPattern.SetGrainAngle(Piece, '0'));
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
-  AssertNear('now tall', 200, Scene.Pieces[0].Bounds.MaxY - Scene.Pieces[0].Bounds.MinY, 1e-6);
-  AssertNear('and narrow', 50, Scene.Pieces[0].Bounds.MaxX - Scene.Pieces[0].Bounds.MinX, 1e-6);
+  AssertNear('now tall', 200, Scene.Pieces[0].Bounds.MaxY - Scene.Pieces[0].Bounds.MinY, FINE_TOLERANCE);
+  AssertNear('and narrow', 50, Scene.Pieces[0].Bounds.MaxX - Scene.Pieces[0].Bounds.MinX, FINE_TOLERANCE);
   // About its middle
-  AssertNear('centre', 100, (Scene.Pieces[0].Bounds.MaxX + Scene.Pieces[0].Bounds.MinX) / 2, 1e-6);
+  AssertNear('centre', 100, (Scene.Pieces[0].Bounds.MaxX + Scene.Pieces[0].Bounds.MinX) / 2, FINE_TOLERANCE);
 end;
 
 procedure TTestGarment.TestSeamEdgesAreSewn;

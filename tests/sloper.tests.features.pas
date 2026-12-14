@@ -28,9 +28,8 @@ uses
   Sloper.Core.Features;
 
 type
-  TTestFeatures = class(TOSTestCase)
+  TTestFeatures = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     // Corners at (Left, 0) and (Left + Width, Height); Right runs down from
     // the top right corner, and Back down the left side, against the way
     // the piece runs round
@@ -119,12 +118,12 @@ const
 
 procedure TTestFeatures.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestFeatures.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
 end;
 
 function TTestFeatures.Panel(Left, Width, Height: double; out Right: string): TPieceObject;
@@ -139,16 +138,11 @@ var
   A, B, C, D, Reason: string;
   Path: TPiecePath;
 
-  function Pt(X, Y: double): string;
-  begin
-    Result := FPattern.AddFreePoint('', FloatToStr(X), FloatToStr(Y)).Key;
-  end;
-
 begin
-  A := Pt(Left, 0);
-  B := Pt(Left + Width, 0);
-  C := Pt(Left + Width, Height);
-  D := Pt(Left, Height);
+  A := AddPoint(Left, 0).Key;
+  B := AddPoint(Left + Width, 0).Key;
+  C := AddPoint(Left + Width, Height).Key;
+  D := AddPoint(Left, Height).Key;
   FPattern.AddLine(A, B, erOutline);
   Right := FPattern.AddLine(B, C, erOutline).Key;
   FPattern.AddLine(C, D, erOutline);
@@ -328,7 +322,7 @@ var
   Made: TZipMade;
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(FPattern.AddFreePoint('', '0', '0').Key, FPattern.AddFreePoint('', '0', '300').Key, erOutline);
+  Line := FPattern.AddLine(AddPoint(0, 0).Key, AddPoint(0, 300).Key, erOutline);
   FPattern.Evaluate;
   AssertFalse('no piece', Zip(Line.Key, Made));
   AssertTrue(FPattern.LastError, Pos('no piece', FPattern.LastError) > 0);
@@ -456,10 +450,10 @@ var
   A, B, C, D, Reason: string;
   Path: TPiecePath;
 begin
-  A := FPattern.AddFreePoint('A', '0', '0').Key;
-  B := FPattern.AddFreePoint('B', '200', '0').Key;
-  C := FPattern.AddFreePoint('C', '200', '300').Key;
-  D := FPattern.AddFreePoint('D', '0', '300').Key;
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 200, 0).Key;
+  C := AddPoint('C', 200, 300).Key;
+  D := AddPoint('D', 0, 300).Key;
   Top := FPattern.AddLine(A, B, erOutline).Key;
   FPattern.AddLine(B, C, erOutline);
   FPattern.AddLine(C, D, erOutline);
@@ -570,7 +564,7 @@ begin
   AssertNotNull('the opening', Opening);
   AssertTrue('construction', Opening.Role = erConstruction);
   AssertEquals('not in the outline', -1, Piece.PathIndexOf(Opening.Key));
-  AssertNear('the seam line is longer by the legs, less the opening', 1000 - 20 + 2 * Sqrt(Sqr(10) + Sqr(90)), Piece.Perimeter, 1e-6);
+  AssertNear('the seam line is longer by the legs, less the opening', 1000 - 20 + 2 * Sqrt(Sqr(10) + Sqr(90)), Piece.Perimeter, FINE_TOLERANCE);
 end;
 
 procedure TTestFeatures.TestDartIsMarked;
@@ -589,7 +583,7 @@ begin
   AssertEquals(DART_SEAM_NAME, Seam.Name);
   AssertEquals('one leg', Made.LegKeys[0], Seam.SideA[0].EdgeKey);
   AssertEquals('to the other', Made.LegKeys[1], Seam.SideB[0].EdgeKey);
-  AssertNear('the legs match', 0, Seam.Difference, 1e-6);
+  AssertNear('the legs match', 0, Seam.Difference, FINE_TOLERANCE);
   AssertEquals('a notch at each leg', 2, Length(Piece.Notches));
   AssertEquals(Made.LegPointKeys[0], Piece.Notches[0].PointKey);
   AssertEquals(Made.LegPointKeys[1], Piece.Notches[1].PointKey);
@@ -614,10 +608,10 @@ var
   Made: TDartMade;
   Length0, Along, Gap, Start: double;
 begin
-  Curve := FPattern.AddCurve(FPattern.AddFreePoint('A', '0', '0').Key, FPattern.AddFreePoint('B', '200', '0').Key, '20', '80', '160', '80',
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 200, 0).Key, '20', '80', '160', '80',
     erOutline);
-  FPattern.AddLine(Curve.EndKey, FPattern.AddFreePoint('C', '200', '300').Key, erOutline);
-  FPattern.AddLine(FPattern.FindObject('C').Key, FPattern.AddFreePoint('D', '0', '300').Key, erOutline);
+  FPattern.AddLine(Curve.EndKey, AddPoint('C', 200, 300).Key, erOutline);
+  FPattern.AddLine(FPattern.FindObject('C').Key, AddPoint('D', 0, 300).Key, erOutline);
   FPattern.AddLine(FPattern.FindObject('D').Key, Curve.StartKey, erOutline);
   FPattern.Evaluate;
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(100, 150), Path, Reason));
@@ -626,13 +620,13 @@ begin
   Length0 := Curve.Length;
   AssertTrue(FPattern.LastError, Dart(Curve.Key, Made));
   AssertTrue(Piece.Message, Piece.State = esValid);
-  AssertNear('the edge is as long as it was', Length0, Curve.Length, 1e-6);
+  AssertNear('the edge is as long as it was', Length0, Curve.Length, FINE_TOLERANCE);
   Curve.Locate(PointAt(Made.LegPointKeys[0]), Start, Gap);
-  AssertNear('on the curve', 0, Gap, 1e-6);
+  AssertNear('on the curve', 0, Gap, FINE_TOLERANCE);
   Curve.Locate(PointAt(Made.LegPointKeys[1]), Along, Gap);
-  AssertNear('on the curve', 0, Gap, 1e-6);
-  AssertNear('the width apart along it', 20, Along - Start, 1e-6);
-  AssertNear('either side of halfway', Length0 / 2, (Along + Start) / 2, 1e-6);
+  AssertNear('on the curve', 0, Gap, FINE_TOLERANCE);
+  AssertNear('the width apart along it', 20, Along - Start, FINE_TOLERANCE);
+  AssertNear('either side of halfway', Length0 / 2, (Along + Start) / 2, FINE_TOLERANCE);
 end;
 
 procedure TTestFeatures.TestDartFromTheEnd;
@@ -665,7 +659,7 @@ var
 begin
   Piece := Bodice(Top);
   AssertNotNull(FPattern.AddVariable('bust_depth', '120'));
-  Point := FPattern.AddFreePoint('BP', '80', '#bust_depth');
+  Point := AddPoint('BP', '80', '#bust_depth');
   FPattern.Evaluate;
   Spec := DefaultDart(FPattern, Top);
   Spec.ApexKey := Point.Key;
@@ -813,7 +807,7 @@ var
   Made: TDartMade;
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(FPattern.AddFreePoint('', '0', '0').Key, FPattern.AddFreePoint('', '300', '0').Key, erOutline);
+  Line := FPattern.AddLine(AddPoint(0, 0).Key, AddPoint(300, 0).Key, erOutline);
   FPattern.Evaluate;
   AssertFalse('no piece', Dart(Line.Key, Made));
   AssertTrue(FPattern.LastError, Pos('no piece', FPattern.LastError) > 0);
@@ -896,7 +890,7 @@ begin
   Corners[6] := Vec2(50, 300);
   Corners[7] := Vec2(0, 300);
   for Index := 0 to 7 do
-    Keys[Index] := FPattern.AddFreePoint('', FloatToStr(Corners[Index].X), FloatToStr(Corners[Index].Y)).Key;
+    Keys[Index] := AddPoint(Corners[Index].X, Corners[Index].Y).Key;
   Top := FPattern.AddLine(Keys[0], Keys[1], erOutline).Key;
   for Index := 1 to 7 do
     FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod 8], erOutline);
@@ -905,7 +899,7 @@ begin
   AssertNotNull(FPattern.LastError, FPattern.AddPiece('', Path, '10'));
   FPattern.Evaluate;
   Spec := DefaultDart(FPattern, Top);
-  Spec.ApexKey := FPattern.AddFreePoint('', '25', '200').Key;
+  Spec.ApexKey := AddPoint(25, 200).Key;
   FPattern.Evaluate;
   AssertFalse('across the gap', InsertDart(FPattern, Spec, Made));
   AssertTrue(FPattern.LastError, Pos('would cross', FPattern.LastError) > 0);
@@ -929,16 +923,11 @@ var
   A, B, C, D, Reason: string;
   Path: TPiecePath;
 
-  function Pt(X, Y: double): string;
-  begin
-    Result := FPattern.AddFreePoint('', FloatToStr(X), FloatToStr(Y)).Key;
-  end;
-
 begin
-  A := Pt(Left + Inset, 0);
-  B := Pt(Left + 100 - Inset, 0);
-  C := Pt(Left + 100, 100);
-  D := Pt(Left, 100);
+  A := AddPoint(Left + Inset, 0).Key;
+  B := AddPoint(Left + 100 - Inset, 0).Key;
+  C := AddPoint(Left + 100, 100).Key;
+  D := AddPoint(Left, 100).Key;
   FPattern.AddLine(A, B, erOutline);
   FPattern.AddLine(B, C, erOutline);
   Hem := FPattern.AddLine(C, D, erOutline).Key;
@@ -1187,7 +1176,7 @@ var
   Loose: string;
   Made: THemMade;
 begin
-  Loose := FPattern.AddLine(FPattern.AddFreePoint('', '0', '0').Key, FPattern.AddFreePoint('', '50', '0').Key, erOutline).Key;
+  Loose := FPattern.AddLine(AddPoint(0, 0).Key, AddPoint(50, 0).Key, erOutline).Key;
   AssertFalse('a loose line', HemStyle([Loose], hsSingle, Made));
   AssertTrue(FPattern.LastError, Pos('no piece', FPattern.LastError) > 0);
   AssertFalse('no edge', HemStyle([], hsSingle, Made));
