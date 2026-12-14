@@ -90,18 +90,23 @@ jobs:
       - name: Tests and leak check
         run: ./opensloper-make.sh test
 
-      # TEMPORARY DIAGNOSTIC (draft PR, never merged): which tests leak on macOS
-      - name: Leaks by test
+      # TEMPORARY DIAGNOSTIC (draft PR, never merged): where tests leak on macOS.
+      # lldb starts the program without address randomization, so atos can
+      # name heaptrc's addresses from the program's symbols
+      - name: Leaks with names
         if: always()
         run: |
-          for suite in TTestAPI TTestCLI TTestDraftPNG TTestDrapeTools TTestGarmentDrawing TTestLayoutExports TTestLayoutTools TTestMCP TTestNesting TTestPublishServer; do
-            file=$(grep -l "RegisterTest($suite)" tests/*.pas)
-            # the published tests of the suite's class, from its declaration
-            tests=$(awk -v cls="  $suite = class" 'index($0, cls) == 1 {on = 1; next} on && /^  end;/ {exit} on && /^    procedure Test/ {sub(/^    procedure /, ""); sub(/;.*/, ""); print}' "$file")
-            for test in $tests; do
-              rm -f "$RUNNER_TEMP/heap.log"
-              HEAPTRC="log=$RUNNER_TEMP/heap.log" ./tests/opensloper_tests --suite="$test" --format=plain > /dev/null 2>&1 || true
-              line=$(grep -m1 'unfreed memory blocks' "$RUNNER_TEMP/heap.log" 2>/dev/null || echo 'no report')
-              case "$line" in 0\ *) ;; *) echo "$suite.$test: $line" ;; esac
-            done
+          for test in TestOnTheGrid TestImageSize TestPNGSize TestRenderPng; do
+            rm -f "$RUNNER_TEMP/heap.log"
+            lldb --batch -o "settings set target.env-vars HEAPTRC=log=$RUNNER_TEMP/heap.log" -o "run" \
+              -- ./tests/opensloper_tests --suite="$test" --format=plain > /dev/null 2>&1 || true
+            echo "=== $test: $(grep -m1 'unfreed memory blocks' "$RUNNER_TEMP/heap.log" 2>/dev/null || echo 'no report')"
+            # the first three traces
+            awk '/^Call trace for block/ {n++; if (n > 3) exit; print; next} n >= 1 && /^  \$/ {print}' "$RUNNER_TEMP/heap.log" |
+              while read -r line; do
+                case "$line" in
+                  \$*) atos -o ./tests/opensloper_tests -l 0x100000000 "0x${line#\$}" | sed 's/^/    /' ;;
+                  *) echo "$line" ;;
+                esac
+              done
           done
