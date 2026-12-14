@@ -167,7 +167,7 @@ begin
   AssertPointsNear('third corner', Vec2(100, 50), Points[15]);
   AssertPointsNear('fourth corner', Vec2(0, 50), Points[25]);
   for Index := 0 to High(Points) do
-    AssertNear('even steps', SPACING, Distance(Points[Index], Points[(Index + 1) mod Length(Points)]), 1e-9);
+    AssertNear('even steps', SPACING, Distance(Points[Index], Points[(Index + 1) mod Length(Points)]), EXACT_TOLERANCE);
 end;
 
 procedure TTestMesher.TestResampleKeepsAskedPoints;
@@ -212,7 +212,7 @@ begin
   AssertEquals('steps round', 20, Length(Points));
   for Index := 0 to High(Points) do
   begin
-    AssertNear('on the curve', 15, Points[Index].Length, 0.01);
+    AssertNear('on the curve', 15, Points[Index].Length, LOOSE_TOLERANCE);
     Middle := Lerp(Points[Index], Points[(Index + 1) mod Length(Points)], 0.5);
     AssertTrue('within the tolerance', 15 - Middle.Length <= MESH_TOLERANCE);
   end;

@@ -35,7 +35,7 @@ type
     procedure UsePath;
     procedure Insert(Position: double);
     function Shape: TVec2Array;
-    procedure AssertShape(const Before: TVec2Array; Tolerance: double = 0.001);
+    procedure AssertShape(const Before: TVec2Array; Tolerance: double = DEFAULT_TOLERANCE);
     procedure AssertRefused(const Message: string; Done: TCurvePathObject);
     procedure UseCornerPath;
     procedure Corner(const Key: string; Made: boolean = True);
@@ -224,7 +224,7 @@ begin
   FPattern.Evaluate;
   Before := Shape;
   Insert(Edge.Length / 3);
-  AssertShape(Before, 0.01);
+  AssertShape(Before, LOOSE_TOLERANCE);
 end;
 
 procedure TTestCurveNodes.TestInsertNamesAndId;
@@ -454,7 +454,7 @@ begin
   AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [Path.NodeKeys[1], Path.NodeKeys[2]]));
   FPattern.Evaluate;
   AssertEquals(2, Length(Path.NodeKeys));
-  AssertShape(Before, 0.01);
+  AssertShape(Before, LOOSE_TOLERANCE);
 end;
 
 procedure TTestCurveNodes.TestRemoveEndRefused;

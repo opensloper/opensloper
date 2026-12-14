@@ -78,7 +78,8 @@ type
 implementation
 
 uses
-  SysUtils, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.OutputProfiles, Sloper.Core.MachineProfiles,
+  SysUtils, Sloper.Core.Geometry, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Draft,
+  Sloper.Core.OutputProfiles, Sloper.Core.MachineProfiles,
   Sloper.Core.Tour;
 
 const
@@ -660,7 +661,7 @@ begin
     AssertTrue(Found.Allowance = apNone);
     AssertTrue(Found.Styles[erStitch].Custom);
     AssertEquals('#336699', Found.Styles[erStitch].Color);
-    AssertEquals(1, Found.Styles[erStitch].Dashes[1], 1e-9);
+    AssertEquals(1, Found.Styles[erStitch].Dashes[1], EXACT_TOLERANCE);
     AssertFalse('others keep their look', Found.Styles[erFold].Custom);
   finally
     FreeAndNil(Loaded);
@@ -715,8 +716,8 @@ begin
   AssertTrue('valid style', TryOutputRoleStyle(' #ff0000 ', '1  2'#9'3', '4', Style));
   AssertTrue(Style.Custom);
   AssertEquals('#ff0000', Style.Color);
-  AssertEquals(3.0, Style.Dashes[2], 0.001);
-  AssertEquals(4.0, Style.Width, 0.001);
+  AssertEquals(3.0, Style.Dashes[2], DEFAULT_TOLERANCE);
+  AssertEquals(4.0, Style.Width, DEFAULT_TOLERANCE);
   AssertFalse('bad colour', TryOutputRoleStyle('red', '', '4', Style));
   AssertFalse('too many dashes', TryOutputRoleStyle('#ff0000', '1 2 3 4 5', '4', Style));
   AssertFalse('zero dash', TryOutputRoleStyle('#ff0000', '1 0', '4', Style));
@@ -730,7 +731,7 @@ begin
   AssertTrue('valid line', TryMachineLineStyle(True, '#112233', ' Cuts ', '2', Style));
   AssertTrue(Style.Enabled);
   AssertEquals('Cuts', Style.Layer);
-  AssertEquals(2.0, Style.Width, 0.001);
+  AssertEquals(2.0, Style.Width, DEFAULT_TOLERANCE);
   AssertFalse('bad colour', TryMachineLineStyle(True, 'blue', 'Cut', '2', Style));
   AssertFalse('blank layer', TryMachineLineStyle(True, '#112233', ' ', '2', Style));
   AssertFalse('zero width', TryMachineLineStyle(True, '#112233', 'Cut', '0', Style));

@@ -1082,7 +1082,7 @@ begin
   Boxed := LayoutToPDF(FLayout);
   AssertTrue('a filled box', CountOf(' re f', Boxed) > CountOf(' re f', Plain));
   AssertEquals('left: lines start together', NoteLineLeft(FLayout.Notes[Index], Default(TFieldValues), 'ab'),
-    NoteLineLeft(FLayout.Notes[Index], Default(TFieldValues), 'abcd'), 1e-9);
+    NoteLineLeft(FLayout.Notes[Index], Default(TFieldValues), 'abcd'), EXACT_TOLERANCE);
   FLayout.Notes[Index].Align := taRight;
   AssertNear('right: lines end together', NoteLineLeft(FLayout.Notes[Index], Default(TFieldValues), 'ab') + TextWidth('ab', 12),
     NoteLineLeft(FLayout.Notes[Index], Default(TFieldValues), 'abcd') + TextWidth('abcd', 12));

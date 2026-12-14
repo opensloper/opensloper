@@ -42,12 +42,9 @@ type
     procedure TestTurnAboutAxis;
   end;
 
-  TTestDrapePlacement = class(TOSTestCase)
+  TTestDrapePlacement = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     procedure AssertVecNear(const Msg: string; const Expected, Actual: TVec3; Tolerance: double = DEFAULT_TOLERANCE);
-    function Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-    function EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -87,15 +84,12 @@ type
   end;
 
   // A front and a back joined by a side seam, in a drape file
-  TTestDrapeFile = class(TOSTestCase)
+  TTestDrapeFile = class(TPatternTestCase)
   private
     FDrape: TDrape;
-    FPattern: TPattern;
     FSource: TPatternSource;
     FFront, FBack: TPieceObject;
     FSideSeam: TSeamObject;
-    function Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-    function EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
     function Side(Piece: TPieceObject; const EdgeKey: string): TSeamSide;
     function FrontCopy: TDrapePieceCopy;
     function BackCopy(Copy: integer = 1): TDrapePieceCopy;
@@ -214,9 +208,9 @@ begin
     Again := EulerToMat3(Back);
     for Row := 0 to 2 do
       for Col := 0 to 2 do
-        AssertNear(Format('turn %d at %d,%d', [Index, Row, Col]), Original.M[Row, Col], Again.M[Row, Col], 1e-9);
+        AssertNear(Format('turn %d at %d,%d', [Index, Row, Col]), Original.M[Row, Col], Again.M[Row, Col], EXACT_TOLERANCE);
     if Abs(Angles.Y) < 90 then
-      AssertVecNear(Format('angles %d', [Index]), Angles, Back, 1e-6);
+      AssertVecNear(Format('angles %d', [Index]), Angles, Back, FINE_TOLERANCE);
   end;
 end;
 
@@ -229,7 +223,7 @@ begin
   Again := EulerToMat3(Mat3ToEuler(Original));
   for Row := 0 to 2 do
     for Col := 0 to 2 do
-      AssertNear(Format('at %d,%d', [Row, Col]), Original.M[Row, Col], Again.M[Row, Col], 1e-9);
+      AssertNear(Format('at %d,%d', [Row, Col]), Original.M[Row, Col], Again.M[Row, Col], EXACT_TOLERANCE);
 end;
 
 procedure TTestGeometry3.TestTurnAboutAxis;
@@ -246,7 +240,7 @@ begin
       for Col := 0 to 2 do
         AssertNear('about Z', Expected.M[Row, Col], Turn.M[Row, Col], 1e-12);
   end;
-  AssertVecNear('about the diagonal, a third turn', Vec3(0, 1, 0), Mat3TurnAbout(Vec3(1, 1, 1), 120).Apply(Vec3(1, 0, 0)), 1e-9);
+  AssertVecNear('about the diagonal, a third turn', Vec3(0, 1, 0), Mat3TurnAbout(Vec3(1, 1, 1), 120).Apply(Vec3(1, 0, 0)), EXACT_TOLERANCE);
   AssertVecNear('no axis', Vec3(1, 2, 3), Mat3TurnAbout(Vec3(0, 0, 0), 30).Apply(Vec3(1, 2, 3)));
 end;
 
@@ -259,10 +253,10 @@ begin
   Placement := UprightPlacement(Vec3(100, -200, 900));
   Turned := TurnedPlacement(Placement, Vec3(0, 0, 1), 90);
   AssertVecNear('anchor stays', Placement.Position, Turned.Position);
-  AssertVecNear('faces the body''s left', Vec3(1, 0, 0), PlacedNormal(Turned), 1e-9);
+  AssertVecNear('faces the body''s left', Vec3(1, 0, 0), PlacedNormal(Turned), EXACT_TOLERANCE);
   // Turning about the view's right tips it back
   Turned := TurnedPlacement(Placement, Vec3(1, 0, 0), 30);
-  AssertNear('tipped', 30, Turned.Rotation.X, 1e-9);
+  AssertNear('tipped', 30, Turned.Rotation.X, EXACT_TOLERANCE);
 end;
 
 procedure TTestDrapePlacement.TestRoundBodyKeepsFacingOut;
@@ -271,11 +265,11 @@ var
 begin
   Placement := UprightPlacement(Vec3(0, -200, 900));
   Moved := RoundBodyPlacement(Placement, 90);
-  AssertVecNear('to the body''s left', Vec3(200, 0, 900), Moved.Position, 1e-9);
-  AssertVecNear('facing out', Vec3(1, 0, 0), PlacedNormal(Moved), 1e-9);
+  AssertVecNear('to the body''s left', Vec3(200, 0, 900), Moved.Position, EXACT_TOLERANCE);
+  AssertVecNear('facing out', Vec3(1, 0, 0), PlacedNormal(Moved), EXACT_TOLERANCE);
   Moved := RoundBodyPlacement(Placement, 180);
-  AssertVecNear('behind', Vec3(0, 200, 900), Moved.Position, 1e-9);
-  AssertVecNear('facing the back', Vec3(0, 1, 0), PlacedNormal(Moved), 1e-9);
+  AssertVecNear('behind', Vec3(0, 200, 900), Moved.Position, EXACT_TOLERANCE);
+  AssertVecNear('facing the back', Vec3(0, 1, 0), PlacedNormal(Moved), EXACT_TOLERANCE);
 end;
 
 procedure TTestDrapePlacement.TestSnappedAngle;
@@ -288,12 +282,12 @@ end;
 
 procedure TTestDrapePlacement.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestDrapePlacement.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
 end;
 
 procedure TTestDrapePlacement.AssertVecNear(const Msg: string; const Expected, Actual: TVec3; Tolerance: double);
@@ -303,62 +297,21 @@ begin
       Actual.Y, Actual.Z]));
 end;
 
-function TTestDrapePlacement.Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-var
-  Keys: array of string;
-  Index: integer;
-  Path: TPiecePath;
-begin
-  Keys := nil;
-  SetLength(Keys, Length(Xs));
-  for Index := 0 to High(Xs) do
-    Keys[Index] := FPattern.AddFreePoint('', FloatToStr(Xs[Index]), FloatToStr(Ys[Index])).Key;
-  Path := nil;
-  SetLength(Path, Length(Keys));
-  for Index := 0 to High(Keys) do
-  begin
-    Path[Index].EdgeKey := FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod Length(Keys)], erOutline).Key;
-    Path[Index].Reversed := False;
-  end;
-  FPattern.Evaluate;
-  Result := FPattern.AddPiece(AName, Path, '10');
-  AssertNotNull(FPattern.LastError, Result);
-  FPattern.Evaluate;
-end;
-
-function TTestDrapePlacement.EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
-var
-  Index: integer;
-  Edge: TEdgeObject;
-  Start, Finish: TVec2;
-begin
-  for Index := 0 to High(Piece.Path) do
-  begin
-    Edge := TEdgeObject(FPattern.FindNode(Piece.Path[Index].EdgeKey));
-    Start := Edge.PointAtLength(0);
-    Finish := Edge.PointAtLength(Edge.Length);
-    if (PointsNear(Start, A) and PointsNear(Finish, B)) or (PointsNear(Start, B) and PointsNear(Finish, A)) then
-      Exit(Edge.Key);
-  end;
-  Fail('No edge');
-  Result := '';
-end;
-
 procedure TTestDrapePlacement.TestAnchorIsGrainlineMiddle;
 var
   Piece: TPieceObject;
 begin
   // The default grainline runs up through the middle of the extent
-  Piece := Shape('Front', [0, 100, 100, 0], [0, 0, 300, 300]);
+  Piece := AddShape('Front', [0, 100, 100, 0], [0, 0, 300, 300]);
   AssertPointsNear('anchor', Piece.Grainline.PointAt(0.5), PieceAnchor(Piece));
-  AssertNear('anchor x', 50, PieceAnchor(Piece).X, 1e-6);
+  AssertNear('anchor x', 50, PieceAnchor(Piece).X, FINE_TOLERANCE);
 end;
 
 procedure TTestDrapePlacement.TestAnchorWithoutGrainline;
 var
   Piece: TPieceObject;
 begin
-  Piece := Shape('Front', [0, 120, 120, 0], [10, 10, 50, 90]);
+  Piece := AddShape('Front', [0, 120, 120, 0], [10, 10, 50, 90]);
   Piece.SetGrainKind(gkNone);
   FPattern.Evaluate;
   AssertPointsNear('extent middle', Vec2(60, 50), PieceAnchor(Piece));
@@ -418,7 +371,7 @@ begin
     Other := MirroredPlacement(Placement);
     Original := PlacePoint(Point, Anchor, False, Placement);
     Copied := PlacePoint(Point, Anchor, True, Other);
-    AssertVecNear(Format('turn %d', [Index]), Vec3(-Original.X, Original.Y, Original.Z), Copied, 1e-6);
+    AssertVecNear(Format('turn %d', [Index]), Vec3(-Original.X, Original.Y, Original.Z), Copied, FINE_TOLERANCE);
   end;
 end;
 
@@ -428,12 +381,12 @@ var
   Whole: TVec2Array;
   Point: TVec2;
 begin
-  Piece := Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Piece := AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
   AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Piece, EdgeBetween(Piece, Vec2(0, 0), Vec2(0, 200))));
   FPattern.Evaluate;
   Whole := PlacedSeamLine(Piece);
   AssertEquals('points', 6, Length(Whole));
-  AssertNear('area doubles', 2 * Abs(SignedArea(Piece.Outline)), Abs(SignedArea(Whole)), 1e-6);
+  AssertNear('area doubles', 2 * Abs(SignedArea(Piece.Outline)), Abs(SignedArea(Whole)), FINE_TOLERANCE);
   for Point in Whole do
     AssertTrue('within the opened extent', (Point.X >= -100 - 1e-6) and (Point.X <= 100 + 1e-6));
   // Not on a fold: the seam line as it is
@@ -447,12 +400,12 @@ var
   Piece: TPieceObject;
   Mesh: TFlatMesh;
 begin
-  Piece := Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
-  AssertNear('flat', Abs(SignedArea(Piece.Outline)), MeshArea(MeshPiece(Piece)), 1e-6);
+  Piece := AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  AssertNear('flat', Abs(SignedArea(Piece.Outline)), MeshArea(MeshPiece(Piece)), FINE_TOLERANCE);
   AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Piece, EdgeBetween(Piece, Vec2(0, 0), Vec2(0, 200))));
   FPattern.Evaluate;
   Mesh := MeshPiece(Piece);
-  AssertNear('opened out', 2 * Abs(SignedArea(Piece.Outline)), MeshArea(Mesh), 1e-6);
+  AssertNear('opened out', 2 * Abs(SignedArea(Piece.Outline)), MeshArea(Mesh), FINE_TOLERANCE);
   AssertTrue('inner points', Length(Mesh.Points) > Mesh.BoundaryCount);
 end;
 
@@ -507,7 +460,7 @@ begin
   Camera.Project(Vec3(40, -30, 900), Before, Depth);
   Moved := Vec3(40, -30, 900) + Camera.ScreenToWorld(Vec2(25, -12));
   Camera.Project(Moved, Screen, Depth);
-  AssertPointsNear('follows the pointer', Before + Vec2(25, -12), Screen, 1e-6);
+  AssertPointsNear('follows the pointer', Before + Vec2(25, -12), Screen, FINE_TOLERANCE);
 end;
 
 procedure TTestDrapePlacement.TestPerspectiveShrinksFarPoints;
@@ -535,13 +488,13 @@ begin
   // Another square's left edge, top to bottom, goes beside it, 20 mm across
   Placement := AlignedPlacement(PlacePoint(Vec2(100, 0), Anchor, False, Partner), PlacePoint(Vec2(100, 100), Anchor, False, Partner),
     Vec3(0, 0, 0), PlacedNormal(Partner), Vec2(0, 0), Vec2(0, 100), Anchor, Anchor, False, 20, False);
-  AssertVecNear('beside', Vec3(120, 0, 0), Placement.Position, 1e-6);
-  AssertVecNear('not turned', Vec3(0, 0, 0), Placement.Rotation, 1e-6);
+  AssertVecNear('beside', Vec3(120, 0, 0), Placement.Position, FINE_TOLERANCE);
+  AssertVecNear('not turned', Vec3(0, 0, 0), Placement.Rotation, FINE_TOLERANCE);
   // Folded over, it lies on its partner, facing the other way, 20 mm off it
   Placement := AlignedPlacement(PlacePoint(Vec2(100, 0), Anchor, False, Partner), PlacePoint(Vec2(100, 100), Anchor, False, Partner),
     Vec3(0, 0, 0), PlacedNormal(Partner), Vec2(0, 0), Vec2(0, 100), Anchor, Anchor, False, 20, True);
-  AssertVecNear('over it', Vec3(0, 20, 0), Placement.Position, 1e-6);
-  AssertVecNear('faces back', Vec3(0, 1, 0), PlacedNormal(Placement), 1e-6);
+  AssertVecNear('over it', Vec3(0, 20, 0), Placement.Position, FINE_TOLERANCE);
+  AssertVecNear('faces back', Vec3(0, 1, 0), PlacedNormal(Placement), FINE_TOLERANCE);
 end;
 
 { TTestBodyForm }
@@ -639,17 +592,17 @@ begin
   begin
     if SameValue(Ring.Height, Measures.WaistHeight) then
     begin
-      AssertNear('waist', 740, PolylineLength3(RingPoints(Ring)), 1e-6);
+      AssertNear('waist', 740, PolylineLength3(RingPoints(Ring)), FINE_TOLERANCE);
       Inc(Found);
     end;
     if SameValue(Ring.Height, Measures.BustHeight) then
     begin
-      AssertNear('bust', 920, PolylineLength3(RingPoints(Ring)), 1e-6);
+      AssertNear('bust', 920, PolylineLength3(RingPoints(Ring)), FINE_TOLERANCE);
       Inc(Found);
     end;
     if SameValue(Ring.Height, Measures.HipHeight) then
     begin
-      AssertNear('hip', 1000, PolylineLength3(RingPoints(Ring)), 1e-6);
+      AssertNear('hip', 1000, PolylineLength3(RingPoints(Ring)), FINE_TOLERANCE);
       Inc(Found);
     end;
   end;
@@ -726,12 +679,12 @@ begin
     Low := Vec3(Min(Low.X, Point.X), Min(Low.Y, Point.Y), Min(Low.Z, Point.Z));
     High := Vec3(Max(High.X, Point.X), Max(High.Y, Point.Y), Max(High.Z, Point.Z));
   end;
-  AssertNear('on the floor', 0, Low.Z, 1e-6);
+  AssertNear('on the floor', 0, Low.Z, FINE_TOLERANCE);
   AssertNear('as tall as the height', Measures.Height, High.Z, CROWN_TOLERANCE);
   AssertTrue('no higher', High.Z <= Measures.Height + 1e-6);
   AssertTrue('feet point forwards, past the torso', Low.Y < -BodyFrontDepth(Measures) - Measures.FootLength / 4);
   AssertTrue('arms out past the shoulders', High.X > Measures.ShoulderWidth / 2 + Measures.ArmLength * Sin(DegToRad(ARM_ANGLE)) / 2);
-  AssertNear('left and right alike', -Low.X, High.X, 1e-6);
+  AssertNear('left and right alike', -Low.X, High.X, FINE_TOLERANCE);
   AssertTrue('arms hang out and down', (ArmDirection(1).X > 0) and (ArmDirection(1).Z < 0) and (ArmDirection(-1).X < 0));
 end;
 
@@ -774,7 +727,7 @@ begin
       Front := Min(Front, Point.Y);
       Back := Max(Back, Point.Y);
     end;
-  AssertNear('as deep in front as behind', Back, -Front, 1e-6);
+  AssertNear('as deep in front as behind', Back, -Front, FINE_TOLERANCE);
 end;
 
 procedure TTestBodyForm.TestSizeOfATable;
@@ -802,11 +755,11 @@ procedure TTestDrapeFile.SetUp;
 begin
   FDrape := TDrape.Create;
   FSource := FDrape.AddSource('dress.sloper', '', '');
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FSource.Pattern := FPattern;
   // Clockwise, as drafted: the side seam runs down both edges
-  FFront := Shape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
-  FBack := Shape('Back', [200, 300, 300, 200], [0, 0, 200, 200]);
+  FFront := AddShape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
+  FBack := AddShape('Back', [200, 300, 300, 200], [0, 0, 200, 200]);
   FSideSeam := FPattern.AddSeam('Side', Side(FFront, EdgeBetween(FFront, Vec2(120, 0), Vec2(120, 200))),
     Side(FBack, EdgeBetween(FBack, Vec2(200, 0), Vec2(200, 200))));
   AssertNotNull(FPattern.LastError, FSideSeam);
@@ -816,48 +769,9 @@ end;
 procedure TTestDrapeFile.TearDown;
 begin
   // The source owns the pattern
+  FPattern := nil;
+  inherited TearDown;
   FreeAndNil(FDrape);
-end;
-
-function TTestDrapeFile.Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-var
-  Keys: array of string;
-  Index: integer;
-  Path: TPiecePath;
-begin
-  Keys := nil;
-  SetLength(Keys, Length(Xs));
-  for Index := 0 to High(Xs) do
-    Keys[Index] := FPattern.AddFreePoint('', FloatToStr(Xs[Index]), FloatToStr(Ys[Index])).Key;
-  Path := nil;
-  SetLength(Path, Length(Keys));
-  for Index := 0 to High(Keys) do
-  begin
-    Path[Index].EdgeKey := FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod Length(Keys)], erOutline).Key;
-    Path[Index].Reversed := False;
-  end;
-  FPattern.Evaluate;
-  Result := FPattern.AddPiece(AName, Path, '10');
-  AssertNotNull(FPattern.LastError, Result);
-  FPattern.Evaluate;
-end;
-
-function TTestDrapeFile.EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
-var
-  Index: integer;
-  Edge: TEdgeObject;
-  Start, Finish: TVec2;
-begin
-  for Index := 0 to High(Piece.Path) do
-  begin
-    Edge := TEdgeObject(FPattern.FindNode(Piece.Path[Index].EdgeKey));
-    Start := Edge.PointAtLength(0);
-    Finish := Edge.PointAtLength(Edge.Length);
-    if (PointsNear(Start, A) and PointsNear(Finish, B)) or (PointsNear(Start, B) and PointsNear(Finish, A)) then
-      Exit(Edge.Key);
-  end;
-  Fail('No edge');
-  Result := '';
 end;
 
 function TTestDrapeFile.Side(Piece: TPieceObject; const EdgeKey: string): TSeamSide;
@@ -895,7 +809,7 @@ end;
 
 procedure TTestDrapeFile.AssertVecNear3(const Msg: string; const Expected, Actual: TVec3);
 begin
-  if not PointsNear3(Expected, Actual, 1e-6) then
+  if not PointsNear3(Expected, Actual, FINE_TOLERANCE) then
     Fail(Format('%s: expected (%.4f, %.4f, %.4f) but was (%.4f, %.4f, %.4f)', [Msg, Expected.X, Expected.Y, Expected.Z, Actual.X,
       Actual.Y, Actual.Z]));
 end;
@@ -1047,10 +961,10 @@ begin
   FDrape.Place(BackCopy, Placement);
   PlacedExtent(FrontCopy, FrontLow, FrontHigh);
   PlacedExtent(BackCopy, BackLow, BackHigh);
-  AssertNear('beside, the gap across', FrontHigh.X + FDrape.Gap, BackLow.X, 1e-6);
-  AssertNear('same plane', FrontLow.Y, BackLow.Y, 1e-6);
-  AssertNear('flat', BackLow.Y, BackHigh.Y, 1e-6);
-  AssertNear('tops level', FrontHigh.Z, BackHigh.Z, 1e-6);
+  AssertNear('beside, the gap across', FrontHigh.X + FDrape.Gap, BackLow.X, FINE_TOLERANCE);
+  AssertNear('same plane', FrontLow.Y, BackLow.Y, FINE_TOLERANCE);
+  AssertNear('flat', BackLow.Y, BackHigh.Y, FINE_TOLERANCE);
+  AssertNear('tops level', FrontHigh.Z, BackHigh.Z, FINE_TOLERANCE);
   AssertVecNear3('same facing', Vec3(0, -1, 0), PlacedNormal(Placement));
 end;
 
@@ -1064,8 +978,8 @@ begin
   FDrape.Place(BackCopy, Placement);
   PlacedExtent(FrontCopy, FrontLow, FrontHigh);
   PlacedExtent(BackCopy, BackLow, BackHigh);
-  AssertNear('folded back over', FrontHigh.X, BackHigh.X, 1e-6);
-  AssertNear('behind, the gap away', FrontLow.Y + FDrape.Gap, BackLow.Y, 1e-6);
+  AssertNear('folded back over', FrontHigh.X, BackHigh.X, FINE_TOLERANCE);
+  AssertNear('behind, the gap away', FrontLow.Y + FDrape.Gap, BackLow.Y, FINE_TOLERANCE);
   AssertVecNear3('faces back', Vec3(0, 1, 0), PlacedNormal(Placement));
 end;
 
@@ -1078,9 +992,9 @@ begin
   // The front is the larger piece, so it goes first, in front of the body
   PlacedExtent(FrontCopy, FrontLow, FrontHigh);
   PlacedExtent(BackCopy, BackLow, BackHigh);
-  AssertNear('front centred', 0, (FrontLow.X + FrontHigh.X) / 2, 1e-6);
+  AssertNear('front centred', 0, (FrontLow.X + FrontHigh.X) / 2, FINE_TOLERANCE);
   AssertTrue('in front of the body', FrontLow.Y < 0);
-  AssertNear('back sewn beside it', FrontHigh.X + FDrape.Gap, BackLow.X, 1e-6);
+  AssertNear('back sewn beside it', FrontHigh.X + FDrape.Gap, BackLow.X, FINE_TOLERANCE);
   AssertEquals('nothing more to guess', 0, FDrape.GuessPlacements);
 end;
 
@@ -1093,8 +1007,8 @@ begin
   AssertEquals('placed', 3, FDrape.GuessPlacements);
   PlacedExtent(BackCopy(1), Low, High);
   PlacedExtent(BackCopy(2), OtherLow, OtherHigh);
-  AssertNear('mirror image', -High.X, OtherLow.X, 1e-6);
-  AssertNear('mirror image far side', -Low.X, OtherHigh.X, 1e-6);
+  AssertNear('mirror image', -High.X, OtherLow.X, FINE_TOLERANCE);
+  AssertNear('mirror image far side', -Low.X, OtherHigh.X, FINE_TOLERANCE);
 end;
 
 procedure TTestDrapeFile.TestProblems;
@@ -1120,8 +1034,8 @@ begin
   FDrape.GuessPlacements;
   AssertTrue('a body', FDrape.BodyMeasures(Measures));
   PlacedExtent(FrontCopy, Low, High);
-  AssertNear('middle at the waist', 1040, (Low.Z + High.Z) / 2, 1e-6);
-  AssertNear('the gap in front of the form', -(BodyFrontDepth(Measures) + FDrape.Gap), Low.Y, 1e-6);
+  AssertNear('middle at the waist', 1040, (Low.Z + High.Z) / 2, FINE_TOLERANCE);
+  AssertNear('the gap in front of the form', -(BodyFrontDepth(Measures) + FDrape.Gap), Low.Y, FINE_TOLERANCE);
   FDrape.Body.Kind := bkNone;
   AssertFalse('no body', FDrape.BodyMeasures(Measures));
 end;
@@ -1205,8 +1119,8 @@ begin
   AssertEquals('start, middle and end', 3, Length(Links));
   // Laid flat beside each other, each side's point is the gap from the other's
   for Link in Links do
-    AssertNear('the gap', FDrape.Gap, Distance3(Link.From, Link.Onto), 1e-6);
-  AssertNear('middle halfway down', (Links[0].From.Z + Links[2].From.Z) / 2, Links[1].From.Z, 1e-6);
+    AssertNear('the gap', FDrape.Gap, Distance3(Link.From, Link.Onto), FINE_TOLERANCE);
+  AssertNear('middle halfway down', (Links[0].From.Z + Links[2].From.Z) / 2, Links[1].From.Z, FINE_TOLERANCE);
   AssertEquals('on screen', 3, Length(DrapeSceneLines(FDrape, DefaultDrapeCamera)));
 end;
 

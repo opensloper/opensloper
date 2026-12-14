@@ -220,7 +220,7 @@ begin
   AssertTrue('seconds, not tens of seconds', GetTickCount64 - Started < 5000);
   AssertTrue(Done.Message, Done.State = esValid);
   for Index := 1 to 500 do
-    AssertPointsNear('point ' + IntToStr(Index), Path.PointAtLength(Path.Length * (Index - 1) / 499), Done.Item(Index).Position, 1e-6);
+    AssertPointsNear('point ' + IntToStr(Index), Path.PointAtLength(Path.Length * (Index - 1) / 499), Done.Item(Index).Position, FINE_TOLERANCE);
 end;
 
 procedure TTestRepeat.TestCountIsAFormula;

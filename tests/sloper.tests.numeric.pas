@@ -57,7 +57,7 @@ var
 begin
   AssertEquals(Msg + ' count', Length(Expected), Length(Actual));
   for I := 0 to High(Expected) do
-    AssertNear(Format('%s root %d', [Msg, I]), Expected[I], Actual[I], 1e-9);
+    AssertNear(Format('%s root %d', [Msg, I]), Expected[I], Actual[I], EXACT_TOLERANCE);
 end;
 
 procedure TTestNumeric.TestQuadraticTwoRoots;
@@ -120,7 +120,7 @@ procedure TTestNumeric.TestIntegratePolynomial;
   end;
 
 begin
-  AssertNear('x³ + x over [0, 2]', 10, Integrate(@F, 0, 2), 1e-9);
+  AssertNear('x³ + x over [0, 2]', 10, Integrate(@F, 0, 2), EXACT_TOLERANCE);
   AssertNear('empty range', 0, Integrate(@F, 1, 1), 1e-12);
 end;
 
@@ -132,7 +132,7 @@ procedure TTestNumeric.TestIntegrateSine;
   end;
 
 begin
-  AssertNear('sin over [0, pi]', 2, Integrate(@F, 0, Pi), 1e-9);
+  AssertNear('sin over [0, pi]', 2, Integrate(@F, 0, Pi), EXACT_TOLERANCE);
 end;
 
 initialization

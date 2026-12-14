@@ -580,9 +580,9 @@ begin
   FLayout.PlaceNewPieces;
   Shape := FLayout.PlacedPieces[0];
   AssertEquals('only the fold line scores', 1, Length(Shape.ScoreLines));
-  AssertEquals('at x 50, across the cutting line''s 10 mm', 60, Shape.ScoreLines[0].P1.X, 1e-6);
+  AssertEquals('at x 50, across the cutting line''s 10 mm', 60, Shape.ScoreLines[0].P1.X, FINE_TOLERANCE);
   AssertEquals('the hole and five stitch holes', 6, Length(Shape.Holes));
-  AssertEquals('stitch hole size', 1, Shape.Holes[1].Diameter, 1e-9);
+  AssertEquals('stitch hole size', 1, Shape.Holes[1].Diameter, EXACT_TOLERANCE);
 end;
 
 // (30, 40) in a piece 120 mm tall, with its top at y 110
@@ -594,7 +594,7 @@ begin
   FLayout.PlaceNewPieces;
   Shape := FLayout.PlacedPieces[0];
   AssertPointsNear('moved with the piece', Vec2(40, 70), Shape.Holes[0].Centre);
-  AssertEquals('diameter', 4, Shape.Holes[0].Diameter, 1e-9);
+  AssertEquals('diameter', 4, Shape.Holes[0].Diameter, EXACT_TOLERANCE);
 end;
 
 procedure TTestLayoutExports.TestPlacedHoleFollowsFlip;
@@ -720,7 +720,7 @@ begin
   Shape := FLayout.PlacedPieces[0];
   AssertEquals('cut on the seam line', 100 * 100, Abs(SignedArea(Shape.CutLine)), 1e-3);
   AssertEquals('no seam line drawn', 0, Length(Shape.SeamLine));
-  AssertEquals('placed from its own top left', 0, Shape.Bounds.MinX, 1e-6);
+  AssertEquals('placed from its own top left', 0, Shape.Bounds.MinX, FINE_TOLERANCE);
   for Line in Shape.Lines do
     AssertFalse('no placement or fold lines', Line.Role in [erPlacement, erFold]);
   AssertEquals('the hole and five stitch holes', 6, Length(Shape.Holes));
@@ -854,7 +854,7 @@ begin
   AddPattern('a.sloper', [100], [100], 1, True);
   FLayout.PlaceNewPieces;
   Shape := FLayout.PlacedPieces[0];
-  AssertEquals('no allowance on the fold, at x 0', 110, Shape.Bounds.MaxX - Shape.Bounds.MinX, 1e-6);
+  AssertEquals('no allowance on the fold, at x 0', 110, Shape.Bounds.MaxX - Shape.Bounds.MinX, FINE_TOLERANCE);
 end;
 
 procedure TTestLayoutExports.TestFoldOpensWithProfile;
@@ -991,8 +991,8 @@ begin
   Text := FLayout.SaveToText;
   AssertTrue(Reason, FLayout.LoadFromText(Text, Reason));
   AssertTrue(FLayout.Output.Kind = okMaterial);
-  AssertEquals(1400, FLayout.Output.MaterialWidth, 1e-9);
-  AssertEquals(3000, FLayout.Output.MaterialLength, 1e-9);
+  AssertEquals(1400, FLayout.Output.MaterialWidth, EXACT_TOLERANCE);
+  AssertEquals(3000, FLayout.Output.MaterialLength, EXACT_TOLERANCE);
   AssertTrue(FLayout.Output.AllowTurns);
   AssertEquals('Lining', FLayout.Output.Material);
 end;
@@ -1219,7 +1219,7 @@ begin
     AssertEquals(1, Length(Settings.MachineProfiles));
     Profile := Settings.MachineProfiles[0];
     AssertEquals('Epilog', Profile.Name);
-    AssertEquals(0.01, Profile.Lines[ltCut].Width, 1e-9);
+    AssertEquals(0.01, Profile.Lines[ltCut].Width, EXACT_TOLERANCE);
     AssertFalse(Profile.Lines[ltEngrave].Enabled);
     AssertEquals('Pierce', Profile.Lines[ltHole].Layer);
     AssertEquals('same text', Text, Settings.SaveToText);
@@ -1239,7 +1239,7 @@ begin
       '{"name":"X","lines":{"cut":{"color":"red\"/>","width":-1,"layer":" "}}},{"lines":{}}]}', Reason));
     AssertEquals('no name, skipped', 1, Length(Settings.MachineProfiles));
     AssertEquals(StandardProfile.Lines[ltCut].Color, Settings.MachineProfiles[0].Lines[ltCut].Color);
-    AssertEquals(StandardProfile.Lines[ltCut].Width, Settings.MachineProfiles[0].Lines[ltCut].Width, 1e-9);
+    AssertEquals(StandardProfile.Lines[ltCut].Width, Settings.MachineProfiles[0].Lines[ltCut].Width, EXACT_TOLERANCE);
     AssertEquals(StandardProfile.Lines[ltCut].Layer, Settings.MachineProfiles[0].Lines[ltCut].Layer);
   finally
     FreeAndNil(Settings);

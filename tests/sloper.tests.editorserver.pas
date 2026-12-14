@@ -1597,7 +1597,7 @@ begin
   AssertEquals('input arrow despite labels being hidden', 1, Answer.Arrays['links'].Count);
   Arrow := Answer.Arrays['links'].Objects[0];
   AssertFalse(Arrow.Booleans['dependent']);
-  AssertEquals(20.0, Arrow.Floats['fromX'], 0.001);
+  AssertEquals(20.0, Arrow.Floats['fromX'], DEFAULT_TOLERANCE);
   Call('editor_label_keys', '{"selection":["A"],"links":true,"dependents":true}');
   AssertEquals('only the offset, not the lines ending at A', 1, Answer.Arrays['links'].Count);
   AssertTrue(Answer.Arrays['links'].Objects[0].Booleans['dependent']);
@@ -1639,9 +1639,9 @@ begin
   Call('editor_handles', '{"selection": [' + Line + ']}');
   AssertEquals(2, Answer.Arrays['ends'].Count);
   AssertEquals('end', Answer.Arrays['ends'].Objects[1].Strings['end']);
-  AssertEquals('inwards from the end', 100.0, Answer.Arrays['ends'].Objects[1].Arrays['line'].Floats[0], 0.001);
+  AssertEquals('inwards from the end', 100.0, Answer.Arrays['ends'].Objects[1].Arrays['line'].Floats[0], DEFAULT_TOLERANCE);
   Call('editor_drag_begin', '{"id": ' + Line + ', "end": "end"}');
-  AssertEquals(100.0, Answer.Floats['x'], 0.001);
+  AssertEquals(100.0, Answer.Floats['x'], DEFAULT_TOLERANCE);
   Call('editor_drag_to', '{"x": 31, "y": 60, "radius": 5}');
   AssertEquals('point', Answer.Strings['kind']);
   AssertTrue(Answer.Strings['message'] <> '');
@@ -2013,7 +2013,7 @@ begin
   AssertEquals('Flap', Pieces.Objects[0].Strings['name']);
   AssertTrue('its outline, as x and y', Pieces.Objects[0].Arrays['outline'].Count >= 8);
   Bounds := Answer.Objects['bounds'];
-  AssertEquals('as wide as drafted', 100, Bounds.Floats['right'] - Bounds.Floats['left'], 0.01);
+  AssertEquals('as wide as drafted', 100, Bounds.Floats['right'] - Bounds.Floats['left'], LOOSE_TOLERANCE);
   AssertEquals('every material shown', '', Answer.Strings['material']);
   AssertEquals('nothing left out', 0, Answer.Arrays['notes'].Count);
 
@@ -3318,8 +3318,8 @@ begin
   AssertTrue(Answer.Booleans['ready']);
   AssertEquals('one edge', 1, Answer.Arrays['lines'].Count);
   AssertEquals('A and B', 4, Answer.Arrays['points'].Count);
-  AssertEquals('B lands on D', 100, Answer.Arrays['points'].Floats[3], 0.001);
-  AssertEquals(100, Answer.Objects['mark'].Floats['y'], 0.001);
+  AssertEquals('B lands on D', 100, Answer.Arrays['points'].Floats[3], DEFAULT_TOLERANCE);
+  AssertEquals(100, Answer.Objects['mark'].Floats['y'], DEFAULT_TOLERANCE);
   Call('editor_changes');
   AssertEquals('aiming changes nothing', Before, Answer.Strings['undo']);
   Call('editor_transform_click', '{' + Gesture + ', "x": 2, "y": 98}');
@@ -3356,7 +3356,7 @@ begin
   Call('editor_drag_begin', '{"name": "B_r1", "transform": true, "x": 0, "y": 100}');
   Call('editor_drag_to', '{"x": 72, "y": 70, "radius": 3}');
   AssertTrue(Answer.Booleans['ready']);
-  AssertEquals(100, Answer.Objects['mark'].Floats['x'], 0.001);
+  AssertEquals(100, Answer.Objects['mark'].Floats['x'], DEFAULT_TOLERANCE);
   Call('get_object', '{"id": ' + Transform + '}');
   AssertEquals('nothing changed yet', '-90', Answer.Objects['formulas'].Strings['angle']);
   Call('editor_drag_end');
@@ -3373,8 +3373,8 @@ begin
   Call('editor_label_keys', '{"hover": "B_r1", "links": true}');
   AssertEquals('one copy', 1, Answer.Arrays['copyLinks'].Count);
   AssertEquals('to B', IdOf('B'), Answer.Arrays['copyLinks'].Objects[0].Integers['source']);
-  AssertEquals('from the copy', 100 * Cos(Pi / 4), Answer.Arrays['copyLinks'].Objects[0].Floats['fromX'], 0.001);
-  AssertEquals('to B', 100, Answer.Arrays['copyLinks'].Objects[0].Floats['toX'], 0.001);
+  AssertEquals('from the copy', 100 * Cos(Pi / 4), Answer.Arrays['copyLinks'].Objects[0].Floats['fromX'], DEFAULT_TOLERANCE);
+  AssertEquals('to B', 100, Answer.Arrays['copyLinks'].Objects[0].Floats['toX'], DEFAULT_TOLERANCE);
 end;
 
 procedure TTestEditorServer.TestCornerRows;
@@ -3424,7 +3424,7 @@ begin
   Call('editor_property_set', '{"id":' + PointId + ',"row":"measureEnd","value":1}');
   AssertTrue('end flipped', Answer.Booleans['done']);
   Call('get_object', '{"name":"Q"}');
-  AssertEquals(25.0, Answer.Floats['x'], 0.001);
+  AssertEquals(25.0, Answer.Floats['x'], DEFAULT_TOLERANCE);
   AssertEquals('0.75', Answer.Objects['formulas'].Strings['value']);
   Call('undo');
   Call('undo');

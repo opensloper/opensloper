@@ -533,8 +533,8 @@ begin
   Notched[7] := Vec2(0, -25);
   Lines := HatchLines(Notched, 20, 0);
   AssertEquals('one across the base at 0, two across the arms at 20', 3, Length(Lines));
-  AssertEquals(10, Abs(Lines[1].P2.X - Lines[1].P1.X), 1e-6);
-  AssertEquals(10, Abs(Lines[2].P2.X - Lines[2].P1.X), 1e-6);
+  AssertEquals(10, Abs(Lines[1].P2.X - Lines[1].P1.X), FINE_TOLERANCE);
+  AssertEquals(10, Abs(Lines[2].P2.X - Lines[2].P1.X), FINE_TOLERANCE);
 end;
 
 procedure TTestMaterials.TestHatchOfNothing;
@@ -664,11 +664,11 @@ begin
   FPattern.SetMaterialAllowTurns(Board, True);
   AssertTrue(FPattern.LastError, FPattern.SetMaterialSize(FPattern.Materials[0], 1400, 0));
   Reloaded;
-  AssertEquals(1500, FLoaded.Materials[1].Width, 1e-9);
-  AssertEquals(700, FLoaded.Materials[1].Length, 1e-9);
+  AssertEquals(1500, FLoaded.Materials[1].Width, EXACT_TOLERANCE);
+  AssertEquals(700, FLoaded.Materials[1].Length, EXACT_TOLERANCE);
   AssertTrue(FLoaded.Materials[1].AllowTurns);
-  AssertEquals('a roll', 1400, FLoaded.Materials[0].Width, 1e-9);
-  AssertEquals(0, FLoaded.Materials[0].Length, 1e-9);
+  AssertEquals('a roll', 1400, FLoaded.Materials[0].Width, EXACT_TOLERANCE);
+  AssertEquals(0, FLoaded.Materials[0].Length, EXACT_TOLERANCE);
   AssertFalse(FLoaded.Materials[0].AllowTurns);
   AssertEquals(SavePatternToText(FPattern), SavePatternToText(FLoaded));
 end;
@@ -689,7 +689,7 @@ begin
   AssertFalse(FPattern.SetMaterialSize(FPattern.Materials[0], -1, 0));
   AssertEquals(rsMaterialNegativeSize, FPattern.LastError);
   AssertFalse(FPattern.SetMaterialSize(FPattern.Materials[0], 100, -1));
-  AssertEquals(0, FPattern.Materials[0].Width, 1e-9);
+  AssertEquals(0, FPattern.Materials[0].Width, EXACT_TOLERANCE);
 end;
 
 procedure TTestMaterials.TestSizeRefusesLengthWithoutWidth;

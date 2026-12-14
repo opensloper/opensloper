@@ -25,7 +25,7 @@ unit Sloper.Tests.Evaluator;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.EvalTypes, Sloper.Core.Evaluator;
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Evaluator;
 
 type
   TSumNode = class(TEvalNode)
@@ -379,7 +379,7 @@ begin
   AssertTrue('seconds, not minutes', GetTickCount64 - Started < 5000);
   AssertEquals('each once', Count, Length(N('big').DependencyKeys));
   AssertTrue(N('big').State = esValid);
-  AssertEquals('both times it names each', 2 * Count, N('big').Value, 0.001);
+  AssertEquals('both times it names each', 2 * Count, N('big').Value, DEFAULT_TOLERANCE);
 end;
 
 procedure TTestEvaluator.TestReaches;

@@ -25,7 +25,7 @@ unit Sloper.Tests.TestCase;
 interface
 
 uses
-  fpcunit, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Pattern;
+  fpcunit, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Pattern;
 
 const
   // The same sum worked out another way
@@ -60,6 +60,11 @@ type
     // The point is valid and at X, Y
     procedure AssertAt(const Msg: string; Point: TPointObject; X, Y: double); overload;
     procedure AssertAt(const Msg, Key: string; X, Y: double); overload;
+    // A piece with a 10 mm allowance, its outline lines through points at
+    // Xs, Ys, closed back to the first
+    function AddShape(const AName: string; const Xs, Ys: array of double): TPieceObject;
+    // The key of the piece's edge from A to B, either way round
+    function EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
   end;
 
 implementation
@@ -134,6 +139,46 @@ end;
 procedure TPatternTestCase.AssertAt(const Msg, Key: string; X, Y: double);
 begin
   AssertAt(Msg, FPattern.FindNode(Key) as TPointObject, X, Y);
+end;
+
+function TPatternTestCase.AddShape(const AName: string; const Xs, Ys: array of double): TPieceObject;
+var
+  Keys: array of string;
+  Index: integer;
+  Path: TPiecePath;
+begin
+  Keys := nil;
+  SetLength(Keys, Length(Xs));
+  for Index := 0 to High(Xs) do
+    Keys[Index] := AddPoint(Xs[Index], Ys[Index]).Key;
+  Path := nil;
+  SetLength(Path, Length(Keys));
+  for Index := 0 to High(Keys) do
+  begin
+    Path[Index].EdgeKey := FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod Length(Keys)], erOutline).Key;
+    Path[Index].Reversed := False;
+  end;
+  FPattern.Evaluate;
+  Result := TPieceObject(Check(FPattern.AddPiece(AName, Path, '10')));
+  FPattern.Evaluate;
+end;
+
+function TPatternTestCase.EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
+var
+  Index: integer;
+  Edge: TEdgeObject;
+  Start, Finish: TVec2;
+begin
+  for Index := 0 to High(Piece.Path) do
+  begin
+    Edge := TEdgeObject(FPattern.FindNode(Piece.Path[Index].EdgeKey));
+    Start := Edge.PointAtLength(0);
+    Finish := Edge.PointAtLength(Edge.Length);
+    if (PointsNear(Start, A) and PointsNear(Finish, B)) or (PointsNear(Start, B) and PointsNear(Finish, A)) then
+      Exit(Edge.Key);
+  end;
+  Fail('No edge');
+  Result := '';
 end;
 
 end.

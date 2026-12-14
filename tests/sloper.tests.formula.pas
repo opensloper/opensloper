@@ -389,7 +389,7 @@ end;
 
 procedure TTestFormula.AssertValue(const Text: string; Expected: double);
 begin
-  AssertNear(Text, Expected, Eval(Text), 1e-9);
+  AssertNear(Text, Expected, Eval(Text), EXACT_TOLERANCE);
 end;
 
 procedure TTestFormula.AssertParseError(const Text, Msg: string; Pos: integer);

@@ -507,7 +507,7 @@ begin
   FRunner.BeginShowMe(UI);
   AssertFalse('choosing has no place', FRunner.ActionPlace(FDocument, 1, At));
   AssertTrue(FRunner.ActionPlace(FDocument, 3, At));
-  AssertPointsNear('half way along B to C, in mm', Vec2(400, 150), At, 0.001);
+  AssertPointsNear('half way along B to C, in mm', Vec2(400, 150), At);
   for Index := 0 to High(FRunner.Step.Actions) do
     AssertTrue(Err, FRunner.DoAction(FDocument, Index, Err));
   FRunner.EndShowMe;

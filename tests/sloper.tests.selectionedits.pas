@@ -360,8 +360,8 @@ begin
   First := TEdgeObject(Pattern.FindNode(Edit.Selection[0]));
   Second := TEdgeObject(Pattern.FindNode(Edit.Selection[1]));
   AssertTrue('parts', (First is TSplitPart) and (Second is TSplitPart));
-  AssertEquals('to the place nearest', 30, First.Length, 0.001);
-  AssertEquals(70, Second.Length, 0.001);
+  AssertEquals('to the place nearest', 30, First.Length, DEFAULT_TOLERANCE);
+  AssertEquals(70, Second.Length, DEFAULT_TOLERANCE);
   Point := TPointObject(Pattern.FindNode(First.EndKey));
   AssertTrue('a point along the line', Point is TAlongEdgePoint);
   AssertEquals('30', Pattern.FormulaText(Point, 'value'));
@@ -743,7 +743,7 @@ begin
   FDocument.Undo;
   Pattern.Evaluate;
   AssertEquals('back to the sharp corner', 4, Length(Piece.Path));
-  AssertEquals(10000, Piece.Area, 1e-6);
+  AssertEquals(10000, Piece.Area, FINE_TOLERANCE);
 end;
 
 procedure TTestSelectionEdits.TestRoundCornerNeedsTwoEdges;

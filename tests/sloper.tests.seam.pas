@@ -136,9 +136,9 @@ begin
   AssertNotNull(FPattern.LastError, Seam);
   FPattern.Evaluate;
   AssertTrue(Seam.Message, Seam.State = esValid);
-  AssertEquals('A', 100, Seam.LengthA, 0.001);
-  AssertEquals('B', 120, Seam.LengthB, 0.001);
-  AssertEquals('difference', 20, Seam.Difference, 0.001);
+  AssertEquals('A', 100, Seam.LengthA, DEFAULT_TOLERANCE);
+  AssertEquals('B', 120, Seam.LengthB, DEFAULT_TOLERANCE);
+  AssertEquals('difference', 20, Seam.Difference, DEFAULT_TOLERANCE);
 end;
 
 // A waistband's edge against the waists of a front and a back
@@ -156,7 +156,7 @@ begin
   Seam := FPattern.AddSeam('Waist', Waist, Side(Band, TopBand));
   AssertNotNull(FPattern.LastError, Seam);
   FPattern.Evaluate;
-  AssertEquals('both waists', 220, Seam.LengthA, 0.001);
+  AssertEquals('both waists', 220, Seam.LengthA, DEFAULT_TOLERANCE);
   AssertFalse('within tolerance', Seam.OutOfTolerance);
   AssertEquals('each piece once', 3, Length(Seam.InputKeys));
 end;
@@ -173,7 +173,7 @@ begin
   AssertNotNull(FPattern.LastError, Seam);
   AssertEquals('one input', 1, Length(Seam.InputKeys));
   FPattern.Evaluate;
-  AssertEquals('difference', 100, Seam.Difference, 0.001);
+  AssertEquals('difference', 100, Seam.Difference, DEFAULT_TOLERANCE);
 end;
 
 // A neckline can sew to a collar and a facing; a mirrored centre back to itself
@@ -200,12 +200,12 @@ begin
   Seam := FPattern.AddSeam('', Side(Front, TopF), Side(Back, TopB), '#gather');
   AssertNotNull(FPattern.LastError, Seam);
   FPattern.Evaluate;
-  AssertEquals('ease', 20, Seam.Ease, 0.001);
+  AssertEquals('ease', 20, Seam.Ease, DEFAULT_TOLERANCE);
   AssertFalse('as expected', Seam.OutOfTolerance);
   AssertTrue(FPattern.LastError, FPattern.SetFormula(FPattern.FindVariable('gather'), 'formula', '5'));
   FPattern.Evaluate;
   AssertTrue('now too long', Seam.OutOfTolerance);
-  AssertEquals('mismatch', 15, Seam.Mismatch, 0.001);
+  AssertEquals('mismatch', 15, Seam.Mismatch, DEFAULT_TOLERANCE);
 end;
 
 // A cap with ease 25 and tolerance 2 passes at 23 to 27 mm over
@@ -483,10 +483,10 @@ begin
   Report := PatternReport(FPattern, 'a', 'b');
   try
     Item := TJSONObject(Report.Arrays['objects'].Items[Report.Arrays['objects'].Count - 1]);
-    AssertEquals('A', 100, Item.Floats['lengthA'], 0.001);
-    AssertEquals('B', 120, Item.Floats['lengthB'], 0.001);
-    AssertEquals('ease', 20, Item.Floats['ease'], 0.001);
-    AssertEquals('tolerance', 2, Item.Floats['tolerance'], 0.001);
+    AssertEquals('A', 100, Item.Floats['lengthA'], DEFAULT_TOLERANCE);
+    AssertEquals('B', 120, Item.Floats['lengthB'], DEFAULT_TOLERANCE);
+    AssertEquals('ease', 20, Item.Floats['ease'], DEFAULT_TOLERANCE);
+    AssertEquals('tolerance', 2, Item.Floats['tolerance'], DEFAULT_TOLERANCE);
   finally
     FreeAndNil(Report);
   end;
@@ -537,7 +537,7 @@ begin
   Suggestions := SuggestSeams(FPattern);
   // Top and bottom of each: four pairs within the limit, and no side pairs
   AssertEquals('pairs', 4, Length(Suggestions));
-  AssertEquals('difference', 0.5, Suggestions[0].Difference, 0.001);
+  AssertEquals('difference', 0.5, Suggestions[0].Difference, DEFAULT_TOLERANCE);
   AssertFalse('not shared', Suggestions[0].Shared);
 end;
 

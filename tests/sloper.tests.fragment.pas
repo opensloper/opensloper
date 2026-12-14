@@ -301,7 +301,7 @@ begin
   FOther.AddVariable('ease', '25');
   Paste(FOther, CopyFragment(FPattern, [B]).Text);
   AssertEquals('a different ease is kept apart', '#ease2', FOther.FormulaText(FOther.FindObject('B'), 'dx'));
-  AssertNear('and keeps its value', 10, TPointObject(FOther.FindObject('B')).Position.X, 0.001);
+  AssertNear('and keeps its value', 10, TPointObject(FOther.FindObject('B')).Position.X);
 end;
 
 procedure TTestFragment.TestTransformLeftOut;
@@ -355,7 +355,7 @@ begin
   Plain := FPattern.FindNode(Pasted.Keys[0]) as TEdgeObject;
   AssertTrue('a plain line', Plain is TLineObject);
   AssertEquals('on the copied points', TEdgeObject(FPattern.FindNode(CopiedLine)).StartKey, Plain.StartKey);
-  AssertNear('in the same place', 50, Plain.PointAtLength(10).Y, 0.001);
+  AssertNear('in the same place', 50, Plain.PointAtLength(10).Y);
 
   // In another pattern its points come as free points where they were
   Pasted := Paste(FOther, CopyFragment(FPattern, [CopiedLine]).Text);

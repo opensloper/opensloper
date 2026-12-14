@@ -178,7 +178,7 @@ var
   Answer: TJSONObject;
 begin
   Answer := Call('set_placement', '{"index": 0, "x": 500, "y": 40, "rotation": 90, "flipped": true}');
-  AssertEquals(500, Answer.Get('x', 0.0), 1e-9);
+  AssertEquals(500, Answer.Get('x', 0.0), EXACT_TOLERANCE);
   AssertEquals(90, Answer.Get('rotation', 0));
   AssertTrue(Answer.Get('flipped', False));
   AssertEquals('one undo step, Claude''s', CHANGE_PREFIX + rsLayoutChangeMove, FDocument.UndoDescription);
@@ -203,7 +203,7 @@ var
 begin
   Answer := Call('set_output', '{"kind": "material", "materialWidth": 1500, "materialLength": 0}');
   AssertEquals('material', Answer.Get('kind', ''));
-  AssertEquals(1500, Answer.Get('materialWidth', 0.0), 1e-9);
+  AssertEquals(1500, Answer.Get('materialWidth', 0.0), EXACT_TOLERANCE);
   AssertTrue('an unknown kind', Refusal('set_output', '{"kind": "fabric"}') <> '');
   AssertEquals(Format(rsLayoutUnknownPaper, ['B9']), Refusal('set_output', '{"paper": "B9"}'));
   Answer := Call('pack');
@@ -337,7 +337,7 @@ begin
   Answer := Call('list_pieces');
   AssertEquals(2, Answer.Arrays['placed'].Count);
   AssertTrue('captioned', Pos('bodice-block', Answer.Arrays['placed'].Objects[0].Get('caption', '')) > 0);
-  AssertNear('facing out of the screen', -1, Answer.Arrays['placed'].Objects[0].Objects['facing'].Get('y', 0.0), 1e-6);
+  AssertNear('facing out of the screen', -1, Answer.Arrays['placed'].Objects[0].Objects['facing'].Get('y', 0.0), FINE_TOLERANCE);
 end;
 
 procedure TTestDrapeTools.TestRoundTheBody;
@@ -350,8 +350,8 @@ begin
   Y := Before.Objects['position'].Get('y', 0.0);
   After := Call('round_body', '{"index": 0, "angle": 90}');
   AssertNear('the same distance from the centre line', Hypot(X, Y), Hypot(Position(After).Get('x', 0.0),
-    Position(After).Get('y', 0.0)), 1e-6);
-  AssertNear('facing the body''s left now', 1, After.Objects['facing'].Get('x', 0.0), 1e-6);
+    Position(After).Get('y', 0.0)), FINE_TOLERANCE);
+  AssertNear('facing the body''s left now', 1, After.Objects['facing'].Get('x', 0.0), FINE_TOLERANCE);
   AssertEquals(CHANGE_PREFIX + rsDrapeChangeRound, FDocument.UndoDescription);
 end;
 
@@ -360,9 +360,9 @@ var
   Answer: TJSONObject;
 begin
   Answer := Call('flip_piece', '{"index": 0}');
-  AssertNear('facing in', 1, Answer.Objects['facing'].Get('y', 0.0), 1e-6);
+  AssertNear('facing in', 1, Answer.Objects['facing'].Get('y', 0.0), FINE_TOLERANCE);
   Answer := Call('turn_piece', '{"index": 0, "axis": "z", "angle": 180}');
-  AssertNear('out again', -1, Answer.Objects['facing'].Get('y', 0.0), 1e-6);
+  AssertNear('out again', -1, Answer.Objects['facing'].Get('y', 0.0), FINE_TOLERANCE);
   AssertTrue('an axis it knows', Refusal('turn_piece', '{"index": 0, "axis": "w", "angle": 10}') <> '');
 end;
 
@@ -416,7 +416,7 @@ begin
   AssertEquals('both back', 2, Length(FDocument.Drape.Items));
   AssertEquals(Format(rsDrapeNoItem, [7]), Refusal('flip_piece', '{"index": 7}'));
   AssertEquals(rsDrapeBadGap, Refusal('set_gap', '{"gap": -1}'));
-  AssertNear('the gap', 30, Call('set_gap', '{"gap": 30}').Get('gap', 0.0), 1e-9);
+  AssertNear('the gap', 30, Call('set_gap', '{"gap": 30}').Get('gap', 0.0), EXACT_TOLERANCE);
 end;
 
 procedure TTestDrapeTools.TestPlaceByNumbers;
@@ -428,8 +428,8 @@ begin
   try
     Answer := Call('place_piece', Format('{"source": %d, "piece": %d, "x": 0, "y": 250, "z": 1200, "turnZ": 180}',
       [Piece.Get('source', 0), Piece.Get('piece', 0)]));
-    AssertNear('placed behind', 250, Position(Answer).Get('y', 0.0), 1e-9);
-    AssertNear('facing the back', 1, Answer.Objects['facing'].Get('y', 0.0), 1e-6);
+    AssertNear('placed behind', 250, Position(Answer).Get('y', 0.0), EXACT_TOLERANCE);
+    AssertNear('facing the back', 1, Answer.Objects['facing'].Get('y', 0.0), FINE_TOLERANCE);
     AssertEquals(Format(rsDrapeNoSuchCopy, [1, 2]), Refusal('place_piece', Format('{"source": %d, "piece": %d, "copy": 2, ' +
       '"x": 0, "y": 0, "z": 0}', [Piece.Get('source', 0), Piece.Get('piece', 0)])));
   finally
