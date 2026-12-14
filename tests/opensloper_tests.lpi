@@ -181,6 +181,11 @@
         <UnitName Value="Sloper.Tests.Printing"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.propertyrows.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.PropertyRows"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.featureforms.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.FeatureForms"/>

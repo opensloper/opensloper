@@ -104,6 +104,7 @@ uses
   Sloper.Tests.Buttons,
   Sloper.Tests.Printing,
   Sloper.Tests.FeatureForms,
+  Sloper.Tests.PropertyRows,
   Sloper.Tests.MeasurementDocument,
   Sloper.Tests.Catalogue,
   Sloper.Tests.SeamlyFormat,
