@@ -27,12 +27,10 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Draft, Sloper.Core.Geometry, Sloper.Core.Pattern, Sloper.Core.Piece;
 
 type
-  TTestReconnect = class(TOSTestCase)
+  TTestReconnect = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     FA, FB, FC: string;
     FLine: TEdgeObject;
-    function Pt(const AName: string; X, Y: double): string;
     procedure Reconnect(Edge: TEdgeObject; AtStart: boolean; const Point: string);
     procedure AssertRefused(const Message: string; Edge: TEdgeObject; AtStart: boolean; const Point: string);
     procedure AssertEnds(Edge: TEdgeObject; const StartKey, EndKey: string);
@@ -76,22 +74,17 @@ uses
 
 procedure TTestReconnect.SetUp;
 begin
-  FPattern := TPattern.Create;
-  FA := Pt('A', 0, 0);
-  FB := Pt('B', 100, 0);
-  FC := Pt('C', 0, 50);
+  inherited SetUp;
+  FA := AddPoint('A', 0, 0).Key;
+  FB := AddPoint('B', 100, 0).Key;
+  FC := AddPoint('C', 0, 50).Key;
   FLine := FPattern.AddLine(FA, FB, erOutline);
   FPattern.Evaluate;
 end;
 
 procedure TTestReconnect.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestReconnect.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  inherited TearDown;
 end;
 
 procedure TTestReconnect.Reconnect(Edge: TEdgeObject; AtStart: boolean; const Point: string);
@@ -121,7 +114,7 @@ end;
 procedure TTestReconnect.AssertLength(Expected: double; Edge: TEdgeObject);
 begin
   AssertTrue(Edge.Message, Edge.State = esValid);
-  AssertNear(Edge.DisplayName, Expected, Edge.Length, 0.001);
+  AssertNear(Edge.DisplayName, Expected, Edge.Length);
 end;
 
 procedure TTestReconnect.TestLineEnd;
@@ -177,7 +170,7 @@ var
   Later, Text, Err: string;
   Loaded: TPattern;
 begin
-  Later := Pt('L', 30, 40);
+  Later := AddPoint('L', 30, 40).Key;
   Reconnect(FLine, False, Later);
   AssertLength(50, FLine);
   Text := SavePatternToText(FPattern, False);
@@ -200,7 +193,7 @@ begin
   AssertEquals('Curve_A_C', Curve.DisplayName);
   AssertEquals('135', FPattern.FormulaText(Curve, 'angle2'));
   AssertEquals('30', FPattern.FormulaText(Curve, 'length2'));
-  AssertPointsNear('ends there', Vec2(0, 50), Curve.PointAtLength(Curve.Length), 0.01);
+  AssertPointsNear('ends there', Vec2(0, 50), Curve.PointAtLength(Curve.Length), LOOSE_TOLERANCE);
 end;
 
 procedure TTestReconnect.TestPathEnds;
@@ -208,7 +201,7 @@ var
   Path: TCurvePathObject;
   D: string;
 begin
-  D := Pt('D', 100, 100);
+  D := AddPoint('D', 100, 100).Key;
   Path := FPattern.AddCurvePath([FA, FC, FB], ['0', '0', '0'], ['', '10', '10'], ['10', '10', '']);
   AssertNotNull(FPattern.LastError, Path);
   Reconnect(Path, False, D);
@@ -332,7 +325,7 @@ var
   Arc: TCornerArc;
   Other: TLineObject;
 begin
-  Other := FPattern.AddLine(FB, Pt('D', 100, 100));
+  Other := FPattern.AddLine(FB, AddPoint('D', 100, 100).Key);
   FPattern.Evaluate;
   Arc := FPattern.AddRoundCorner(FLine.Key, Other.Key, '10');
   AssertNotNull(FPattern.LastError, Arc);
@@ -344,7 +337,7 @@ procedure TTestReconnect.TestOtherCornerEnd;
 var
   Arc: TCornerArc;
 begin
-  Arc := FPattern.AddRoundCorner(FLine.Key, FPattern.AddLine(FB, Pt('D', 100, 100)).Key, '10');
+  Arc := FPattern.AddRoundCorner(FLine.Key, FPattern.AddLine(FB, AddPoint('D', 100, 100).Key).Key, '10');
   AssertNotNull(FPattern.LastError, Arc);
   Reconnect(FLine, True, FC);
   AssertEnds(FLine, FC, FB);
@@ -416,7 +409,7 @@ begin
   AssertTrue(Err, DetectPiecePath(FPattern, Vec2(20, 10), Path, Err));
   Piece := FPattern.AddPiece('Front', Path, '10');
   AssertTrue(FPattern.AddEdgeNotch(Piece, FLine.Key, '20'));
-  D := Pt('D', 80, -10);
+  D := AddPoint('D', 80, -10).Key;
   Reconnect(FLine, False, D);
   AssertTrue('a gap', Piece.State = esInvalid);
   Reconnect(Next, True, D);

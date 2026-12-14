@@ -29,9 +29,8 @@ uses
   Sloper.Core.Note, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units, Sloper.Editor.SelectionDrag;
 
 type
-  TTestSelectionDrag = class(TOSTestCase)
+  TTestSelectionDrag = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     FDrag: TSelectionDrag;
     FReason: string;
     // Free points A (0, 0), B (100, 0) and C (100, 100), and the line AB
@@ -39,7 +38,7 @@ type
     function StartDrag(const Selection: array of string; const PressKey: string; KeepFormulas: boolean = False): boolean;
     // Moves and works the pattern out, as each step of a drag
     procedure MoveTo(DX, DY: double);
-    procedure AssertAt(const Msg, Key: string; X, Y: double);
+    procedure AssertAnchorAt(const Msg, Key: string; X, Y: double);
     procedure AssertFormula(const Key, FieldName, Text: string);
     procedure AssertRefused(const Selection: array of string; const Reason: string; KeepFormulas: boolean = False);
   protected
@@ -83,7 +82,7 @@ implementation
 
 procedure TTestSelectionDrag.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FA := FPattern.AddFreePoint('A', '0', '0').Key;
   FB := FPattern.AddFreePoint('B', '100', '0').Key;
   FC := FPattern.AddFreePoint('C', '100', '100').Key;
@@ -93,8 +92,8 @@ end;
 
 procedure TTestSelectionDrag.TearDown;
 begin
+  inherited TearDown;
   FreeAndNil(FDrag);
-  FreeAndNil(FPattern);
 end;
 
 function TTestSelectionDrag.StartDrag(const Selection: array of string; const PressKey: string; KeepFormulas: boolean): boolean;
@@ -117,7 +116,7 @@ begin
   FPattern.Evaluate;
 end;
 
-procedure TTestSelectionDrag.AssertAt(const Msg, Key: string; X, Y: double);
+procedure TTestSelectionDrag.AssertAnchorAt(const Msg, Key: string; X, Y: double);
 var
   At: TVec2;
 begin
@@ -161,16 +160,16 @@ begin
   Before := SavePatternToText(FPattern, False);
   AssertTrue(StartDrag([FA, FB, FC, Path], FA));
   AssertEquals('as it was', Before, SavePatternToText(FPattern, False));
-  AssertAt('and worked out', FC, 100, 100);
+  AssertAnchorAt('and worked out', FC, 100, 100);
 end;
 
 procedure TTestSelectionDrag.TestMovesPointsTogether;
 begin
   AssertTrue(StartDrag([FA, FC], FA));
   MoveTo(10.04, -5.02);
-  AssertAt('A, on the step', FA, 10, -5);
-  AssertAt('C with it', FC, 110, 95);
-  AssertAt('B stays', FB, 100, 0);
+  AssertAnchorAt('A, on the step', FA, 10, -5);
+  AssertAnchorAt('C with it', FC, 110, 95);
+  AssertAnchorAt('B stays', FB, 100, 0);
 end;
 
 procedure TTestSelectionDrag.TestKeepsShapeOffStep;
@@ -208,17 +207,17 @@ procedure TTestSelectionDrag.TestLineMovesItsEnds;
 begin
   AssertTrue(StartDrag([FAB], FAB));
   MoveTo(5, 7);
-  AssertAt('A', FA, 5, 7);
-  AssertAt('B', FB, 105, 7);
-  AssertAt('C stays', FC, 100, 100);
+  AssertAnchorAt('A', FA, 5, 7);
+  AssertAnchorAt('B', FB, 105, 7);
+  AssertAnchorAt('C stays', FC, 100, 100);
 end;
 
 procedure TTestSelectionDrag.TestSelectedEndMovesOnce;
 begin
   AssertTrue(StartDrag([FAB, FA, FB], FAB));
   MoveTo(5, 7);
-  AssertAt('A', FA, 5, 7);
-  AssertAt('B', FB, 105, 7);
+  AssertAnchorAt('A', FA, 5, 7);
+  AssertAnchorAt('B', FB, 105, 7);
 end;
 
 procedure TTestSelectionDrag.TestCurvePathMovesItsNodes;
@@ -228,9 +227,9 @@ begin
   Path := FPattern.AddCurvePath([FA, FB, FC], ['0', '0', '0'], ['10', '10', '10'], ['10', '10', '10']).Key;
   AssertTrue(StartDrag([Path], Path));
   MoveTo(5, 7);
-  AssertAt('A', FA, 5, 7);
-  AssertAt('B', FB, 105, 7);
-  AssertAt('C', FC, 105, 107);
+  AssertAnchorAt('A', FA, 5, 7);
+  AssertAnchorAt('B', FB, 105, 7);
+  AssertAnchorAt('C', FC, 105, 107);
 end;
 
 procedure TTestSelectionDrag.TestCircleMovesItsCentre;
@@ -240,7 +239,7 @@ begin
   Circle := FPattern.AddCircle(FC, '20').Key;
   AssertTrue(StartDrag([Circle], Circle));
   MoveTo(5, 7);
-  AssertAt('its centre', FC, 105, 107);
+  AssertAnchorAt('its centre', FC, 105, 107);
 end;
 
 procedure TTestSelectionDrag.TestSplitPartMovesWholeEdge;
@@ -253,9 +252,9 @@ begin
   AssertTrue(FPattern.SplitEdge(FAB, Middle, First, Second));
   AssertTrue(StartDrag([First.Key], First.Key));
   MoveTo(5, 7);
-  AssertAt('A', FA, 5, 7);
-  AssertAt('B', FB, 105, 7);
-  AssertAt('M follows', Middle, 55, 7);
+  AssertAnchorAt('A', FA, 5, 7);
+  AssertAnchorAt('B', FB, 105, 7);
+  AssertAnchorAt('M follows', Middle, 55, 7);
   AssertFormula(Middle, 'value', '0.5');
 end;
 
@@ -267,9 +266,9 @@ begin
   // Selected before what it follows
   AssertTrue(StartDrag([Offset, FA], Offset));
   MoveTo(10, 10);
-  AssertAt('P once', Offset, 30, 40);
+  AssertAnchorAt('P once', Offset, 30, 40);
   AssertFormula(Offset, 'dx', '20');
-  AssertAt('A', FA, 10, 10);
+  AssertAnchorAt('A', FA, 10, 10);
 end;
 
 procedure TTestSelectionDrag.TestFollowsThroughUnselected;
@@ -280,7 +279,7 @@ begin
   Last := FPattern.AddOffsetPoint('Q', Middle, omPolar, '10', '45').Key;
   AssertTrue(StartDrag([FA, Last], FA));
   MoveTo(10, 10);
-  AssertAt('P, unselected, follows', Middle, 30, 40);
+  AssertAnchorAt('P, unselected, follows', Middle, 30, 40);
   AssertFormula(Last, 'length', '10');
   AssertFormula(Last, 'angle', '45');
 end;
@@ -305,7 +304,7 @@ begin
   Polar := FPattern.AddOffsetPoint('P', FC, omPolar, '30', '0').Key;
   AssertTrue(StartDrag([FA, Polar], FA));
   MoveTo(10, -30);
-  AssertAt('P', Polar, 140, 70);
+  AssertAnchorAt('P', Polar, 140, 70);
   AssertFormula(Polar, 'length', '50');
   AssertFormula(Polar, 'angle', '36.8699');
 end;
@@ -317,7 +316,7 @@ begin
   Level := FPattern.AddFreePoint('P', 'A.x + 10', '50').Key;
   AssertTrue(StartDrag([FA, Level], FA));
   MoveTo(5, 7);
-  AssertAt('both ways', Level, 15, 57);
+  AssertAnchorAt('both ways', Level, 15, 57);
   AssertFormula(Level, 'x', 'A.x + 10');
 end;
 
@@ -330,7 +329,7 @@ begin
   Crossing := FPattern.AddIntersectPoint('X', FAB, Crossing, False, False, 1).Key;
   AssertTrue(StartDrag([FA, FB, Crossing], FA));
   MoveTo(10, 5);
-  AssertAt('on the moved line', Crossing, 50, 5);
+  AssertAnchorAt('on the moved line', Crossing, 50, 5);
 end;
 
 procedure TTestSelectionDrag.TestOnlyPlacedRefused;
@@ -370,7 +369,7 @@ begin
   FPattern.SetLocked(Offset, True);
   AssertTrue(StartDrag([FA, Offset.Key], FA));
   MoveTo(10, 10);
-  AssertAt('P', Offset.Key, 30, 40);
+  AssertAnchorAt('P', Offset.Key, 30, 40);
 end;
 
 procedure TTestSelectionDrag.TestFormulaRefused;
@@ -390,7 +389,7 @@ begin
   Offset := FPattern.AddOffsetPoint('P', FA, omPolar, '50 / 2', '0').Key;
   AssertTrue(StartDrag([FA, Offset], FA));
   MoveTo(10, 10);
-  AssertAt('P', Offset, 35, 10);
+  AssertAnchorAt('P', Offset, 35, 10);
   AssertFormula(Offset, 'length', '50 / 2');
 end;
 
@@ -404,7 +403,7 @@ begin
   MoveTo(12, 5);
   AssertFormula(Placed, 'x', '50 * 2 + 12');
   AssertFormula(Placed, 'y', '25');
-  AssertAt('A', FA, 12, 5);
+  AssertAnchorAt('A', FA, 12, 5);
 end;
 
 procedure TTestSelectionDrag.TestOneAxis;
@@ -416,8 +415,8 @@ begin
   AssertTrue('an upright guide', FDrag.Guide.Kind = fgLine);
   AssertNear('upright', FDrag.Guide.Start.X, FDrag.Guide.Finish.X);
   MoveTo(12, 5);
-  AssertAt('A only down', FA, 0, 5);
-  AssertAt('P only down', Placed, 100, 25);
+  AssertAnchorAt('A only down', FA, 0, 5);
+  AssertAnchorAt('P only down', Placed, 100, 25);
 end;
 
 procedure TTestSelectionDrag.TestAxesBlockedByTwoPointsRefused;
@@ -436,12 +435,12 @@ begin
   Along := FPattern.AddAlongEdgePoint('P', FAB, False, amLength, '30').Key;
   AssertTrue(StartDrag([FAB, Along], FAB));
   MoveTo(5, 7);
-  AssertAt('follows its line', Along, 35, 7);
+  AssertAnchorAt('follows its line', Along, 35, 7);
   AssertFormula(Along, 'value', '30');
   MoveTo(0, 0);
   AssertTrue(StartDrag([FC, Along], FC));
   MoveTo(5, 7);
-  AssertAt('slides along it', Along, 35, 0);
+  AssertAnchorAt('slides along it', Along, 35, 0);
 end;
 
 procedure TTestSelectionDrag.TestNoteMovesOrFollows;
@@ -452,8 +451,8 @@ begin
   Anchored := FPattern.AddNote('', 'Hem', naPoint, FA, '', '3', '4').Key;
   AssertTrue(StartDrag([FA, FreeNote, Anchored], FA));
   MoveTo(10, 10);
-  AssertAt('free', FreeNote, 20, 30);
-  AssertAt('follows A', Anchored, 13, 14);
+  AssertAnchorAt('free', FreeNote, 20, 30);
+  AssertAnchorAt('follows A', Anchored, 13, 14);
   AssertFormula(Anchored, 'dx', '3');
 end;
 

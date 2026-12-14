@@ -30,10 +30,9 @@ uses
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Note;
 
 type
-  TTestNotes = class(TOSTestCase)
+  TTestNotes = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
-    function Pt(const AName: string; X, Y: double): TPointObject;
+    FLoaded: TPattern;
     // An outline square from (Left, 0), Size across, as a piece
     function Square(const AName: string; Left, Size: double; out TopEdge: string): TPieceObject;
     function Saved: string;
@@ -110,7 +109,7 @@ const
 
 procedure TTestNotes.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FLoaded := TPattern.Create;
 end;
 
@@ -144,14 +143,8 @@ end;
 
 procedure TTestNotes.TearDown;
 begin
+  inherited TearDown;
   FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
-end;
-
-function TTestNotes.Pt(const AName: string; X, Y: double): TPointObject;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y));
-  AssertNotNull(FPattern.LastError, Result);
 end;
 
 function TTestNotes.Square(const AName: string; Left, Size: double; out TopEdge: string): TPieceObject;
@@ -160,10 +153,10 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  A := Pt('', Left, 0);
-  B := Pt('', Left + Size, 0);
-  C := Pt('', Left + Size, Size);
-  D := Pt('', Left, Size);
+  A := AddPoint('', Left, 0);
+  B := AddPoint('', Left + Size, 0);
+  C := AddPoint('', Left + Size, Size);
+  D := AddPoint('', Left, Size);
   TopEdge := FPattern.AddLine(A.Key, B.Key, erOutline).Key;
   FPattern.AddLine(B.Key, C.Key, erOutline);
   FPattern.AddLine(C.Key, D.Key, erOutline);
@@ -200,7 +193,7 @@ var
   A: TPointObject;
   Note: TNoteObject;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   Note := FPattern.AddNote('', 'Stay-stitch', naPoint, A.Key, '', '5', '-3');
   AssertNotNull(FPattern.LastError, Note);
   FPattern.Evaluate;
@@ -217,7 +210,7 @@ var
   Edge: TLineObject;
   Note: TNoteObject;
 begin
-  Edge := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Edge := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Note := FPattern.AddNote('', 'Ease', naEdge, Edge.Key, '0.25', '0', '10');
   AssertNotNull(FPattern.LastError, Note);
   FPattern.Evaluate;
@@ -232,7 +225,7 @@ var
   Edge: TLineObject;
   Note: TNoteObject;
 begin
-  Edge := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Edge := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Note := FPattern.AddNote('', 'Ease', naEdge, Edge.Key, '1.5', '0', '0');
   FPattern.Evaluate;
   AssertTrue(Note.State = esInvalid);
@@ -267,7 +260,7 @@ var
   A: TPointObject;
   Note: TNoteObject;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   Note := FPattern.AddNote('', 'Text', naPoint, A.Key, '', '0', '0');
   FPattern.Evaluate;
   // Divides by zero, an error
@@ -283,7 +276,7 @@ procedure TTestNotes.TestDeletingAnchorRefused;
 var
   A: TPointObject;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   FPattern.AddNote('Stay', 'Text', naPoint, A.Key, '', '0', '0');
   AssertFalse('refused', FPattern.Delete(A));
   AssertTrue('names the note', Pos('Stay', FPattern.LastError) > 0);
@@ -295,7 +288,7 @@ var
   Note: TNoteObject;
   Key: string;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   Note := FPattern.AddNote('', 'Text', naPoint, A.Key, '', '2.5', '3');
   Key := Note.Key;
   FPattern.Evaluate;
@@ -321,8 +314,8 @@ var
   A: TPointObject;
   Edge: TLineObject;
 begin
-  A := Pt('A', 0, 0);
-  Edge := FPattern.AddLine(A.Key, Pt('B', 10, 0).Key);
+  A := AddPoint('A', 0, 0);
+  Edge := FPattern.AddLine(A.Key, AddPoint('B', 10, 0).Key);
   AssertNull('edge as point', FPattern.AddNote('', 'x', naPoint, Edge.Key, '', '0', '0'));
   AssertNull('point as edge', FPattern.AddNote('', 'x', naEdge, A.Key, '0.5', '0', '0'));
   AssertNull('point as piece', FPattern.AddNote('', 'x', naPiece, A.Key, '', '0', '0'));
@@ -350,8 +343,8 @@ var
   Note: TNoteObject;
   Kept: TPointObject;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 0, 0);
+  A := AddPoint('A', 0, 0);
+  B := AddPoint('B', 0, 0);
   Note := FPattern.AddNote('', 'x', naPoint, B.Key, '', '0', '0');
   Kept := FPattern.MergePoints([A.Key, B.Key]);
   AssertNotNull(FPattern.LastError, Kept);
@@ -364,7 +357,7 @@ var
   Note: TNoteObject;
   Reason: string;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   Note := FPattern.AddNote('', 'x', naPoint, A.Key, '', '0', '0');
   FPattern.Evaluate;
   AssertTrue(Reason, DragNote(FPattern, Note, Vec2(25.04, 12), Reason));
@@ -380,7 +373,7 @@ var
   Note: TNoteObject;
   Reason: string;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   Note := FPattern.AddNote('', 'x', naPoint, A.Key, '', 'A.x / 2', '0');
   FPattern.Evaluate;
   AssertFalse(DragNote(FPattern, Note, Vec2(0, 0), Reason));
@@ -394,7 +387,7 @@ var
   Note: TNoteObject;
   Reason: string;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20);
   Note := FPattern.AddNote('', 'x', naPoint, A.Key, '', 'A.x / 2', '0');
   FPattern.Evaluate;
   AssertTrue(Reason, DragNote(FPattern, Note, Vec2(22, 30), Reason, True));
@@ -537,7 +530,7 @@ begin
   AssertEquals('only Back', 1, Length(Pieces));
   AssertTrue(Pieces[0] = Back);
   // Pointing inside Front at a point no piece uses
-  Pointing := FPattern.AddNote('', 'b', naPoint, Pt('Inside', 50, 50).Key, '', '300', '0', DEFAULT_NOTE_SIZE, True, nlDot);
+  Pointing := FPattern.AddNote('', 'b', naPoint, AddPoint('Inside', 50, 50).Key, '', '300', '0', DEFAULT_NOTE_SIZE, True, nlDot);
   FPattern.Evaluate;
   Pieces := FPattern.NotePieces(Pointing);
   AssertEquals('where its tip is', 1, Length(Pieces));
@@ -567,7 +560,7 @@ var
 begin
   Front := Square('Front', 0, 100, Top);
   FPattern.AddNote('', 'a', naPiece, Front.Key, '', '0', '0');
-  Late := Pt('Late', 50, 0);
+  Late := AddPoint('Late', 50, 0);
   // A notch on a newer point moves the piece down the file
   AssertTrue(FPattern.LastError, FPattern.AddPointNotch(Front, Late.Key));
   AssertTrue(Err, LoadPatternFromText(FLoaded, Saved, Err));
@@ -612,7 +605,7 @@ procedure TTestNotes.TestBoundsIncludeNotes;
 var
   Bounds: TRect2;
 begin
-  Pt('A', 0, 0);
+  AddPoint('A', 0, 0);
   FPattern.AddNote('', 'Far away', naFree, '', '', '300', '200');
   FPattern.Evaluate;
   AssertTrue(PatternBounds(FPattern, Bounds));
@@ -692,7 +685,7 @@ var
   Rows: TObjectRowArray;
   A: TPointObject;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0);
   FPattern.AddNote('', 'Stay-stitch' + #10 + 'the neckline', naFree, '', '', '0', '0');
   FPattern.Evaluate;
   Rows := ObjectRows(FPattern, ofNotes, '');
@@ -709,7 +702,7 @@ var
   Options: TDraftSVGOptions;
   Text: string;
 begin
-  Pt('A', 0, 0);
+  AddPoint('A', 0, 0);
   FPattern.AddNote('', 'For {pattern.name}' + #10 + 'Line <two>', naFree, '', '', '10', '10');
   FPattern.AddNote('', 'Mine', naFree, '', '', '10', '30', DEFAULT_NOTE_SIZE, False);
   FPattern.Evaluate;
@@ -746,7 +739,7 @@ var
   Line: TLineObject;
   Note: TNoteObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Note := FPattern.AddNote('', 'Seam {=Line_A_B.length} mm', naEdge, Line.Key, '0.5', '0', '5');
   AssertNotNull(FPattern.LastError, Note);
   AssertEquals('one value', 1, Note.ValueCount);
@@ -774,7 +767,7 @@ var
   Line: TLineObject;
   Note: TNoteObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Note := FPattern.AddNote('', 'Seam {=Line_A_B.length}', naFree, '', '', '0', '0');
   AssertEquals('stored by ID', 'Seam {=' + Note.Field('value1').StoredText + '}', Note.StoredText);
   AssertEquals('no name stored', 0, Pos('Line_A_B', Note.StoredText));
@@ -787,7 +780,7 @@ procedure TTestNotes.TestDraftValueIsAnInput;
 var
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   FPattern.AddNote('Length', '{=Line_A_B.length}', naFree, '', '', '0', '0');
   FPattern.Evaluate;
   AssertFalse('refused', FPattern.Delete(Line));
@@ -798,7 +791,7 @@ procedure TTestNotes.TestDraftValueRefused;
 var
   Note: TNoteObject;
 begin
-  Pt('A', 0, 0);
+  AddPoint('A', 0, 0);
   Note := FPattern.AddNote('', 'Before', naFree, '', '', '0', '0');
   AssertFalse('unknown name', FPattern.SetNoteText(Note, 'x {=Nope.length}'));
   AssertEquals('names the field', NOTE_TEXT_FIELD, FPattern.LastErrorField);
@@ -817,7 +810,7 @@ var
   A: TPointObject;
   Note: TNoteObject;
 begin
-  A := Pt('A', 10, 0);
+  A := AddPoint('A', 10, 0);
   Note := FPattern.AddNote('', 'x is {=A.x}', naFree, '', '', '0', '0');
   FPattern.Evaluate;
   AssertEquals('x is 10', Note.ShownText);
@@ -842,7 +835,7 @@ procedure TTestNotes.TestDraftValueRoundTrip;
 var
   Note: TNoteObject;
 begin
-  FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   FPattern.AddNote('Hem', 'Hem {=Line_A_B.length} mm' + #10 + 'and {=A.x + 1}', naFree, '', '', '0', '0');
   FPattern.Evaluate;
   Note := TNoteObject(Reloaded.FindObject('Hem'));
@@ -856,7 +849,7 @@ var
   A: TPointObject;
   Note: TNoteObject;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0);
   AssertNull('free callout', FPattern.AddNote('', 'x', naFree, '', '', '0', '0', DEFAULT_NOTE_SIZE, True, nlArrow));
   Note := FPattern.AddNote('', 'x', naFree, '', '', '0', '0');
   AssertFalse('free note cannot get a leader', FPattern.SetNoteLeader(Note, nlDot));
@@ -873,7 +866,7 @@ var
   Note: TNoteObject;
   Text: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0);
   Note := FPattern.AddNote('Call', 'x', naPoint, A.Key, '', '10', '0', DEFAULT_NOTE_SIZE, True, nlDot);
   FPattern.SetNoteAlign(Note, taCentre);
   FPattern.SetNoteBoxed(Note, True);
@@ -901,8 +894,8 @@ var
   Note: TNoteObject;
   Err: string;
 begin
-  A := Pt('A', 0, 0);
-  Line := FPattern.AddLine(A.Key, Pt('B', 100, 0).Key);
+  A := AddPoint('A', 0, 0);
+  Line := FPattern.AddLine(A.Key, AddPoint('B', 100, 0).Key);
   Note := FPattern.AddNote('', 'x', naPoint, A.Key, '', '10', '5', DEFAULT_NOTE_SIZE, True, nlArrow);
   FPattern.Evaluate;
   AssertTrue(FPattern.LastError, FPattern.SetNoteAnchor(Note, naEdge, Line.Key, 0.5));
@@ -964,8 +957,8 @@ var
   Snap: TSnap;
   Note: TNoteObject;
 begin
-  A := Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  A := AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   FPattern.Evaluate;
   Snap := FindSnap(FPattern, Vec2(1, 1), 3);
   Note := CalloutFromSnap(FPattern, Snap, Vec2(1, 1), Vec2(20, 30), 'Here', nlArrow);
@@ -986,8 +979,8 @@ var
   Snap: TSnap;
   Note: TNoteObject;
 begin
-  Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  B := AddPoint('B', 100, 0);
   FPattern.Evaluate;
   Note := CalloutFromSnap(FPattern, FindSnap(FPattern, Vec2(0, 0), 3), Vec2(0, 0), Vec2(20, 30), 'x', nlArrow);
   FPattern.Evaluate;
@@ -1004,7 +997,7 @@ var
   A: TPointObject;
   Note, Plain: TNoteObject;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0);
   Note := FPattern.AddNote('', 'x', naPoint, A.Key, '', '20', '20', DEFAULT_NOTE_SIZE, True, nlArrow);
   Plain := FPattern.AddNote('', 'y', naPoint, A.Key, '', '40', '20');
   FPattern.Evaluate;
@@ -1018,7 +1011,7 @@ var
   A: TPointObject;
   Note: TNoteObject;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0);
   Note := FPattern.AddNote('', 'At {=A.x}', naPoint, A.Key, '', '20', '20', DEFAULT_NOTE_SIZE, True, nlArrow);
   AssertEquals('Callout', TypeCaption(Note));
   AssertEquals('Value 1', FieldCaption(Note.ValueField(0)));
@@ -1030,7 +1023,7 @@ var
   Note: TNoteObject;
   Text: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0);
   Note := FPattern.AddNote('', 'Centred', naPoint, A.Key, '', '20', '20', DEFAULT_NOTE_SIZE, True, nlDot);
   FPattern.SetNoteBoxed(Note, True);
   FPattern.SetNoteAlign(Note, taCentre);

@@ -28,11 +28,9 @@ uses
   SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Pattern, Sloper.Core.Draft, Sloper.Core.Piece;
 
 type
-  TTestPropertyText = class(TOSTestCase)
+  TTestPropertyText = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     FEdges: TRectangleEdges;
-    function Pt(const AName: string; X: double = 0; Y: double = 0): string;
     // A 200 by 100 piece from the origin, named Panel
     function Panel: TPieceObject;
     // The same outline again, as another piece over the first
@@ -66,23 +64,16 @@ uses
 procedure TTestPropertyText.SetUp;
 begin
   inherited SetUp;
-  FPattern := TPattern.Create;
 end;
 
 procedure TTestPropertyText.TearDown;
 begin
-  FreeAndNil(FPattern);
   inherited TearDown;
-end;
-
-function TTestPropertyText.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
 end;
 
 function TTestPropertyText.Panel: TPieceObject;
 begin
-  AssertTrue(FPattern.LastError, FPattern.AddRectangle(Pt('O'), '200', '100', erOutline, FEdges));
+  AssertTrue(FPattern.LastError, FPattern.AddRectangle(AddPoint('O', 0, 0).Key, '200', '100', erOutline, FEdges));
   Result := PanelCopy('Panel');
 end;
 
@@ -103,7 +94,7 @@ end;
 procedure TTestPropertyText.TestPlainPointIsNotMarking;
 begin
   Panel;
-  AssertEquals('-', MarkedOnText(FPattern, TDraftObject(FPattern.FindNode(Pt('Plain', 50, 50)))));
+  AssertEquals('-', MarkedOnText(FPattern, TDraftObject(FPattern.FindNode(AddPoint('Plain', 50, 50).Key))));
 end;
 
 procedure TTestPropertyText.TestMarkerOutsidePieces;
@@ -111,7 +102,7 @@ var
   Key: string;
 begin
   Panel;
-  Key := Pt('Far', 500, 500);
+  Key := AddPoint('Far', 500, 500).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole));
   FPattern.Evaluate;
   AssertEquals('No piece', MarkedOnText(FPattern, TDraftObject(FPattern.FindNode(Key))));
@@ -122,7 +113,7 @@ var
   Key: string;
 begin
   Panel;
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole));
   FPattern.Evaluate;
   AssertEquals('Panel', MarkedOnText(FPattern, TDraftObject(FPattern.FindNode(Key))));
@@ -134,7 +125,7 @@ var
 begin
   Panel;
   PanelCopy('Lining');
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmMatch));
   FPattern.Evaluate;
   AssertEquals('Panel, Lining', MarkedOnText(FPattern, TDraftObject(FPattern.FindNode(Key))));
@@ -145,7 +136,7 @@ var
   Line: TLineObject;
 begin
   Panel;
-  Line := FPattern.AddLine(Pt('P1', 50, 20), Pt('P2', 50, 80), erPlacement);
+  Line := FPattern.AddLine(AddPoint('P1', 50, 20).Key, AddPoint('P2', 50, 80).Key, erPlacement);
   AssertNotNull(FPattern.LastError, Line);
   FPattern.Evaluate;
   AssertEquals('Panel', MarkedOnText(FPattern, Line));
@@ -155,7 +146,7 @@ procedure TTestPropertyText.TestNoteOnPoint;
 var
   Note: TNoteObject;
 begin
-  Note := FPattern.AddNote('', 'Stay-stitch', naPoint, Pt('A', 10, 20), '', '5', '-3');
+  Note := FPattern.AddNote('', 'Stay-stitch', naPoint, AddPoint('A', 10, 20).Key, '', '5', '-3');
   AssertNotNull(FPattern.LastError, Note);
   AssertEquals('Point A', NoteAnchorText(FPattern, Note));
 end;
@@ -165,7 +156,7 @@ var
   Edge: TLineObject;
   Note: TNoteObject;
 begin
-  Edge := FPattern.AddLine(Pt('A'), Pt('B', 100, 0));
+  Edge := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   AssertTrue(FPattern.LastError, FPattern.Rename(Edge, 'Hem'));
   Note := FPattern.AddNote('', 'Ease', naEdge, Edge.Key, '0.25', '0', '10');
   AssertNotNull(FPattern.LastError, Note);
@@ -194,7 +185,7 @@ procedure TTestPropertyText.TestNoteAfterMadeFree;
 var
   Note: TNoteObject;
 begin
-  Note := FPattern.AddNote('', 'Stay-stitch', naPoint, Pt('A', 10, 20), '', '5', '-3');
+  Note := FPattern.AddNote('', 'Stay-stitch', naPoint, AddPoint('A', 10, 20).Key, '', '5', '-3');
   FPattern.Evaluate;
   AssertTrue(FPattern.LastError, FPattern.MakeNoteFree(Note));
   Note := TNoteObject(FPattern.FindNode(Note.Key));
