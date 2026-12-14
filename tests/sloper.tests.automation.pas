@@ -42,6 +42,8 @@ type
     FConnection: TApiConnection;
     FClientEvents: string;
     FWriteAllowed: boolean;
+    // What the window answers instead of the API, when set
+    FScriptedReply: string;
     function Request(const Line: string): string;
     procedure ClientChanged(Connected: boolean);
     function ConfirmWrite(const Path: string): boolean;
@@ -73,6 +75,14 @@ type
     procedure TestWindowState;
     procedure TestEndpointRemovedOnStop;
     procedure TestLongSocketPathRefused;
+    procedure TestReplyNotJSON;
+    procedure TestReplyWithoutResult;
+    procedure TestErrorWithItsField;
+    procedure TestLineThatDoesNotParse;
+    procedure TestNoWindowAnswersTheLine;
+    // An endpoint left by a window that closed without tidying up
+    procedure TestStaleEndpointPassedOver;
+    procedure TestWrongTokenEndpointPassedOver;
   end;
 
 implementation
@@ -95,6 +105,7 @@ begin
   FApi.OpensFiles := False;
   FApi.OnConfirmWrite := @ConfirmWrite;
   FWriteAllowed := True;
+  FScriptedReply := '';
   FClientEvents := '';
   FListener := nil;
   FConnection := TApiConnection.Create;
@@ -112,6 +123,8 @@ end;
 
 function TTestAutomation.Request(const Line: string): string;
 begin
+  if FScriptedReply <> '' then
+    Exit(FScriptedReply);
   Result := FApi.HandleLine(Line);
 end;
 
@@ -400,6 +413,108 @@ begin
     RemoveDir(Deep);
   end;
   {$ENDIF}
+end;
+
+procedure TTestAutomation.TestReplyNotJSON;
+begin
+  Listen;
+  FScriptedReply := 'not json';
+  AssertTrue(Call('list_objects').StartsWith('error ' + IntToStr(RPC_INTERNAL_ERROR)));
+end;
+
+procedure TTestAutomation.TestReplyWithoutResult;
+begin
+  Listen;
+  FScriptedReply := '{"jsonrpc": "2.0", "id": 1}';
+  AssertEquals('error ' + IntToStr(RPC_INTERNAL_ERROR) + ': ' + rsConnectLost, Call('list_objects'));
+end;
+
+// The field and place of a formula's mistake come through, for the caller to show
+procedure TTestAutomation.TestErrorWithItsField;
+var
+  Params: TJSONObject;
+begin
+  Listen;
+  FScriptedReply := '{"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Bad formula", ' +
+    '"data": {"field": "x", "position": 3}}}';
+  Params := TJSONObject.Create;
+  try
+    try
+      FConnection.CallMethod('set_formula', Params).Free;
+      Fail('not refused');
+    except
+      on Failure: EApiError do
+      begin
+        AssertEquals(-32602, Failure.Code);
+        AssertEquals('Bad formula', Failure.Message);
+        AssertEquals('x', Failure.FieldName);
+        AssertEquals(3, Failure.Position);
+      end;
+    end;
+  finally
+    FreeAndNil(Params);
+  end;
+end;
+
+// Passed to the window, which answers it with a parse error
+procedure TTestAutomation.TestLineThatDoesNotParse;
+var
+  Reply: string;
+begin
+  Listen;
+  Reply := FConnection.HandleLine('{not json');
+  AssertTrue(Reply, Pos('"error"', Reply) > 0);
+  AssertTrue(Reply, Pos(IntToStr(RPC_PARSE_ERROR), Reply) > 0);
+end;
+
+procedure TTestAutomation.TestNoWindowAnswersTheLine;
+var
+  Reply: string;
+begin
+  Reply := FConnection.HandleLine('{"jsonrpc": "2.0", "id": 7, "method": "evaluate"}');
+  AssertTrue(Reply, Pos('"error"', Reply) > 0);
+  AssertTrue(Reply, Pos(IntToStr(RPC_REFUSED), Reply) > 0);
+  AssertTrue('to its id: ' + Reply, Pos('7', Reply) > 0);
+  AssertEquals('a notification gets no answer', '', FConnection.HandleLine('{"jsonrpc": "2.0", "method": "evaluate"}'));
+end;
+
+procedure TTestAutomation.TestStaleEndpointPassedOver;
+var
+  Stale: TAutomationEndpoint;
+  Err: string;
+begin
+  Stale := AutomationEndpointFor(FFolder, 999999);
+  Stale.Token := 'abc';
+  AssertTrue(Err, ForceDirectories(FFolder));
+  AssertTrue(Err, WriteAutomationEndpoint(Stale, Err));
+  try
+    AssertEquals('one endpoint', 1, Length(ReadAutomationEndpoints));
+    AssertEquals('error ' + IntToStr(RPC_REFUSED) + ': ' + rsConnectNoWindow, Call('list_objects'));
+    AssertFalse(FConnection.Connected);
+  finally
+    DeleteFile(Stale.InfoPath);
+  end;
+end;
+
+procedure TTestAutomation.TestWrongTokenEndpointPassedOver;
+var
+  Wrong: TAutomationEndpoint;
+  Err: string;
+begin
+  Listen;
+  // The window's socket, but not its token, and its own endpoint file gone
+  Wrong := AutomationEndpointFor(FFolder, 999999);
+  Wrong.SocketPath := FListener.Endpoint.SocketPath;
+  Wrong.Port := FListener.Endpoint.Port;
+  Wrong.Token := StringOfChar('0', Length(FListener.Endpoint.Token));
+  AssertTrue(Err, WriteAutomationEndpoint(Wrong, Err));
+  AssertTrue(DeleteFile(FListener.Endpoint.InfoPath));
+  try
+    AssertEquals('error ' + IntToStr(RPC_REFUSED) + ': ' + rsConnectNoWindow, Call('list_objects'));
+    AssertFalse(FConnection.Connected);
+  finally
+    DeleteFile(Wrong.InfoPath);
+  end;
 end;
 
 initialization
