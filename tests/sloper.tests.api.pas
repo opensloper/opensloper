@@ -190,7 +190,7 @@ type
 implementation
 
 uses
-  base64, Sloper.Output.Layout,
+  base64, Sloper.Output.Layout, Sloper.Core.Geometry,
   Sloper.Core.Arrange, Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Variables,
   Sloper.Core.Draft, Sloper.Core.PieceDetect, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Features;
 
@@ -522,11 +522,11 @@ begin
   Call('create_piece', '{"x": 50, "y": 50, "name": "Flap"}');
   Call('add_edge', '{"type": "offsetEdge", "edges": ["Line_B_C", "Line_A_B"], "distance": 6, "side": "inside", "piece": "Flap", "role": "stitch", "name": "Topstitch"}');
   AssertEquals('valid', Answer.Get('state', ''));
-  AssertEquals('94 and 94 mm, trimmed at the corner', 188, Answer.Get('length', 0.0), 1e-6);
+  AssertEquals('94 and 94 mm, trimmed at the corner', 188, Answer.Get('length', 0.0), FINE_TOLERANCE);
   Call('get_object', '{"name": "Flap"}');
   AssertEquals('on the piece', 1, Answer.Get('markings', 0));
   Call('add_edge', '{"type": "offsetEdge", "edges": ["Line_A_B", "Line_B_C"], "distance": 5, "side": "left"}');
-  AssertEquals('outside the corner, mitred', 210, Answer.Get('length', 0.0), 1e-6);
+  AssertEquals('outside the corner, mitred', 210, Answer.Get('length', 0.0), FINE_TOLERANCE);
   Call('add_edge', '{"type": "offsetEdge", "edges": ["Line_A_B", "Line_C_D"], "distance": 5, "side": "left"}');
   AssertEquals(rsPatternRunNotJoined, ErrorText);
   Call('add_edge', '{"type": "offsetEdge", "edges": ["Line_A_B"], "distance": 5, "side": "inside"}');
@@ -549,7 +549,7 @@ begin
   AssertEquals('valid', Answer.Get('state', ''));
   Call('add_material', '{"name": "Leather"}');
   Call('set_material', '{"material": "Leather", "allowance": 0}');
-  AssertEquals(0, TJSONArray(Answer.Find('materials')).Objects[1].Get('allowance', -1.0), 1e-9);
+  AssertEquals(0, TJSONArray(Answer.Find('materials')).Objects[1].Get('allowance', -1.0), EXACT_TOLERANCE);
 end;
 
 // The Features tab's zip, in one call and one undo step
@@ -735,8 +735,8 @@ begin
   AssertEquals('Flap', Answer.Get('name', ''));
   Call('add_point', '{"type": "circleCirclePoint", "name": "C", "centreA": "O", "radiusA": 50, "centreB": "P", "radiusB": 50, "pick": 1}');
   Call('get_object', '{"name": "C"}');
-  AssertEquals(30, Answer.Get('x', 0.0), 1e-6);
-  AssertEquals('up, on the left going from O to P', -40, Answer.Get('y', 0.0), 1e-6);
+  AssertEquals(30, Answer.Get('x', 0.0), FINE_TOLERANCE);
+  AssertEquals('up, on the left going from O to P', -40, Answer.Get('y', 0.0), FINE_TOLERANCE);
   Call('create_piece', '{"x": -40, "y": 0, "name": "Base"}');
   AssertEquals('valid', Answer.Get('state', ''));
 end;
@@ -763,8 +763,8 @@ begin
   AssertEquals('tint', List.Objects[1].Get('fill', ''));
   Call('set_material', '{"material": "Silk", "width": 1400, "length": 600, "allowTurns": true}');
   List := TJSONArray(Answer.Find('materials'));
-  AssertEquals(1400, List.Objects[1].Get('width', 0.0), 1e-9);
-  AssertEquals(600, List.Objects[1].Get('length', 0.0), 1e-9);
+  AssertEquals(1400, List.Objects[1].Get('width', 0.0), EXACT_TOLERANCE);
+  AssertEquals(600, List.Objects[1].Get('length', 0.0), EXACT_TOLERANCE);
   AssertTrue(List.Objects[1].Get('allowTurns', False));
   AssertFalse('Main has no size', Assigned(List.Objects[0].Find('width')));
   Call('set_material', '{"material": "Silk", "width": 0}');
@@ -1000,7 +1000,7 @@ begin
   Call('add_edge', '{"type": "curvePath", "name": "Arm", "nodes": [{"point": "P", "angle": 0, "lengthOut": 30}, ' +
     '{"point": "Q", "angleIn": 0, "angle": 270, "lengthIn": 30, "lengthOut": 30}, {"point": "R", "angle": 270, "lengthIn": 30}]}');
   AssertEquals('0', Answer.Objects['formulas'].Strings['node2.angleIn']);
-  AssertEquals('the corner keeps its length', 200, Answer.Floats['length'], 0.01);
+  AssertEquals('the corner keeps its length', 200, Answer.Floats['length'], LOOSE_TOLERANCE);
   Call('set_corner_node', '{"name": "Arm", "point": "Q", "corner": false}');
   AssertFalse('smooth', Assigned(Answer.Objects['formulas'].Find('node2.angleIn')));
   Call('set_corner_node', '{"name": "Arm", "point": "Q", "corner": false}');
@@ -1156,7 +1156,7 @@ begin
   AssertFalse('so not modified', Answer.Get('modified', True));
   Call('get_object', '{"name": "B"}');
   AssertEquals('worked out', 'valid', Answer.Get('state', ''));
-  AssertNear('waist / 4 + ease', 210, Answer.Get('x', 0.0), 1e-9);
+  AssertNear('waist / 4 + ease', 210, Answer.Get('x', 0.0), EXACT_TOLERANCE);
 end;
 
 procedure TTestAPI.TestSaveText;
@@ -1172,7 +1172,7 @@ begin
   AssertTrue('the measurement file kept', Pos('"' + ExtractFileName(FSetPath) + '"', Text) > 0);
   Call('open', '{"text": "' + StringToJSONString(Text) + '"}');
   Call('get_object', '{"name": "ease"}');
-  AssertNear('the edit kept', 20, Answer.Get('value', 0.0), 1e-9);
+  AssertNear('the edit kept', 20, Answer.Get('value', 0.0), EXACT_TOLERANCE);
   AssertTrue('the file untouched', ReadTextFile(FPatternPath, Text, FAskedToWrite));
   AssertEquals('still ten', 0, Pos('"20"', Text));
 end;
@@ -2036,15 +2036,15 @@ begin
   AssertEquals('angle', '90', FormulaOf(Answer, 'angle'));
   Call('get_object', '{"name": "A_r1"}');
   AssertEquals('copy', 'pointCopy', Answer.Get('type', ''));
-  AssertEquals('x', 0, Answer.Get('x', 99.0), 0.001);
-  AssertEquals('y, a quarter anticlockwise is up', -10, Answer.Get('y', 99.0), 0.001);
+  AssertEquals('x', 0, Answer.Get('x', 99.0), DEFAULT_TOLERANCE);
+  AssertEquals('y, a quarter anticlockwise is up', -10, Answer.Get('y', 99.0), DEFAULT_TOLERANCE);
   Call('add_transform', '{"type": "mirror", "sources": ["A"], "axis": {"a": "P", "b": "Q"}}');
   AssertEquals('mirror', 'mirror', Answer.Get('type', ''));
   Call('get_object', '{"name": "A_m1"}');
-  AssertEquals('across', -10, Answer.Get('x', 99.0), 0.001);
+  AssertEquals('across', -10, Answer.Get('x', 99.0), DEFAULT_TOLERANCE);
   Call('add_transform', '{"type": "move", "sources": ["A"], "dx": 5, "dy": 6}');
   Call('get_object', '{"name": "A_t1"}');
-  AssertEquals('moved', 15, Answer.Get('x', 99.0), 0.001);
+  AssertEquals('moved', 15, Answer.Get('x', 99.0), DEFAULT_TOLERANCE);
   Call('add_transform', '{"type": "mirror", "sources": ["A"]}');
   AssertEquals('no axis', RPC_INVALID_PARAMS, ErrorCode);
   Call('add_transform', '{"type": "turn", "sources": ["A"]}');
@@ -2116,7 +2116,7 @@ begin
   Call('create_piece', '{"name": "Front", "x": 50, "y": 50}');
   Call('add_seam', '{"sideA": [{"piece": "Front", "edge": "Line_A_B"}], "sideB": [{"piece": "Front", "edge": "Line_C_D"}], "name": "Hem", "ease": 5}');
   AssertEquals('type', 'seam', Answer.Get('type', ''));
-  AssertEquals('lengths', Answer.Get('lengthA', 0.0), Answer.Get('lengthB', -1.0), 0.001);
+  AssertEquals('lengths', Answer.Get('lengthA', 0.0), Answer.Get('lengthB', -1.0), DEFAULT_TOLERANCE);
   AssertTrue('5 mm of ease is out of tolerance', Answer.Get('outOfTolerance', False));
   AssertEquals('ease formula', '5', FormulaOf(Answer, 'ease'));
   Call('flip_seam', '{"name": "Hem"}');
@@ -2150,16 +2150,16 @@ begin
   Call('add_note', '{"svg": "' + StringToJSONString(LOGO) + '", "anchor": {"point": "A"}, "name": "Logo"}');
   AssertEquals('added', 'note', Answer.Get('type', ''));
   Stamp := Answer.Objects['stamp'];
-  AssertEquals('width', 20, Stamp.Get('width', 0.0), 0.001);
-  AssertEquals('height', 10, Stamp.Get('height', 0.0), 0.001);
+  AssertEquals('width', 20, Stamp.Get('width', 0.0), DEFAULT_TOLERANCE);
+  AssertEquals('height', 10, Stamp.Get('height', 0.0), DEFAULT_TOLERANCE);
   AssertEquals('one path', 1, Stamp.Get('paths', 0));
   AssertNull('no warnings', Answer.Find('warnings'));
   Call('set_text', '{"name": "Logo", "scale": 2}');
-  AssertEquals('scaled', 40, Answer.Objects['stamp'].Get('width', 0.0), 0.001);
+  AssertEquals('scaled', 40, Answer.Objects['stamp'].Get('width', 0.0), DEFAULT_TOLERANCE);
   Call('set_text', '{"name": "Logo", "scale": 0}');
   AssertEquals('bad scale', RPC_REFUSED, ErrorCode);
   Call('set_text', '{"name": "Logo", "svg": "' + StringToJSONString(IN_PIXELS) + '"}');
-  AssertEquals('new drawing at the scale kept', 50.8, Answer.Objects['stamp'].Get('width', 0.0), 0.001);
+  AssertEquals('new drawing at the scale kept', 50.8, Answer.Objects['stamp'].Get('width', 0.0), DEFAULT_TOLERANCE);
   AssertEquals('pixels warned', 1, Answer.Arrays['warnings'].Count);
   Call('render');
   AssertTrue('drawn as paths', Pos('fill="#000000"', Answer.Get('svg', '')) > 0);
@@ -2174,20 +2174,20 @@ begin
   AddSquare;
   Call('add_note', '{"text": "Stay-stitch", "anchor": {"point": "A"}, "dx": 5, "dy": "-3", "name": "Stay"}');
   AssertEquals('type', 'note', Answer.Get('type', ''));
-  AssertEquals('x', 5, Answer.Get('x', 0.0), 0.001);
-  AssertEquals('y', -3, Answer.Get('y', 0.0), 0.001);
+  AssertEquals('x', 5, Answer.Get('x', 0.0), DEFAULT_TOLERANCE);
+  AssertEquals('y', -3, Answer.Get('y', 0.0), DEFAULT_TOLERANCE);
   AssertEquals('anchor', 'point', Answer.Get('anchor', ''));
   AssertTrue('prints', Answer.Get('print', False));
   Call('add_note', '{"text": "Ease", "anchor": {"edge": "Line_A_B", "position": 0.5}, "dy": 10, "size": 14, "print": false}');
-  AssertEquals('halfway', 50, Answer.Get('x', 0.0), 0.001);
-  AssertEquals('size', 14, Answer.Get('size', 0.0), 0.001);
+  AssertEquals('halfway', 50, Answer.Get('x', 0.0), DEFAULT_TOLERANCE);
+  AssertEquals('size', 14, Answer.Get('size', 0.0), DEFAULT_TOLERANCE);
   Call('add_note', '{"text": "Free", "x": 7, "y": 8}');
   AssertEquals('free', 'free', Answer.Get('anchor', ''));
   Call('set_text', '{"name": "Stay", "text": "Stay-stitch neckline", "size": 12}');
   AssertEquals('text', 'Stay-stitch neckline', Answer.Get('text', ''));
-  AssertEquals('new size', 12, Answer.Get('size', 0.0), 0.001);
+  AssertEquals('new size', 12, Answer.Get('size', 0.0), DEFAULT_TOLERANCE);
   Call('set_formula', '{"name": "Stay", "field": "dx", "formula": "20"}');
-  AssertEquals('offset through set_formula', 20, Answer.Get('x', 0.0), 0.001);
+  AssertEquals('offset through set_formula', 20, Answer.Get('x', 0.0), DEFAULT_TOLERANCE);
   Call('render');
   AssertTrue('drawn', Pos('Stay-stitch neckline', Answer.Get('svg', '')) > 0);
   AssertEquals('screen-only left out', 0, Pos('>Ease<', Answer.Get('svg', '')));

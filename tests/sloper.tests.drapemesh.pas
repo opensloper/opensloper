@@ -34,14 +34,11 @@ const
   AREA_TOLERANCE = 1e-6;
 
 type
-  TTestDrapeMesh = class(TOSTestCase)
+  TTestDrapeMesh = class(TPatternTestCase)
   private
     FDrape: TDrape;
-    FPattern: TPattern;
     FSource: TPatternSource;
     // A piece with straight edges between the points, as drafted
-    function Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-    function EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
     function Side(const Pieces: array of TPieceObject; const EdgeKeys: array of string): TSeamSide;
     function Place(Piece: TPieceObject; Copy: integer; X: double): integer;
     // A front and a back, joined by a side seam 200 long
@@ -81,55 +78,16 @@ procedure TTestDrapeMesh.SetUp;
 begin
   FDrape := TDrape.Create;
   FSource := FDrape.AddSource('dress.sloper', '', '');
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FSource.Pattern := FPattern;
 end;
 
 procedure TTestDrapeMesh.TearDown;
 begin
   // The source owns the pattern
+  FPattern := nil;
+  inherited TearDown;
   FreeAndNil(FDrape);
-end;
-
-function TTestDrapeMesh.Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-var
-  Keys: array of string;
-  Index: integer;
-  Path: TPiecePath;
-begin
-  Keys := nil;
-  SetLength(Keys, Length(Xs));
-  for Index := 0 to High(Xs) do
-    Keys[Index] := FPattern.AddFreePoint('', FloatToStr(Xs[Index]), FloatToStr(Ys[Index])).Key;
-  Path := nil;
-  SetLength(Path, Length(Keys));
-  for Index := 0 to High(Keys) do
-  begin
-    Path[Index].EdgeKey := FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod Length(Keys)], erOutline).Key;
-    Path[Index].Reversed := False;
-  end;
-  FPattern.Evaluate;
-  Result := FPattern.AddPiece(AName, Path, '10');
-  AssertNotNull(FPattern.LastError, Result);
-  FPattern.Evaluate;
-end;
-
-function TTestDrapeMesh.EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
-var
-  Index: integer;
-  Edge: TEdgeObject;
-  Start, Finish: TVec2;
-begin
-  for Index := 0 to High(Piece.Path) do
-  begin
-    Edge := TEdgeObject(FPattern.FindNode(Piece.Path[Index].EdgeKey));
-    Start := Edge.PointAtLength(0);
-    Finish := Edge.PointAtLength(Edge.Length);
-    if (PointsNear(Start, A) and PointsNear(Finish, B)) or (PointsNear(Start, B) and PointsNear(Finish, A)) then
-      Exit(Edge.Key);
-  end;
-  Fail('No edge');
-  Result := '';
 end;
 
 function TTestDrapeMesh.Side(const Pieces: array of TPieceObject; const EdgeKeys: array of string): TSeamSide;
@@ -154,8 +112,8 @@ end;
 procedure TTestDrapeMesh.FrontAndBack(out Front, Back: TPieceObject; BackHeight: double);
 begin
   // Clockwise, as drafted: the side seam runs down both edges
-  Front := Shape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
-  Back := Shape('Back', [200, 300, 300, 200], [0, 0, BackHeight, BackHeight]);
+  Front := AddShape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
+  Back := AddShape('Back', [200, 300, 300, 200], [0, 0, BackHeight, BackHeight]);
   AssertNotNull(FPattern.LastError, FPattern.AddSeam('Side', Side([Front], [EdgeBetween(Front, Vec2(120, 0), Vec2(120, 200))]),
     Side([Back], [EdgeBetween(Back, Vec2(200, 0), Vec2(200, BackHeight))])));
   FPattern.Evaluate;
@@ -263,7 +221,7 @@ var
   Apex, Own, Theirs: TVec2;
 begin
   Apex := Vec2(50, 60);
-  Piece := Shape('Skirt', [0, 40, Apex.X, 60, 100, 100, 0], [0, 0, Apex.Y, 0, 0, 150, 150]);
+  Piece := AddShape('Skirt', [0, 40, Apex.X, 60, 100, 100, 0], [0, 0, Apex.Y, 0, 0, 150, 150]);
   AssertNotNull(FPattern.LastError, FPattern.AddSeam('Dart', Side([Piece], [EdgeBetween(Piece, Vec2(40, 0), Apex)]),
     Side([Piece], [EdgeBetween(Piece, Apex, Vec2(60, 0))])));
   FPattern.Evaluate;
@@ -292,9 +250,9 @@ var
   Theirs: TVec2;
 begin
   // A cap 200 long sewn to two edges 100 long, one after the other
-  Cap := Shape('Cap', [0, 200, 200, 0], [300, 300, 400, 400]);
-  Front := Shape('Front', [0, 100, 100, 0], [0, 0, 100, 100]);
-  Back := Shape('Back', [300, 400, 400, 300], [0, 0, 100, 100]);
+  Cap := AddShape('Cap', [0, 200, 200, 0], [300, 300, 400, 400]);
+  Front := AddShape('Front', [0, 100, 100, 0], [0, 0, 100, 100]);
+  Back := AddShape('Back', [300, 400, 400, 300], [0, 0, 100, 100]);
   AssertNotNull(FPattern.LastError, FPattern.AddSeam('Armhole', Side([Cap], [EdgeBetween(Cap, Vec2(0, 300), Vec2(200, 300))]),
     Side([Front, Back], [EdgeBetween(Front, Vec2(0, 100), Vec2(100, 100)), EdgeBetween(Back, Vec2(300, 100), Vec2(400, 100))])));
   FPattern.Evaluate;
@@ -461,7 +419,7 @@ var
   Meshing: TDrapeMeshing;
   Pair: TDrapeSeamPair;
 begin
-  Back := Shape('Back', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Back := AddShape('Back', [0, 100, 100, 0], [0, 0, 200, 200]);
   Centre := EdgeBetween(Back, Vec2(0, 0), Vec2(0, 200));
   Seam := FPattern.AddSeam('Centre', Side([Back], [Centre]), Side([Back], [Centre]));
   AssertNotNull(FPattern.LastError, Seam);
@@ -492,7 +450,7 @@ var
   Meshing: TDrapeMeshing;
   Pair: TDrapeSeamPair;
 begin
-  Body := Shape('Body', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Body := AddShape('Body', [0, 100, 100, 0], [0, 0, 200, 200]);
   AssertNotNull(FPattern.LastError, FPattern.AddSeam('Sides', Side([Body], [EdgeBetween(Body, Vec2(0, 0), Vec2(0, 200))]),
     Side([Body], [EdgeBetween(Body, Vec2(100, 0), Vec2(100, 200))])));
   AssertTrue(FPattern.LastError, FPattern.SetCut(Body, 2, False));
@@ -527,7 +485,7 @@ var
   Point: TVec2;
   Lowest, Highest: double;
 begin
-  Front := Shape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
+  Front := AddShape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
   Item := Place(Front, 1, 0);
   FDrape.SetAttached(Item, EdgeBetween(Front, Vec2(0, 0), Vec2(120, 0)), True);
   Meshing := MeshDrape(FDrape, SPACING);
@@ -587,7 +545,7 @@ begin
     HolePoint := Vertex(Meshing, Pair.SecondItem, Pair.SecondVertex);
     // The same symmetric curve 100 along, sewn end to end the other way, so
     // the matching point is the mirror of the cap's
-    AssertPointsNear('same fraction', Vec2(140 - CapPoint.X, CapPoint.Y), HolePoint, 1e-6);
+    AssertPointsNear('same fraction', Vec2(140 - CapPoint.X, CapPoint.Y), HolePoint, FINE_TOLERANCE);
     Sewn[Pair.FirstVertex] := True;
   end;
   // Every outline point on the curve, above the straight edge, is sewn

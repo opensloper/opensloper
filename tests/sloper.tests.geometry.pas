@@ -273,8 +273,8 @@ begin
   // Crossings 0.06 mm apart on circles of 1 m
   Gap := 2 * Sqrt(Sqr(1000) - Sqr(0.03));
   AssertEquals(2, IntersectCircles(Vec2(0, 0), 1000, Vec2(Gap, 0), 1000, First, Second));
-  AssertPointsNear('left', Vec2(Gap / 2, -0.03), First, 1e-6);
-  AssertPointsNear('right', Vec2(Gap / 2, 0.03), Second, 1e-6);
+  AssertPointsNear('left', Vec2(Gap / 2, -0.03), First, FINE_TOLERANCE);
+  AssertPointsNear('right', Vec2(Gap / 2, 0.03), Second, FINE_TOLERANCE);
 end;
 
 procedure TTestGeometry.TestLineCircleSegmentLimits;

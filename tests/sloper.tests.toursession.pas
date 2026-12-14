@@ -291,7 +291,7 @@ begin
   AssertEquals(2, Answer.Arrays['actions'].Count);
   AssertEquals('point', Answer.Arrays['actions'].Objects[0].Strings['choose']);
   Call('editor_tour_act', TJSONObject.Create(['index', 1, 'look', True]));
-  AssertNear('half way along A to B, in mm', 150, Answer.Objects['place'].Floats['x'], 0.001);
+  AssertNear('half way along A to B, in mm', 150, Answer.Objects['place'].Floats['x']);
   AssertNull('only looked', FServer.Document.Pattern.FindObject('C'));
   Call('editor_tour_act', TJSONObject.Create(['index', 0]));
   AssertTrue('choosing has no place', Answer.Nulls['place']);
@@ -357,8 +357,8 @@ begin
   AssertTrue('a tool has no place', Answer.Find('place') is TJSONNull);
   Start('select');
   Place := Answer.Objects['place'];
-  AssertEquals('x', 150, Place.Floats['x'], 1e-6);
-  AssertEquals('y', 0, Place.Floats['y'], 1e-6);
+  AssertEquals('x', 150, Place.Floats['x'], FINE_TOLERANCE);
+  AssertEquals('y', 0, Place.Floats['y'], FINE_TOLERANCE);
   Call('rename', TJSONObject.Create(['name', 'Line_A_B', 'newName', 'Top']));
   Answer;
   Call('editor_tour_state');
@@ -386,7 +386,7 @@ begin
   AssertEquals('Line_A_B', Picture.Objects['of'].Strings['object']);
   AssertEquals('done', Picture.Strings['when']);
   AssertEquals(0, Picture.Integers['margin']);
-  AssertEquals('x', 150, Picture.Objects['place'].Floats['x'], 1e-6);
+  AssertEquals('x', 150, Picture.Objects['place'].Floats['x'], FINE_TOLERANCE);
   // The canvas, framing no target
   Start('select');
   Picture := Answer.Objects['picture'];

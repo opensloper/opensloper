@@ -308,7 +308,7 @@ begin
   AssertEquals('h, v, v', 3, Length(Drawing.Paths[0].Contours[0].Segments));
   AssertEquals('l, l, q, t, c, s', 6, Length(Drawing.Paths[0].Contours[1].Segments));
   AssertTrue('q is a cubic', Drawing.Paths[0].Contours[1].Segments[2].Curve);
-  AssertNear('across', 12, Drawing.Width, 0.01);
+  AssertNear('across', 12, Drawing.Width, LOOSE_TOLERANCE);
   AssertEquals('no warnings', 0, Length(Warnings));
   Drawing := Read(Svg(MM_SIZE, '<path d="M0 0 L 10 0 L 10 x 5"/>'), Warnings);
   AssertEquals('drawn up to the fault', 1, Length(Drawing.Paths[0].Contours[0].Segments));
@@ -321,18 +321,18 @@ var
   Warnings: TStringArray;
 begin
   Drawing := Read(Svg(MM_SIZE, '<circle cx="5" cy="5" r="5"/>'), Warnings);
-  AssertNear('circle across', 10, Drawing.Width, 0.01);
-  AssertNear('circle down', 10, Drawing.Height, 0.01);
+  AssertNear('circle across', 10, Drawing.Width, LOOSE_TOLERANCE);
+  AssertNear('circle down', 10, Drawing.Height, LOOSE_TOLERANCE);
   Drawing := Read(Svg(MM_SIZE, '<ellipse cx="0" cy="0" rx="6" ry="2"/>'), Warnings);
-  AssertNear('ellipse across', 12, Drawing.Width, 0.01);
-  AssertNear('ellipse down', 4, Drawing.Height, 0.01);
+  AssertNear('ellipse across', 12, Drawing.Width, LOOSE_TOLERANCE);
+  AssertNear('ellipse down', 4, Drawing.Height, LOOSE_TOLERANCE);
   // A half circle over the top
   Drawing := Read(Svg(MM_SIZE, '<path d="M0 5 A 5 5 0 0 1 10 5"/>'), Warnings);
-  AssertNear('half across', 10, Drawing.Width, 0.01);
-  AssertNear('half down', 5, Drawing.Height, 0.01);
+  AssertNear('half across', 10, Drawing.Width, LOOSE_TOLERANCE);
+  AssertNear('half down', 5, Drawing.Height, LOOSE_TOLERANCE);
   // Radii too small are grown to fit
   Drawing := Read(Svg(MM_SIZE, '<path d="M0 0 a 1 1 0 1 0 10 0"/>'), Warnings);
-  AssertNear('grown', 10, Drawing.Width, 0.01);
+  AssertNear('grown', 10, Drawing.Width, LOOSE_TOLERANCE);
   Drawing := Read(Svg(MM_SIZE, '<rect width="10" height="6" rx="2"/>'), Warnings);
   AssertEquals('rounded corners', 8, Length(Drawing.Paths[0].Contours[0].Segments));
 end;

@@ -684,7 +684,7 @@ begin
     Main := TJSONObject(Report).Arrays['materials'].Objects[0];
     AssertEquals('Main', Main.Get('name', ''));
     AssertEquals('roll', Main.Get('kind', ''));
-    AssertEquals('in mm', 1500, Main.Get('width', 0.0), 1e-9);
+    AssertEquals('in mm', 1500, Main.Get('width', 0.0), EXACT_TOLERANCE);
     AssertEquals(5, Main.Get('pieces', 0));
     AssertTrue('a length', Main.Get('needed', 0.0) > 0);
     AssertEquals(1, Main.Arrays['notes'].Count);
@@ -716,7 +716,7 @@ begin
   Measurements := TMeasurementSet.Create;
   try
     AssertTrue(Reason, Measurements.LoadFromFile(FileName, Reason));
-    AssertEquals('written to the file', 700, Measurements.Find('waist_circumference').Value, 1e-9);
+    AssertEquals('written to the file', 700, Measurements.Find('waist_circumference').Value, EXACT_TOLERANCE);
   finally
     FreeAndNil(Measurements);
   end;

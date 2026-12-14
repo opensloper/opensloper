@@ -861,9 +861,9 @@ begin
   Straight := FPattern.AddCurve(A, B, '0', '30', '180', '30');
   Other := FPattern.AddLine(A, C);
   FPattern.Evaluate;
-  AssertTrue('either way round', EdgesCoincide(Line, Back, 0.01));
-  AssertTrue('a straight curve', EdgesCoincide(Line, Straight, 0.01));
-  AssertFalse('another line', EdgesCoincide(Line, Other, 0.01));
+  AssertTrue('either way round', EdgesCoincide(Line, Back, LOOSE_TOLERANCE));
+  AssertTrue('a straight curve', EdgesCoincide(Line, Straight, LOOSE_TOLERANCE));
+  AssertFalse('another line', EdgesCoincide(Line, Other, LOOSE_TOLERANCE));
 end;
 
 procedure TTestCanvasModel.TestCoincidentEdgeSlots;
@@ -880,9 +880,9 @@ begin
   FPattern.Evaluate;
   Slots := CoincidentEdges(FPattern);
   AssertEquals('three on A-B, and not A-C', 3, Length(Slots));
-  AssertEquals(-1, Slots[0].Slot, 1e-9);
-  AssertEquals(0, Slots[1].Slot, 1e-9);
-  AssertEquals(1, Slots[2].Slot, 1e-9);
+  AssertEquals(-1, Slots[0].Slot, EXACT_TOLERANCE);
+  AssertEquals(0, Slots[1].Slot, EXACT_TOLERANCE);
+  AssertEquals(1, Slots[2].Slot, EXACT_TOLERANCE);
   AssertPointsNear('square to A-B', Vec2(0, 1), Slots[0].Normal);
 end;
 

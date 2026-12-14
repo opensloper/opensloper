@@ -348,7 +348,7 @@ begin
   AssertNotNull(FPattern.LastError, Circle);
   FPattern.Evaluate;
   AssertPointsNear('a new free point', Vec2(200, 200), TPointObject(FPattern.FindNode(Circle.Centre)).Position);
-  AssertEquals(25, Circle.PropertyValue('radius'), 1e-9);
+  AssertEquals(25, Circle.PropertyValue('radius'), EXACT_TOLERANCE);
   AssertTrue(Circle.Role = erStitch);
 end;
 

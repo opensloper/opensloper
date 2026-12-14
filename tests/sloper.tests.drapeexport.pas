@@ -40,13 +40,10 @@ type
 
   TObjObjectArray = array of TObjObject;
 
-  TTestDrapeExport = class(TOSTestCase)
+  TTestDrapeExport = class(TPatternTestCase)
   private
     FDrape: TDrape;
-    FPattern: TPattern;
     FSource: TPatternSource;
-    function Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-    function EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
     procedure FrontAndBack(out Front, Back: TPieceObject);
     function Scene(const Exported: TDrapeExport): TJSONObject;
     // A triangle's normal in its object's frame
@@ -148,61 +145,24 @@ begin
   FDrape := TDrape.Create;
   FDrape.Name := 'Dress';
   FSource := FDrape.AddSource('dress.sloper', '', '');
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FSource.Pattern := FPattern;
 end;
 
 procedure TTestDrapeExport.TearDown;
 begin
   // The source owns the pattern
+  FPattern := nil;
+  inherited TearDown;
   FreeAndNil(FDrape);
-end;
-
-function TTestDrapeExport.Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-var
-  Keys: array of string;
-  Index: integer;
-  Path: TPiecePath;
-begin
-  Keys := nil;
-  SetLength(Keys, Length(Xs));
-  for Index := 0 to High(Xs) do
-    Keys[Index] := FPattern.AddFreePoint('', FloatToStr(Xs[Index]), FloatToStr(Ys[Index])).Key;
-  Path := nil;
-  SetLength(Path, Length(Keys));
-  for Index := 0 to High(Keys) do
-  begin
-    Path[Index].EdgeKey := FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod Length(Keys)], erOutline).Key;
-    Path[Index].Reversed := False;
-  end;
-  FPattern.Evaluate;
-  Result := FPattern.AddPiece(AName, Path, '10');
-  AssertNotNull(FPattern.LastError, Result);
-  FPattern.Evaluate;
-end;
-
-function TTestDrapeExport.EdgeBetween(Piece: TPieceObject; const A, B: TVec2): string;
-var
-  Index: integer;
-  Edge: TEdgeObject;
-begin
-  for Index := 0 to High(Piece.Path) do
-  begin
-    Edge := TEdgeObject(FPattern.FindNode(Piece.Path[Index].EdgeKey));
-    if (PointsNear(Edge.PointAtLength(0), A) and PointsNear(Edge.PointAtLength(Edge.Length), B)) or
-      (PointsNear(Edge.PointAtLength(0), B) and PointsNear(Edge.PointAtLength(Edge.Length), A)) then
-      Exit(Edge.Key);
-  end;
-  Fail('No edge');
-  Result := '';
 end;
 
 procedure TTestDrapeExport.FrontAndBack(out Front, Back: TPieceObject);
 var
   SideA, SideB: TSeamSide;
 begin
-  Front := Shape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
-  Back := Shape('Back', [200, 300, 300, 200], [0, 0, 200, 200]);
+  Front := AddShape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
+  Back := AddShape('Back', [200, 300, 300, 200], [0, 0, 200, 200]);
   SideA := nil;
   SetLength(SideA, 1);
   SideA[0].PieceKey := Front.Key;
@@ -405,7 +365,7 @@ var
   Root: TJSONObject;
   Index, Triangle: integer;
 begin
-  Piece := Shape('Sleeve', [0, 100, 140, 0], [0, 0, 160, 200]);
+  Piece := AddShape('Sleeve', [0, 100, 140, 0], [0, 0, 160, 200]);
   Piece.CutCount := 2;
   Piece.Mirrored := True;
   FPattern.Evaluate;

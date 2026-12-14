@@ -160,7 +160,7 @@ begin
   AssertTrue(Result[0].Kind = mnRoll);
   AssertEquals(2, Result[0].Copies);
   AssertNear('length', 360, Result[0].Needed);
-  AssertEquals('none unfolded', 0, Result[0].Unfolded, 1e-9);
+  AssertEquals('none unfolded', 0, Result[0].Unfolded, EXACT_TOLERANCE);
   AssertNear('area, the fold piece opened out', 2 * 100 * 200 + 120 * 150, Result[0].Area);
   AssertEquals('no notes', 0, Length(Result[0].Notes));
 end;
@@ -201,7 +201,7 @@ begin
   AddPanel('Skirt', 0, 200, 100);
   SetMainSize(150, 0);
   Result := Needs;
-  AssertEquals(0, Result[0].Needed, 1e-9);
+  AssertEquals(0, Result[0].Needed, EXACT_TOLERANCE);
   AssertEquals(Format(rsNeedNoFit, ['Main', 'Skirt', '150 mm roll']), Result[0].Notes[0]);
 end;
 
@@ -322,8 +322,8 @@ begin
   FLayout.Output.Kind := okMaterial;
   FLayout.Output.Material := 'main';
   AssertTrue(FLayout.TakeMaterialSize);
-  AssertEquals(1400, FLayout.Output.MaterialWidth, 1e-9);
-  AssertEquals(900, FLayout.Output.MaterialLength, 1e-9);
+  AssertEquals(1400, FLayout.Output.MaterialWidth, EXACT_TOLERANCE);
+  AssertEquals(900, FLayout.Output.MaterialLength, EXACT_TOLERANCE);
   AssertTrue(FLayout.Output.AllowTurns);
   AssertFalse('already taken', FLayout.TakeMaterialSize);
 end;
@@ -338,7 +338,7 @@ begin
   FLayout.Output.Material := 'Main';
   Width := FLayout.Output.MaterialWidth;
   AssertFalse(FLayout.TakeMaterialSize);
-  AssertEquals(Width, FLayout.Output.MaterialWidth, 1e-9);
+  AssertEquals(Width, FLayout.Output.MaterialWidth, EXACT_TOLERANCE);
   FLayout.Output.Material := '';
   AssertFalse('no material chosen', FLayout.TakeMaterialSize);
 end;

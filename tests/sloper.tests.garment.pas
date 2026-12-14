@@ -41,8 +41,6 @@ type
 
   TTestGarment = class(TPatternTestCase)
   private
-    // A closed outline through the points, as a piece
-    function Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
     function Side(Piece: TPieceObject; const EdgeKey: string): TSeamSide;
     // A 200 mm square with a dart in its top edge: legs from (90, 0) and
     // (110, 0) to the apex at (100, 60), and the dart seam
@@ -138,7 +136,7 @@ begin
     Warp.AddDart(Dart);
     AssertPointsNear('legs meet', Warp.Close(Vec2(90, 0)), Warp.Close(Vec2(110, -20)), FINE_TOLERANCE);
     AssertNear('halfway', (Distance(Vec2(100, 60), Vec2(90, 0)) + Distance(Vec2(100, 60), Vec2(110, -20))) / 2,
-      Distance(Vec2(100, 60), Warp.Close(Vec2(90, 0))), 1e-6);
+      Distance(Vec2(100, 60), Warp.Close(Vec2(90, 0))), FINE_TOLERANCE);
   finally
     FreeAndNil(Warp);
   end;
@@ -199,29 +197,6 @@ end;
 
 { TTestGarment }
 
-function TTestGarment.Shape(const AName: string; const Xs, Ys: array of double): TPieceObject;
-var
-  Keys: array of string;
-  Index: integer;
-  Path: TPiecePath;
-begin
-  Keys := nil;
-  SetLength(Keys, Length(Xs));
-  for Index := 0 to High(Xs) do
-    Keys[Index] := AddPoint(Xs[Index], Ys[Index]).Key;
-  Path := nil;
-  SetLength(Path, Length(Keys));
-  for Index := 0 to High(Keys) do
-  begin
-    Path[Index].EdgeKey := FPattern.AddLine(Keys[Index], Keys[(Index + 1) mod Length(Keys)], erOutline).Key;
-    Path[Index].Reversed := False;
-  end;
-  FPattern.Evaluate;
-  Result := FPattern.AddPiece(AName, Path, '10');
-  AssertNotNull(FPattern.LastError, Result);
-  FPattern.Evaluate;
-end;
-
 function TTestGarment.Side(Piece: TPieceObject; const EdgeKey: string): TSeamSide;
 begin
   Result := nil;
@@ -236,7 +211,7 @@ var
   Index: integer;
   Edge: TEdgeObject;
 begin
-  Result := Shape('Front', [0, 90, 100, 110, 200, 200, 0], [0, 0, 60, 0, 0, 200, 200]);
+  Result := AddShape('Front', [0, 90, 100, 110, 200, 200, 0], [0, 0, 60, 0, 0, 200, 200]);
   LegA := '';
   LegB := '';
   for Index := 0 to High(Result.Path) do
@@ -271,7 +246,7 @@ var
   Scene: TGarmentScene;
   Piece: TGarmentPiece;
 begin
-  Shape('Back', [10, 110, 110, 10], [20, 20, 220, 220]);
+  AddShape('Back', [10, 110, 110, 10], [20, 20, 220, 220]);
   Scene := BuildGarment(FPattern);
   AssertEquals(1, Length(Scene.Pieces));
   Piece := Scene.Pieces[0];
@@ -315,7 +290,7 @@ var
   Scene: TGarmentScene;
   Piece: TGarmentPiece;
 begin
-  Shape('Skirt', [10, 110, 110, 10], [20, 20, 220, 220]);
+  AddShape('Skirt', [10, 110, 110, 10], [20, 20, 220, 220]);
   FPattern.AddLine(AddPoint('P', 60, 40).Key, AddPoint('Q', 60, 200).Key, erFold);
   FPattern.AddLine(AddPoint('S', 30, 40).Key, AddPoint('T', 30, 200).Key, erStitch);
   FPattern.Evaluate;
@@ -357,7 +332,7 @@ var
   Edge: TEdgeObject;
 begin
   // Legs from (20, 0) and (180, 0) down to (100, 40): over 90° open
-  Piece := Shape('Wide', [0, 20, 100, 180, 200, 200, 0], [0, 0, 40, 0, 0, 200, 200]);
+  Piece := AddShape('Wide', [0, 20, 100, 180, 200, 200, 0], [0, 0, 40, 0, 0, 200, 200]);
   LegA := '';
   LegB := '';
   for Index := 0 to High(Piece.Path) do
@@ -386,7 +361,7 @@ var
   Edge: TEdgeObject;
   Finished: TGarmentPiece;
 begin
-  Piece := Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Piece := AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
   for Index := 0 to High(Piece.Path) do
   begin
     Edge := TEdgeObject(FPattern.FindNode(Piece.Path[Index].EdgeKey));
@@ -409,7 +384,7 @@ var
   Piece: TPieceObject;
   Scene: TGarmentScene;
 begin
-  Piece := Shape('Band', [0, 200, 200, 0], [0, 0, 50, 50]);
+  Piece := AddShape('Band', [0, 200, 200, 0], [0, 0, 50, 50]);
   AssertTrue(FPattern.LastError, FPattern.SetGrainAngle(Piece, '0'));
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
@@ -426,8 +401,8 @@ var
   Line: TGarmentLine;
   Sewn: integer;
 begin
-  Front := Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
-  Back := Shape('Back', [300, 400, 400, 300], [0, 0, 200, 200]);
+  Front := AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Back := AddShape('Back', [300, 400, 400, 300], [0, 0, 200, 200]);
   AssertNotNull(FPattern.LastError, FPattern.AddSeam('Side', Side(Front, Front.Path[1].EdgeKey), Side(Back, Back.Path[3].EdgeKey)));
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
@@ -446,7 +421,7 @@ var
   Piece: TPieceObject;
   Scene: TGarmentScene;
 begin
-  Piece := Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Piece := AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
   AssertTrue(FPattern.SetFormula(Piece, PIECE_ALLOWANCE_FIELD, '-1'));
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
@@ -460,8 +435,8 @@ var
   Scene: TGarmentScene;
   Corner: TDraftObject;
 begin
-  Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
-  Shape('Back', [300, 400, 400, 300], [0, 0, 200, 200]);
+  AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  AddShape('Back', [300, 400, 400, 300], [0, 0, 200, 200]);
   Builder := TGarmentBuilder.Create;
   try
     Scene := Builder.Build(FPattern);
@@ -486,8 +461,8 @@ var
   Back: TPieceObject;
   Scene, Shown: TGarmentScene;
 begin
-  Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
-  Back := Shape('Lining', [300, 400, 400, 300], [0, 0, 200, 200]);
+  AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  Back := AddShape('Lining', [300, 400, 400, 300], [0, 0, 200, 200]);
   FPattern.SetPieceMaterial(Back, FPattern.AddMaterial('Lining', '#AA3333'));
   FPattern.Evaluate;
   Scene := BuildGarment(FPattern);
@@ -506,8 +481,8 @@ var
   Scene: TGarmentScene;
 begin
   // Drawn over each other, in pattern order
-  Shape('Back', [0, 100, 100, 0], [0, 0, 200, 200]);
-  Shape('Front', [20, 120, 120, 20], [0, 0, 200, 200]);
+  AddShape('Back', [0, 100, 100, 0], [0, 0, 200, 200]);
+  AddShape('Front', [20, 120, 120, 20], [0, 0, 200, 200]);
   Scene := BuildGarment(FPattern);
   AssertEquals('Back', Scene.Pieces[0].Name);
   AssertEquals('Front', Scene.Pieces[1].Name);
@@ -519,8 +494,8 @@ procedure TTestGarment.TestLongNarrowShadedAcross;
 var
   Scene: TGarmentScene;
 begin
-  Shape('Waistband', [0, 300, 300, 0], [0, 0, 40, 40]);
-  Shape('Front', [0, 100, 100, 0], [100, 100, 300, 300]);
+  AddShape('Waistband', [0, 300, 300, 0], [0, 0, 40, 40]);
+  AddShape('Front', [0, 100, 100, 0], [100, 100, 300, 300]);
   Scene := BuildGarment(FPattern);
   AssertTrue('band', FindPiece(Scene, 'Waistband').ShadeColumns);
   AssertFalse('front', FindPiece(Scene, 'Front').ShadeColumns);
@@ -584,7 +559,7 @@ procedure TTestGarment.TestPieceAt;
 var
   Scene: TGarmentScene;
 begin
-  Shape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
+  AddShape('Front', [0, 100, 100, 0], [0, 0, 200, 200]);
   Scene := BuildGarment(FPattern);
   AssertEquals(0, GarmentPieceAt(Scene, Vec2(50, 50)));
   AssertEquals(-1, GarmentPieceAt(Scene, Vec2(150, 50)));

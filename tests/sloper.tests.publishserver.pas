@@ -344,12 +344,12 @@ begin
   AssertTrue('moving', Answer.Booleans['moving']);
   Call('publish_drag', TJSONObject.Create(['x', X + 120.2, 'y', Y + 30.1]));
   Call('publish_release', TJSONObject.Create);
-  AssertEquals('followed the pointer, on the grid', RoundToStep(StartX + 120.2), SavedPlacement(1).Floats['x'], 1e-6);
-  AssertEquals('down too', RoundToStep(StartY + 30.1), SavedPlacement(1).Floats['y'], 1e-6);
+  AssertEquals('followed the pointer, on the grid', RoundToStep(StartX + 120.2), SavedPlacement(1).Floats['x'], FINE_TOLERANCE);
+  AssertEquals('down too', RoundToStep(StartY + 30.1), SavedPlacement(1).Floats['y'], FINE_TOLERANCE);
   Call('publish_state', TJSONObject.Create);
   AssertEquals('named', rsPreviewMove, Answer.Strings['undo']);
   Call('publish_undo', TJSONObject.Create);
-  AssertEquals('one step back', StartX, SavedPlacement(1).Floats['x'], 1e-9);
+  AssertEquals('one step back', StartX, SavedPlacement(1).Floats['x'], EXACT_TOLERANCE);
   Call('publish_state', TJSONObject.Create);
   AssertFalse('the only step', Answer.Booleans['canUndo']);
 end;
@@ -366,7 +366,7 @@ begin
   Call('publish_drag', TJSONObject.Create(['x', Spot.Floats['x'] + 50, 'y', Spot.Floats['y']]));
   FreeAndNil(Spot);
   Call('publish_cancel', TJSONObject.Create);
-  AssertEquals('put back', StartX, SavedPlacement(0).Floats['x'], 1e-9);
+  AssertEquals('put back', StartX, SavedPlacement(0).Floats['x'], EXACT_TOLERANCE);
   Call('publish_state', TJSONObject.Create);
   AssertFalse('no step', Answer.Booleans['canUndo']);
 end;
@@ -408,7 +408,7 @@ begin
   Call('publish_release', TJSONObject.Create);
   Call('publish_state', TJSONObject.Create);
   AssertEquals('named', rsPreviewMoveNote, Answer.Strings['undo']);
-  AssertEquals('moved across', 120, Answer.Arrays['notes'].Objects[0].Floats['x'], 1e-6);
+  AssertEquals('moved across', 120, Answer.Arrays['notes'].Objects[0].Floats['x'], FINE_TOLERANCE);
 end;
 
 procedure TTestPublishServer.TestDropCopy;
@@ -661,7 +661,7 @@ begin
   Call('publish_scene', TJSONObject.Create);
   Note := Answer.Arrays['notes'].Objects[0];
   AssertEquals('its text', rsLayoutNewNote, Note.Arrays['lines'].Strings[0]);
-  AssertEquals('at the left', 0, Note.Arrays['box'].Floats[0], 1e-9);
+  AssertEquals('at the left', 0, Note.Arrays['box'].Floats[0], EXACT_TOLERANCE);
   AssertTrue('below the pieces', Note.Arrays['box'].Floats[1] > Lowest);
   AssertEquals('text, not a stamp', 0, Note.Arrays['stamp'].Count);
 end;
@@ -793,13 +793,13 @@ procedure TTestPublishServer.TestSetOutput;
 begin
   Call('publish_open', TJSONObject.Create(['files', Files([PATTERN_FILE, SET_FILE]), 'pattern', PATTERN_FILE]));
   Call('publish_set_output', TJSONObject.Create(['paper', 'A3']));
-  AssertEquals('A3 wide', 297, Answer.Floats['paperWidth'], 1e-9);
-  AssertEquals('A3 tall', 420, Answer.Floats['paperHeight'], 1e-9);
+  AssertEquals('A3 wide', 297, Answer.Floats['paperWidth'], EXACT_TOLERANCE);
+  AssertEquals('A3 tall', 420, Answer.Floats['paperHeight'], EXACT_TOLERANCE);
   Call('publish_state', TJSONObject.Create);
   AssertEquals('named as the desktop', rsLayoutChangePaper, Answer.Strings['undo']);
   Call('publish_set_output', TJSONObject.Create(['paper', CUSTOM_PAPER, 'paperWidth', 500, 'paperHeight', 600]));
   AssertTrue('a size typed in', Answer.Objects['used'].Booleans['paperSize']);
-  AssertEquals('as typed', 500, Answer.Floats['paperWidth'], 1e-9);
+  AssertEquals('as typed', 500, Answer.Floats['paperWidth'], EXACT_TOLERANCE);
   Call('publish_set_output', TJSONObject.Create(['kind', 'large', 'fill', 'hatch']));
   AssertTrue('a roll now', Answer.Objects['used'].Booleans['rollWidth']);
   AssertFalse('no paper', Answer.Objects['used'].Booleans['paper']);

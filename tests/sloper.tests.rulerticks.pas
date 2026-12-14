@@ -123,7 +123,7 @@ begin
     begin
       Spacing := RulerSpacing(Scale * MILLIMETRES_PER_UNIT[AUnit], AUnit);
       Ratio := Spacing.Labelled / Spacing.Minor;
-      AssertNear(Format('%s at %g', [MEASURE_UNIT_NAMES[AUnit], Scale]), Round(Ratio), Ratio, 1e-6);
+      AssertNear(Format('%s at %g', [MEASURE_UNIT_NAMES[AUnit], Scale]), Round(Ratio), Ratio, FINE_TOLERANCE);
       Scale := Scale * 1.1;
     end;
   end;

@@ -142,9 +142,9 @@ begin
   Curve := CubicBezier(Vec2(0, 0), Vec2(0, 100), Vec2(100, 100), Vec2(100, 0));
   Params := Curve.PerpendicularParams(Vec2(50, 0));
   AssertEquals(3, Length(Params));
-  AssertEquals('the left tip', 0, Params[0], 1e-9);
-  AssertEquals('the bottom', 0.5, Params[1], 1e-9);
-  AssertEquals('the right tip', 1, Params[2], 1e-9);
+  AssertEquals('the left tip', 0, Params[0], EXACT_TOLERANCE);
+  AssertEquals('the bottom', 0.5, Params[1], EXACT_TOLERANCE);
+  AssertEquals('the right tip', 1, Params[2], EXACT_TOLERANCE);
   // From beside a tip, only the far side is square
   Params := Curve.PerpendicularParams(Vec2(-1, -5));
   AssertEquals(1, Length(Params));
@@ -156,14 +156,14 @@ var
   C: TCubicBezier;
 begin
   C := CubicBezier(Vec2(0, 0), Vec2(10, 10), Vec2(20, 20), Vec2(30, 30));
-  AssertNear('chord', Sqrt(1800), C.Length, 1e-6);
+  AssertNear('chord', Sqrt(1800), C.Length, FINE_TOLERANCE);
   AssertPointsNear('evenly spaced', Vec2(10, 10), C.PointAtLength(Sqrt(200)));
 end;
 
 procedure TTestBezier.TestParabolaLength;
 begin
-  AssertNear('length', PARABOLA_LENGTH, Parabola.Length, 1e-6);
-  AssertNear('half', PARABOLA_LENGTH / 2, Parabola.LengthBetween(0, 0.5), 1e-6);
+  AssertNear('length', PARABOLA_LENGTH, Parabola.Length, FINE_TOLERANCE);
+  AssertNear('half', PARABOLA_LENGTH / 2, Parabola.LengthBetween(0, 0.5), FINE_TOLERANCE);
 end;
 
 procedure TTestBezier.TestParamAtLength;
@@ -171,8 +171,8 @@ var
   C: TCubicBezier;
 begin
   C := Parabola;
-  AssertNear('half way is the apex', 0.5, C.ParamAtLength(PARABOLA_LENGTH / 2), 1e-9);
-  AssertNear('quarter', 0.19463065852097, C.ParamAtLength(PARABOLA_LENGTH / 4), 1e-9);
+  AssertNear('half way is the apex', 0.5, C.ParamAtLength(PARABOLA_LENGTH / 2), EXACT_TOLERANCE);
+  AssertNear('quarter', 0.19463065852097, C.ParamAtLength(PARABOLA_LENGTH / 4), EXACT_TOLERANCE);
   AssertPointsNear('quarter point', Vec2(19.463065852097, 31.34991305693271),
     C.PointAtLength(PARABOLA_LENGTH / 4));
 end;
@@ -197,7 +197,7 @@ begin
   AssertPointsNear('second starts at join', A.P3, B.P0);
   AssertPointsNear('second ends at end', C.P3, B.P3);
   AssertPointsNear('first half midpoint', C.PointAt(0.125), A.PointAt(0.5));
-  AssertNear('lengths add up', C.Length, A.Length + B.Length, 1e-6);
+  AssertNear('lengths add up', C.Length, A.Length + B.Length, FINE_TOLERANCE);
 end;
 
 procedure TTestBezier.TestBounds;
@@ -225,7 +225,7 @@ begin
   AssertNear('first t', 0, S[0].T);
   AssertNear('last t', 1, S[High(S)].T);
   for I := 0 to High(S) do
-    AssertPointsNear('on curve', C.PointAt(S[I].T), S[I].Point, 1e-9);
+    AssertPointsNear('on curve', C.PointAt(S[I].T), S[I].Point, EXACT_TOLERANCE);
   // The curve between two samples stays within the tolerance of their chord
   for I := 1 to High(S) do
   begin
@@ -240,9 +240,9 @@ var
   C: TCubicBezier;
 begin
   C := Parabola;
-  AssertNear('above the apex', 0.5, C.ClosestParam(Vec2(50, 80)), 1e-9);
+  AssertNear('above the apex', 0.5, C.ClosestParam(Vec2(50, 80)), EXACT_TOLERANCE);
   AssertNear('off to the side', 0.6286253182799568, C.ClosestParam(Vec2(80, 80)), 1e-7);
-  AssertNear('beyond the end', 1, C.ClosestParam(Vec2(150, -20)), 1e-9);
+  AssertNear('beyond the end', 1, C.ClosestParam(Vec2(150, -20)), EXACT_TOLERANCE);
 end;
 
 procedure TTestBezier.TestTransformsKeepLength;
@@ -251,10 +251,10 @@ var
 begin
   C := Parabola;
   R := C.Rotated(Vec2(10, 10), 37);
-  AssertNear('rotated length', PARABOLA_LENGTH, R.Length, 1e-6);
+  AssertNear('rotated length', PARABOLA_LENGTH, R.Length, FINE_TOLERANCE);
   AssertPointsNear('rotated start', RotatePoint(C.P0, Vec2(10, 10), 37), R.P0);
   AssertNear('rotated angle1', NormalizeAngle(C.StartAngle + 37), R.StartAngle);
-  AssertNear('moved length', PARABOLA_LENGTH, C.Translated(Vec2(5, -7)).Length, 1e-6);
+  AssertNear('moved length', PARABOLA_LENGTH, C.Translated(Vec2(5, -7)).Length, FINE_TOLERANCE);
   AssertPointsNear('moved apex', Vec2(55, 43), C.Translated(Vec2(5, -7)).PointAt(0.5));
 end;
 
@@ -266,7 +266,7 @@ begin
   // Mirror in the x axis: the parabola now dips below
   M := C.Mirrored(Vec2(0, 0), Vec2(1, 0));
   AssertPointsNear('apex', Vec2(50, -50), M.PointAt(0.5));
-  AssertNear('length', PARABOLA_LENGTH, M.Length, 1e-6);
+  AssertNear('length', PARABOLA_LENGTH, M.Length, FINE_TOLERANCE);
   AssertPointsNear('reversed start', C.P3, C.Reversed.P0);
 end;
 
@@ -282,10 +282,10 @@ begin
   AssertPointsNear('apex', Vec2(50, 50), Hits[0].Point);
   Hits := IntersectBezierLine(Parabola, Line2(Vec2(-10, 25), Vec2(110, 25)), False);
   AssertEquals('y=25 count', 2, Length(Hits));
-  AssertNear('first t', 0.1464466094067262, Hits[0].T1, 1e-9);
+  AssertNear('first t', 0.1464466094067262, Hits[0].T1, EXACT_TOLERANCE);
   AssertPointsNear('first', Vec2(14.64466094067262, 25), Hits[0].Point);
   AssertPointsNear('second', Vec2(85.35533905932738, 25), Hits[1].Point);
-  AssertNear('line parameter', (14.64466094067262 + 10) / 120, Hits[0].T2, 1e-9);
+  AssertNear('line parameter', (14.64466094067262 + 10) / 120, Hits[0].T2, EXACT_TOLERANCE);
 end;
 
 procedure TTestBezier.TestIntersectLineSCurve;
@@ -300,7 +300,7 @@ begin
   AssertPointsNear('start', Vec2(0, 0), Hits[0].Point);
   AssertPointsNear('middle', Vec2(50, 0), Hits[1].Point);
   AssertPointsNear('end', Vec2(100, 0), Hits[2].Point);
-  AssertNear('middle t', 0.5, Hits[1].T1, 1e-9);
+  AssertNear('middle t', 0.5, Hits[1].T1, EXACT_TOLERANCE);
 end;
 
 procedure TTestBezier.TestIntersectLineNeedsExtend;
@@ -329,9 +329,9 @@ begin
   AssertEquals('count', 2, Length(Hits));
   AssertPointsNear('first', Vec2(25, 37.5), Hits[0].Point);
   AssertPointsNear('second', Vec2(75, 37.5), Hits[1].Point);
-  AssertNear('first T1', 0.25, Hits[0].T1, 1e-9);
-  AssertNear('first T2', 0.25, Hits[0].T2, 1e-9);
-  AssertNear('second T2', 0.75, Hits[1].T2, 1e-9);
+  AssertNear('first T1', 0.25, Hits[0].T1, EXACT_TOLERANCE);
+  AssertNear('first T2', 0.25, Hits[0].T2, EXACT_TOLERANCE);
+  AssertNear('second T2', 0.75, Hits[1].T2, EXACT_TOLERANCE);
 end;
 
 procedure TTestBezier.TestIntersectCurvesNoCrossing;
@@ -345,7 +345,7 @@ var
 begin
   Hits := IntersectBezierCircle(Parabola, Vec2(50, 100), 70);
   AssertEquals('count', 2, Length(Hits));
-  AssertNear('first t', 0.2299781088888848, Hits[0].T1, 1e-9);
+  AssertNear('first t', 0.2299781088888848, Hits[0].T1, EXACT_TOLERANCE);
   AssertPointsNear('first', Vec2(22.99781088888848, 35.41763566415541), Hits[0].Point);
   AssertPointsNear('second', Vec2(77.00218911111152, 35.41763566415541), Hits[1].Point);
 end;
@@ -392,8 +392,8 @@ begin
   Hits := IntersectBezierCircle(Arch, Touch + Hollow * RADIUS, RADIUS - 0.001);
   AssertEquals('two crossings', 2, Length(Hits));
   AssertTrue('either side of the touch', (Hits[0].T1 < 0.42) and (Hits[1].T1 > 0.42));
-  AssertEquals('on the circle', RADIUS - 0.001, Distance(Hits[0].Point, Touch + Hollow * RADIUS), 1e-6);
-  AssertEquals('on the circle', RADIUS - 0.001, Distance(Hits[1].Point, Touch + Hollow * RADIUS), 1e-6);
+  AssertEquals('on the circle', RADIUS - 0.001, Distance(Hits[0].Point, Touch + Hollow * RADIUS), FINE_TOLERANCE);
+  AssertEquals('on the circle', RADIUS - 0.001, Distance(Hits[1].Point, Touch + Hollow * RADIUS), FINE_TOLERANCE);
 end;
 
 procedure TTestBezier.TestIntersectCurvesCloseCrossings;
