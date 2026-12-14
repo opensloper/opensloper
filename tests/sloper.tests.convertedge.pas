@@ -28,10 +28,8 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Pattern;
 
 type
-  TTestConvertEdge = class(TOSTestCase)
+  TTestConvertEdge = class(TPatternTestCase)
   private
-    FPattern: TPattern;
-    function Pt(const AName: string; X, Y: double): string;
     // A square piece of four outline lines; TopKey is the line from (0, 0) to (100, 0)
     function SquarePiece(out TopKey: string): TPieceObject;
   protected
@@ -77,17 +75,12 @@ end;
 
 procedure TTestConvertEdge.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestConvertEdge.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestConvertEdge.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  inherited TearDown;
 end;
 
 function TTestConvertEdge.SquarePiece(out TopKey: string): TPieceObject;
@@ -95,10 +88,10 @@ var
   A, B, C, D, Err: string;
   Path: TPiecePath;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  C := Pt('C', 100, 100);
-  D := Pt('D', 0, 100);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 100, 100).Key;
+  D := AddPoint('D', 0, 100).Key;
   TopKey := FPattern.AddLine(A, B, erOutline).Key;
   FPattern.AddLine(B, C, erOutline);
   FPattern.AddLine(C, D, erOutline);
@@ -116,9 +109,9 @@ var
   Reader: TOffsetPoint;
   Key: string;
 begin
-  Curve := FPattern.AddCurve(Pt('A', 0, 0), Pt('B', 100, 0), '90', '40', '90', '40');
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '90', '40', '90', '40');
   Key := Curve.Key;
-  Reader := FPattern.AddOffsetPoint('R', Pt('O', 0, -50), omCartesian, Curve.Name + '.length', '0');
+  Reader := FPattern.AddOffsetPoint('R', AddPoint('O', 0, -50).Key, omCartesian, Curve.Name + '.length', '0');
   AssertNotNull(FPattern.LastError, Reader);
   Line := FPattern.ConvertToLine(Curve);
   AssertNotNull(FPattern.LastError, Line);
@@ -133,7 +126,7 @@ procedure TTestConvertEdge.TestDerivedNameFollowsType;
 var
   Key: string;
 begin
-  Key := FPattern.AddCurve(Pt('A', 0, 0), Pt('B', 100, 0), '90', '40', '90', '40').Key;
+  Key := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '90', '40', '90', '40').Key;
   AssertEquals('Line_A_B', FPattern.ConvertToLine(TEdgeObject(FPattern.FindNode(Key))).Name);
   AssertEquals('kept its ID', Key, FPattern.FindObject('Line_A_B').Key);
   AssertEquals('and back', 'Curve_A_B', FPattern.ConvertToCurve(TEdgeObject(FPattern.FindNode(Key))).Name);
@@ -143,21 +136,21 @@ procedure TTestConvertEdge.TestUserNameIsKept;
 var
   Curve: TCurveObject;
 begin
-  Curve := FPattern.AddCurve(Pt('A', 0, 0), Pt('B', 100, 0), '90', '40', '90', '40');
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '90', '40', '90', '40');
   AssertTrue(FPattern.LastError, FPattern.Rename(Curve, 'Hem'));
   AssertEquals('Hem', FPattern.ConvertToLine(Curve).Name);
 end;
 
 procedure TTestConvertEdge.TestRoleIsKept;
 begin
-  AssertTrue('outline', FPattern.ConvertToCurve(FPattern.AddLine(Pt('A', 0, 0), Pt('B', 100, 0), erOutline)).Role = erOutline);
+  AssertTrue('outline', FPattern.ConvertToCurve(FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, erOutline)).Role = erOutline);
 end;
 
 procedure TTestConvertEdge.TestLineToCurveStartsStraight;
 var
   Curve: TCurveObject;
 begin
-  Curve := FPattern.ConvertToCurve(FPattern.AddLine(Pt('A', 0, 0), Pt('B', 90, 0)));
+  Curve := FPattern.ConvertToCurve(FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 90, 0).Key));
   AssertNotNull(FPattern.LastError, Curve);
   FPattern.Evaluate;
   AssertTrue('valid', Curve.State = esValid);
@@ -171,8 +164,8 @@ procedure TTestConvertEdge.TestLineToCurveRefusedWhileAngleIsRead;
 var
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0), Pt('B', 100, 0));
-  AssertNotNull(FPattern.LastError, FPattern.AddOffsetPoint('R', Pt('O', 0, -50), omPolar, '10', Line.Name + '.angle + 90'));
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
+  AssertNotNull(FPattern.LastError, FPattern.AddOffsetPoint('R', AddPoint('O', 0, -50).Key, omPolar, '10', Line.Name + '.angle + 90'));
   AssertNull('refused', FPattern.ConvertToCurve(Line));
   AssertTrue(FPattern.LastError, Pos('R', FPattern.LastError) > 0);
   AssertTrue('still a line', FPattern.FindNode(Line.Key) is TLineObject);
@@ -185,10 +178,10 @@ var
   Piece: TPieceObject;
   TopKey: string;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  C := Pt('C', 100, 100);
-  D := Pt('D', 0, 100);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 100, 100).Key;
+  D := AddPoint('D', 0, 100).Key;
   FPattern.AddLine(A, B, erOutline);
   FPattern.AddLine(B, C, erOutline);
   TopKey := FPattern.AddLine(C, D, erOutline).Key;
@@ -212,7 +205,7 @@ var
   ArcKey: string;
 begin
   Radius := FPattern.AddVariable('r', '50');
-  Arc := FPattern.AddArc(Pt('O', 0, 0), '#r', '0', '90');
+  Arc := FPattern.AddArc(AddPoint('O', 0, 0).Key, '#r', '0', '90');
   AssertNotNull(FPattern.LastError, Arc);
   ArcKey := Arc.Key;
   Line := FPattern.ConvertToLine(Arc);
@@ -228,18 +221,18 @@ end;
 
 procedure TTestConvertEdge.TestCircleRefused;
 begin
-  AssertNull('no ends to join', FPattern.ConvertToLine(FPattern.AddCircle(Pt('O', 0, 0), '50')));
+  AssertNull('no ends to join', FPattern.ConvertToLine(FPattern.AddCircle(AddPoint('O', 0, 0).Key, '50')));
 end;
 
 procedure TTestConvertEdge.TestArcToCurveRefused;
 begin
-  AssertNull('only a line becomes a curve', FPattern.ConvertToCurve(FPattern.AddArc(Pt('O', 0, 0), '50', '0', '90')));
+  AssertNull('only a line becomes a curve', FPattern.ConvertToCurve(FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '90')));
 end;
 
 procedure TTestConvertEdge.TestAlreadyThatTypeRefused;
 begin
-  AssertNull('a line', FPattern.ConvertToLine(FPattern.AddLine(Pt('A', 0, 0), Pt('B', 100, 0))));
-  AssertNull('a curve', FPattern.ConvertToCurve(FPattern.AddCurve(Pt('C', 0, 10), Pt('D', 100, 10), '90', '40', '90', '40')));
+  AssertNull('a line', FPattern.ConvertToLine(FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key)));
+  AssertNull('a curve', FPattern.ConvertToCurve(FPattern.AddCurve(AddPoint('C', 0, 10).Key, AddPoint('D', 100, 10).Key, '90', '40', '90', '40')));
 end;
 
 procedure TTestConvertEdge.TestTransformCopyRefused;
@@ -247,7 +240,7 @@ var
   Spec: TTransformSpec;
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0), Pt('B', 100, 0));
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
   Spec.Sources := [Line.Key];
@@ -311,7 +304,7 @@ var
   Spec: TTransformSpec;
   LineKey, CopyName: string;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0), Pt('B', 100, 0));
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   LineKey := Line.Key;
   // Converting frees the line object
   CopyName := Line.Name + '_t1';
@@ -362,9 +355,9 @@ var
   Path: TCurvePathObject;
   A, B, C, Key: string;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  C := Pt('C', 100, 90);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 100, 90).Key;
   Curve := FPattern.AddCurve(A, B, '30', '20', '200', '25');
   Key := Curve.Key;
   FPattern.Evaluate;
@@ -392,11 +385,11 @@ var
   Path: TCurvePathObject;
   BAngle: string;
 begin
-  Path := FPattern.ExtendCurve(FPattern.AddCurve(Pt('A', 0, 0), Pt('B', 100, 0), '0', '30', '180', '30'), Pt('C', 200, 50));
+  Path := FPattern.ExtendCurve(FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '0', '30', '180', '30'), AddPoint('C', 200, 50).Key);
   AssertNotNull(FPattern.LastError, Path);
   BAngle := Path.Field('node2.angle').StoredText;
   FPattern.Evaluate;
-  Path := FPattern.ExtendCurve(Path, Pt('D', 300, 0));
+  Path := FPattern.ExtendCurve(Path, AddPoint('D', 300, 0).Key);
   AssertNotNull(FPattern.LastError, Path);
   AssertEquals(4, Length(Path.NodeKeys));
   AssertEquals('B stays as it was turned', BAngle, Path.Field('node2.angle').StoredText);
@@ -410,9 +403,9 @@ var
   Curve: TCurveObject;
   Path: TCurvePathObject;
 begin
-  Curve := FPattern.AddCurve(Pt('A', 0, 0), Pt('B', 100, 0), '0', '30', '180', '30', erStitch);
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '0', '30', '180', '30', erStitch);
   AssertTrue(FPattern.LastError, FPattern.Rename(Curve, 'Armhole'));
-  Path := FPattern.ExtendCurve(Curve, Pt('C', 200, 0));
+  Path := FPattern.ExtendCurve(Curve, AddPoint('C', 200, 0).Key);
   AssertNotNull(FPattern.LastError, Path);
   AssertEquals('Armhole', Path.Name);
   AssertTrue(Path.Role = erStitch);
@@ -424,9 +417,9 @@ var
   Curve: TCurveObject;
   A, B, C: string;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  C := Pt('C', 200, 0);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 200, 0).Key;
   Line := FPattern.AddLine(A, B);
   AssertNull('a line', FPattern.ExtendCurve(Line, C));
   AssertEquals(Format(rsPatternNotExtendable, [Line.Name]), FPattern.LastError);

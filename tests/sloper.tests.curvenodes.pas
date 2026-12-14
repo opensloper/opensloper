@@ -27,11 +27,9 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Draft, Sloper.Core.Geometry, Sloper.Core.Pattern;
 
 type
-  TTestCurveNodes = class(TOSTestCase)
+  TTestCurveNodes = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     FA, FB, FC, FCurve: string;
-    function Pt(const AName: string; X, Y: double): string;
     function Edge: TEdgeObject;
     function Path: TCurvePathObject;
     procedure UsePath;
@@ -102,22 +100,17 @@ uses
 
 procedure TTestCurveNodes.SetUp;
 begin
-  FPattern := TPattern.Create;
-  FA := Pt('A', 0, 0);
-  FB := Pt('B', 100, 20);
-  FC := Pt('C', 160, 90);
+  inherited SetUp;
+  FA := AddPoint('A', 0, 0).Key;
+  FB := AddPoint('B', 100, 20).Key;
+  FC := AddPoint('C', 160, 90).Key;
   FCurve := FPattern.AddCurve(FA, FB, '50', '40', '200', '35', erOutline).Key;
   FPattern.Evaluate;
 end;
 
 procedure TTestCurveNodes.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestCurveNodes.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  inherited TearDown;
 end;
 
 function TTestCurveNodes.Edge: TEdgeObject;
@@ -193,9 +186,9 @@ procedure TTestCurveNodes.UseCornerPath;
 var
   Made: TCurvePathObject;
 begin
-  FA := Pt('K', 0, 0);
-  FB := Pt('L', 100, 0);
-  FC := Pt('M', 100, 100);
+  FA := AddPoint('K', 0, 0).Key;
+  FB := AddPoint('L', 100, 0).Key;
+  FC := AddPoint('M', 100, 100).Key;
   Made := FPattern.AddCurvePath([FA, FB, FC], ['0', '270', '270'], ['', '0', ''], ['', '30', '30'], ['30', '30', ''], erOutline);
   AssertNotNull(FPattern.LastError, Made);
   FCurve := Made.Key;
@@ -258,7 +251,7 @@ begin
   Point := TPointObject(FPattern.FindNode(Path.NodeKeys[1]));
   AssertTrue(Point is TOffsetPoint);
   AssertEquals(FA, TOffsetPoint(Point).Base);
-  AssertPointsNear('on the curve', Place, Point.Position, 0.001);
+  AssertPointsNear('on the curve', Place, Point.Position);
 end;
 
 procedure TTestCurveNodes.TestInsertKeepsFormulas;
@@ -314,7 +307,7 @@ begin
   Insert(40);
   AssertTrue(Piece.Message, Piece.State = esValid);
   AssertEquals(1, Length(Piece.Notches));
-  AssertPointsNear('the point stays', Place, TPointObject(FPattern.FindNode(Along)).Position, 0.001);
+  AssertPointsNear('the point stays', Place, TPointObject(FPattern.FindNode(Along)).Position);
 end;
 
 procedure TTestCurveNodes.TestInsertTooNear;
@@ -327,7 +320,7 @@ procedure TTestCurveNodes.TestInsertThroughPoint;
 var
   Off, Reader: string;
 begin
-  Off := Pt('D', 50, -40);
+  Off := AddPoint('D', 50, -40).Key;
   FPattern.Evaluate;
   Reader := FPattern.AddAlongEdgePoint('P', FCurve, False, amRatio, '0.5').Key;
   AssertNotNull(FPattern.LastError, FPattern.InsertNode(Edge, Off));
@@ -357,7 +350,7 @@ procedure TTestCurveNodes.TestInsertPastEnd;
 var
   Far: string;
 begin
-  Far := Pt('Far', -60, 60);
+  Far := AddPoint('Far', -60, 60).Key;
   AssertRefused(Format(rsNodeNoPlace, ['Far']), FPattern.InsertNode(Edge, Far));
   FPattern.Evaluate;
   AssertRefused(Format(rsNodeAtEnd, ['Far', Edge.DisplayName]), FPattern.InsertNode(Edge, Far));
@@ -367,7 +360,7 @@ procedure TTestCurveNodes.TestInsertRepeatPoint;
 var
   Made: TRepeatObject;
 begin
-  Made := FPattern.AddRepeatBetween('R', Pt('D', 20, -50), Pt('E', 80, -50), '3', False);
+  Made := FPattern.AddRepeatBetween('R', AddPoint('D', 20, -50).Key, AddPoint('E', 80, -50).Key, '3', False);
   FPattern.Evaluate;
   AssertNotNull(FPattern.LastError, FPattern.InsertNode(Edge, Made.Item(2).Key));
   FPattern.Evaluate;
@@ -410,7 +403,7 @@ begin
   AssertRefused(Format(rsPatternCopyOfTransform, [Copied.DisplayName, Transform.DisplayName]), FPattern.InsertNodeAt(Copied, 40));
   Insert(40);
   AssertTrue('the copy follows', Copied.State = esValid);
-  AssertPointsNear('with its shape', Edge.PointAtLength(30) + Vec2(0, 200), Copied.PointAtLength(30), 0.001);
+  AssertPointsNear('with its shape', Edge.PointAtLength(30) + Vec2(0, 200), Copied.PointAtLength(30));
 end;
 
 procedure TTestCurveNodes.TestRemoveUndoesInsert;
@@ -446,8 +439,8 @@ begin
   AssertEquals(2, Length(Path.NodeKeys));
   AssertEquals('50', FPattern.FormulaText(Path, 'node1.angle'));
   AssertEquals('260', FPattern.FormulaText(Path, 'node2.angle'));
-  AssertNear('longer, by 30 in and 20 out', 40 / 0.6, StrToFloat(FPattern.FormulaText(Path, 'node1.lengthOut')), 0.001);
-  AssertNear('and the next', 25 / 0.4, StrToFloat(FPattern.FormulaText(Path, 'node2.lengthIn')), 0.001);
+  AssertNear('longer, by 30 in and 20 out', 40 / 0.6, StrToFloat(FPattern.FormulaText(Path, 'node1.lengthOut')));
+  AssertNear('and the next', 25 / 0.4, StrToFloat(FPattern.FormulaText(Path, 'node2.lengthIn')));
   AssertNotNull('the point stays', FPattern.FindNode(FB));
 end;
 
@@ -594,7 +587,7 @@ begin
   FPattern.Evaluate;
   AssertEquals('Path_A_C.node1.angle + Path_A_C.node11.angle', FPattern.FormulaText(Reader, 'x'));
   AssertEquals('Path_A_C.node10.angle', FPattern.FormulaText(Reader, 'y'));
-  AssertNear('the same', Last, Reader.Position.Y, 0.001);
+  AssertNear('the same', Last, Reader.Position.Y);
 end;
 
 procedure TTestCurveNodes.TestDetachKeepsReadValue;
@@ -656,8 +649,8 @@ begin
   AssertPointsNear('the side after stays', Second[1], Edge.Segments[1].Curve.P1);
   for Index := 0 to 1 do
     AssertPointsNear('B', Second[0], Edge.Segments[Index * 1].Curve.PointAt(1 - Index));
-  AssertEquals(0, Edge.PropertyValue('node2.angleIn'), 1e-9);
-  AssertEquals(330, Edge.PropertyValue('node2.angle'), 1e-9);
+  AssertEquals(0, Edge.PropertyValue('node2.angleIn'), EXACT_TOLERANCE);
+  AssertEquals(330, Edge.PropertyValue('node2.angle'), EXACT_TOLERANCE);
 end;
 
 procedure TTestCurveNodes.TestSmoothTurnsSideBefore;
@@ -673,7 +666,7 @@ begin
   AssertFalse('smooth', Path.IsCorner(1));
   AssertNull('no field', Edge.Field('node2.angleIn'));
   AssertShape(Before);
-  AssertEquals('still read', 330, Edge.PropertyValue('node2.angleIn'), 1e-9);
+  AssertEquals('still read', 330, Edge.PropertyValue('node2.angleIn'), EXACT_TOLERANCE);
 end;
 
 procedure TTestCurveNodes.TestCornerRefusals;
@@ -696,16 +689,16 @@ begin
   Reader := FPattern.AddFreePoint('R', 'Path_A_C.node2.angleIn', '0');
   AssertNotNull(FPattern.LastError, Reader);
   FPattern.Evaluate;
-  AssertEquals(330, Reader.Position.X, 1e-9);
+  AssertEquals(330, Reader.Position.X, EXACT_TOLERANCE);
   Corner(FB);
   AssertTrue(FPattern.LastError, FPattern.SetFormula(Edge, 'node2.angleIn', '10'));
   FPattern.Evaluate;
-  AssertEquals(10, Reader.Position.X, 1e-9);
+  AssertEquals(10, Reader.Position.X, EXACT_TOLERANCE);
   AssertEquals('Path_A_C.node2.angleIn', FPattern.FormulaText(Reader, 'x'));
   // Back to smooth, it reads the angle again
   Corner(FB, False);
   FPattern.Evaluate;
-  AssertEquals(330, Reader.Position.X, 1e-9);
+  AssertEquals(330, Reader.Position.X, EXACT_TOLERANCE);
   AssertNull('no angle in at an end', FPattern.AddFreePoint('S', 'Path_A_C.node1.angleIn', '0'));
 end;
 
@@ -753,7 +746,7 @@ begin
   UsePath;
   Corner(FB);
   AssertTrue(FPattern.LastError, FPattern.SetFormula(Edge, 'node2.angleIn', '10'));
-  AssertNotNull(FPattern.LastError, FPattern.ExtendCurve(Edge, Pt('D', 200, 200)));
+  AssertNotNull(FPattern.LastError, FPattern.ExtendCurve(Edge, AddPoint('D', 200, 200).Key));
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
   AssertTrue('kept', Path.IsCorner(1));
@@ -829,10 +822,10 @@ begin
   AssertTrue(Left.Message, Left.State = esValid);
   AssertTrue(Right.Message, Right.State = esValid);
   // Turning down on screen is turning right, so the left is outside
-  AssertEquals('outside', 220, Left.Length, 0.01);
-  AssertEquals('inside', 180, Right.Length, 0.01);
-  AssertPointsNear('mitre', Vec2(110, -10), Left.PointAtLength(110), 0.01);
-  AssertPointsNear('trimmed', Vec2(90, 10), Right.PointAtLength(90), 0.01);
+  AssertEquals('outside', 220, Left.Length, LOOSE_TOLERANCE);
+  AssertEquals('inside', 180, Right.Length, LOOSE_TOLERANCE);
+  AssertPointsNear('mitre', Vec2(110, -10), Left.PointAtLength(110), LOOSE_TOLERANCE);
+  AssertPointsNear('trimmed', Vec2(90, 10), Right.PointAtLength(90), LOOSE_TOLERANCE);
 end;
 
 procedure TTestCurveNodes.TestAllowanceAtCorner;
@@ -854,7 +847,7 @@ begin
   for Point in Piece.CutLine do
     if Distance(Point, Vec2(110, -10)) < Nearest then
       Nearest := Distance(Point, Vec2(110, -10));
-  AssertEquals('mitred at the corner', 0, Nearest, 0.01);
+  AssertEquals('mitred at the corner', 0, Nearest, LOOSE_TOLERANCE);
 end;
 
 initialization

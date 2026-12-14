@@ -29,11 +29,8 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestOperationInfo = class(TOSTestCase)
+  TTestOperationInfo = class(TPatternTestCase)
   private
-    FPattern: TPattern;
-    function Check(Obj: TObject): TObject;
-    function Pt(const AName, X, Y: string): string;
     function Line(const StartKey, EndKey: string; Role: TEdgeRole = erConstruction): string;
     procedure BuildEveryKind;
   protected
@@ -58,25 +55,13 @@ const
 
 procedure TTestOperationInfo.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
   BuildEveryKind;
 end;
 
 procedure TTestOperationInfo.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestOperationInfo.Check(Obj: TObject): TObject;
-begin
-  if not Assigned(Obj) then
-    Fail('Refused: ' + FPattern.LastError);
-  Result := Obj;
-end;
-
-function TTestOperationInfo.Pt(const AName, X, Y: string): string;
-begin
-  Result := TPointObject(Check(FPattern.AddFreePoint(AName, X, Y))).Key;
+  inherited TearDown;
 end;
 
 function TTestOperationInfo.Line(const StartKey, EndKey: string; Role: TEdgeRole): string;
@@ -98,10 +83,10 @@ var
   Repeated: TRepeatObject;
   Reason: string;
 begin
-  A := Pt('A', '0', '0');
-  B := Pt('B', '200', '0');
-  C := Pt('C', '200', '300');
-  D := Pt('D', '0', '300');
+  A := AddPoint('A', '0', '0').Key;
+  B := AddPoint('B', '200', '0').Key;
+  C := AddPoint('C', '200', '300').Key;
+  D := AddPoint('D', '0', '300').Key;
   AB := Line(A, B, erOutline);
   BC := Line(B, C, erOutline);
   CD := Line(C, D, erOutline);
@@ -122,7 +107,7 @@ begin
   FPattern.UsePoint(Repeated.Key + '[2]');
   Check(FPattern.AddRepeatBetween('T', A, B, '2', True));
   Curve := TEdgeObject(Check(FPattern.AddCurve(A, C, '-30', '60', '120', '50'))).Key;
-  M := Pt('M', '50', '100');
+  M := AddPoint('M', '50', '100').Key;
   Check(FPattern.AddCurvePath([A, M, C], ['-45', '0', '45'], ['', '20', '30'], ['20', '30', '']));
   Check(FPattern.AddCircle(C, '10'));
   Check(FPattern.AddArc(A, '20', '0', '90'));
@@ -132,8 +117,8 @@ begin
   AssertTrue(FPattern.LastError, FPattern.ChainRun([AB, BC], EdgeRun));
   Check(FPattern.AddOffsetRun(EdgeRun, '5', osRight, erConstruction));
   AssertTrue(FPattern.LastError, FPattern.SplitEdge(Diagonal, Cross, First, Second));
-  N := Pt('N', '400', '0');
-  Check(FPattern.AddRoundCorner(Line(Pt('O', '400', '100'), N), Line(N, Pt('U', '500', '0')), '10'));
+  N := AddPoint('N', '400', '0').Key;
+  Check(FPattern.AddRoundCorner(Line(AddPoint('O', '400', '100').Key, N), Line(N, AddPoint('U', '500', '0').Key), '10'));
   // Transforms, with an edge among the sources so there are edge copies
   Spec := Default(TTransformSpec);
   Spec.Sources := [E];
@@ -166,11 +151,11 @@ begin
   Spec.Rotate := '';
   Check(FPattern.AddTransform(Spec));
   // A piece with everything a piece can have
-  S1 := Pt('S1', '20', '200');
-  S2 := Pt('S2', '180', '200');
+  S1 := AddPoint('S1', '20', '200').Key;
+  S2 := AddPoint('S2', '180', '200').Key;
   Inner := Line(S1, S2, erStitch);
-  Placement := Line(Pt('V1', '20', '250'), Pt('V2', '180', '250'), erPlacement);
-  Mark := Pt('W', '100', '150');
+  Placement := Line(AddPoint('V1', '20', '250').Key, AddPoint('V2', '180', '250').Key, erPlacement);
+  Mark := AddPoint('W', '100', '150').Key;
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Mark, pmButton));
   FPattern.Evaluate;
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(150, 60), Path, Reason));

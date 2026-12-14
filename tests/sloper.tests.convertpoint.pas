@@ -29,10 +29,8 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestConvertPoint = class(TOSTestCase)
+  TTestConvertPoint = class(TPatternTestCase)
   private
-    FPattern: TPattern;
-    function Pt(const AName: string; X, Y: double): string;
     function Line(const StartKey, EndKey: string): string;
     // Converts the point and evaluates, failing the test when it is refused
     function Convert(const Key: string; Conversion: TPointConversion; const Inputs: array of string): TPointObject;
@@ -83,17 +81,12 @@ const
 
 procedure TTestConvertPoint.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestConvertPoint.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestConvertPoint.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  inherited TearDown;
 end;
 
 function TTestConvertPoint.Line(const StartKey, EndKey: string): string;
@@ -128,8 +121,8 @@ var
   Reader: TOffsetPoint;
   Converted: TPointObject;
 begin
-  Edge := Line(Pt('A', 0, 0), Pt('B', 100, 0));
-  Key := Pt('P', 40, 0);
+  Edge := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
+  Key := AddPoint('P', 40, 0).Key;
   Reader := FPattern.AddOffsetPoint('R', Key, omCartesian, '0', '20');
   AssertNotNull(FPattern.LastError, Reader);
   Converted := Convert(Key, pcAlongEdge, [Edge]);
@@ -147,7 +140,7 @@ procedure TTestConvertPoint.TestAlongEdgeFromTheNearerEnd;
 var
   Converted: TPointObject;
 begin
-  Converted := Convert(Pt('P', 70, 0), pcAlongEdge, [Line(Pt('A', 0, 0), Pt('B', 100, 0))]);
+  Converted := Convert(AddPoint('P', 70, 0).Key, pcAlongEdge, [Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key)]);
   AssertTrue('from the end', TAlongEdgePoint(Converted).FromEnd);
   AssertEquals('30', Converted.Field('value').StoredText);
   AssertPointsNear('stays', Vec2(70, 0), Converted.Position);
@@ -158,7 +151,7 @@ var
   Edge: string;
   Point: TPointObject;
 begin
-  Edge := Line(Pt('A', 0, 0), Pt('B', 100, 0));
+  Edge := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Point := FPattern.AddAlongEdgePoint('P', Edge, False, amLength, '10+15');
   Point := FPattern.ConvertPoint(Point, pcAlongEdge, [Edge], omCartesian, pmRatio);
   AssertNotNull(FPattern.LastError, Point);
@@ -177,8 +170,8 @@ var
   First, Last: string;
   Point: TPointObject;
 begin
-  First := Pt('A', 0, 0);
-  Last := Pt('B', 0, 80);
+  First := AddPoint('A', 0, 0).Key;
+  Last := AddPoint('B', 0, 80).Key;
   Point := FPattern.AddBetweenPoint('P', First, Last, amRatio, '1/4');
   Point := FPattern.ConvertPoint(Point, pcBetween, [First, Last], omCartesian, pmLength);
   AssertNotNull(FPattern.LastError, Point);
@@ -194,8 +187,8 @@ var
   Point: TPointObject;
 begin
   // A span of 43.566 mm
-  First := Pt('A', 0, 0);
-  Last := Pt('B', 37, 23);
+  First := AddPoint('A', 0, 0).Key;
+  Last := AddPoint('B', 37, 23).Key;
   Edge := Line(First, Last);
   Point := FPattern.AddAlongEdgePoint('P', Edge, False, amLength, '10');
   Point := FPattern.ConvertPoint(Point, pcAlongEdge, [Edge], omCartesian, pmKeep, peEnd);
@@ -218,7 +211,7 @@ var
   Edge, Key: string;
   Converted: TPointObject;
 begin
-  Edge := Line(Pt('A', 0, 0), Pt('B', 100, 0));
+  Edge := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Key := FPattern.AddAlongEdgePoint('P', Edge, False, amRatio, '1/4').Key;
   Converted := Convert(Key, pcFree, []);
   AssertTrue('free', Converted is TFreePoint);
@@ -232,8 +225,8 @@ var
   Base: string;
   Converted: TPointObject;
 begin
-  Base := Pt('A', 10, 20);
-  Converted := Convert(Pt('P', 40, -5), pcOffset, [Base]);
+  Base := AddPoint('A', 10, 20).Key;
+  Converted := Convert(AddPoint('P', 40, -5).Key, pcOffset, [Base]);
   AssertEquals('from A', Base, TOffsetPoint(Converted).Base);
   AssertEquals('across and down', Ord(omCartesian), Ord(TOffsetPoint(Converted).Mode));
   AssertEquals('30', Converted.Field('dx').StoredText);
@@ -246,9 +239,9 @@ var
   A, B: string;
   Converted: TPointObject;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
-  Converted := Convert(Pt('P', 30, 2), pcBetween, [A, B]);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  Converted := Convert(AddPoint('P', 30, 2).Key, pcBetween, [A, B]);
   AssertEquals('from A', A, TBetweenPoint(Converted).PointA);
   AssertEquals('30', Converted.Field('value').StoredText);
   AssertPointsNear('onto the line', Vec2(30, 0), Converted.Position);
@@ -259,11 +252,11 @@ var
   Across, Curve: string;
   Converted: TPointObject;
 begin
-  Across := Line(Pt('A', 0, 50), Pt('B', 100, 50));
+  Across := Line(AddPoint('A', 0, 50).Key, AddPoint('B', 100, 50).Key);
   // An arch that crosses the line twice, at about 20 and 80
-  Curve := FPattern.AddCurve(Pt('C', 0, 100), Pt('D', 100, 100), '80', '90', '100', '90').Key;
+  Curve := FPattern.AddCurve(AddPoint('C', 0, 100).Key, AddPoint('D', 100, 100).Key, '80', '90', '100', '90').Key;
   FPattern.Evaluate;
-  Converted := Convert(Pt('P', 79, 50), pcIntersect, [Across, Curve]);
+  Converted := Convert(AddPoint('P', 79, 50).Key, pcIntersect, [Across, Curve]);
   AssertEquals('the second crossing along the line', 2, TIntersectPoint(Converted).Pick);
   AssertFalse('not extended', TIntersectPoint(Converted).ExtendA or TIntersectPoint(Converted).ExtendB);
   AssertNear('on the line', 50, Converted.Position.Y);
@@ -276,14 +269,14 @@ var
   Converted: TPointObject;
 begin
   // The short line stops at y = 40, short of the line at y = 50
-  Short := Line(Pt('A', 50, 0), Pt('B', 50, 40));
-  Across := Line(Pt('C', 0, 50), Pt('D', 100, 50));
-  Converted := Convert(Pt('P', 50, 50), pcIntersect, [Short, Across]);
+  Short := Line(AddPoint('A', 50, 0).Key, AddPoint('B', 50, 40).Key);
+  Across := Line(AddPoint('C', 0, 50).Key, AddPoint('D', 100, 50).Key);
+  Converted := Convert(AddPoint('P', 50, 50).Key, pcIntersect, [Short, Across]);
   AssertTrue('the short line extended', TIntersectPoint(Converted).ExtendA);
   AssertFalse('the other not', TIntersectPoint(Converted).ExtendB);
   AssertPointsNear('stays', Vec2(50, 50), Converted.Position);
   // Parallel, so they never cross however far they run
-  Refused(Pt('Q', 55, 20), pcIntersect, [Short, Line(Pt('E', 60, 0), Pt('F', 60, 40))], 'do not cross');
+  Refused(AddPoint('Q', 55, 20).Key, pcIntersect, [Short, Line(AddPoint('E', 60, 0).Key, AddPoint('F', 60, 40).Key)], 'do not cross');
 end;
 
 procedure TTestConvertPoint.TestCircleEdge;
@@ -291,8 +284,8 @@ var
   Centre: string;
   Converted: TPointObject;
 begin
-  Centre := Pt('C', 0, 0);
-  Converted := Convert(Pt('P', 40, 30), pcCircleEdge, [Centre, Line(Pt('A', -100, 30), Pt('B', 100, 30))]);
+  Centre := AddPoint('C', 0, 0).Key;
+  Converted := Convert(AddPoint('P', 40, 30).Key, pcCircleEdge, [Centre, Line(AddPoint('A', -100, 30).Key, AddPoint('B', 100, 30).Key)]);
   AssertEquals('50', Converted.Field('radius').StoredText);
   AssertPointsNear('the crossing it was at, not the other', Vec2(40, 30), Converted.Position);
 end;
@@ -302,14 +295,14 @@ var
   A, B: string;
   Converted: TPointObject;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 80, 0);
-  Converted := Convert(Pt('P', 30, 40), pcCircleCircle, [A, B]);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 80, 0).Key;
+  Converted := Convert(AddPoint('P', 30, 40).Key, pcCircleCircle, [A, B]);
   AssertEquals('50', Converted.Field('radiusA').StoredText);
   // The radius from B, 64.03, is written to the 0.1 mm a drag rounds to
   AssertEquals('64', Converted.Field('radiusB').StoredText);
   AssertPointsNear('below, where it was', Vec2(30, 40), Converted.Position, ROUNDING_MOVE);
-  Converted := Convert(Pt('Q', 30, -40), pcCircleCircle, [A, B]);
+  Converted := Convert(AddPoint('Q', 30, -40).Key, pcCircleCircle, [A, B]);
   AssertPointsNear('above, where it was', Vec2(30, -40), Converted.Position, ROUNDING_MOVE);
 end;
 
@@ -317,7 +310,7 @@ procedure TTestConvertPoint.TestProjectSquareToTheEdge;
 var
   Converted: TPointObject;
 begin
-  Converted := Convert(Pt('P', 50, 0), pcProject, [Pt('S', 50, -50), Line(Pt('A', 0, 0), Pt('B', 100, 0))]);
+  Converted := Convert(AddPoint('P', 50, 0).Key, pcProject, [AddPoint('S', 50, -50).Key, Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key)]);
   AssertEquals('square to it', Ord(pdPerpendicular), Ord(TProjectPoint(Converted).Direction));
   AssertPointsNear('stays', Vec2(50, 0), Converted.Position);
 end;
@@ -326,7 +319,7 @@ procedure TTestConvertPoint.TestProjectAtAnAngle;
 var
   Converted: TPointObject;
 begin
-  Converted := Convert(Pt('P', 70, 0), pcProject, [Pt('S', 50, -20), Line(Pt('A', 0, 0), Pt('B', 100, 0))]);
+  Converted := Convert(AddPoint('P', 70, 0).Key, pcProject, [AddPoint('S', 50, -20).Key, Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key)]);
   AssertEquals('at an angle', Ord(pdAngle), Ord(TProjectPoint(Converted).Direction));
   // Down and to the right of S, so below 0 degrees
   AssertEquals('315', Converted.Field('angle').StoredText);
@@ -335,15 +328,15 @@ end;
 
 procedure TTestConvertPoint.TestTooFarRefused;
 begin
-  Refused(Pt('P', 50, 40), pcAlongEdge, [Line(Pt('A', 0, 0), Pt('B', 100, 0))], '40 mm');
+  Refused(AddPoint('P', 50, 40).Key, pcAlongEdge, [Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key)], '40 mm');
 end;
 
 procedure TTestConvertPoint.TestAlreadySoRefused;
 var
   Edge, Key: string;
 begin
-  Refused(Pt('P', 5, 5), pcFree, [], 'already');
-  Edge := Line(Pt('A', 0, 0), Pt('B', 100, 0));
+  Refused(AddPoint('P', 5, 5).Key, pcFree, [], 'already');
+  Edge := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Key := FPattern.AddAlongEdgePoint('Q', Edge, False, amRatio, '0.5').Key;
   Refused(Key, pcAlongEdge, [Edge], 'already');
 end;
@@ -353,8 +346,8 @@ var
   Key: string;
   Converted: TPointObject;
 begin
-  Key := FPattern.AddOffsetPoint('P', Pt('A', 0, 0), omPolar, '50', '0').Key;
-  Converted := Convert(Key, pcOffset, [Pt('B', 20, 10)]);
+  Key := FPattern.AddOffsetPoint('P', AddPoint('A', 0, 0).Key, omPolar, '50', '0').Key;
+  Converted := Convert(Key, pcOffset, [AddPoint('B', 20, 10).Key]);
   AssertEquals('30', Converted.Field('dx').StoredText);
   AssertEquals('-10', Converted.Field('dy').StoredText);
   AssertPointsNear('stays', Vec2(50, 0), Converted.Position);
@@ -367,7 +360,7 @@ var
   Base, Key: string;
   Converted: TPointObject;
 begin
-  Base := Pt('A', 10, 10);
+  Base := AddPoint('A', 10, 10).Key;
   Key := FPattern.AddOffsetPoint('P', Base, omCartesian, '15 * 2', '-40').Key;
   Converted := FPattern.ConvertPoint(TPointObject(FPattern.FindNode(Key)), pcOffset, [Base], omPolar);
   AssertNotNull(FPattern.LastError, Converted);
@@ -385,7 +378,7 @@ var
   Base, Key: string;
   Converted: TPointObject;
 begin
-  Base := Pt('A', 0, 0);
+  Base := AddPoint('A', 0, 0).Key;
   Key := FPattern.AddOffsetPoint('P', Base, omPolar, '50', '90').Key;
   Converted := Convert(Key, pcOffset, [Base]);
   AssertTrue('across and down', TOffsetPoint(Converted).Mode = omCartesian);
@@ -399,7 +392,7 @@ var
   Base, Polar, Across: string;
   Before: TEvalNode;
 begin
-  Base := Pt('A', 0, 0);
+  Base := AddPoint('A', 0, 0).Key;
   Polar := FPattern.AddOffsetPoint('P', Base, omPolar, '50', '0').Key;
   Before := FPattern.FindNode(Polar);
   AssertNull('polar again', FPattern.ConvertPoint(TPointObject(Before), pcOffset, [Base], omPolar));
@@ -413,8 +406,8 @@ procedure TTestConvertPoint.TestWrongInputsRefused;
 var
   Key, A: string;
 begin
-  Key := Pt('P', 50, 0);
-  A := Pt('A', 0, 0);
+  Key := AddPoint('P', 50, 0).Key;
+  A := AddPoint('A', 0, 0).Key;
   Refused(Key, pcBetween, [A], 'two points');
   Refused(Key, pcAlongEdge, [A], 'A');
 end;
@@ -423,8 +416,8 @@ procedure TTestConvertPoint.TestReadingItselfRefused;
 var
   Key: string;
 begin
-  Key := Pt('P', 0, 0);
-  Refused(Key, pcAlongEdge, [Line(Key, Pt('B', 100, 0))], 'P');
+  Key := AddPoint('P', 0, 0).Key;
+  Refused(Key, pcAlongEdge, [Line(Key, AddPoint('B', 100, 0).Key)], 'P');
   AssertTrue('still free', FPattern.FindNode(Key) is TFreePoint);
 end;
 
@@ -433,8 +426,8 @@ var
   Index: integer;
   B: string;
 begin
-  B := Pt('B', 100, 0);
-  AssertNotNull(FPattern.LastError, FPattern.AddRoundCorner(Line(Pt('A', 0, 0), B), Line(B, Pt('C', 100, 100)), '10'));
+  B := AddPoint('B', 100, 0).Key;
+  AssertNotNull(FPattern.LastError, FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, B), Line(B, AddPoint('C', 100, 100).Key), '10'));
   FPattern.Evaluate;
   for Index := 0 to FPattern.ObjectCount - 1 do
     if FPattern.Objects[Index] is TCornerPoint then
@@ -473,9 +466,9 @@ var
   Key: string;
   Converted: TPointObject;
 begin
-  Key := Pt('P', 40, 0);
+  Key := AddPoint('P', 40, 0).Key;
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Key, pmHole, '4'));
-  Converted := Convert(Key, pcAlongEdge, [Line(Pt('A', 0, 0), Pt('B', 100, 0))]);
+  Converted := Convert(Key, pcAlongEdge, [Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key)]);
   AssertEquals('still a hole', Ord(pmHole), Ord(Converted.Marker));
 end;
 

@@ -27,10 +27,9 @@ uses
   Sloper.Core.Piece;
 
 type
-  TTestCircles = class(TOSTestCase)
+  TTestCircles = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
-    function Pt(const AName: string; X: double = 0; Y: double = 0): string;
+    FLoaded: TPattern;
     function Circle(const CentreKey: string; const Radius: string = '50'): TCircleObject;
     function Reloaded: TPattern;
   protected
@@ -80,19 +79,12 @@ uses
 procedure TTestCircles.SetUp;
 begin
   inherited SetUp;
-  FPattern := TPattern.Create;
 end;
 
 procedure TTestCircles.TearDown;
 begin
-  FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
   inherited TearDown;
-end;
-
-function TTestCircles.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  FreeAndNil(FLoaded);
 end;
 
 function TTestCircles.Circle(const CentreKey, Radius: string): TCircleObject;
@@ -117,14 +109,14 @@ procedure TTestCircles.TestCircleLengthIsExact;
 var
   Edge: TCircleObject;
 begin
-  Edge := Circle(Pt('O'));
-  AssertEquals(2 * Pi * 50, Edge.PropertyValue('length'), 1e-9);
+  Edge := Circle(AddPoint('O', 0, 0).Key);
+  AssertEquals(2 * Pi * 50, Edge.PropertyValue('length'), EXACT_TOLERANCE);
   AssertEquals('the segments agree', 2 * Pi * 50, Edge.Length, 1e-3);
 end;
 
 procedure TTestCircles.TestCircleHasRadiusProperty;
 begin
-  AssertEquals(50, Circle(Pt('O')).PropertyValue('radius'), 1e-9);
+  AssertEquals(50, Circle(AddPoint('O', 0, 0).Key).PropertyValue('radius'), EXACT_TOLERANCE);
 end;
 
 procedure TTestCircles.TestCircleStaysOnItsRadius;
@@ -132,14 +124,14 @@ var
   Edge: TCircleObject;
   Index: integer;
 begin
-  Edge := Circle(Pt('O', 10, 20));
+  Edge := Circle(AddPoint('O', 10, 20).Key);
   for Index := 0 to 36 do
     AssertEquals(50, Distance(Edge.PointAtLength(Edge.Length * Index / 36), Vec2(10, 20)), 1e-3);
 end;
 
 procedure TTestCircles.TestCircleIsClosed;
 begin
-  AssertTrue(Circle(Pt('O')).IsClosed);
+  AssertTrue(Circle(AddPoint('O', 0, 0).Key).IsClosed);
 end;
 
 procedure TTestCircles.TestCircleFollowsItsCentre;
@@ -147,11 +139,11 @@ var
   Centre: string;
   Edge: TCircleObject;
 begin
-  Centre := Pt('O');
+  Centre := AddPoint('O', 0, 0).Key;
   Edge := Circle(Centre);
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(Centre), 'x', '100'));
   FPattern.Evaluate;
-  AssertEquals(100, Distance(Edge.PointAtLength(0), Vec2(0, 0)) - 50, 1e-6);
+  AssertEquals(100, Distance(Edge.PointAtLength(0), Vec2(0, 0)) - 50, FINE_TOLERANCE);
 end;
 
 procedure TTestCircles.TestCircleRadiusFollowsVariable;
@@ -159,21 +151,21 @@ var
   Edge: TCircleObject;
 begin
   FPattern.AddVariable('size', '30');
-  Edge := Circle(Pt('O'), '#size * 2');
-  AssertEquals(60, Edge.PropertyValue('radius'), 1e-9);
+  Edge := Circle(AddPoint('O', 0, 0).Key, '#size * 2');
+  AssertEquals(60, Edge.PropertyValue('radius'), EXACT_TOLERANCE);
 end;
 
 procedure TTestCircles.TestRadiusMustBePositive;
 var
   Edge: TCircleObject;
 begin
-  Edge := Circle(Pt('O'), '0');
+  Edge := Circle(AddPoint('O', 0, 0).Key, '0');
   AssertTrue(Edge.State = esInvalid);
 end;
 
 procedure TTestCircles.TestCircleName;
 begin
-  AssertEquals('Circle_O', Circle(Pt('O')).Name);
+  AssertEquals('Circle_O', Circle(AddPoint('O', 0, 0).Key).Name);
   AssertEquals('a second gets the next number', 'Circle_O2', Circle(FPattern.FindObject('O').Key).Name);
 end;
 
@@ -181,7 +173,7 @@ procedure TTestCircles.TestArcEnds;
 var
   Edge: TArcObject;
 begin
-  Edge := FPattern.AddArc(Pt('O', 10, 0), '50', '0', '90', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 10, 0).Key, '50', '0', '90', erOutline);
   FPattern.Evaluate;
   AssertPointsNear('position', Vec2(60, 0), Edge.PointAtLength(0));
   AssertPointsNear('position, up at 90 degrees', Vec2(10, -50), Edge.PointAtLength(Edge.Length));
@@ -191,16 +183,16 @@ procedure TTestCircles.TestArcLengthIsExact;
 var
   Edge: TArcObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '30', '100', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '30', '100', erOutline);
   FPattern.Evaluate;
-  AssertEquals(50 * DegToRad(70), Edge.PropertyValue('length'), 1e-9);
+  AssertEquals(50 * DegToRad(70), Edge.PropertyValue('length'), EXACT_TOLERANCE);
 end;
 
 procedure TTestCircles.TestArcRunsClockwiseWhenAngleFalls;
 var
   Edge: TArcObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '90', '0', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '90', '0', erOutline);
   FPattern.Evaluate;
   AssertPointsNear('position', Vec2(0, -50), Edge.PointAtLength(0));
   AssertPointsNear('position', Vec2(50, 0), Edge.PointAtLength(Edge.Length));
@@ -211,7 +203,7 @@ procedure TTestCircles.TestArcIsNotClosed;
 var
   Edge: TArcObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '0', '270', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '270', erOutline);
   FPattern.Evaluate;
   AssertFalse(Edge.IsClosed);
 end;
@@ -220,7 +212,7 @@ procedure TTestCircles.TestArcRefusesNoSweep;
 var
   Edge: TArcObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '40', '40', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '40', '40', erOutline);
   FPattern.Evaluate;
   AssertTrue(Edge.State = esInvalid);
 end;
@@ -229,7 +221,7 @@ procedure TTestCircles.TestArcRefusesFullTurn;
 var
   Edge: TArcObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '0', '360', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '360', erOutline);
   FPattern.Evaluate;
   AssertTrue('that is a circle', Edge.State = esInvalid);
 end;
@@ -239,7 +231,7 @@ var
   Edge: TArcObject;
   EndPoint: TAlongEdgePoint;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '0', '90', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '90', erOutline);
   EndPoint := FPattern.AddAlongEdgePoint('E', Edge.Key, True, amLength, '0');
   FPattern.Evaluate;
   AssertPointsNear('position', Vec2(0, -50), EndPoint.Position);
@@ -251,9 +243,9 @@ var
   EndPoint: TAlongEdgePoint;
   Line: TLineObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '0', '90', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '90', erOutline);
   EndPoint := FPattern.AddAlongEdgePoint('E', Edge.Key, True, amLength, '0');
-  Line := FPattern.AddLine(EndPoint.Key, Pt('F', 200, -50), erOutline);
+  Line := FPattern.AddLine(EndPoint.Key, AddPoint('F', 200, -50).Key, erOutline);
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(Edge, 'radius', '80'));
   FPattern.Evaluate;
@@ -264,13 +256,13 @@ procedure TTestCircles.TestRoundTrip;
 var
   Back: TArcObject;
 begin
-  Circle(Pt('O'), '40');
+  Circle(AddPoint('O', 0, 0).Key, '40');
   FPattern.AddArc(FPattern.FindObject('O').Key, '30', '10', '100', erOutline, 'Flap');
   FPattern.Evaluate;
   Reloaded;
-  AssertEquals(40, TCircleObject(FLoaded.FindObject('Circle_O')).PropertyValue('radius'), 1e-9);
+  AssertEquals(40, TCircleObject(FLoaded.FindObject('Circle_O')).PropertyValue('radius'), EXACT_TOLERANCE);
   Back := TArcObject(FLoaded.FindObject('Flap'));
-  AssertEquals(30 * DegToRad(90), Back.PropertyValue('length'), 1e-9);
+  AssertEquals(30 * DegToRad(90), Back.PropertyValue('length'), EXACT_TOLERANCE);
   AssertTrue(Back.Role = erOutline);
   AssertEquals('saves the same', SavePatternToText(FPattern), SavePatternToText(FLoaded));
 end;
@@ -282,7 +274,7 @@ var
   Moved: TTransformObject;
   Copy: TDraftObject;
 begin
-  Edge := Circle(Pt('O'));
+  Edge := Circle(AddPoint('O', 0, 0).Key);
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
   Spec.DX := '100';
@@ -302,8 +294,8 @@ var
   A, B: string;
   Left, Right: TCircleCirclePoint;
 begin
-  A := Pt('A');
-  B := Pt('B', 60);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 60, 0).Key;
   Left := FPattern.AddCircleCirclePoint('L', A, '50', B, '50', 1);
   Right := FPattern.AddCircleCirclePoint('R', A, '50', B, '50', 2);
   FPattern.Evaluate;
@@ -316,19 +308,19 @@ procedure TTestCircles.TestCircleCircleFollowsFormula;
 var
   Point: TCircleCirclePoint;
 begin
-  Point := FPattern.AddCircleCirclePoint('L', Pt('A'), '50', Pt('B', 60), '50', 1);
+  Point := FPattern.AddCircleCirclePoint('L', AddPoint('A', 0, 0).Key, '50', AddPoint('B', 60, 0).Key, '50', 1);
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(Point, 'radiusA', '58.309518948'));
   FPattern.Evaluate;
-  AssertEquals(58.309518948, Distance(Point.Position, Vec2(0, 0)), 1e-6);
-  AssertEquals(50, Distance(Point.Position, Vec2(60, 0)), 1e-6);
+  AssertEquals(58.309518948, Distance(Point.Position, Vec2(0, 0)), FINE_TOLERANCE);
+  AssertEquals(50, Distance(Point.Position, Vec2(60, 0)), FINE_TOLERANCE);
 end;
 
 procedure TTestCircles.TestCircleCircleApartIsInvalid;
 var
   Point: TCircleCirclePoint;
 begin
-  Point := FPattern.AddCircleCirclePoint('L', Pt('A'), '10', Pt('B', 100), '10', 1);
+  Point := FPattern.AddCircleCirclePoint('L', AddPoint('A', 0, 0).Key, '10', AddPoint('B', 100, 0).Key, '10', 1);
   FPattern.Evaluate;
   AssertTrue(Point.State = esInvalid);
 end;
@@ -337,7 +329,7 @@ procedure TTestCircles.TestCircleCircleTouching;
 var
   First, Second: TCircleCirclePoint;
 begin
-  First := FPattern.AddCircleCirclePoint('L', Pt('A'), '50', Pt('B', 100), '50', 1);
+  First := FPattern.AddCircleCirclePoint('L', AddPoint('A', 0, 0).Key, '50', AddPoint('B', 100, 0).Key, '50', 1);
   Second := FPattern.AddCircleCirclePoint('M', FPattern.FindObject('A').Key, '50', FPattern.FindObject('B').Key, '50', 2);
   FPattern.Evaluate;
   AssertPointsNear('position', Vec2(50, 0), First.Position);
@@ -348,7 +340,7 @@ procedure TTestCircles.TestCircleCircleConcentricIsInvalid;
 var
   Point: TCircleCirclePoint;
 begin
-  Point := FPattern.AddCircleCirclePoint('L', Pt('A'), '50', Pt('B'), '50', 1);
+  Point := FPattern.AddCircleCirclePoint('L', AddPoint('A', 0, 0).Key, '50', AddPoint('B', 0, 0).Key, '50', 1);
   FPattern.Evaluate;
   AssertTrue(Point.State = esInvalid);
 end;
@@ -357,7 +349,7 @@ procedure TTestCircles.TestCircleCircleRoundTrip;
 var
   Back: TCircleCirclePoint;
 begin
-  FPattern.AddCircleCirclePoint('L', Pt('A'), '50', Pt('B', 60), '50', 2);
+  FPattern.AddCircleCirclePoint('L', AddPoint('A', 0, 0).Key, '50', AddPoint('B', 60, 0).Key, '50', 2);
   FPattern.Evaluate;
   Back := TCircleCirclePoint(Reloaded.FindObject('L'));
   AssertEquals(2, Back.Pick);
@@ -371,7 +363,7 @@ var
   Reason: string;
   Piece: TPieceObject;
 begin
-  Edge := Circle(Pt('O'));
+  Edge := Circle(AddPoint('O', 0, 0).Key);
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(5, 5), Path, Reason));
   AssertEquals(1, Length(Path));
   AssertEquals(Edge.Key, Path[0].EdgeKey);
@@ -389,7 +381,7 @@ var
   Reason: string;
   Piece: TPieceObject;
 begin
-  Circle(Pt('O'));
+  Circle(AddPoint('O', 0, 0).Key);
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(5, 5), Path, Reason));
   Piece := FPattern.AddPiece('Base', Path, '10');
   FPattern.Evaluate;
@@ -402,7 +394,7 @@ var
   Line: TLineObject;
   Path: TPiecePath;
 begin
-  Line := FPattern.AddLine(Pt('A'), Pt('B', 100), erOutline);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, erOutline);
   FPattern.Evaluate;
   Path := nil;
   SetLength(Path, 1);
@@ -419,11 +411,11 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  Circle(Pt('O'), '100');
-  Corners[0] := Pt('A', -20, -20);
-  Corners[1] := Pt('B', 20, -20);
-  Corners[2] := Pt('C', 20, 20);
-  Corners[3] := Pt('D', -20, 20);
+  Circle(AddPoint('O', 0, 0).Key, '100');
+  Corners[0] := AddPoint('A', -20, -20).Key;
+  Corners[1] := AddPoint('B', 20, -20).Key;
+  Corners[2] := AddPoint('C', 20, 20).Key;
+  Corners[3] := AddPoint('D', -20, 20).Key;
   for Index := 0 to 3 do
     FPattern.AddLine(Corners[Index], Corners[(Index + 1) mod 4], erOutline);
   FPattern.Evaluate;
@@ -438,11 +430,11 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  Circle(Pt('O'), '20');
-  Corners[0] := Pt('A', -100, -100);
-  Corners[1] := Pt('B', 100, -100);
-  Corners[2] := Pt('C', 100, 100);
-  Corners[3] := Pt('D', -100, 100);
+  Circle(AddPoint('O', 0, 0).Key, '20');
+  Corners[0] := AddPoint('A', -100, -100).Key;
+  Corners[1] := AddPoint('B', 100, -100).Key;
+  Corners[2] := AddPoint('C', 100, 100).Key;
+  Corners[3] := AddPoint('D', -100, 100).Key;
   for Index := 0 to 3 do
     FPattern.AddLine(Corners[Index], Corners[(Index + 1) mod 4], erOutline);
   FPattern.Evaluate;
@@ -457,7 +449,7 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  Circle(Pt('O'));
+  Circle(AddPoint('O', 0, 0).Key);
   AssertFalse(DetectPiecePath(FPattern, Vec2(80, 0), Path, Reason));
 end;
 
@@ -468,8 +460,8 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  Circle(Pt('O'));
-  FPattern.AddLine(Pt('A', -100, 0.5), Pt('B', 100, 0.5), erOutline);
+  Circle(AddPoint('O', 0, 0).Key);
+  FPattern.AddLine(AddPoint('A', -100, 0.5).Key, AddPoint('B', 100, 0.5).Key, erOutline);
   FPattern.Evaluate;
   AssertFalse('needs splitting', DetectPiecePath(FPattern, Vec2(0, 20), Path, Reason));
   AssertTrue(Reason, Reason <> '');
@@ -483,10 +475,10 @@ var
   SideA, SideB: TSeamSide;
   Seam: TSeamObject;
 begin
-  Circle(Pt('O'), '50');
+  Circle(AddPoint('O', 0, 0).Key, '50');
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(0, 0), Path, Reason));
   First := FPattern.AddPiece('Base', Path, '10');
-  Circle(Pt('P', 300), '50');
+  Circle(AddPoint('P', 300, 0).Key, '50');
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(300, 0), Path, Reason));
   Second := FPattern.AddPiece('Lid', Path, '10');
   SideA := nil;
@@ -513,7 +505,7 @@ var
   Reason: string;
   Piece: TPieceObject;
 begin
-  Edge := FPattern.AddArc(Pt('O'), '50', '0', '180', erOutline);
+  Edge := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '180', erOutline);
   First := FPattern.AddAlongEdgePoint('F', Edge.Key, False, amLength, '0');
   Last := FPattern.AddAlongEdgePoint('L', Edge.Key, True, amLength, '0');
   FPattern.AddLine(Last.Key, First.Key, erOutline);

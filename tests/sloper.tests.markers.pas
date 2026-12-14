@@ -29,10 +29,9 @@ uses
   Sloper.Core.Piece;
 
 type
-  TTestMarkers = class(TOSTestCase)
+  TTestMarkers = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
-    function Pt(const AName: string; X: double = 0; Y: double = 0): string;
+    FLoaded: TPattern;
     procedure Rectangle;
     function Reloaded: TPattern;
     function PieceAt(X, Y: double; const AName: string = 'Panel'): TPieceObject;
@@ -74,19 +73,12 @@ uses
 procedure TTestMarkers.SetUp;
 begin
   inherited SetUp;
-  FPattern := TPattern.Create;
 end;
 
 procedure TTestMarkers.TearDown;
 begin
-  FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
   inherited TearDown;
-end;
-
-function TTestMarkers.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  FreeAndNil(FLoaded);
 end;
 
 // 200 by 100 from the origin
@@ -94,7 +86,7 @@ procedure TTestMarkers.Rectangle;
 var
   Edges: TRectangleEdges;
 begin
-  AssertTrue(FPattern.LastError, FPattern.AddRectangle(Pt('O'), '200', '100', erOutline, Edges));
+  AssertTrue(FPattern.LastError, FPattern.AddRectangle(AddPoint('O', 0, 0).Key, '200', '100', erOutline, Edges));
   FPattern.Evaluate;
 end;
 
@@ -125,7 +117,7 @@ procedure TTestMarkers.TestNewPointIsPlain;
 var
   Point: TDraftObject;
 begin
-  Point := TDraftObject(FPattern.FindNode(Pt('A', 5, 5)));
+  Point := TDraftObject(FPattern.FindNode(AddPoint('A', 5, 5).Key));
   AssertTrue(Point.Marker = pmPlain);
   AssertNull('no size field', Point.Field(MARKER_SIZE_FIELD));
 end;
@@ -134,13 +126,13 @@ procedure TTestMarkers.TestMarkerStartsAtItsDefaultSize;
 var
   Key: string;
 begin
-  Key := Pt('A', 5, 5);
+  Key := AddPoint('A', 5, 5).Key;
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Key, pmButton));
   FPattern.Evaluate;
-  AssertEquals(15, TDraftObject(FPattern.FindNode(Key)).MarkerSize, 1e-9);
+  AssertEquals(15, TDraftObject(FPattern.FindNode(Key)).MarkerSize, EXACT_TOLERANCE);
   AssertTrue(FPattern.SetMarker(Key, pmMatch));
   FPattern.Evaluate;
-  AssertEquals('another marker keeps the size', 15, TDraftObject(FPattern.FindNode(Key)).MarkerSize, 1e-9);
+  AssertEquals('another marker keeps the size', 15, TDraftObject(FPattern.FindNode(Key)).MarkerSize, EXACT_TOLERANCE);
 end;
 
 procedure TTestMarkers.TestButtonIsMarkedNotCut;
@@ -149,7 +141,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.SetMarker(Pt('Btn', 100, 50), pmButton, '12'));
+  AssertTrue(FPattern.SetMarker(AddPoint('Btn', 100, 50).Key, pmButton, '12'));
   FPattern.Evaluate;
   AssertTrue(Piece.Message, Piece.State = esValid);
   AssertEquals(1, Length(Piece.MarkingMarks));
@@ -157,7 +149,7 @@ begin
   AssertEquals('not cut', 0, Length(Piece.MarkingMarks[0].Holes));
   AssertEquals(1, Length(Piece.MarkingMarks[0].Centres));
   AssertPointsNear('at its point', Vec2(100, 50), Piece.MarkingMarks[0].Centres[0]);
-  AssertEquals(12, Piece.MarkingMarks[0].HoleSize, 1e-9);
+  AssertEquals(12, Piece.MarkingMarks[0].HoleSize, EXACT_TOLERANCE);
   AssertEquals('a circle and a cross', 18, Length(Piece.MarkingStrokes));
 end;
 
@@ -167,7 +159,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.SetMarker(Pt('M', 100, 50), pmMatch));
+  AssertTrue(FPattern.SetMarker(AddPoint('M', 100, 50).Key, pmMatch));
   FPattern.Evaluate;
   AssertEquals('three rings', 48, Length(Piece.MarkingStrokes));
 end;
@@ -176,13 +168,13 @@ procedure TTestMarkers.TestSizeIsAFormula;
 var
   Key: string;
 begin
-  Key := Pt('A', 5, 5);
+  Key := AddPoint('A', 5, 5).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole, '2 * 3'));
   FPattern.Evaluate;
-  AssertEquals(6, TDraftObject(FPattern.FindNode(Key)).MarkerSize, 1e-9);
+  AssertEquals(6, TDraftObject(FPattern.FindNode(Key)).MarkerSize, EXACT_TOLERANCE);
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(Key), MARKER_SIZE_FIELD, '5'));
   FPattern.Evaluate;
-  AssertEquals(5, TDraftObject(FPattern.FindNode(Key)).MarkerSize, 1e-9);
+  AssertEquals(5, TDraftObject(FPattern.FindNode(Key)).MarkerSize, EXACT_TOLERANCE);
 end;
 
 procedure TTestMarkers.TestPlainTakesItOff;
@@ -192,7 +184,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole));
   FPattern.Evaluate;
   AssertEquals(1, Length(Piece.Markings));
@@ -207,7 +199,7 @@ procedure TTestMarkers.TestFormulaTextOfRemovedSize;
 var
   Key: string;
 begin
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole));
   AssertTrue(FPattern.SetMarker(Key, pmPlain));
   AssertEquals('', FPattern.FormulaText(FPattern.FindNode(Key), MARKER_SIZE_FIELD));
@@ -217,12 +209,12 @@ procedure TTestMarkers.TestBadSizeLeavesMarkerAsItWas;
 var
   Key, Other: string;
 begin
-  Key := Pt('A', 5, 5);
+  Key := AddPoint('A', 5, 5).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole, '4'));
   AssertFalse(FPattern.SetMarker(Key, pmButton, '4 +'));
   AssertTrue(TDraftObject(FPattern.FindNode(Key)).Marker = pmHole);
   AssertEquals('4', FPattern.FormulaText(FPattern.FindNode(Key), MARKER_SIZE_FIELD));
-  Other := Pt('Other', 5, 5);
+  Other := AddPoint('Other', 5, 5).Key;
   AssertFalse('from plain', FPattern.SetMarker(Other, pmHole, 'nonsense +'));
   AssertTrue(TDraftObject(FPattern.FindNode(Other)).Marker = pmPlain);
   AssertNull(FPattern.FindNode(Other).Field(MARKER_SIZE_FIELD));
@@ -234,7 +226,7 @@ var
   Piece: TPieceObject;
 begin
   Rectangle;
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole));
   FPattern.Evaluate;
   Piece := PieceAt(50, 50);
@@ -251,14 +243,14 @@ var
 begin
   Rectangle;
   Inner := PieceAt(50, 50, 'Inner');
-  AssertTrue(FPattern.AddRectangle(Pt('Corner2', -50, -50), '300', '200', erOutline, Edges));
+  AssertTrue(FPattern.AddRectangle(AddPoint('Corner2', -50, -50).Key, '300', '200', erOutline, Edges));
   Path := nil;
   SetLength(Path, 4);
   for Index := 0 to 3 do
     Path[Index].EdgeKey := Edges[Index].Key;
   Outer := FPattern.AddPiece('Outer', Path, '10');
   FPattern.Evaluate;
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmMatch));
   FPattern.Evaluate;
   AssertTrue('inner', Inner.PointMarkingOf(Key) >= 0);
@@ -274,7 +266,7 @@ var
 begin
   Rectangle;
   PieceAt(50, 50);
-  Key := Pt('H', 500, 50);
+  Key := AddPoint('H', 500, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole));
   FPattern.Evaluate;
   Found := False;
@@ -290,7 +282,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Buttons := FPattern.AddRepeatBetween('Btn', Pt('T', 100, 10), Pt('U', 100, 90), '5', True);
+  Buttons := FPattern.AddRepeatBetween('Btn', AddPoint('T', 100, 10).Key, AddPoint('U', 100, 90).Key, '5', True);
   AssertNotNull(FPattern.LastError, Buttons);
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Buttons.Key, pmButton, '11'));
   FPattern.Evaluate;
@@ -308,7 +300,7 @@ var
   Buttons: TRepeatObject;
   Used: string;
 begin
-  Buttons := FPattern.AddRepeatBetween('Btn', Pt('T', 100, 10), Pt('U', 100, 90), '5', True);
+  Buttons := FPattern.AddRepeatBetween('Btn', AddPoint('T', 100, 10).Key, AddPoint('U', 100, 90).Key, '5', True);
   FPattern.Evaluate;
   Used := FPattern.UsePoint(Buttons.Item(2).Key);
   AssertFalse(FPattern.SetMarker(Used, pmButton));
@@ -317,7 +309,7 @@ end;
 
 procedure TTestMarkers.TestEdgeRefused;
 begin
-  AssertFalse(FPattern.SetMarker(FPattern.AddLine(Pt('A'), Pt('B', 10, 0), erOutline).Key, pmHole));
+  AssertFalse(FPattern.SetMarker(FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 10, 0).Key, erOutline).Key, pmHole));
 end;
 
 procedure TTestMarkers.TestAttachNeedsMarker;
@@ -327,7 +319,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertFalse(FPattern.AddPointMarking(Piece, Key));
   AssertEquals(Format(rsPatternNoMarker, ['H']), FPattern.LastError);
 end;
@@ -340,7 +332,7 @@ var
   Key: string;
   Index: integer;
 begin
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmButton, '12'));
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
@@ -356,7 +348,7 @@ begin
       Copy := FPattern.Objects[Index];
   AssertNotNull(Copy);
   AssertTrue(Copy.Marker = pmButton);
-  AssertEquals(12, Copy.MarkerSize, 1e-9);
+  AssertEquals(12, Copy.MarkerSize, EXACT_TOLERANCE);
 end;
 
 procedure TTestMarkers.TestMarkerRoundTrip;
@@ -368,16 +360,16 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmMatch, '3.5'));
-  Buttons := FPattern.AddRepeatBetween('Btn', Pt('T', 150, 10), Pt('U', 150, 90), '4', True);
+  Buttons := FPattern.AddRepeatBetween('Btn', AddPoint('T', 150, 10).Key, AddPoint('U', 150, 90).Key, '4', True);
   AssertTrue(FPattern.SetMarker(Buttons.Key, pmButton));
   FPattern.Evaluate;
   Back := TPieceObject(Reloaded.FindNode(Piece.Key));
   AssertTrue(Back.Message, Back.State = esValid);
   AssertEquals(2, Length(Back.Markings));
   AssertTrue(TDraftObject(FLoaded.FindNode(Key)).Marker = pmMatch);
-  AssertEquals(3.5, TDraftObject(FLoaded.FindNode(Key)).MarkerSize, 1e-9);
+  AssertEquals(3.5, TDraftObject(FLoaded.FindNode(Key)).MarkerSize, EXACT_TOLERANCE);
   AssertTrue(TDraftObject(FLoaded.FindNode(Buttons.Key)).Marker = pmButton);
   AssertEquals(SavePatternToText(FPattern), SavePatternToText(FLoaded));
 end;
@@ -394,7 +386,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Key := Pt('H', 100, 50);
+  Key := AddPoint('H', 100, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmHole, '6'));
   FPattern.Evaluate;
   AssertTrue(ParseJSONObject(SavePatternToText(FPattern), Root, Reason));
@@ -423,7 +415,7 @@ begin
   AssertTrue(Reason, LoadPatternFromText(FLoaded, OldText, Reason));
   FLoaded.Evaluate;
   AssertTrue(TDraftObject(FLoaded.FindNode(Key)).Marker = pmHole);
-  AssertEquals(6, TDraftObject(FLoaded.FindNode(Key)).MarkerSize, 1e-9);
+  AssertEquals(6, TDraftObject(FLoaded.FindNode(Key)).MarkerSize, EXACT_TOLERANCE);
   AssertEquals(0, TPieceObject(FLoaded.FindNode(Piece.Key)).PointMarkingOf(Key));
   AssertEquals('written the new way', SavePatternToText(FPattern), SavePatternToText(FLoaded));
 end;
@@ -440,7 +432,7 @@ var
   Key: string;
   Point: TDraftObject;
 begin
-  Key := Pt('A', 50, 50);
+  Key := AddPoint('A', 50, 50).Key;
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Key, pmButtonhole));
   FPattern.Evaluate;
   Point := TDraftObject(FPattern.FindNode(Key));
@@ -470,7 +462,7 @@ var
   Key: string;
   Point: TDraftObject;
 begin
-  Key := Pt('A', 50, 50);
+  Key := AddPoint('A', 50, 50).Key;
   AssertTrue(FPattern.SetMarker(Key, pmButtonhole));
   Point := TDraftObject(FPattern.FindNode(Key));
   AssertTrue(FPattern.LastError, FPattern.SetFormula(Point, MARKER_ANGLE_FIELD, '45'));
@@ -489,7 +481,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Holes := FPattern.AddRepeatBetween('Holes', Pt('T', 20, 10), Pt('U', 20, 90), '3', True);
+  Holes := FPattern.AddRepeatBetween('Holes', AddPoint('T', 20, 10).Key, AddPoint('U', 20, 90).Key, '3', True);
   AssertTrue(FPattern.SetMarker(Holes.Key, pmButtonhole, '20'));
   AssertTrue(FPattern.SetFormula(Holes, MARKER_ANGLE_FIELD, '90'));
   AssertTrue(FPattern.SetFormula(Holes, MARKER_OFFSET_FIELD, '7'));

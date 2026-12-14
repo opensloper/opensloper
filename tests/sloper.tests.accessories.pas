@@ -27,10 +27,9 @@ uses
   Sloper.Core.Materials, Sloper.Core.Piece, Sloper.Core.Seam;
 
 type
-  TTestAccessories = class(TOSTestCase)
+  TTestAccessories = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
-    function Pt(const AName: string; X: double = 0; Y: double = 0): string;
+    FLoaded: TPattern;
     function Line(const A, B: string): TLineObject;
     function Rectangle(const Width: string = '200'; const Height: string = '100'): TRectangleEdges;
     function Reloaded: TPattern;
@@ -123,19 +122,12 @@ const
 procedure TTestAccessories.SetUp;
 begin
   inherited SetUp;
-  FPattern := TPattern.Create;
 end;
 
 procedure TTestAccessories.TearDown;
 begin
-  FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
   inherited TearDown;
-end;
-
-function TTestAccessories.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  FreeAndNil(FLoaded);
 end;
 
 function TTestAccessories.Line(const A, B: string): TLineObject;
@@ -146,7 +138,7 @@ end;
 
 function TTestAccessories.Rectangle(const Width, Height: string): TRectangleEdges;
 begin
-  AssertTrue(FPattern.LastError, FPattern.AddRectangle(Pt('O'), Width, Height, erOutline, Result));
+  AssertTrue(FPattern.LastError, FPattern.AddRectangle(AddPoint('O', 0, 0).Key, Width, Height, erOutline, Result));
   FPattern.Evaluate;
 end;
 
@@ -187,7 +179,7 @@ end;
 procedure TTestAccessories.TestRectangleIsAPiece;
 begin
   Rectangle;
-  AssertEquals(20000, PieceAt(50, 50).Area, 1e-6);
+  AssertEquals(20000, PieceAt(50, 50).Area, FINE_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestRectangleFollowsFormulas;
@@ -197,8 +189,8 @@ begin
   FPattern.AddVariable('width', '300');
   FPattern.AddVariable('height', '80');
   Edges := Rectangle('#width', '#height');
-  AssertEquals(300, Edges[0].Length, 1e-9);
-  AssertEquals(80, Edges[1].Length, 1e-9);
+  AssertEquals(300, Edges[0].Length, EXACT_TOLERANCE);
+  AssertEquals(80, Edges[1].Length, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestRectangleHeightIsInOnePlace;
@@ -209,8 +201,8 @@ begin
   // The top left point holds the height, and the top right follows it
   AssertTrue(FPattern.LastError, FPattern.SetFormula(FPattern.FindNode(Edges[2].EndKey), 'dy', '150'));
   FPattern.Evaluate;
-  AssertEquals(150, Edges[1].Length, 1e-9);
-  AssertEquals(150, Edges[3].Length, 1e-9);
+  AssertEquals(150, Edges[1].Length, EXACT_TOLERANCE);
+  AssertEquals(150, Edges[3].Length, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestRectangleRoundTrip;
@@ -219,7 +211,7 @@ var
 begin
   Edges := Rectangle;
   Reloaded;
-  AssertEquals(100, TEdgeObject(FLoaded.FindNode(Edges[1].Key)).Length, 1e-9);
+  AssertEquals(100, TEdgeObject(FLoaded.FindNode(Edges[1].Key)).Length, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestRectangleOnFirstPointIsOneChange;
@@ -235,7 +227,7 @@ procedure TTestAccessories.TestOffsetLineLeft;
 var
   Edge: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '10', osLeft);
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '10', osLeft);
   FPattern.Evaluate;
   AssertTrue(Edge.Message, Edge.State = esValid);
   AssertPointsNear('start', Vec2(0, -10), Edge.PointAtLength(0));
@@ -246,7 +238,7 @@ procedure TTestAccessories.TestOffsetLineRight;
 var
   Edge: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '10', osRight);
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '10', osRight);
   FPattern.Evaluate;
   AssertPointsNear('start', Vec2(0, 10), Edge.PointAtLength(0));
 end;
@@ -256,12 +248,12 @@ var
   B: string;
   Edge: TOffsetEdge;
 begin
-  B := Pt('B', 100);
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), B).Key, '10', osLeft);
+  B := AddPoint('B', 100, 0).Key;
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, B).Key, '10', osLeft);
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(B), 'x', '250'));
   FPattern.Evaluate;
-  AssertEquals(250, Edge.Length, 1e-9);
+  AssertEquals(250, Edge.Length, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestOffsetFollowsDistance;
@@ -269,17 +261,17 @@ var
   Edge: TOffsetEdge;
 begin
   FPattern.AddVariable('stitch', '6');
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '#stitch * 2', osLeft);
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '#stitch * 2', osLeft);
   FPattern.Evaluate;
   // Left of a line running right is up, towards smaller y
-  AssertEquals(-12, Edge.PointAtLength(0).Y, 1e-9);
+  AssertEquals(-12, Edge.PointAtLength(0).Y, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestOffsetNegativeIsInvalid;
 var
   Edge: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '-1', osLeft);
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '-1', osLeft);
   FPattern.Evaluate;
   AssertTrue(Edge.State = esInvalid);
 end;
@@ -290,12 +282,12 @@ var
   Edge: TOffsetEdge;
   Index: integer;
 begin
-  Arc := FPattern.AddArc(Pt('O'), '50', '0', '180', erOutline);
+  Arc := FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '180', erOutline);
   // Anticlockwise, the left side is towards the centre
   Edge := FPattern.AddOffsetEdge(Arc.Key, '10', osLeft);
   FPattern.Evaluate;
   for Index := 0 to 20 do
-    AssertEquals(40, Distance(Edge.PointAtLength(Edge.Length * Index / 20), Vec2(0, 0)), 0.01);
+    AssertEquals(40, Distance(Edge.PointAtLength(Edge.Length * Index / 20), Vec2(0, 0)), LOOSE_TOLERANCE);
   AssertEquals(Pi * 40, Edge.Length, 0.05);
 end;
 
@@ -307,7 +299,7 @@ var
   At: TVec2;
   Position, Gap: double;
 begin
-  Curve := FPattern.AddCurve(Pt('A'), Pt('B', 300), '60', '120', '120', '120', erOutline);
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 300, 0).Key, '60', '120', '120', '120', erOutline);
   Edge := FPattern.AddOffsetEdge(Curve.Key, '15', osRight);
   FPattern.Evaluate;
   for Index := 0 to 40 do
@@ -325,7 +317,8 @@ var
   Points: TVec2Array;
   Index: integer;
 begin
-  Path := FPattern.AddCurvePath([Pt('A'), Pt('B', 100), Pt('C', 200)], ['0', '45', '0'], ['0', '30', '30'], ['30', '30', '0'], erOutline);
+  Path := FPattern.AddCurvePath([AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, AddPoint('C', 200, 0).Key], ['0', '45', '0'],
+    ['0', '30', '30'], ['30', '30', '0'], erOutline);
   AssertNotNull(FPattern.LastError, Path);
   Edge := FPattern.AddOffsetEdge(Path.Key, '10', osLeft);
   FPattern.Evaluate;
@@ -338,8 +331,8 @@ procedure TTestAccessories.TestOffsetIsStraightOnlyFromAStraightEdge;
 var
   Straight, Round: TOffsetEdge;
 begin
-  Straight := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '10', osLeft);
-  Round := FPattern.AddOffsetEdge(FPattern.AddArc(Pt('O'), '50', '0', '90').Key, '10', osLeft);
+  Straight := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '10', osLeft);
+  Round := FPattern.AddOffsetEdge(FPattern.AddArc(AddPoint('O', 0, 0).Key, '50', '0', '90').Key, '10', osLeft);
   FPattern.Evaluate;
   AssertTrue(Straight.IsStraight);
   AssertFalse(Round.IsStraight);
@@ -349,7 +342,7 @@ procedure TTestAccessories.TestOffsetRoundTrip;
 var
   Edge, Back: TOffsetEdge;
 begin
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '10', osRight, erOutline);
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '10', osRight, erOutline);
   FPattern.Evaluate;
   Back := TOffsetEdge(Reloaded.FindNode(Edge.Key));
   AssertTrue(Back.Side = osRight);
@@ -363,7 +356,7 @@ var
   Edge: TOffsetEdge;
   Point: TAlongEdgePoint;
 begin
-  Edge := FPattern.AddOffsetEdge(Line(Pt('A'), Pt('B', 100)).Key, '10', osLeft);
+  Edge := FPattern.AddOffsetEdge(Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key).Key, '10', osLeft);
   Point := FPattern.AddAlongEdgePoint('M', Edge.Key, False, amRatio, '0.5');
   FPattern.Evaluate;
   AssertPointsNear('middle', Vec2(50, -10), Point.Position);
@@ -374,8 +367,8 @@ var
   V: string;
   Arc: TCornerArc;
 begin
-  V := Pt('V', 100);
-  Arc := FPattern.AddRoundCorner(Line(Pt('A'), V).Key, Line(V, Pt('B', 100, 100)).Key, '20');
+  V := AddPoint('V', 100, 0).Key;
+  Arc := FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, V).Key, Line(V, AddPoint('B', 100, 100).Key).Key, '20');
   AssertNotNull(FPattern.LastError, Arc);
   FPattern.Evaluate;
   AssertTrue(Arc.Message, Arc.State = esValid);
@@ -388,10 +381,10 @@ var
   V: string;
   Arc: TCornerArc;
 begin
-  V := Pt('V', 100);
-  Arc := FPattern.AddRoundCorner(Line(Pt('A'), V).Key, Line(V, Pt('B', 100, 100)).Key, '20');
+  V := AddPoint('V', 100, 0).Key;
+  Arc := FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, V).Key, Line(V, AddPoint('B', 100, 100).Key).Key, '20');
   FPattern.Evaluate;
-  AssertEquals('a quarter circle', Pi * 10, Arc.PropertyValue('length'), 1e-9);
+  AssertEquals('a quarter circle', Pi * 10, Arc.PropertyValue('length'), EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestCornerFollowsRadius;
@@ -399,8 +392,8 @@ var
   V: string;
   Arc: TCornerArc;
 begin
-  V := Pt('V', 100);
-  Arc := FPattern.AddRoundCorner(Line(Pt('A'), V).Key, Line(V, Pt('B', 100, 100)).Key, '20');
+  V := AddPoint('V', 100, 0).Key;
+  Arc := FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, V).Key, Line(V, AddPoint('B', 100, 100).Key).Key, '20');
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(Arc, 'radius', '40'));
   FPattern.Evaluate;
@@ -412,8 +405,8 @@ var
   V: string;
   Arc: TCornerArc;
 begin
-  V := Pt('V', 100);
-  Arc := FPattern.AddRoundCorner(Line(Pt('A'), V).Key, Line(V, Pt('B', 100, 100)).Key, '20');
+  V := AddPoint('V', 100, 0).Key;
+  Arc := FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, V).Key, Line(V, AddPoint('B', 100, 100).Key).Key, '20');
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(V), 'y', '0.5'));
   FPattern.Evaluate;
@@ -425,8 +418,8 @@ var
   V: string;
   Arc: TCornerArc;
 begin
-  V := Pt('V', 100);
-  Arc := FPattern.AddRoundCorner(Line(Pt('A'), V).Key, Line(V, Pt('B', 100, 100)).Key, '150');
+  V := AddPoint('V', 100, 0).Key;
+  Arc := FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, V).Key, Line(V, AddPoint('B', 100, 100).Key).Key, '150');
   FPattern.Evaluate;
   AssertTrue(Arc.State = esInvalid);
 end;
@@ -439,9 +432,9 @@ var
   Contact, Nearest: TVec2;
   Position, Offset: double;
 begin
-  Vertex := Pt('V', 100);
-  Curve := FPattern.AddCurve(Pt('A'), Vertex, '30', '30', '150', '30', erOutline);
-  Arc := FPattern.AddRoundCorner(Curve.Key, Line(Vertex, Pt('B', 100, 100)).Key, '20');
+  Vertex := AddPoint('V', 100, 0).Key;
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, Vertex, '30', '30', '150', '30', erOutline);
+  Arc := FPattern.AddRoundCorner(Curve.Key, Line(Vertex, AddPoint('B', 100, 100).Key).Key, '20');
   AssertNotNull(FPattern.LastError, Arc);
   FPattern.Evaluate;
   AssertTrue(Arc.Message, Arc.State = esValid);
@@ -460,9 +453,9 @@ var
   First, Second: TCurveObject;
   Arc: TCornerArc;
 begin
-  Vertex := Pt('V', 100);
-  First := FPattern.AddCurve(Vertex, Pt('A'), '180', '30', '0', '30', erOutline);
-  Second := FPattern.AddCurve(Pt('B', 120, 100), Vertex, '90', '30', '270', '30', erOutline);
+  Vertex := AddPoint('V', 100, 0).Key;
+  First := FPattern.AddCurve(Vertex, AddPoint('A', 0, 0).Key, '180', '30', '0', '30', erOutline);
+  Second := FPattern.AddCurve(AddPoint('B', 120, 100).Key, Vertex, '90', '30', '270', '30', erOutline);
   Arc := FPattern.AddRoundCorner(First.Key, Second.Key, '20');
   AssertNotNull(FPattern.LastError, Arc);
   FPattern.Evaluate;
@@ -477,9 +470,9 @@ var
   Curve: TCurveObject;
   Arc: TCornerArc;
 begin
-  Vertex := Pt('V', 100);
-  Curve := FPattern.AddCurve(Pt('A'), Vertex, '30', '30', '150', '30', erOutline);
-  Arc := FPattern.AddRoundCorner(Curve.Key, Line(Vertex, Pt('B', 100, 100)).Key, '150');
+  Vertex := AddPoint('V', 100, 0).Key;
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, Vertex, '30', '30', '150', '30', erOutline);
+  Arc := FPattern.AddRoundCorner(Curve.Key, Line(Vertex, AddPoint('B', 100, 100).Key).Key, '150');
   AssertNotNull(FPattern.LastError, Arc);
   FPattern.Evaluate;
   AssertTrue('radius does not fit', Arc.State = esInvalid);
@@ -489,8 +482,8 @@ procedure TTestAccessories.TestCornerRefusesEdgesNotMeeting;
 var
   First, Second: TLineObject;
 begin
-  First := Line(Pt('A'), Pt('B', 100));
-  Second := Line(Pt('C', 200), Pt('D', 300));
+  First := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
+  Second := Line(AddPoint('C', 200, 0).Key, AddPoint('D', 300, 0).Key);
   FPattern.Evaluate;
   AssertTrue(not Assigned(FPattern.AddRoundCorner(First.Key, Second.Key, '20')));
   AssertEquals(Format(rsPatternCornerNotMeeting, [First.Name, Second.Name]), FPattern.LastError);
@@ -501,7 +494,7 @@ var
   Edge: TLineObject;
   Before: integer;
 begin
-  Edge := Line(Pt('A'), Pt('B', 100));
+  Edge := Line(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   FPattern.Evaluate;
   Before := FPattern.ObjectCount;
   AssertTrue(not Assigned(FPattern.AddRoundCorner(Edge.Key, Edge.Key, '20')));
@@ -670,9 +663,9 @@ var
   V: string;
   First: TLineObject;
 begin
-  V := Pt('V', 100);
-  First := Line(Pt('A'), V);
-  FPattern.AddRoundCorner(First.Key, Line(V, Pt('B', 100, 100)).Key, '20');
+  V := AddPoint('V', 100, 0).Key;
+  First := Line(AddPoint('A', 0, 0).Key, V);
+  FPattern.AddRoundCorner(First.Key, Line(V, AddPoint('B', 100, 100).Key).Key, '20');
   AssertTrue('the sharp corner stays as a guide', First.Role = erConstruction);
 end;
 
@@ -708,8 +701,8 @@ var
   V: string;
   Arc, Back: TCornerArc;
 begin
-  V := Pt('V', 100);
-  Arc := FPattern.AddRoundCorner(Line(Pt('A'), V).Key, Line(V, Pt('B', 100, 100)).Key, '20');
+  V := AddPoint('V', 100, 0).Key;
+  Arc := FPattern.AddRoundCorner(Line(AddPoint('A', 0, 0).Key, V).Key, Line(V, AddPoint('B', 100, 100).Key).Key, '20');
   FPattern.Evaluate;
   Back := TCornerArc(Reloaded.FindNode(Arc.Key));
   AssertPointsNear('same', Vec2(80, 0), Back.PointAtLength(0));
@@ -764,7 +757,7 @@ begin
   AssertTrue(FPattern.SetMaterialAllowance(FPattern.AddMaterial('Leather'), True, 0));
   Reloaded;
   AssertTrue(FLoaded.Materials[1].HasAllowance);
-  AssertEquals(0, FLoaded.Materials[1].Allowance, 1e-9);
+  AssertEquals(0, FLoaded.Materials[1].Allowance, EXACT_TOLERANCE);
   AssertFalse('the other has none', FLoaded.Materials[0].HasAllowance);
 end;
 
@@ -793,12 +786,12 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.LastError, FPattern.SetMarker(Pt('H', 50, 50), pmHole, '4'));
+  AssertTrue(FPattern.LastError, FPattern.SetMarker(AddPoint('H', 50, 50).Key, pmHole, '4'));
   FPattern.Evaluate;
   AssertTrue(Piece.Message, Piece.State = esValid);
   AssertEquals('joined the piece it lies in', 1, Length(Piece.MarkingMarks));
   AssertPointsNear('at its point', Vec2(50, 50), Piece.MarkingMarks[0].Holes[0]);
-  AssertEquals(4, Piece.MarkingMarks[0].HoleSize, 1e-9);
+  AssertEquals(4, Piece.MarkingMarks[0].HoleSize, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestHoleFollowsItsPoint;
@@ -808,7 +801,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Hole := Pt('H', 50, 50);
+  Hole := AddPoint('H', 50, 50).Key;
   AssertTrue(FPattern.SetMarker(Hole, pmHole, '4'));
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(Hole), 'x', '120'));
@@ -823,7 +816,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Hole := Pt('H', 500, 500);
+  Hole := AddPoint('H', 500, 500).Key;
   AssertTrue(FPattern.SetMarker(Hole, pmHole, '4'));
   FPattern.Evaluate;
   AssertEquals('not inside, so not joined', 0, Length(Piece.Markings));
@@ -838,7 +831,7 @@ var
 begin
   Rectangle;
   PieceAt(50, 50);
-  Hole := Pt('H', 50, 50);
+  Hole := AddPoint('H', 50, 50).Key;
   AssertTrue(FPattern.SetMarker(Hole, pmHole, '0'));
   FPattern.Evaluate;
   AssertTrue(FPattern.FindNode(Hole).State = esInvalid);
@@ -852,8 +845,8 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  First := Pt('P', 20, 50);
-  Pocket := FPattern.AddLine(First, Pt('Q', 180, 50), erPlacement).Key;
+  First := AddPoint('P', 20, 50).Key;
+  Pocket := FPattern.AddLine(First, AddPoint('Q', 180, 50).Key, erPlacement).Key;
   FPattern.Evaluate;
   AssertEquals('joined the piece', 0, Piece.LineMarkingOf(Pocket));
   AssertTrue(Piece.Message, Piece.State = esValid);
@@ -869,7 +862,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  FPattern.AddLine(Pt('P', 100, 0), Pt('Q', 100, 100), erFold);
+  FPattern.AddLine(AddPoint('P', 100, 0).Key, AddPoint('Q', 100, 100).Key, erFold);
   FPattern.Evaluate;
   AssertTrue(Piece.MarkingMarks[0].Kind = mkLine);
   AssertTrue('drawn as a fold', Piece.MarkingMarks[0].Role = erFold);
@@ -884,14 +877,14 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Edge := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50)).Key;
+  Edge := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key).Key;
   AssertTrue(FPattern.LastError, FPattern.AddStitchMarking(Piece, Edge, '4', '1'));
   FPattern.Evaluate;
   Holes := Piece.MarkingMarks[0].Holes;
   AssertEquals('both ends and all between', 26, Length(Holes));
   for Index := 1 to High(Holes) do
-    AssertEquals(4, Distance(Holes[Index - 1], Holes[Index]), 1e-6);
-  AssertEquals(1, Piece.MarkingMarks[0].HoleSize, 1e-9);
+    AssertEquals(4, Distance(Holes[Index - 1], Holes[Index]), FINE_TOLERANCE);
+  AssertEquals(1, Piece.MarkingMarks[0].HoleSize, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestStitchSpacingAdjustsToFit;
@@ -901,12 +894,12 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 121, 50)).Key, '4', '1'));
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 121, 50).Key).Key, '4', '1'));
   FPattern.Evaluate;
   Holes := Piece.MarkingMarks[0].Holes;
   AssertEquals(26, Length(Holes));
   AssertPointsNear('runs to the end', Vec2(121, 50), Holes[High(Holes)]);
-  AssertEquals(101 / 25, Distance(Holes[0], Holes[1]), 1e-6);
+  AssertEquals(101 / 25, Distance(Holes[0], Holes[1]), FINE_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestStitchHolesFollowSize;
@@ -916,8 +909,8 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  End2 := Pt('Q', 120, 50);
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('P', 20, 50), End2).Key, '4', '1'));
+  End2 := AddPoint('Q', 120, 50).Key;
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('P', 20, 50).Key, End2).Key, '4', '1'));
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(End2), 'x', '180'));
   FPattern.Evaluate;
@@ -930,7 +923,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50)).Key, '0', '1'));
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key).Key, '0', '1'));
   FPattern.Evaluate;
   AssertTrue(Piece.State = esInvalid);
 end;
@@ -941,10 +934,10 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50)).Key, '4', '1'));
-  AssertTrue(FPattern.SetMarker(Pt('H', 50, 60), pmHole, '4'));
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key).Key, '4', '1'));
+  AssertTrue(FPattern.SetMarker(AddPoint('H', 50, 60).Key, pmHole, '4'));
   FPattern.Evaluate;
-  AssertEquals('stitch holes only: thread goes through those', 26, Piece.PropertyValue('holes'), 1e-9);
+  AssertEquals('stitch holes only: thread goes through those', 26, Piece.PropertyValue('holes'), EXACT_TOLERANCE);
 end;
 
 // As for a marking line, the piece lets a point it only marks go with it
@@ -955,7 +948,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Hole := Pt('H', 50, 50);
+  Hole := AddPoint('H', 50, 50).Key;
   AssertTrue(FPattern.SetMarker(Hole, pmHole, '4'));
   FPattern.Evaluate;
   AssertEquals(1, Length(Piece.Markings));
@@ -969,14 +962,14 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50)).Key, '4', '1'));
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('R', 20, 60), Pt('S', 120, 60)).Key, '5', '2'));
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key).Key, '4', '1'));
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('R', 20, 60).Key, AddPoint('S', 120, 60).Key).Key, '5', '2'));
   AssertTrue(FPattern.RemoveMarking(Piece, 0));
   FPattern.Evaluate;
   AssertTrue(Piece.Message, Piece.State = esValid);
   AssertEquals(1, Length(Piece.Markings));
   AssertEquals('5', FPattern.FormulaText(Piece, Piece.MarkingField(0, MARKING_SPACING_FIELD)));
-  AssertEquals(2, Piece.MarkingMarks[0].HoleSize, 1e-9);
+  AssertEquals(2, Piece.MarkingMarks[0].HoleSize, EXACT_TOLERANCE);
 end;
 
 procedure TTestAccessories.TestRemoveMissingMarkingRefused;
@@ -994,11 +987,11 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  AssertTrue(FPattern.SetMarker(Pt('H', 50, 50), pmHole, '4'));
-  FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50), erPlacement);
-  FPattern.AddLine(Pt('R', 20, 60), Pt('S', 120, 60), erFold);
+  AssertTrue(FPattern.SetMarker(AddPoint('H', 50, 50).Key, pmHole, '4'));
+  FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key, erPlacement);
+  FPattern.AddLine(AddPoint('R', 20, 60).Key, AddPoint('S', 120, 60).Key, erFold);
   FPattern.Evaluate;
-  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(Pt('T', 20, 70), Pt('U', 120, 70)).Key, '5', '1.5'));
+  AssertTrue(FPattern.AddStitchMarking(Piece, FPattern.AddLine(AddPoint('T', 20, 70).Key, AddPoint('U', 120, 70).Key).Key, '5', '1.5'));
   FPattern.Evaluate;
   Back := TPieceObject(Reloaded.FindNode(Piece.Key));
   AssertTrue(Back.Message, Back.State = esValid);
@@ -1016,7 +1009,7 @@ begin
   Rectangle;
   Piece := PieceAt(50, 50);
   Before := Length(Piece.MarkingStrokes);
-  AssertTrue(FPattern.SetMarker(Pt('H', 50, 50), pmHole, '4'));
+  AssertTrue(FPattern.SetMarker(AddPoint('H', 50, 50).Key, pmHole, '4'));
   FPattern.Evaluate;
   AssertEquals(0, Before);
   AssertTrue('a circle of strokes', Length(Piece.MarkingStrokes) > 8);
@@ -1029,7 +1022,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  Stitch := FPattern.AddLine(Pt('P', 20, 20), Pt('Q', 180, 20), erStitch);
+  Stitch := FPattern.AddLine(AddPoint('P', 20, 20).Key, AddPoint('Q', 180, 20).Key, erStitch);
   AssertEquals('waits for evaluation', -1, Piece.LineMarkingOf(Stitch.Key));
   FPattern.Evaluate;
   AssertEquals('joined', 0, Piece.LineMarkingOf(Stitch.Key));
@@ -1049,7 +1042,7 @@ begin
   Rectangle;
   Inner := PieceAt(50, 50, 'Inner');
   // A larger piece drawn round the first, as a back drafted under a front
-  AssertTrue(FPattern.LastError, FPattern.AddRectangle(Pt('Corner2', -50, -50), '300', '200', erOutline, Edges));
+  AssertTrue(FPattern.LastError, FPattern.AddRectangle(AddPoint('Corner2', -50, -50).Key, '300', '200', erOutline, Edges));
   Path := nil;
   SetLength(Path, 4);
   for Index := 0 to 3 do
@@ -1058,7 +1051,7 @@ begin
   AssertNotNull(FPattern.LastError, Outer);
   FPattern.Evaluate;
   AssertTrue(Outer.Message, Outer.State = esValid);
-  Fold := FPattern.AddLine(Pt('P', 100, 10), Pt('Q', 100, 90), erFold);
+  Fold := FPattern.AddLine(AddPoint('P', 100, 10).Key, AddPoint('Q', 100, 90).Key, erFold);
   FPattern.Evaluate;
   AssertTrue('inner', Inner.LineMarkingOf(Fold.Key) >= 0);
   AssertTrue('outer', Outer.LineMarkingOf(Fold.Key) >= 0);
@@ -1073,7 +1066,7 @@ var
   Found: boolean;
 begin
   Rectangle;
-  MarkLine := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50), erPlacement);
+  MarkLine := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key, erPlacement);
   FPattern.Evaluate;
   AssertEquals('no piece yet', 0, Length(FPattern.PiecesWithMarking(MarkLine.Key)));
   Found := False;
@@ -1095,8 +1088,8 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  First := Pt('P', 20, 50);
-  MarkLine := FPattern.AddLine(First, Pt('Q', 120, 50), erPlacement);
+  First := AddPoint('P', 20, 50).Key;
+  MarkLine := FPattern.AddLine(First, AddPoint('Q', 120, 50).Key, erPlacement);
   FPattern.Evaluate;
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(First), 'y', '400'));
   AssertTrue(FPattern.SetFormula(FPattern.FindNode(MarkLine.EndKey), 'y', '400'));
@@ -1114,7 +1107,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  MarkLine := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50), erPlacement);
+  MarkLine := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key, erPlacement);
   FPattern.Evaluate;
   AssertTrue(FPattern.SetEdgeRole(MarkLine, erCut));
   FPattern.Evaluate;
@@ -1136,7 +1129,7 @@ var
 begin
   Edges := Rectangle;
   Piece := PieceAt(50, 50);
-  MarkLine := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50), erStitch);
+  MarkLine := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key, erStitch);
   FPattern.Evaluate;
   AssertTrue(FPattern.LastError, FPattern.Delete(MarkLine));
   FPattern.Evaluate;
@@ -1153,8 +1146,8 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  First := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50), erStitch);
-  Second := FPattern.AddLine(Pt('R', 20, 60), Pt('S', 120, 60), erConstruction);
+  First := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key, erStitch);
+  Second := FPattern.AddLine(AddPoint('R', 20, 60).Key, AddPoint('S', 120, 60).Key, erConstruction);
   AssertTrue(FPattern.LastError, FPattern.AddStitchMarking(Piece, Second.Key, First.DisplayName + '.length / 20', '1'));
   FPattern.Evaluate;
   AssertEquals(2, Length(Piece.Markings));
@@ -1170,7 +1163,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  MarkLine := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50));
+  MarkLine := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key);
   AssertFalse(FPattern.AddLineMarking(Piece, MarkLine.Key));
   AssertEquals(Format(rsPatternNotMarkingLine, [MarkLine.DisplayName]), FPattern.LastError);
 end;
@@ -1183,7 +1176,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  MarkLine := FPattern.AddLine(Pt('P', 20, 300), Pt('Q', 120, 300), erPlacement);
+  MarkLine := FPattern.AddLine(AddPoint('P', 20, 300).Key, AddPoint('Q', 120, 300).Key, erPlacement);
   FPattern.Evaluate;
   AssertEquals(0, Length(Piece.Markings));
   AssertTrue(FPattern.LastError, FPattern.AddLineMarking(Piece, MarkLine.Key));
@@ -1201,7 +1194,7 @@ var
 begin
   Rectangle;
   Piece := PieceAt(50, 50);
-  MarkLine := FPattern.AddLine(Pt('P', 20, 50), Pt('Q', 120, 50), erPlacement);
+  MarkLine := FPattern.AddLine(AddPoint('P', 20, 50).Key, AddPoint('Q', 120, 50).Key, erPlacement);
   FPattern.Evaluate;
   // As an older file wrote it: a construction line marked on the piece
   Text := StringReplace(SavePatternToText(FPattern), '"role": "placement"', '"role": "construction"', []);
@@ -1226,7 +1219,7 @@ begin
   PieceAt(50, 50);
   for Role := Low(TEdgeRole) to High(TEdgeRole) do
   begin
-    MarkLine := FPattern.AddLine(Pt('', 20, 10 + 10 * Ord(Role)), Pt('', 120, 10 + 10 * Ord(Role)), Role);
+    MarkLine := FPattern.AddLine(AddPoint('', 20, 10 + 10 * Ord(Role)).Key, AddPoint('', 120, 10 + 10 * Ord(Role)).Key, Role);
     Keys[Role] := MarkLine.Key;
   end;
   FPattern.Evaluate;

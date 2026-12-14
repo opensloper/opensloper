@@ -27,12 +27,9 @@ uses
   fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Measurements, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestPatternUnits = class(TOSTestCase)
+  TTestPatternUnits = class(TPatternTestCase)
   private
     FSet: TMeasurementSet;
-    FPattern: TPattern;
-    function Check(Obj: TObject): TObject;
-    function Pt(const AName, X, Y: string): TPointObject;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -71,26 +68,14 @@ procedure TTestPatternUnits.SetUp;
 begin
   FSet := TMeasurementSet.Create;
   FSet.Add('waist', 720);
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FPattern.Measurements := FSet;
 end;
 
 procedure TTestPatternUnits.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
   FreeAndNil(FSet);
-end;
-
-function TTestPatternUnits.Check(Obj: TObject): TObject;
-begin
-  if not Assigned(Obj) then
-    Fail('Refused: ' + FPattern.LastError);
-  Result := Obj;
-end;
-
-function TTestPatternUnits.Pt(const AName, X, Y: string): TPointObject;
-begin
-  Result := TPointObject(Check(FPattern.AddFreePoint(AName, X, Y)));
 end;
 
 procedure TTestPatternUnits.TestNewPatternIsMillimetres;
@@ -98,7 +83,7 @@ var
   A: TPointObject;
 begin
   AssertTrue(FPattern.Units = muMillimetre);
-  A := Pt('A', '10', '2cm');
+  A := AddPoint('A', '10', '2cm');
   FPattern.Evaluate;
   AssertPointsNear('mm', Vec2(10, 20), A.Position);
 end;
@@ -108,7 +93,7 @@ var
   A, B: TPointObject;
 begin
   FPattern.Units := muCentimetre;
-  A := Pt('A', '10', '-2.5');
+  A := AddPoint('A', '10', '-2.5');
   B := TPointObject(Check(FPattern.AddOffsetPoint('B', A.Key, omCartesian, '1', '2')));
   FPattern.Evaluate;
   AssertPointsNear('cm becomes mm', Vec2(100, -25), A.Position);
@@ -124,7 +109,7 @@ var
   V: TVariable;
 begin
   FPattern.Units := muInch;
-  A := Pt('A', '400mm', '2.54cm');
+  A := AddPoint('A', '400mm', '2.54cm');
   V := TVariable(Check(FPattern.AddVariable('v', '2.54cm + 1')));
   FPattern.Evaluate;
   AssertPointsNear('suffixed numbers keep their size', Vec2(400, 25.4), A.Position);
@@ -138,7 +123,7 @@ var
 begin
   FPattern.Units := muInch;
   V := TVariable(Check(FPattern.AddVariable('quarter', '@waist / 4')));
-  A := Pt('A', '@waist / 4 + 1', '0');
+  A := AddPoint('A', '@waist / 4 + 1', '0');
   FPattern.Evaluate;
   AssertNear('waist in inches', 720 / 25.4 / 4, V.Value);
   AssertPointsNear('plus an inch', Vec2(180 + 25.4, 0), A.Position);
@@ -153,7 +138,7 @@ var
 begin
   FPattern.Units := muCentimetre;
   Check(FPattern.AddVariable('ease', '1.5'));
-  A := Pt('A', '#ease * 2', '0');
+  A := AddPoint('A', '#ease * 2', '0');
   FPattern.Evaluate;
   AssertPointsNear('3 cm', Vec2(30, 0), A.Position);
 end;
@@ -163,12 +148,12 @@ var
   A, B, C, D: TPointObject;
 begin
   FPattern.Units := muCentimetre;
-  A := Pt('A', '0', '0');
-  B := Pt('B', '3', '4');
+  A := AddPoint('A', '0', '0');
+  B := AddPoint('B', '3', '4');
   Check(FPattern.AddLine(A.Key, B.Key));
   // 5 cm long; 5 * 2 is 10 cm, where 50 * 2 would be 100 cm
-  C := Pt('C', 'Line_A_B.length * 2', '0');
-  D := Pt('D', 'B.x + 1', 'B.y');
+  C := AddPoint('C', 'Line_A_B.length * 2', '0');
+  D := AddPoint('D', 'B.x + 1', 'B.y');
   FPattern.Evaluate;
   AssertPointsNear('length in cm', Vec2(100, 0), C.Position);
   AssertPointsNear('position in cm', Vec2(40, 40), D.Position);
@@ -180,8 +165,8 @@ var
   Edge: TLineObject;
 begin
   FPattern.Units := muInch;
-  A := Pt('A', '0', '0');
-  B := Pt('B', '0', '-2');
+  A := AddPoint('A', '0', '0');
+  B := AddPoint('B', '0', '-2');
   Edge := TLineObject(Check(FPattern.AddLine(A.Key, B.Key)));
   // Up the edge (90°), turned a right angle, one inch: to the left
   C := TPointObject(Check(FPattern.AddOffsetPoint('C', A.Key, omPolar, '1', 'Line_A_B.angle + 90')));
@@ -195,8 +180,8 @@ var
   Edge: TLineObject;
 begin
   FPattern.Units := muCentimetre;
-  A := Pt('A', '0', '0');
-  B := Pt('B', '10', '0');
+  A := AddPoint('A', '0', '0');
+  B := AddPoint('B', '10', '0');
   Edge := TLineObject(Check(FPattern.AddLine(A.Key, B.Key)));
   ByLength := TPointObject(Check(FPattern.AddAlongEdgePoint('C', Edge.Key, False, amLength, '2')));
   ByRatio := TPointObject(Check(FPattern.AddAlongEdgePoint('D', Edge.Key, False, amRatio, '0.25')));
@@ -210,8 +195,8 @@ var
   A, B, C: TPointObject;
 begin
   FPattern.Units := muInch;
-  A := Pt('A', '0', '0');
-  B := Pt('B', '4', '0');
+  A := AddPoint('A', '0', '0');
+  B := AddPoint('B', '4', '0');
   C := TPointObject(Check(FPattern.AddBetweenPoint('C', A.Key, B.Key, amLength, '1')));
   FPattern.Evaluate;
   AssertPointsNear('an inch along', Vec2(25.4, 0), C.Position);
@@ -230,7 +215,7 @@ var
   Text, Err: string;
 begin
   FPattern.Units := muCentimetre;
-  Pt('A', '10', '0');
+  AddPoint('A', '10', '0');
   Text := SavePatternToText(FPattern);
   AssertTrue('saved', Pos('"units": "cm"', Text) > 0);
   Loaded := TPattern.Create;
@@ -262,7 +247,7 @@ var
   Err: string;
 begin
   FPattern.Units := muInch;
-  A := Pt('A', '0', '0');
+  A := AddPoint('A', '0', '0');
   FPattern.Evaluate;
   AssertTrue(Err, DragPoint(FPattern, A, Vec2(50.9, 12.7), Err));
   FPattern.Evaluate;
@@ -280,7 +265,7 @@ var
   Err: string;
 begin
   FPattern.Units := muInch;
-  A := Pt('A', '10mm', '0');
+  A := AddPoint('A', '10mm', '0');
   FPattern.Evaluate;
   AssertTrue(Err, DragPoint(FPattern, A, Vec2(12.34, 0), Err));
   AssertEquals('stays in mm', '12.3mm', FPattern.FormulaText(A, 'x'));
@@ -322,7 +307,7 @@ begin
   Side[0].EdgeKey := Piece.Path[0].EdgeKey;
   Seam := TSeamObject(Check(FPattern.AddSeam('', Side, Side)));
   AssertEquals('tolerance', '0.04', FPattern.FormulaText(Seam, SEAM_TOLERANCE_FIELD));
-  A := Pt('M', '1', '1');
+  A := AddPoint('M', '1', '1');
   AssertTrue(FPattern.LastError, FPattern.SetMarker(A.Key, pmButton));
   AssertEquals('button', '0.625', FPattern.FormulaText(A, MARKER_SIZE_FIELD));
   FPattern.Evaluate;
@@ -346,7 +331,7 @@ var
   Note: TNoteObject;
 begin
   FPattern.Units := muCentimetre;
-  Pt('A', '2', '3');
+  AddPoint('A', '2', '3');
   Note := TNoteObject(Check(FPattern.AddNote('', 'Text', naPoint, FPattern.FindObject('A').Key, '', '1', '0')));
   FPattern.Evaluate;
   AssertTrue(FPattern.LastError, FPattern.MakeNoteFree(Note));
@@ -360,8 +345,8 @@ var
   Curve: TCurveObject;
 begin
   FPattern.Units := muCentimetre;
-  A := Pt('A', '0', '0');
-  B := Pt('B', '9', '0');
+  A := AddPoint('A', '0', '0');
+  B := AddPoint('B', '9', '0');
   FPattern.Evaluate;
   Curve := FPattern.ConvertToCurve(TLineObject(Check(FPattern.AddLine(A.Key, B.Key))));
   AssertNotNull(FPattern.LastError, Curve);
@@ -385,13 +370,13 @@ var
   Cross: TEvalNode;
 begin
   FPattern.Units := muCentimetre;
-  A := Pt('A', '1e308', '0');
+  A := AddPoint('A', '1e308', '0');
   B := TPointObject(Check(FPattern.AddOffsetPoint('B', A.Key, omCartesian, '1', '0')));
   // Two lines whose crossing multiplies numbers past range
-  C := Pt('C', '1e200', '1e200');
-  D := Pt('D', '-1e200', '-1e200');
-  E := Pt('E', '1e200', '-1e200');
-  F := Pt('F', '-1e200', '1e200');
+  C := AddPoint('C', '1e200', '1e200');
+  D := AddPoint('D', '-1e200', '-1e200');
+  E := AddPoint('E', '1e200', '-1e200');
+  F := AddPoint('F', '-1e200', '1e200');
   Cross := Check(FPattern.AddIntersectPoint('X', FPattern.AddLine(C.Key, D.Key).Key, FPattern.AddLine(E.Key, F.Key).Key,
     False, False, 1)) as TEvalNode;
   FPattern.Evaluate;
