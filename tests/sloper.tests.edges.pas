@@ -32,16 +32,12 @@ uses
   Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestEdges = class(TOSTestCase)
+  TTestEdges = class(TPatternTestCase)
   private
     FSet: TMeasurementSet;
-    FPattern: TPattern;
-    function Pt(const AName: string; X, Y: double): TPointObject;
     function Key(const AName: string): string;
-    function Check(Obj: TObject): TObject;
     function TestPath: TCurvePathObject;
     function BaseLine: TLineObject;
-    procedure AssertAt(const Msg: string; P: TPointObject; X, Y: double);
     procedure AssertValidEdge(const Msg: string; E: TEdgeObject);
   protected
     procedure SetUp; override;
@@ -90,26 +86,14 @@ procedure TTestEdges.SetUp;
 begin
   FSet := TMeasurementSet.Create;
   FSet.Add('neck', 400);
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FPattern.Measurements := FSet;
 end;
 
 procedure TTestEdges.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
   FreeAndNil(FSet);
-end;
-
-function TTestEdges.Check(Obj: TObject): TObject;
-begin
-  if not Assigned(Obj) then
-    Fail('Refused: ' + FPattern.LastError);
-  Result := Obj;
-end;
-
-function TTestEdges.Pt(const AName: string; X, Y: double): TPointObject;
-begin
-  Result := TPointObject(Check(FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y))));
 end;
 
 function TTestEdges.Key(const AName: string): string;
@@ -119,9 +103,9 @@ end;
 
 function TTestEdges.TestPath: TCurvePathObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, -100);
-  Pt('C', 200, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, -100);
+  AddPoint('C', 200, 0);
   Result := TCurvePathObject(Check(FPattern.AddCurvePath([Key('A'), Key('B'), Key('C')],
     ['90', '0', '270'], ['', '50', '50'], ['50', '50', ''])));
 end;
@@ -129,15 +113,9 @@ end;
 // Line_A_B from (0, 0) to (100, 0)
 function TTestEdges.BaseLine: TLineObject;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   Result := TLineObject(Check(FPattern.AddLine(Key('A'), Key('B'))));
-end;
-
-procedure TTestEdges.AssertAt(const Msg: string; P: TPointObject; X, Y: double);
-begin
-  AssertTrue(Msg + ' state: ' + P.Message, P.State = esValid);
-  AssertPointsNear(Msg, Vec2(X, Y), P.Position);
 end;
 
 procedure TTestEdges.AssertValidEdge(const Msg: string; E: TEdgeObject);
@@ -170,8 +148,8 @@ begin
   FPattern.Evaluate;
   AssertValidEdge('path', Path);
   AssertEquals('two segments', 2, Length(Path.Segments));
-  AssertNear('length', 2 * SEGMENT_LENGTH, Path.Length, 1e-6);
-  AssertNear('length property', 2 * SEGMENT_LENGTH, Path.PropertyValue('length'), 1e-6);
+  AssertNear('length', 2 * SEGMENT_LENGTH, Path.Length, FINE_TOLERANCE);
+  AssertNear('length property', 2 * SEGMENT_LENGTH, Path.PropertyValue('length'), FINE_TOLERANCE);
   AssertAt('half way is node B', Middle, 100, -100);
 end;
 
@@ -208,8 +186,8 @@ var
   First, Second: TPointObject;
 begin
   Path := TestPath;
-  Pt('L', -50, -50);
-  Pt('R', 250, -50);
+  AddPoint('L', -50, -50);
+  AddPoint('R', 250, -50);
   Across := TLineObject(Check(FPattern.AddLine(Key('L'), Key('R'))));
   First := TPointObject(Check(FPattern.AddIntersectPoint('X1', Path.Key, Across.Key, False, False, 1)));
   Second := TPointObject(Check(FPattern.AddIntersectPoint('X2', Path.Key, Across.Key, False, False, 2)));
@@ -225,8 +203,8 @@ var
   BeforeStart, AfterEnd: TPointObject;
 begin
   Path := TestPath;
-  Pt('L', -50, 20);
-  Pt('R', 250, 20);
+  AddPoint('L', -50, 20);
+  AddPoint('R', 250, 20);
   Below := TLineObject(Check(FPattern.AddLine(Key('L'), Key('R'))));
   BeforeStart := TPointObject(Check(FPattern.AddIntersectPoint('X1', Path.Key, Below.Key, True, False, 1)));
   AfterEnd := TPointObject(Check(FPattern.AddIntersectPoint('X2', Path.Key, Below.Key, True, False, 2)));
@@ -333,7 +311,7 @@ var
   First, Second: TSplitPart;
 begin
   Line := BaseLine;
-  P := Pt('P', 50, 10);
+  P := AddPoint('P', 50, 10);
   AssertTrue(FPattern.SplitEdge(Line.Key, P.Key, First, Second));
   FPattern.Evaluate;
   AssertTrue(First.State = esInvalid);
@@ -362,8 +340,8 @@ var
   First, Second: TSplitPart;
 begin
   // Arch from (0, 0) to (100, 0), handles straight up, top at (50, -75)
-  Pt('A', 0, 0);
-  Pt('B', 100, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 100, 0);
   Curve := TCurveObject(Check(FPattern.AddCurve(Key('A'), Key('B'), '90', '100', '90', '100')));
   M := TPointObject(Check(FPattern.AddAlongEdgePoint('M', Curve.Key, False, amRatio, '0.5')));
   AssertTrue(FPattern.SplitEdge(Curve.Key, M.Key, First, Second));
@@ -371,8 +349,8 @@ begin
   AssertEquals('next free ID', '5', First.Key);
   FPattern.Evaluate;
   AssertValidEdge('first', First);
-  AssertNear('halves', Curve.Length / 2, First.Length, 1e-6);
-  AssertNear('halves', Curve.Length / 2, Second.Length, 1e-6);
+  AssertNear('halves', Curve.Length / 2, First.Length, FINE_TOLERANCE);
+  AssertNear('halves', Curve.Length / 2, Second.Length, FINE_TOLERANCE);
   AssertPointsNear('first ends at the top', Vec2(50, -75), First.PointAtLength(First.Length));
   // At the top the curve runs level, to the right
   AssertNear('first end handle points back left', 180, First.PropertyValue('angle2'));
@@ -392,8 +370,8 @@ begin
   FPattern.Evaluate;
   AssertValidEdge('first', First);
   AssertEquals('first is one segment', 1, Length(First.Segments));
-  AssertNear('first', SEGMENT_LENGTH, First.Length, 1e-6);
-  AssertNear('second', SEGMENT_LENGTH, Second.Length, 1e-6);
+  AssertNear('first', SEGMENT_LENGTH, First.Length, FINE_TOLERANCE);
+  AssertNear('second', SEGMENT_LENGTH, Second.Length, FINE_TOLERANCE);
 end;
 
 procedure TTestEdges.TestSplitPartAgain;
@@ -425,8 +403,8 @@ begin
   Line := BaseLine;
   P := TPointObject(Check(FPattern.AddAlongEdgePoint('P', Line.Key, False, amLength, '30')));
   FPattern.SplitEdge(Line.Key, P.Key, First, Second);
-  Pt('U', 60, 50);
-  Pt('D', 60, -50);
+  AddPoint('U', 60, 50);
+  AddPoint('D', 60, -50);
   Down := TLineObject(Check(FPattern.AddLine(Key('U'), Key('D'))));
   OnFirst := TPointObject(Check(FPattern.AddIntersectPoint('X1', First.Key, Down.Key, False, False, 1)));
   OnSecond := TPointObject(Check(FPattern.AddIntersectPoint('X2', Second.Key, Down.Key, False, False, 1)));

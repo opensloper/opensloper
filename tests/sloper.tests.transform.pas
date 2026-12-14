@@ -29,10 +29,9 @@ uses
   Sloper.Core.Draft, Sloper.Core.Transform, Sloper.Core.EvalTypes;
 
 type
-  TTestTransform = class(TOSTestCase)
+  TTestTransform = class(TPatternTestCase)
   private
-    FPattern, FLoaded: TPattern;
-    function Pt(const AName: string; X, Y: double): TFreePoint;
+    FLoaded: TPattern;
     function Rotate(const Sources: TStringArray; const Pivot, Angle: string): TTransformObject;
     function Copied(const AName: string): TVec2;
   protected
@@ -97,24 +96,14 @@ uses
 
 procedure TTestTransform.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
   FLoaded := TPattern.Create;
 end;
 
 procedure TTestTransform.TearDown;
 begin
+  inherited TearDown;
   FreeAndNil(FLoaded);
-  FreeAndNil(FPattern);
-end;
-
-function TTestTransform.Pt(const AName: string; X, Y: double): TFreePoint;
-var
-  Fixed: TFormatSettings;
-begin
-  Fixed := DefaultFormatSettings;
-  Fixed.DecimalSeparator := '.';
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X, Fixed), FloatToStr(Y, Fixed));
-  AssertNotNull(FPattern.LastError, Result);
 end;
 
 function TTestTransform.Rotate(const Sources: TStringArray; const Pivot, Angle: string): TTransformObject;
@@ -153,8 +142,8 @@ procedure TTestTransform.TestRotatePoint;
 var
   A, Pivot: TFreePoint;
 begin
-  A := Pt('A', 10, 0);
-  Pivot := Pt('P', 0, 0);
+  A := AddPoint('A', 10, 0);
+  Pivot := AddPoint('P', 0, 0);
   Rotate([A.Key], Pivot.Key, '90');
   FPattern.Evaluate;
   AssertPointsNear('a quarter anticlockwise', Vec2(0, -10), Copied('A_r1'));
@@ -165,8 +154,8 @@ var
   A, Pivot: TFreePoint;
   Transform: TTransformObject;
 begin
-  A := Pt('A', 10, 0);
-  Pivot := Pt('P', 0, 0);
+  A := AddPoint('A', 10, 0);
+  Pivot := AddPoint('P', 0, 0);
   Transform := Rotate([A.Key], Pivot.Key, '0');
   FPattern.Evaluate;
   AssertPointsNear('on top to begin with', Vec2(10, 0), Copied('A_r1'));
@@ -179,8 +168,8 @@ procedure TTestTransform.TestRotateFollowsSource;
 var
   A, Pivot: TFreePoint;
 begin
-  A := Pt('A', 10, 0);
-  Pivot := Pt('P', 0, 0);
+  A := AddPoint('A', 10, 0);
+  Pivot := AddPoint('P', 0, 0);
   Rotate([A.Key], Pivot.Key, '90');
   AssertTrue(FPattern.LastError, FPattern.SetFormula(A, 'x', '20'));
   FPattern.Evaluate;
@@ -193,9 +182,9 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 10, 5).Key];
-  Spec.AxisA := Pt('P', 0, 0).Key;
-  Spec.AxisB := Pt('Q', 0, 100).Key;
+  Spec.Sources := [AddPoint('A', 10, 5).Key];
+  Spec.AxisA := AddPoint('P', 0, 0).Key;
+  Spec.AxisB := AddPoint('Q', 0, 100).Key;
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   FPattern.Evaluate;
   AssertPointsNear('across', Vec2(-10, 5), Copied('A_m1'));
@@ -207,8 +196,8 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 10, 5).Key];
-  Spec.AxisEdge := FPattern.AddLine(Pt('P', -50, 0).Key, Pt('Q', 50, 0).Key).Key;
+  Spec.Sources := [AddPoint('A', 10, 5).Key];
+  Spec.AxisEdge := FPattern.AddLine(AddPoint('P', -50, 0).Key, AddPoint('Q', 50, 0).Key).Key;
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   FPattern.Evaluate;
   AssertPointsNear('across', Vec2(10, -5), Copied('A_m1'));
@@ -220,8 +209,8 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 2, -3).Key];
-  Spec.AxisA := Pt('P', 0, 0).Key;
+  Spec.Sources := [AddPoint('A', 2, -3).Key];
+  Spec.AxisA := AddPoint('P', 0, 0).Key;
   Spec.Angle := '45';
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   FPattern.Evaluate;
@@ -233,11 +222,11 @@ var
   Spec: TTransformSpec;
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(Pt('Q', 0, 100).Key, Pt('R', 50, 100).Key);
+  Line := FPattern.AddLine(AddPoint('Q', 0, 100).Key, AddPoint('R', 50, 100).Key);
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 10, 5).Key];
-  Spec.AxisA := Pt('P', 0, 0).Key;
+  Spec.Sources := [AddPoint('A', 10, 5).Key];
+  Spec.AxisA := AddPoint('P', 0, 0).Key;
   Spec.AxisB := Line.Key;
   AssertNull(FPattern.AddTransform(Spec));
   AssertEquals(Format(rsDraftNotAPoint, [Line.Key]), FPattern.LastError);
@@ -249,8 +238,8 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 10, 5).Key];
-  Spec.AxisA := Pt('P', 0, 0).Key;
+  Spec.Sources := [AddPoint('A', 10, 5).Key];
+  Spec.AxisA := AddPoint('P', 0, 0).Key;
   Spec.AxisB := Spec.AxisA;
   AssertNull(FPattern.AddTransform(Spec));
   AssertEquals(Format(rsTransformSameAxisPoint, ['P']), FPattern.LastError);
@@ -261,10 +250,10 @@ var
   Spec: TTransformSpec;
   Curve: TCurveObject;
 begin
-  Curve := FPattern.AddCurve(Pt('P', 0, 0).Key, Pt('Q', 100, 0).Key, '45', '30', '135', '30');
+  Curve := FPattern.AddCurve(AddPoint('P', 0, 0).Key, AddPoint('Q', 100, 0).Key, '45', '30', '135', '30');
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 2, 3).Key];
+  Spec.Sources := [AddPoint('A', 2, 3).Key];
   Spec.AxisEdge := Curve.Key;
   AssertNull('refused', FPattern.AddTransform(Spec));
   AssertEquals(Format(rsTransformCurvedAxis, [Curve.DisplayName]), FPattern.LastError);
@@ -277,9 +266,9 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
-  Spec.Sources := [Pt('A', 2, 3).Key];
-  Spec.AxisA := Pt('P', 0, 0).Key;
-  Spec.AxisB := Pt('Q', 0, 0).Key;
+  Spec.Sources := [AddPoint('A', 2, 3).Key];
+  Spec.AxisA := AddPoint('P', 0, 0).Key;
+  Spec.AxisB := AddPoint('Q', 0, 0).Key;
   Transform := FPattern.AddTransform(Spec);
   FPattern.Evaluate;
   AssertTrue('invalid', Transform.State = esInvalid);
@@ -293,7 +282,7 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
-  Spec.Sources := [Pt('A', 2, 3).Key];
+  Spec.Sources := [AddPoint('A', 2, 3).Key];
   Spec.DX := '100';
   Spec.DY := '-50';
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
@@ -306,7 +295,7 @@ procedure TTestTransform.TestMoveAsideIsWidthAndGap;
 var
   Line: TEdgeObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 50).Key);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 50).Key);
   AssertNotNull(FPattern.LastError, Line);
   FPattern.Evaluate;
   AssertEquals('120', MoveAsideText(FPattern, [Line.Key]));
@@ -314,8 +303,8 @@ end;
 
 procedure TTestTransform.TestMoveAsideRoundsUp;
 begin
-  Pt('A', 0, 0);
-  Pt('B', 95, 0);
+  AddPoint('A', 0, 0);
+  AddPoint('B', 95, 0);
   FPattern.Evaluate;
   AssertEquals('to the next 10 mm', '120', MoveAsideText(FPattern, [FPattern.FindObject('A').Key, FPattern.FindObject('B').Key]));
 end;
@@ -325,7 +314,7 @@ var
   Keys: TStringArray;
 begin
   FPattern.Units := muCentimetre;
-  Keys := [Pt('A', 0, 0).Key, Pt('B', 30.5, 0).Key];
+  Keys := [AddPoint('A', 0, 0).Key, AddPoint('B', 30.5, 0).Key];
   FPattern.Evaluate;
   AssertEquals('32.5 cm up to whole cm', '33', MoveAsideText(FPattern, Keys));
   FPattern.Units := muInch;
@@ -336,7 +325,7 @@ end;
 
 procedure TTestTransform.TestMoveAsideOnePoint;
 begin
-  Pt('A', 40, 40);
+  AddPoint('A', 40, 40);
   FPattern.Evaluate;
   AssertEquals('the gap alone', '20', MoveAsideText(FPattern, [FPattern.FindObject('A').Key]));
 end;
@@ -346,7 +335,7 @@ var
   Spec: TTransformSpec;
   Line: TEdgeObject;
 begin
-  Line := FPattern.AddCurve(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key, '300', '80', '240', '80');
+  Line := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '300', '80', '240', '80');
   AssertNotNull(FPattern.LastError, Line);
   FPattern.Evaluate;
   Spec := Default(TTransformSpec);
@@ -356,7 +345,7 @@ begin
   Spec.DY := '0';
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   FPattern.Evaluate;
-  AssertTrue('the copy starts right of the original', Copied('A_t1').X >= 100 + MOVE_ASIDE_GAP - 1e-6);
+  AssertTrue('the copy starts right of the original', Copied('A_t1').X >= 100 + MOVE_ASIDE_GAP - FINE_TOLERANCE);
 end;
 
 procedure TTestTransform.TestMovePolar;
@@ -366,7 +355,7 @@ begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
   Spec.Polar := True;
-  Spec.Sources := [Pt('A', 0, 0).Key];
+  Spec.Sources := [AddPoint('A', 0, 0).Key];
   Spec.Length := '10';
   Spec.Angle := '90';
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
@@ -381,10 +370,10 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
-  Spec.Sources := [Pt('A', 10, 0).Key];
+  Spec.Sources := [AddPoint('A', 10, 0).Key];
   Spec.DX := '100';
   Spec.DY := '0';
-  Spec.Pivot := Pt('P', 0, 0).Key;
+  Spec.Pivot := AddPoint('P', 0, 0).Key;
   Spec.Rotate := '90';
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   FPattern.Evaluate;
@@ -396,8 +385,8 @@ var
   Line: TLineObject;
   Pivot: TFreePoint;
 begin
-  Line := FPattern.AddLine(Pt('A', 10, 0).Key, Pt('B', 20, 0).Key);
-  Pivot := Pt('P', 0, 0);
+  Line := FPattern.AddLine(AddPoint('A', 10, 0).Key, AddPoint('B', 20, 0).Key);
+  Pivot := AddPoint('P', 0, 0);
   Rotate([Line.Key], Pivot.Key, '90');
   FPattern.Evaluate;
   AssertPointsNear('start', Vec2(0, -10), Copied('A_r1'));
@@ -409,8 +398,8 @@ var
   Line: TLineObject;
   Copy: TEdgeObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 10, 0).Key, Pt('B', 20, 0).Key);
-  Rotate([Line.Key], Pt('P', 0, 0).Key, '90');
+  Line := FPattern.AddLine(AddPoint('A', 10, 0).Key, AddPoint('B', 20, 0).Key);
+  Rotate([Line.Key], AddPoint('P', 0, 0).Key, '90');
   Copy := TEdgeObject(FPattern.FindObject(Line.Name + '_r1'));
   AssertEquals('start', FPattern.FindObject('A_r1').Key, Copy.StartKey);
   AssertEquals('end', FPattern.FindObject('B_r1').Key, Copy.EndKey);
@@ -422,8 +411,8 @@ var
   Curve: TCurveObject;
   Copy: TEdgeObject;
 begin
-  Curve := FPattern.AddCurve(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key, '45', '40', '135', '40');
-  Rotate([Curve.Key], Pt('P', 0, 0).Key, '90');
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '45', '40', '135', '40');
+  Rotate([Curve.Key], AddPoint('P', 0, 0).Key, '90');
   FPattern.Evaluate;
   Copy := TEdgeObject(FPattern.FindObject(Curve.Name + '_r1'));
   AssertEquals('still a curve', Ord(skCurve), Ord(Copy.Segments[0].Kind));
@@ -437,10 +426,10 @@ var
   First, Second: TSplitPart;
   M: TAlongEdgePoint;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   M := FPattern.AddAlongEdgePoint('M', Line.Key, False, amLength, '30');
   AssertTrue(FPattern.LastError, FPattern.SplitEdge(Line.Key, M.Key, First, Second));
-  Rotate([First.Key], Pt('P', 0, 0).Key, '90');
+  Rotate([First.Key], AddPoint('P', 0, 0).Key, '90');
   FPattern.Evaluate;
   AssertNear('the part''s length', 30, TEdgeObject(FPattern.FindObject(First.Name + '_r1')).Length);
 end;
@@ -449,9 +438,9 @@ procedure TTestTransform.TestRepeatPointCopied;
 var
   ARepeat: TRepeatObject;
 begin
-  ARepeat := FPattern.AddRepeatBetween('Btn', Pt('A', 0, 0).Key, Pt('B', 100, 0).Key, '3', True);
+  ARepeat := FPattern.AddRepeatBetween('Btn', AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '3', True);
   FPattern.Evaluate;
-  Rotate([ARepeat.Item(2).Key], Pt('P', 0, 0).Key, '90');
+  Rotate([ARepeat.Item(2).Key], AddPoint('P', 0, 0).Key, '90');
   FPattern.Evaluate;
   AssertPointsNear('the middle one', Vec2(0, -50), Copied('Btn_2_r1'));
 end;
@@ -460,8 +449,8 @@ procedure TTestTransform.TestRotateKeepsLengths;
 var
   Curve: TCurveObject;
 begin
-  Curve := FPattern.AddCurve(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key, '45', '40', '135', '40');
-  Rotate([Curve.Key], Pt('P', 33, 12).Key, '37');
+  Curve := FPattern.AddCurve(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, '45', '40', '135', '40');
+  Rotate([Curve.Key], AddPoint('P', 33, 12).Key, '37');
   FPattern.Evaluate;
   AssertNear('length', Curve.Length, TEdgeObject(FPattern.FindObject(Curve.Name + '_r1')).Length);
 end;
@@ -471,8 +460,8 @@ var
   Line: TLineObject;
   Copy: TEdgeObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
-  Rotate([Line.Key], Pt('P', 0, 0).Key, '30');
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
+  Rotate([Line.Key], AddPoint('P', 0, 0).Key, '30');
   FPattern.Evaluate;
   Copy := TEdgeObject(FPattern.FindObject(Line.Name + '_r1'));
   AssertTrue('straight', IsStraightEdge(Copy));
@@ -484,8 +473,8 @@ procedure TTestTransform.TestCopyKeepsRole;
 var
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key, erOutline);
-  Rotate([Line.Key], Pt('P', 0, 0).Key, '30');
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, erOutline);
+  Rotate([Line.Key], AddPoint('P', 0, 0).Key, '30');
   AssertTrue('outline', TEdgeObject(FPattern.FindObject(Line.Name + '_r1')).Role = erOutline);
 end;
 
@@ -494,8 +483,8 @@ var
   A: TFreePoint;
   Next: TOffsetPoint;
 begin
-  A := Pt('A', 10, 0);
-  Rotate([A.Key], Pt('P', 0, 0).Key, '90');
+  A := AddPoint('A', 10, 0);
+  Rotate([A.Key], AddPoint('P', 0, 0).Key, '90');
   Next := FPattern.AddOffsetPoint('N', FPattern.FindObject('A_r1').Key, omCartesian, '5', '0');
   AssertNotNull(FPattern.LastError, Next);
   FPattern.Evaluate;
@@ -506,7 +495,7 @@ procedure TTestTransform.TestNames;
 var
   Transform: TTransformObject;
 begin
-  Transform := Rotate([Pt('A', 10, 0).Key], Pt('P', 0, 0).Key, '90');
+  Transform := Rotate([AddPoint('A', 10, 0).Key], AddPoint('P', 0, 0).Key, '90');
   AssertEquals('Rotate', Transform.Name);
   AssertEquals('_r1', Transform.Suffix);
   AssertNotNull('copy', FPattern.FindObject('A_r1'));
@@ -516,8 +505,8 @@ procedure TTestTransform.TestSuffixesCountUp;
 var
   A, Pivot: TFreePoint;
 begin
-  A := Pt('A', 10, 0);
-  Pivot := Pt('P', 0, 0);
+  A := AddPoint('A', 10, 0);
+  Pivot := AddPoint('P', 0, 0);
   Rotate([A.Key], Pivot.Key, '90');
   AssertEquals('_r2', Rotate([A.Key], Pivot.Key, '45').Suffix);
   AssertNotNull('copy', FPattern.FindObject('A_r2'));
@@ -540,10 +529,10 @@ var
   Path: TPiecePath;
   Piece: TPieceObject;
 begin
-  A := Pt('', 0, 0).Key;
-  B := Pt('', 100, 0).Key;
-  C := Pt('', 100, 100).Key;
-  D := Pt('', 0, 100).Key;
+  A := AddPoint('', 0, 0).Key;
+  B := AddPoint('', 100, 0).Key;
+  C := AddPoint('', 100, 100).Key;
+  D := AddPoint('', 0, 100).Key;
   FPattern.AddLine(A, B, erOutline);
   FPattern.AddLine(B, C, erOutline);
   FPattern.AddLine(C, D, erOutline);
@@ -563,9 +552,9 @@ var
   A, B: TFreePoint;
   Transform: TTransformObject;
 begin
-  A := Pt('A', 10, 0);
-  B := Pt('B', 20, 0);
-  Transform := Rotate([A.Key, B.Key], Pt('P', 0, 0).Key, '90');
+  A := AddPoint('A', 10, 0);
+  B := AddPoint('B', 20, 0);
+  Transform := Rotate([A.Key, B.Key], AddPoint('P', 0, 0).Key, '90');
   AssertTrue(FPattern.LastError, FPattern.SetFormula(A, 'x', '1 / 0'));
   FPattern.Evaluate;
   AssertTrue('its copy', FPattern.FindObject('A_r1').State = esBlocked);
@@ -577,8 +566,8 @@ procedure TTestTransform.TestSourceInUseCannotBeDeleted;
 var
   A: TFreePoint;
 begin
-  A := Pt('A', 10, 0);
-  Rotate([A.Key], Pt('P', 0, 0).Key, '90');
+  A := AddPoint('A', 10, 0);
+  Rotate([A.Key], AddPoint('P', 0, 0).Key, '90');
   AssertFalse('refused', FPattern.Delete(A));
 end;
 
@@ -586,7 +575,7 @@ procedure TTestTransform.TestCopyCannotBeDeletedAlone;
 var
   Transform: TTransformObject;
 begin
-  Transform := Rotate([Pt('A', 10, 0).Key], Pt('P', 0, 0).Key, '90');
+  Transform := Rotate([AddPoint('A', 10, 0).Key], AddPoint('P', 0, 0).Key, '90');
   AssertFalse('refused', FPattern.Delete(FPattern.FindObject('A_r1')));
   AssertEquals(Format(rsPatternCopyOfTransform, ['A_r1', Transform.Name]), FPattern.LastError);
 end;
@@ -598,7 +587,7 @@ var
   Before: integer;
   A: TDraftObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key);
+  Line := FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key);
   Before := FPattern.ObjectCount;
   Transform := Rotate([Line.Key], Line.StartKey, '90');
   AssertTrue(FPattern.LastError, FPattern.Delete(Transform));
@@ -611,7 +600,7 @@ procedure TTestTransform.TestDeletingTransformInUseRefused;
 var
   Transform: TTransformObject;
 begin
-  Transform := Rotate([Pt('A', 10, 0).Key], Pt('P', 0, 0).Key, '90');
+  Transform := Rotate([AddPoint('A', 10, 0).Key], AddPoint('P', 0, 0).Key, '90');
   AssertNotNull(FPattern.LastError, FPattern.AddOffsetPoint('N', FPattern.FindObject('A_r1').Key, omCartesian, '5', '0'));
   AssertFalse('N uses the copy', FPattern.Delete(Transform));
   AssertNotNull('copy stays', FPattern.FindObject('A_r1'));
@@ -625,18 +614,18 @@ var
   Piece: TPieceObject;
   Transform: TTransformObject;
 begin
-  FPattern.AddLine(Pt('A', 0, 0).Key, Pt('B', 100, 0).Key, erOutline);
-  FPattern.AddLine(FPattern.FindObject('B').Key, Pt('C', 100, 100).Key, erOutline);
-  FPattern.AddLine(FPattern.FindObject('C').Key, Pt('D', 0, 100).Key, erOutline);
+  FPattern.AddLine(AddPoint('A', 0, 0).Key, AddPoint('B', 100, 0).Key, erOutline);
+  FPattern.AddLine(FPattern.FindObject('B').Key, AddPoint('C', 100, 100).Key, erOutline);
+  FPattern.AddLine(FPattern.FindObject('C').Key, AddPoint('D', 0, 100).Key, erOutline);
   FPattern.AddLine(FPattern.FindObject('D').Key, FPattern.FindObject('A').Key, erOutline);
   FPattern.Evaluate;
   AssertTrue(Reason, DetectPiecePath(FPattern, Vec2(50, 50), Path, Reason));
   Piece := FPattern.AddPiece('Square', Path, '10');
   AssertNotNull(FPattern.LastError, Piece);
-  Hole := Pt('H', 30, 50).Key;
+  Hole := AddPoint('H', 30, 50).Key;
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Hole, pmHole, '4'));
   FPattern.Evaluate;
-  Transform := Rotate([Hole], Pt('P', 50, 50).Key, '180');
+  Transform := Rotate([Hole], AddPoint('P', 50, 50).Key, '180');
   FPattern.Evaluate;
   AssertEquals('the copy is marked too', 2, Length(Piece.Markings));
   AssertTrue(FPattern.LastError, FPattern.Delete(Transform));
@@ -653,7 +642,7 @@ var
   Transform: TTransformObject;
   Copy: TPointObject;
 begin
-  Transform := Rotate([Pt('A', 10, 0).Key], Pt('P', 0, 0).Key, '90');
+  Transform := Rotate([AddPoint('A', 10, 0).Key], AddPoint('P', 0, 0).Key, '90');
   FPattern.Evaluate;
   Copy := TPointObject(FPattern.FindObject('A_r1'));
   AssertFalse('refused', CanDrag(FPattern, Copy, Reason));
@@ -665,7 +654,7 @@ end;
 
 procedure TTestTransform.TestCopyCannotBeConverted;
 begin
-  Rotate([Pt('A', 10, 0).Key], Pt('P', 0, 0).Key, '90');
+  Rotate([AddPoint('A', 10, 0).Key], AddPoint('P', 0, 0).Key, '90');
   AssertNull('refused', FPattern.ConvertToFree(TPointObject(FPattern.FindObject('A_r1')), '0', '0'));
 end;
 
@@ -674,8 +663,8 @@ var
   Err, Saved: string;
   Line: TLineObject;
 begin
-  Line := FPattern.AddLine(Pt('A', 10, 0).Key, Pt('B', 20, 0).Key, erOutline);
-  Rotate([Line.Key], Pt('P', 0, 0).Key, '90');
+  Line := FPattern.AddLine(AddPoint('A', 10, 0).Key, AddPoint('B', 20, 0).Key, erOutline);
+  Rotate([Line.Key], AddPoint('P', 0, 0).Key, '90');
   Saved := SavePatternToText(FPattern);
   AssertTrue(Err, LoadPatternFromText(FLoaded, Saved, Err));
   AssertEquals(Saved, SavePatternToText(FLoaded));
@@ -685,7 +674,7 @@ procedure TTestTransform.TestRoundTripKeepsPosition;
 var
   Err: string;
 begin
-  Rotate([Pt('A', 10, 0).Key], Pt('P', 0, 0).Key, '90');
+  Rotate([AddPoint('A', 10, 0).Key], AddPoint('P', 0, 0).Key, '90');
   AssertTrue(Err, LoadPatternFromText(FLoaded, SavePatternToText(FPattern), Err));
   FLoaded.Evaluate;
   AssertPointsNear('computed again', Vec2(0, -10), TPointObject(FLoaded.FindObject('A_r1')).Position);
@@ -697,17 +686,17 @@ var
   Spec: TTransformSpec;
   A: TFreePoint;
 begin
-  A := Pt('A', 2, 3);
+  A := AddPoint('A', 2, 3);
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
   Spec.Sources := [A.Key];
-  Spec.AxisA := Pt('P', 0, 0).Key;
+  Spec.AxisA := AddPoint('P', 0, 0).Key;
   Spec.Angle := '45';
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMirror;
   Spec.Sources := [A.Key];
-  Spec.AxisEdge := FPattern.AddLine(Pt('Q', 0, 0).Key, Pt('R', 9, 0).Key).Key;
+  Spec.AxisEdge := FPattern.AddLine(AddPoint('Q', 0, 0).Key, AddPoint('R', 9, 0).Key).Key;
   AssertNotNull(FPattern.LastError, FPattern.AddTransform(Spec));
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
@@ -733,9 +722,9 @@ var
   Path: TPiecePath;
   Reason: string;
 begin
-  A := Pt('A', 0, 0).Key;
-  B := Pt('B', 100, 0).Key;
-  C := Pt('C', 100, -100).Key;
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
+  C := AddPoint('C', 100, -100).Key;
   Bottom := FPattern.AddLine(A, B, erOutline);
   Side := FPattern.AddLine(B, C, erOutline);
   Transform := Rotate([Bottom.Key], A, '90');
