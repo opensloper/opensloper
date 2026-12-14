@@ -27,15 +27,14 @@ uses
   SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Arrange, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
-  TTestArrange = class(TOSTestCase)
+  TTestArrange = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     function Free(const AName: string; X, Y: double): TFreePoint;
     function Named(const AName: string): TPointObject;
     function Request(Action: TArrangeAction; const Points: array of TPointObject; const Reference: string = ''; const Edge: string = ''): TArrangeRequest;
     procedure Apply(const ARequest: TArrangeRequest; const Replace: TStringArray = nil);
     function Plan(const ARequest: TArrangeRequest): TArrangeItemArray;
-    procedure AssertAt(const AName: string; X, Y: double);
+    procedure AssertNamedAt(const AName: string; X, Y: double);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -97,12 +96,12 @@ uses
 
 procedure TTestArrange.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestArrange.TearDown;
 begin
-  FreeAndNil(FPattern);
+  inherited TearDown;
 end;
 
 function TTestArrange.Free(const AName: string; X, Y: double): TFreePoint;
@@ -145,11 +144,9 @@ begin
   AssertTrue(Err, PlanArrange(FPattern, ARequest, Result, Err));
 end;
 
-procedure TTestArrange.AssertAt(const AName: string; X, Y: double);
+procedure TTestArrange.AssertNamedAt(const AName: string; X, Y: double);
 begin
-  AssertEquals(AName + ' is valid: ' + Named(AName).Message, True, Named(AName).State = esValid);
-  AssertNear(AName + ' x', X, Named(AName).Position.X);
-  AssertNear(AName + ' y', Y, Named(AName).Position.Y);
+  AssertAt(AName, Named(AName), X, Y);
 end;
 
 procedure TTestArrange.TestBetweenByRatio;
@@ -160,7 +157,7 @@ begin
   B := Free('B', 100, 50);
   AssertNotNull(FPattern.AddBetweenPoint('C', A.Key, B.Key, amRatio, '0.25'));
   FPattern.Evaluate;
-  AssertAt('C', 25, 12.5);
+  AssertNamedAt('C', 25, 12.5);
 end;
 
 procedure TTestArrange.TestBetweenByLength;
@@ -171,7 +168,7 @@ begin
   B := Free('B', 30, 40);
   AssertNotNull(FPattern.AddBetweenPoint('C', A.Key, B.Key, amLength, '10'));
   FPattern.Evaluate;
-  AssertAt('C', 6, 8);
+  AssertNamedAt('C', 6, 8);
 end;
 
 procedure TTestArrange.TestBetweenFollowsItsPoints;
@@ -183,7 +180,7 @@ begin
   FPattern.AddBetweenPoint('C', A.Key, B.Key, amRatio, '0.5');
   AssertTrue(FPattern.SetFormula(B, 'x', '200'));
   FPattern.Evaluate;
-  AssertAt('C', 100, 0);
+  AssertNamedAt('C', 100, 0);
 end;
 
 procedure TTestArrange.TestBetweenRatioRange;
@@ -218,7 +215,7 @@ begin
   FPattern.AddBetweenPoint('D', A.Key, B.Key, amRatio, '0.5');
   FPattern.Evaluate;
   AssertTrue('no direction to go in', Named('C').State = esInvalid);
-  AssertAt('D', 5, 5);
+  AssertNamedAt('D', 5, 5);
 end;
 
 procedure TTestArrange.TestBetweenNeedsPoints;
@@ -249,7 +246,7 @@ begin
   AssertEquals(Index, FPattern.ObjectCount);
   AssertTrue('findable', FPattern.FindNode(Key) = Done);
   FPattern.Evaluate;
-  AssertAt('C', 50, 0);
+  AssertNamedAt('C', 50, 0);
 end;
 
 // A button stays a button, with its size, when a point is converted
@@ -279,7 +276,7 @@ begin
   FPattern.Evaluate;
   AssertNotNull(FPattern.ConvertToBetween(C, A.Key, B.Key, amRatio, '0.5'));
   FPattern.Evaluate;
-  AssertAt('D', 50, 5);
+  AssertNamedAt('D', 50, 5);
 end;
 
 procedure TTestArrange.TestConvertRefusesACircle;
@@ -315,7 +312,7 @@ begin
   AssertNull(FPattern.ConvertToBetween(C, A.Key, B.Key, amRatio, '1 +'));
   AssertTrue('still there', FPattern.FindNode(C.Key) = C);
   FPattern.Evaluate;
-  AssertAt('C', 10, 10);
+  AssertNamedAt('C', 10, 10);
 end;
 
 procedure TTestArrange.TestAlignVertical;
@@ -325,7 +322,7 @@ begin
   A := Free('A', 50, 0);
   B := Free('B', 10, 20);
   Apply(Request(aaAlignVertical, [A, B], A.Key));
-  AssertAt('B', 50, 20);
+  AssertNamedAt('B', 50, 20);
 end;
 
 procedure TTestArrange.TestAlignHorizontal;
@@ -335,7 +332,7 @@ begin
   A := Free('A', 50, 7);
   B := Free('B', 10, 20);
   Apply(Request(aaAlignHorizontal, [A, B], A.Key));
-  AssertAt('B', 10, 7);
+  AssertNamedAt('B', 10, 7);
 end;
 
 procedure TTestArrange.TestAlignHolds;
@@ -347,7 +344,7 @@ begin
   Apply(Request(aaAlignVertical, [A, B], A.Key));
   AssertTrue(FPattern.SetFormula(A, 'x', '80'));
   FPattern.Evaluate;
-  AssertAt('B', 80, 20);
+  AssertNamedAt('B', 80, 20);
 end;
 
 procedure TTestArrange.TestAlignCartesianOffset;
@@ -359,11 +356,11 @@ begin
   B := Free('B', 10, 20);
   C := FPattern.AddOffsetPoint('C', B.Key, omCartesian, '5', '5');
   Apply(Request(aaAlignVertical, [A, C], A.Key));
-  AssertAt('C', 50, 25);
+  AssertNamedAt('C', 50, 25);
   AssertTrue('still an offset', FPattern.FindNode(C.Key) is TOffsetPoint);
   AssertTrue(FPattern.SetFormula(B, 'x', '0'));
   FPattern.Evaluate;
-  AssertAt('C', 50, 25);
+  AssertNamedAt('C', 50, 25);
 end;
 
 procedure TTestArrange.TestAlignNeedsAReference;
@@ -394,7 +391,7 @@ begin
   B := FPattern.AddFreePoint('B', '10 + 5', '20');
   AssertTrue(Plan(Request(aaAlignVertical, [A, B], A.Key))[0].Choice = acAsk);
   Apply(Request(aaAlignVertical, [A, B], A.Key));
-  AssertAt('B', 15, 20);
+  AssertNamedAt('B', 15, 20);
 end;
 
 procedure TTestArrange.TestAlignAsksBeforeOperation;
@@ -423,7 +420,7 @@ begin
   Replace := nil;
   Insert(B.Key, Replace, 0);
   Apply(Request(aaAlignVertical, [A, B], A.Key), Replace);
-  AssertAt('B', 50, 20);
+  AssertNamedAt('B', 50, 20);
 end;
 
 procedure TTestArrange.TestAlignReplacingKeepsOtherCoordinate;
@@ -441,7 +438,7 @@ begin
   Insert(Key, Replace, 0);
   Apply(Request(aaAlignVertical, [A, C], A.Key), Replace);
   AssertTrue(FPattern.FindNode(Key) is TFreePoint);
-  AssertAt('C', 50, 20);
+  AssertNamedAt('C', 50, 20);
 end;
 
 procedure TTestArrange.TestAlignSkipsWhatItIsUsedBy;
@@ -457,8 +454,8 @@ begin
   AssertTrue('C reads B, so B cannot read C', Items[0].Choice = acKeep);
   AssertEquals(rsArrangeDepends, Items[0].Reason);
   Apply(Request(aaAlignVertical, [C, B], C.Key));
-  AssertAt('B', 10, 20);
-  AssertAt('A', 50, 0);
+  AssertNamedAt('B', 10, 20);
+  AssertNamedAt('A', 50, 0);
 end;
 
 procedure TTestArrange.TestAlignAlreadyThere;
@@ -482,8 +479,8 @@ begin
   D := Free('D', 250, -30);
   Key := C.Key;
   Apply(Request(aaDistribute, [A, C, D, B]));
-  AssertAt('C', 100, 0);
-  AssertAt('D', 200, 0);
+  AssertNamedAt('C', 100, 0);
+  AssertNamedAt('D', 200, 0);
   AssertTrue(FPattern.FindNode(Key) is TBetweenPoint);
 end;
 
@@ -497,8 +494,8 @@ begin
   C := Free('C', 10, 50);
   D := Free('D', 250, -30);
   Apply(Request(aaDistribute, [A, C, D, C, B]));
-  AssertAt('C', 100, 0);
-  AssertAt('D', 200, 0);
+  AssertNamedAt('C', 100, 0);
+  AssertNamedAt('D', 200, 0);
 end;
 
 // Whatever order they were picked in
@@ -510,9 +507,9 @@ begin
   B := Free('B', 0, 0);
   C := Free('C', 100, 0);
   Apply(Request(aaDistribute, [A, B, C]));
-  AssertAt('A', 50, 0);
-  AssertAt('B', 0, 0);
-  AssertAt('C', 100, 0);
+  AssertNamedAt('A', 50, 0);
+  AssertNamedAt('B', 0, 0);
+  AssertNamedAt('C', 100, 0);
 end;
 
 procedure TTestArrange.TestDistributeHolds;
@@ -525,7 +522,7 @@ begin
   Apply(Request(aaDistribute, [A, B, C]));
   AssertTrue(FPattern.SetFormula(B, 'x', '200'));
   FPattern.Evaluate;
-  AssertAt('C', 100, 0);
+  AssertNamedAt('C', 100, 0);
 end;
 
 procedure TTestArrange.TestDistributeOnlyMovesInner;
@@ -593,11 +590,11 @@ begin
   C := Free('C', 10, 50);
   D := Free('D', 250, 70);
   Apply(Request(aaDistributeHorizontal, [A, B, C, D]));
-  AssertAt('C', 100, 50);
-  AssertAt('D', 200, 70);
+  AssertNamedAt('C', 100, 50);
+  AssertNamedAt('D', 200, 70);
   AssertTrue(FPattern.SetFormula(B, 'x', '600'));
   FPattern.Evaluate;
-  AssertAt('C', 200, 50);
+  AssertNamedAt('C', 200, 50);
 end;
 
 procedure TTestArrange.TestDistributeVertical;
@@ -608,7 +605,7 @@ begin
   B := Free('B', 5, 100);
   C := Free('C', 9, 10);
   Apply(Request(aaDistributeVertical, [A, B, C]));
-  AssertAt('C', 9, 50);
+  AssertNamedAt('C', 9, 50);
 end;
 
 procedure TTestArrange.TestDistributeAlongLine;
@@ -624,8 +621,8 @@ begin
   Edge := FPattern.AddLine(A.Key, B.Key);
   Key := C.Key;
   Apply(Request(aaDistributeAlongEdge, [C, D], '', Edge.Key));
-  AssertAt('C', 100, 0);
-  AssertAt('D', 200, 0);
+  AssertNamedAt('C', 100, 0);
+  AssertNamedAt('D', 200, 0);
   AssertTrue(FPattern.FindNode(Key) is TAlongEdgePoint);
 end;
 
@@ -642,7 +639,7 @@ begin
   AssertNotNull(FPattern.LastError, Edge);
   Apply(Request(aaDistributeAlongEdge, [C], '', Edge.Key));
   Middle := Edge.PointAtLength(Edge.Length / 2);
-  AssertAt('C', Middle.X, Middle.Y);
+  AssertNamedAt('C', Middle.X, Middle.Y);
 end;
 
 procedure TTestArrange.TestDistributeAlongEdgeLeavesEnds;
@@ -655,9 +652,9 @@ begin
   C := Free('C', 20, 5);
   Edge := FPattern.AddLine(A.Key, B.Key);
   Apply(Request(aaDistributeAlongEdge, [A, C, B], '', Edge.Key));
-  AssertAt('A', 0, 0);
-  AssertAt('B', 300, 0);
-  AssertAt('C', 150, 0);
+  AssertNamedAt('A', 0, 0);
+  AssertNamedAt('B', 300, 0);
+  AssertNamedAt('C', 150, 0);
 end;
 
 procedure TTestArrange.TestDistributeAlongNeedsAnEdge;
@@ -677,7 +674,7 @@ begin
   B := Free('B', 10, 20);
   Plan(Request(aaAlignVertical, [A, B], A.Key));
   FPattern.Evaluate;
-  AssertAt('B', 10, 20);
+  AssertNamedAt('B', 10, 20);
 end;
 
 procedure TTestArrange.TestBetweenRoundTrip;

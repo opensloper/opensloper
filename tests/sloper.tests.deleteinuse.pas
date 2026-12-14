@@ -28,17 +28,14 @@ uses
   Sloper.Core.Piece;
 
 type
-  TTestDeleteInUse = class(TOSTestCase)
+  TTestDeleteInUse = class(TPatternTestCase)
   private
-    FPattern: TPattern;
     FEdges: array[0..3] of string;
-    function Pt(const AName: string; X, Y: double): string;
     function Off(const AName, Base, DX, DY: string): string;
     function Square: TPieceObject;
     function Plan(const Keys: array of string; Choice: TInUseChoice): TDeletePlan;
     function Apply(const Keys: array of string; Choice: TInUseChoice): TDeletePlan;
     procedure AssertGone(const Keys: array of string);
-    procedure AssertAt(const Key: string; X, Y: double);
     procedure AssertRefusedPlan(const Keys: array of string; Choice: TInUseChoice; const Message: string);
   protected
     procedure SetUp; override;
@@ -88,17 +85,12 @@ uses
 
 procedure TTestDeleteInUse.SetUp;
 begin
-  FPattern := TPattern.Create;
+  inherited SetUp;
 end;
 
 procedure TTestDeleteInUse.TearDown;
 begin
-  FreeAndNil(FPattern);
-end;
-
-function TTestDeleteInUse.Pt(const AName: string; X, Y: double): string;
-begin
-  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+  inherited TearDown;
 end;
 
 function TTestDeleteInUse.Off(const AName, Base, DX, DY: string): string;
@@ -118,10 +110,10 @@ var
   Err: string;
   Index: integer;
 begin
-  Corners[0] := Pt('A', 0, 0);
-  Corners[1] := Pt('B', 100, 0);
-  Corners[2] := Pt('C', 100, 100);
-  Corners[3] := Pt('D', 0, 100);
+  Corners[0] := AddPoint('A', 0, 0).Key;
+  Corners[1] := AddPoint('B', 100, 0).Key;
+  Corners[2] := AddPoint('C', 100, 100).Key;
+  Corners[3] := AddPoint('D', 0, 100).Key;
   for Index := 0 to 3 do
     FEdges[Index] := FPattern.AddLine(Corners[Index], Corners[(Index + 1) mod 4], erOutline).Key;
   FPattern.Evaluate;
@@ -157,12 +149,6 @@ begin
     AssertNull(Key + ' is gone', FPattern.FindNode(Key));
 end;
 
-procedure TTestDeleteInUse.AssertAt(const Key: string; X, Y: double);
-begin
-  AssertNotNull(Key, FPattern.FindNode(Key));
-  AssertPointsNear(FPattern.FindNode(Key).DisplayName, Vec2(X, Y), TPointObject(FPattern.FindNode(Key)).Position, 0.01);
-end;
-
 procedure TTestDeleteInUse.AssertRefusedPlan(const Keys: array of string; Choice: TInUseChoice; const Message: string);
 var
   Refused: TDeletePlan;
@@ -178,7 +164,7 @@ procedure TTestDeleteInUse.TestNotInUse;
 var
   A: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   AssertFalse('alone', Plan([A], iuDelete).InUse);
   AssertFalse('all its users selected', Plan([A, Off('B', A, '5', '0')], iuDetach).InUse);
   AssertTrue('used', Plan([A], iuDelete).InUse);
@@ -190,7 +176,7 @@ var
   Spot: string;
 begin
   Piece := Square;
-  Spot := Pt('Spot', 50, 50);
+  Spot := AddPoint('Spot', 50, 50).Key;
   AssertTrue(FPattern.LastError, FPattern.SetMarker(Spot, pmHole, '4'));
   AssertTrue(FPattern.LastError, FPattern.AddPointMarking(Piece, Spot) or (Piece.PointMarkingOf(Spot) >= 0));
   AssertFalse(Plan([Spot], iuDetach).InUse);
@@ -201,7 +187,7 @@ var
   A, B, C, LineAB, LineBC: string;
   Done: TDeletePlan;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := Off('B', A, '10', '0');
   C := Off('C', B, '0', '10');
   LineAB := FPattern.AddLine(A, B).Key;
@@ -210,7 +196,7 @@ begin
   AssertGone([C, LineAB, LineBC]);
   AssertEquals(3, Length(Done.AlsoDeleted));
   AssertEquals(0, Length(Done.Detached));
-  AssertAt(A, 0, 0);
+  AssertAt('A', A, 0, 0);
 end;
 
 procedure TTestDeleteInUse.TestDeleteTakesVariableUsers;
@@ -220,10 +206,10 @@ begin
   Ease := FPattern.AddVariable('ease', '5').Key;
   Other := FPattern.AddVariable('other', '#ease * 2').Key;
   A := FPattern.AddFreePoint('A', '#other', '0').Key;
-  B := Pt('B', 1, 1);
+  B := AddPoint('B', 1, 1).Key;
   Apply([Ease], iuDelete);
   AssertGone([Other, A]);
-  AssertAt(B, 1, 1);
+  AssertAt('B', B, 1, 1);
 end;
 
 procedure TTestDeleteInUse.TestDeleteKeepsNote;
@@ -231,7 +217,7 @@ var
   A: string;
   Note: TNoteObject;
 begin
-  A := Pt('A', 10, 20);
+  A := AddPoint('A', 10, 20).Key;
   Note := FPattern.AddNote('', 'Mind this', naPoint, A, '', '5', '5');
   AssertNotNull(FPattern.LastError, Note);
   AssertEquals(1, Length(Apply([A], iuDelete).Detached));
@@ -246,7 +232,7 @@ var
   N: string;
 begin
   Piece := Square;
-  N := Pt('N', 50, 0);
+  N := AddPoint('N', 50, 0).Key;
   AssertTrue(FPattern.LastError, FPattern.AddPointNotch(Piece, N));
   AssertTrue(Plan([N], iuDelete).InUse);
   Apply([N], iuDelete);
@@ -292,7 +278,7 @@ procedure TTestDeleteInUse.TestDeletePlanChangesNothing;
 var
   A, Before: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   Off('B', A, 'A.x + 5', '0');
   FPattern.Evaluate;
   Before := SavePatternToText(FPattern, False);
@@ -307,7 +293,7 @@ var
   Point: TOffsetPoint;
   Done: TDeletePlan;
 begin
-  A := Pt('A', 10, 10);
+  A := AddPoint('A', 10, 10).Key;
   B := Off('B', A, '30', '5');
   C := Off('C', B, '0', '-20');
   D := Off('D', C, '7', '0');
@@ -322,8 +308,8 @@ begin
   AssertEquals(A, Point.Base);
   AssertEquals('30', FPattern.FormulaText(Point, 'dx'));
   AssertEquals('-15', FPattern.FormulaText(Point, 'dy'));
-  AssertAt(C, 40, -5);
-  AssertAt(D, 47, -5);
+  AssertAt('C', C, 40, -5);
+  AssertAt('D', D, 47, -5);
 end;
 
 procedure TTestDeleteInUse.TestDetachChainKeepsFormulas;
@@ -331,13 +317,13 @@ var
   A, B, C: string;
 begin
   FPattern.AddVariable('w', '40');
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := Off('B', A, '#w / 4', '3');
   C := Off('C', B, '-5', '#w - 1');
   Apply([B], iuDetach);
   AssertEquals('#w / 4 - 5', FPattern.FormulaText(FPattern.FindNode(C), 'dx'));
   AssertEquals('3 + #w - 1', FPattern.FormulaText(FPattern.FindNode(C), 'dy'));
-  AssertAt(C, 5, 42);
+  AssertAt('C', C, 5, 42);
 end;
 
 procedure TTestDeleteInUse.TestDetachChainThroughTwo;
@@ -345,40 +331,40 @@ var
   A, B, C, D: string;
 begin
   FPattern.AddVariable('w', '40');
-  A := Pt('A', 1, 2);
+  A := AddPoint('A', 1, 2).Key;
   B := Off('B', A, '#w', '0');
   C := Off('C', B, '-#w / 4 + 2', '10');
   D := Off('D', C, '1', '1');
   Apply([B, C], iuDetach);
   AssertEquals(A, TOffsetPoint(FPattern.FindNode(D)).Base);
-  AssertAt(D, 34, 13);
+  AssertAt('D', D, 34, 13);
 end;
 
 procedure TTestDeleteInUse.TestDetachPolarBase;
 var
   A, B, C: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := FPattern.AddOffsetPoint('B', A, omPolar, '10', '90').Key;
   C := Off('C', B, '4', '0');
   Apply([B], iuDetach);
   AssertEquals(A, TOffsetPoint(FPattern.FindNode(C)).Base);
-  AssertAt(C, 4, -10);
+  AssertAt('C', C, 4, -10);
 end;
 
 procedure TTestDeleteInUse.TestDetachToFree;
 var
   A, B, C: string;
 begin
-  A := Pt('A', 3, 4);
+  A := AddPoint('A', 3, 4).Key;
   B := Off('B', A, '5', '6');
   C := FPattern.AddBetweenPoint('C', A, B, amRatio, '0.5').Key;
   Apply([A], iuDetach);
   AssertTrue(FPattern.FindNode(B) is TFreePoint);
   AssertTrue(FPattern.FindNode(C) is TFreePoint);
   AssertEquals('keeps its name', 'B', FPattern.FindNode(B).DisplayName);
-  AssertAt(B, 8, 10);
-  AssertAt(C, 5.5, 7);
+  AssertAt('B', B, 8, 10);
+  AssertAt('C', C, 5.5, 7);
 end;
 
 procedure TTestDeleteInUse.TestDetachInches;
@@ -386,13 +372,13 @@ var
   A, B, C: string;
 begin
   FPattern.Units := muInch;
-  A := Pt('A', 1, 1);
+  A := AddPoint('A', 1, 1).Key;
   B := Off('B', A, '1', '0');
   C := FPattern.AddFreePoint('C', 'A.x + 0.5', '0').Key;
   Apply([A], iuDetach);
-  AssertAt(B, 50.8, 25.4);
+  AssertAt('B', B, 50.8, 25.4);
   AssertEquals('1 + 0.5', FPattern.FormulaText(FPattern.FindNode(C), 'x'));
-  AssertAt(C, 38.1, 0);
+  AssertAt('C', C, 38.1, 0);
 end;
 
 procedure TTestDeleteInUse.TestDetachFormula;
@@ -400,26 +386,26 @@ var
   A, B, Line, C: string;
 begin
   FPattern.AddVariable('w', '40');
-  A := Pt('A', 0, 0);
-  B := Pt('B', 30, 40);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 30, 40).Key;
   Line := FPattern.AddLine(A, B, erConstruction, 'L').Key;
   C := FPattern.AddFreePoint('C', 'L.length / 2 + #w', 'L.length + L.length').Key;
   Apply([Line], iuDetach);
   AssertEquals('50 / 2 + #w', FPattern.FormulaText(FPattern.FindNode(C), 'x'));
   AssertEquals('50 + 50', FPattern.FormulaText(FPattern.FindNode(C), 'y'));
-  AssertAt(C, 65, 100);
+  AssertAt('C', C, 65, 100);
 end;
 
 procedure TTestDeleteInUse.TestDetachNegativeValue;
 var
   A, C: string;
 begin
-  A := Pt('A', -3, 0);
+  A := AddPoint('A', -3, 0).Key;
   C := FPattern.AddFreePoint('C', 'A.x ^ 2', 'A.x').Key;
   Apply([A], iuDetach);
   AssertEquals('(-3) ^ 2', FPattern.FormulaText(FPattern.FindNode(C), 'x'));
   AssertEquals('-3', FPattern.FormulaText(FPattern.FindNode(C), 'y'));
-  AssertAt(C, 9, -3);
+  AssertAt('C', C, 9, -3);
 end;
 
 procedure TTestDeleteInUse.TestDetachVariable;
@@ -432,7 +418,7 @@ begin
   Apply([Ease], iuDetach);
   AssertEquals('5 * 2', FPattern.FormulaText(FPattern.FindNode(Wide), FPattern.FindNode(Wide).Fields[0].Name));
   AssertEquals('#wide + 5', FPattern.FormulaText(FPattern.FindNode(A), 'x'));
-  AssertAt(A, 15, 0);
+  AssertAt('A', A, 15, 0);
 end;
 
 procedure TTestDeleteInUse.TestDetachNote;
@@ -440,8 +426,8 @@ var
   A, B, Line: string;
   Note: TNoteObject;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
   Line := FPattern.AddLine(A, B).Key;
   Note := FPattern.AddNote('', 'Hem', naEdge, Line, '0.5', '0', '8');
   AssertNotNull(FPattern.LastError, Note);
@@ -470,8 +456,8 @@ var
   Done: TDeletePlan;
 begin
   Piece := Square;
-  N := Pt('N', 50, 0);
-  G := Pt('G', 50, 20);
+  N := AddPoint('N', 50, 0).Key;
+  G := AddPoint('G', 50, 20).Key;
   Ease := FPattern.AddVariable('sa', '12').Key;
   AssertTrue(FPattern.SetFormula(Piece, 'allowance', '#sa'));
   AssertTrue(FPattern.LastError, FPattern.AddPointNotch(Piece, N));
@@ -490,8 +476,8 @@ procedure TTestDeleteInUse.TestDetachTakesWhatNeedsIt;
 var
   A, B, Line, Curve, Circle, Offset, RepeatKey: string;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 100, 0);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 100, 0).Key;
   Line := FPattern.AddLine(A, B).Key;
   Curve := FPattern.AddCurve(A, B, '10', '20', '170', '20').Key;
   Circle := FPattern.AddCircle(A, '10').Key;
@@ -499,7 +485,7 @@ begin
   RepeatKey := FPattern.AddRepeatBetween('', A, B, '3', False).Key;
   Apply([A], iuDetach);
   AssertGone([Line, Curve, Circle, Offset, RepeatKey]);
-  AssertAt(B, 100, 0);
+  AssertAt('B', B, 100, 0);
 end;
 
 procedure TTestDeleteInUse.TestDetachAlongEdge;
@@ -507,14 +493,14 @@ var
   Line, On, A: string;
   First, Second: TSplitPart;
 begin
-  A := Pt('A', 0, 0);
-  Line := FPattern.AddLine(A, Pt('B', 100, 0)).Key;
+  A := AddPoint('A', 0, 0).Key;
+  Line := FPattern.AddLine(A, AddPoint('B', 100, 0).Key).Key;
   On := FPattern.AddAlongEdgePoint('P', Line, False, amLength, '30').Key;
   FPattern.Evaluate;
   AssertTrue(FPattern.LastError, FPattern.SplitEdge(Line, On, First, Second));
   Apply([Line], iuDetach);
   AssertTrue('free', FPattern.FindNode(On) is TFreePoint);
-  AssertAt(On, 30, 0);
+  AssertAt('On', On, 30, 0);
   AssertEquals('the parts went', 3, FPattern.ObjectCount);
 end;
 
@@ -525,8 +511,8 @@ var
   Transform: TTransformObject;
   Done: TDeletePlan;
 begin
-  A := Pt('A', 0, 0);
-  B := Pt('B', 10, 0);
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 10, 0).Key;
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
   Spec.Sources := [A, B];
@@ -539,8 +525,8 @@ begin
   Done := Apply([A], iuDetach);
   AssertEquals('the transform and its copies', 3, Length(Done.AlsoDeleted));
   AssertGone([CopyKey]);
-  AssertAt(User, 11, 51);
-  AssertAt(B, 10, 0);
+  AssertAt('User', User, 11, 51);
+  AssertAt('B', B, 10, 0);
 end;
 
 procedure TTestDeleteInUse.TestDetachOutlineRefused;
@@ -577,7 +563,7 @@ procedure TTestDeleteInUse.TestDetachNoPlaceRefused;
 var
   A, B: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := Off('B', A, '1 / 0', '0');
   AssertRefusedPlan([A], iuDetach, Format(rsDeleteNoPlace, ['B']));
   Apply([A], iuDelete);
@@ -597,7 +583,7 @@ procedure TTestDeleteInUse.TestLockedUserRefused;
 var
   A, B: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := Off('B', A, '1', '0');
   AssertTrue(FPattern.SetLocked(FPattern.FindNode(B), True));
   AssertRefusedPlan([A], iuDetach, Format(rsDeleteUserLocked, ['B', 'A']));
@@ -608,7 +594,7 @@ procedure TTestDeleteInUse.TestLockedSelectionRefused;
 var
   A: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   AssertTrue(FPattern.SetLocked(FPattern.FindNode(A), True));
   AssertRefusedPlan([A], iuDelete, Format(rsPatternLocked, ['A']));
 end;
@@ -620,7 +606,7 @@ var
 begin
   Spec := Default(TTransformSpec);
   Spec.Kind := tkMove;
-  Spec.Sources := [Pt('A', 0, 0)];
+  Spec.Sources := [AddPoint('A', 0, 0).Key];
   Spec.DX := '10';
   Spec.DY := '0';
   Transform := FPattern.AddTransform(Spec);
@@ -634,14 +620,14 @@ var
   Made: TRepeatObject;
   Item, User, MadeKey: string;
 begin
-  Made := FPattern.AddRepeatBetween('R', Pt('A', 0, 0), Pt('B', 40, 0), '3', False);
+  Made := FPattern.AddRepeatBetween('R', AddPoint('A', 0, 0).Key, AddPoint('B', 40, 0).Key, '3', False);
   MadeKey := Made.Key;
   FPattern.Evaluate;
   Item := FPattern.UsePoint(Made.Item(2).Key);
   User := Off('U', Item, '0', '5');
   Apply([MadeKey], iuDetach);
   AssertGone([Item]);
-  AssertAt(User, 20, 5);
+  AssertAt('User', User, 20, 5);
 end;
 
 // The marker went with the point, but not a buttonhole's angle and offset
@@ -649,7 +635,7 @@ procedure TTestDeleteInUse.TestConvertKeepsButtonhole;
 var
   A, B: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := Off('B', A, '5', '0');
   AssertTrue(FPattern.LastError, FPattern.SetMarker(B, pmButtonhole, '20'));
   AssertTrue(FPattern.LastError, FPattern.SetFormula(FPattern.FindNode(B), MARKER_ANGLE_FIELD, '30'));
@@ -664,7 +650,7 @@ var
   Loaded: TPattern;
   Err: string;
 begin
-  A := Pt('A', 0, 0);
+  A := AddPoint('A', 0, 0).Key;
   B := Off('B', A, '5', '0');
   FPattern.AddLine(B, Off('C', B, 'A.x + 1', '7'));
   Apply([A], iuDetach);
