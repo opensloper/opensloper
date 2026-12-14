@@ -174,6 +174,33 @@ begin
   AssertFalse(Show(OPEN_LAYOUT));
 end;
 
+// TEMPORARY: what the stale test sees when the live window is not found on CI
+procedure Diagnose(const Stale: TAutomationEndpoint);
+var
+  Endpoint: TAutomationEndpoint;
+  Lines: TSocketLines;
+  Line: string;
+begin
+  WriteLn(StdErr, 'DIAG pid=', GetProcessID, ' folder=', AutomationFolder, ' stale=', Stale.InfoPath);
+  for Endpoint in ReadAutomationEndpoints(PUBLISH_KIND) do
+  begin
+    WriteLn(StdErr, 'DIAG endpoint ', Endpoint.InfoPath, ' socket=', Endpoint.SocketPath, ' exists=',
+      FileExists(Endpoint.SocketPath), ' pid=', Endpoint.Pid, ' tokenlen=', Length(Endpoint.Token));
+    try
+      Lines := TSocketLines.Create(ConnectAutomation(Endpoint));
+      try
+        Lines.WriteLine('{"jsonrpc":"2.0","id":0,"method":"authenticate","params":{"token":"' + Endpoint.Token + '"}}');
+        WriteLn(StdErr, 'DIAG read=', Ord(Lines.ReadLine(3000, 100000, Line)), ' line=', Line);
+      finally
+        FreeAndNil(Lines);
+      end;
+    except
+      on Failure: Exception do
+        WriteLn(StdErr, 'DIAG connect failed: ', Failure.ClassName, ': ', Failure.Message);
+    end;
+  end;
+end;
+
 // A file left by a window that crashed, with nothing listening
 procedure TTestAppLink.TestStaleEndpointSkipped;
 var
@@ -186,6 +213,8 @@ begin
   AssertTrue(Err, WriteAutomationEndpoint(Stale, Err));
   try
     Listen;
+    if not Show(OPEN_LAYOUT) then
+      Diagnose(Stale);
     AssertTrue('the live window', Show(OPEN_LAYOUT));
     FreeAndNil(FLink);
     AssertFalse('only the stale file', Show(OPEN_LAYOUT));
