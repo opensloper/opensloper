@@ -90,12 +90,18 @@ jobs:
       - name: Tests and leak check
         run: ./opensloper-make.sh test
 
-      # TEMPORARY DIAGNOSTIC (draft PR, never merged): which suites leak on macOS
-      - name: Leaks by suite
+      # TEMPORARY DIAGNOSTIC (draft PR, never merged): which tests leak on macOS
+      - name: Leaks by test
         if: always()
         run: |
-          for suite in $(grep -ho 'RegisterTest(T[A-Za-z0-9]*' tests/*.pas | sed 's/RegisterTest(//' | sort -u); do
-            rm -f "$RUNNER_TEMP/heap.log"
-            HEAPTRC="log=$RUNNER_TEMP/heap.log" ./tests/opensloper_tests --suite="$suite" --format=plain > /dev/null 2>&1 || true
-            echo "$suite: $(grep -m1 'unfreed memory blocks' "$RUNNER_TEMP/heap.log" 2>/dev/null || echo 'no report')"
+          for suite in TTestAPI TTestCLI TTestDraftPNG TTestDrapeTools TTestGarmentDrawing TTestLayoutExports TTestLayoutTools TTestMCP TTestNesting TTestPublishServer; do
+            file=$(grep -l "RegisterTest($suite)" tests/*.pas)
+            # the published tests of the suite's class, from its declaration
+            tests=$(awk -v cls="  $suite = class" 'index($0, cls) == 1 {on = 1; next} on && /^  end;/ {exit} on && /^    procedure Test/ {sub(/^    procedure /, ""); sub(/;.*/, ""); print}' "$file")
+            for test in $tests; do
+              rm -f "$RUNNER_TEMP/heap.log"
+              HEAPTRC="log=$RUNNER_TEMP/heap.log" ./tests/opensloper_tests --suite="$test" --format=plain > /dev/null 2>&1 || true
+              line=$(grep -m1 'unfreed memory blocks' "$RUNNER_TEMP/heap.log" 2>/dev/null || echo 'no report')
+              case "$line" in 0\ *) ;; *) echo "$suite.$test: $line" ;; esac
+            done
           done
