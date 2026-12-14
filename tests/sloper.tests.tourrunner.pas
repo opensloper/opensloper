@@ -39,6 +39,8 @@ type
     procedure Call(const Method, Params: string);
     function CheckNow: TTourCheck;
     function CheckWith(const UI: TTourUIState): TTourCheck;
+    // Show me does the runner's step on FDocument, and the step is then done
+    procedure ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -625,6 +627,18 @@ end;
 
 // Every bundled tour checks, each step's Show me ends it done, and its last
 // step gives its tutorial's example pattern
+procedure TTestTourRunner.ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
+var
+  Err: string;
+  Done: boolean;
+  Checked: TTourCheck;
+begin
+  Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
+  AssertTrue(TourName + ', ' + StepId + ': ' + Err, Done);
+  Checked := Runner.Check(FDocument, Runner.ShownUI);
+  AssertTrue(TourName + ', ' + StepId + ' is done: ' + Checked.Message, Checked.Status = tsDone);
+end;
+
 procedure TTestTourRunner.TestBundledToursGiveTheirExamples;
 const
   SUFFIX = '.tour.json';
@@ -635,7 +649,6 @@ var
   Runner: TTourRunner;
   Example: TPattern;
   Index, Count: integer;
-  Checked: TTourCheck;
   Done: boolean;
 begin
   Folder := ConcatPaths([RootFolder, 'data', 'tours']);
@@ -656,22 +669,30 @@ begin
       Done := CheckTourNames(Tour, FCaller, Err);
       AssertTrue(Name + ': ' + Err, Done);
       Runner := TTourRunner.Create(Tour, FCaller);
-      for Index := 0 to High(Tour.Steps) do
-      begin
-        Done := Runner.GoToStep(Index, Err);
-        AssertTrue(Name + ': ' + Err, Done);
-        Done := Runner.Replay(FDocument, Index, Err);
-        AssertTrue(Name + ': ' + Err, Done);
-        if Length(Tour.Steps[Index].Actions) = 0 then
-          Continue;
-        Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
-        AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ': ' + Err, Done);
-        Checked := Runner.Check(FDocument, Runner.ShownUI);
-        AssertTrue(Name + ', ' + Tour.Steps[Index].Id + ' is done: ' + Checked.Message, Checked.Status = tsDone);
-      end;
       Done := LoadPatternFromFile(Example, ConcatPaths([RootFolder, 'docs', 'examples', Name, Name + '.sloper']), Err);
       AssertTrue(Err, Done);
+      // Through the tour once, as a user follows it: each step's Show me works
+      // on the pattern the step before left
+      Done := Runner.GoToStep(0, Err) and Runner.Replay(FDocument, 0, Err);
+      AssertTrue(Name + ': ' + Err, Done);
+      for Index := 0 to High(Tour.Steps) do
+      begin
+        if Index > 0 then
+        begin
+          Done := Runner.Next(Err);
+          AssertTrue(Name + ': ' + Err, Done);
+        end;
+        if Length(Tour.Steps[Index].Actions) > 0 then
+          ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
+      end;
       AssertEquals(Name + ' gives its example', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
+      // A jump to the last step replays the steps before it from the start
+      Index := High(Tour.Steps);
+      Done := Runner.GoToStep(Index, Err) and Runner.Replay(FDocument, Index, Err);
+      AssertTrue(Name + ': ' + Err, Done);
+      if Length(Tour.Steps[Index].Actions) > 0 then
+        ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
+      AssertEquals(Name + ' gives its example after a jump', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
     finally
       FreeAndNil(Runner);
       FreeAndNil(Example);
