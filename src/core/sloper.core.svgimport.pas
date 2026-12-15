@@ -109,9 +109,10 @@ const
     $D3D3D3, $D3D3D3);
 
 type
-  // x' = A x + C y + E, y' = B x + D y + F, as SVG writes a matrix
+  // x' = XX x + XY y + X0, y' = YX x + YY y + Y0: SVG's matrix(a, b, c, d,
+  // e, f) is (XX, YX, XY, YY, X0, Y0)
   TAffine = record
-    A, B, C, D, E, F: double;
+    XX, YX, XY, YY, X0, Y0: double;
   end;
 
   TWarning = (wnPixels, wnGradient, wnStyleSheet, wnClip, wnOpacity, wnColour, wnBadPath);
@@ -145,38 +146,38 @@ type
 
 function Identity: TAffine;
 begin
-  Result.A := 1;
-  Result.B := 0;
-  Result.C := 0;
-  Result.D := 1;
-  Result.E := 0;
-  Result.F := 0;
+  Result.XX := 1;
+  Result.YX := 0;
+  Result.XY := 0;
+  Result.YY := 1;
+  Result.X0 := 0;
+  Result.Y0 := 0;
 end;
 
-function Affine(AA, AB, AC, AD, AE, AF: double): TAffine;
+function Affine(AXX, AYX, AXY, AYY, AX0, AY0: double): TAffine;
 begin
-  Result.A := AA;
-  Result.B := AB;
-  Result.C := AC;
-  Result.D := AD;
-  Result.E := AE;
-  Result.F := AF;
+  Result.XX := AXX;
+  Result.YX := AYX;
+  Result.XY := AXY;
+  Result.YY := AYY;
+  Result.X0 := AX0;
+  Result.Y0 := AY0;
 end;
 
 // First after Second: Second is applied to a point before First
 function Combined(const First, Second: TAffine): TAffine;
 begin
-  Result.A := First.A * Second.A + First.C * Second.B;
-  Result.B := First.B * Second.A + First.D * Second.B;
-  Result.C := First.A * Second.C + First.C * Second.D;
-  Result.D := First.B * Second.C + First.D * Second.D;
-  Result.E := First.A * Second.E + First.C * Second.F + First.E;
-  Result.F := First.B * Second.E + First.D * Second.F + First.F;
+  Result.XX := First.XX * Second.XX + First.XY * Second.YX;
+  Result.YX := First.YX * Second.XX + First.YY * Second.YX;
+  Result.XY := First.XX * Second.XY + First.XY * Second.YY;
+  Result.YY := First.YX * Second.XY + First.YY * Second.YY;
+  Result.X0 := First.XX * Second.X0 + First.XY * Second.Y0 + First.X0;
+  Result.Y0 := First.YX * Second.X0 + First.YY * Second.Y0 + First.Y0;
 end;
 
 function Applied(const Matrix: TAffine; const Point: TVec2): TVec2;
 begin
-  Result := Vec2(Matrix.A * Point.X + Matrix.C * Point.Y + Matrix.E, Matrix.B * Point.X + Matrix.D * Point.Y + Matrix.F);
+  Result := Vec2(Matrix.XX * Point.X + Matrix.XY * Point.Y + Matrix.X0, Matrix.YX * Point.X + Matrix.YY * Point.Y + Matrix.Y0);
 end;
 
 procedure MoveContour(var Contour: TStampContour; const Matrix: TAffine);
@@ -963,7 +964,7 @@ begin
   if Style.StrokeWidth > 0 then
     Path.Stroke := Style.Stroke;
   // A stroke grows as the shape does, by the transform's average scale
-  Path.StrokeWidth := Style.StrokeWidth * Sqrt(Abs(Matrix.A * Matrix.D - Matrix.B * Matrix.C));
+  Path.StrokeWidth := Style.StrokeWidth * Sqrt(Abs(Matrix.XX * Matrix.YY - Matrix.YX * Matrix.XY));
   Path.EvenOdd := Style.EvenOdd;
   Path.Contours := Contours;
   Insert(Path, FPaths, Length(FPaths));
