@@ -14,3 +14,7 @@ LAZARUS_PCP="$HOME/Packages/fpc_build/config_lazarus"
 # default is the number of processors. 1 runs the tests in one process, for a
 # machine whose cores slow each other down, as a low-power one's can.
 #TEST_JOBS=1
+# Apps opensloper-make.sh build compiles at once, a lazbuild each; the default
+# is the number of processors. 1 builds them one after another, for a machine
+# short of memory, as each compiler takes some hundreds of megabytes.
+#BUILD_JOBS=1

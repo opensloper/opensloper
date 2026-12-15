@@ -37,7 +37,7 @@ git submodule update --init --recursive
 ./opensloper-make.sh test     # tests, with heaptrc leak check: a process per suite, --jobs=N at a time (TEST_JOBS, else the processors)
 ./opensloper-make.sh test --suite=TTestFacing  # one suite (runner options pass through)
 ./opensloper-make.sh test --rebuild  # build the tests first even when nothing has changed (test skips the build while its stamp matches)
-./opensloper-make.sh build    # GUI apps and CLI, into release/ (not in git)
+./opensloper-make.sh build    # GUI apps and CLI, into release/ (not in git): --jobs=N at a time (BUILD_JOBS, else the processors)
 ./opensloper-make.sh build cli tests  # only those (cli, design, publish, measurements, drape, tests), for a quick check
 ./opensloper-make.sh web      # the web engine for Wasm into web/engine/out, with FPC trunk (web/engine/README.md); --strip-names drops the function names
 ./opensloper-make.sh package  # pack the built apps and installer for this platform into release/dist, with the offline guide from docs --offline (the release workflow runs it)
@@ -54,7 +54,7 @@ git submodule update --init --recursive
 
 Always build, test, format, check and make docs through `./opensloper-make.sh`, even for a quick check: never call `lazbuild`, the compiler or `tests/opensloper_tests` directly, as the script sets the flags (`-B`, heaptrc, the widgetset) and checks the results.
 
-Toolchain overrides (`LAZBUILD`, `LAZARUS_PCP`, `LCL_WIDGETSET`, `JCF_SOURCE`, `PASDOC`, `TEST_JOBS`) go in the gitignored `build.local.sh`; see `build.local.sh.example`.
+Toolchain overrides (`LAZBUILD`, `LAZARUS_PCP`, `LCL_WIDGETSET`, `JCF_SOURCE`, `PASDOC`, `TEST_JOBS`, `BUILD_JOBS`) go in the gitignored `build.local.sh`; see `build.local.sh.example`.
 
 Requires FPC 3.2.0 or later; CI (`.github/workflows/ci.yml`) uses the release Lazarus 4.8 with FPC 3.2.2, and its formatter is the reference. Linux uses the Qt5/Qt6 widgetset; macOS uses Cocoa. Run `opensloper-make.sh test` and `opensloper-make.sh check` before every commit. Pull request rules are in `CONTRIBUTING.md`.
 
