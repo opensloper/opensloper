@@ -79,7 +79,8 @@ opensloper-cli pack LAYOUT
 Export a drape file for Blender's cloth simulation: the pieces' and the body's meshes as OBJ, a scene file with the placements and the vertices each seam sews, and the script that drapes them; with --run, run Blender on it
 
 ```
-opensloper-cli drape DRAPE [-o FILE] [--spacing=MM] [--run] [--blender=PROGRAM] [--frames=N]
+opensloper-cli drape DRAPE [-o FILE] [--spacing=MM] [--run] [--blender=PROGRAM] [--frames=N] [--fit]
+opensloper-cli drape DRAPE --fit [-o FILE] [--json]
 ```
 
 ### materials
@@ -124,7 +125,7 @@ opensloper-cli doc
 | `-m`, `--measurements` | file | Measurement file (.slm); default: the one the pattern names |
 | `-s`, `--size` | size | check, layout: the size to use from a size table, default the first; measurements: the size to list or set |
 | `-d`, `--description` | text | measurements set: the description; default: keep the one it has |
-| `--json` |  | check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; validate: print whether the file is valid, and its problems |
+| `--json` |  | check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; validate: print whether the file is valid, and its problems; drape --fit: print the fit, stretch in percent and ease in mm |
 | `-o`, `--output` | file | layout, export, export-draft, doc: the file to write; drape: the scene file, with the meshes written beside it |
 | `--format` | format | export: pdf, svg, dxf or machine-dxf; default: the extension of --output, or pdf. export-draft: svg or png; default: the extension of --output, or svg |
 | `--profile` | name | export: a machine profile from the settings, in place of the layout's |
@@ -135,6 +136,7 @@ opensloper-cli doc
 | `--run` |  | drape: run Blender on the files written, which saves the draped result as NAME.blend |
 | `--blender` | program | drape: the Blender program to run; default: blender on the path, or where its installer puts it |
 | `--frames` | n | drape: how many frames Blender simulates; default: 120 |
+| `--fit` |  | drape: print how the drape fits, from the result Blender wrote: for each piece, its stretch over 95% of it and at most, and its least ease, each with the seam or edge it is near. Alone, it reads the last export's result without exporting again; with --run, it prints once Blender has finished |
 | `--connect` |  | serve: work on the pattern open in the design window, which must allow assistants to connect (Assistance menu, or --automation) |
 | `--url` | url | check-connection: the API to reach; default: ANTHROPIC_BASE_URL, or https://api.anthropic.com |
 | `--ca-file` | file | check-connection: trust the certificates in this PEM file, in place of those OpenSloper uses |

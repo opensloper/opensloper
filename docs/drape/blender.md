@@ -31,7 +31,7 @@ opensloper-cli drape skirt.sdrape --run
 | `skirt.body.obj` | The body, when the drape has one |
 | `skirt.blender.json` | Where each piece goes, its material and colour, its attached vertices, and which vertices each seam sews together |
 | `skirt.blender.py` | The script that drapes them in Blender |
-| `skirt.result.json` | Written by Blender once it has draped: where every point of the pieces ended up, for fit maps to come |
+| `skirt.result.json` | Written by Blender once it has draped: where every point of the pieces ended up, for checking the fit |
 
 `--spacing` sets how far apart the mesh's points are, 10 mm unless given:
 smaller follows curves more closely but simulates more slowly. Both sides of
@@ -93,6 +93,40 @@ do); `blender --background --python skirt.blender.py -- --help` lists them.
 The result holds the scene file's `hash`, which changes whenever the pieces,
 their placements, the seams or the body change, so a result is only ever
 used with the files it was draped from.
+
+## Checking the fit
+
+`--fit` prints how the garment fits, from the result Blender wrote:
+
+```
+opensloper-cli drape skirt.sdrape --fit
+```
+
+For each piece it gives:
+
+- **Stretch over 95% of it**: no more than 95% of the piece's area is
+  stretched more than this, in percent of its drafted size. A stray spot does
+  not count here.
+- **Stretch at most**: the most any part is stretched, and the seam or edge
+  it is nearest, with how far from it.
+- **Ease at least**: the smallest gap between the cloth and the body, in mm,
+  and the seam or edge it is nearest. Below 0 the cloth sits inside the body:
+  a sign the drape went wrong rather than a tight fit. A drape with no body
+  has no ease.
+
+```
+The drape at frame 120 in Blender:
+skirt Front 1
+  Stretch: 1.8% over 95% of it, 6.4% at most, near seam Side (14.0 mm from it)
+  Ease: 2.5 mm at least, near edge Waist (9.0 mm from it)
+```
+
+On its own, `--fit` reads the last export's result and writes nothing. It
+works the export out again, at the scene file's spacing, and checks that it
+is the same as the one Blender draped. After any change to the patterns,
+the measurements or the drape, it says to drape again. With `--run` it
+prints once Blender has finished. `--json` prints the same as JSON, for a
+script, with stretch in percent and ease in mm.
 
 ## Examples
 

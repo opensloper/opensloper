@@ -43,6 +43,10 @@ type
     function SizedToteBag(MainWidth, LiningWidth: double): string;
     // A drape file of the bodice block with every piece placed by a guess
     function GuessedBodiceDrape: string;
+    // What Blender would write for the drape's export, as Hash names it:
+    // each piece flat and unstretched, half a metre in front of the body
+    procedure WriteStandInResult(const DrapeFile, Hash: string);
+    function SceneHash: string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -71,6 +75,12 @@ type
     procedure TestDrapeBadFrames;
     procedure TestDrapeRunWithoutBlender;
     procedure TestDrapeRunInBlender;
+    // drape --fit: the summary of the last export's result
+    procedure TestDrapeFit;
+    procedure TestDrapeFitJSON;
+    procedure TestDrapeFitNeedsAResult;
+    procedure TestDrapeFitOtherExport;
+    procedure TestDrapeFitOptions;
     procedure TestLayoutExtensionAnyCase;
     procedure TestExportDraft;
     procedure TestExportDraftUpToUnknown;
@@ -103,7 +113,8 @@ uses
   Classes, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units,
   Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.AppPaths, Sloper.Output.BlenderRun, Sloper.Core.Settings,
-  Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours;
+  Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
+  Sloper.Core.DrapeFit;
 
 function ExamplesFolder: string;
 begin
@@ -574,6 +585,146 @@ begin
     FreeAndNil(Draped);
     FreeAndNil(Scene);
   end;
+end;
+
+const
+  // How far in front of the body the stand-in result hangs, mm, and how high
+  STAND_IN_FRONT = 500;
+  STAND_IN_TOP = 1500;
+  // Coarse, so the bodice meshes quickly
+  FIT_SPACING = 40;
+
+procedure TTestCLI.WriteStandInResult(const DrapeFile, Hash: string);
+var
+  Drape: TDrape;
+  Exported: TDrapeExport;
+  Root, Entry: TJSONObject;
+  Objects, Vertices: TJSONArray;
+  Item: integer;
+  Point: TVec2;
+  Err: string;
+begin
+  Drape := TDrape.Create;
+  Objects := TJSONArray.Create;
+  Root := TJSONObject.Create(['format', BLENDER_RESULT_FORMAT, 'version', BLENDER_RESULT_VERSION, 'units', 'mm', 'hash', Hash,
+    'frame', DEFAULT_DRAPE_FRAMES, 'objects', Objects]);
+  try
+    AssertTrue(Err, Drape.LoadFromFile(DrapeFile, Err));
+    Drape.LoadSources;
+    Exported := BuildDrapeExport(Drape, FIT_SPACING);
+    for Item in Exported.ObjectItems do
+    begin
+      Vertices := TJSONArray.Create;
+      Entry := TJSONObject.Create(['name', DrapeObjectName(Drape, Item), 'vertices', Vertices]);
+      Objects.Add(Entry);
+      for Point in Exported.Meshing.Meshes[Item].Points do
+        Vertices.Add(TJSONArray.Create([JSONFloat(Point.X), -STAND_IN_FRONT, JSONFloat(STAND_IN_TOP - Point.Y)]));
+    end;
+    AssertTrue(Err, WriteTextFile(InFolder('bodice.result.json'), JSONToText(Root), Err));
+  finally
+    FreeAndNil(Root);
+    FreeAndNil(Drape);
+  end;
+end;
+
+function TTestCLI.SceneHash: string;
+var
+  Scene: TJSONData;
+begin
+  Scene := GetJSON(ReadWholeFile(InFolder('bodice.blender.json')));
+  try
+    Result := Scene.FindPath('hash').AsString;
+  finally
+    FreeAndNil(Scene);
+  end;
+end;
+
+procedure TTestCLI.TestDrapeFit;
+var
+  DrapeFile, Scene: string;
+  Lines: TStringArray;
+  Index: integer;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING)]));
+  WriteStandInResult(DrapeFile, SceneHash);
+  Scene := ReadWholeFile(InFolder('bodice.blender.json'));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--fit']));
+  Lines := OutLines;
+  AssertEquals(FOut, Format(rsDrapeFitFrame, [DEFAULT_DRAPE_FRAMES]), Lines[0]);
+  // The back and the front, each with its stretch and ease
+  AssertEquals(FOut, 7, Length(Lines));
+  for Index := 0 to 1 do
+  begin
+    AssertTrue(Lines[1 + 3 * Index], Lines[1 + 3 * Index].StartsWith('bodice-block '));
+    AssertTrue(Lines[2 + 3 * Index], Lines[2 + 3 * Index].StartsWith('  Stretch: 0.0% over 95% of it, 0.0% at most, near '));
+    AssertTrue(Lines[3 + 3 * Index], Lines[3 + 3 * Index].StartsWith('  Ease: '));
+  end;
+  AssertEquals('not exported again', Scene, ReadWholeFile(InFolder('bodice.blender.json')));
+end;
+
+procedure TTestCLI.TestDrapeFitJSON;
+var
+  DrapeFile: string;
+  Root: TJSONData;
+  Index: integer;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING)]));
+  WriteStandInResult(DrapeFile, SceneHash);
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--fit', '--json']));
+  Root := GetJSON(FOut);
+  try
+    AssertEquals('frame', DEFAULT_DRAPE_FRAMES, Root.FindPath('frame').AsInteger);
+    AssertTrue('a body', Root.FindPath('body').AsBoolean);
+    AssertEquals('copies', 2, Root.FindPath('copies').Count);
+    for Index := 0 to 1 do
+    begin
+      AssertNear('unstretched', 0, Root.FindPath(Format('copies[%d].stretch95', [Index])).AsFloat, LOOSE_TOLERANCE);
+      AssertNear('nowhere', 0, Root.FindPath(Format('copies[%d].mostStretch', [Index])).AsFloat, LOOSE_TOLERANCE);
+      AssertTrue('in front of the body', Root.FindPath(Format('copies[%d].leastEase', [Index])).AsFloat > 0);
+      AssertTrue('near a seam or an edge', Pos(Root.FindPath(Format('copies[%d].leastEaseNear.kind', [Index])).AsString,
+        'seam edge') > 0);
+    end;
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+procedure TTestCLI.TestDrapeFitNeedsAResult;
+var
+  DrapeFile: string;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit']));
+  AssertEquals(Format(rsDrapeFitNoExport, [InFolder('bodice.blender.json')]), FErr.Trim);
+  AssertFalse('nothing exported', FileExists(InFolder('bodice.blender.json')));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING)]));
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit']));
+  AssertEquals(Format(rsDrapeFitNoResult, [InFolder('bodice.blender.json')]), FErr.Trim);
+end;
+
+// A result of an export since changed, as when the pattern has changed
+procedure TTestCLI.TestDrapeFitOtherExport;
+var
+  DrapeFile: string;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING)]));
+  WriteStandInResult(DrapeFile, StringOfChar('0', Length(SceneHash)));
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit']));
+  AssertEquals(rsDrapeResultOtherExport, FErr.Trim);
+end;
+
+procedure TTestCLI.TestDrapeFitOptions;
+var
+  DrapeFile: string;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit', '--spacing=20']));
+  AssertEquals(rsDrapeFitSpacing, FErr.Trim);
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit', '--run', '--json']));
+  AssertEquals(rsDrapeFitJSONRun, FErr.Trim);
 end;
 
 // Windows and macOS keep a file's name as typed, .SLAYOUT included

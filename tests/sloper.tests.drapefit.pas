@@ -26,10 +26,14 @@ interface
 
 uses
   SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.Mesher,
-  Sloper.Core.BodyForm, Sloper.Core.Piece, Sloper.Core.DrapeFit;
+  Sloper.Core.BodyForm, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.DrapeFit;
 
 type
   TTestDrapeFit = class(TPatternTestCase)
+  private
+    // A front 120 by 200 and a back beside it, their side seam down the
+    // front's right edge
+    function FrontAndBack(out Back: TPieceObject): TPieceObject;
   published
     procedure TestUnstretched;
     procedure TestStretchedOneWay;
@@ -45,12 +49,16 @@ type
     procedure TestRefusesOverTheLimits;
     procedure TestFitOfASquare;
     procedure TestRefusesAnotherExport;
+    procedure TestStretchPercentile;
+    procedure TestNearestSeamOrEdge;
+    procedure TestNearestAcrossAFold;
+    procedure TestSummary;
   end;
 
 implementation
 
 uses
-  Sloper.Core.FileLimits, Sloper.Core.FileInfo, Sloper.Core.OperationInfo, Sloper.Core.DrapeFile;
+  Sloper.Core.FileLimits, Sloper.Core.FileInfo, Sloper.Core.OperationInfo, Sloper.Core.DrapeFile, Sloper.Core.Draft;
 
 const
   HASH = '3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26';
@@ -383,6 +391,112 @@ begin
   Square.Mesh.Points := Copy(Square.Mesh.Points, 0, 3);
   AssertFalse('another number of vertices', ComputeDrapeFit([Square], Draped, HASH, nil, Fits, Err));
   AssertEquals(Format(rsDrapeResultVertexCount, [1, 4, 3]), Err);
+end;
+
+function TTestDrapeFit.FrontAndBack(out Back: TPieceObject): TPieceObject;
+var
+  SideA, SideB: TSeamSide;
+begin
+  Result := AddShape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
+  Back := AddShape('Back', [200, 300, 300, 200], [0, 0, 200, 200]);
+  SideA := nil;
+  SideB := nil;
+  SetLength(SideA, 1);
+  SetLength(SideB, 1);
+  SideA[0].PieceKey := Result.Key;
+  SideA[0].EdgeKey := EdgeBetween(Result, Vec2(120, 0), Vec2(120, 200));
+  SideB[0].PieceKey := Back.Key;
+  SideB[0].EdgeKey := EdgeBetween(Back, Vec2(200, 0), Vec2(200, 200));
+  AssertNotNull(FPattern.LastError, FPattern.AddSeam('Side', SideA, SideB));
+  FPattern.Evaluate;
+end;
+
+// 90 mm² as drafted unstretched, then two of 5 mm² stretched 20% and 40%
+procedure TTestDrapeFit.TestStretchPercentile;
+var
+  Mesh: TFlatMesh;
+  Stretch: TTriangleStretchArray;
+  Triangle: TMeshTriangle;
+  Index: integer;
+begin
+  Mesh := Default(TFlatMesh);
+  Mesh.Points := [Vec2(0, 0), Vec2(30, 0), Vec2(0, 6), Vec2(100, 0), Vec2(110, 0), Vec2(100, 1), Vec2(200, 0), Vec2(210, 0),
+    Vec2(200, 1)];
+  Stretch := nil;
+  SetLength(Stretch, 3);
+  for Index := 0 to 2 do
+  begin
+    Triangle.First := 3 * Index;
+    Triangle.Second := 3 * Index + 1;
+    Triangle.Third := 3 * Index + 2;
+    Insert(Triangle, Mesh.Triangles, Index);
+    Stretch[Index].Largest := 1 + 0.2 * Index;
+  end;
+  AssertNear('95%', 1.2, StretchPercentile(Mesh, Stretch, 0.95), FINE_TOLERANCE);
+  AssertNear('90%', 1, StretchPercentile(Mesh, Stretch, 0.9), FINE_TOLERANCE);
+  AssertNear('all of it', 1.4, StretchPercentile(Mesh, Stretch, 1), FINE_TOLERANCE);
+  AssertNear('no triangles', 1, StretchPercentile(Mesh, nil, 0.95), EXACT_TOLERANCE);
+end;
+
+procedure TTestDrapeFit.TestNearestSeamOrEdge;
+var
+  Front, Back: TPieceObject;
+  Place: TFitPlace;
+begin
+  Front := FrontAndBack(Back);
+  Place := NearestSeamOrEdge(FPattern, Front, Vec2(115, 100));
+  AssertTrue('by the seam', Place.Kind = fpSeam);
+  AssertEquals('Side', Place.Name);
+  AssertNear('from it', 5, Place.Distance, FINE_TOLERANCE);
+  Place := NearestSeamOrEdge(FPattern, Front, Vec2(60, 3));
+  AssertTrue('by the edge, in no seam', Place.Kind = fpEdge);
+  AssertEquals(TDraftObject(FPattern.FindNode(EdgeBetween(Front, Vec2(0, 0), Vec2(120, 0)))).DisplayName, Place.Name);
+  AssertNear('from it', 3, Place.Distance, FINE_TOLERANCE);
+  // The back's own edge is in the seam too
+  AssertTrue('the back', NearestSeamOrEdge(FPattern, Back, Vec2(205, 100)).Kind = fpSeam);
+end;
+
+// The front cut on the fold down its left edge: a point in the half opened
+// out is near the seam it mirrors
+procedure TTestDrapeFit.TestNearestAcrossAFold;
+var
+  Front, Back: TPieceObject;
+  Place: TFitPlace;
+begin
+  Front := FrontAndBack(Back);
+  AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Front, EdgeBetween(Front, Vec2(0, 200), Vec2(0, 0))));
+  FPattern.Evaluate;
+  AssertTrue('on the fold', Front.OnFold);
+  Place := NearestSeamOrEdge(FPattern, Front, Vec2(-110, 100));
+  AssertTrue('the seam it mirrors', Place.Kind = fpSeam);
+  AssertNear('from it', 10, Place.Distance, FINE_TOLERANCE);
+end;
+
+procedure TTestDrapeFit.TestSummary;
+var
+  Piece: TPieceObject;
+  Fit: TCopyFit;
+  Summary: TCopyFitSummary;
+begin
+  Piece := AddShape('Square', [0, SQUARE_SIDE, SQUARE_SIDE, 0], [0, 0, SQUARE_SIDE, SQUARE_SIDE]);
+  Fit := Default(TCopyFit);
+  SetLength(Fit.Stretch, 2);
+  Fit.Stretch[0].Largest := 1.3;
+  Fit.Stretch[1].Largest := 1.1;
+  Summary := SummarizeCopyFit(FPattern, Piece, SquarePiece, Fit);
+  AssertNear('over 95% of it: the half stretched more', 1.3, Summary.Stretch95, FINE_TOLERANCE);
+  AssertNear('most', 1.3, Summary.MostStretch, EXACT_TOLERANCE);
+  // The first triangle's middle is a third of the way down from the top
+  AssertTrue('near the top', Summary.MostStretchNear.Kind = fpEdge);
+  AssertEquals(TDraftObject(FPattern.FindNode(EdgeBetween(Piece, Vec2(0, 0), Vec2(SQUARE_SIDE, 0)))).DisplayName,
+    Summary.MostStretchNear.Name);
+  AssertNear('from it', SQUARE_SIDE / 3, Summary.MostStretchNear.Distance, FINE_TOLERANCE);
+  AssertFalse('no body', Summary.HasEase);
+  Fit.Ease := [4, -2, 6, 8];
+  Summary := SummarizeCopyFit(FPattern, Piece, SquarePiece, Fit);
+  AssertTrue('a body', Summary.HasEase);
+  AssertNear('least', -2, Summary.LeastEase, EXACT_TOLERANCE);
+  AssertNear('at a corner', 0, Summary.LeastEaseNear.Distance, FINE_TOLERANCE);
 end;
 
 initialization

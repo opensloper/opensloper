@@ -13,6 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- `opensloper-cli drape DRAPE --fit` prints how a draped garment fits, from the result Blender wrote: for each piece, its stretch over 95% of it and at most, and its least ease off the body, each with the seam or edge it is near. Alone it reads the last export's result without exporting again; with `--run` it prints once Blender has finished; `--json` prints it for scripts. A result from before a change to the patterns, measurements or drape is refused, with a message to drape again (#202).
 - On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).
 - Draping in Blender also writes `NAME.result.json`: every point of the draped garment at the last frame, for the coming fit maps. The Blender scene file has a `hash` of the export, which the result carries, so a result is only used with the meshes it came from (#202).
 - Drape meshes follow tight curves, such as a small sleeve cap or a neckline: the outline gets extra points where a step would cut across the curve by more than 0.5 mm, without making the rest of the mesh finer. On a seam, both sides get the extra points at the same shares of their length, so every point is sewn (#202).
