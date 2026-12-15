@@ -31,7 +31,7 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap), Pieces (every copy; double-click places one by a guess), Properties (position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap), Pieces (every copy; double-click places one by a guess), Properties (position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
 - **Gestures:** dragging the background turns the view, the middle button pans, the wheel zooms. Dragging a piece moves it across the view (Shift towards or away); with the modifier a sideways drag takes it round the body, facing out; a right-button drag turns it (Shift in 15° steps). Right-drag rather than Alt-drag, which Linux window managers take. Each drag is one undo step.
@@ -107,7 +107,16 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
     - The most stretch, placed at its triangle's middle, and the least ease, at its vertex.
     - Each is placed by the nearest seam or edge (`NearestSeamOrEdge`): the piece's outline edge nearest the point, by the seam it is sewn in, else by the edge's own name, with the distance.
     - On a fold, the half opened out mirrors the piece, so the point is measured from across the fold too.
-  - **From the files** (`DrapeFitReport`, in `Sloper.Output.DrapeExport`). It reads the spacing from the scene file, makes the export again in memory at that spacing, works out its hash, and loads the result beside the scene. The drape app's Fit tab and API can use it as the CLI does.
+  - **From the files** (`DrapeFitReport`, in `Sloper.Output.DrapeExport`). It reads the spacing from the scene file, makes the export again in memory at that spacing, works out its hash, and loads the result beside the scene.
+    - The summary's text (`DrapeFitFrameText`, `DrapeFitCopyLines`) and JSON (`DrapeFitJSON`) are there too, so the CLI, the Fit tab and the API say the same.
+    - The JSON gives each copy's `index`, as the drape server's tools number placed pieces.
+  - **The Fit tab** in the drape app shows the summary: a line with the frame, then a group for each copy with its stretch and ease lines.
+    - Clicking a copy selects its piece.
+    - It is read after Drape in Blender… (which then opens the tab when Blender saved), when a drape is opened, new or reloaded, and when the watch timer sees the result file change, so a run from the CLI shows too.
+    - With no saved drape, no export or no matching result, it shows the reason instead.
+    - It is not read again on every edit: the hash no longer matches after one. Instead a bold note says the drape has changed since, while the drape's text differs from when it was read, or a pattern has been reloaded since. Undo back to it and the note goes.
+    - Numbers only, no warnings: what strain is too tight is still an open question.
+  - **`fit_summary`**, a read-only drape server method, gives the JSON of `drape --fit --json`. It is refused, with the same messages, when the drape is not saved or there is no matching result; a message names the file without its folder.
   - **`opensloper-cli drape DRAPE --fit`** prints the summary.
     - Alone, it reads the last export's result and writes nothing. `--spacing` is refused, as the scene file gives it.
     - With `--run`, it prints once Blender has finished.

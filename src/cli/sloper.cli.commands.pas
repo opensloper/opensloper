@@ -68,11 +68,6 @@ resourcestring
   rsDrapeHowToRun = 'To drape it, run: blender --background --python "%s"';
   rsDrapeFitSpacing = 'With --fit and no --run, the spacing is the last export''s: leave out --spacing';
   rsDrapeFitJSONRun = '--json goes with --fit only without --run, as Blender''s progress is printed too';
-  rsDrapeFitFrame = 'The drape at frame %d in Blender:';
-  rsDrapeFitStretch = '  Stretch: %s%% over 95%% of it, %s%% at most%s';
-  rsDrapeFitEase = '  Ease: %s mm at least%s';
-  rsDrapeFitNearSeam = ', near seam %s (%s mm from it)';
-  rsDrapeFitNearEdge = ', near edge %s (%s mm from it)';
   rsDrapeNoBlender = 'Blender was not found. Install Blender %s, or give its program with --blender';
   rsDrapeBlenderFailed = 'Blender stopped with code %d:';
   rsDrapeRunning = 'Running %s';
@@ -96,7 +91,7 @@ uses
   SysUtils, fpjson, ConsoleTools, Sloper.CLI.Arguments, Sloper.Docs.Reference, Sloper.Docs.Tours, Sloper.Core.Version, Sloper.Core.JSON,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Transform,
   Sloper.Core.PatternCheck, Sloper.Core.Settings, Sloper.Output.DraftSVG, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Core.PatternSources,
-  Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport, Sloper.Core.DrapeFit,
+  Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport,
   Sloper.Output.BlenderRun, Sloper.Core.AppPaths,
   Sloper.Output.MaterialNeeded, Sloper.API.MCP, Sloper.API.Connection,
   Sloper.Assistant.Http;
@@ -735,50 +730,16 @@ begin
   Result := EXIT_SUCCESS;
 end;
 
-const
-  // Strain in percent from a stretch, 1 as drafted
-  PERCENT_PER_STRETCH = 100;
-  FIT_PLACE_KIND_NAMES: array[TFitPlaceKind] of string = ('', 'seam', 'edge');
-
-// One decimal, with a point whatever the locale
-function OneDecimal(Value: double): string;
-var
-  Settings: TFormatSettings;
-begin
-  Settings := DefaultFormatSettings;
-  Settings.DecimalSeparator := '.';
-  Result := FormatFloat('0.0', Value, Settings);
-end;
-
-function StrainPercent(Stretch: double): double;
-begin
-  Result := (Stretch - 1) * PERCENT_PER_STRETCH;
-end;
-
-function NearText(const Place: TFitPlace): string;
-begin
-  case Place.Kind of
-    fpSeam: Result := Format(rsDrapeFitNearSeam, [Place.Name, OneDecimal(Place.Distance)]);
-    fpEdge: Result := Format(rsDrapeFitNearEdge, [Place.Name, OneDecimal(Place.Distance)]);
-    else
-      Result := '';
-  end;
-end;
-
-function NearJSON(const Place: TFitPlace): TJSONObject;
-begin
-  Result := TJSONObject.Create(['kind', FIT_PLACE_KIND_NAMES[Place.Kind], 'name', Place.Name, 'distance',
-    JSONFloat(Place.Distance)]);
-end;
-
 // The drape's fit from the result of its export to SceneFile, as text or JSON
 function PrintDrapeFit(Drape: TDrape; const SceneFile: string; AsJSON: boolean): integer;
+const
+  // Each copy's lines, under its name
+  CLI_FIT_INDENT = '  ';
 var
   Report: TDrapeFitReport;
   Copy: TDrapeFitCopy;
-  Err: string;
-  Root, Entry: TJSONObject;
-  Copies: TJSONArray;
+  Line, Err: string;
+  Root: TJSONObject;
 begin
   if not DrapeFitReport(Drape, SceneFile, Report, Err) then
   begin
@@ -787,37 +748,20 @@ begin
   end;
   if AsJSON then
   begin
-    Copies := TJSONArray.Create;
-    Root := TJSONObject.Create(['frame', Report.Frame, 'body', Report.HasBody, 'copies', Copies]);
+    Root := DrapeFitJSON(Report);
     try
-      for Copy in Report.Copies do
-      begin
-        Entry := TJSONObject.Create(['name', Copy.Name, 'stretch95', JSONFloat(StrainPercent(Copy.Summary.Stretch95)),
-          'mostStretch', JSONFloat(StrainPercent(Copy.Summary.MostStretch))]);
-        Copies.Add(Entry);
-        if Copy.Summary.MostStretchNear.Kind <> fpNone then
-          Entry.Add('mostStretchNear', NearJSON(Copy.Summary.MostStretchNear));
-        if Copy.Summary.HasEase then
-        begin
-          Entry.Add('leastEase', JSONFloat(Copy.Summary.LeastEase));
-          if Copy.Summary.LeastEaseNear.Kind <> fpNone then
-            Entry.Add('leastEaseNear', NearJSON(Copy.Summary.LeastEaseNear));
-        end;
-      end;
       Write(CliOut^, JSONToText(Root));
     finally
       FreeAndNil(Root);
     end;
     Exit(EXIT_SUCCESS);
   end;
-  WriteLn(CliOut^, Format(rsDrapeFitFrame, [Report.Frame]));
+  WriteLn(CliOut^, DrapeFitFrameText(Report));
   for Copy in Report.Copies do
   begin
     WriteLn(CliOut^, Copy.Name);
-    WriteLn(CliOut^, Format(rsDrapeFitStretch, [OneDecimal(StrainPercent(Copy.Summary.Stretch95)),
-      OneDecimal(StrainPercent(Copy.Summary.MostStretch)), NearText(Copy.Summary.MostStretchNear)]));
-    if Copy.Summary.HasEase then
-      WriteLn(CliOut^, Format(rsDrapeFitEase, [OneDecimal(Copy.Summary.LeastEase), NearText(Copy.Summary.LeastEaseNear)]));
+    for Line in DrapeFitCopyLines(Copy) do
+      WriteLn(CliOut^, CLI_FIT_INDENT + Line);
   end;
   Result := EXIT_SUCCESS;
 end;

@@ -39,7 +39,7 @@ type
     FView: TDrapeCanvas;
     FTabs: TSideTabs;
     FColumnSplitter: TSplitter;
-    FPatternsSide, FPiecesSide, FPropertiesSide, FProblemsSide, FRowParent, FGroupOuter: TWinControl;
+    FPatternsSide, FPiecesSide, FPropertiesSide, FFitSide, FProblemsSide, FRowParent, FGroupOuter: TWinControl;
     FNextRowTop: integer;
     FStatus: TStatusBar;
     FProblemsList: TProblemsPanel;
@@ -67,10 +67,26 @@ type
     FWatch: TTimer;
     FAppLink: TAppLink;
     FRefreshing: boolean;
+    // The Fit tab: a line on what it shows, a note when the drape has changed
+    // since, and a group for each copy
+    FFitHeader, FFitChanged: TLabel;
+    FFitRows: TScrollBox;
+    // The result it was read from (none for a drape not saved) and its age,
+    // and the drape's text then; a pattern reloaded since makes it out of date
+    FFitFile: string;
+    FFitAge: int64;
+    FFitDrapeText: string;
+    FFitReloaded, FFitShown: boolean;
     procedure BuildMenu;
     procedure BuildPatternsTab;
     procedure BuildPiecesTab;
     procedure BuildPropertiesTab;
+    procedure BuildFitTab;
+    // Reads the result of the drape's last export into the Fit tab
+    procedure ReadFit;
+    procedure RefreshFitChanged;
+    function FitResultFile: string;
+    procedure FitCopyClick(Sender: TObject);
     procedure PlaceRow(Row: TControl);
     procedure BeginGroup(const ACaption: string);
     procedure EndGroup;
@@ -185,6 +201,11 @@ resourcestring
   rsTabPatterns = 'Patterns';
   rsTabPieces = 'Pieces';
   rsTabProperties = 'Properties';
+  rsTabFit = 'Fit';
+  rsFitHint = 'Stretch is in percent beyond the drafted size. Ease is how far the cloth is from the body, below 0 inside ' +
+    'it. Click a piece to select it.';
+  rsFitNotSaved = 'Save the drape and drape it in Blender to see how it fits.';
+  rsFitChanged = 'The drape or its patterns have changed since. Drape it in Blender again to see how it fits now.';
   rsTabClaude = 'Claude';
   rsTabProblems = 'Problems';
   rsTabProblemsCount = 'Problems (%d)';
@@ -249,7 +270,7 @@ resourcestring
 implementation
 
 uses
-  LCLType, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
+  LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts;
@@ -269,6 +290,7 @@ const
   PROBLEMS_SECTION = 'problems';
   PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
+  FIT_SECTION = 'fit';
   // A problem's key in the Problems tab: the item it is about, by index
   ITEM_KEY = 'item:';
   // Fields: how far a position may go (mm), and the decimals shown
@@ -315,6 +337,7 @@ begin
   FPatternsSide := FTabs.AddSection('patterns', rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
   FPropertiesSide := FTabs.AddSection(PROPERTIES_SECTION, rsTabProperties, aiPropertiesTab);
+  FFitSide := FTabs.AddSection(FIT_SECTION, rsTabFit, aiFitTab);
   FAssistant := TAssistantPanel.Create(Self);
   FAssistant.Parent := FTabs.AddSection(CLAUDE_SECTION, rsTabClaude, aiClaudeTab);
   FAssistant.Align := alClient;
@@ -336,8 +359,10 @@ begin
   BuildPiecesTab;
   FRowParent := ScrollingRows(FPropertiesSide);
   BuildPropertiesTab;
+  BuildFitTab;
   FTabs.ActiveKey := UserDrapeTab;
   FDocument.NewEmpty;
+  ReadFit;
   FWatch := TTimer.Create(Self);
   FWatch.Interval := WATCH_MILLISECONDS;
   FWatch.OnTimer := @WatchTick;
@@ -624,6 +649,132 @@ begin
   EndGroup;
 end;
 
+procedure TDrapeForm.BuildFitTab;
+var
+  Advice: TLabel;
+begin
+  Advice := TLabel.Create(Self);
+  Advice.Parent := FFitSide;
+  Advice.Align := alTop;
+  Advice.WordWrap := True;
+  Advice.Caption := rsFitHint;
+  Advice.BorderSpacing.Around := ControlGap;
+  FFitHeader := TLabel.Create(Self);
+  FFitHeader.Top := Advice.Top + Advice.Height;
+  FFitHeader.Parent := FFitSide;
+  FFitHeader.Align := alTop;
+  FFitHeader.WordWrap := True;
+  FFitHeader.BorderSpacing.Around := ControlGap;
+  FFitChanged := TLabel.Create(Self);
+  FFitChanged.Top := FFitHeader.Top + FFitHeader.Height;
+  FFitChanged.Parent := FFitSide;
+  FFitChanged.Align := alTop;
+  FFitChanged.WordWrap := True;
+  FFitChanged.Caption := rsFitChanged;
+  FFitChanged.Font.Style := [fsBold];
+  FFitChanged.BorderSpacing.Around := ControlGap;
+  FFitChanged.Visible := False;
+  FFitRows := ScrollingRows(FFitSide);
+end;
+
+function TDrapeForm.FitResultFile: string;
+begin
+  Result := '';
+  if FDocument.Drape.FileName <> '' then
+    Result := DrapeExportFiles(DrapeExportTarget(FDocument.Drape.FileName)).Draped;
+end;
+
+procedure TDrapeForm.ReadFit;
+var
+  Report: TDrapeFitReport;
+  Copy: TDrapeFitCopy;
+  Err: string;
+  Read: boolean;
+  Outer: TWinControl;
+  Row, Child: TControl;
+  Lines: TLabel;
+begin
+  // The form owns the rows, so each is freed here, a group's label first
+  while FFitRows.ControlCount > 0 do
+  begin
+    Row := FFitRows.Controls[FFitRows.ControlCount - 1];
+    if Row is TWinControl then
+      while TWinControl(Row).ControlCount > 0 do
+      begin
+        Child := TWinControl(Row).Controls[0];
+        FreeAndNil(Child);
+      end;
+    FreeAndNil(Row);
+  end;
+  FFitFile := FitResultFile;
+  FFitAge := FileAge(FFitFile);
+  FFitDrapeText := FDocument.Drape.SaveToText;
+  FFitReloaded := False;
+  FFitShown := False;
+  if FFitFile = '' then
+    FFitHeader.Caption := rsFitNotSaved
+  else
+  begin
+    Screen.BeginWaitCursor;
+    try
+      Read := DrapeFitReport(FDocument.Drape, DrapeExportTarget(FDocument.Drape.FileName), Report, Err);
+    finally
+      Screen.EndWaitCursor;
+    end;
+    if not Read then
+      FFitHeader.Caption := Err
+    else
+    begin
+      FFitHeader.Caption := DrapeFitFrameText(Report);
+      FFitShown := True;
+      Outer := FRowParent;
+      FRowParent := FFitRows;
+      try
+        for Copy in Report.Copies do
+        begin
+          BeginGroup(Copy.Name);
+          FRowParent.Tag := Copy.Item;
+          TGroupBox(FRowParent).OnClick := @FitCopyClick;
+          TGroupBox(FRowParent).Cursor := crHandPoint;
+          Lines := AddLabel(string.Join(LineEnding, DrapeFitCopyLines(Copy)));
+          Lines.Tag := Copy.Item;
+          Lines.OnClick := @FitCopyClick;
+          Lines.Cursor := crHandPoint;
+          EndGroup;
+        end;
+      finally
+        FRowParent := Outer;
+      end;
+    end;
+  end;
+  RefreshFitChanged;
+end;
+
+// Shown while the drape is not as it was when its fit was read
+procedure TDrapeForm.RefreshFitChanged;
+var
+  OutOfDate: boolean;
+begin
+  OutOfDate := FFitShown and (FFitReloaded or (FDocument.Drape.SaveToText <> FFitDrapeText));
+  // Above what it is about
+  if OutOfDate and not FFitChanged.Visible then
+    FFitChanged.Top := FFitHeader.Top - 1;
+  if OutOfDate = FFitChanged.Visible then
+    Exit;
+  FFitChanged.Visible := OutOfDate;
+  // Qt leaves what was drawn where the note was before it was aligned
+  FFitSide.Invalidate;
+end;
+
+procedure TDrapeForm.FitCopyClick(Sender: TObject);
+var
+  Item: integer;
+begin
+  Item := TComponent(Sender).Tag;
+  if (Item >= 0) and (Item <= High(FDocument.Drape.Items)) then
+    FView.Selected := Item;
+end;
+
 procedure TDrapeForm.DocumentRefused(Sender: TObject);
 begin
   ShowStatus(FDocument.LastRefusal);
@@ -633,6 +784,7 @@ procedure TDrapeForm.DocumentChanged(Sender: TObject);
 begin
   FView.Invalidate;
   RefreshControls;
+  RefreshFitChanged;
 end;
 
 procedure TDrapeForm.SelectionChanged(Sender: TObject);
@@ -951,6 +1103,7 @@ begin
     Exit;
   end;
   FView.FitAll;
+  ReadFit;
 end;
 
 procedure TDrapeForm.RecentOpen(Sender: TObject; const FileName: string);
@@ -1069,7 +1222,9 @@ begin
     MessageDlg(Format(rsBlenderNotFound, [Files.Script, BLENDER_SCRIPT_VERSION]), mtInformation, [mbOK], 0);
     Exit;
   end;
-  DrapeInBlender(Self, Blender, Script, Files, Preferences.DrapeFrames);
+  if DrapeInBlender(Self, Blender, Script, Files, Preferences.DrapeFrames) then
+    FTabs.ActiveKey := FIT_SECTION;
+  ReadFit;
 end;
 
 procedure TDrapeForm.ZoomInClick(Sender: TObject);
@@ -1104,6 +1259,7 @@ end;
 procedure TDrapeForm.ReloadClick(Sender: TObject);
 begin
   FDocument.Reload;
+  ReadFit;
 end;
 
 procedure TDrapeForm.GuessClick(Sender: TObject);
@@ -1375,7 +1531,15 @@ var
 begin
   Names := FDocument.CheckSources;
   if Names <> '' then
+  begin
     ShowStatus(Format(rsReloaded, [Names]));
+    FFitReloaded := True;
+    RefreshFitChanged;
+  end;
+  // A drape in Blender from here or from the command line, or the drape saved
+  // under another name
+  if (FitResultFile <> FFitFile) or ((FFitFile <> '') and (FileAge(FFitFile) <> FFitAge)) then
+    ReadFit;
 end;
 
 // Comes to the front when asked to show the drape file open here. Nothing on

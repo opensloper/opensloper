@@ -38,7 +38,7 @@ unit Sloper.Output.DrapeExport;
 interface
 
 uses
-  SysUtils, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.DrapeFit;
+  SysUtils, fpjson, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.DrapeFit;
 
 type
   // The files of an export, all in one folder
@@ -64,6 +64,8 @@ type
   // object, in the export's order
   TDrapeFitCopy = record
     Name: string;
+    // The drape's item it is a copy of
+    Item: integer;
     // Its stretch on each triangle and ease at each vertex, as its mesh was
     // exported
     Fit: TCopyFit;
@@ -105,6 +107,16 @@ function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; co
 // exported. False, with a message, when there is no export or result, or the
 // result is of another export.
 function DrapeFitReport(Drape: TDrape; const SceneFile: string; out Report: TDrapeFitReport; out ErrorMessage: string): boolean;
+// Strain in percent from a stretch, 1 as drafted
+function StrainPercent(Stretch: double): double;
+// The summary's first line: the frame it is from
+function DrapeFitFrameText(const Report: TDrapeFitReport): string;
+// A copy's summary as lines of text: its stretch, then its ease when there is
+// a body
+function DrapeFitCopyLines(const Copy: TDrapeFitCopy): TStringArray;
+// The summary as JSON, as opensloper-cli drape --fit --json and the drape
+// server's fit_summary give it
+function DrapeFitJSON(const Report: TDrapeFitReport): TJSONObject;
 
 resourcestring
   rsDrapeExportNoScript = 'The Blender script is missing from the program''s data folder, so %s was not written';
@@ -112,11 +124,16 @@ resourcestring
   rsDrapeFitNoExport = 'The drape has not been exported to %s. Drape it in Blender first';
   rsDrapeFitBadScene = '%s is not a Blender scene of OpenSloper''s';
   rsDrapeFitNoResult = 'There is no drape result beside %s. Drape it in Blender first';
+  rsDrapeFitFrame = 'The drape at frame %d in Blender:';
+  rsDrapeFitStretch = 'Stretch: %s%% over 95%% of it, %s%% at most%s';
+  rsDrapeFitEase = 'Ease: %s mm at least%s';
+  rsDrapeFitNearSeam = ', near seam %s (%s mm from it)';
+  rsDrapeFitNearEdge = ', near edge %s (%s mm from it)';
 
 implementation
 
 uses
-  fpjson, Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
+  Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
   Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement;
 
@@ -573,9 +590,84 @@ begin
     Item := Exported.ObjectItems[Index];
     Drape.FindPiece(Drape.Items[Item].Piece, Piece);
     Report.Copies[Index].Name := DrapeObjectName(Drape, Item);
+    Report.Copies[Index].Item := Item;
     Report.Copies[Index].Fit := Fits[Index];
     Report.Copies[Index].Summary := SummarizeCopyFit(Drape.FindSource(Drape.Items[Item].Piece.SourceId).Pattern, Piece,
       FitPieces[Index], Fits[Index]);
+  end;
+end;
+
+const
+  PERCENT_PER_STRETCH = 100;
+  FIT_PLACE_KIND_NAMES: array[TFitPlaceKind] of string = ('', 'seam', 'edge');
+
+// One decimal, with a point whatever the locale
+function OneDecimal(Value: double): string;
+var
+  Settings: TFormatSettings;
+begin
+  Settings := DefaultFormatSettings;
+  Settings.DecimalSeparator := '.';
+  Result := FormatFloat('0.0', Value, Settings);
+end;
+
+function StrainPercent(Stretch: double): double;
+begin
+  Result := (Stretch - 1) * PERCENT_PER_STRETCH;
+end;
+
+function NearText(const Place: TFitPlace): string;
+begin
+  case Place.Kind of
+    fpSeam: Result := Format(rsDrapeFitNearSeam, [Place.Name, OneDecimal(Place.Distance)]);
+    fpEdge: Result := Format(rsDrapeFitNearEdge, [Place.Name, OneDecimal(Place.Distance)]);
+    else
+      Result := '';
+  end;
+end;
+
+function NearJSON(const Place: TFitPlace): TJSONObject;
+begin
+  Result := TJSONObject.Create(['kind', FIT_PLACE_KIND_NAMES[Place.Kind], 'name', Place.Name, 'distance',
+    JSONFloat(Place.Distance)]);
+end;
+
+function DrapeFitFrameText(const Report: TDrapeFitReport): string;
+begin
+  Result := Format(rsDrapeFitFrame, [Report.Frame]);
+end;
+
+function DrapeFitCopyLines(const Copy: TDrapeFitCopy): TStringArray;
+begin
+  Result := nil;
+  Insert(Format(rsDrapeFitStretch, [OneDecimal(StrainPercent(Copy.Summary.Stretch95)),
+    OneDecimal(StrainPercent(Copy.Summary.MostStretch)), NearText(Copy.Summary.MostStretchNear)]), Result, Length(Result));
+  if Copy.Summary.HasEase then
+    Insert(Format(rsDrapeFitEase, [OneDecimal(Copy.Summary.LeastEase), NearText(Copy.Summary.LeastEaseNear)]), Result,
+      Length(Result));
+end;
+
+function DrapeFitJSON(const Report: TDrapeFitReport): TJSONObject;
+var
+  Copy: TDrapeFitCopy;
+  Entry: TJSONObject;
+  Copies: TJSONArray;
+begin
+  Copies := TJSONArray.Create;
+  Result := TJSONObject.Create(['frame', Report.Frame, 'body', Report.HasBody, 'copies', Copies]);
+  for Copy in Report.Copies do
+  begin
+    Entry := TJSONObject.Create(['name', Copy.Name, 'index', Copy.Item, 'stretch95', JSONFloat(StrainPercent(Copy.Summary.Stretch95)),
+      'mostStretch', JSONFloat(StrainPercent(Copy.Summary.MostStretch))]);
+    Copies.Add(Entry);
+    if Copy.Summary.MostStretchNear.Kind <> fpNone then
+      Entry.Add('mostStretchNear', NearJSON(Copy.Summary.MostStretchNear));
+    if Copy.Summary.HasEase then
+    begin
+      Entry.Add('leastEase', JSONFloat(Copy.Summary.LeastEase));
+      if Copy.Summary.LeastEaseNear.Kind <> fpNone then
+        Entry.Add('leastEaseNear', NearJSON(Copy.Summary.LeastEaseNear));
+    end;
   end;
 end;
 
