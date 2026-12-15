@@ -46,6 +46,14 @@ const
   // The share of a copy's area the summary's stretch covers: 95% of it is
   // stretched no more
   FIT_STRETCH_SHARE = 0.95;
+  // The fit maps' colours, as the drape script gives them. Stretch is white
+  // as drafted, red at this strain or more and blue at this compression or
+  // more.
+  FIT_STRETCH_RED = 0.2;
+  FIT_COMPRESSION_BLUE = 0.1;
+  // Ease, mm: red at 0 or inside the body, yellow here, green from here on
+  FIT_EASE_YELLOW = 10;
+  FIT_EASE_GREEN = 30;
 
 type
   // One object of a result: the draped vertices of one placed copy, in the
@@ -121,6 +129,41 @@ type
     LeastEaseNear: TFitPlace;
   end;
 
+  // A fit map's colour, each channel from 0 to 1
+  TFitColour = record
+    Red, Green, Blue: double;
+  end;
+
+  // A triangle of a fit map, as drafted, with its stretch and the ease at
+  // each corner (mm; 0 when the drape has no body)
+  TFitMapTriangle = record
+    Corners: array[0..2] of TVec2;
+    Ease: array[0..2] of double;
+    Stretch: TTriangleStretch;
+  end;
+
+  TFitMapTriangleArray = array of TFitMapTriangle;
+
+  // A copy's fit maps over its piece as drafted. On a fold the mesh is opened
+  // out, so it is cut at the fold, keeping the half drafted.
+  TFitMapPiece = record
+    PieceKey: string;
+    // Which copy of the piece it is, from 1, and the object's name
+    Copy: integer;
+    Name: string;
+    Triangles: TFitMapTriangleArray;
+  end;
+
+  TFitMapPieceArray = array of TFitMapPiece;
+
+  // The fit maps of a pattern's pieces, one copy of each
+  TFitMap = record
+    // The frame of the simulation it is from
+    Frame: integer;
+    HasBody: boolean;
+    Pieces: TFitMapPieceArray;
+  end;
+
   // The body's surface, for distances to it. Triangles are kept in a grid of
   // cells, so a distance looks only at the triangles nearby. A distance marks
   // the triangles it measures, so one surface serves one thread at a time.
@@ -180,6 +223,15 @@ function StretchPercentile(const Mesh: TFlatMesh; const Stretch: TTriangleStretc
 function NearestSeamOrEdge(Pattern: TPattern; Piece: TPieceObject; const Point: TVec2): TFitPlace;
 // The summary of a copy of Piece, from its fit maps
 function SummarizeCopyFit(Pattern: TPattern; Piece: TPieceObject; const FitPiece: TFitPiece; const Fit: TCopyFit): TCopyFitSummary;
+// A triangle's colour on the stretch map: white as drafted, towards red as it
+// stretches and towards blue as it bunches, whichever is further along
+function StretchColour(const Stretch: TTriangleStretch): TFitColour;
+// A point's colour on the ease map: red at 0 mm or inside the body, yellow at
+// FIT_EASE_YELLOW, green from FIT_EASE_GREEN
+function EaseColour(Ease: double): TFitColour;
+// The fit maps of a copy of Piece, meshed as Mesh, over the piece as drafted;
+// on a fold, cut at the fold, keeping the half drafted
+function CopyFitMap(Piece: TPieceObject; Copy: integer; const Name: string; const Mesh: TFlatMesh; const Fit: TCopyFit): TFitMapPiece;
 
 resourcestring
   rsDrapeResultWrongFormat = 'This is not a drape result';
@@ -194,7 +246,7 @@ implementation
 
 uses
   SysUtils, Math, fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.FileLimits, Sloper.Core.FileCheck,
-  Sloper.Core.FileVersions, Sloper.Core.Draft, Sloper.Core.Seam;
+  Sloper.Core.FileVersions, Sloper.Core.Draft, Sloper.Core.Seam, Sloper.Core.DrapePlacement;
 
 const
   // About how many cells the body's longest side is divided into
@@ -762,6 +814,138 @@ begin
       Least := Index;
   Result.LeastEase := Fit.Ease[Least];
   Result.LeastEaseNear := NearestSeamOrEdge(Pattern, Piece, FitPiece.Mesh.Points[Least]);
+end;
+
+function FitColour(Red, Green, Blue: double): TFitColour;
+begin
+  Result.Red := Red;
+  Result.Green := Green;
+  Result.Blue := Blue;
+end;
+
+function StretchColour(const Stretch: TTriangleStretch): TFitColour;
+var
+  Strain, Compression: double;
+begin
+  Strain := Min(Max(Stretch.Largest - 1, 0) / FIT_STRETCH_RED, 1);
+  Compression := Min(Max(1 - Stretch.Smallest, 0) / FIT_COMPRESSION_BLUE, 1);
+  if Compression > Strain then
+    Result := FitColour(1 - Compression, 1 - Compression, 1)
+  else
+    Result := FitColour(1, 1 - Strain, 1 - Strain);
+end;
+
+function EaseColour(Ease: double): TFitColour;
+begin
+  if Ease <= 0 then
+    Result := FitColour(1, 0, 0)
+  else if Ease < FIT_EASE_YELLOW then
+    Result := FitColour(1, Ease / FIT_EASE_YELLOW, 0)
+  else
+    Result := FitColour(1 - Min((Ease - FIT_EASE_YELLOW) / (FIT_EASE_GREEN - FIT_EASE_YELLOW), 1), 1, 0);
+end;
+
+// Which side of the line a point is: positive on the left, going from P1 to P2
+function SideOf(const Line: TLine2; const Point: TVec2): double;
+begin
+  Result := Cross(Line.P2 - Line.P1, Point - Line.P1);
+end;
+
+// The part of the triangle on the side of Line that Keep (+1 or -1) gives,
+// as triangles fanned from its first corner; the ease along a cut edge is
+// in proportion
+procedure AddClipped(const Triangle: TFitMapTriangle; const Line: TLine2; Keep: double; var Triangles: TFitMapTriangleArray);
+var
+  Points: array of TVec2;
+  Eases: array of double;
+  Sides: array[0..2] of double;
+  Corner, Next, Fan: integer;
+  Share: double;
+  Part: TFitMapTriangle;
+begin
+  Points := nil;
+  Eases := nil;
+  for Corner := 0 to 2 do
+    Sides[Corner] := SideOf(Line, Triangle.Corners[Corner]) * Keep;
+  for Corner := 0 to 2 do
+  begin
+    Next := (Corner + 1) mod 3;
+    if Sides[Corner] >= 0 then
+    begin
+      Insert(Triangle.Corners[Corner], Points, Length(Points));
+      Insert(Triangle.Ease[Corner], Eases, Length(Eases));
+    end;
+    if (Sides[Corner] >= 0) <> (Sides[Next] >= 0) then
+    begin
+      Share := Sides[Corner] / (Sides[Corner] - Sides[Next]);
+      Insert(Triangle.Corners[Corner] + (Triangle.Corners[Next] - Triangle.Corners[Corner]) * Share, Points, Length(Points));
+      Insert(Triangle.Ease[Corner] + (Triangle.Ease[Next] - Triangle.Ease[Corner]) * Share, Eases, Length(Eases));
+    end;
+  end;
+  Part := Triangle;
+  for Fan := 1 to Length(Points) - 2 do
+  begin
+    Part.Corners[0] := Points[0];
+    Part.Corners[1] := Points[Fan];
+    Part.Corners[2] := Points[Fan + 1];
+    Part.Ease[0] := Eases[0];
+    Part.Ease[1] := Eases[Fan];
+    Part.Ease[2] := Eases[Fan + 1];
+    Insert(Part, Triangles, Length(Triangles));
+  end;
+end;
+
+// The mean of the points; for a piece's half on a fold, a point on its side
+function MeanPoint(const Points: array of TVec2): TVec2;
+var
+  Point: TVec2;
+begin
+  Result := Vec2(0, 0);
+  for Point in Points do
+    Result := Result + Point;
+  if Length(Points) > 0 then
+    Result := Result * (1 / Length(Points));
+end;
+
+function CopyFitMap(Piece: TPieceObject; Copy: integer; const Name: string; const Mesh: TFlatMesh; const Fit: TCopyFit): TFitMapPiece;
+var
+  Index, Corner: integer;
+  Corners: array[0..2] of integer;
+  Fold: TLine2;
+  Keep: double;
+  OnFold: boolean;
+  Triangle: TFitMapTriangle;
+begin
+  Result := Default(TFitMapPiece);
+  Result.PieceKey := Piece.Key;
+  Result.Copy := Copy;
+  Result.Name := Name;
+  // The half drafted is on the side of the fold its outline's middle is
+  OnFold := PlacedFoldStart(Piece) >= 0;
+  Keep := 1;
+  if OnFold then
+  begin
+    Fold := Piece.FoldLine;
+    Keep := Sign(SideOf(Fold, MeanPoint(Piece.Outline)));
+  end;
+  for Index := 0 to High(Mesh.Triangles) do
+  begin
+    Corners[0] := Mesh.Triangles[Index].First;
+    Corners[1] := Mesh.Triangles[Index].Second;
+    Corners[2] := Mesh.Triangles[Index].Third;
+    Triangle := Default(TFitMapTriangle);
+    for Corner := 0 to 2 do
+    begin
+      Triangle.Corners[Corner] := Mesh.Points[Corners[Corner]];
+      if Length(Fit.Ease) = Length(Mesh.Points) then
+        Triangle.Ease[Corner] := Fit.Ease[Corners[Corner]];
+    end;
+    Triangle.Stretch := Fit.Stretch[Index];
+    if OnFold then
+      AddClipped(Triangle, Fold, Keep, Result.Triangles)
+    else
+      Insert(Triangle, Result.Triangles, Length(Result.Triangles));
+  end;
 end;
 
 end.

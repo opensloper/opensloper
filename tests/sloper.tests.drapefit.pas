@@ -34,6 +34,7 @@ type
     // A front 120 by 200 and a back beside it, their side seam down the
     // front's right edge
     function FrontAndBack(out Back: TPieceObject): TPieceObject;
+    procedure AssertColour(const Msg: string; Red, Green, Blue: double; const Colour: TFitColour);
   published
     procedure TestUnstretched;
     procedure TestStretchedOneWay;
@@ -53,6 +54,10 @@ type
     procedure TestNearestSeamOrEdge;
     procedure TestNearestAcrossAFold;
     procedure TestSummary;
+    procedure TestStretchColours;
+    procedure TestEaseColours;
+    procedure TestFitMapOfACopy;
+    procedure TestFitMapHalfOnAFold;
   end;
 
 implementation
@@ -497,6 +502,135 @@ begin
   AssertTrue('a body', Summary.HasEase);
   AssertNear('least', -2, Summary.LeastEase, EXACT_TOLERANCE);
   AssertNear('at a corner', 0, Summary.LeastEaseNear.Distance, FINE_TOLERANCE);
+end;
+
+function Stretched(Largest, Smallest: double): TTriangleStretch;
+begin
+  Result := Default(TTriangleStretch);
+  Result.Largest := Largest;
+  Result.Smallest := Smallest;
+end;
+
+procedure TTestDrapeFit.AssertColour(const Msg: string; Red, Green, Blue: double; const Colour: TFitColour);
+begin
+  AssertNear(Msg + ': red', Red, Colour.Red, FINE_TOLERANCE);
+  AssertNear(Msg + ': green', Green, Colour.Green, FINE_TOLERANCE);
+  AssertNear(Msg + ': blue', Blue, Colour.Blue, FINE_TOLERANCE);
+end;
+
+// As the drape script colours its Stretch attribute
+procedure TTestDrapeFit.TestStretchColours;
+begin
+  AssertColour('as drafted', 1, 1, 1, StretchColour(Stretched(1, 1)));
+  AssertColour('half way to red', 1, 0.5, 0.5, StretchColour(Stretched(1.1, 1)));
+  AssertColour('red', 1, 0, 0, StretchColour(Stretched(1.2, 1)));
+  AssertColour('no redder', 1, 0, 0, StretchColour(Stretched(1.5, 1)));
+  AssertColour('half way to blue', 0.5, 0.5, 1, StretchColour(Stretched(1, 0.95)));
+  AssertColour('blue', 0, 0, 1, StretchColour(Stretched(1, 0.9)));
+  // Stretched one way and bunched the other: whichever is further along
+  AssertColour('more bunched', 0, 0, 1, StretchColour(Stretched(1.1, 0.9)));
+  AssertColour('more stretched', 1, 0, 0, StretchColour(Stretched(1.2, 0.95)));
+end;
+
+procedure TTestDrapeFit.TestEaseColours;
+begin
+  AssertColour('inside the body', 1, 0, 0, EaseColour(-3));
+  AssertColour('on it', 1, 0, 0, EaseColour(0));
+  AssertColour('half way to yellow', 1, 0.5, 0, EaseColour(FIT_EASE_YELLOW / 2));
+  AssertColour('yellow', 1, 1, 0, EaseColour(FIT_EASE_YELLOW));
+  AssertColour('half way to green', 0.5, 1, 0, EaseColour((FIT_EASE_YELLOW + FIT_EASE_GREEN) / 2));
+  AssertColour('green', 0, 1, 0, EaseColour(FIT_EASE_GREEN));
+  AssertColour('no greener', 0, 1, 0, EaseColour(2 * FIT_EASE_GREEN));
+end;
+
+// A mesh of two triangles, one each side of x = 0: at x 10 to 20 and at x
+// -10 to -20
+function TwoSides: TFlatMesh;
+var
+  Triangle: TMeshTriangle;
+begin
+  Result := Default(TFlatMesh);
+  Result.Points := [Vec2(10, 10), Vec2(20, 10), Vec2(10, 20), Vec2(-10, 10), Vec2(-20, 10), Vec2(-10, 20)];
+  Triangle.First := 0;
+  Triangle.Second := 1;
+  Triangle.Third := 2;
+  Result.Triangles := [Triangle];
+  Triangle.First := 3;
+  Triangle.Second := 4;
+  Triangle.Third := 5;
+  Insert(Triangle, Result.Triangles, 1);
+end;
+
+function TwoSidesFit: TCopyFit;
+begin
+  Result := Default(TCopyFit);
+  Result.Stretch := [Stretched(1.1, 1), Stretched(1.3, 1)];
+  Result.Ease := [1, 2, 3, 4, 5, 6];
+end;
+
+procedure TTestDrapeFit.TestFitMapOfACopy;
+var
+  Front, Back: TPieceObject;
+  Map: TFitMapPiece;
+begin
+  Front := FrontAndBack(Back);
+  Map := CopyFitMap(Front, 2, 'Front 2', TwoSides, TwoSidesFit);
+  AssertEquals(Front.Key, Map.PieceKey);
+  AssertEquals(2, Map.Copy);
+  AssertEquals('Front 2', Map.Name);
+  AssertEquals('not on a fold: every triangle', 2, Length(Map.Triangles));
+  AssertPointsNear('its corners', Vec2(-20, 10), Map.Triangles[1].Corners[1], EXACT_TOLERANCE);
+  AssertNear('its stretch', 1.3, Map.Triangles[1].Stretch.Largest, EXACT_TOLERANCE);
+  AssertNear('its ease', 5, Map.Triangles[1].Ease[1], EXACT_TOLERANCE);
+end;
+
+// Meshed opened out, but drawn over the half drafted: x from 0 to 120, the
+// fold along x = 0
+procedure TTestDrapeFit.TestFitMapHalfOnAFold;
+var
+  Front, Back: TPieceObject;
+  Map: TFitMapPiece;
+  Mesh: TFlatMesh;
+  Fit: TCopyFit;
+  Triangle: TMeshTriangle;
+  Part: TFitMapTriangle;
+  Area: double;
+  Corner: integer;
+begin
+  Front := FrontAndBack(Back);
+  AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Front, EdgeBetween(Front, Vec2(0, 200), Vec2(0, 0))));
+  FPattern.Evaluate;
+  Map := CopyFitMap(Front, 1, 'Front 1', TwoSides, TwoSidesFit);
+  AssertEquals('the half drafted', 1, Length(Map.Triangles));
+  AssertPointsNear('as it is', Vec2(10, 10), Map.Triangles[0].Corners[0], EXACT_TOLERANCE);
+  AssertNear('its own stretch', 1.1, Map.Triangles[0].Stretch.Largest, EXACT_TOLERANCE);
+  // A triangle across the fold, from x -10 to 30: cut at x = 0, its ease
+  // in proportion
+  Mesh := Default(TFlatMesh);
+  Mesh.Points := [Vec2(-10, 0), Vec2(30, 0), Vec2(-10, 40)];
+  Triangle.First := 0;
+  Triangle.Second := 1;
+  Triangle.Third := 2;
+  Mesh.Triangles := [Triangle];
+  Fit := Default(TCopyFit);
+  Fit.Stretch := [Stretched(1.2, 1)];
+  Fit.Ease := [0, 40, 0];
+  Map := CopyFitMap(Front, 1, 'Front 1', Mesh, Fit);
+  AssertEquals('a triangle left', 1, Length(Map.Triangles));
+  Area := 0;
+  for Part in Map.Triangles do
+  begin
+    Area := Area + Abs(Cross(Part.Corners[1] - Part.Corners[0], Part.Corners[2] - Part.Corners[0])) / 2;
+    for Corner := 0 to 2 do
+    begin
+      AssertTrue('on the half drafted', Part.Corners[Corner].X >= -EXACT_TOLERANCE);
+      // The ease runs from 0 at x -10 to 40 at x 30 along y = 0
+      if Abs(Part.Corners[Corner].Y) < EXACT_TOLERANCE then
+        AssertNear('in proportion', Part.Corners[Corner].X + 10, Part.Ease[Corner], FINE_TOLERANCE);
+    end;
+  end;
+  // x from 0 to 30 under the slope from (30, 0) to (0, 30)
+  AssertNear('its area', 30 * 30 / 2, Area, FINE_TOLERANCE);
 end;
 
 initialization

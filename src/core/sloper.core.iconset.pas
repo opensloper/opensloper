@@ -58,7 +58,7 @@ type
     aiDependents,
     // The side panel's tabs, those the commands above do not already give
     aiPropertiesTab, aiObjectsTab, aiGarmentTab, aiVariablesTab, aiLinesTab, aiMaterialsTab,
-    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitTab);
+    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitMap);
 
 const
   APP_ICON_NAMES: array[TAppIcon] of string = ('file-plus', 'folder-open', 'device-floppy', 'file-pencil',
@@ -350,6 +350,9 @@ resourcestring
   rsIconTabDrapePiecesText = 'Every piece, placed or not; choose one to select it';
   rsIconTabDrapePropertiesText = 'Where the selected piece is placed and how it is turned';
   rsIconTabFit = 'Fit';
+  rsIconFitMap = 'Fit Map';
+  rsIconFitMapText = 'Colours the pieces by how they fitted when the pattern''s own drape was last draped in Blender: ' +
+    'their stretch or their ease';
   rsIconTabFitText = 'How each piece fitted when the drape was last draped in Blender: its stretch and its ease';
   rsIconTabDrapeProblemsText = 'Pieces left out, pieces gone and files that cannot be read; choose one to select its piece';
   rsIconExportPDFText = 'Export the layout as a PDF';
@@ -509,6 +512,7 @@ begin
   Add(aiSendToBack, rsIconSendToBack, rsIconSendToBackText);
   Add(aiProblems, rsIconProblems, rsIconProblemsText);
   Add(aiDependents, rsIconDependents, rsIconDependentsText);
+  Add(aiFitMap, rsIconFitMap, rsIconFitMapText);
   // On the menu only, as on the toolbar they would look like the Line and
   // Curve tools and the two offsets
   Menu := rsIconMenuToolsEdge;
@@ -610,7 +614,7 @@ begin
   Add(aiPatternsTab, rsIconTabPatterns, rsIconTabDrapePatternsText);
   Add(aiPiecesTab, rsIconTabPieces, rsIconTabDrapePiecesText);
   Add(aiPropertiesTab, rsIconTabProperties, rsIconTabDrapePropertiesText);
-  Add(aiFitTab, rsIconTabFit, rsIconTabFitText);
+  Add(aiFitMap, rsIconTabFit, rsIconTabFitText);
   Add(aiProblems, rsIconTabProblems, rsIconTabDrapeProblemsText);
 
   Start(saDrape, ipMenu, rsIconMenuFile);

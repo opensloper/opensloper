@@ -21,6 +21,7 @@ The editor runs in the browser, since sending every drag to the server would mak
 - A 3D view and placement editor would be a large piece of TypeScript.
 - Simulating cloth in the browser would break the rule that the apps have no cloth solver.
 - A viewer for a drape's result is a future idea (see [Open items](open-items.md)).
+- So the design app's View → Fit Map, which reads a drape's result, is desktop-only too.
 
 ## Engine
 

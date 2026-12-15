@@ -34,7 +34,7 @@ uses
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
   Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.SelectionDrag, Sloper.Editor.PieceView,
   Sloper.UI.PatternPainter, Sloper.UI.CanvasTools, Sloper.Editor.ContextMenu,
-  Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Editor.TransformPlace, Sloper.Core.Stamp;
+  Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Editor.TransformPlace, Sloper.Core.Stamp, Sloper.Core.DrapeFit;
 
 type
   TCursorMoveEvent = procedure(Sender: TObject; const ModelPos: TVec2) of object;
@@ -99,6 +99,9 @@ type
     // Where a guided tour's Show me is about to click, in mm; NaN when hidden
     FTourPointer: TVec2;
     FShowPieceFills: boolean;
+    FFitMapKind: TFitMapKind;
+    FFitMap: TFitMap;
+    FFitMapTitle: string;
     // The problems the overlay marks, worked out again after each change
     FShowProblems, FProblemsStale: boolean;
     FShowDependents: boolean;
@@ -192,6 +195,7 @@ type
     procedure CMWantSpecialKey(var Message: TCMWantSpecialKey); message CM_WANTSPECIALKEY;
     procedure SetLabelMode(Value: TLabelMode);
     procedure SetShowPieceFills(Value: boolean);
+    procedure SetFitMapKind(Value: TFitMapKind);
     procedure SetShowProblems(Value: boolean);
     procedure SetShowDependents(Value: boolean);
     function Problems: TPatternProblemArray;
@@ -337,6 +341,10 @@ type
     // The role of the lines, curves, circles, arcs and rectangles drawn next
     property DrawRole: TEdgeRole read FDrawRole write FDrawRole;
     property ShowPieceFills: boolean read FShowPieceFills write SetShowPieceFills;
+    // The fit map laid over the pieces it has, in place of their fills
+    property FitMapKind: TFitMapKind read FFitMapKind write SetFitMapKind;
+    // Laid over the pieces, by their keys, with a legend titled Title
+    procedure SetFitMap(const Map: TFitMap; const Title: string);
     // Marks the objects with problems, and pointing at one says what is wrong
     property ShowProblems: boolean read FShowProblems write SetShowProblems;
     // Dependency arrows also go to what reads the hovered and selected objects
@@ -1409,6 +1417,19 @@ begin
   Invalidate;
 end;
 
+procedure TPatternCanvas.SetFitMapKind(Value: TFitMapKind);
+begin
+  FFitMapKind := Value;
+  Invalidate;
+end;
+
+procedure TPatternCanvas.SetFitMap(const Map: TFitMap; const Title: string);
+begin
+  FFitMap := Map;
+  FFitMapTitle := Title;
+  Invalidate;
+end;
+
 procedure TPatternCanvas.SetShowPieceFills(Value: boolean);
 begin
   FShowPieceFills := Value;
@@ -2154,6 +2175,9 @@ begin
   if Result.HoverKey = '' then
     Result.HoverKey := FOutsideHoverKey;
   Result.ShowPieceFills := FShowPieceFills;
+  Result.FitMapKind := FFitMapKind;
+  Result.FitMap := FFitMap;
+  Result.FitMapTitle := FFitMapTitle;
   Result.ShowDependents := FShowDependents;
   Result.PreviewNoteKey := FPreviewNoteKey;
   Result.PreviewNoteText := FPreviewNoteText;
@@ -2225,6 +2249,7 @@ begin
       if not IsNan(FGhost.X) then
         FPainter.DrawGhost(FGhost);
     end;
+    FPainter.DrawFitLegend;
   end;
   FPainter.EndFrame(Canvas);
   if not IsNan(FTourPointer.X) then

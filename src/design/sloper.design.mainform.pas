@@ -36,7 +36,8 @@ uses
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
-  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel;
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel,
+  Sloper.UI.PatternPainter;
 
 type
 
@@ -134,6 +135,10 @@ type
     FHorzRuler, FVertRuler: TCanvasRuler;
     FToolActions: array[TCanvasTool] of TAction;
     FLabelActions: array[TLabelMode] of TAction;
+    FFitMapActions: array[TFitMapKind] of TAction;
+    // The files the fit map was read from, with their ages, to read it again
+    // when one changes
+    FFitMapStamp: string;
     FRoleActions: array[TEdgeRole] of TAction;
     FRoleBox: TComboBox;
     FSidePanel: TSideTabs;
@@ -190,6 +195,10 @@ type
     procedure CreateCommands;
     procedure CreateViewCommands;
     procedure LabelModeClick(Sender: TObject);
+    procedure FitMapClick(Sender: TObject);
+    function FitMapStamp: string;
+    // Reads the fit map of the saved pattern again, while one is shown
+    procedure ReadFitMap;
     procedure DrawRoleClick(Sender: TObject);
     procedure DrawRoleBoxChange(Sender: TObject);
     procedure SetDrawRole(Role: TEdgeRole);
@@ -299,7 +308,7 @@ uses
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
   Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
   Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.UI.ToursDialog, Sloper.Editor.TransformPlace,
-  Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice;
+  Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice, Sloper.Core.DrapeFit, Sloper.Output.DrapeExport;
 
 const
   // The Claude tab's key in the side panel, and in the settings
@@ -401,6 +410,16 @@ resourcestring
   rsMenuViewIsolate = '&Isolate Piece';
   rsMenuViewBringToFront = 'Bring to &Front';
   rsMenuViewSendToBack = 'Send to &Back';
+  rsMenuViewFitMap = 'Fit &Map';
+  rsFitMapOff = '&Off';
+  rsFitMapStretch = '&Stretch';
+  rsFitMapEase = '&Ease';
+  rsFitMapNotSaved = 'Save the pattern, make its drape with File -> Drape... and drape it in Blender to see its fit map';
+  rsFitMapRead = 'Fit map of %s at frame %d in Blender: %s';
+  rsFitMapNone = 'Fit map: %s places none of this pattern''s pieces';
+  rsFitMapNoBody = 'Fit map: %s has no body, so there is no ease';
+  rsFitMapStretchTitle = 'Stretch';
+  rsFitMapEaseTitle = 'Ease off the body';
   rsPieceHiddenStatus = '%s; 1 piece hidden';
   rsPiecesHiddenStatus = '%s; %d pieces hidden';
   rsPieceIsolatedStatus = '%s; %s isolated';
@@ -928,6 +947,8 @@ begin
   end;
   if FDocument.CheckMeasurementFile then
     StatusBar.Panels[PANEL_MESSAGE].Text := Format(rsMeasurementsReloaded, [ExtractFileName(FDocument.MeasurementPath)]);
+  if (FCanvas.FitMapKind <> fmOff) and (FitMapStamp <> FFitMapStamp) then
+    ReadFitMap;
 end;
 
 procedure TMainForm.MeasurementsNewSet(Sender: TObject);
@@ -1067,12 +1088,16 @@ begin
   FCommands.AddButton(MenuFileExportDraft.Action);
 end;
 
-// The side panel, label and fill toggles at the end of the View menu; each
-// label action's Tag is its TLabelMode
+// The side panel, label and fill toggles and the fit map at the end of the
+// View menu; each label action's Tag is its TLabelMode, each fit map's its
+// TFitMapKind
 procedure TMainForm.CreateViewCommands;
+const
+  FIT_MAP_CAPTIONS: array[TFitMapKind] of string = (rsFitMapOff, rsFitMapStretch, rsFitMapEase);
 var
-  MenuLabels, Item: TMenuItem;
+  MenuLabels, MenuFitMap, Item: TMenuItem;
   Mode: TLabelMode;
+  FitKind: TFitMapKind;
   Captions: array[TLabelMode] of string;
 begin
   Captions[lmContextual] := rsLabelsContextual;
@@ -1104,6 +1129,18 @@ begin
   FCommands.AddMenuItem(MenuView, FProblemsAction);
   FDependentsAction := FCommands.NewAction(rsMenuViewDependents, aiDependents, @DependentsClick);
   FCommands.AddMenuItem(MenuView, FDependentsAction);
+  MenuFitMap := TMenuItem.Create(MainMenu);
+  MenuFitMap.Caption := rsMenuViewFitMap;
+  MenuFitMap.ImageIndex := Ord(aiFitMap);
+  MenuView.Add(MenuFitMap);
+  for FitKind := Low(TFitMapKind) to High(TFitMapKind) do
+  begin
+    FFitMapActions[FitKind] := FCommands.NewAction(FIT_MAP_CAPTIONS[FitKind], aiFitMap, @FitMapClick, 0, Ord(FitKind));
+    FFitMapActions[FitKind].ImageIndex := -1;
+    FFitMapActions[FitKind].GroupIndex := 4;
+    FCommands.AddMenuItem(MenuFitMap, FFitMapActions[FitKind]).RadioItem := True;
+  end;
+  FFitMapActions[fmOff].Checked := True;
   // For overlapping pieces: view state, outside undo
   MenuView.Add(NewLine);
   FHidePieceAction := FCommands.NewAction(rsMenuViewHidePiece, aiHidePiece, @PieceViewClick, 0, Ord(pvHide));
@@ -1168,6 +1205,69 @@ end;
 procedure TMainForm.LabelModeClick(Sender: TObject);
 begin
   SetLabelMode(TLabelMode(TComponent(Sender).Tag));
+end;
+
+procedure TMainForm.FitMapClick(Sender: TObject);
+var
+  Kind: TFitMapKind;
+begin
+  Kind := TFitMapKind(TComponent(Sender).Tag);
+  FFitMapActions[Kind].Checked := True;
+  FCanvas.FitMapKind := Kind;
+  ReadFitMap;
+end;
+
+// The pattern's own drape, its result, the pattern and its measurements as
+// saved: a change to any can change the map
+function TMainForm.FitMapStamp: string;
+var
+  DrapeFile: string;
+begin
+  if FDocument.FileName = '' then
+    Exit('');
+  DrapeFile := PatternDrapeFile(FDocument.FileName);
+  Result := string.Join('|', [FDocument.FileName, IntToStr(FileAge(FDocument.FileName)), IntToStr(FileAge(DrapeFile)),
+    IntToStr(FileAge(DrapeExportFiles(DrapeExportTarget(DrapeFile)).Draped)), IntToStr(FileAge(FDocument.MeasurementPath))]);
+end;
+
+procedure TMainForm.ReadFitMap;
+var
+  Map: TFitMap;
+  Err, Title, DrapeName: string;
+  Names: TStringArray;
+  Piece: TFitMapPiece;
+begin
+  Map := Default(TFitMap);
+  FFitMapStamp := FitMapStamp;
+  if FCanvas.FitMapKind = fmOff then
+  begin
+    FCanvas.SetFitMap(Map, '');
+    Exit;
+  end;
+  if FDocument.FileName = '' then
+    Err := rsFitMapNotSaved
+  else if PatternFitMap(FDocument.FileName, Map, Err) then
+  begin
+    DrapeName := ExtractFileName(PatternDrapeFile(FDocument.FileName));
+    Names := nil;
+    for Piece in Map.Pieces do
+      Insert(Piece.Name, Names, Length(Names));
+    if Length(Map.Pieces) = 0 then
+      Err := Format(rsFitMapNone, [DrapeName])
+    else if (FCanvas.FitMapKind = fmEase) and not Map.HasBody then
+      Err := Format(rsFitMapNoBody, [DrapeName])
+    else
+      Err := Format(rsFitMapRead, [DrapeName, Map.Frame, string.Join(', ', Names)]);
+  end;
+  if FCanvas.FitMapKind = fmStretch then
+    Title := rsFitMapStretchTitle
+  else
+    Title := rsFitMapEaseTitle;
+  FCanvas.SetFitMap(Map, Title);
+  // The files are beside the pattern, so their folder goes without saying
+  if FDocument.FileName <> '' then
+    Err := StringReplace(Err, ExtractFilePath(ExpandFileName(FDocument.FileName)), '', [rfReplaceAll]);
+  StatusBar.Panels[PANEL_MESSAGE].Text := Err;
 end;
 
 // Each role action's Tag is its TEdgeRole

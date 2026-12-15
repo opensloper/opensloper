@@ -66,8 +66,9 @@ type
     Name: string;
     // The drape's item it is a copy of
     Item: integer;
-    // Its stretch on each triangle and ease at each vertex, as its mesh was
-    // exported
+    // Its mesh as drafted, and its stretch on each triangle and ease at each
+    // vertex, as the mesh was exported
+    Mesh: TFlatMesh;
     Fit: TCopyFit;
     Summary: TCopyFitSummary;
   end;
@@ -107,6 +108,15 @@ function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; co
 // exported. False, with a message, when there is no export or result, or the
 // result is of another export.
 function DrapeFitReport(Drape: TDrape; const SceneFile: string; out Report: TDrapeFitReport; out ErrorMessage: string): boolean;
+// The drape file a pattern is draped in by default, as File -> Drape...
+// opens it: NAME.sdrape beside the pattern
+function PatternDrapeFile(const PatternFile: string): string;
+// The fit maps of the pattern saved at PatternFile, from its drape's last
+// result: for each of its pieces placed there, the copy most stretched over
+// 95% of it. False, with a message, when the drape cannot be read or the
+// result is not of it, as DrapeFitReport; a drape placing none of the
+// pattern's pieces gives a map with none.
+function PatternFitMap(const PatternFile: string; out Map: TFitMap; out ErrorMessage: string): boolean;
 // Strain in percent from a stretch, 1 as drafted
 function StrainPercent(Stretch: double): double;
 // The summary's first line: the frame it is from
@@ -124,6 +134,7 @@ resourcestring
   rsDrapeFitNoExport = 'The drape has not been exported to %s. Drape it in Blender first';
   rsDrapeFitBadScene = '%s is not a Blender scene of OpenSloper''s';
   rsDrapeFitNoResult = 'There is no drape result beside %s. Drape it in Blender first';
+  rsFitMapNoDrape = 'There is no drape of this pattern: %s. Make one with File -> Drape..., then drape it in Blender';
   rsDrapeFitFrame = 'The drape at frame %d in Blender:';
   rsDrapeFitStretch = 'Stretch: %s%% over 95%% of it, %s%% at most%s';
   rsDrapeFitEase = 'Ease: %s mm at least%s';
@@ -591,9 +602,74 @@ begin
     Drape.FindPiece(Drape.Items[Item].Piece, Piece);
     Report.Copies[Index].Name := DrapeObjectName(Drape, Item);
     Report.Copies[Index].Item := Item;
+    Report.Copies[Index].Mesh := FitPieces[Index].Mesh;
     Report.Copies[Index].Fit := Fits[Index];
     Report.Copies[Index].Summary := SummarizeCopyFit(Drape.FindSource(Drape.Items[Item].Piece.SourceId).Pattern, Piece,
       FitPieces[Index], Fits[Index]);
+  end;
+end;
+
+function PatternDrapeFile(const PatternFile: string): string;
+begin
+  Result := ChangeFileExt(PatternFile, DRAPE_EXTENSION);
+end;
+
+function PatternFitMap(const PatternFile: string; out Map: TFitMap; out ErrorMessage: string): boolean;
+var
+  Drape: TDrape;
+  DrapeFile: string;
+  Report: TDrapeFitReport;
+  Copy: TDrapeFitCopy;
+  Source: TPatternSource;
+  Piece: TPieceObject;
+  Worst: array of double;
+  Index, Found: integer;
+begin
+  Map := Default(TFitMap);
+  ErrorMessage := '';
+  DrapeFile := PatternDrapeFile(PatternFile);
+  if not FileExists(DrapeFile) then
+  begin
+    ErrorMessage := Format(rsFitMapNoDrape, [ExtractFileName(DrapeFile)]);
+    Exit(False);
+  end;
+  Drape := TDrape.Create;
+  try
+    Result := Drape.LoadFromFile(DrapeFile, ErrorMessage);
+    if not Result then
+      Exit;
+    Drape.LoadSources;
+    Result := DrapeFitReport(Drape, DrapeExportTarget(DrapeFile), Report, ErrorMessage);
+    if not Result then
+      Exit;
+    Map.Frame := Report.Frame;
+    Map.HasBody := Report.HasBody;
+    Worst := nil;
+    for Copy in Report.Copies do
+    begin
+      Source := Drape.FindSource(Drape.Items[Copy.Item].Piece.SourceId);
+      if not Assigned(Source) or not SameFileName(ExpandFileName(Source.PatternPath), ExpandFileName(PatternFile)) or not
+        Drape.FindPiece(Drape.Items[Copy.Item].Piece, Piece) then
+        Continue;
+      Found := -1;
+      for Index := 0 to High(Map.Pieces) do
+        if Map.Pieces[Index].PieceKey = Piece.Key then
+          Found := Index;
+      if Found < 0 then
+      begin
+        Found := Length(Map.Pieces);
+        SetLength(Map.Pieces, Found + 1);
+        SetLength(Worst, Found + 1);
+        Worst[Found] := -1;
+      end;
+      if Copy.Summary.Stretch95 > Worst[Found] then
+      begin
+        Worst[Found] := Copy.Summary.Stretch95;
+        Map.Pieces[Found] := CopyFitMap(Piece, Drape.Items[Copy.Item].Piece.Copy, Copy.Name, Copy.Mesh, Copy.Fit);
+      end;
+    end;
+  finally
+    FreeAndNil(Drape);
   end;
 end;
 

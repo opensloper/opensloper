@@ -72,6 +72,10 @@ type
     procedure TestBlenderProgress;
     procedure TestRunReadsLinesAndCode;
     procedure TestRunStops;
+    // The skirt block's fit map from its own drape: its back, cut twice, from
+    // the copy stretched more, and its front, on a fold, over the half drafted
+    procedure TestPatternFitMap;
+    procedure TestPatternFitMapNoDrape;
   end;
 
   // Keeps the lines a run passes on
@@ -559,6 +563,7 @@ procedure TTestDrapeExport.TestScriptFound;
 var
   Script, Err: string;
   Index: integer;
+  Point: TFormatSettings;
 begin
   AssertTrue('in data/blender', TAppPaths.BlenderScriptFile <> '');
   AssertTrue(Err, ReadTextFile(TAppPaths.BlenderScriptFile, Script, Err));
@@ -581,6 +586,135 @@ begin
   AssertTrue('body beside the scene', Pos('beside(folder, scene["body"])', Script) > 0);
   // The fit maps turn each object's grain as the object is turned
   AssertTrue('the grain', Pos('Vector(entry["grain"])', Script) > 0);
+  // The fit maps' colours, as the design app's Fit Map draws them
+  Point := DefaultFormatSettings;
+  Point.DecimalSeparator := '.';
+  AssertTrue('stretch red', Pos('STRETCH_RED = ' + FloatToStr(FIT_STRETCH_RED, Point), Script) > 0);
+  AssertTrue('compression blue', Pos('COMPRESSION_BLUE = ' + FloatToStr(FIT_COMPRESSION_BLUE, Point), Script) > 0);
+  AssertTrue('ease yellow', Pos('EASE_YELLOW = ' + IntToStr(FIT_EASE_YELLOW), Script) > 0);
+  AssertTrue('ease green', Pos('EASE_GREEN = ' + IntToStr(FIT_EASE_GREEN), Script) > 0);
+end;
+
+// A folder of the skirt block's pattern, measurements and drape, exported
+// coarsely, with a stand-in result whose second copy of the back is
+// stretched 5% across
+function SkirtWithResult(out Folder: string): string;
+const
+  FIT_SPACING = 40;
+  WIDER = 1.05;
+  // The objects: the front, then the back's two copies
+  SECOND_BACK = 2;
+var
+  Name, Text, Err: string;
+  Drape: TDrape;
+  Problems: TDrapeProblemArray;
+  Root: TJSONData;
+  Vertices: TJSONArray;
+  Index: integer;
+begin
+  Folder := ConcatPaths([GetTempDir, 'opensloper-fit-map-' + IntToStr(GetProcessID)]);
+  ForceDirectories(Folder);
+  for Name in ['skirt-block.sloper', 'skirt-block.sdrape', 'skirt.slm'] do
+    if not ReadTextFile(ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', 'skirt-block', Name]), Text, Err) or
+      not WriteTextFile(ConcatPaths([Folder, Name]), Text, Err) then
+      raise Exception.Create(Err);
+  Result := ConcatPaths([Folder, 'skirt-block.sloper']);
+  Drape := TDrape.Create;
+  try
+    if not Drape.LoadFromFile(PatternDrapeFile(Result), Err) then
+      raise Exception.Create(Err);
+    Drape.LoadSources;
+    if not ExportDrape(Drape, DrapeExportTarget(Drape.FileName), FIT_SPACING, '', Problems, Err) then
+      raise Exception.Create(Err);
+    Root := GetJSON(StandInDrapeResult(Drape, FIT_SPACING, SceneFileHash(DrapeExportTarget(Drape.FileName))));
+    try
+      Vertices := TJSONArray(Root.FindPath(Format('objects[%d].vertices', [SECOND_BACK])));
+      for Index := 0 to Vertices.Count - 1 do
+        Vertices.Arrays[Index].Floats[0] := Vertices.Arrays[Index].Floats[0] * WIDER;
+      if not WriteTextFile(DrapeExportFiles(DrapeExportTarget(Drape.FileName)).Draped, JSONToText(Root), Err) then
+        raise Exception.Create(Err);
+    finally
+      FreeAndNil(Root);
+    end;
+  finally
+    FreeAndNil(Drape);
+  end;
+end;
+
+procedure RemoveFolder(const Folder: string);
+var
+  Found: TSearchRec;
+begin
+  if FindFirst(ConcatPaths([Folder, '*']), faAnyFile, Found) = 0 then
+  try
+    repeat
+      if (Found.Attr and faDirectory) = 0 then
+        DeleteFile(ConcatPaths([Folder, Found.Name]));
+    until FindNext(Found) <> 0;
+  finally
+    FindClose(Found);
+  end;
+  RemoveDir(Folder);
+end;
+
+procedure TTestDrapeExport.TestPatternFitMap;
+const
+  FRONT_KEY = '47';
+  BACK_KEY = '46';
+var
+  Folder, PatternFile, Err: string;
+  Map: TFitMap;
+  Piece: TFitMapPiece;
+  Triangle: TFitMapTriangle;
+  Drape: TDrape;
+  Exported: TDrapeExport;
+  Front: TPieceObject;
+  FoldX: double;
+  Corner: integer;
+begin
+  PatternFile := SkirtWithResult(Folder);
+  Drape := TDrape.Create;
+  try
+    AssertTrue(Err, PatternFitMap(PatternFile, Map, Err));
+    AssertEquals('the frame', DEFAULT_DRAPE_FRAMES, Map.Frame);
+    AssertTrue('a body', Map.HasBody);
+    AssertEquals('the front and back', 2, Length(Map.Pieces));
+    AssertTrue(Err, Drape.LoadFromFile(PatternDrapeFile(PatternFile), Err));
+    Drape.LoadSources;
+    Exported := BuildDrapeExport(Drape, 40);
+    AssertTrue('the front', Drape.FindPiece(DrapePieceCopy(1, FRONT_KEY, 1), Front));
+    FoldX := Front.FoldLine.P1.X;
+    AssertNear('a straight centre front', FoldX, Front.FoldLine.P2.X, FINE_TOLERANCE);
+    for Piece in Map.Pieces do
+    begin
+      if Piece.PieceKey = BACK_KEY then
+      begin
+        AssertEquals('the copy stretched', 2, Piece.Copy);
+        AssertTrue('stretched', Piece.Triangles[0].Stretch.Largest > 1.04);
+      end
+      else
+      begin
+        AssertEquals(FRONT_KEY, Piece.PieceKey);
+        // The front is drafted to the left of its fold, the centre front
+        for Triangle in Piece.Triangles do
+          for Corner := 0 to 2 do
+            AssertTrue('the half drafted', Triangle.Corners[Corner].X <= FoldX + OBJ_TOLERANCE);
+        AssertTrue('meshed opened out', Length(Exported.Meshing.Meshes[0].Triangles) > 0);
+      end;
+    end;
+  finally
+    FreeAndNil(Drape);
+    RemoveFolder(Folder);
+  end;
+end;
+
+procedure TTestDrapeExport.TestPatternFitMapNoDrape;
+var
+  Map: TFitMap;
+  Err: string;
+begin
+  AssertFalse('no drape', PatternFitMap(ConcatPaths([GetTempDir, 'no-such-pattern.sloper']), Map, Err));
+  AssertEquals(Format(rsFitMapNoDrape, ['no-such-pattern.sdrape']), Err);
 end;
 
 procedure TTestDrapeExport.TestBlenderParameters;

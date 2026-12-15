@@ -137,6 +137,25 @@ the measurements or the drape, it says to drape again. With `--run` it
 prints once Blender has finished. `--json` prints the same as JSON, for a
 script, with stretch in percent and ease in mm.
 
+## The fit on the pattern
+
+In the design app, **View → Fit Map** lays the same colours over the pieces
+as drafted, so you can see where to add or take out ease and change the
+formula there. Choose **Stretch** or **Ease**; **Off** hides it. A legend in
+the corner gives the scale.
+
+- It reads the drape named after the pattern (`skirt.sdrape` beside
+  `skirt.sloper`), the one File → Drape… opens, and the result Blender wrote
+  for it.
+- A piece cut twice shows the copy stretched more. The status bar names the
+  copies shown.
+- On a fold, the piece was draped opened out, and the map shows the half you
+  drafted.
+- It is read again whenever the pattern, its measurements, the drape or the
+  result is saved. Once the pattern has changed since the drape, it says to
+  drape again, and the map goes until you do.
+- The map is of the saved pattern: unsaved changes are not draped.
+
 ## The fit in Blender
 
 The script also stores the fit on the cloth, so you can see it in Blender.
