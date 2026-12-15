@@ -383,6 +383,7 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
 | `objects[].vertices` | whole number | yes | How many vertices its mesh has |
 | `objects[].position[]` | list, each number | yes | Where its origin goes: the object's location |
 | `objects[].rotation[]` | list, each number | yes | Its turns in degrees, in Blender's XYZ Euler order: the object's rotation_euler |
+| `objects[].grain` | three numbers: [x, y, z] | yes | The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain |
 | `objects[].attached[]` | list, each whole number |  | Its vertices held to the body, or where they are placed when there is no body: those of its attached edges, from 0 |
 | `seams` | list | yes | The seams between placed copies, each with the vertices it sews together |
 | `seams[].source` | whole number | yes | The source the seam is from |
@@ -426,6 +427,11 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
         0,
         0,
         0
+      ],
+      "grain": [
+        0,
+        0,
+        1
       ],
       "attached": [
         0,

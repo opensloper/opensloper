@@ -64,6 +64,9 @@ type
   // object, in the export's order
   TDrapeFitCopy = record
     Name: string;
+    // Its stretch on each triangle and ease at each vertex, as its mesh was
+    // exported
+    Fit: TCopyFit;
     Summary: TCopyFitSummary;
   end;
 
@@ -264,6 +267,9 @@ begin
   Result.Add('vertices', Length(Exported.Meshing.Meshes[Item].Points));
   Result.Add('position', Vec3ToJSON(Entry.Placement.Position));
   Result.Add('rotation', Vec3ToJSON(Entry.Placement.Rotation));
+  // A direction in the piece's frame, as its points are, so the script can
+  // turn it with the piece
+  Result.Add('grain', Vec3ToJSON(PieceFramePoint(FitGrain(Piece), Vec2(0, 0), CopyIsMirrored(Piece, Entry.Piece.Copy))));
   if Length(Exported.Meshing.Attached[Item]) > 0 then
   begin
     Attached := TJSONArray.Create;
@@ -567,6 +573,7 @@ begin
     Item := Exported.ObjectItems[Index];
     Drape.FindPiece(Drape.Items[Item].Piece, Piece);
     Report.Copies[Index].Name := DrapeObjectName(Drape, Item);
+    Report.Copies[Index].Fit := Fits[Index];
     Report.Copies[Index].Summary := SummarizeCopyFit(Drape.FindSource(Drape.Items[Item].Piece.SourceId).Pattern, Piece,
       FitPieces[Index], Fits[Index]);
   end;

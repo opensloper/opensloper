@@ -215,6 +215,8 @@ resourcestring
     'attached edges, from 0';
   rsFileBlenderPosition = 'Where its origin goes: the object''s location';
   rsFileBlenderRotation = 'Its turns in degrees, in Blender''s XYZ Euler order: the object''s rotation_euler';
+  rsFileBlenderGrain = 'The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or ' +
+    'straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain';
   rsFileBlenderSeams = 'The seams between placed copies, each with the vertices it sews together';
   rsFileBlenderSeamSource = 'The source the seam is from';
   rsFileBlenderSeam = 'The seam''s ID in its pattern';
@@ -546,6 +548,11 @@ const
     '        0,' + LineEnding +
     '        0,' + LineEnding +
     '        0' + LineEnding +
+    '      ],' + LineEnding +
+    '      "grain": [' + LineEnding +
+    '        0,' + LineEnding +
+    '        0,' + LineEnding +
+    '        1' + LineEnding +
     '      ],' + LineEnding +
     '      "attached": [' + LineEnding +
     '        0,' + LineEnding +
@@ -904,6 +911,7 @@ begin
   R('objects[].vertices', mkWhole, rsFileBlenderVertices);
   R('objects[].position[]', mkSize, rsFileBlenderPosition);
   R('objects[].rotation[]', mkSize, rsFileBlenderRotation);
+  R('objects[].grain', mkVector, rsFileBlenderGrain);
   M('objects[].attached[]', mkWhole, rsFileBlenderAttached);
   R('seams', mkList, rsFileBlenderSeams);
   R('seams[].source', mkWhole, rsFileBlenderSeamSource);

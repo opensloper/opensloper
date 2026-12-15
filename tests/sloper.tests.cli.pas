@@ -81,6 +81,9 @@ type
     procedure TestDrapeFitNeedsAResult;
     procedure TestDrapeFitOtherExport;
     procedure TestDrapeFitOptions;
+    // Where Blender is installed: the fit maps the script stores on the cloth
+    // are the ones OpenSloper works out from the result it wrote
+    procedure TestDrapeMapsInBlender;
     procedure TestLayoutExtensionAnyCase;
     procedure TestExportDraft;
     procedure TestExportDraftUpToUnknown;
@@ -110,11 +113,11 @@ type
 implementation
 
 uses
-  Classes, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units,
+  Classes, Math, Process, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units,
   Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.AppPaths, Sloper.Output.BlenderRun, Sloper.Core.Settings,
   Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
-  Sloper.Core.DrapeFit;
+  Sloper.Core.DrapeFit, Sloper.Core.Mesher;
 
 function ExamplesFolder: string;
 begin
@@ -714,6 +717,101 @@ begin
   WriteStandInResult(DrapeFile, StringOfChar('0', Length(SceneHash)));
   AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit']));
   AssertEquals(rsDrapeResultOtherExport, FErr.Trim);
+end;
+
+procedure TTestCLI.TestDrapeMapsInBlender;
+const
+  // Quick: a coarse mesh and a few frames, enough for the seams to pull
+  MAPS_SPACING = 60;
+  MAPS_FRAMES = '3';
+  // The script measures the draped points as Blender holds them, OpenSloper
+  // as the result rounds them, to a hundredth of a mm. A point off by that
+  // much changes a triangle's stretch by about that over its height, in
+  // percent here, more on a small triangle than a large one.
+  RESULT_STEP = 0.01;
+  STRETCH_TOLERANCE = 0.01;
+  EASE_TOLERANCE = 0.05;
+  // Prints each fit attribute of the cloth to a file, in order
+  DUMP = 'import bpy, json, sys; ' +
+    'mesh = [o for o in bpy.data.objects if "Cloth" in o.modifiers][0].data; ' +
+    'json.dump({n: [d.value for d in mesh.attributes[n].data] for n in ("stretch", "stretch_along", "stretch_across", "ease")}, ' +
+    'open(sys.argv[-1], "w"))';
+var
+  Blender, DrapeFile, Dumped, Output, Err: string;
+  Drape: TDrape;
+  Report: TDrapeFitReport;
+  Root: TJSONData;
+  Exported: TDrapeExport;
+  Mesh: TFlatMesh;
+  Copy: integer;
+  FirstFace, FirstVertex, Face, Index: integer;
+  Most, Allowed: double;
+
+  function Stored(const Name: string; At: integer): double;
+  begin
+    Result := TJSONArray(Root.FindPath(Name)).Floats[At];
+  end;
+
+  // The least height of a drafted triangle: twice its area over its longest side
+  function LeastHeight(const Triangle: TMeshTriangle): double;
+  var
+    A, B, C: TVec2;
+  begin
+    A := Mesh.Points[Triangle.First];
+    B := Mesh.Points[Triangle.Second];
+    C := Mesh.Points[Triangle.Third];
+    Result := Abs(Cross(B - A, C - A)) / Max(Max(Distance(A, B), Distance(B, C)), Distance(C, A));
+  end;
+
+begin
+  Blender := FindBlender('');
+  if Blender = '' then
+    Ignore('Blender is not installed');
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--run', '--blender=' + Blender, '--spacing=' + IntToStr(MAPS_SPACING),
+    '--frames=' + MAPS_FRAMES]));
+  Dumped := InFolder('maps.json');
+  AssertTrue('read the maps back', RunCommand(Blender, ['--background', '--factory-startup', InFolder('bodice.blend'),
+    '--python-exit-code', '1', '--python-expr', DUMP, '--', Dumped], Output));
+  Drape := TDrape.Create;
+  Root := nil;
+  try
+    AssertTrue(Err, Drape.LoadFromFile(DrapeFile, Err));
+    Drape.LoadSources;
+    AssertTrue(Err, DrapeFitReport(Drape, InFolder('bodice.blender.json'), Report, Err));
+    Exported := BuildDrapeExport(Drape, MAPS_SPACING);
+    AssertEquals('copies', Length(Exported.ObjectItems), Length(Report.Copies));
+    Root := GetJSON(ReadWholeFile(Dumped));
+    // The pieces are one cloth, their faces and vertices one after another
+    FirstFace := 0;
+    FirstVertex := 0;
+    Most := 0;
+    for Copy := 0 to High(Report.Copies) do
+      with Report.Copies[Copy].Fit do
+      begin
+        Mesh := Exported.Meshing.Meshes[Exported.ObjectItems[Copy]];
+        for Index := 0 to High(Stretch) do
+        begin
+          Face := FirstFace + Index;
+          Allowed := STRETCH_TOLERANCE + 100 * 2 * RESULT_STEP / LeastHeight(Mesh.Triangles[Index]);
+          AssertNear('stretch', (Stretch[Index].Largest - 1) * 100, Stored('stretch', Face), Allowed);
+          AssertNear('along the grain', (Stretch[Index].AlongGrain - 1) * 100, Stored('stretch_along', Face), Allowed);
+          AssertNear('across the grain', (Stretch[Index].AcrossGrain - 1) * 100, Stored('stretch_across', Face), Allowed);
+          Most := Max(Most, Abs(Stored('stretch', Face)));
+        end;
+        for Index := 0 to High(Ease) do
+          AssertNear('ease', Ease[Index], Stored('ease', FirstVertex + Index), EASE_TOLERANCE);
+        Inc(FirstFace, Length(Stretch));
+        Inc(FirstVertex, Length(Ease));
+      end;
+    AssertEquals('every face', FirstFace, TJSONArray(Root.FindPath('stretch')).Count);
+    AssertEquals('every vertex', FirstVertex, TJSONArray(Root.FindPath('ease')).Count);
+    // Not as drafted everywhere, so the comparison means something
+    AssertTrue('stretched somewhere', Most > 1);
+  finally
+    FreeAndNil(Root);
+    FreeAndNil(Drape);
+  end;
 end;
 
 procedure TTestCLI.TestDrapeFitOptions;

@@ -13,6 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- A drape in Blender now shows its fit: the cloth keeps colour attributes `Stretch` (white as drafted, red where it stretches, blue where it bunches) and `Ease` (red on the body, through yellow, to green with room to spare), and the values themselves as `stretch`, `stretch_along`, `stretch_across` and `ease`. In Blender, choose Solid shading and Color: Attribute to see them (#202).
 - `opensloper-cli drape DRAPE --fit` prints how a draped garment fits, from the result Blender wrote: for each piece, its stretch over 95% of it and at most, and its least ease off the body, each with the seam or edge it is near. Alone it reads the last export's result without exporting again; with `--run` it prints once Blender has finished; `--json` prints it for scripts. A result from before a change to the patterns, measurements or drape is refused, with a message to drape again (#202).
 - On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).
 - Draping in Blender also writes `NAME.result.json`: every point of the draped garment at the last frame, for the coming fit maps. The Blender scene file has a `hash` of the export, which the result carries, so a result is only used with the meshes it came from (#202).

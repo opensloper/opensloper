@@ -86,10 +86,9 @@ Agreed, but not built.
   - **Guess Placements** chooses a zone for each copy instead of making a strip. Mirrored pairs go left and right. A piece sewn to both sides of the body goes front or back.
   - Pieces start close to their seam partners and already curved, so the gravity-off sewing phase should be able to get shorter. `--sewing-frames` stays so this can be tested.
 - **Fit maps** (#202). The drape result comes back to OpenSloper as two maps for each copy.
-  - Built so far: `drape.py --result` writes the draped vertices, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit` prints the summary (The Blender script and Reading the result in drape-app.md).
+  - Built so far: `drape.py --result` writes the draped vertices and stores the maps on the cloth, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit` prints the summary (The Blender script and Reading the result in drape-app.md).
   - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.
   - **Ease** below 0 means the cloth sits inside the body: a bad drape rather than a tight fit.
-  - The script also stores the maps on the cloth objects as colour attributes named `Stretch` and `Ease`, to view in Blender.
   - The drape app shows the summary of each copy in a **Fit** tab.
   - The design app gains **View → Fit Map**. It lays the latest result over the pieces in their drafted positions, so a sewist sees where to add or take out ease and changes the formula there.
   - The overlay only reads the file, so the design app does not depend on the drape app.
