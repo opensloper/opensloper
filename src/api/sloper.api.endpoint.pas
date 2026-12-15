@@ -116,6 +116,7 @@ implementation
 
 uses
   Classes, fpjson, Sockets, {$IFDEF UNIX} BaseUnix, {$ENDIF} {$IFDEF WINDOWS} WinSock2, {$ENDIF}
+  {$IF FPC_FULLVERSION >= 30301} fpsockets, {$ENDIF}
   Sloper.Core.AppPaths, Sloper.Core.JSON;
 
 const
@@ -407,13 +408,15 @@ var
   Socket: cint;
   Address: TUnixSockAddr;
   Path: rawbytestring;
+  Reason: string;
   {$ENDIF}
 begin
   {$IFDEF UNIX}
   Path := Endpoint.SocketPath;
   Address := Default(TUnixSockAddr);
+  // FPC 3.3.1's message for seConnectFailed also shows the reason; 3.2.2's ignores it
   if Length(Path) >= SizeOf(Address.path) then
-    raise ESocketError.Create(seConnectFailed, [Endpoint.SocketPath]);
+    raise ESocketError.Create(seConnectFailed, [Endpoint.SocketPath, '']);
   Socket := fpSocket(AF_UNIX, SOCK_STREAM, 0);
   if Socket < 0 then
     raise ESocketError.Create(seCreationFailed, [Endpoint.SocketPath]);
@@ -422,10 +425,16 @@ begin
     Move(Path[1], Address.path[0], Length(Path));
   if fpConnect(Socket, @Address, SizeOf(Address.family) + Length(Path) + 1) <> 0 then
   begin
+    Reason := SysErrorMessage(fpGetErrno);
     fpClose(Socket);
-    raise ESocketError.Create(seConnectFailed, [Endpoint.SocketPath]);
+    raise ESocketError.Create(seConnectFailed, [Endpoint.SocketPath, Reason]);
   end;
+  // FPC 3.3.1 wraps the descriptor in a TFPSocket, which says it is a Unix socket
+  {$IF FPC_FULLVERSION >= 30301}
+  Result := TUnixSocket.Create(TFPSocket.Create(Socket, spStream, stUnixSocket));
+  {$ELSE}
   Result := TUnixSocket.Create(Socket);
+  {$ENDIF}
   {$ELSE}
   Result := TInetSocket.Create(AUTOMATION_HOST, Endpoint.Port);
   {$ENDIF}
