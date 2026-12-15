@@ -4,9 +4,9 @@
 #   ./opensloper-make.sh COMMAND [OPTIONS]
 #
 # Run ./opensloper-make.sh help for the commands. Toolchain overrides
-# (LAZBUILD, LAZARUS_PCP, LCL_WIDGETSET, JCF_SOURCE, PASDOC) can go in build.local.sh;
-# see build.local.sh.example. File arguments are relative to the repository
-# root, where every command runs.
+# (LAZBUILD, LAZARUS_PCP, LCL_WIDGETSET, JCF_SOURCE, PASDOC, TEST_JOBS,
+# BUILD_JOBS) can go in build.local.sh; see build.local.sh.example. File
+# arguments are relative to the repository root, where every command runs.
 set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$SELF")"
@@ -41,12 +41,14 @@ Commands:
                          processors), or in one process with --jobs=1 or
                          any runner option; LEAK_CHECK=warn reports leaks
                          without failing (the macOS CI only)
-  build [APP...] [LAZBUILD OPTIONS]
+  build [APP...] [--jobs=N] [LAZBUILD OPTIONS]
                          build the GUI apps and the CLI into release/, or
                          only the APPs named: cli, design, publish,
                          measurements, drape, or tests (the test program,
                          not run); e.g. build cli design,
-                         build --build-mode=Release
+                         build --build-mode=Release; the apps build in
+                         parallel, N at a time (BUILD_JOBS, else the number
+                         of processors), or one after another with --jobs=1
   web [--strip-names] [FPC OPTIONS]
                          build the web engine for wasm32-wasip1 into
                          web/engine/out with the FPC trunk cross-compiler
@@ -491,9 +493,11 @@ has_qt6pas() {
 # before any lazbuild options, which a quick check of one change can use. On
 # Linux the widgetset is qt6 when libQt6Pas is installed, else qt5; it is cocoa
 # on macOS and win32 on Windows (run from Git Bash). LCL_WIDGETSET chooses
-# another.
+# another. The apps build --jobs=N at a time (BUILD_JOBS, else the number of
+# processors), each a lazbuild of its own; --jobs is the script's, the other
+# options lazbuild's.
 cmd_build() {
-  local ws app
+  local ws app arg jobs= gui=0 nolcl=0
   local apps=()
   while [ $# -gt 0 ] && [[ "$1" != -* ]]; do
     case "$1" in
@@ -505,6 +509,20 @@ cmd_build() {
     esac
     shift
   done
+  for arg in "$@"; do
+    shift
+    case "$arg" in
+      --jobs=*) jobs=${arg#--jobs=} ;;
+      *) set -- "$@" "$arg" ;;
+    esac
+  done
+  # BUILD_JOBS (build.local.sh) sets the default: 1 on a machine short of
+  # memory or cores, as each compiler takes some hundreds of megabytes
+  [ -z "$jobs" ] && jobs=${BUILD_JOBS:-$(cpu_count)}
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "--jobs and BUILD_JOBS need a number of processes, such as 4" >&2
+    exit 1
+  fi
   if [ ${#apps[@]} -eq 0 ]; then
     apps=(cli design publish measurements drape)
   fi
@@ -521,21 +539,114 @@ cmd_build() {
       fi
       ;;
   esac
-  echo "Building ${apps[*]}, GUI apps with the $ws widgetset"
+  [ "$jobs" -gt ${#apps[@]} ] && jobs=${#apps[@]}
+  echo "Building ${apps[*]}, GUI apps with the $ws widgetset, $jobs at a time"
 
   git submodule update --init --recursive
 
+  if [ "$jobs" -eq 1 ]; then
+    for app in "${apps[@]}"; do
+      build_app "$app" "$ws" "$@"
+    done
+    return
+  fi
   for app in "${apps[@]}"; do
     case "$app" in
-      cli) run_lazbuild -q src/cli/opensloper_cli.lpi "$@" ;;
-      tests)
-        # Built with other options, perhaps: test then builds it again
-        rm -f "$TEST_STAMP"
-        run_lazbuild -q tests/opensloper_tests.lpi "$@"
-        ;;
-      *) run_lazbuild -q --ws="$ws" "src/$app/opensloper_$app.lpi" "$@" ;;
+      cli | tests) nolcl=1 ;;
+      *) gui=1 ;;
     esac
   done
+  build_shared_packages "$ws" "$gui" "$nolcl" "$@"
+  build_in_parallel "$jobs" "$ws" "${apps[@]}" -- "$@"
+}
+
+# One app, with the widgetset WS and the lazbuild options that follow
+build_app() {
+  local app=$1 ws=$2
+  shift 2
+  case "$app" in
+    cli) run_lazbuild -q src/cli/opensloper_cli.lpi "$@" ;;
+    tests)
+      # Built with other options, perhaps: test then builds it again
+      rm -f "$TEST_STAMP"
+      run_lazbuild -q tests/opensloper_tests.lpi "$@"
+      ;;
+    *) run_lazbuild -q --ws="$ws" "src/$app/opensloper_$app.lpi" "$@" ;;
+  esac
+}
+
+# The packages the apps share, compiled before the apps build at once, so
+# that no two lazbuilds write one package's units: OSClipper2, BGRABitmap for
+# the GUI apps (GUI is 1) with the LCL it needs, and BGRABitmap without the
+# LCL for the CLI and the tests (NOLCL is 1). An app's own packages, such as
+# the design app's freetypelaz, build with it. Only the options that choose
+# the toolchain pass to them, in their --option=value form: a build mode or
+# -B is the apps'. Up to date, they take a second or two.
+build_shared_packages() {
+  local ws=$1 gui=$2 nolcl=$3 arg
+  local bgra=src/packages/bgrabitmap/bgrabitmap
+  shift 3
+  for arg in "$@"; do
+    shift
+    case "$arg" in
+      --pcp=* | --primary-config-path=* | --lazarusdir=* | --compiler=* | --cpu=* | --os=* | --operating-system=*)
+        set -- "$@" "$arg"
+        ;;
+    esac
+  done
+  run_lazbuild -q src/core/clipper2/osclipper2.lpk "$@"
+  if [ "$gui" -eq 1 ]; then
+    run_lazbuild -q --ws="$ws" "$bgra/bgrabitmappack.lpk" "$@"
+  fi
+  if [ "$nolcl" -eq 1 ]; then
+    run_lazbuild -q "$bgra/bgrabitmappack4nolcl_freetype.lpk" "$@"
+  fi
+}
+
+# One app for build_in_parallel, its output into FOLDER/APP.log and, when it
+# fails, its exit status into FOLDER/APP.failed
+build_app_logged() {
+  local app=$1 folder=$2 status=0
+  shift 2
+  build_app "$app" "$@" > "$folder/$app.log" 2>&1 || status=$?
+  [ "$status" -eq 0 ] || echo "$status" > "$folder/$app.failed"
+}
+
+# The APPs before --, JOBS at a time, with the widgetset WS and the lazbuild
+# options after --. Their output is printed in turn when all have finished,
+# so one app's errors are not mixed with another's
+build_in_parallel() {
+  local jobs=$1 ws=$2 folder app started failed=""
+  local apps=()
+  shift 2
+  while [ "$1" != -- ]; do
+    apps+=("$1")
+    shift
+  done
+  shift
+  folder=$(mktemp -d)
+  # Expanded now: the variable is gone by the time the script exits
+  trap "rm -rf '$folder'" EXIT
+  started=$(date +%s)
+  export LAZBUILD LAZARUS_PCP TEST_STAMP
+  export -f run_lazbuild build_app build_app_logged
+  printf '%s\n' "${apps[@]}" |
+    xargs -P "$jobs" -I{} bash -c 'app=$1; shift; build_app_logged "$app" "$@"' _ {} "$folder" "$ws" "$@"
+
+  for app in "${apps[@]}"; do
+    if [ -f "$folder/$app.failed" ]; then
+      failed="$failed $app"
+      echo "== $app failed (exit $(cat "$folder/$app.failed"))"
+    else
+      echo "== $app built"
+    fi
+    cat "$folder/$app.log"
+  done
+  echo "Time: $(($(date +%s) - started)) s, $jobs processes"
+  if [ -n "$failed" ]; then
+    echo "Build failed:$failed" >&2
+    exit 1
+  fi
 }
 
 # web: the web engine, through web/engine/build.sh. With --strip-names the
