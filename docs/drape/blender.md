@@ -128,6 +128,37 @@ the measurements or the drape, it says to drape again. With `--run` it
 prints once Blender has finished. `--json` prints the same as JSON, for a
 script, with stretch in percent and ease in mm.
 
+## The fit in Blender
+
+The script also stores the fit on the cloth, so you can see it in Blender.
+Open `skirt.blend`, then in the viewport's header choose **Solid** shading
+and, in its options, **Color: Attribute**.
+
+- **`Stretch`** colours each small triangle:
+  - white as drafted;
+  - towards red as it stretches, fully red at 20%;
+  - towards blue as it bunches up, fully blue at 10% shorter.
+- **`Ease`** colours how far the cloth is from the body:
+  - red at 0 mm, or inside the body;
+  - yellow at 10 mm;
+  - green from 30 mm.
+
+`Stretch` is shown first. To see `Ease`, pick it in the cloth object's
+**Object Data** properties, under **Color Attributes**. A drape without a
+body has no `Ease`.
+
+The numbers are there too, for shaders and scripts:
+
+| Attribute | On | What it holds |
+| --- | --- | --- |
+| `stretch` | Faces | The most the triangle is stretched in any direction, in percent; below 0 where it is compressed every way |
+| `stretch_along` | Faces | Its stretch along the piece's grain, in percent |
+| `stretch_across` | Faces | Its stretch across the grain, in percent |
+| `ease` | Points | The distance to the body, in mm; below 0 inside it |
+
+They are worked out as `--fit` works them out, so they agree with what it
+prints.
+
 ## Examples
 
 Each [example pattern](../getting-started/examples.md) and tutorial pattern

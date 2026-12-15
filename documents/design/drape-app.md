@@ -54,7 +54,8 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 
 `Sloper.Output.DrapeExport` writes three files beside the scene file, by default named after the drape: `NAME.blender.json`, `NAME.pieces.obj` and `NAME.body.obj`, plus a copy of the script as `NAME.blender.py`.
 
-- **The scene** (format `blender`, with a schema, read by no app) names the OBJ files, lists each placed copy as an object (name, source, piece, copy, mirrored, material, colour, fabric, vertex count, `position`, `rotation`, `attached` vertices) and each seam's vertex pairs.
+- **The scene** (format `blender`, with a schema, read by no app) names the OBJ files, lists each placed copy as an object (name, source, piece, copy, mirrored, material, colour, fabric, vertex count, `position`, `rotation`, `grain`, `attached` vertices) and each seam's vertex pairs.
+  - `grain` is the copy's grain direction (`FitGrain`), length 1, in its own frame as its vertices are, so the script turns it with the copy. A mirrored copy's grain is mirrored too.
 - **The scene's `hash`** is SHA-1 of the scene without its hash and of both OBJ files, as 40 lowercase hex digits with no `0x`. Readers compare it as text, exactly.
   - The same drape exports with the same hash. A change to a mesh, a placement, a seam or the body gives a new one, even when the vertex counts stay the same.
   - It ties a draped result to the meshes it was draped from.
@@ -76,6 +77,17 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - Objects are in the scene's order, which is the pieces' OBJ's. Vertices are in the OBJ's order within each object, as `[x, y, z]` in mm with Blender's axes, to 0.01 mm.
   - Any older result is deleted when the run starts, and the new one is written to a `.part` file and renamed. A failed run never leaves a stale result, and a reader never sees half a file.
   - `RunBlender` always passes `--result`, so Drape in Blender… and `opensloper-cli drape --run` both write it.
+- **The fit maps on the cloth.** After the last frame, the script works out the maps as `Sloper.Core.DrapeFit` does, and stores them on each cloth object, so they can be seen in Blender.
+  - It works them out itself, in Python, rather than OpenSloper running Blender again to store them. One run is quicker, and the script already holds the drafted and draped shapes.
+    - Stretch uses the same F = Ds·Dm⁻¹: the cloth's base mesh is the drafted piece, turned and moved, and the draped one is the last frame.
+    - Ease is the signed distance to the body from Blender's `BVHTree`, signed by the nearest face's normal. It can differ from OpenSloper's only where a point is nearest an edge or corner of the body and inside it.
+    - A test, where Blender is installed, checks the stored maps against OpenSloper's on the same drape, allowing for the result's rounding.
+  - The attributes:
+    - `Stretch`, a colour on face corners, so each triangle is one colour: white as drafted, red from 20% stretch, blue from 10% compression, whichever is further along. It is the active colour attribute.
+    - `Ease`, a colour on points: red at 0 mm or inside the body, yellow at 10 mm, green from 30 mm. Not written without a body.
+    - `stretch`, `stretch_along` and `stretch_across` the grain, in percent on faces, and `ease`, in mm on points, for shaders and scripts.
+  - Colours are on points and face corners because those are what the viewport's Color: Attribute shows. The ranges are constants in the script until fabrics get a stretch limit.
+  - They are stored after the frames are baked, as changing the mesh before would throw the simulated frames away.
 - **Reading the result** (`Sloper.Core.DrapeFit`). It reads the result and works out two fit maps for each copy.
   - The result file has a schema and limits, as the drape file does: at most 5000 objects, 200,000 vertices an object and 256 MB.
   - A result is refused unless its hash is the current export's, and its objects and their vertices are as many as the export's. It is never shown on the wrong mesh.

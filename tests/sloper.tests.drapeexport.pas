@@ -58,6 +58,9 @@ type
     procedure TestPairsMeetWhenPlaced;
     procedure TestMeshesFaceTheRightSide;
     procedure TestMirroredCopyMirrored;
+    // Each object's grain, in its own frame as its vertices are, mirrored
+    // with a mirrored copy
+    procedure TestSceneGrain;
     procedure TestBody;
     procedure TestNoBody;
     procedure TestUnplacedLeftOut;
@@ -87,7 +90,7 @@ uses
   {$IFDEF UNIX}
   BaseUnix,
   {$ENDIF}
-  Classes, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings;
+  Classes, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
 
 const
   SPACING = 10;
@@ -389,6 +392,41 @@ begin
   end;
 end;
 
+procedure TTestDrapeExport.TestSceneGrain;
+var
+  Piece: TPieceObject;
+  Root: TJSONObject;
+  Grain: TVec2;
+
+  function SceneGrain(Index: integer): TVec3;
+  var
+    Item: TJSONArray;
+  begin
+    Item := Root.Arrays['objects'].Objects[Index].Arrays['grain'];
+    AssertEquals('x, y and z', 3, Item.Count);
+    Result := Vec3(Item.Floats[0], Item.Floats[1], Item.Floats[2]);
+  end;
+
+begin
+  Piece := AddShape('Sleeve', [0, 100, 140, 0], [0, 0, 160, 200]);
+  Piece.CutCount := 2;
+  Piece.Mirrored := True;
+  AssertTrue(FPattern.LastError, FPattern.SetGrainAngle(Piece, '60'));
+  FPattern.Evaluate;
+  Grain := FitGrain(Piece);
+  FDrape.Place(DrapePieceCopy(FSource.Id, Piece.Key, 1), UprightPlacement(Vec3(-200, -200, 1000)));
+  FDrape.Place(DrapePieceCopy(FSource.Id, Piece.Key, 2), MirroredPlacement(FDrape.Items[0].Placement));
+  Root := Scene(BuildDrapeExport(FDrape, SPACING));
+  try
+    // The page's y runs down and the frame's z up, as the vertices'
+    AssertTrue('as drafted', PointsNear3(Vec3(Grain.X, 0, -Grain.Y), SceneGrain(0), OBJ_TOLERANCE));
+    AssertTrue('mirrored', PointsNear3(Vec3(-Grain.X, 0, -Grain.Y), SceneGrain(1), OBJ_TOLERANCE));
+    AssertTrue('slanted, so mirroring shows', Abs(Grain.X) > OBJ_TOLERANCE);
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
 procedure TTestDrapeExport.TestBody;
 var
   Exported: TDrapeExport;
@@ -488,6 +526,8 @@ begin
   // The meshes are read from the scene's folder only, whatever it names
   AssertTrue('pieces beside the scene', Pos('beside(folder, scene["pieces"])', Script) > 0);
   AssertTrue('body beside the scene', Pos('beside(folder, scene["body"])', Script) > 0);
+  // The fit maps turn each object's grain as the object is turned
+  AssertTrue('the grain', Pos('Vector(entry["grain"])', Script) > 0);
 end;
 
 procedure TTestDrapeExport.TestBlenderParameters;

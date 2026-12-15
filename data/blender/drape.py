@@ -27,6 +27,10 @@ vertices of attached edges on the body (or where they are placed, without
 one), sets up the cloth and collisions, runs the simulation and saves
 NAME.blend, at its last frame. With --result it also writes each object's
 vertices at the last frame to NAME.result.json, for OpenSloper's fit maps.
+The cloth keeps its fit maps as attributes, worked out as OpenSloper does:
+Stretch and Ease to see (Viewport Shading, Solid, Color: Attribute), and
+stretch, stretch_along and stretch_across the grain (percent, on faces) and
+ease (mm, on points) to use in shaders.
 Options go after "--":
 
     blender --background --python NAME.blender.py -- --frames 80 --output dress.blend
@@ -42,6 +46,7 @@ import sys
 
 import bpy
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 BLENDER_VERSION = (5, 2)
 SCENE_FORMAT = "blender"
@@ -91,6 +96,24 @@ ATTACHED_GROUP = "Attached"
 # How far off the body's surface the attached vertices are held, in metres
 ATTACHED_OFFSET = COLLISION_DISTANCE + BODY_THICKNESS
 PROGRESS_PREFIX = "OpenSloper:"
+# The fit maps on the cloth: colours to see, on face corners and points as
+# Blender shows them, and the values themselves
+STRETCH_COLORS = "Stretch"
+EASE_COLORS = "Ease"
+STRETCH_VALUES = "stretch"
+ALONG_VALUES = "stretch_along"
+ACROSS_VALUES = "stretch_across"
+EASE_VALUES = "ease"
+# Stretch shows white as drafted, red at this strain or more, and blue at
+# this much compression or more
+STRETCH_RED = 0.2
+COMPRESSION_BLUE = 0.1
+# Ease, in mm, shows red at 0 or inside the body, yellow here and green from
+# here on
+EASE_YELLOW = 10
+EASE_GREEN = 30
+# A drafted triangle with less area than this, in square metres, has none
+MIN_REST_AREA = 1e-12
 
 
 def report(text):
@@ -364,7 +387,11 @@ def main():
         if options.result:
             write_result(options.result_file, scene, placed, options.frames)
             report(f"wrote {os.path.abspath(options.result_file)}")
+        maps = fit_maps(scene, placed, body)
         bake_from_memory(garments)
+        # Once baked, so changing the meshes does not throw the frames away
+        store_fit_maps(maps)
+        report("stored the fit maps on the cloth")
     output = os.path.abspath(options.output)
     bpy.ops.wm.save_as_mainfile(filepath=output)
     report(f"saved {output}")
@@ -402,6 +429,121 @@ def write_result(path, scene, placed, frame):
     with open(partial, "w", encoding="utf-8") as file:
         json.dump(result, file, separators=(",", ":"))
     os.replace(partial, path)
+
+
+def principal_stretches(rest, draped, grain):
+    """The largest and smallest stretch of a triangle, drafted at rest and
+    draped at draped (three points each), and its stretch along grain and
+    across it, as
+    Sloper.Core.DrapeFit works them out: F = Ds Dm^-1, from the eigenvalues
+    of FᵀF. The drafted triangle is laid flat in its own plane first."""
+    first, second = rest[1] - rest[0], rest[2] - rest[0]
+    normal = first.cross(second)
+    if normal.length / 2 < MIN_REST_AREA:
+        return 1.0, 1.0, 1.0, 1.0
+    across = first.normalized()
+    up = normal.cross(across).normalized()
+    # The drafted edges and grain in the triangle's plane
+    edge1 = (first.length, 0.0)
+    edge2 = (second.dot(across), second.dot(up))
+    flat_grain = Vector((grain.dot(across), grain.dot(up)))
+    if flat_grain.length > 0:
+        flat_grain.normalize()
+    determinant = edge1[0] * edge2[1] - edge2[0] * edge1[1]
+    draped1, draped2 = draped[1] - draped[0], draped[2] - draped[0]
+    column_x = (draped1 * edge2[1] - draped2 * edge1[1]) / determinant
+    column_y = (draped2 * edge1[0] - draped1 * edge2[0]) / determinant
+    xx, yy, xy = column_x.dot(column_x), column_y.dot(column_y), column_x.dot(column_y)
+    mean = (xx + yy) / 2
+    spread = math.sqrt(((xx - yy) / 2) ** 2 + xy ** 2)
+    along = (column_x * flat_grain.x + column_y * flat_grain.y).length
+    across = (column_x * -flat_grain.y + column_y * flat_grain.x).length
+    return math.sqrt(mean + spread), math.sqrt(max(mean - spread, 0)), along, across
+
+
+def stretch_color(largest, smallest):
+    """White as drafted, towards red as it stretches and blue as it bunches,
+    whichever is further along its range."""
+    strain = min(max(largest - 1, 0) / STRETCH_RED, 1)
+    compression = min(max(1 - smallest, 0) / COMPRESSION_BLUE, 1)
+    if compression > strain:
+        return (1 - compression, 1 - compression, 1, 1)
+    return (1, 1 - strain, 1 - strain, 1)
+
+
+def ease_color(ease):
+    """Red at 0 mm or inside the body, yellow at EASE_YELLOW, green from EASE_GREEN."""
+    if ease <= 0:
+        return (1, 0, 0, 1)
+    if ease < EASE_YELLOW:
+        return (1, ease / EASE_YELLOW, 0, 1)
+    share = min((ease - EASE_YELLOW) / (EASE_GREEN - EASE_YELLOW), 1)
+    return (1 - share, 1, 0, 1)
+
+
+def fit_maps(scene, placed, body):
+    """Each garment's stretch on its faces and ease on its vertices at this
+    frame, before the frames are baked: [(garment, stretches, eases)], with
+    eases None without a body."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    surface = None
+    if body is not None:
+        evaluated_body = body.evaluated_get(depsgraph)
+        surface = BVHTree.FromObject(evaluated_body, depsgraph)
+        body_world = evaluated_body.matrix_world
+        body_local = body_world.inverted()
+    maps = []
+    for garment, starts in placed:
+        rest = [garment.matrix_world @ vertex.co for vertex in garment.data.vertices]
+        # Each vertex's object, for the grain of the faces that start there
+        grains = [None] * len(rest)
+        for index, start in starts.items():
+            entry = scene["objects"][index]
+            turn = Euler([math.radians(angle) for angle in entry["rotation"]], "XYZ").to_matrix()
+            grain = turn @ Vector(entry["grain"])
+            for vertex in range(start, start + entry["vertices"]):
+                grains[vertex] = grain
+        evaluated = garment.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        try:
+            draped = [evaluated.matrix_world @ vertex.co for vertex in mesh.vertices]
+            stretches = []
+            for polygon in mesh.polygons:
+                corners = list(polygon.vertices)
+                stretches.append(principal_stretches([rest[corner] for corner in corners],
+                                                     [draped[corner] for corner in corners], grains[corners[0]]))
+        finally:
+            evaluated.to_mesh_clear()
+        eases = None
+        if surface is not None:
+            eases = []
+            for point in draped:
+                local = body_local @ point
+                nearest, normal, _, distance = surface.find_nearest(local)
+                side = -1 if (local - nearest).dot(normal) < 0 else 1
+                eases.append(side * distance / METRES_PER_MM)
+        maps.append((garment, stretches, eases))
+    return maps
+
+
+def store_fit_maps(maps):
+    """The fit maps as attributes on each garment, Stretch the colours shown."""
+    for garment, stretches, eases in maps:
+        mesh = garment.data
+        for name, column in ((STRETCH_VALUES, 0), (ALONG_VALUES, 2), (ACROSS_VALUES, 3)):
+            values = mesh.attributes.new(name, "FLOAT", "FACE")
+            values.data.foreach_set("value", [(stretch[column] - 1) * 100 for stretch in stretches])
+        colors = mesh.color_attributes.new(STRETCH_COLORS, "FLOAT_COLOR", "CORNER")
+        corner_colors = []
+        for polygon, (largest, smallest, _, _) in zip(mesh.polygons, stretches):
+            corner_colors.extend([stretch_color(largest, smallest)] * polygon.loop_total)
+        colors.data.foreach_set("color", [channel for color in corner_colors for channel in color])
+        if eases is not None:
+            values = mesh.attributes.new(EASE_VALUES, "FLOAT", "POINT")
+            values.data.foreach_set("value", eases)
+            colors = mesh.color_attributes.new(EASE_COLORS, "FLOAT_COLOR", "POINT")
+            colors.data.foreach_set("color", [channel for ease in eases for channel in ease_color(ease)])
+        mesh.color_attributes.active_color = mesh.color_attributes[STRETCH_COLORS]
 
 
 def bake_from_memory(garments):
