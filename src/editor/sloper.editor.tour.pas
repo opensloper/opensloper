@@ -376,7 +376,7 @@ begin
             Line.Value := FormulaShape(Pattern, Data.AsString);
             Line.Structural := False;
           end;
-          mkSize, mkSizeOrNull, mkWhole, mkText:
+          mkSize, mkSizeOrNull, mkVector, mkWhole, mkText:
             Line.Structural := False;
           // Choices and flags say how the object is made, so are compared as they are
           mkChoice, mkFlag, mkPatternObject, mkList, mkGroup, mkAnyObject: ;

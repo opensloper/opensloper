@@ -31,8 +31,9 @@ const
   // A page is written to docs/reference/TOPIC.md, and a schema, whose topic is
   // its file name, to docs/reference/schemas/TOPIC; opensloper.py, the Python
   // client of the Automation API, to docs/reference/opensloper.py
-  DOC_TOPICS: array[0..13] of string = ('functions', 'operations', 'files', 'shortcuts', 'icons', 'cli', 'api', 'pattern.schema.json',
-    'measurements.schema.json', 'layout.schema.json', 'drape.schema.json', 'blender.schema.json', 'tour.schema.json',
+  DOC_TOPICS: array[0..14] of string = ('functions', 'operations', 'files', 'shortcuts', 'icons', 'cli', 'api', 'pattern.schema.json',
+    'measurements.schema.json', 'layout.schema.json', 'drape.schema.json', 'blender.schema.json', 'blender-result.schema.json',
+    'tour.schema.json',
     'opensloper.py');
 
 // The page or schema for Topic; False when there is no such topic
@@ -116,6 +117,7 @@ resourcestring
   rsDocKindMostItems = '%s, at most %d items';
   rsDocKindListMostItems = 'list of at most %d items';
   rsDocKindSizeOrNull = 'number or null';
+  rsDocKindVector = 'three numbers: [x, y, z]';
   rsDocKindFormula = 'formula';
   rsDocKindPatternObject = 'object';
   rsDocFilesDescription = 'OpenSloper''s file formats: patterns, measurement files, layouts and drapes as JSON, each with a JSON Schema and an example.';
@@ -142,9 +144,10 @@ resourcestring
     '- Every file has a `version`. The apps read a file of any version from 1 up to the one they write, bringing an ' +
     'older file up to date as they load it, and save it at the current version; they refuse a file newer than they ' +
     'know, made by a later release.';
-  rsDocFilesLimits = '- Text and lists have limits, given with each member of a pattern, measurement, layout or drape file. ' +
-    'A formula holds at most %d characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. ' +
-    'A pattern, layout or drape file is at most %d MB, and a measurement file %d MB. A file over a limit does not load, and the message names the member.';
+  rsDocFilesLimits = '- Text and lists have limits, given with each member of a pattern, measurement, layout, drape or drape ' +
+    'result file. A formula holds at most %d characters, as stored, with IDs. Characters are counted as Unicode code ' +
+    'points, not bytes. A pattern, layout or drape file is at most %d MB, a measurement file %d MB and a drape result ' +
+    '%d MB. A file over a limit does not load, and the message names the member.';
   rsDocFilesVersion = 'Version %d. JSON Schema, for files of this version: [%s](schemas/%s).';
   rsDocFilesObjects = 'Each entry in `objects` is an object whose members depend on its `type`; they are listed on ' +
     '[Operations and objects](operations.md).';
@@ -241,7 +244,7 @@ const
   BYTES_PER_MB = 1024 * 1024;
   MEMBER_KIND_TEXTS: array[TMemberKind] of string = (rsDocKindLength, rsDocKindAngle, rsDocKindNumber, rsDocKindLengthOrRatio,
     rsDocKindPoint, rsDocKindEdge, rsDocKindPiece, rsDocKindObject, rsDocKindMaterial, rsDocKindChoice, rsDocKindFlag,
-    rsDocKindWhole, rsDocKindText, rsDocKindSize, rsDocKindSizeOrNull, rsDocKindFormula, rsDocKindPatternObject,
+    rsDocKindWhole, rsDocKindText, rsDocKindSize, rsDocKindSizeOrNull, rsDocKindVector, rsDocKindFormula, rsDocKindPatternObject,
     rsDocKindList, rsDocKindGroup, rsDocKindAnyObject);
   KEY_WORDS: array[0..5] of string = ('Arrows', 'Wheel', 'Drag', 'Click', 'Middle-drag', 'Right-click');
   KEY_WORD_TEXTS: array[0..5] of string = (rsDocKeyArrows, rsDocKeyWheel, rsDocKeyDrag, rsDocKeyClick, rsDocKeyMiddleDrag,
@@ -521,7 +524,8 @@ var
 begin
   Result := FrontMatter(rsDocFilesDescription) + Heading(1, rsDocFilesTitle) + Generated('files') + Paragraph(rsDocFilesIntro);
   Result := Result + Heading(2, rsDocFilesRulesTitle) + Paragraph(rsDocFilesRules + LineEnding +
-    Format(rsDocFilesLimits, [FORMULA_MAX_LENGTH, PATTERN_MAX_BYTES div BYTES_PER_MB, MEASUREMENTS_MAX_BYTES div BYTES_PER_MB]));
+    Format(rsDocFilesLimits, [FORMULA_MAX_LENGTH, PATTERN_MAX_BYTES div BYTES_PER_MB, MEASUREMENTS_MAX_BYTES div BYTES_PER_MB,
+    DRAPE_RESULT_MAX_BYTES div BYTES_PER_MB]));
   for Info in FileFormatInfos do
   begin
     SchemaName := Info.FormatName + SCHEMA_SUFFIX;
