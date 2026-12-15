@@ -85,6 +85,32 @@ type
     Triangles: TBodyTriangleArray;
   end;
 
+  // The parts of the body a placement can name (issue #202): the torso's
+  // front, back and sides, and each arm's and leg's front and back. Left and
+  // right are the body's own.
+  TBodyZone = (bzTorsoFront, bzTorsoBack, bzTorsoLeft, bzTorsoRight, bzArmLeftFront, bzArmLeftBack, bzArmRightFront,
+    bzArmRightBack, bzLegLeftFront, bzLegLeftBack, bzLegRightFront, bzLegRightBack);
+
+  // A zone's cross-section: an ellipse round Centre, with half-axes
+  // HalfAcross along AcrossWay and HalfDepth along DepthWay. AcrossWay x
+  // DepthWay points up the part, towards the head or the shoulder.
+  TZoneRing = record
+    Centre, AcrossWay, DepthWay: TVec3;
+    HalfAcross, HalfDepth: double;
+  end;
+
+  // A point in a zone
+  TZonePoint = record
+    Ring: TZoneRing;
+    // Round the ring from AcrossWay, in degrees, anticlockwise seen from above (from
+    // the shoulder for an arm)
+    Angle: double;
+    // On the body, and pushed out from it by the clearance
+    Surface, Position: TVec3;
+    // Out from the ring, square to the part; and up the part
+    Normal, Up: TVec3;
+  end;
+
 const
   // Points round each ring of the torso
   BODY_RING_SEGMENTS = 48;
@@ -93,6 +119,8 @@ const
   // How far the arms hang out from straight down, degrees, so sleeves can go
   // round them clear of the body
   ARM_ANGLE = 20;
+  BODY_ZONE_NAMES: array[TBodyZone] of string = ('torso_front', 'torso_back', 'torso_left', 'torso_right', 'arm_left_front',
+    'arm_left_back', 'arm_right_front', 'arm_right_back', 'leg_left_front', 'leg_left_back', 'leg_right_front', 'leg_right_back');
 
 // A form of standard proportions, as for a set with no measurements
 function DefaultBodyMeasures: TBodyMeasures;
@@ -115,6 +143,22 @@ function ArmDirection(Side: integer): TVec3;
 function BodyFrontDepth(const Measures: TBodyMeasures): double;
 // The volume a closed mesh encloses: positive when its normals point out
 function MeshVolume(const Mesh: TBodyMesh): double;
+// The zone of this name, compared case-insensitively
+function BodyZoneOf(const Name: string; out Zone: TBodyZone): boolean;
+// Whether the zone is on an arm, which a body without arms does not have
+function ZoneOnArm(Zone: TBodyZone): boolean;
+// The levels a zone offers by name, from its part's rings. A torso level is
+// a height; an arm's or a leg's is a distance down it from the armhole or
+// the crotch.
+function ZoneLevelNames(Zone: TBodyZone): TStringArray;
+// The level of that name in the zone, compared case-insensitively
+function ZoneNamedLevel(const Measures: TBodyMeasures; Zone: TBodyZone; const Name: string; out Level: double): boolean;
+// The levels the zone covers, lowest first
+procedure ZoneSpan(const Measures: TBodyMeasures; Zone: TBodyZone; out First, Last: double);
+// The point at Level, kept within the zone's span, Around degrees from the
+// zone's centre, anticlockwise seen from above, and Clearance mm out from
+// the body
+function ZonePoint(const Measures: TBodyMeasures; Zone: TBodyZone; Level, Around, Clearance: double): TZonePoint;
 
 implementation
 
@@ -533,13 +577,43 @@ begin
   Result := Vec3(Side * Sin(DegToRad(ARM_ANGLE)), 0, -Cos(DegToRad(ARM_ANGLE)));
 end;
 
+// The arm's sections from the armhole to the wrist, each ring's Height its
+// distance down the arm from the armhole
+function ArmRings(const Measures: TBodyMeasures): TBodyRingArray;
+var
+  ToWrist, ToElbow: double;
+begin
+  // A double, so Max does not round the length to a single
+  ToWrist := Max(Measures.ArmLength, double(MIN_RING_GAP * 4));
+  ToElbow := EnsureRange(Measures.ShoulderToElbow, MIN_RING_GAP, ToWrist - MIN_RING_GAP);
+  Result := nil;
+  SetLength(Result, 5);
+  Result[0] := RingOf(0, Measures.UpperArmCircumference * ARMHOLE_OF_UPPER, ARM_DEPTH_RATIO);
+  Result[1] := RingOf(ToElbow * UPPER_ARM_POSITION, Measures.UpperArmCircumference, ARM_DEPTH_RATIO);
+  Result[2] := RingOf(ToElbow, Measures.ElbowCircumference, ARM_DEPTH_RATIO);
+  Result[3] := RingOf(ToElbow + (ToWrist - ToElbow) * FOREARM_POSITION, Measures.ElbowCircumference * FOREARM_OF_ELBOW,
+    ARM_DEPTH_RATIO);
+  Result[4] := RingOf(ToWrist, Measures.WristCircumference, ARM_DEPTH_RATIO);
+end;
+
+// The centre of the armhole section of the arm on Side
+function ArmTop(const Measures: TBodyMeasures; Side: integer): TVec3;
+var
+  Upper: TBodyRing;
+begin
+  Upper := RingOf(0, Measures.UpperArmCircumference, ARM_DEPTH_RATIO);
+  Result := Vec3(Side * (Measures.ShoulderWidth / 2 - Upper.HalfWidth * ARM_IN_OF_UPPER), 0,
+    Measures.ShoulderHeight - Upper.HalfWidth * ARM_DOWN_OF_UPPER);
+end;
+
 // An arm and its hand, hanging from the shoulder on Side, palm in
 procedure AddArm(var Mesh: TBodyMesh; const Measures: TBodyMeasures; Side: integer);
 var
   Sections: TBodySectionArray;
+  Rings: TBodyRingArray;
   Upper: TBodyRing;
   Down, Across, Front, Top: TVec3;
-  ToWrist, ToElbow: double;
+  ToWrist: double;
   Index: integer;
 
   procedure Add(Along: double; const Ring: TBodyRing);
@@ -552,20 +626,16 @@ begin
   Front := Vec3(0, 1, 0);
   // Across x Front runs down the arm
   Across := Cross3(Front, Down);
-  Upper := RingOf(0, Measures.UpperArmCircumference, ARM_DEPTH_RATIO);
-  Top := Vec3(Side * (Measures.ShoulderWidth / 2 - Upper.HalfWidth * ARM_IN_OF_UPPER), 0,
-    Measures.ShoulderHeight - Upper.HalfWidth * ARM_DOWN_OF_UPPER);
-  ToWrist := Max(Measures.ArmLength, MIN_RING_GAP * 4);
-  ToElbow := EnsureRange(Measures.ShoulderToElbow, MIN_RING_GAP, ToWrist - MIN_RING_GAP);
+  Top := ArmTop(Measures, Side);
+  Rings := ArmRings(Measures);
+  ToWrist := Rings[High(Rings)].Height;
   Sections := nil;
+  Upper := RingOf(0, Measures.UpperArmCircumference, ARM_DEPTH_RATIO);
   Upper.HalfWidth := Upper.HalfWidth * ARM_CAP_SIZE;
   Upper.HalfDepth := Upper.HalfDepth * ARM_CAP_SIZE;
   Add(-RingOf(0, Measures.UpperArmCircumference, ARM_DEPTH_RATIO).HalfWidth * ARM_CAP_OF_UPPER, Upper);
-  Add(0, RingOf(0, Measures.UpperArmCircumference * ARMHOLE_OF_UPPER, ARM_DEPTH_RATIO));
-  Add(ToElbow * UPPER_ARM_POSITION, RingOf(0, Measures.UpperArmCircumference, ARM_DEPTH_RATIO));
-  Add(ToElbow, RingOf(0, Measures.ElbowCircumference, ARM_DEPTH_RATIO));
-  Add(ToElbow + (ToWrist - ToElbow) * FOREARM_POSITION, RingOf(0, Measures.ElbowCircumference * FOREARM_OF_ELBOW, ARM_DEPTH_RATIO));
-  Add(ToWrist, RingOf(0, Measures.WristCircumference, ARM_DEPTH_RATIO));
+  for Index := 0 to High(Rings) do
+    Add(Rings[Index].Height, Rings[Index]);
   for Index := 0 to High(HAND_SECTIONS) do
     Insert(Section(Top + Down * (ToWrist + Measures.HandLength * HAND_SECTIONS[Index][0]), Measures.HandWidth * HAND_SECTIONS[Index][1],
       Measures.HandWidth * HAND_SECTIONS[Index][2]), Sections, Length(Sections));
@@ -631,6 +701,221 @@ begin
   Result := 0;
   for Triangle in Mesh.Triangles do
     Result := Result + Dot3(Mesh.Vertices[Triangle.First], Cross3(Mesh.Vertices[Triangle.Second], Mesh.Vertices[Triangle.Third])) / 6;
+end;
+
+type
+  // A zone's part: its rings in level order, each ring's Height its level;
+  // where level 0 is and the way the level grows; the crosswise directions;
+  // and the angle of the zone's centre from AcrossWay
+  TZonePart = record
+    Origin, LevelWay, AcrossWay, DepthWay: TVec3;
+    Rings: TBodyRingArray;
+    CentreAngle: double;
+  end;
+
+  TZoneLevel = record
+    Name: string;
+    Ring: integer;
+  end;
+
+const
+  // Each part's named levels, as indexes into its rings
+  TORSO_LEVELS: array[0..7] of TZoneLevel = ((Name: 'crotch'; Ring: 0), (Name: 'hip'; Ring: 1), (Name: 'high_hip'; Ring: 2),
+    (Name: 'waist'; Ring: 3), (Name: 'bust'; Ring: 4), (Name: 'armpit'; Ring: 5), (Name: 'shoulder'; Ring: 6), (Name: 'neck'; Ring: 7));
+  ARM_LEVELS: array[0..1] of TZoneLevel = ((Name: 'elbow'; Ring: 2), (Name: 'wrist'; Ring: 4));
+  LEG_LEVELS: array[0..2] of TZoneLevel = ((Name: 'knee'; Ring: 1), (Name: 'calf'; Ring: 2), (Name: 'ankle'; Ring: 3));
+  // The angle from AcrossWay of a zone's centre: the body faces -Y, and
+  // AcrossWay is +X, the body's left
+  FRONT_ANGLE = -90;
+  BACK_ANGLE = 90;
+  LEFT_ANGLE = 0;
+  RIGHT_ANGLE = 180;
+
+function BodyZoneOf(const Name: string; out Zone: TBodyZone): boolean;
+var
+  Each: TBodyZone;
+begin
+  for Each in TBodyZone do
+    if SameText(Name, BODY_ZONE_NAMES[Each]) then
+    begin
+      Zone := Each;
+      Exit(True);
+    end;
+  Zone := bzTorsoFront;
+  Result := False;
+end;
+
+function ZoneOnArm(Zone: TBodyZone): boolean;
+begin
+  Result := Zone in [bzArmLeftFront, bzArmLeftBack, bzArmRightFront, bzArmRightBack];
+end;
+
+function ZoneOnLeg(Zone: TBodyZone): boolean;
+begin
+  Result := Zone in [bzLegLeftFront, bzLegLeftBack, bzLegRightFront, bzLegRightBack];
+end;
+
+// 1 for a zone on the body's left (+X), -1 on its right
+function ZoneSide(Zone: TBodyZone): integer;
+begin
+  if Zone in [bzArmRightFront, bzArmRightBack, bzLegRightFront, bzLegRightBack] then
+    Result := -1
+  else
+    Result := 1;
+end;
+
+function ZoneCentreAngle(Zone: TBodyZone): double;
+begin
+  case Zone of
+    bzTorsoLeft: Result := LEFT_ANGLE;
+    bzTorsoRight: Result := RIGHT_ANGLE;
+    bzTorsoBack, bzArmLeftBack, bzArmRightBack, bzLegLeftBack, bzLegRightBack: Result := BACK_ANGLE;
+    else
+      Result := FRONT_ANGLE;
+  end;
+end;
+
+function ZonePart(const Measures: TBodyMeasures; Zone: TBodyZone): TZonePart;
+var
+  Legs: TBodyRingArray;
+  Crotch: double;
+  Index: integer;
+begin
+  Result := Default(TZonePart);
+  Result.AcrossWay := Vec3(1, 0, 0);
+  Result.DepthWay := Vec3(0, 1, 0);
+  Result.CentreAngle := ZoneCentreAngle(Zone);
+  if ZoneOnArm(Zone) then
+  begin
+    Result.Origin := ArmTop(Measures, ZoneSide(Zone));
+    Result.LevelWay := ArmDirection(ZoneSide(Zone));
+    // Towards the body's left, as the torso's, square to the arm; AcrossWay
+    // x DepthWay then points up it
+    Result.AcrossWay := Cross3(Result.LevelWay, Result.DepthWay);
+    Result.Rings := ArmRings(Measures);
+  end
+  else if ZoneOnLeg(Zone) then
+  begin
+    // From the crotch down to the ankle: the leg's rings, without the one
+    // inside the foot and the one up in the torso
+    Legs := LegRings(Measures);
+    Crotch := Legs[4].Height;
+    Result.Origin := Vec3(ZoneSide(Zone) * LegOffset(Measures), 0, Crotch);
+    Result.LevelWay := Vec3(0, 0, -1);
+    SetLength(Result.Rings, 4);
+    for Index := 0 to 3 do
+    begin
+      Result.Rings[Index] := Legs[4 - Index];
+      Result.Rings[Index].Height := Crotch - Legs[4 - Index].Height;
+    end;
+  end
+  else
+  begin
+    Result.LevelWay := Vec3(0, 0, 1);
+    Result.Rings := TorsoRings(Measures);
+  end;
+end;
+
+function ZoneLevels(Zone: TBodyZone): specialize TArray<TZoneLevel>;
+var
+  Index: integer;
+begin
+  Result := nil;
+  if ZoneOnArm(Zone) then
+  begin
+    SetLength(Result, Length(ARM_LEVELS));
+    for Index := 0 to High(ARM_LEVELS) do
+      Result[Index] := ARM_LEVELS[Index];
+  end
+  else if ZoneOnLeg(Zone) then
+  begin
+    SetLength(Result, Length(LEG_LEVELS));
+    for Index := 0 to High(LEG_LEVELS) do
+      Result[Index] := LEG_LEVELS[Index];
+  end
+  else
+  begin
+    SetLength(Result, Length(TORSO_LEVELS));
+    for Index := 0 to High(TORSO_LEVELS) do
+      Result[Index] := TORSO_LEVELS[Index];
+  end;
+end;
+
+function ZoneLevelNames(Zone: TBodyZone): TStringArray;
+var
+  Levels: specialize TArray<TZoneLevel>;
+  Index: integer;
+begin
+  Levels := ZoneLevels(Zone);
+  Result := nil;
+  SetLength(Result, Length(Levels));
+  for Index := 0 to High(Levels) do
+    Result[Index] := Levels[Index].Name;
+end;
+
+function ZoneNamedLevel(const Measures: TBodyMeasures; Zone: TBodyZone; const Name: string; out Level: double): boolean;
+var
+  Each: TZoneLevel;
+begin
+  Level := 0;
+  for Each in ZoneLevels(Zone) do
+    if SameText(Name, Each.Name) then
+    begin
+      Level := ZonePart(Measures, Zone).Rings[Each.Ring].Height;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+procedure ZoneSpan(const Measures: TBodyMeasures; Zone: TBodyZone; out First, Last: double);
+var
+  Rings: TBodyRingArray;
+begin
+  Rings := ZonePart(Measures, Zone).Rings;
+  First := Rings[0].Height;
+  Last := Rings[High(Rings)].Height;
+end;
+
+// The ring at Level, kept within the rings: their half-axes go straight
+// from one ring to the next, as the mesh's sides do
+function RingAt(const Rings: TBodyRingArray; Level: double): TBodyRing;
+var
+  Index: integer;
+  Share: double;
+begin
+  Level := EnsureRange(Level, Rings[0].Height, Rings[High(Rings)].Height);
+  Index := 0;
+  while (Index < High(Rings) - 1) and (Rings[Index + 1].Height < Level) do
+    Inc(Index);
+  Share := (Level - Rings[Index].Height) / Max(Rings[Index + 1].Height - Rings[Index].Height, MIN_RING_GAP / 1000);
+  Result.Height := Level;
+  Result.HalfWidth := Rings[Index].HalfWidth + (Rings[Index + 1].HalfWidth - Rings[Index].HalfWidth) * Share;
+  Result.HalfDepth := Rings[Index].HalfDepth + (Rings[Index + 1].HalfDepth - Rings[Index].HalfDepth) * Share;
+end;
+
+function ZonePoint(const Measures: TBodyMeasures; Zone: TBodyZone; Level, Around, Clearance: double): TZonePoint;
+var
+  Part: TZonePart;
+  Ring: TBodyRing;
+  Turn, Sideways, Backwards, Reach: double;
+begin
+  Part := ZonePart(Measures, Zone);
+  Ring := RingAt(Part.Rings, Level);
+  Result.Ring.Centre := Part.Origin + Part.LevelWay * Ring.Height;
+  Result.Ring.AcrossWay := Part.AcrossWay;
+  Result.Ring.DepthWay := Part.DepthWay;
+  Result.Ring.HalfAcross := Ring.HalfWidth;
+  Result.Ring.HalfDepth := Ring.HalfDepth;
+  Result.Angle := Part.CentreAngle + Around;
+  Turn := DegToRad(Result.Angle);
+  Sideways := Cos(Turn);
+  Backwards := Sin(Turn);
+  // Where the ray at the angle meets the ellipse
+  Reach := 1 / Sqrt(Sqr(Sideways / Ring.HalfWidth) + Sqr(Backwards / Ring.HalfDepth));
+  Result.Surface := Result.Ring.Centre + (Part.AcrossWay * Sideways + Part.DepthWay * Backwards) * Reach;
+  Result.Normal := (Part.AcrossWay * (Sideways / Sqr(Ring.HalfWidth)) + Part.DepthWay * (Backwards / Sqr(Ring.HalfDepth))).Normalized;
+  Result.Position := Result.Surface + Result.Normal * Clearance;
+  Result.Up := Cross3(Part.AcrossWay, Part.DepthWay);
 end;
 
 end.

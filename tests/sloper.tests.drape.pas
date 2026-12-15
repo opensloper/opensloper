@@ -83,6 +83,22 @@ type
     procedure TestFigureWithoutArms;
   end;
 
+  // The named zones a placement can go in (issue #202)
+  TTestBodyZones = class(TOSTestCase)
+  private
+    procedure AssertVecNear(const Msg: string; const Expected, Actual: TVec3; Tolerance: double = FINE_TOLERANCE);
+  published
+    procedure TestZoneNames;
+    procedure TestNamedLevels;
+    procedure TestTorsoZones;
+    procedure TestArmZones;
+    procedure TestLegZones;
+    procedure TestAroundTurnsAnticlockwise;
+    procedure TestClearancePushesOut;
+    procedure TestLevelKeptInSpan;
+    procedure TestZonesLieOnTheBody;
+  end;
+
   // A front and a back joined by a side seam, in a drape file
   TTestDrapeFile = class(TPatternTestCase)
   private
@@ -747,6 +763,209 @@ begin
   finally
     FreeAndNil(Table);
   end;
+end;
+
+{ TTestBodyZones }
+
+procedure TTestBodyZones.AssertVecNear(const Msg: string; const Expected, Actual: TVec3; Tolerance: double);
+begin
+  if not PointsNear3(Expected, Actual, Tolerance) then
+    Fail(Format('%s: expected (%.4f, %.4f, %.4f) but was (%.4f, %.4f, %.4f)', [Msg, Expected.X, Expected.Y, Expected.Z, Actual.X,
+      Actual.Y, Actual.Z]));
+end;
+
+procedure TTestBodyZones.TestZoneNames;
+var
+  Zone, Found: TBodyZone;
+begin
+  for Zone in TBodyZone do
+  begin
+    AssertTrue(BODY_ZONE_NAMES[Zone], BodyZoneOf(UpperCase(BODY_ZONE_NAMES[Zone]), Found));
+    AssertTrue(BODY_ZONE_NAMES[Zone] + ' found', Zone = Found);
+  end;
+  AssertFalse('not a zone', BodyZoneOf('torso', Found));
+  AssertTrue('arm', ZoneOnArm(bzArmRightBack));
+  AssertFalse('leg', ZoneOnArm(bzLegRightBack));
+end;
+
+// Every name a zone offers gives a level; the torso's are heights, a limb's
+// distances down it
+procedure TTestBodyZones.TestNamedLevels;
+var
+  Measures: TBodyMeasures;
+  Zone: TBodyZone;
+  Name: string;
+  Level: double;
+begin
+  Measures := DefaultBodyMeasures;
+  for Zone in TBodyZone do
+    for Name in ZoneLevelNames(Zone) do
+      AssertTrue(BODY_ZONE_NAMES[Zone] + ' ' + Name, ZoneNamedLevel(Measures, Zone, Name, Level));
+  AssertEquals('torso names', 8, Length(ZoneLevelNames(bzTorsoBack)));
+  AssertTrue('waist', ZoneNamedLevel(Measures, bzTorsoFront, 'Waist', Level));
+  AssertNear('waist height', Measures.WaistHeight, Level, EXACT_TOLERANCE);
+  AssertTrue('bust', ZoneNamedLevel(Measures, bzTorsoLeft, 'bust', Level));
+  AssertNear('bust height', Measures.BustHeight, Level, EXACT_TOLERANCE);
+  AssertTrue('knee', ZoneNamedLevel(Measures, bzLegLeftFront, 'knee', Level));
+  AssertNear('knee below the crotch', Measures.CrotchHeight - Measures.KneeHeight, Level, EXACT_TOLERANCE);
+  AssertTrue('wrist', ZoneNamedLevel(Measures, bzArmRightFront, 'wrist', Level));
+  AssertNear('the arm''s length', Measures.ArmLength, Level, EXACT_TOLERANCE);
+  AssertTrue('elbow', ZoneNamedLevel(Measures, bzArmLeftBack, 'elbow', Level));
+  AssertNear('shoulder to elbow', Measures.ShoulderToElbow, Level, EXACT_TOLERANCE);
+  AssertFalse('no waist on a leg', ZoneNamedLevel(Measures, bzLegLeftFront, 'waist', Level));
+  AssertFalse('no knee on the torso', ZoneNamedLevel(Measures, bzTorsoFront, 'knee', Level));
+end;
+
+procedure TTestBodyZones.TestTorsoZones;
+var
+  Measures: TBodyMeasures;
+  Waist: double;
+  Front, Back, Left, Right: TZonePoint;
+begin
+  Measures := DefaultBodyMeasures;
+  Waist := Measures.WaistHeight;
+  Front := ZonePoint(Measures, bzTorsoFront, Waist, 0, 0);
+  Back := ZonePoint(Measures, bzTorsoBack, Waist, 0, 0);
+  Left := ZonePoint(Measures, bzTorsoLeft, Waist, 0, 0);
+  Right := ZonePoint(Measures, bzTorsoRight, Waist, 0, 0);
+  AssertVecNear('centre', Vec3(0, 0, Waist), Front.Ring.Centre);
+  AssertNear('waist ring', Measures.WaistCircumference, RingPerimeter(Front.Ring.HalfAcross, Front.Ring.HalfDepth), FINE_TOLERANCE);
+  AssertVecNear('front faces -Y', Vec3(0, -Front.Ring.HalfDepth, Waist), Front.Surface);
+  AssertVecNear('back', Vec3(0, Front.Ring.HalfDepth, Waist), Back.Surface);
+  AssertVecNear('the body''s left is +X', Vec3(Front.Ring.HalfAcross, 0, Waist), Left.Surface);
+  AssertVecNear('right', Vec3(-Front.Ring.HalfAcross, 0, Waist), Right.Surface);
+  AssertVecNear('front normal', Vec3(0, -1, 0), Front.Normal, EXACT_TOLERANCE);
+  AssertVecNear('left normal', Vec3(1, 0, 0), Left.Normal, EXACT_TOLERANCE);
+  AssertVecNear('up', Vec3(0, 0, 1), Back.Up, EXACT_TOLERANCE);
+end;
+
+procedure TTestBodyZones.TestArmZones;
+var
+  Measures: TBodyMeasures;
+  Elbow: double;
+  Side: integer;
+  Front, Back: TZonePoint;
+const
+  FRONTS: array[-1..1] of TBodyZone = (bzArmRightFront, bzTorsoFront, bzArmLeftFront);
+  BACKS: array[-1..1] of TBodyZone = (bzArmRightBack, bzTorsoBack, bzArmLeftBack);
+  SIDES: array[0..1] of integer = (-1, 1);
+begin
+  Measures := DefaultBodyMeasures;
+  Elbow := Measures.ShoulderToElbow;
+  for Side in SIDES do
+  begin
+    Front := ZonePoint(Measures, FRONTS[Side], Elbow, 0, 0);
+    Back := ZonePoint(Measures, BACKS[Side], Elbow, 0, 0);
+    AssertTrue('on its side', Side * Front.Ring.Centre.X > Measures.ShoulderWidth / 4);
+    AssertNear('elbow ring', Measures.ElbowCircumference, RingPerimeter(Front.Ring.HalfAcross, Front.Ring.HalfDepth), FINE_TOLERANCE);
+    AssertVecNear('up the arm', ArmDirection(Side) * -1, Front.Up, EXACT_TOLERANCE);
+    AssertVecNear('front faces -Y', Vec3(0, -1, 0), Front.Normal, EXACT_TOLERANCE);
+    AssertVecNear('back faces +Y', Vec3(0, 1, 0), Back.Normal, EXACT_TOLERANCE);
+    AssertNear('square to the arm', 0, Dot3(Front.Ring.AcrossWay, ArmDirection(Side)), EXACT_TOLERANCE);
+    AssertTrue('across towards the body''s left, as the torso''s', Front.Ring.AcrossWay.X > 0);
+    AssertNear('elbow along the arm', Elbow, Distance3(ZonePoint(Measures, FRONTS[Side], 0, 0, 0).Ring.Centre, Front.Ring.Centre),
+      FINE_TOLERANCE);
+  end;
+end;
+
+procedure TTestBodyZones.TestLegZones;
+var
+  Measures: TBodyMeasures;
+  Knee: double;
+  Left, Right: TZonePoint;
+begin
+  Measures := DefaultBodyMeasures;
+  AssertTrue('knee', ZoneNamedLevel(Measures, bzLegLeftFront, 'knee', Knee));
+  Left := ZonePoint(Measures, bzLegLeftFront, Knee, 0, 0);
+  Right := ZonePoint(Measures, bzLegRightBack, Knee, 0, 0);
+  AssertNear('at the knee', Measures.KneeHeight, Left.Ring.Centre.Z, FINE_TOLERANCE);
+  AssertNear('knee ring', Measures.KneeCircumference, RingPerimeter(Left.Ring.HalfAcross, Left.Ring.HalfDepth), FINE_TOLERANCE);
+  AssertTrue('left leg on +X', Left.Ring.Centre.X > 0);
+  AssertNear('legs mirrored', -Left.Ring.Centre.X, Right.Ring.Centre.X, EXACT_TOLERANCE);
+  AssertVecNear('front', Left.Ring.Centre + Vec3(0, -Left.Ring.HalfDepth, 0), Left.Surface);
+  AssertVecNear('back', Right.Ring.Centre + Vec3(0, Right.Ring.HalfDepth, 0), Right.Surface);
+  AssertVecNear('up', Vec3(0, 0, 1), Left.Up, EXACT_TOLERANCE);
+end;
+
+// Seen from above, from the front a quarter turn anticlockwise reaches the
+// body's left side, and back the other way its right
+procedure TTestBodyZones.TestAroundTurnsAnticlockwise;
+var
+  Measures: TBodyMeasures;
+  Level: double;
+begin
+  Measures := DefaultBodyMeasures;
+  Level := Measures.HipHeight;
+  AssertVecNear('to the left', ZonePoint(Measures, bzTorsoLeft, Level, 0, 0).Surface,
+    ZonePoint(Measures, bzTorsoFront, Level, 90, 0).Surface);
+  AssertVecNear('to the right', ZonePoint(Measures, bzTorsoRight, Level, 0, 0).Surface,
+    ZonePoint(Measures, bzTorsoFront, Level, -90, 0).Surface);
+  AssertVecNear('round to the back', ZonePoint(Measures, bzTorsoBack, Level, 0, 0).Surface,
+    ZonePoint(Measures, bzTorsoFront, Level, 180, 0).Surface);
+  AssertNear('angle', -45, ZonePoint(Measures, bzTorsoFront, Level, 45, 0).Angle, EXACT_TOLERANCE);
+end;
+
+// The clearance goes out square to the ring, even between its axes
+procedure TTestBodyZones.TestClearancePushesOut;
+var
+  Measures: TBodyMeasures;
+  Point: TZonePoint;
+  Local: TVec3;
+begin
+  Measures := DefaultBodyMeasures;
+  Point := ZonePoint(Measures, bzTorsoFront, Measures.BustHeight, 30, 20);
+  AssertNear('20 mm out', 20, Distance3(Point.Surface, Point.Position), FINE_TOLERANCE);
+  AssertNear('unit normal', 1, Point.Normal.Length, EXACT_TOLERANCE);
+  AssertNear('level', 0, Point.Normal.Z, EXACT_TOLERANCE);
+  // Square to the ellipse: along the gradient of (x/a)^2 + (y/b)^2
+  Local := Point.Surface - Point.Ring.Centre;
+  AssertNear('square to the ring', 0, Cross3(Point.Normal, Vec3(Local.X / Sqr(Point.Ring.HalfAcross), Local.Y / Sqr(Point.Ring.HalfDepth), 0)).Length,
+    FINE_TOLERANCE);
+  AssertNear('on the ellipse', 1, Sqr(Local.X / Point.Ring.HalfAcross) + Sqr(Local.Y / Point.Ring.HalfDepth), FINE_TOLERANCE);
+end;
+
+procedure TTestBodyZones.TestLevelKeptInSpan;
+var
+  Measures: TBodyMeasures;
+  First, Last: double;
+begin
+  Measures := DefaultBodyMeasures;
+  ZoneSpan(Measures, bzLegRightFront, First, Last);
+  AssertNear('a leg starts at the crotch', 0, First, EXACT_TOLERANCE);
+  AssertNear('and ends at the ankle', Measures.CrotchHeight - Measures.AnkleHeight, Last, FINE_TOLERANCE);
+  AssertVecNear('below the ankle', ZonePoint(Measures, bzLegRightFront, Last, 0, 0).Surface,
+    ZonePoint(Measures, bzLegRightFront, Last + 500, 0, 0).Surface);
+  ZoneSpan(Measures, bzArmLeftFront, First, Last);
+  AssertNear('an arm ends at the wrist', Measures.ArmLength, Last, FINE_TOLERANCE);
+  ZoneSpan(Measures, bzTorsoFront, First, Last);
+  AssertVecNear('above the neck', ZonePoint(Measures, bzTorsoFront, Last, 0, 0).Surface,
+    ZonePoint(Measures, bzTorsoFront, Last + 500, 0, 0).Surface);
+end;
+
+// Each zone's centre at each of its named levels is a point of the body's
+// mesh, so zones match the body that is drawn and draped on
+procedure TTestBodyZones.TestZonesLieOnTheBody;
+var
+  Measures: TBodyMeasures;
+  Mesh: TBodyMesh;
+  Zone: TBodyZone;
+  Name: string;
+  Level, Nearest: double;
+  Point: TZonePoint;
+  Vertex: TVec3;
+begin
+  Measures := DefaultBodyMeasures;
+  Mesh := BuildBodyForm(Measures);
+  for Zone in TBodyZone do
+    for Name in ZoneLevelNames(Zone) do
+    begin
+      AssertTrue(Name, ZoneNamedLevel(Measures, Zone, Name, Level));
+      Point := ZonePoint(Measures, Zone, Level, 0, 0);
+      Nearest := MaxDouble;
+      for Vertex in Mesh.Vertices do
+        Nearest := Min(Nearest, Distance3(Vertex, Point.Surface));
+      AssertNear(BODY_ZONE_NAMES[Zone] + ' at ' + Name, 0, Nearest, FINE_TOLERANCE);
+    end;
 end;
 
 { TTestDrapeFile }
@@ -1420,5 +1639,6 @@ initialization
   RegisterTest(TTestGeometry3);
   RegisterTest(TTestDrapePlacement);
   RegisterTest(TTestBodyForm);
+  RegisterTest(TTestBodyZones);
   RegisterTest(TTestDrapeFile);
 end.

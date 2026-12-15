@@ -68,12 +68,17 @@ Agreed, but not built.
   - The zones: `torso_front`, `torso_back`, `torso_left`, `torso_right`, `arm_left_front`, `arm_left_back`, `arm_right_front`, `arm_right_back`, `leg_left_front`, `leg_left_back`, `leg_right_front`, `leg_right_back`.
   - A torso or leg zone is part of the lofted ellipse rings. An arm zone is the same around the arm's axis, which hangs at `ARM_ANGLE`.
   - A placement can name a zone instead of a free `position`, with:
-    - `level`: a height on the body, as a formula (`@waist_height`, or a named body level; see Open questions). For an arm or leg, it is a distance along the limb's axis from the shoulder or the crotch.
-    - `around`: the angle around the body from the zone's centre, in degrees, default 0.
+    - `level`: a height on the body, as a formula (`@waist_height`, or a named body level). For an arm or leg, it is a distance along the limb's axis from the armhole or the crotch.
+    - The named levels are the body's own rings, so they are always there (a missing measurement is estimated) and sit exactly on the body. Each zone offers only its own:
+      - torso: `crotch`, `hip`, `high_hip`, `waist`, `bust`, `armpit`, `shoulder`, `neck`;
+      - legs: `knee`, `calf`, `ankle`;
+      - arms: `elbow`, `wrist`.
+    - A level past the zone's ends is kept at the end: the torso runs from the crotch to the top of the neck, a leg from the crotch to the ankle, an arm from the armhole to the wrist.
+    - `around`: the angle around the body from the zone's centre, in degrees, default 0, anticlockwise seen from above (from the shoulder for an arm). From the front, 90 reaches the body's left side.
     - `clearance`: the distance outside the body surface, default the drape's gap (20 mm).
     - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
     - `wrap`: true by default. The piece is curved around the body.
-  - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance`.
+  - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
   - With `wrap`, the exporter bends the piece mesh around the ring at the anchor's level, grown outward by `clearance`.
     - Each vertex's drafted x becomes an arc length around that ellipse (found numerically). Drafted y stays vertical, or follows the limb's axis.
     - This is a cylinder bend, so lengths along and across the piece stay the same, and seam lengths do not change.
@@ -123,7 +128,6 @@ Agreed, but not built.
 - Do game artists want the cloth mesh as even 10 mm triangles, or a coarser mesh that is easier to retopologise?
 - Should fold markings become creases (stiffer bending along the line), and stitch markings a vertex group for topstitching detail in Blender?
 - Is the generated body good enough to try the drape app on game characters, or does the user's own body (see To do) have to come first?
-- Which body levels should `level` offer by name (bust, waist, high hip, hip, knee, elbow)? Should they read the catalogue's height measurements or the body's own rings?
 - What strain counts as too tight? Woven cotton and jersey differ a lot, so a fabric may need its own `stretch_limit` before the Fit tab can warn instead of only showing numbers. The Fit tab shows numbers only until this is settled.
 - Is 5 mm a good default `layer_gap` for a shirt and jacket, or should it come from fabric thickness?
 
