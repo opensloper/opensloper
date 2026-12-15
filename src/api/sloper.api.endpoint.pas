@@ -398,10 +398,34 @@ begin
   {$ENDIF}
 end;
 
+// TUnixSocket.Create(Path) leaves its socket open when the connect fails,
+// and its destructor closes descriptor 0 instead, which may be anyone's by
+// then: issue #401. So the socket is made and connected here.
 function ConnectAutomation(const Endpoint: TAutomationEndpoint): TSocketStream;
+  {$IFDEF UNIX}
+var
+  Socket: cint;
+  Address: TUnixSockAddr;
+  Path: rawbytestring;
+  {$ENDIF}
 begin
   {$IFDEF UNIX}
-  Result := TUnixSocket.Create(Endpoint.SocketPath);
+  Path := Endpoint.SocketPath;
+  Address := Default(TUnixSockAddr);
+  if Length(Path) >= SizeOf(Address.path) then
+    raise ESocketError.Create(seConnectFailed, [Endpoint.SocketPath]);
+  Socket := fpSocket(AF_UNIX, SOCK_STREAM, 0);
+  if Socket < 0 then
+    raise ESocketError.Create(seCreationFailed, [Endpoint.SocketPath]);
+  Address.family := AF_UNIX;
+  if Path <> '' then
+    Move(Path[1], Address.path[0], Length(Path));
+  if fpConnect(Socket, @Address, SizeOf(Address.family) + Length(Path) + 1) <> 0 then
+  begin
+    fpClose(Socket);
+    raise ESocketError.Create(seConnectFailed, [Endpoint.SocketPath]);
+  end;
+  Result := TUnixSocket.Create(Socket);
   {$ELSE}
   Result := TInetSocket.Create(AUTOMATION_HOST, Endpoint.Port);
   {$ENDIF}

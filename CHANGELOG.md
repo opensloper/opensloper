@@ -13,6 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).
 - Draping in Blender also writes `NAME.result.json`: every point of the draped garment at the last frame, for the coming fit maps. The Blender scene file has a `hash` of the export, which the result carries, so a result is only used with the meshes it came from (#202).
 - Drape meshes follow tight curves, such as a small sleeve cap or a neckline: the outline gets extra points where a step would cut across the curve by more than 0.5 mm, without making the rest of the mesh finer. On a seam, both sides get the extra points at the same shares of their length, so every point is sewn (#202).
 - The web Measurements app works on a phone: the page fits the screen, the toolbar shows only icons, and the side panel starts hidden and shows under the table, with a button at its foot to hide it again. On any screen a button at the end of the bar over the table hides or shows the side panel, which narrows on a tablet to keep beside the table (#385).
