@@ -61,7 +61,7 @@ resourcestring
   rsOptSize = 'check, layout: the size to use from a size table, default the first; measurements: the size to list or set';
   rsOptDescription = 'measurements set: the description; default: keep the one it has';
   rsOptJSON = 'check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; ' +
-    'validate: print whether the file is valid, and its problems';
+    'validate: print whether the file is valid, and its problems; drape --fit: print the fit, stretch in percent and ease in mm';
   rsOptOutput = 'layout, export, export-draft, doc: the file to write; drape: the scene file, with the meshes written beside it';
   rsOptSpacing = 'drape: how far apart the mesh''s points are, in mm; default: 10';
   rsOptLabels = 'export-draft: name the points and pieces';
@@ -92,6 +92,9 @@ resourcestring
   rsOptRun = 'drape: run Blender on the files written, which saves the draped result as NAME.blend';
   rsOptBlender = 'drape: the Blender program to run; default: blender on the path, or where its installer puts it';
   rsOptFrames = 'drape: how many frames Blender simulates; default: 120';
+  rsOptFit = 'drape: print how the drape fits, from the result Blender wrote: for each piece, its stretch over 95% of it and ' +
+    'at most, and its least ease, each with the seam or edge it is near. Alone, it reads the last export''s result ' +
+    'without exporting again; with --run, it prints once Blender has finished';
   rsCmdPack = 'Pack a layout''s pieces and rewrite the layout file';
   rsCmdMaterials = 'Estimate how much of each material a layout''s patterns, or one pattern, need to cut';
   rsCmdServe = 'Answer JSON-RPC 2.0 on stdin and stdout, one message per line, as the Automation API and as an MCP server';
@@ -117,12 +120,13 @@ const
     (Name: 'measurements'; Usage: 'measurements list FILE [-s SIZE] [--json]' + LineEnding +
     'measurements set FILE KEY VALUE [-s SIZE] [-d TEXT]' + LineEnding + 'measurements missing FILE PATTERN'; Description: rsCmdMeasurements),
     (Name: 'pack'; Usage: 'pack LAYOUT'; Description: rsCmdPack),
-    (Name: 'drape'; Usage: 'drape DRAPE [-o FILE] [--spacing=MM] [--run] [--blender=PROGRAM] [--frames=N]'; Description: rsCmdDrape),
+    (Name: 'drape'; Usage: 'drape DRAPE [-o FILE] [--spacing=MM] [--run] [--blender=PROGRAM] [--frames=N] [--fit]' + LineEnding +
+    'drape DRAPE --fit [-o FILE] [--json]'; Description: rsCmdDrape),
     (Name: 'materials'; Usage: 'materials LAYOUT|PATTERN [--json]'; Description: rsCmdMaterials),
     (Name: 'serve'; Usage: 'serve [--connect]'; Description: rsCmdServe),
     (Name: 'check-connection'; Usage: 'check-connection [--url=URL] [--ca-file=FILE]'; Description: rsCmdCheckConnection),
     (Name: 'doc'; Usage: 'doc TOPIC [-o FILE]' + LineEnding + 'doc'; Description: rsCmdDoc));
-  CLI_OPTIONS: array[0..18] of TCliOption = (
+  CLI_OPTIONS: array[0..19] of TCliOption = (
     (Name: 'help'; Short: '-h'; Long: '--help'; Parameter: ''; Description: rsOptHelp),
     (Name: 'version'; Short: '-V'; Long: '--version'; Parameter: ''; Description: rsOptVersion),
     (Name: 'measurements'; Short: '-m'; Long: '--measurements'; Parameter: 'file'; Description: rsOptMeasurements),
@@ -139,6 +143,7 @@ const
     (Name: 'run'; Short: ''; Long: '--run'; Parameter: ''; Description: rsOptRun),
     (Name: 'blender'; Short: ''; Long: '--blender'; Parameter: 'program'; Description: rsOptBlender),
     (Name: 'frames'; Short: ''; Long: '--frames'; Parameter: 'n'; Description: rsOptFrames),
+    (Name: 'fit'; Short: ''; Long: '--fit'; Parameter: ''; Description: rsOptFit),
     (Name: 'connect'; Short: ''; Long: '--connect'; Parameter: ''; Description: rsOptConnect),
     (Name: 'url'; Short: ''; Long: '--url'; Parameter: 'url'; Description: rsOptUrl),
     (Name: 'ca-file'; Short: ''; Long: '--ca-file'; Parameter: 'file'; Description: rsOptCaFile));

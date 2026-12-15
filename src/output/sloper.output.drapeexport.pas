@@ -38,7 +38,7 @@ unit Sloper.Output.DrapeExport;
 interface
 
 uses
-  SysUtils, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh;
+  SysUtils, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.DrapeFit;
 
 type
   // The files of an export, all in one folder
@@ -58,6 +58,20 @@ type
     Body: TBodyMesh;
     // The drape's problems, then the meshing's: what is left out or left open
     Problems: TDrapeProblemArray;
+  end;
+
+  // How a drape fits, from the result of its last export: a summary for each
+  // object, in the export's order
+  TDrapeFitCopy = record
+    Name: string;
+    Summary: TCopyFitSummary;
+  end;
+
+  TDrapeFitReport = record
+    // The frame of the simulation it is from
+    Frame: integer;
+    HasBody: boolean;
+    Copies: array of TDrapeFitCopy;
   end;
 
 // The scene file a drape file is exported to by default: NAME.blender.json
@@ -82,10 +96,19 @@ function DrapeExportHash(const SceneText, PiecesText, BodyText: string): string;
 // written.
 function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; out Problems: TDrapeProblemArray;
   out ErrorMessage: string): boolean;
+// How the drape fits, from the result Blender wrote for its export to
+// SceneFile. The export is made again in memory, at the scene's spacing, so a
+// result is used only while the drape and its patterns are as they were
+// exported. False, with a message, when there is no export or result, or the
+// result is of another export.
+function DrapeFitReport(Drape: TDrape; const SceneFile: string; out Report: TDrapeFitReport; out ErrorMessage: string): boolean;
 
 resourcestring
   rsDrapeExportNoScript = 'The Blender script is missing from the program''s data folder, so %s was not written';
   rsDrapeExportNotMeshed = '%s: %s (copy %d) could not be meshed, so it is left out';
+  rsDrapeFitNoExport = 'The drape has not been exported to %s. Drape it in Blender first';
+  rsDrapeFitBadScene = '%s is not a Blender scene of OpenSloper''s';
+  rsDrapeFitNoResult = 'There is no drape result beside %s. Drape it in Blender first';
 
 implementation
 
@@ -459,6 +482,94 @@ begin
   end
   else
     Result := ReadTextFile(ScriptSource, Script, ErrorMessage) and WriteTextFile(Files.Script, Script, ErrorMessage);
+end;
+
+// The spacing the scene at SceneFile was meshed at
+function SceneSpacing(const SceneFile: string; out Spacing: double; out ErrorMessage: string): boolean;
+var
+  Text, FormatName: string;
+  Root: TJSONObject;
+begin
+  Spacing := DEFAULT_MESH_SPACING;
+  Result := ReadTextFile(SceneFile, Text, ErrorMessage) and ParseJSONObject(Text, Root, ErrorMessage);
+  if not Result then
+    Exit;
+  try
+    Result := GetJSONString(Root, 'format', FormatName) and (FormatName = BLENDER_FORMAT) and
+      GetJSONNumber(Root, 'spacing', Spacing) and (Spacing > 0);
+    if not Result then
+      ErrorMessage := Format(rsDrapeFitBadScene, [SceneFile]);
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+function DrapeFitReport(Drape: TDrape; const SceneFile: string; out Report: TDrapeFitReport; out ErrorMessage: string): boolean;
+var
+  Files: TDrapeExportFiles;
+  Spacing: double;
+  Exported: TDrapeExport;
+  Pieces, Body, Hash: string;
+  FitPieces: TFitPieceArray;
+  Draped: TDrapeResult;
+  Surface: TBodySurface;
+  Fits: TCopyFitArray;
+  Index, Item: integer;
+  Piece: TPieceObject;
+begin
+  Report := Default(TDrapeFitReport);
+  ErrorMessage := '';
+  Files := DrapeExportFiles(SceneFile);
+  if not FileExists(Files.Scene) then
+  begin
+    ErrorMessage := Format(rsDrapeFitNoExport, [Files.Scene]);
+    Exit(False);
+  end;
+  if not FileExists(Files.Draped) then
+  begin
+    ErrorMessage := Format(rsDrapeFitNoResult, [Files.Scene]);
+    Exit(False);
+  end;
+  if not SceneSpacing(Files.Scene, Spacing, ErrorMessage) or not LoadDrapeResult(Files.Draped, Draped, ErrorMessage) then
+    Exit(False);
+  Exported := BuildDrapeExport(Drape, Spacing);
+  Pieces := DrapePiecesOBJ(Drape, Exported);
+  Body := '';
+  if Exported.HasBody then
+    Body := BodyOBJ(Exported.Body);
+  // As ExportTexts works it out for the files written
+  Hash := DrapeExportHash(SceneText(Drape, Exported, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing, ''),
+    Pieces, Body);
+  FitPieces := nil;
+  SetLength(FitPieces, Length(Exported.ObjectItems));
+  for Index := 0 to High(Exported.ObjectItems) do
+  begin
+    Item := Exported.ObjectItems[Index];
+    Drape.FindPiece(Drape.Items[Item].Piece, Piece);
+    FitPieces[Index].Mesh := Exported.Meshing.Meshes[Item];
+    FitPieces[Index].Grain := FitGrain(Piece);
+  end;
+  Surface := nil;
+  if Exported.HasBody then
+    Surface := TBodySurface.Create(Exported.Body);
+  try
+    Result := ComputeDrapeFit(FitPieces, Draped, Hash, Surface, Fits, ErrorMessage);
+  finally
+    FreeAndNil(Surface);
+  end;
+  if not Result then
+    Exit;
+  Report.Frame := Draped.Frame;
+  Report.HasBody := Exported.HasBody;
+  SetLength(Report.Copies, Length(Exported.ObjectItems));
+  for Index := 0 to High(Exported.ObjectItems) do
+  begin
+    Item := Exported.ObjectItems[Index];
+    Drape.FindPiece(Drape.Items[Item].Piece, Piece);
+    Report.Copies[Index].Name := DrapeObjectName(Drape, Item);
+    Report.Copies[Index].Summary := SummarizeCopyFit(Drape.FindSource(Drape.Items[Item].Piece.SourceId).Pattern, Piece,
+      FitPieces[Index], Fits[Index]);
+  end;
 end;
 
 end.

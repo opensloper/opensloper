@@ -4,7 +4,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md). `opensloper-d
 
 **A separate app.** The design app stays a 2D drafting app, and a garment is often made from several patterns, so placing pieces in 3D is a fourth app, not a tab of the design app. Like the publish app it imports one or more patterns, each with a measurement set and size, keeps in step with their saved files and owns its own file; nothing is written back to a pattern, so no 3D data is stored in one. The Garment tab is the quick flat look at one pattern; the drape app is for fit and drape.
 
-**Blender does the simulation.** Writing a cloth simulator (sewing constraints, body and self-collision) is a multi-year effort, so the app writes what Blender needs and runs it: triangulated piece meshes and the body (OBJ), a JSON scene with placements, seam pairs, materials and fabrics, and a fixed Python script. The placement maths, body, mesher, seam pairing and writer are core and output code, so the CLI writes and runs the same files (`opensloper-cli drape DRAPE [-o FILE] [--spacing=MM] [--run]`).
+**Blender does the simulation.** Writing a cloth simulator (sewing constraints, body and self-collision) is a multi-year effort, so the app writes what Blender needs and runs it: triangulated piece meshes and the body (OBJ), a JSON scene with placements, seam pairs, materials and fabrics, and a fixed Python script. The placement maths, body, mesher, seam pairing and writer are core and output code, so the CLI writes and runs the same files (`opensloper-cli drape DRAPE [-o FILE] [--spacing=MM] [--run] [--fit]`).
 
 ## Placement
 
@@ -90,6 +90,17 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
     - The nearest point on the body's triangles, found through a grid of cells, about 32 along the body's longest side.
     - The sign comes from the nearest triangle's outward normal. Where several triangles are as near (an edge or corner), the one the vertex is most squarely in front of or behind decides.
     - A drape with no body has no ease.
+  - **The summary, for each copy** (`SummarizeCopyFit`). Stretch is the largest principal stretch.
+    - Stretch over 95% of the area: the least stretch that 95% of the drafted area is at or below, each triangle weighted by its area.
+    - The most stretch, placed at its triangle's middle, and the least ease, at its vertex.
+    - Each is placed by the nearest seam or edge (`NearestSeamOrEdge`): the piece's outline edge nearest the point, by the seam it is sewn in, else by the edge's own name, with the distance.
+    - On a fold, the half opened out mirrors the piece, so the point is measured from across the fold too.
+  - **From the files** (`DrapeFitReport`, in `Sloper.Output.DrapeExport`). It reads the spacing from the scene file, makes the export again in memory at that spacing, works out its hash, and loads the result beside the scene. The drape app's Fit tab and API can use it as the CLI does.
+  - **`opensloper-cli drape DRAPE --fit`** prints the summary.
+    - Alone, it reads the last export's result and writes nothing. `--spacing` is refused, as the scene file gives it.
+    - With `--run`, it prints once Blender has finished.
+    - `--json` prints it as JSON, stretch in percent and ease in mm. It is refused with `--run`, as Blender's progress is printed too.
+    - No export, no result, or a result of another export: a message saying to drape it in Blender, and exit code 1.
 
 Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none), which also checks the result against the scene.
 

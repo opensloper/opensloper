@@ -28,8 +28,10 @@
 // The meshes are the drape's flat meshes (Sloper.Core.DrapeMesh), in the order
 // the export writes its objects, and the hash the caller works out for that
 // export: a result of another export is refused, never shown on the wrong
-// mesh. Drafted coordinates, mm; the result and the body in Blender's axes,
-// mm. No LCL dependency.
+// mesh. A summary of each copy gives its stretch at the 95th percentile by
+// area, its most stretch and its least ease, each with the seam or edge it is
+// nearest. Drafted coordinates, mm; the result and the body in Blender's
+// axes, mm. No LCL dependency.
 unit Sloper.Core.DrapeFit;
 
 {$mode ObjFPC}{$H+}
@@ -37,7 +39,13 @@ unit Sloper.Core.DrapeFit;
 interface
 
 uses
-  Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.Piece;
+  Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.Piece,
+  Sloper.Core.Pattern;
+
+const
+  // The share of a copy's area the summary's stretch covers: 95% of it is
+  // stretched no more
+  FIT_STRETCH_SHARE = 0.95;
 
 type
   // One object of a result: the draped vertices of one placed copy, in the
@@ -89,8 +97,33 @@ type
 
   TCopyFitArray = array of TCopyFit;
 
+  // Where on a piece something is: by the seam its nearest edge is sewn in,
+  // or by that edge when it is in no seam
+  TFitPlaceKind = (fpNone, fpSeam, fpEdge);
+
+  TFitPlace = record
+    Kind: TFitPlaceKind;
+    // The seam's or edge's name, as the pattern shows it
+    Name: string;
+    // How far from it, mm
+    Distance: double;
+  end;
+
+  // A copy's fit in a few numbers. Stretches are ratios, 1 as drafted.
+  TCopyFitSummary = record
+    // No more stretched than this over FIT_STRETCH_SHARE of its area
+    Stretch95: double;
+    MostStretch: double;
+    MostStretchNear: TFitPlace;
+    // Without a body there is no ease
+    HasEase: boolean;
+    LeastEase: double;
+    LeastEaseNear: TFitPlace;
+  end;
+
   // The body's surface, for distances to it. Triangles are kept in a grid of
-  // cells, so a distance looks only at the triangles nearby.
+  // cells, so a distance looks only at the triangles nearby. A distance marks
+  // the triangles it measures, so one surface serves one thread at a time.
   TBodySurface = class
   private
     FMesh: TBodyMesh;
@@ -101,8 +134,14 @@ type
     FCounts: array[0..2] of integer;
     // The triangles each cell's box touches, the cells numbered x first
     FCells: array of array of integer;
+    // The query each triangle was last measured in, so a triangle in several
+    // cells is measured once
+    FSeen: array of integer;
+    FQuery: integer;
     function CellIndex(AX, AY, AZ: integer): integer;
     function CellOf(Value: double; Axis: integer): integer;
+    // How far Point is from the cell's box, 0 inside it
+    function CellDistance(const Point: TVec3; AX, AY, AZ: integer): double;
   public
     // Mesh must be watertight with outward normals, as BuildBodyForm makes it,
     // and have at least one triangle
@@ -132,6 +171,16 @@ function TriangleStretch(const Rest0, Rest1, Rest2: TVec2; const Draped0, Draped
 function ComputeDrapeFit(const Pieces: TFitPieceArray; const DrapeResult: TDrapeResult; const ExpectedHash: string;
   Body: TBodySurface; out Fits: TCopyFitArray; out ErrorMessage: string): boolean;
 
+// The largest stretch that Share of the mesh's drafted area is stretched no
+// more than, the triangles weighted by their area
+function StretchPercentile(const Mesh: TFlatMesh; const Stretch: TTriangleStretchArray; Share: double): double;
+// The seam or edge of the piece nearest Point, as drafted. On a fold, the half
+// opened out is the mirror image of the piece, so its point is measured from
+// across the fold too.
+function NearestSeamOrEdge(Pattern: TPattern; Piece: TPieceObject; const Point: TVec2): TFitPlace;
+// The summary of a copy of Piece, from its fit maps
+function SummarizeCopyFit(Pattern: TPattern; Piece: TPieceObject; const FitPiece: TFitPiece; const Fit: TCopyFit): TCopyFitSummary;
+
 resourcestring
   rsDrapeResultWrongFormat = 'This is not a drape result';
   rsDrapeResultUnits = 'Units "%s" are not supported; use mm';
@@ -145,7 +194,7 @@ implementation
 
 uses
   SysUtils, Math, fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.FileLimits, Sloper.Core.FileCheck,
-  Sloper.Core.FileVersions;
+  Sloper.Core.FileVersions, Sloper.Core.Draft, Sloper.Core.Seam;
 
 const
   // About how many cells the body's longest side is divided into
@@ -160,6 +209,8 @@ const
   // A vertex's coordinates: x, y and z
   VERTEX_COORDINATES = 3;
   MM_UNITS = 'mm';
+  // Halvings that find a percentile's stretch, far finer than it is shown
+  PERCENTILE_STEPS = 60;
 
 function DrapeResultVersions: TFormatVersions;
 begin
@@ -383,6 +434,8 @@ begin
     FCounts[Axis] := Floor((Coordinate(Highest, Axis) - Coordinate(Lowest, Axis)) / FCellSize) + 1;
   SetLength(FCells, FCounts[0] * FCounts[1] * FCounts[2]);
   SetLength(FNormals, Length(Mesh.Triangles));
+  SetLength(FSeen, Length(Mesh.Triangles));
+  FQuery := 0;
   for Index := 0 to High(Mesh.Triangles) do
   begin
     Triangle := Mesh.Triangles[Index];
@@ -425,6 +478,20 @@ begin
   Result := EnsureRange(Floor((Value - Lowest) / FCellSize), 0, FCounts[Axis] - 1);
 end;
 
+function TBodySurface.CellDistance(const Point: TVec3; AX, AY, AZ: integer): double;
+
+  function Gap(Value, Lowest: double; Cell: integer): double;
+  var
+    Low: double;
+  begin
+    Low := Lowest + Cell * FCellSize;
+    Result := Max(Max(Low - Value, Value - (Low + FCellSize)), 0);
+  end;
+
+begin
+  Result := Sqrt(Sqr(Gap(Point.X, FLowest.X, AX)) + Sqr(Gap(Point.Y, FLowest.Y, AY)) + Sqr(Gap(Point.Z, FLowest.Z, AZ)));
+end;
+
 function TBodySurface.SignedDistance(const Point: TVec3): double;
 var
   Centre: array[0..2] of integer;
@@ -434,6 +501,7 @@ var
   Triangle: TBodyTriangle;
   Offset: TVec3;
 begin
+  Inc(FQuery);
   Centre[0] := CellOf(Point.X, 0);
   Centre[1] := CellOf(Point.Y, 1);
   Centre[2] := CellOf(Point.Z, 2);
@@ -454,9 +522,15 @@ begin
         begin
           if Max(Max(Abs(CellX - Centre[0]), Abs(CellY - Centre[1])), Abs(CellZ - Centre[2])) <> Ring then
             Continue;
+          // Nothing in a cell farther off than the nearest found can be nearer
+          if Found and (CellDistance(Point, CellX, CellY, CellZ) > Best + DISTANCE_TIE) then
+            Continue;
           Cell := CellIndex(CellX, CellY, CellZ);
           for Index in FCells[Cell] do
           begin
+            if FSeen[Index] = FQuery then
+              Continue;
+            FSeen[Index] := FQuery;
             Triangle := FMesh.Triangles[Index];
             Offset := Point - NearestOnTriangle(Point, FMesh.Vertices[Triangle.First], FMesh.Vertices[Triangle.Second],
               FMesh.Vertices[Triangle.Third]);
@@ -536,6 +610,158 @@ begin
     end;
   end;
   Result := True;
+end;
+
+function TriangleArea(const Mesh: TFlatMesh; const Triangle: TMeshTriangle): double;
+var
+  First, Second: TVec2;
+begin
+  First := Mesh.Points[Triangle.Second] - Mesh.Points[Triangle.First];
+  Second := Mesh.Points[Triangle.Third] - Mesh.Points[Triangle.First];
+  Result := Abs(First.X * Second.Y - Second.X * First.Y) / 2;
+end;
+
+function StretchPercentile(const Mesh: TFlatMesh; const Stretch: TTriangleStretchArray; Share: double): double;
+var
+  Index, Step: integer;
+  Total, Below, Lowest, Highest, Middle: double;
+  Areas: array of double;
+begin
+  if Length(Stretch) = 0 then
+    Exit(1);
+  Areas := nil;
+  SetLength(Areas, Length(Stretch));
+  Total := 0;
+  Lowest := Stretch[0].Largest;
+  Highest := Stretch[0].Largest;
+  for Index := 0 to High(Stretch) do
+  begin
+    Areas[Index] := TriangleArea(Mesh, Mesh.Triangles[Index]);
+    Total := Total + Areas[Index];
+    Lowest := Min(Lowest, Stretch[Index].Largest);
+    Highest := Max(Highest, Stretch[Index].Largest);
+  end;
+  // The area at or below a stretch only grows with it, so halving the range
+  // closes in on the least stretch that has Share of the area at or below it
+  for Step := 1 to PERCENTILE_STEPS do
+  begin
+    Middle := (Lowest + Highest) / 2;
+    Below := 0;
+    for Index := 0 to High(Stretch) do
+      if Stretch[Index].Largest <= Middle then
+        Below := Below + Areas[Index];
+    if Below >= Share * Total then
+      Highest := Middle
+    else
+      Lowest := Middle;
+  end;
+  Result := Highest;
+end;
+
+// The edge's or seam's name for the edge at PathIndex of the piece's path
+function PlaceOf(Pattern: TPattern; Piece: TPieceObject; PathIndex: integer; Distance: double): TFitPlace;
+var
+  Index: integer;
+  Seam: TSeamObject;
+  Entry: TSeamEntry;
+  EdgeKey: string;
+  Node: TObject;
+begin
+  Result.Distance := Distance;
+  EdgeKey := Piece.Path[PathIndex].EdgeKey;
+  for Index := 0 to Pattern.ObjectCount - 1 do
+    if Pattern.Objects[Index] is TSeamObject then
+    begin
+      Seam := TSeamObject(Pattern.Objects[Index]);
+      for Entry in Concat(Seam.SideA, Seam.SideB) do
+        if (Entry.PieceKey = Piece.Key) and (Entry.EdgeKey = EdgeKey) then
+        begin
+          Result.Kind := fpSeam;
+          Result.Name := Seam.DisplayName;
+          Exit;
+        end;
+    end;
+  Result.Kind := fpEdge;
+  Node := Pattern.FindNode(EdgeKey);
+  if Node is TDraftObject then
+    Result.Name := TDraftObject(Node).DisplayName
+  else
+    Result.Name := EdgeKey;
+end;
+
+function NearestSeamOrEdge(Pattern: TPattern; Piece: TPieceObject; const Point: TVec2): TFitPlace;
+var
+  Outline: TVec2Array;
+  Starts: TPieceEdgeStarts;
+  Points: array of TVec2;
+  PathIndex, Segment, Last: integer;
+  Distance, Best: double;
+  Edge: TLine2;
+  Measured: TVec2;
+begin
+  Result := Default(TFitPlace);
+  Outline := Piece.Outline;
+  Starts := Piece.EdgeStarts;
+  if (Length(Outline) < 2) or (Length(Starts) <> Length(Piece.Path)) then
+    Exit;
+  Points := [Point];
+  if Piece.OnFold then
+    Insert(MirrorPoint(Point, Piece.FoldLine.P1, Piece.FoldLine.P2), Points, 1);
+  Best := Infinity;
+  for PathIndex := 0 to High(Starts) do
+  begin
+    if PathIndex < High(Starts) then
+      Last := Starts[PathIndex + 1]
+    else
+      Last := Length(Outline);
+    for Segment := Starts[PathIndex] to Last - 1 do
+    begin
+      Edge := Line2(Outline[Segment], Outline[(Segment + 1) mod Length(Outline)]);
+      for Measured in Points do
+      begin
+        Distance := (Measured - Edge.ClosestPoint(Measured, False)).Length;
+        if Distance < Best then
+        begin
+          Best := Distance;
+          Result := PlaceOf(Pattern, Piece, PathIndex, Distance);
+        end;
+      end;
+    end;
+  end;
+end;
+
+function SummarizeCopyFit(Pattern: TPattern; Piece: TPieceObject; const FitPiece: TFitPiece; const Fit: TCopyFit): TCopyFitSummary;
+var
+  Index, Most, Least: integer;
+  Triangle: TMeshTriangle;
+  Middle: TVec2;
+begin
+  Result := Default(TCopyFitSummary);
+  Result.Stretch95 := StretchPercentile(FitPiece.Mesh, Fit.Stretch, FIT_STRETCH_SHARE);
+  Result.MostStretch := 1;
+  Most := -1;
+  for Index := 0 to High(Fit.Stretch) do
+    if (Most < 0) or (Fit.Stretch[Index].Largest > Result.MostStretch) then
+    begin
+      Most := Index;
+      Result.MostStretch := Fit.Stretch[Index].Largest;
+    end;
+  if Most >= 0 then
+  begin
+    Triangle := FitPiece.Mesh.Triangles[Most];
+    Middle := (FitPiece.Mesh.Points[Triangle.First] + FitPiece.Mesh.Points[Triangle.Second] +
+      FitPiece.Mesh.Points[Triangle.Third]) * (1 / 3);
+    Result.MostStretchNear := NearestSeamOrEdge(Pattern, Piece, Middle);
+  end;
+  Result.HasEase := Length(Fit.Ease) > 0;
+  if not Result.HasEase then
+    Exit;
+  Least := 0;
+  for Index := 1 to High(Fit.Ease) do
+    if Fit.Ease[Index] < Fit.Ease[Least] then
+      Least := Index;
+  Result.LeastEase := Fit.Ease[Least];
+  Result.LeastEaseNear := NearestSeamOrEdge(Pattern, Piece, FitPiece.Mesh.Points[Least]);
 end;
 
 end.
