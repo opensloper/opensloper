@@ -28,7 +28,7 @@ uses
   SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement,
   Sloper.Core.DrapeFile, Sloper.Core.Measurements,
-  Sloper.Core.BodyForm, Sloper.Core.DrapeScene, Sloper.Document.DrapeDocument, Sloper.Core.Mesher;
+  Sloper.Core.BodyForm, Sloper.Core.DrapeScene, Sloper.Document.DrapeDocument, Sloper.Core.Mesher, Sloper.Core.DrapeWrap;
 
 type
   TTestGeometry3 = class(TOSTestCase)
@@ -98,6 +98,20 @@ type
     procedure TestClearancePushesOut;
     procedure TestLevelKeptInSpan;
     procedure TestZonesLieOnTheBody;
+  end;
+
+  // Curving a piece round a zone's ring (issue #202)
+  TTestDrapeWrap = class(TOSTestCase)
+  private
+    procedure AssertVecNear(const Msg: string; const Expected, Actual: TVec3; Tolerance: double = FINE_TOLERANCE);
+    function WaistWrap(Clearance, Spin: double): TZoneWrap;
+  published
+    procedure TestZonePointStays;
+    procedure TestLengthsKept;
+    procedure TestHeightUpThePart;
+    procedure TestFlatPastHalf;
+    procedure TestSpin;
+    procedure TestRoundAnArm;
   end;
 
   // A front and a back joined by a side seam, in a drape file
@@ -997,6 +1011,102 @@ begin
     end;
 end;
 
+{ TTestDrapeWrap }
+
+procedure TTestDrapeWrap.AssertVecNear(const Msg: string; const Expected, Actual: TVec3; Tolerance: double);
+begin
+  if not PointsNear3(Expected, Actual, Tolerance) then
+    Fail(Format('%s: expected (%.4f, %.4f, %.4f) but was (%.4f, %.4f, %.4f)', [Msg, Expected.X, Expected.Y, Expected.Z, Actual.X,
+      Actual.Y, Actual.Z]));
+end;
+
+function TTestDrapeWrap.WaistWrap(Clearance, Spin: double): TZoneWrap;
+var
+  Measures: TBodyMeasures;
+begin
+  Measures := DefaultBodyMeasures;
+  Result := ZoneWrap(ZonePoint(Measures, bzTorsoFront, Measures.WaistHeight, 0, Clearance), Clearance, Spin);
+end;
+
+procedure TTestDrapeWrap.TestZonePointStays;
+var
+  Wrap: TZoneWrap;
+begin
+  Wrap := WaistWrap(20, 0);
+  AssertVecNear('the zone point', Wrap.Point.Position, WrapPoint(Wrap, Vec3(0, 0, 0)));
+  AssertVecNear('turned or not', Wrap.Point.Position, WrapPoint(WaistWrap(20, 30), Vec3(0, 0, 0)));
+end;
+
+// Points a step apart across the piece stay a step apart round the ring,
+// and as far round it in all as across the piece
+procedure TTestDrapeWrap.TestLengthsKept;
+const
+  STEP = 2;
+var
+  Wrap: TZoneWrap;
+  Across: integer;
+  Total: double;
+begin
+  Wrap := WaistWrap(20, 0);
+  Total := 0;
+  for Across := -150 to 149 do
+    Total := Total + Distance3(WrapPoint(Wrap, Vec3(Across * STEP, 0, 0)), WrapPoint(Wrap, Vec3((Across + 1) * STEP, 0, 0)));
+  AssertNear('600 mm round', 600, Total, 0.01);
+  AssertTrue('round the body: the ends come back', WrapPoint(Wrap, Vec3(300, 0, 0)).Y > Wrap.Point.Position.Y + 50);
+  AssertTrue('to the body''s left', WrapPoint(Wrap, Vec3(100, 0, 0)).X > 0);
+end;
+
+procedure TTestDrapeWrap.TestHeightUpThePart;
+var
+  Wrap: TZoneWrap;
+begin
+  Wrap := WaistWrap(20, 0);
+  AssertVecNear('straight up', WrapPoint(Wrap, Vec3(80, 0, 0)) + Vec3(0, 0, 120), WrapPoint(Wrap, Vec3(80, 0, 120)));
+end;
+
+// Past a quarter of the ring either way the piece goes on flat, along the
+// tangent
+procedure TTestDrapeWrap.TestFlatPastHalf;
+var
+  Wrap: TZoneWrap;
+  Quarter: double;
+  Side: integer;
+  Edge, Further, Furthest: TVec3;
+const
+  SIDES: array[0..1] of integer = (-1, 1);
+begin
+  Wrap := WaistWrap(20, 0);
+  Quarter := Wrap.Perimeter / 4;
+  for Side in SIDES do
+  begin
+    Edge := WrapPoint(Wrap, Vec3(Side * Quarter, 0, 0));
+    Further := WrapPoint(Wrap, Vec3(Side * (Quarter + 50), 0, 0));
+    Furthest := WrapPoint(Wrap, Vec3(Side * (Quarter + 100), 0, 0));
+    AssertNear('50 on', 50, Distance3(Edge, Further), FINE_TOLERANCE);
+    AssertVecNear('in a straight line', Further - Edge, Furthest - Further, 1e-6);
+    AssertTrue('going backwards, not round', Further.Y > Edge.Y);
+  end;
+end;
+
+procedure TTestDrapeWrap.TestSpin;
+begin
+  // A quarter turn anticlockwise takes the piece's right up
+  AssertVecNear('right goes up', WrapPoint(WaistWrap(20, 0), Vec3(0, 0, 40)), WrapPoint(WaistWrap(20, 90), Vec3(40, 0, 0)));
+end;
+
+procedure TTestDrapeWrap.TestRoundAnArm;
+var
+  Measures: TBodyMeasures;
+  Point: TZonePoint;
+  Wrap: TZoneWrap;
+begin
+  Measures := DefaultBodyMeasures;
+  Point := ZonePoint(Measures, bzArmRightFront, Measures.ShoulderToElbow, 0, 10);
+  Wrap := ZoneWrap(Point, 10, 0);
+  AssertVecNear('up the arm', WrapPoint(Wrap, Vec3(0, 0, 0)) + ArmDirection(-1) * -50, WrapPoint(Wrap, Vec3(0, 0, 50)));
+  AssertNear('round the arm, square to it', 0, Dot3(WrapPoint(Wrap, Vec3(30, 0, 0)) - Point.Ring.Centre, ArmDirection(-1)), 1e-6);
+end;
+
 { TTestDrapeFile }
 
 procedure TTestDrapeFile.SetUp;
@@ -1826,5 +1936,6 @@ initialization
   RegisterTest(TTestDrapePlacement);
   RegisterTest(TTestBodyForm);
   RegisterTest(TTestBodyZones);
+  RegisterTest(TTestDrapeWrap);
   RegisterTest(TTestDrapeFile);
 end.

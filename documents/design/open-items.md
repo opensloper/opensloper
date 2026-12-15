@@ -79,9 +79,12 @@ Agreed, but not built.
     - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
     - `wrap`: true by default. The piece is curved around the body.
   - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
-  - Built so far (C1, C2): the zones and their points, and placements with a zone in the drape file and `set_placement`.
+  - Built so far (C1 to C3): the zones and their points, placements with a zone in the drape file and `set_placement`, and the wrap in the export.
     - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
-    - Without `wrap`, and until C3 bends pieces, the piece lies flat: the anchor at the zone point, the right side facing out, the top up the part, then turned by `spin`.
+    - The point of the piece on the zone point is its anchor, except on a fold: there it is the fold line level with the anchor, so the piece opened out is centred on the zone.
+    - Without `wrap` the piece lies flat: that point on the zone point, the right side facing out, the top up the part, then turned by `spin`.
+    - With `wrap`, `Sloper.Core.DrapeWrap` measures the ring grown out by the clearance at 2048 points. A point of the piece goes as far round it as it is across the piece, after `spin`. Past a quarter of the ring either way it goes on along the tangent.
+    - The 3D view still draws a wrapped piece flat (C5), and Blender takes its curved shape as the rest shape until C4.
     - A level that fails puts the piece halfway along its zone, and the problems list says why. So do a zone with no body, an arm zone on a body without arms, and a level past the zone's ends.
     - Moving, turning or aligning a piece places it freely again.
   - With `wrap`, the exporter bends the piece mesh around the ring at the anchor's level, grown outward by `clearance`.
