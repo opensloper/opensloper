@@ -65,6 +65,7 @@ type
     procedure TestTurnedPlacementKeepsAnchor;
     procedure TestRoundBodyKeepsFacingOut;
     procedure TestSnappedAngle;
+    procedure TestFacingPlacement;
   end;
 
   TTestBodyForm = class(TOSTestCase)
@@ -125,6 +126,12 @@ type
     procedure TestGuessPlacesEverything;
     procedure TestGuessMirrorsPair;
     procedure TestProblems;
+    procedure TestZonePlacement;
+    procedure TestZoneSaveAndLoad;
+    procedure TestZoneFollowsTheGap;
+    procedure TestZoneProblems;
+    procedure TestRefusesBadZones;
+    procedure TestPlaceLeavesTheZone;
     procedure TestGuessUsesTheBody;
     procedure TestMissingBodyFile;
     procedure TestSceneBackToFront;
@@ -165,7 +172,7 @@ type
 implementation
 
 uses
-  Classes, Math, Sloper.Core.FileLimits, Sloper.Core.JSON;
+  Classes, Math, Sloper.Core.FileLimits, Sloper.Core.JSON, Sloper.Core.Formula;
 
 function PolylineLength3(const Points: TVec3Array): double;
 var
@@ -286,6 +293,28 @@ begin
   Moved := RoundBodyPlacement(Placement, 180);
   AssertVecNear('behind', Vec3(0, 200, 900), Moved.Position, EXACT_TOLERANCE);
   AssertVecNear('facing the back', Vec3(0, 1, 0), PlacedNormal(Moved), EXACT_TOLERANCE);
+end;
+
+// Issue #202: a piece placed facing a direction, its top up, turned in its
+// own plane
+procedure TTestDrapePlacement.TestFacingPlacement;
+var
+  Placement: TDrapePlacement;
+  Turn: TMat3;
+begin
+  Placement := FacingPlacement(Vec3(1, 2, 3), Vec3(0, -1, 0), Vec3(0, 0, 1), 0);
+  AssertVecNear('facing the front is unturned', Vec3(0, 0, 0), Placement.Rotation, FINE_TOLERANCE);
+  AssertVecNear('at the position', Vec3(1, 2, 3), Placement.Position, EXACT_TOLERANCE);
+  Placement := FacingPlacement(Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(0, 0, 1), 0);
+  AssertVecNear('facing the body''s left', Vec3(1, 0, 0), PlacedNormal(Placement), FINE_TOLERANCE);
+  AssertVecNear('top up', Vec3(0, 0, 1), PlacementMatrix(Placement).Apply(Vec3(0, 0, 1)), FINE_TOLERANCE);
+  // Seen from the front, a quarter turn anticlockwise takes its right (+X) up
+  Turn := PlacementMatrix(FacingPlacement(Vec3(0, 0, 0), Vec3(0, -1, 0), Vec3(0, 0, 1), 90));
+  AssertVecNear('spun', Vec3(0, 0, 1), Turn.Apply(Vec3(1, 0, 0)), FINE_TOLERANCE);
+  AssertVecNear('still facing the front', Vec3(0, -1, 0), Turn.Apply(Vec3(0, -1, 0)), FINE_TOLERANCE);
+  // Up an arm that leans out: the top follows it
+  Placement := FacingPlacement(Vec3(0, 0, 0), Vec3(0, -1, 0), ArmDirection(1) * -1, 0);
+  AssertVecNear('top up the arm', ArmDirection(1) * -1, PlacementMatrix(Placement).Apply(Vec3(0, 0, 1)), FINE_TOLERANCE);
 end;
 
 procedure TTestDrapePlacement.TestSnappedAngle;
@@ -1228,6 +1257,163 @@ begin
   PlacedExtent(BackCopy(2), OtherLow, OtherHigh);
   AssertNear('mirror image', -High.X, OtherLow.X, FINE_TOLERANCE);
   AssertNear('mirror image far side', -Low.X, OtherHigh.X, FINE_TOLERANCE);
+end;
+
+// Issue #202: a piece in a zone goes on the body there, facing out, and
+// follows the level's formula
+procedure TTestDrapeFile.TestZonePlacement;
+var
+  Measures: TBodyMeasures;
+  Expected: TZonePoint;
+  Zone: TDrapeZonePlacement;
+  Level: double;
+  Err: string;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#Waist'));
+  AssertTrue('in the zone', FDrape.Items[0].InZone);
+  FDrape.BodyMeasures(Measures);
+  Expected := ZonePoint(Measures, bzTorsoFront, Measures.WaistHeight, 0, DEFAULT_DRAPE_GAP);
+  AssertVecNear3('at the waist, the gap out', Expected.Position, FDrape.Items[0].Placement.Position);
+  AssertVecNear3('facing out', Vec3(0, -1, 0), PlacedNormal(FDrape.Items[0].Placement));
+  Zone := ZonePlacementAt(bzTorsoLeft, '#waist - 100');
+  Zone.Clearance := 35;
+  Zone.HasClearance := True;
+  Zone.Wrap := False;
+  FDrape.PlaceInZone(FrontCopy, Zone);
+  AssertEquals('moved, not added', 1, Length(FDrape.Items));
+  AssertTrue('level', FDrape.ZoneLevel(FDrape.Items[0].Zone, Level, Err));
+  AssertNear('100 below the waist', Measures.WaistHeight - 100, Level, FINE_TOLERANCE);
+  Expected := ZonePoint(Measures, bzTorsoLeft, Measures.WaistHeight - 100, 0, 35);
+  AssertVecNear3('on the left side', Expected.Position, FDrape.Items[0].Placement.Position);
+  AssertVecNear3('facing the left', Vec3(1, 0, 0), PlacedNormal(FDrape.Items[0].Placement));
+  AssertNear('35 out', 35, Distance3(Expected.Surface, FDrape.Items[0].Placement.Position), FINE_TOLERANCE);
+  Zone := ZonePlacementAt(bzLegRightBack, '#knee');
+  Zone.Spin := 45;
+  FDrape.PlaceInZone(BackCopy, Zone);
+  AssertTrue('a leg''s level', FDrape.ZoneLevel(Zone, Level, Err));
+  AssertNear('down the leg', Measures.KneeHeight, FDrape.Items[1].Placement.Position.Z, FINE_TOLERANCE);
+  AssertVecNear3('facing the back', Vec3(0, 1, 0), PlacedNormal(FDrape.Items[1].Placement));
+  AssertFalse('no knee on the torso', FDrape.ZoneLevel(ZonePlacementAt(bzTorsoFront, '#knee'), Level, Err));
+  AssertEquals(Format(rsFormulaUnknownVariable, ['knee']), Err);
+end;
+
+procedure TTestDrapeFile.TestZoneSaveAndLoad;
+var
+  Loaded: TDrape;
+  Zone: TDrapeZonePlacement;
+  Text, Err: string;
+begin
+  Zone := ZonePlacementAt(bzArmLeftFront, '#elbow + 20');
+  Zone.Around := 15;
+  Zone.Spin := -30;
+  Zone.Clearance := 12;
+  Zone.HasClearance := True;
+  Zone.Wrap := False;
+  FDrape.PlaceInZone(FrontCopy, Zone);
+  FDrape.PlaceInZone(BackCopy, ZonePlacementAt(bzTorsoBack, '#bust'));
+  Text := FDrape.SaveToText;
+  AssertTrue('no position for a zone', Pos('"position"', Text) = 0);
+  AssertEquals('defaults left out', 2, Length(Text.Split(['"around"'])));
+  AssertEquals('wrap left out', 2, Length(Text.Split(['"wrap"'])));
+  Loaded := TDrape.Create;
+  try
+    AssertTrue(Err, Loaded.LoadFromText(Text, Err));
+    AssertTrue('in a zone', Loaded.Items[0].InZone);
+    AssertTrue('the arm', Loaded.Items[0].Zone.Zone = bzArmLeftFront);
+    AssertEquals('#elbow + 20', Loaded.Items[0].Zone.Level);
+    AssertNear('around', 15, Loaded.Items[0].Zone.Around, EXACT_TOLERANCE);
+    AssertNear('spin', -30, Loaded.Items[0].Zone.Spin, EXACT_TOLERANCE);
+    AssertTrue('clearance', Loaded.Items[0].Zone.HasClearance);
+    AssertNear('clearance', 12, Loaded.Items[0].Zone.Clearance, EXACT_TOLERANCE);
+    AssertFalse('flat', Loaded.Items[0].Zone.Wrap);
+    AssertFalse('the gap', Loaded.Items[1].Zone.HasClearance);
+    AssertTrue('wrapped', Loaded.Items[1].Zone.Wrap);
+    AssertVecNear3('placed as it was', FDrape.Items[0].Placement.Position, Loaded.Items[0].Placement.Position);
+    AssertVecNear3('turned as it was', FDrape.Items[0].Placement.Rotation, Loaded.Items[0].Placement.Rotation);
+    AssertEquals('the same text', Text, Loaded.SaveToText);
+  finally
+    FreeAndNil(Loaded);
+  end;
+end;
+
+procedure TTestDrapeFile.TestZoneFollowsTheGap;
+var
+  Before: TVec3;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#hip'));
+  Before := FDrape.Items[0].Placement.Position;
+  FDrape.Gap := DEFAULT_DRAPE_GAP + 10;
+  FDrape.RefreshZones;
+  AssertNear('10 further out', -10, FDrape.Items[0].Placement.Position.Y - Before.Y, FINE_TOLERANCE);
+end;
+
+procedure TTestDrapeFile.TestZoneProblems;
+var
+  Problem: TDrapeProblem;
+  Texts: string;
+  Measures: TBodyMeasures;
+  First, Last: double;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#knee'));
+  FDrape.PlaceInZone(BackCopy, ZonePlacementAt(bzArmRightBack, '5000'));
+  FDrape.Body.NoArms := True;
+  Texts := '';
+  for Problem in FDrape.Problems do
+    Texts := Texts + Problem.Text + LineEnding;
+  AssertTrue(Texts, Pos(Format(rsDrapeZoneLevel, ['dress.sloper', 'Front', '#knee', Format(rsFormulaUnknownVariable, ['knee'])]),
+    Texts) > 0);
+  AssertTrue(Texts, Pos(Format(rsDrapeZoneNoArms, ['dress.sloper', 'Back', 'arm_right_back']), Texts) > 0);
+  FDrape.BodyMeasures(Measures);
+  ZoneSpan(Measures, bzArmRightBack, First, Last);
+  AssertTrue(Texts, Pos(Format(rsDrapeZoneOutside, ['dress.sloper', 'Back', '5000', 'arm_right_back', '0',
+    FormatFloat('0', Last)]), Texts) > 0);
+  // A level that fails puts the piece halfway along the zone
+  ZoneSpan(Measures, bzTorsoFront, First, Last);
+  AssertNear('halfway', (First + Last) / 2, FDrape.Items[0].Placement.Position.Z, FINE_TOLERANCE);
+  FDrape.Body.Kind := bkNone;
+  Texts := '';
+  for Problem in FDrape.Problems do
+    Texts := Texts + Problem.Text + LineEnding;
+  AssertTrue(Texts, Pos(Format(rsDrapeZoneNoBody, ['dress.sloper', 'Front', 'torso_front']), Texts) > 0);
+end;
+
+procedure TTestDrapeFile.TestRefusesBadZones;
+
+  procedure Refused(const Msg, Placement: string);
+  var
+    Loaded: TDrape;
+    Err: string;
+  begin
+    Loaded := TDrape.Create;
+    try
+      AssertFalse(Msg, Loaded.LoadFromText('{"format": "drape", "version": 1, "sources": [{"id": 1, "pattern": "a"}], ' +
+        '"placements": [{"source": 1, "piece": 3, ' + Placement + '}]}', Err));
+      AssertEquals(Msg, Format(rsDrapeBadZone, [1]), Err);
+    finally
+      FreeAndNil(Loaded);
+    end;
+  end;
+
+begin
+  Refused('unknown zone', '"zone": "torso", "level": "#waist"');
+  Refused('no level', '"zone": "torso_front"');
+  Refused('empty level', '"zone": "torso_front", "level": " "');
+  Refused('clearance', '"zone": "torso_front", "level": "#waist", "clearance": -1');
+  Refused('around', '"zone": "torso_front", "level": "#waist", "around": "left"');
+  Refused('wrap', '"zone": "torso_front", "level": "#waist", "wrap": 1');
+end;
+
+procedure TTestDrapeFile.TestPlaceLeavesTheZone;
+var
+  Placement: TDrapePlacement;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#waist'));
+  Placement := FDrape.Items[0].Placement;
+  Placement.Position.X := Placement.Position.X + 50;
+  FDrape.Place(FrontCopy, Placement);
+  AssertFalse('free again', FDrape.Items[0].InZone);
+  FDrape.RefreshZones;
+  AssertVecNear3('stays where it was put', Placement.Position, FDrape.Items[0].Placement.Position);
 end;
 
 procedure TTestDrapeFile.TestProblems;

@@ -91,7 +91,9 @@ resourcestring
     'render, from the front and the sides, when the arrangement matters: it ' +
     'numbers each piece by its index and draws a seam''s sides joined by thin orange lines, and a piece seen from its ' +
     'wrong side is paler. guess_placements places every waiting piece; round_body takes a piece round the body facing ' +
-    'out; align_to_seam puts a piece beside the piece it is sewn to. A garment that would slide off, as a skirt, needs ' +
+    'out; align_to_seam puts a piece beside the piece it is sewn to; set_placement with a zone (torso_front, arm_left_back, ' +
+    '...) and a level (#waist, #knee - 100) puts a piece on that part of the body, where it follows the body when the ' +
+    'measurements change. A garment that would slide off, as a skirt, needs ' +
     'an edge attached to the body (its waist) with attach_edge, drawn thick and green; with no body an attached edge is ' +
     'held where it is placed, so a bag hangs from it. set_arms leaves the figure''s arms out, for a full skirt that ' +
     'would catch on them. When you finish, say briefly what you changed.' +
@@ -104,7 +106,8 @@ resourcestring
   rsDrapeListPieces = 'Every placed copy of a piece, with its placement and which way its right side faces, and the copies ' +
     'waiting to be placed.';
   rsDrapeListPiecesReturns = '`placed`, each with `index`, `caption`, `source`, `piece`, `copy`, whether `mirrored`, its ' +
-    '`position` and `rotation` (x, y, z), `facing` (a unit vector) and the names of its `attached` edges; and `unplaced`, each with `caption`, `source`, ' +
+    '`position` and `rotation` (x, y, z), `facing` (a unit vector), the names of its `attached` edges and, when it is in a ' +
+    'zone, its `zone`, `level`, `around`, `clearance`, `spin` and `wrap`; and `unplaced`, each with `caption`, `source`, ' +
     '`piece` and `copy`';
   rsDrapeListSeams = 'The seams that join a placed piece to other placed pieces, darts left out: what align_to_seam takes.';
   rsDrapeListSeamsReturns = '`seams`, each with `id` and `name`';
@@ -131,7 +134,23 @@ resourcestring
   rsDrapeTurnY = 'About y, degrees';
   rsDrapeTurnZ = 'About z, last, degrees';
   rsDrapePieceReturns = 'The piece, as list_pieces gives it';
-  rsDrapeSetPlacement = 'Changes a placed piece''s placement; what is left out stays as it is.';
+  rsDrapeSetPlacement = 'Changes a placed piece''s placement; what is left out stays as it is. Either places it ' +
+    'freely, with x, y, z and turns, which takes it out of any zone, or in a zone of the body, with zone, level, ' +
+    'around, clearance, spin and wrap, where it follows the body when the measurements change.';
+  rsDrapeZone = 'The part of the body to place it on; needs level unless the piece is in a zone already';
+  rsDrapeLevel = 'Where on the zone, as a formula in mm: a height on the torso, a distance down an arm or a leg from ' +
+    'the armhole or the crotch. The zone''s levels are its variables: #crotch, #hip, #high_hip, #waist, #bust, ' +
+    '#armpit, #shoulder, #neck on the torso, #knee, #calf, #ankle on a leg, #elbow, #wrist on an arm; and the body''s ' +
+    'measurements, as @height_waist. For example #waist - 50';
+  rsDrapeAround = 'Degrees round the body from the zone''s centre, anticlockwise seen from above; from the front, 90 ' +
+    'reaches the body''s left side';
+  rsDrapeClearance = 'How far out from the body, mm; the gap when never given';
+  rsDrapeSpin = 'The piece''s turn in its own plane, degrees, anticlockwise seen from its right side';
+  rsDrapeWrap = 'Whether the piece is curved round the body (true when first placed in a zone) or placed flat';
+  rsDrapeZoneOrPosition = 'Give either a zone and its settings or x, y, z and turns, not both';
+  rsDrapeNeedsLevel = 'A level is needed to place a piece in a zone';
+  rsDrapeNotInZone = 'The piece is not in a zone: give zone to place it in one';
+  rsDrapeBadLevel = 'The level cannot be worked out: %s';
   rsDrapeIndex = 'The piece''s index, from list_pieces';
   rsDrapeTurnPiece = 'Turns a placed piece about its anchor, about one of the fixed axes.';
   rsDrapeAxis = 'The axis: x, y or z (the vertical)';
@@ -197,7 +216,7 @@ implementation
 uses
   Math, base64, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.PatternSources, Sloper.Core.DrapeFile,
   Sloper.Core.DrapeMesh, Sloper.API.Rpc, Sloper.API.Server, Sloper.Output.DrapeSVG, Sloper.Output.DraftPNG,
-  Sloper.Output.DrapeExport;
+  Sloper.Output.DrapeExport, Sloper.Core.BodyForm;
 
 const
   DEFAULT_RENDER_WIDTH = 1000;
@@ -239,6 +258,12 @@ begin
   AddApiMethod(Methods, 'set_placement', rsDrapeSetPlacement, rsDrapePieceReturns);
   AddApiParam(Methods, 'index', apWhole, True, rsDrapeIndex);
   PlacementParams(False);
+  AddApiParam(Methods, 'zone', apChoice, False, rsDrapeZone, string.Join(', ', BODY_ZONE_NAMES));
+  AddApiParam(Methods, 'level', apText, False, rsDrapeLevel);
+  AddApiParam(Methods, 'around', apNumber, False, rsDrapeAround);
+  AddApiParam(Methods, 'clearance', apNumber, False, rsDrapeClearance);
+  AddApiParam(Methods, 'spin', apNumber, False, rsDrapeSpin);
+  AddApiParam(Methods, 'wrap', apFlag, False, rsDrapeWrap);
   AddApiMethod(Methods, 'turn_piece', rsDrapeTurnPiece, rsDrapePieceReturns);
   AddApiParam(Methods, 'index', apWhole, True, rsDrapeIndex);
   AddApiParam(Methods, 'axis', apChoice, True, rsDrapeAxis, string.Join(', ', AXIS_NAMES));
@@ -378,6 +403,15 @@ begin
   Result.Add('position', Vec3JSON(Item.Placement.Position));
   Result.Add('rotation', Vec3JSON(Item.Placement.Rotation));
   Result.Add('facing', Vec3JSON(PlacedNormal(Item.Placement)));
+  if Item.InZone then
+  begin
+    Result.Add('zone', BODY_ZONE_NAMES[Item.Zone.Zone]);
+    Result.Add('level', Item.Zone.Level);
+    Result.Add('around', Item.Zone.Around);
+    Result.Add('clearance', Drape.ZoneClearance(Item.Zone));
+    Result.Add('spin', Item.Zone.Spin);
+    Result.Add('wrap', Item.Zone.Wrap);
+  end;
   Attached := TJSONArray.Create;
   Result.Add('attached', Attached);
   for EdgeKey in Item.Attached do
@@ -529,12 +563,64 @@ begin
   Result := ItemJSON(FDocument.Drape.IndexOf(Copy));
 end;
 
-function TDrapeApiServer.DoSetPlacement(Params: TJSONObject): TJSONData;
+function HasAnyParam(Params: TJSONObject; const Names: array of string): boolean;
 var
-  Index: integer;
+  Name: string;
 begin
+  for Name in Names do
+    if Assigned(Params.Find(Name)) then
+      Exit(True);
+  Result := False;
+end;
+
+function TDrapeApiServer.DoSetPlacement(Params: TJSONObject): TJSONData;
+const
+  FREE_PARAMS: array[0..5] of string = ('x', 'y', 'z', 'turnX', 'turnY', 'turnZ');
+  ZONE_PARAMS: array[0..5] of string = ('zone', 'level', 'around', 'clearance', 'spin', 'wrap');
+var
+  Drape: TDrape;
+  Index: integer;
+  Zone: TDrapeZonePlacement;
+  Level: double;
+  Err: string;
+begin
+  Drape := FDocument.Drape;
   Index := ItemIndex(Params);
-  PlaceItem(Index, PlacementParam(Params, FDocument.Drape.Items[Index].Placement), rsDrapeChangePlace);
+  if not HasAnyParam(Params, ZONE_PARAMS) then
+  begin
+    PlaceItem(Index, PlacementParam(Params, Drape.Items[Index].Placement), rsDrapeChangePlace);
+    Exit(ItemJSON(Index));
+  end;
+  if HasAnyParam(Params, FREE_PARAMS) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeZoneOrPosition);
+  if Drape.Items[Index].InZone then
+    Zone := Drape.Items[Index].Zone
+  else if not Assigned(Params.Find('zone')) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeNotInZone)
+  else if not Assigned(Params.Find('level')) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeNeedsLevel)
+  else
+    Zone := ZonePlacementAt(bzTorsoFront, '');
+  if Assigned(Params.Find('zone')) then
+    Zone.Zone := TBodyZone(ChoiceParam(Params, 'zone', BODY_ZONE_NAMES));
+  if Assigned(Params.Find('level')) then
+    Zone.Level := RequireString(Params, 'level');
+  OptionalNumber(Params, 'around', Zone.Around);
+  OptionalNumber(Params, 'spin', Zone.Spin);
+  if OptionalNumber(Params, 'clearance', Zone.Clearance) then
+  begin
+    if Zone.Clearance < 0 then
+      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['clearance']));
+    Zone.HasClearance := True;
+  end;
+  if Assigned(Params.Find('wrap')) then
+    Zone.Wrap := BooleanParam(Params, 'wrap');
+  // Refused before the change, so a level that would fail is never kept
+  if not Drape.ZoneLevel(Zone, Level, Err) then
+    raise EApiError.Create(RPC_REFUSED, Format(rsDrapeBadLevel, [Err]));
+  BeginChange(rsDrapeChangePlace);
+  Drape.PlaceInZone(Drape.Items[Index].Piece, Zone);
+  FDocument.EndChange;
   Result := ItemJSON(Index);
 end;
 

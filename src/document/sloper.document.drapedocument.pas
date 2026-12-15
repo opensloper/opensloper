@@ -111,8 +111,10 @@ begin
   inherited Destroy;
 end;
 
+// Every change ends here, so zone placements follow the body and the gap
 procedure TDrapeDocument.Changed;
 begin
+  FDrape.RefreshZones;
   if Assigned(FOnChange) then
     FOnChange(Self);
 end;

@@ -105,6 +105,11 @@ function RoundBodyPlacement(const Placement: TDrapePlacement; AngleDeg: double):
 function SnappedAngle(AngleDeg, Step: double): double;
 // A placement standing upright in front of the body, facing the viewer
 function UprightPlacement(const Position: TVec3): TDrapePlacement;
+// A placement with the anchor at Position, the right side of the fabric
+// facing Normal and the piece's top (drafted -y) towards Up, then turned by
+// Spin degrees in its own plane, anticlockwise seen from the right side.
+// Normal and Up are unit vectors square to each other.
+function FacingPlacement(const Position, Normal, Up: TVec3; Spin: double): TDrapePlacement;
 // The middle of a polygon's area; the middle of its extent when it has none
 function PolygonMiddle(const Points: TVec2Array): TVec2;
 // Where a piece goes to be sewn along a placed partner: its side of the seam,
@@ -240,6 +245,30 @@ begin
   SetLength(Result, Length(Points));
   for Index := 0 to High(Points) do
     Result[Index] := Turn.Apply(PieceFramePoint(Points[Index], Anchor, Mirrored)) + Placement.Position;
+end;
+
+// The frame's X goes to Up x Normal, its Y to -Normal (the right side faces
+// -Y) and its Z to Up: those are the matrix's columns
+function FacingPlacement(const Position, Normal, Up: TVec3; Spin: double): TDrapePlacement;
+var
+  Turn: TMat3;
+  Across: TVec3;
+
+  procedure SetColumn(Column: integer; const Value: TVec3);
+  begin
+    Turn.M[0, Column] := Value.X;
+    Turn.M[1, Column] := Value.Y;
+    Turn.M[2, Column] := Value.Z;
+  end;
+
+begin
+  Turn := Mat3Identity;
+  Across := Cross3(Up, Normal);
+  SetColumn(0, Across);
+  SetColumn(1, -Normal);
+  SetColumn(2, Up);
+  Result.Position := Position;
+  Result.Rotation := Mat3ToEuler(Mat3Then(Mat3TurnAbout(Normal, Spin), Turn));
 end;
 
 function PlacedNormal(const Placement: TDrapePlacement): TVec3;

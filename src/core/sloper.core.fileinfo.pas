@@ -184,9 +184,23 @@ resourcestring
   rsFileDrapeGap = 'How far pieces are placed off the body and apart across a seam';
   rsFileDrapePlacements = 'Where each copy of each piece is placed; a copy not listed is left out';
   rsFileDrapePosition = 'Where the piece''s anchor goes: x, y and z. The anchor is the middle of its grainline, else ' +
-    'the middle of its seam line''s extent';
+    'the middle of its seam line''s extent. Needed unless the piece is placed in a zone';
   rsFileDrapeRotation = 'The turns in degrees about x, then y, then z, anticlockwise looking from the positive end ' +
-    'of each axis: Blender''s XYZ Euler angles. Unturned, a piece stands upright facing -y, as drawn';
+    'of each axis: Blender''s XYZ Euler angles. Unturned, a piece stands upright facing -y, as drawn. Needed unless ' +
+    'the piece is placed in a zone';
+  rsFileDrapeZone = 'The part of the body the piece is placed on, instead of a position and rotation. Its anchor goes ' +
+    'on the body there, the right side facing out and the top up the part, so it follows the body when the ' +
+    'measurements change';
+  rsFileDrapeLevel = 'Needed with a zone: where on the zone, as a formula in mm. On the torso it is a height; on an arm ' +
+    'or a leg a distance down it from the armhole or the crotch. The zone''s levels are its variables: #crotch, #hip, ' +
+    '#high_hip, #waist, #bust, #armpit, #shoulder and #neck on the torso, #knee, #calf and #ankle on a leg, #elbow and ' +
+    '#wrist on an arm. The body''s measurements can be used too, as @height_waist';
+  rsFileDrapeAround = 'Degrees round the body from the zone''s centre, anticlockwise seen from above (from the ' +
+    'shoulder for an arm); 0 when left out. From the front, 90 reaches the body''s left side';
+  rsFileDrapeClearance = 'How far out from the body the anchor is placed; the gap when left out';
+  rsFileDrapeSpin = 'The piece''s turn in degrees in its own plane, anticlockwise seen from its right side, as for a ' +
+    'piece on the bias; 0 when left out';
+  rsFileDrapeWrap = 'Whether the piece is curved round the body; true when left out. False places it flat';
 
   rsFileBlenderTitle = 'Blender scene';
   rsFileBlenderSummary = 'Written by opensloper-cli drape from a drape file, for Blender''s cloth simulation, and never ' +
@@ -312,7 +326,8 @@ implementation
 
 uses
   SysUtils, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.TextFields,
-  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Tour, Sloper.Core.FileLimits;
+  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Tour, Sloper.Core.FileLimits,
+  Sloper.Core.BodyForm;
 
 const
   // As the apps name them; Sloper.Output.Layout is outside the core, so a test
@@ -886,8 +901,14 @@ begin
   R('placements[].source', mkWhole, rsFilePlacementSource);
   R('placements[].piece', mkWhole, rsFilePlacementPiece);
   M('placements[].copy', mkWhole, rsFilePlacementCopy);
-  R('placements[].position[]', mkSize, rsFileDrapePosition);
-  R('placements[].rotation[]', mkSize, rsFileDrapeRotation);
+  M('placements[].position[]', mkSize, rsFileDrapePosition);
+  M('placements[].rotation[]', mkSize, rsFileDrapeRotation);
+  M('placements[].zone', mkChoice, rsFileDrapeZone, Joined(BODY_ZONE_NAMES));
+  M('placements[].level', mkFormula, rsFileDrapeLevel);
+  M('placements[].around', mkSize, rsFileDrapeAround);
+  M('placements[].clearance', mkSize, rsFileDrapeClearance);
+  M('placements[].spin', mkSize, rsFileDrapeSpin);
+  M('placements[].wrap', mkFlag, rsFileDrapeWrap);
   M('placements[].attached[]', mkWhole, rsFileDrapeAttached);
 
   FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE);
