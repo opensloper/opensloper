@@ -1,0 +1,541 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// How a draped garment fits: the result Blender writes after a drape
+// (NAME.result.json, see the drape script), read and checked against the
+// meshes it was draped from, and the two fit maps worked out from it.
+// - Stretch, for each triangle: the flat triangle as drafted against the
+//   draped one. F = Ds Dm^-1, where Dm holds the drafted edges and Ds the
+//   draped ones; the principal stretches are the square roots of the
+//   eigenvalues of FᵀF, and the stretch along a direction g is |F g|.
+// - Ease, for each vertex: its distance to the body, signed by the body's
+//   outward normals, so a vertex inside the body is negative.
+// The meshes are the drape's flat meshes (Sloper.Core.DrapeMesh), in the order
+// the export writes its objects, and the hash the caller works out for that
+// export: a result of another export is refused, never shown on the wrong
+// mesh. Drafted coordinates, mm; the result and the body in Blender's axes,
+// mm. No LCL dependency.
+unit Sloper.Core.DrapeFit;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.Piece;
+
+type
+  // One object of a result: the draped vertices of one placed copy, in the
+  // order of its mesh's points
+  TDrapeResultObject = record
+    Name: string;
+    Vertices: TVec3Array;
+  end;
+
+  TDrapeResultObjectArray = array of TDrapeResultObject;
+
+  TDrapeResult = record
+    // The hash of the export it was draped from
+    Hash: string;
+    // The frame the vertices are from
+    Frame: integer;
+    Objects: TDrapeResultObjectArray;
+  end;
+
+  // A placed copy as it was exported: its flat mesh as drafted, and its grain
+  // as a direction of length 1 in the same frame
+  TFitPiece = record
+    Mesh: TFlatMesh;
+    Grain: TVec2;
+  end;
+
+  TFitPieceArray = array of TFitPiece;
+
+  // How much a triangle is stretched, as a ratio of its drafted size: 1 is
+  // as drafted, 1.05 is 5% longer, 0.9 is 10% shorter (compressed)
+  TTriangleStretch = record
+    // The principal stretches: the most and the least it is stretched in
+    // any direction
+    Largest, Smallest: double;
+    // Along the grain and across it
+    AlongGrain, AcrossGrain: double;
+  end;
+
+  TTriangleStretchArray = array of TTriangleStretch;
+
+  // The fit maps of one placed copy
+  TCopyFit = record
+    // One for each triangle of its mesh, in order
+    Stretch: TTriangleStretchArray;
+    // One for each vertex, in mm: positive outside the body, negative
+    // inside it; empty when the drape has no body
+    Ease: array of double;
+  end;
+
+  TCopyFitArray = array of TCopyFit;
+
+  // The body's surface, for distances to it. Triangles are kept in a grid of
+  // cells, so a distance looks only at the triangles nearby.
+  TBodySurface = class
+  private
+    FMesh: TBodyMesh;
+    // Outward, length 1, one for each triangle
+    FNormals: TVec3Array;
+    FLowest: TVec3;
+    FCellSize: double;
+    FCounts: array[0..2] of integer;
+    // The triangles each cell's box touches, the cells numbered x first
+    FCells: array of array of integer;
+    function CellIndex(AX, AY, AZ: integer): integer;
+    function CellOf(Value: double; Axis: integer): integer;
+  public
+    // Mesh must be watertight with outward normals, as BuildBodyForm makes it,
+    // and have at least one triangle
+    constructor Create(const Mesh: TBodyMesh);
+    // How far Point is from the surface: positive outside, negative inside
+    function SignedDistance(const Point: TVec3): double;
+  end;
+
+// The result in Text, as the drape script writes it; False with a message
+// when it is not one, or is over the result file's limits
+function ReadDrapeResult(const Text: string; out DrapeResult: TDrapeResult; out ErrorMessage: string): boolean;
+function LoadDrapeResult(const FileName: string; out DrapeResult: TDrapeResult; out ErrorMessage: string): boolean;
+// The way the piece's grain runs in its drafted frame, length 1: along its
+// grainline, or straight up the page when it has none, as GrainShape takes it.
+// On a fold, the half opened out is the mirror image; its grain is taken to
+// be the same, as it is for a fold along the grain.
+function FitGrain(Piece: TPieceObject): TVec2;
+// How the triangle drafted at Rest0..Rest2 is stretched when draped at
+// Draped0..Draped2, Grain having length 1. A triangle with no area as drafted
+// counts as unstretched.
+function TriangleStretch(const Rest0, Rest1, Rest2: TVec2; const Draped0, Draped1, Draped2: TVec3;
+  const Grain: TVec2): TTriangleStretch;
+// The fit maps of each piece, from DrapeResult. False with a message when the
+// result is not of this export: its hash is not ExpectedHash, or it has
+// another number of objects, or an object another number of vertices. Body
+// is nil when the drape has none, which leaves out the ease.
+function ComputeDrapeFit(const Pieces: TFitPieceArray; const DrapeResult: TDrapeResult; const ExpectedHash: string;
+  Body: TBodySurface; out Fits: TCopyFitArray; out ErrorMessage: string): boolean;
+
+resourcestring
+  rsDrapeResultWrongFormat = 'This is not a drape result';
+  rsDrapeResultUnits = 'Units "%s" are not supported; use mm';
+  rsDrapeResultBadObject = 'Object %d of the drape result is not valid';
+  rsDrapeResultBadVertex = 'Vertex %d of object %d of the drape result is not three numbers';
+  rsDrapeResultOtherExport = 'The drape result is from another export of the drape. Drape it in Blender again';
+  rsDrapeResultObjectCount = 'The drape result has %d objects, but the export has %d. Drape it in Blender again';
+  rsDrapeResultVertexCount = 'Object %d of the drape result has %d vertices, but its mesh has %d. Drape it in Blender again';
+
+implementation
+
+uses
+  SysUtils, Math, fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.FileLimits, Sloper.Core.FileCheck,
+  Sloper.Core.FileVersions;
+
+const
+  // About how many cells the body's longest side is divided into
+  BODY_GRID_CELLS = 32;
+  // The smallest cell, mm, for a body that is barely there
+  MIN_CELL_SIZE = 1;
+  // Distances closer than this, mm, are the same: a point nearest an edge or
+  // corner shared by several triangles
+  DISTANCE_TIE = 1e-6;
+  // A drafted triangle with less area than this, mm², has none
+  MIN_REST_AREA = 1e-9;
+  // A vertex's coordinates: x, y and z
+  VERTEX_COORDINATES = 3;
+  MM_UNITS = 'mm';
+
+function DrapeResultVersions: TFormatVersions;
+begin
+  Result.Current := BLENDER_RESULT_VERSION;
+  Result.Steps := [];
+end;
+
+function ReadVertex(Data: TJSONData; out Vertex: TVec3): boolean;
+var
+  Index: integer;
+  Values: array[0..VERTEX_COORDINATES - 1] of double;
+begin
+  Vertex := Vec3(0, 0, 0);
+  Result := (Data.JSONType = jtArray) and (Data.Count = VERTEX_COORDINATES);
+  if not Result then
+    Exit;
+  for Index := 0 to VERTEX_COORDINATES - 1 do
+  begin
+    if Data.Items[Index].JSONType <> jtNumber then
+      Exit(False);
+    Values[Index] := Data.Items[Index].AsFloat;
+  end;
+  Vertex := Vec3(Values[0], Values[1], Values[2]);
+end;
+
+function ReadDrapeResult(const Text: string; out DrapeResult: TDrapeResult; out ErrorMessage: string): boolean;
+var
+  Root, Item: TJSONObject;
+  Data, VertexList: TJSONData;
+  TextValue: string;
+  Version, Index, Vertex: integer;
+  Entry: TDrapeResultObject;
+begin
+  DrapeResult := Default(TDrapeResult);
+  ErrorMessage := '';
+  if not CheckFileSize(Text, DRAPE_RESULT_MAX_BYTES, rsLimitDrapeResult, ErrorMessage) or not ParseJSONObject(Text, Root, ErrorMessage) then
+    Exit(False);
+  Result := False;
+  try
+    if not GetJSONString(Root, 'format', TextValue) or (TextValue <> BLENDER_RESULT_FORMAT) or not GetJSONInteger(Root, 'version', Version) then
+    begin
+      ErrorMessage := rsDrapeResultWrongFormat;
+      Exit;
+    end;
+    if UpgradeFile(Root, Version, DrapeResultVersions, ErrorMessage) <> vcCurrent then
+      Exit;
+    if not CheckFileLimits(Root, BLENDER_RESULT_FORMAT, ErrorMessage) then
+      Exit;
+    if not GetJSONString(Root, 'units', TextValue) or (TextValue <> MM_UNITS) then
+    begin
+      ErrorMessage := Format(rsDrapeResultUnits, [TextValue]);
+      Exit;
+    end;
+    if not GetJSONString(Root, 'hash', DrapeResult.Hash) or not GetJSONInteger(Root, 'frame', DrapeResult.Frame) then
+    begin
+      ErrorMessage := rsDrapeResultWrongFormat;
+      Exit;
+    end;
+    Data := Root.Find('objects');
+    if not Assigned(Data) or (Data.JSONType <> jtArray) then
+    begin
+      ErrorMessage := rsDrapeResultWrongFormat;
+      Exit;
+    end;
+    SetLength(DrapeResult.Objects, Data.Count);
+    for Index := 0 to Data.Count - 1 do
+    begin
+      Entry := Default(TDrapeResultObject);
+      if Data.Items[Index].JSONType = jtObject then
+      begin
+        Item := TJSONObject(Data.Items[Index]);
+        VertexList := Item.Find('vertices');
+      end
+      else
+        VertexList := nil;
+      if not Assigned(VertexList) or (VertexList.JSONType <> jtArray) or not GetJSONString(Item, 'name', Entry.Name) then
+      begin
+        ErrorMessage := Format(rsDrapeResultBadObject, [Index + 1]);
+        Exit;
+      end;
+      SetLength(Entry.Vertices, VertexList.Count);
+      for Vertex := 0 to VertexList.Count - 1 do
+        if not ReadVertex(VertexList.Items[Vertex], Entry.Vertices[Vertex]) then
+        begin
+          ErrorMessage := Format(rsDrapeResultBadVertex, [Vertex + 1, Index + 1]);
+          Exit;
+        end;
+      DrapeResult.Objects[Index] := Entry;
+    end;
+    Result := True;
+  finally
+    FreeAndNil(Root);
+    if not Result then
+      DrapeResult := Default(TDrapeResult);
+  end;
+end;
+
+function LoadDrapeResult(const FileName: string; out DrapeResult: TDrapeResult; out ErrorMessage: string): boolean;
+var
+  Text: string;
+begin
+  DrapeResult := Default(TDrapeResult);
+  Result := ReadTextFile(FileName, Text, ErrorMessage) and ReadDrapeResult(Text, DrapeResult, ErrorMessage);
+end;
+
+function FitGrain(Piece: TPieceObject): TVec2;
+var
+  Line: TLine2;
+begin
+  Result := Vec2(0, -1);
+  if Piece.GrainKind = gkNone then
+    Exit;
+  Line := Piece.Grainline;
+  if Line.Length > 0 then
+    Result := (Line.P2 - Line.P1).Normalized;
+end;
+
+function TriangleStretch(const Rest0, Rest1, Rest2: TVec2; const Draped0, Draped1, Draped2: TVec3;
+  const Grain: TVec2): TTriangleStretch;
+var
+  RestEdge1, RestEdge2: TVec2;
+  DrapedEdge1, DrapedEdge2, ColumnX, ColumnY: TVec3;
+  Determinant, Mean, Spread, CrossTerm: double;
+begin
+  Result.Largest := 1;
+  Result.Smallest := 1;
+  Result.AlongGrain := 1;
+  Result.AcrossGrain := 1;
+  RestEdge1 := Rest1 - Rest0;
+  RestEdge2 := Rest2 - Rest0;
+  Determinant := RestEdge1.X * RestEdge2.Y - RestEdge2.X * RestEdge1.Y;
+  if Abs(Determinant) / 2 < MIN_REST_AREA then
+    Exit;
+  DrapedEdge1 := Draped1 - Draped0;
+  DrapedEdge2 := Draped2 - Draped0;
+  // The columns of F: where the drafted x and y directions go when draped
+  ColumnX := (DrapedEdge1 * RestEdge2.Y - DrapedEdge2 * RestEdge1.Y) * (1 / Determinant);
+  ColumnY := (DrapedEdge2 * RestEdge1.X - DrapedEdge1 * RestEdge2.X) * (1 / Determinant);
+  // FᵀF is [[a, b], [b, d]]; its eigenvalues are Mean ± Spread
+  CrossTerm := Dot3(ColumnX, ColumnY);
+  Mean := (Dot3(ColumnX, ColumnX) + Dot3(ColumnY, ColumnY)) / 2;
+  Spread := Sqrt(Sqr((Dot3(ColumnX, ColumnX) - Dot3(ColumnY, ColumnY)) / 2) + Sqr(CrossTerm));
+  Result.Largest := Sqrt(Mean + Spread);
+  Result.Smallest := Sqrt(Max(Mean - Spread, 0));
+  Result.AlongGrain := (ColumnX * Grain.X + ColumnY * Grain.Y).Length;
+  Result.AcrossGrain := (ColumnX * -Grain.Y + ColumnY * Grain.X).Length;
+end;
+
+// The point of the triangle Corner0..Corner2 nearest Point (Ericson, Real-Time
+// Collision Detection, 5.1.5)
+function NearestOnTriangle(const Point, Corner0, Corner1, Corner2: TVec3): TVec3;
+var
+  Edge01, Edge02, ToPoint, FromCorner1, FromCorner2: TVec3;
+  D1, D2, D3, D4, D5, D6, VA, VB, VC, Along, Denominator: double;
+begin
+  Edge01 := Corner1 - Corner0;
+  Edge02 := Corner2 - Corner0;
+  ToPoint := Point - Corner0;
+  D1 := Dot3(Edge01, ToPoint);
+  D2 := Dot3(Edge02, ToPoint);
+  if (D1 <= 0) and (D2 <= 0) then
+    Exit(Corner0);
+  FromCorner1 := Point - Corner1;
+  D3 := Dot3(Edge01, FromCorner1);
+  D4 := Dot3(Edge02, FromCorner1);
+  if (D3 >= 0) and (D4 <= D3) then
+    Exit(Corner1);
+  VC := D1 * D4 - D3 * D2;
+  if (VC <= 0) and (D1 >= 0) and (D3 <= 0) then
+    Exit(Corner0 + Edge01 * (D1 / (D1 - D3)));
+  FromCorner2 := Point - Corner2;
+  D5 := Dot3(Edge01, FromCorner2);
+  D6 := Dot3(Edge02, FromCorner2);
+  if (D6 >= 0) and (D5 <= D6) then
+    Exit(Corner2);
+  VB := D5 * D2 - D1 * D6;
+  if (VB <= 0) and (D2 >= 0) and (D6 <= 0) then
+    Exit(Corner0 + Edge02 * (D2 / (D2 - D6)));
+  VA := D3 * D6 - D5 * D4;
+  if (VA <= 0) and (D4 - D3 >= 0) and (D5 - D6 >= 0) then
+  begin
+    Along := (D4 - D3) / ((D4 - D3) + (D5 - D6));
+    Exit(Corner1 + (Corner2 - Corner1) * Along);
+  end;
+  Denominator := 1 / (VA + VB + VC);
+  Result := Corner0 + Edge01 * (VB * Denominator) + Edge02 * (VC * Denominator);
+end;
+
+constructor TBodySurface.Create(const Mesh: TBodyMesh);
+var
+  Highest, Lowest, Corner: TVec3;
+  Triangle: TBodyTriangle;
+  Index, Axis, CellX, CellY, CellZ, Cell: integer;
+  FirstCell, LastCell: array[0..2] of integer;
+  Size: double;
+
+  function Coordinate(const Point: TVec3; Which: integer): double;
+  begin
+    case Which of
+      0: Result := Point.X;
+      1: Result := Point.Y;
+      else
+        Result := Point.Z;
+    end;
+  end;
+
+begin
+  inherited Create;
+  FMesh := Mesh;
+  Lowest := Mesh.Vertices[0];
+  Highest := Mesh.Vertices[0];
+  for Corner in Mesh.Vertices do
+  begin
+    Lowest := Vec3(Min(Lowest.X, Corner.X), Min(Lowest.Y, Corner.Y), Min(Lowest.Z, Corner.Z));
+    Highest := Vec3(Max(Highest.X, Corner.X), Max(Highest.Y, Corner.Y), Max(Highest.Z, Corner.Z));
+  end;
+  FLowest := Lowest;
+  Size := Max(Max(Highest.X - Lowest.X, Highest.Y - Lowest.Y), Highest.Z - Lowest.Z);
+  FCellSize := Max(Size / BODY_GRID_CELLS, MIN_CELL_SIZE);
+  for Axis := 0 to 2 do
+    FCounts[Axis] := Floor((Coordinate(Highest, Axis) - Coordinate(Lowest, Axis)) / FCellSize) + 1;
+  SetLength(FCells, FCounts[0] * FCounts[1] * FCounts[2]);
+  SetLength(FNormals, Length(Mesh.Triangles));
+  for Index := 0 to High(Mesh.Triangles) do
+  begin
+    Triangle := Mesh.Triangles[Index];
+    // Anticlockwise seen from outside, so the cross product points out
+    FNormals[Index] := Cross3(Mesh.Vertices[Triangle.Second] - Mesh.Vertices[Triangle.First],
+      Mesh.Vertices[Triangle.Third] - Mesh.Vertices[Triangle.First]).Normalized;
+    for Axis := 0 to 2 do
+    begin
+      FirstCell[Axis] := CellOf(Min(Min(Coordinate(Mesh.Vertices[Triangle.First], Axis), Coordinate(Mesh.Vertices[Triangle.Second],
+        Axis)), Coordinate(Mesh.Vertices[Triangle.Third], Axis)), Axis);
+      LastCell[Axis] := CellOf(Max(Max(Coordinate(Mesh.Vertices[Triangle.First], Axis), Coordinate(Mesh.Vertices[Triangle.Second],
+        Axis)), Coordinate(Mesh.Vertices[Triangle.Third], Axis)), Axis);
+    end;
+    for CellX := FirstCell[0] to LastCell[0] do
+      for CellY := FirstCell[1] to LastCell[1] do
+        for CellZ := FirstCell[2] to LastCell[2] do
+        begin
+          Cell := CellIndex(CellX, CellY, CellZ);
+          Insert(Index, FCells[Cell], Length(FCells[Cell]));
+        end;
+  end;
+end;
+
+function TBodySurface.CellIndex(AX, AY, AZ: integer): integer;
+begin
+  Result := (AZ * FCounts[1] + AY) * FCounts[0] + AX;
+end;
+
+// The cell along Axis that holds Value, the nearest one for a value outside
+function TBodySurface.CellOf(Value: double; Axis: integer): integer;
+var
+  Lowest: double;
+begin
+  case Axis of
+    0: Lowest := FLowest.X;
+    1: Lowest := FLowest.Y;
+    else
+      Lowest := FLowest.Z;
+  end;
+  Result := EnsureRange(Floor((Value - Lowest) / FCellSize), 0, FCounts[Axis] - 1);
+end;
+
+function TBodySurface.SignedDistance(const Point: TVec3): double;
+var
+  Centre: array[0..2] of integer;
+  Ring, Farthest, Axis, CellX, CellY, CellZ, Cell, Index: integer;
+  Best, BestAlignment, BestSign, Distance, Alignment, Facing: double;
+  Found: boolean;
+  Triangle: TBodyTriangle;
+  Offset: TVec3;
+begin
+  Centre[0] := CellOf(Point.X, 0);
+  Centre[1] := CellOf(Point.Y, 1);
+  Centre[2] := CellOf(Point.Z, 2);
+  Farthest := 0;
+  for Axis := 0 to 2 do
+    Farthest := Max(Farthest, Max(Centre[Axis], FCounts[Axis] - 1 - Centre[Axis]));
+  Found := False;
+  Best := 0;
+  BestAlignment := 0;
+  BestSign := 1;
+  // Rings of cells outwards, until no unseen cell can hold a nearer triangle:
+  // every cell past ring R is at least R cells away
+  for Ring := 0 to Farthest do
+  begin
+    for CellZ := Max(Centre[2] - Ring, 0) to Min(Centre[2] + Ring, FCounts[2] - 1) do
+      for CellY := Max(Centre[1] - Ring, 0) to Min(Centre[1] + Ring, FCounts[1] - 1) do
+        for CellX := Max(Centre[0] - Ring, 0) to Min(Centre[0] + Ring, FCounts[0] - 1) do
+        begin
+          if Max(Max(Abs(CellX - Centre[0]), Abs(CellY - Centre[1])), Abs(CellZ - Centre[2])) <> Ring then
+            Continue;
+          Cell := CellIndex(CellX, CellY, CellZ);
+          for Index in FCells[Cell] do
+          begin
+            Triangle := FMesh.Triangles[Index];
+            Offset := Point - NearestOnTriangle(Point, FMesh.Vertices[Triangle.First], FMesh.Vertices[Triangle.Second],
+              FMesh.Vertices[Triangle.Third]);
+            Distance := Offset.Length;
+            Facing := Dot3(Offset, FNormals[Index]);
+            if Distance > 0 then
+              Alignment := Abs(Facing) / Distance
+            else
+              Alignment := 1;
+            // Nearest an edge or corner, several triangles are as near: the
+            // one the point is most squarely in front of or behind says which
+            // side it is on
+            if not Found or (Distance < Best - DISTANCE_TIE) or ((Distance <= Best + DISTANCE_TIE) and
+              (Alignment > BestAlignment)) then
+            begin
+              if not Found or (Distance < Best) then
+                Best := Distance;
+              BestAlignment := Alignment;
+              if Facing < 0 then
+                BestSign := -1
+              else
+                BestSign := 1;
+              Found := True;
+            end;
+          end;
+        end;
+    if Found and (Best <= Ring * FCellSize) then
+      Break;
+  end;
+  Result := BestSign * Best;
+end;
+
+function ComputeDrapeFit(const Pieces: TFitPieceArray; const DrapeResult: TDrapeResult; const ExpectedHash: string;
+  Body: TBodySurface; out Fits: TCopyFitArray; out ErrorMessage: string): boolean;
+var
+  Item, Index: integer;
+  Mesh: TFlatMesh;
+  Draped: TVec3Array;
+  Triangle: TMeshTriangle;
+begin
+  Fits := nil;
+  ErrorMessage := '';
+  if DrapeResult.Hash <> ExpectedHash then
+  begin
+    ErrorMessage := rsDrapeResultOtherExport;
+    Exit(False);
+  end;
+  if Length(DrapeResult.Objects) <> Length(Pieces) then
+  begin
+    ErrorMessage := Format(rsDrapeResultObjectCount, [Length(DrapeResult.Objects), Length(Pieces)]);
+    Exit(False);
+  end;
+  for Item := 0 to High(Pieces) do
+    if Length(DrapeResult.Objects[Item].Vertices) <> Length(Pieces[Item].Mesh.Points) then
+    begin
+      ErrorMessage := Format(rsDrapeResultVertexCount, [Item + 1, Length(DrapeResult.Objects[Item].Vertices),
+        Length(Pieces[Item].Mesh.Points)]);
+      Exit(False);
+    end;
+  SetLength(Fits, Length(Pieces));
+  for Item := 0 to High(Pieces) do
+  begin
+    Mesh := Pieces[Item].Mesh;
+    Draped := DrapeResult.Objects[Item].Vertices;
+    SetLength(Fits[Item].Stretch, Length(Mesh.Triangles));
+    for Index := 0 to High(Mesh.Triangles) do
+    begin
+      Triangle := Mesh.Triangles[Index];
+      Fits[Item].Stretch[Index] := TriangleStretch(Mesh.Points[Triangle.First], Mesh.Points[Triangle.Second],
+        Mesh.Points[Triangle.Third], Draped[Triangle.First], Draped[Triangle.Second], Draped[Triangle.Third], Pieces[Item].Grain);
+    end;
+    if Assigned(Body) then
+    begin
+      SetLength(Fits[Item].Ease, Length(Draped));
+      for Index := 0 to High(Draped) do
+        Fits[Item].Ease[Index] := Body.SignedDistance(Draped[Index]);
+    end;
+  end;
+  Result := True;
+end;
+
+end.

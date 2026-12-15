@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.opensloper.com/reference/schemas/blender-result.schema.json",
+  "$comment": "Generated from the program by opensloper-cli doc blender-result.schema.json; do not edit it by hand.",
+  "title": "OpenSloper drape result file (.result.json)",
+  "description": "Written by the drape script beside the Blender scene once Blender has draped it, and read for the fit maps: where every vertex of each piece ended up. A result is used only with the export it was draped from, which its hash names.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "description": "What the file is; a file with another value does not load",
+      "const": "blender-result"
+    },
+    "version": {
+      "description": "The version of the format, from 1",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1
+    },
+    "units": {
+      "description": "Always mm: values in this file are millimetres",
+      "const": "mm"
+    },
+    "hash": {
+      "description": "The hash of the Blender scene it was draped from, as that file gives it",
+      "type": "string",
+      "maxLength": 40
+    },
+    "frame": {
+      "description": "The frame of the simulation the vertices are from: its last",
+      "type": "integer"
+    },
+    "objects": {
+      "description": "Each object of the Blender scene, in the same order",
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The object's name, as the Blender scene gives it",
+            "type": "string",
+            "maxLength": 1104
+          },
+          "vertices": {
+            "description": "Where each vertex of the object ended up, in the order the pieces' OBJ file lists them, in mm with Blender's axes",
+            "type": "array",
+            "maxItems": 200000,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          }
+        },
+        "required": [
+          "name",
+          "vertices"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "units",
+    "hash",
+    "frame",
+    "objects"
+  ],
+  "additionalProperties": false
+}

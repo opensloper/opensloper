@@ -46,6 +46,8 @@ uses
 const
   SCHEMA_BASE_URL = 'https://docs.opensloper.com/reference/schemas/';
   OBJECT_DEF = 'object';
+  // x, y and z
+  VECTOR_ITEMS = 3;
 
 procedure AddValueSchema(Into: TJSONObject; const Member: TOperationMember);
 var
@@ -71,6 +73,13 @@ begin
       Into.Add('type', 'number');
     mkSizeOrNull:
       Into.Add('type', TJSONArray.Create(['number', 'null']));
+    mkVector:
+    begin
+      Into.Add('type', 'array');
+      Into.Add('items', TJSONObject.Create(['type', 'number']));
+      Into.Add('minItems', VECTOR_ITEMS);
+      Into.Add('maxItems', VECTOR_ITEMS);
+    end;
     mkFlag:
       Into.Add('type', 'boolean');
     mkChoice:

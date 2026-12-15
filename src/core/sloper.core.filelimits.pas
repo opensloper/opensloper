@@ -50,6 +50,10 @@ const
   COLOR_MAX_LENGTH = 7;
   // A stamp's path data
   DRAWING_DATA_MAX_LENGTH = 1000000;
+  // A drape export's hash: SHA-1 in hex
+  HASH_MAX_LENGTH = 40;
+  // A drape object's name: the pattern file's name, the piece's and its copy
+  DRAPE_OBJECT_NAME_MAX_LENGTH = FILE_PATH_MAX_LENGTH + NAME_MAX_LENGTH + SUFFIX_MAX_LENGTH;
 
   // Lists, in items
   OBJECTS_MAX_ITEMS = 20000;
@@ -68,6 +72,8 @@ const
   PLACEMENTS_MAX_ITEMS = 5000;
   SHEET_NOTES_MAX_ITEMS = 200;
   EXCLUDED_PAGES_MAX_ITEMS = 1000;
+  // The vertices of one object of a drape result
+  MESH_VERTICES_MAX_ITEMS = 200000;
   // Any list without a limit of its own
   LIST_MAX_ITEMS = 1000;
 
@@ -76,6 +82,8 @@ const
   LAYOUT_MAX_BYTES = PATTERN_MAX_BYTES;
   DRAPE_MAX_BYTES = PATTERN_MAX_BYTES;
   MEASUREMENTS_MAX_BYTES = 4 * 1024 * 1024;
+  // What Blender writes after a drape: every vertex, as text
+  DRAPE_RESULT_MAX_BYTES = 256 * 1024 * 1024;
 
 type
   // The kinds of text an edit box can hold, for its most characters
@@ -113,6 +121,7 @@ resourcestring
   rsLimitMeasurements = 'measurement file';
   rsLimitLayout = 'layout';
   rsLimitDrape = 'drape';
+  rsLimitDrapeResult = 'drape result';
 
 implementation
 

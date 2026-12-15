@@ -45,6 +45,7 @@ type
     mkText,            // text
     mkSize,            // a plain number, not a formula
     mkSizeOrNull,      // a plain number, or null for none
+    mkVector,          // a point or direction: three plain numbers, [x, y, z]
     mkFormula,         // a formula giving any value
     mkPatternObject,   // one of the objects this table lists
     mkList,            // a list of objects, whose members are listed after it as list[].member

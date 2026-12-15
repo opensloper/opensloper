@@ -52,7 +52,8 @@ type
   TFileFormatInfoArray = array of TFileFormatInfo;
 
 // The pattern, measurement, layout and drape files, then the Blender scene the
-// drape is exported to, then the Design app's tours, in that order
+// drape is exported to and the result Blender writes back, then the Design
+// app's tours, in that order
 function FileFormatInfos: TFileFormatInfoArray;
 function FindFileFormatInfo(const FormatName: string; out Info: TFileFormatInfo): boolean;
 // The member with this name, such as sources[].id, or a list of values named
@@ -223,6 +224,17 @@ resourcestring
   rsFileBlenderFirstVertex = 'The first vertex, from 0';
   rsFileBlenderSecond = 'The second vertex''s object, from 0';
   rsFileBlenderSecondVertex = 'The second vertex, from 0';
+
+  rsFileDrapeResultTitle = 'Drape result';
+  rsFileDrapeResultSummary = 'Written by the drape script beside the Blender scene once Blender has draped it, ' +
+    'and read for the fit maps: where every vertex of each piece ended up. A result is used only with the export it ' +
+    'was draped from, which its hash names.';
+  rsFileDrapeResultHash = 'The hash of the Blender scene it was draped from, as that file gives it';
+  rsFileDrapeResultFrame = 'The frame of the simulation the vertices are from: its last';
+  rsFileDrapeResultObjects = 'Each object of the Blender scene, in the same order';
+  rsFileDrapeResultObjectName = 'The object''s name, as the Blender scene gives it';
+  rsFileDrapeResultVertices = 'Where each vertex of the object ended up, in the order the pieces'' OBJ file lists them, ' +
+    'in mm with Blender''s axes';
 
   rsFileTourTitle = 'Tour';
   rsFileTourSummary = 'A guided tour of the Design app, bundled with it: each step says what to do, points at a tool, ' +
@@ -473,6 +485,32 @@ const
     '      ],' + LineEnding +
     '      "attached": [' + LineEnding +
     '        12' + LineEnding +
+    '      ]' + LineEnding +
+    '    }' + LineEnding +
+    '  ]' + LineEnding +
+    '}';
+
+  DRAPE_RESULT_EXAMPLE =
+    '{' + LineEnding +
+    '  "format": "blender-result",' + LineEnding +
+    '  "version": 1,' + LineEnding +
+    '  "units": "mm",' + LineEnding +
+    '  "hash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",' + LineEnding +
+    '  "frame": 120,' + LineEnding +
+    '  "objects": [' + LineEnding +
+    '    {' + LineEnding +
+    '      "name": "skirt Front 1",' + LineEnding +
+    '      "vertices": [' + LineEnding +
+    '        [' + LineEnding +
+    '          -152.4,' + LineEnding +
+    '          -118.07,' + LineEnding +
+    '          982.5' + LineEnding +
+    '        ],' + LineEnding +
+    '        [' + LineEnding +
+    '          -141.9,' + LineEnding +
+    '          -121.33,' + LineEnding +
+    '          981.76' + LineEnding +
+    '        ]' + LineEnding +
     '      ]' + LineEnding +
     '    }' + LineEnding +
     '  ]' + LineEnding +
@@ -876,6 +914,22 @@ begin
   R('seams[].pairs[].firstVertex', mkWhole, rsFileBlenderFirstVertex);
   R('seams[].pairs[].second', mkWhole, rsFileBlenderSecond);
   R('seams[].pairs[].secondVertex', mkWhole, rsFileBlenderSecondVertex);
+
+  FileFormat(BLENDER_RESULT_FORMAT, BLENDER_RESULT_EXTENSION, BLENDER_RESULT_VERSION, rsFileDrapeResultTitle,
+    rsFileDrapeResultSummary, DRAPE_RESULT_EXAMPLE, DRAPE_RESULT_MAX_BYTES, rsLimitDrapeResult);
+  R('format', mkChoice, rsFileFormat, BLENDER_RESULT_FORMAT);
+  R('version', mkWhole, rsFileBlenderVersion);
+  R('units', mkChoice, rsFileUnitsMM, 'mm');
+  R('hash', mkText, rsFileDrapeResultHash);
+  LimitLength(HASH_MAX_LENGTH);
+  R('frame', mkWhole, rsFileDrapeResultFrame);
+  R('objects', mkList, rsFileDrapeResultObjects);
+  LimitItems(PLACEMENTS_MAX_ITEMS);
+  R('objects[].name', mkText, rsFileDrapeResultObjectName);
+  LimitLength(DRAPE_OBJECT_NAME_MAX_LENGTH);
+  R('objects[].vertices[]', mkVector, rsFileDrapeResultVertices);
+  LimitItems(MESH_VERTICES_MAX_ITEMS);
+
   FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE);
   R('format', mkChoice, rsFileFormat, TOUR_FORMAT);
   R('version', mkWhole, rsFileVersion);

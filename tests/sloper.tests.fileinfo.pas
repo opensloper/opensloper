@@ -47,7 +47,7 @@ uses
   SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Measurements,
   Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Docs.Schema,
   Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials, Sloper.Core.Tour,
-  Sloper.Core.FileLimits;
+  Sloper.Core.FileLimits, Sloper.Core.DrapeFit;
 
 const
   // Every member outside the objects, with values that make the writer write it
@@ -139,7 +139,8 @@ begin
 end;
 
 // The file as the program writes it after reading Text. A Blender scene is
-// never read, so it is only laid out again as the program lays out JSON.
+// never read, and a drape result never written, so they are only laid out
+// again as the program lays out JSON, a result once it has been read.
 function ReadBack(const FormatName, Text: string): string;
 var
   Pattern: TPattern;
@@ -149,12 +150,13 @@ var
   Tour: TTour;
   Err: string;
   Root: TJSONObject;
+  Draped: TDrapeResult;
 begin
   Result := '';
   Err := '';
-  if FormatName = BLENDER_FORMAT then
+  if (FormatName = BLENDER_FORMAT) or (FormatName = BLENDER_RESULT_FORMAT) then
   begin
-    if ParseJSONObject(Text, Root, Err) then
+    if ((FormatName = BLENDER_FORMAT) or ReadDrapeResult(Text, Draped, Err)) and ParseJSONObject(Text, Root, Err) then
     try
       Result := JSONToText(Root);
     finally
@@ -246,6 +248,16 @@ begin
   end;
 end;
 
+// A drape result is written by the drape script, so its example stands for it
+function ExampleOf(const FormatName: string): string;
+var
+  Info: TFileFormatInfo;
+begin
+  if not FindFileFormatInfo(FormatName, Info) then
+    raise EAssertionFailedError.CreateFmt('no format %s', [FormatName]);
+  Result := Info.Example;
+end;
+
 // Every member written when the files with every member are read back
 function WrittenMembers(const FormatName: string): TStringList;
 var
@@ -263,6 +275,8 @@ begin
     Texts := [FULL_TOUR]
   else if FormatName = BLENDER_FORMAT then
     Texts := [FullBlenderScene]
+  else if FormatName = BLENDER_RESULT_FORMAT then
+    Texts := [ExampleOf(BLENDER_RESULT_FORMAT)]
   else
     Texts := [FULL_LAYOUT];
   Result := TStringList.Create;
@@ -363,7 +377,8 @@ var
 begin
   for Info in FileFormatInfos do
     AssertEquals(Info.FormatName, (Info.FormatName = PATTERN_FORMAT) or (Info.FormatName = MEASUREMENT_FORMAT) or
-      (Info.FormatName = LAYOUT_FORMAT) or (Info.FormatName = DRAPE_FORMAT), Info.Limited);
+      (Info.FormatName = LAYOUT_FORMAT) or (Info.FormatName = DRAPE_FORMAT) or (Info.FormatName = BLENDER_RESULT_FORMAT),
+      Info.Limited);
 end;
 
 // Text gives its own limit, a formula the formulas' and a list any list's

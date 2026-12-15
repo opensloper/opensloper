@@ -76,6 +76,20 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - Objects are in the scene's order, which is the pieces' OBJ's. Vertices are in the OBJ's order within each object, as `[x, y, z]` in mm with Blender's axes, to 0.01 mm.
   - Any older result is deleted when the run starts, and the new one is written to a `.part` file and renamed. A failed run never leaves a stale result, and a reader never sees half a file.
   - `RunBlender` always passes `--result`, so Drape in Blender… and `opensloper-cli drape --run` both write it.
+- **Reading the result** (`Sloper.Core.DrapeFit`). It reads the result and works out two fit maps for each copy.
+  - The result file has a schema and limits, as the drape file does: at most 5000 objects, 200,000 vertices an object and 256 MB.
+  - A result is refused unless its hash is the current export's, and its objects and their vertices are as many as the export's. It is never shown on the wrong mesh.
+  - The caller passes in the flat meshes (`MeshDrape`) and the export's hash (`DrapeExportHash`). So the core never reads the OBJ files or uses the output units.
+  - **Stretch, for each triangle.** The drafted triangle is compared with the draped one.
+    - F = Ds·Dm⁻¹, where Dm holds the drafted edges (2×2) and Ds the draped ones (3×2).
+    - The largest and smallest principal stretches are the square roots of the eigenvalues of FᵀF. Below 1 is compression.
+    - Stretch along and across the grain is |F·g| and |F·g⊥|.
+    - g is the grainline's direction in the drafted frame. A piece with no grainline has its grain straight up the page, as layouts take it. A mirrored copy needs nothing more, since a mirror keeps lengths.
+    - A triangle with no area as drafted counts as unstretched.
+  - **Ease, for each vertex.** The distance to the body, negative inside it.
+    - The nearest point on the body's triangles, found through a grid of cells, about 32 along the body's longest side.
+    - The sign comes from the nearest triangle's outward normal. Where several triangles are as near (an edge or corner), the one the vertex is most squarely in front of or behind decides.
+    - A drape with no body has no ease.
 
 Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none), which also checks the result against the scene.
 

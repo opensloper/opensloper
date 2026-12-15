@@ -20,7 +20,7 @@ The apps keep their files as JSON text, so other programs, scripts and assistant
 - Members marked required must be there for the file to load. Others may be left out of a file written by hand, and take their defaults. A file that does not load says why, and nothing of it is used.
 - The schemas list exactly the members the apps write. The apps also read a few members older files have, which the schemas leave out.
 - Every file has a `version`. The apps read a file of any version from 1 up to the one they write, bringing an older file up to date as they load it, and save it at the current version; they refuse a file newer than they know, made by a later release.
-- Text and lists have limits, given with each member of a pattern, measurement, layout or drape file. A formula holds at most 1000 characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. A pattern, layout or drape file is at most 32 MB, and a measurement file 4 MB. A file over a limit does not load, and the message names the member.
+- Text and lists have limits, given with each member of a pattern, measurement, layout, drape or drape result file. A formula holds at most 1000 characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. A pattern, layout or drape file is at most 32 MB, a measurement file 4 MB and a drape result 256 MB. A file over a limit does not load, and the message names the member.
 
 ## Pattern (`.sloper`)
 
@@ -446,6 +446,52 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
           "second": 1,
           "secondVertex": 40
         }
+      ]
+    }
+  ]
+}
+```
+
+## Drape result (`.result.json`)
+
+Written by the drape script beside the Blender scene once Blender has draped it, and read for the fit maps: where every vertex of each piece ended up. A result is used only with the export it was draped from, which its hash names.
+
+Version 1. JSON Schema, for files of this version: [blender-result.schema.json](schemas/blender-result.schema.json).
+
+| Member | Value | Required | Description |
+| --- | --- | --- | --- |
+| `format` | one of: `blender-result` | yes | What the file is; a file with another value does not load |
+| `version` | whole number | yes | The version of the format, from 1 |
+| `units` | one of: `mm` | yes | Always mm: values in this file are millimetres |
+| `hash` | text, at most 40 characters | yes | The hash of the Blender scene it was draped from, as that file gives it |
+| `frame` | whole number | yes | The frame of the simulation the vertices are from: its last |
+| `objects` | list, at most 5000 items | yes | Each object of the Blender scene, in the same order |
+| `objects[].name` | text, at most 1104 characters | yes | The object's name, as the Blender scene gives it |
+| `objects[].vertices[]` | list of at most 200000 items, each three numbers: [x, y, z] | yes | Where each vertex of the object ended up, in the order the pieces' OBJ file lists them, in mm with Blender's axes |
+
+### Example
+
+```json
+{
+  "format": "blender-result",
+  "version": 1,
+  "units": "mm",
+  "hash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",
+  "frame": 120,
+  "objects": [
+    {
+      "name": "skirt Front 1",
+      "vertices": [
+        [
+          -152.4,
+          -118.07,
+          982.5
+        ],
+        [
+          -141.9,
+          -121.33,
+          981.76
+        ]
       ]
     }
   ]
