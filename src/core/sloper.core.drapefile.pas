@@ -74,12 +74,34 @@ type
 
   TDrapePieceCopyArray = array of TDrapePieceCopy;
 
+  // A placement in one of the body's zones (issue #202), instead of a free
+  // position. The item's Placement is worked out from it again whenever the
+  // body or the gap changes (RefreshZones).
+  TDrapeZonePlacement = record
+    Zone: TBodyZone;
+    // A formula in mm: the zone's named levels are its variables (#waist),
+    // the body's measurements its measurements (@height_waist). A torso level
+    // is a height, an arm's or a leg's a distance down it.
+    Level: string;
+    // Round the body from the zone's centre, anticlockwise seen from above,
+    // and the piece's turn in its own plane, in degrees
+    Around, Spin: double;
+    // How far out from the body; the drape's gap when HasClearance is False
+    Clearance: double;
+    HasClearance: boolean;
+    // The piece is curved round the body, not placed flat
+    Wrap: boolean;
+  end;
+
   TDrapeItem = record
     Piece: TDrapePieceCopy;
+    // Where the piece is: its free placement, or the one its zone gives
     Placement: TDrapePlacement;
     // Keys of the piece's edges held to the body in the simulation (a waist,
     // a strap's end), or held where they are placed when there is no body
     Attached: TStringArray;
+    InZone: boolean;
+    Zone: TDrapeZonePlacement;
   end;
 
   TDrapeItemArray = array of TDrapeItem;
@@ -125,6 +147,11 @@ type
     function FindPartner(const Copy: TDrapePieceCopy; Seam: TSeamObject; out OnSideB: boolean; out PartnerIndex: integer): boolean;
     // The longest seam joining Copy to a placed copy that it can be aligned to
     function LongestPlacedSeam(const Copy: TDrapePieceCopy; out Seam: TSeamObject; out Length: double): boolean;
+    // The body's measurement set and the index of its size there (-1 for the
+    // set's own), or nil when there is none to read
+    function BodySet(out SizeIndex: integer): TMeasurementSet;
+    // Reads the body's own measurement set, when it names one
+    procedure ReadBodySet;
   public
     Name: string;
     // Where the file is saved; relative paths start from its folder
@@ -142,7 +169,8 @@ type
     function StoredPath(const Path: string): string;
     // Reads the sources' files again, and the body's measurement set
     procedure LoadSources;
-    // Reads the body's measurement set again, as after the body changes
+    // Reads the body's measurement set again, as after the body changes, and
+    // works out the zone placements on it
     procedure LoadBody;
     // The body's measurements: its own set, else the first source's, at the
     // body's size, else the source's. False when there is no body; the default
@@ -159,8 +187,17 @@ type
     function FindPiece(const Copy: TDrapePieceCopy; out Piece: TPieceObject): boolean;
     // The index of the copy's item, or -1 when it is unplaced
     function IndexOf(const Copy: TDrapePieceCopy): integer;
-    // Places the copy, or moves it when it is placed
+    // Places the copy, or moves it when it is placed, freely: out of any zone
     procedure Place(const Copy: TDrapePieceCopy; const Placement: TDrapePlacement);
+    // Places the copy, or moves it when it is placed, in a zone of the body
+    procedure PlaceInZone(const Copy: TDrapePieceCopy; const Zone: TDrapeZonePlacement);
+    // Works out every zone placement again from the body and the gap
+    procedure RefreshZones;
+    // The zone placement's clearance: its own, else the gap
+    function ZoneClearance(const Zone: TDrapeZonePlacement): double;
+    // The zone placement's level in mm, as its formula gives it on this body.
+    // False with the reason when the formula fails.
+    function ZoneLevel(const Zone: TDrapeZonePlacement; out Level: double; out ErrorMessage: string): boolean;
     procedure Unplace(const Copy: TDrapePieceCopy);
     // The edges of the copy's piece that can be attached: its outline's, the
     // fold left out
@@ -199,6 +236,8 @@ type
 // fold, as the publish app flips them
 function CopyIsMirrored(Piece: TPieceObject; Copy: integer): boolean;
 function DrapePieceCopy(SourceId: integer; const PieceKey: string; Copy: integer): TDrapePieceCopy;
+// A zone placement at Level, wrapped, with the drape's gap and no turns
+function ZonePlacementAt(Zone: TBodyZone; const Level: string): TDrapeZonePlacement;
 function DrapeFileVersions: TFormatVersions;
 // What the drape app opens for a pattern: the drape file named after it when
 // there is one, else the pattern, which starts a new one
@@ -223,13 +262,22 @@ resourcestring
   rsDrapeNoPieces = '%s has no pieces. Make them in the drafting app and save the pattern';
   rsDrapeAttachedGone = '%s: %s is attached by edge %s, which is no longer on its outline';
   rsDrapeBadAttached = 'Placement %d has an attached edge that is not valid';
+  rsDrapeBadZone = 'Placement %d has a zone that is not valid';
+  rsDrapeZoneLevel = '%s: %s: its level "%s" cannot be worked out: %s';
+  rsDrapeZoneNoBody = '%s: %s is placed in zone %s, but there is no body';
+  rsDrapeZoneNoArms = '%s: %s is placed on an arm (%s), but the body has no arms';
+  rsDrapeZoneOutside = '%s: %s: level %s mm is outside zone %s, which runs from %s to %s mm, so it is kept at the end';
 
 implementation
 
 uses
-  Math, fpjson, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
+  Math, fpjson, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.FileLimits, Sloper.Core.FileCheck,
+  Sloper.Core.Formula;
 
 const
+  // How far (mm) past a zone's end a level may be before it is reported, so
+  // a level written to the nearest mm at an end is not
+  ZONE_SPAN_SLACK = 1;
   BODY_KIND_NAMES: array[TDrapeBodyKind] of string = ('measurements', 'none');
   // Where guesses go with no body: the height (mm) of the middle of the first
   // piece, and how far in front of the centre line it goes, less the gap
@@ -333,6 +381,12 @@ begin
 end;
 
 procedure TDrape.LoadBody;
+begin
+  ReadBodySet;
+  RefreshZones;
+end;
+
+procedure TDrape.ReadBodySet;
 var
   Path, Err: string;
 begin
@@ -354,31 +408,36 @@ begin
   end;
 end;
 
+function TDrape.BodySet(out SizeIndex: integer): TMeasurementSet;
+begin
+  SizeIndex := -1;
+  if Body.Kind = bkNone then
+    Exit(nil);
+  if Body.MeasurementFile <> '' then
+    Result := FBodySet
+  else if (Sources.Count > 0) and (Sources[0].LoadError = '') then
+    Result := Sources[0].Measurements
+  else
+    Result := nil;
+  if not Assigned(Result) or (Body.Size = '') then
+    Exit;
+  SizeIndex := Result.IndexOfSize(Body.Size);
+  if SizeIndex < 0 then
+    Result := nil;
+end;
+
 function TDrape.BodyMeasures(out Measures: TBodyMeasures): boolean;
 var
-  BodySet: TMeasurementSet;
+  Measurements: TMeasurementSet;
   SizeIndex: integer;
 begin
   Measures := DefaultBodyMeasures;
   if Body.Kind = bkNone then
     Exit(False);
   Result := True;
-  if Body.MeasurementFile <> '' then
-    BodySet := FBodySet
-  else if (Sources.Count > 0) and (Sources[0].LoadError = '') then
-    BodySet := Sources[0].Measurements
-  else
-    BodySet := nil;
-  if not Assigned(BodySet) then
-    Exit;
-  SizeIndex := -1;
-  if Body.Size <> '' then
-  begin
-    SizeIndex := BodySet.IndexOfSize(Body.Size);
-    if SizeIndex < 0 then
-      Exit;
-  end;
-  Measures := BodyMeasuresFrom(BodySet, SizeIndex);
+  Measurements := BodySet(SizeIndex);
+  if Assigned(Measurements) then
+    Measures := BodyMeasuresFrom(Measurements, SizeIndex);
 end;
 
 function TDrape.BodyMesh(out Mesh: TBodyMesh): boolean;
@@ -442,6 +501,55 @@ begin
   Result := False;
 end;
 
+function ZonePlacementAt(Zone: TBodyZone; const Level: string): TDrapeZonePlacement;
+begin
+  Result := Default(TDrapeZonePlacement);
+  Result.Zone := Zone;
+  Result.Level := Level;
+  Result.Wrap := True;
+end;
+
+// Only what differs from ZonePlacementAt's defaults, past the zone and level
+procedure SaveZone(Item: TJSONObject; const Zone: TDrapeZonePlacement);
+begin
+  Item.Add('zone', BODY_ZONE_NAMES[Zone.Zone]);
+  Item.Add('level', Zone.Level);
+  if Zone.Around <> 0 then
+    Item.Add('around', JSONFloat(Zone.Around));
+  if Zone.HasClearance then
+    Item.Add('clearance', JSONFloat(Zone.Clearance));
+  if Zone.Spin <> 0 then
+    Item.Add('spin', JSONFloat(Zone.Spin));
+  if not Zone.Wrap then
+    Item.Add('wrap', False);
+end;
+
+function ReadZone(Item: TJSONObject; out Zone: TDrapeZonePlacement): boolean;
+var
+  Name: string;
+  Found: TBodyZone;
+begin
+  Zone := ZonePlacementAt(bzTorsoFront, '');
+  if not GetJSONString(Item, 'zone', Name) or not BodyZoneOf(Name, Found) or not GetJSONString(Item, 'level', Zone.Level) or
+    (Trim(Zone.Level) = '') then
+    Exit(False);
+  Zone.Zone := Found;
+  if Assigned(Item.Find('around')) and not GetJSONNumber(Item, 'around', Zone.Around) then
+    Exit(False);
+  if Assigned(Item.Find('spin')) and not GetJSONNumber(Item, 'spin', Zone.Spin) then
+    Exit(False);
+  Zone.HasClearance := Assigned(Item.Find('clearance'));
+  if Zone.HasClearance and (not GetJSONNumber(Item, 'clearance', Zone.Clearance) or (Zone.Clearance < 0)) then
+    Exit(False);
+  if Assigned(Item.Find('wrap')) then
+  begin
+    if Item.Find('wrap').JSONType <> jtBoolean then
+      Exit(False);
+    Zone.Wrap := Item.Booleans['wrap'];
+  end;
+  Result := True;
+end;
+
 function TDrape.SaveToText: string;
 var
   Root, Item: TJSONObject;
@@ -475,8 +583,13 @@ begin
       Item.Add('source', Entry.Piece.SourceId);
       Item.Add('piece', StrToInt(Entry.Piece.PieceKey));
       Item.Add('copy', Entry.Piece.Copy);
-      Item.Add('position', Vec3ToJSON(Entry.Placement.Position));
-      Item.Add('rotation', Vec3ToJSON(Entry.Placement.Rotation));
+      if Entry.InZone then
+        SaveZone(Item, Entry.Zone)
+      else
+      begin
+        Item.Add('position', Vec3ToJSON(Entry.Placement.Position));
+        Item.Add('rotation', Vec3ToJSON(Entry.Placement.Rotation));
+      end;
       if Length(Entry.Attached) > 0 then
       begin
         Edges := TJSONArray.Create;
@@ -570,8 +683,16 @@ begin
           Exit(Fail(Format(rsDrapeList, ['placements'])));
         Item := TJSONObject(Data.Items[Index]);
         Entry := Default(TDrapeItem);
-        if not GetJSONInteger(Item, 'source', Entry.Piece.SourceId) or not GetJSONId(Item, 'piece', PieceId) or not
-          JSONToVec3(Item.Find('position'), Entry.Placement.Position) or not JSONToVec3(Item.Find('rotation'), Entry.Placement.Rotation) then
+        if not GetJSONInteger(Item, 'source', Entry.Piece.SourceId) or not GetJSONId(Item, 'piece', PieceId) then
+          Exit(Fail(Format(rsDrapeBadPlacement, [Index + 1])));
+        Entry.InZone := Assigned(Item.Find('zone'));
+        if Entry.InZone then
+        begin
+          if not ReadZone(Item, Entry.Zone) then
+            Exit(Fail(Format(rsDrapeBadZone, [Index + 1])));
+        end
+        else if not JSONToVec3(Item.Find('position'), Entry.Placement.Position) or not
+          JSONToVec3(Item.Find('rotation'), Entry.Placement.Rotation) then
           Exit(Fail(Format(rsDrapeBadPlacement, [Index + 1])));
         if not Assigned(FindSource(Entry.Piece.SourceId)) then
           Exit(Fail(Format(rsDrapeUnknownSource, [Index + 1, Entry.Piece.SourceId])));
@@ -601,6 +722,7 @@ begin
         Items[High(Items)] := Entry;
       end;
     end;
+    RefreshZones;
     Result := True;
   finally
     FreeAndNil(Root);
@@ -666,6 +788,180 @@ begin
     Items[Index].Piece := Copy;
   end;
   Items[Index].Placement := Placement;
+  Items[Index].InZone := False;
+end;
+
+procedure TDrape.PlaceInZone(const Copy: TDrapePieceCopy; const Zone: TDrapeZonePlacement);
+var
+  Index: integer;
+begin
+  Place(Copy, Default(TDrapePlacement));
+  Index := IndexOf(Copy);
+  Items[Index].InZone := True;
+  Items[Index].Zone := Zone;
+  RefreshZones;
+end;
+
+type
+  // A level formula's names: the zone's named levels are its variables, and
+  // any measurement key is taken, to be looked up when it is worked out
+  TLevelNames = class(TNameResolver)
+  public
+    Zone: TBodyZone;
+    function ResolveMeasurement(const Name: string; out Key: string): boolean; override;
+    function ResolveVariable(const Name: string; out Id: string): boolean; override;
+    function ResolveObject(const Name: string; out Id: string): boolean; override;
+    function ResolveProperty(const ObjectId, Prop: string; out CanonicalProp: string): boolean; override;
+    function VariableName(const Id: string; out Name: string): boolean; override;
+    function ObjectName(const Id: string; out Name: string): boolean; override;
+  end;
+
+  // A level formula's values: the body's measurements in mm, and the zone's
+  // levels on this body
+  TLevelValues = class(TFormulaContext)
+  public
+    Zone: TBodyZone;
+    Measures: TBodyMeasures;
+    Measurements: TMeasurementSet;
+    SizeIndex: integer;
+    function MeasurementValue(const Key: string; out Value: double): boolean; override;
+    function VariableValue(const Id: string; out Value: double): boolean; override;
+    function PropertyValue(const ObjectId, Prop: string; out Value: double): boolean; override;
+  end;
+
+function TLevelNames.ResolveMeasurement(const Name: string; out Key: string): boolean;
+begin
+  Key := Name;
+  Result := True;
+end;
+
+function TLevelNames.ResolveVariable(const Name: string; out Id: string): boolean;
+var
+  Level: string;
+begin
+  Id := '';
+  for Level in ZoneLevelNames(Zone) do
+    if SameText(Name, Level) then
+    begin
+      Id := Level;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+function TLevelNames.ResolveObject(const Name: string; out Id: string): boolean;
+begin
+  Id := '';
+  Result := False;
+end;
+
+function TLevelNames.ResolveProperty(const ObjectId, Prop: string; out CanonicalProp: string): boolean;
+begin
+  CanonicalProp := '';
+  Result := False;
+end;
+
+function TLevelNames.VariableName(const Id: string; out Name: string): boolean;
+begin
+  Name := Id;
+  Result := True;
+end;
+
+function TLevelNames.ObjectName(const Id: string; out Name: string): boolean;
+begin
+  Name := '';
+  Result := False;
+end;
+
+function TLevelValues.MeasurementValue(const Key: string; out Value: double): boolean;
+var
+  Measurement: TMeasurement;
+  Index: integer;
+begin
+  Value := 0;
+  Measurement := nil;
+  if Assigned(Measurements) then
+    Measurement := Measurements.Find(Key);
+  if not Assigned(Measurement) then
+    Exit(False);
+  Index := SizeIndex;
+  if Index < 0 then
+    Index := Measurements.SizeIndex;
+  Result := Measurement.HasValueFor(Index);
+  if Result then
+    Value := Measurement.ValueFor(Index);
+end;
+
+function TLevelValues.VariableValue(const Id: string; out Value: double): boolean;
+begin
+  Result := ZoneNamedLevel(Measures, Zone, Id, Value);
+end;
+
+function TLevelValues.PropertyValue(const ObjectId, Prop: string; out Value: double): boolean;
+begin
+  Value := 0;
+  Result := False;
+end;
+
+function TDrape.ZoneLevel(const Zone: TDrapeZonePlacement; out Level: double; out ErrorMessage: string): boolean;
+var
+  Names: TLevelNames;
+  Values: TLevelValues;
+  Formula: TFormula;
+begin
+  Level := 0;
+  ErrorMessage := '';
+  Names := TLevelNames.Create;
+  Values := TLevelValues.Create;
+  Formula := TFormula.Create;
+  try
+    Names.Zone := Zone.Zone;
+    Values.Zone := Zone.Zone;
+    BodyMeasures(Values.Measures);
+    Values.Measurements := BodySet(Values.SizeIndex);
+    Result := Formula.Parse(Zone.Level, Names) and Formula.Evaluate(Values, Level);
+    if not Result then
+      ErrorMessage := Formula.ErrorMessage;
+  finally
+    FreeAndNil(Formula);
+    FreeAndNil(Values);
+    FreeAndNil(Names);
+  end;
+end;
+
+function TDrape.ZoneClearance(const Zone: TDrapeZonePlacement): double;
+begin
+  if Zone.HasClearance then
+    Result := Zone.Clearance
+  else
+    Result := Gap;
+end;
+
+// A level that cannot be worked out puts the piece halfway along its zone,
+// where it is easy to see, and the problems list says why
+procedure TDrape.RefreshZones;
+var
+  Measures: TBodyMeasures;
+  Index: integer;
+  Level, First, Last: double;
+  Err: string;
+  Zone: TDrapeZonePlacement;
+  Point: TZonePoint;
+begin
+  BodyMeasures(Measures);
+  for Index := 0 to High(Items) do
+  begin
+    if not Items[Index].InZone then
+      Continue;
+    Zone := Items[Index].Zone;
+    if not ZoneLevel(Zone, Level, Err) then
+    begin
+      ZoneSpan(Measures, Zone.Zone, First, Last);
+      Level := (First + Last) / 2;
+    end;
+    Point := ZonePoint(Measures, Zone.Zone, Level, Zone.Around, ZoneClearance(Zone));
+    Items[Index].Placement := FacingPlacement(Point.Position, Point.Normal, Point.Up, Zone.Spin);
+  end;
 end;
 
 procedure TDrape.Unplace(const Copy: TDrapePieceCopy);
@@ -1165,12 +1461,37 @@ function TDrape.Problems: TDrapeProblemArray;
     Result[High(Result)].Item := Item;
   end;
 
+  procedure ZoneProblems(Item: integer; const FileText, PieceText: string);
+  var
+    Zone: TDrapeZonePlacement;
+    Measures: TBodyMeasures;
+    Level, First, Last: double;
+    Err, ZoneName: string;
+  begin
+    Zone := Items[Item].Zone;
+    ZoneName := BODY_ZONE_NAMES[Zone.Zone];
+    if Body.Kind = bkNone then
+      Add(Format(rsDrapeZoneNoBody, [FileText, PieceText, ZoneName]), Item)
+    else if Body.NoArms and ZoneOnArm(Zone.Zone) then
+      Add(Format(rsDrapeZoneNoArms, [FileText, PieceText, ZoneName]), Item);
+    if not ZoneLevel(Zone, Level, Err) then
+    begin
+      Add(Format(rsDrapeZoneLevel, [FileText, PieceText, Zone.Level, Err]), Item);
+      Exit;
+    end;
+    BodyMeasures(Measures);
+    ZoneSpan(Measures, Zone.Zone, First, Last);
+    if (Level < First - ZONE_SPAN_SLACK) or (Level > Last + ZONE_SPAN_SLACK) then
+      Add(Format(rsDrapeZoneOutside, [FileText, PieceText, FormatFloat('0', Level), ZoneName, FormatFloat('0', First),
+        FormatFloat('0', Last)]), Item);
+  end;
+
 var
   Source: TPatternSource;
   Index, PieceCount: integer;
   Piece: TPieceObject;
   Copy: TDrapePieceCopy;
-  BodySet: TMeasurementSet;
+  SizeSet: TMeasurementSet;
   Edges: TStringArray;
   EdgeKey: string;
 begin
@@ -1180,12 +1501,12 @@ begin
   if (Body.Kind <> bkNone) and (Body.Size <> '') then
   begin
     if Body.MeasurementFile <> '' then
-      BodySet := FBodySet
+      SizeSet := FBodySet
     else if Sources.Count > 0 then
-      BodySet := Sources[0].Measurements
+      SizeSet := Sources[0].Measurements
     else
-      BodySet := nil;
-    if Assigned(BodySet) and (BodySet.IndexOfSize(Body.Size) < 0) then
+      SizeSet := nil;
+    if Assigned(SizeSet) and (SizeSet.IndexOfSize(Body.Size) < 0) then
       Add(Format(rsDrapeBodySize, [Body.Size]), -1);
   end;
   for Source in FSources.Items do
@@ -1220,6 +1541,8 @@ begin
       for EdgeKey in Items[Index].Attached do
         if not HasKey(Edges, EdgeKey) then
           Add(Format(rsDrapeAttachedGone, [ExtractFileName(Source.PatternFile), Piece.DisplayName, EdgeKey]), Index);
+      if Items[Index].InZone then
+        ZoneProblems(Index, ExtractFileName(Source.PatternFile), Piece.DisplayName);
     end;
   end;
   for Copy in Unplaced do

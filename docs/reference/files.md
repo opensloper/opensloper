@@ -307,8 +307,14 @@ Version 1. JSON Schema, for files of this version: [drape.schema.json](schemas/d
 | `placements[].source` | whole number | yes | The source the piece is from |
 | `placements[].piece` | whole number | yes | The piece's ID in that source's pattern |
 | `placements[].copy` | whole number |  | Which copy, from 1, for a piece cut more than once |
-| `placements[].position[]` | list of at most 1000 items, each number | yes | Where the piece's anchor goes: x, y and z. The anchor is the middle of its grainline, else the middle of its seam line's extent |
-| `placements[].rotation[]` | list of at most 1000 items, each number | yes | The turns in degrees about x, then y, then z, anticlockwise looking from the positive end of each axis: Blender's XYZ Euler angles. Unturned, a piece stands upright facing -y, as drawn |
+| `placements[].position[]` | list of at most 1000 items, each number |  | Where the piece's anchor goes: x, y and z. The anchor is the middle of its grainline, else the middle of its seam line's extent. Needed unless the piece is placed in a zone |
+| `placements[].rotation[]` | list of at most 1000 items, each number |  | The turns in degrees about x, then y, then z, anticlockwise looking from the positive end of each axis: Blender's XYZ Euler angles. Unturned, a piece stands upright facing -y, as drawn. Needed unless the piece is placed in a zone |
+| `placements[].zone` | one of: `torso_front`, `torso_back`, `torso_left`, `torso_right`, `arm_left_front`, `arm_left_back`, `arm_right_front`, `arm_right_back`, `leg_left_front`, `leg_left_back`, `leg_right_front`, `leg_right_back` |  | The part of the body the piece is placed on, instead of a position and rotation. Its anchor goes on the body there, the right side facing out and the top up the part, so it follows the body when the measurements change |
+| `placements[].level` | formula |  | Needed with a zone: where on the zone, as a formula in mm. On the torso it is a height; on an arm or a leg a distance down it from the armhole or the crotch. The zone's levels are its variables: #crotch, #hip, #high_hip, #waist, #bust, #armpit, #shoulder and #neck on the torso, #knee, #calf and #ankle on a leg, #elbow and #wrist on an arm. The body's measurements can be used too, as @height_waist |
+| `placements[].around` | number |  | Degrees round the body from the zone's centre, anticlockwise seen from above (from the shoulder for an arm); 0 when left out. From the front, 90 reaches the body's left side |
+| `placements[].clearance` | number |  | How far out from the body the anchor is placed; the gap when left out |
+| `placements[].spin` | number |  | The piece's turn in degrees in its own plane, anticlockwise seen from its right side, as for a piece on the bias; 0 when left out |
+| `placements[].wrap` | true or false |  | Whether the piece is curved round the body; true when left out. False places it flat |
 | `placements[].attached[]` | list of at most 1000 items, each whole number |  | The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body |
 
 ### Example

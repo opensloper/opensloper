@@ -74,13 +74,14 @@ type
     procedure TestRender;
     procedure TestAttachEdgeAndArms;
     procedure TestFitSummary;
+    procedure TestPlaceInZone;
   end;
 
 implementation
 
 uses
   Math, Sloper.API.Server, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Core.Geometry3, Sloper.Core.JSON, Sloper.Core.DrapeFile,
-  Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport;
+  Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport, Sloper.Core.Formula;
 
 const
   CHANGE_PREFIX = 'Claude: ';
@@ -437,6 +438,37 @@ begin
   finally
     FreeAndNil(Piece);
   end;
+end;
+
+// Issue #202
+procedure TTestDrapeTools.TestPlaceInZone;
+var
+  Answer: TJSONObject;
+  Waist: double;
+begin
+  Answer := Call('set_placement', '{"index": 0, "zone": "torso_front", "level": "#waist"}');
+  AssertEquals('torso_front', Answer.Get('zone', ''));
+  AssertEquals('#waist', Answer.Get('level', ''));
+  AssertNear('the gap', DEFAULT_DRAPE_GAP, Answer.Get('clearance', 0.0), EXACT_TOLERANCE);
+  AssertTrue('wrapped', Answer.Get('wrap', False));
+  AssertNear('facing out', -1, Answer.Objects['facing'].Get('y', 0.0), FINE_TOLERANCE);
+  AssertEquals(CHANGE_PREFIX + rsDrapeChangePlace, FDocument.UndoDescription);
+  Waist := Position(Answer).Get('z', 0.0);
+  Answer := Call('set_placement', '{"index": 0, "level": "#waist + @neck_circumference - 370", "around": 90}');
+  AssertEquals('kept', 'torso_front', Answer.Get('zone', ''));
+  AssertNear('the measurement read', Waist, Position(Answer).Get('z', 0.0), FINE_TOLERANCE);
+  AssertNear('round to the left', 1, Answer.Objects['facing'].Get('x', 0.0), FINE_TOLERANCE);
+  AssertEquals(rsDrapeZoneOrPosition, Refusal('set_placement', '{"index": 0, "zone": "torso_back", "x": 0}'));
+  AssertEquals(rsDrapeNotInZone, Refusal('set_placement', '{"index": 1, "around": 10}'));
+  AssertEquals(rsDrapeNeedsLevel, Refusal('set_placement', '{"index": 1, "zone": "torso_back"}'));
+  AssertEquals(Format(rsDrapeBadLevel, [Format(rsFormulaUnknownVariable, ['waist'])]),
+    Refusal('set_placement', '{"index": 0, "zone": "leg_left_front"}'));
+  Answer := Call('set_placement', '{"index": 0, "x": 10}');
+  AssertNull('free again', Answer.Find('zone'));
+  FDocument.Undo;
+  Answer := Call('list_pieces').Arrays['placed'].Objects[0];
+  AssertEquals('back in the zone after undo', 'torso_front', Answer.Get('zone', ''));
+  AssertNear('and round the body', 1, Answer.Objects['facing'].Get('x', 0.0), FINE_TOLERANCE);
 end;
 
 procedure TTestDrapeTools.TestRender;

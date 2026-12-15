@@ -68,7 +68,7 @@ Agreed, but not built.
   - The zones: `torso_front`, `torso_back`, `torso_left`, `torso_right`, `arm_left_front`, `arm_left_back`, `arm_right_front`, `arm_right_back`, `leg_left_front`, `leg_left_back`, `leg_right_front`, `leg_right_back`.
   - A torso or leg zone is part of the lofted ellipse rings. An arm zone is the same around the arm's axis, which hangs at `ARM_ANGLE`.
   - A placement can name a zone instead of a free `position`, with:
-    - `level`: a height on the body, as a formula (`@waist_height`, or a named body level). For an arm or leg, it is a distance along the limb's axis from the armhole or the crotch.
+    - `level`: a height on the body, as a formula in mm. The zone's named levels are its variables (`#waist - 50`), and the body's measurements its measurements (`@height_waist`). For an arm or leg, it is a distance along the limb's axis from the armhole or the crotch.
     - The named levels are the body's own rings, so they are always there (a missing measurement is estimated) and sit exactly on the body. Each zone offers only its own:
       - torso: `crotch`, `hip`, `high_hip`, `waist`, `bust`, `armpit`, `shoulder`, `neck`;
       - legs: `knee`, `calf`, `ankle`;
@@ -79,6 +79,11 @@ Agreed, but not built.
     - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
     - `wrap`: true by default. The piece is curved around the body.
   - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
+  - Built so far (C1, C2): the zones and their points, and placements with a zone in the drape file and `set_placement`.
+    - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
+    - Without `wrap`, and until C3 bends pieces, the piece lies flat: the anchor at the zone point, the right side facing out, the top up the part, then turned by `spin`.
+    - A level that fails puts the piece halfway along its zone, and the problems list says why. So do a zone with no body, an arm zone on a body without arms, and a level past the zone's ends.
+    - Moving, turning or aligning a piece places it freely again.
   - With `wrap`, the exporter bends the piece mesh around the ring at the anchor's level, grown outward by `clearance`.
     - Each vertex's drafted x becomes an arc length around that ellipse (found numerically). Drafted y stays vertical, or follows the limb's axis.
     - This is a cylinder bend, so lengths along and across the piece stay the same, and seam lengths do not change.
