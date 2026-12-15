@@ -414,6 +414,7 @@ var
   Transform: TTransformObject;
   Drag: TTransformDrag;
   Edit: TSelectionEdit;
+  Key: string;
 begin
   Transform := AddTransformOf(tkRotate, FA, '30', '', '');
   Drag := StartDragAt(FB);
@@ -423,8 +424,10 @@ begin
   AssertEquals('90', Pattern.FormulaText(Transform, 'angle'));
   AssertPointsNear('B on the line to C', Vec2(0, -100), CopyOf(FB));
   AssertEquals('its step', Format(rsDragTransformStep, [Transform.DisplayName]), FDocument.UndoDescription);
+  Key := Transform.Key;
+  // Undo replaces the pattern's objects, so Transform is freed: find it again
   AssertTrue(FDocument.Undo);
-  AssertEquals('30', Pattern.FormulaText(Transform, 'angle'));
+  AssertEquals('30', Pattern.FormulaText(Pattern.FindNode(Key), 'angle'));
   AssertFalse('one step', FDocument.CanUndo);
 end;
 

@@ -64,13 +64,16 @@ Commands:
                          format the sources with jcfsettings.cfg, and with no
                          files the TypeScript with Prettier; --check lists
                          the files that need it and changes nothing
-  coverage [--rebuild] [RUNNER OPTIONS]
+  coverage [--rebuild] [--jobs=N] [RUNNER OPTIONS]
                          line coverage of the tests into release/coverage:
                          the Pascal tests run under kcov (pascal/index.html),
+                         a process per suite, N at a time (TEST_JOBS, else
+                         the number of processors), their reports merged,
+                         or in one process with --jobs=1 or any runner
+                         option, so --suite=TTestFacing covers one suite;
                          the web unit tests with Node's coverage
-                         (web/lcov.info); runner options pass through, so
-                         --suite=TTestFacing covers one suite; reports only,
-                         leaks and thresholds are not checked
+                         (web/lcov.info); reports only, leaks and thresholds
+                         are not checked
   pr-check               format, check, test and build, as before a pull
                          request; stops at the first that fails, and lists
                          the files format changed, to commit
@@ -429,38 +432,42 @@ test_in_parallel() {
 # coverage: which source lines the tests run (issue #391). FPC has no
 # coverage of its own, so kcov runs the test program and counts lines from its
 # DWARF debug information; only src/ outside the submodules is reported. The
-# web unit tests use Node's built-in coverage, through npm run coverage. The
-# results are a report, not a check: failures are listed but leaks are not.
+# suites run as the test command runs them, a kcov process each, JOBS at a
+# time, and kcov merges their reports. The web unit tests use Node's built-in
+# coverage, through npm run coverage. The results are a report, not a check:
+# failures are listed but leaks are not.
 cmd_coverage() {
   local out=release/coverage
   if ! command -v kcov > /dev/null; then
     echo "kcov is not installed (Arch/Manjaro: pacman -S kcov; Debian/Ubuntu: apt install kcov)" >&2
     exit 1
   fi
-  local arg REBUILD=0
+  local arg REBUILD=0 jobs=
   for arg in "$@"; do
     shift
-    if [ "$arg" = --rebuild ]; then
-      REBUILD=1
-    else
-      set -- "$@" "$arg"
-    fi
+    case "$arg" in
+      --rebuild) REBUILD=1 ;;
+      --jobs=*) jobs=${arg#--jobs=} ;;
+      *) set -- "$@" "$arg" ;;
+    esac
   done
+  [ -z "$jobs" ] && jobs=${TEST_JOBS:-$(cpu_count)}
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "--jobs and TEST_JOBS need a number of processes, such as 4" >&2
+    exit 1
+  fi
   git submodule update --init --recursive
   build_test_program
   rm -rf "$out"
   mkdir -p "$out/web"
 
-  local status
-  set +e
-  # heaptrc's report would only add noise here: leaks are the test command's
-  HEAPTRC="log=/dev/null" kcov --include-path="$PWD/src" --exclude-path="$PWD/src/packages" \
-    "$out/pascal" ./tests/opensloper_tests --all --format=plain "$@" > "$out/pascal-tests.txt" 2>&1
-  status=$?
-  set -e
-  grep -E '^Number of (run tests|errors|failures):' "$out/pascal-tests.txt" || true
-  if [ "$status" -ne 0 ]; then
-    echo "Note: some tests failed (exit $status), so coverage may be low; see $out/pascal-tests.txt" >&2
+  local report
+  if [ $# -gt 0 ] || [ "$jobs" -eq 1 ]; then
+    coverage_in_one_process "$out" "$@"
+    report=$out/pascal/opensloper_tests/coverage.json
+  else
+    coverage_in_parallel "$out" "$jobs"
+    report=$out/pascal/kcov-merged/coverage.json
   fi
   perl -MJSON::PP -e '
     local $/; open my $f, "<", $ARGV[0] or die "No kcov report: $ARGV[0]\n";
@@ -471,13 +478,99 @@ cmd_coverage() {
     for my $u (@files[0 .. ($#files < 14 ? $#files : 14)]) {
       (my $name = $u->{file}) =~ s{.*/src/}{src/};
       printf "  %6s%%  %5d lines  %s\n", $u->{percent_covered}, $u->{total_lines}, $name;
-    }' "$out/pascal/opensloper_tests/coverage.json"
+    }' "$report"
   echo "Pascal report: $out/pascal/index.html (only the units the test program links)"
 
+  warn_stale_engine
   # Each passing test's line is left out: the counts and the table remain
   typescript_step coverage | grep -v '^✔' || echo "Note: the web unit tests failed; see above" >&2
   [ -f "$out/web/lcov.info" ] && echo "Web report: $out/web/lcov.info"
   return 0
+}
+
+# kcov into the folder given, running the test program with the options
+# given: src/ only, without the submodules. heaptrc's report would only add
+# noise here: leaks are the test command's.
+kcov_tests() {
+  local folder=$1
+  shift
+  HEAPTRC="log=/dev/null" kcov --include-path="$PWD/src" --exclude-path="$PWD/src/packages" "$folder" \
+    ./tests/opensloper_tests --format=plain "$@"
+}
+
+# The whole suite, or what the runner options choose, under one kcov into
+# OUT/pascal
+coverage_in_one_process() {
+  local out=$1 status
+  shift
+  set +e
+  kcov_tests "$out/pascal" --all "$@" > "$out/pascal-tests.txt" 2>&1
+  status=$?
+  set -e
+  grep -E '^Number of (run tests|errors|failures):' "$out/pascal-tests.txt" || true
+  if [ "$status" -ne 0 ]; then
+    echo "Note: some tests failed (exit $status), so coverage may be low; see $out/pascal-tests.txt" >&2
+  fi
+}
+
+# One suite under its own kcov, for coverage_in_parallel: its report in
+# FOLDER/kcov/SUITE, its output and exit status beside it
+run_coverage_suite() {
+  local suite=$1 folder=$2 status=0
+  kcov_tests "$folder/kcov/$suite" --suite="$suite" > "$folder/$suite.out" 2>&1 || status=$?
+  echo "$status" > "$folder/$suite.status"
+}
+
+# Every suite under its own kcov, JOBS at a time, their reports merged into
+# OUT/pascal and their output gathered in OUT/pascal-tests.txt
+coverage_in_parallel() {
+  local out=$1 jobs=$2 folder suite status line run=0 errors=0 failures=0 failed="" started
+  folder=$(mktemp -d)
+  trap "rm -rf '$folder'" EXIT
+  started=$(date +%s)
+  test_suites > "$folder/suites"
+  echo "Covering $(wc -l < "$folder/suites" | tr -d ' ') suites, $jobs at a time"
+  mkdir -p "$folder/kcov"
+  export -f kcov_tests run_coverage_suite
+  xargs -P "$jobs" -I{} bash -c 'run_coverage_suite "$1" "$2"' _ {} "$folder" < "$folder/suites"
+
+  : > "$out/pascal-tests.txt"
+  while IFS= read -r suite; do
+    cat "$folder/$suite.out" >> "$out/pascal-tests.txt"
+    read -r status < "$folder/$suite.status"
+    line=$(grep -m1 '^Number of run tests:' "$folder/$suite.out" || true)
+    if [ -z "$line" ] || [ "$status" -ne 0 ]; then
+      failed="$failed $suite"
+    fi
+    [ -n "$line" ] || continue
+    run=$((run + ${line##*: }))
+    line=$(grep -m1 '^Number of errors:' "$folder/$suite.out" || echo 0)
+    errors=$((errors + ${line##* }))
+    line=$(grep -m1 '^Number of failures:' "$folder/$suite.out" || echo 0)
+    failures=$((failures + ${line##* }))
+  done < "$folder/suites"
+  echo "Number of run tests: $run"
+  echo "Number of errors:    $errors"
+  echo "Number of failures:  $failures"
+  echo "Time: $(($(date +%s) - started)) s, $jobs processes"
+  if [ -n "$failed" ]; then
+    echo "Note: tests failed or did not finish in:$failed, so coverage may be low; see $out/pascal-tests.txt" >&2
+  fi
+  kcov --merge "$out/pascal" "$folder"/kcov/* > /dev/null
+}
+
+# A note when the web engine the web unit tests run (some start
+# engine_serve.wasm) is older than a source it is built from: those tests
+# would then fail on what the engine lacks, not on the TypeScript
+warn_stale_engine() {
+  local wasm=web/engine/out/engine_serve.wasm newer
+  [ -f "$wasm" ] || return 0
+  newer=$(find src/core src/document src/editor src/api src/output web/engine -path web/engine/out -prune -o \
+    -type f \( -name '*.pas' -o -name '*.pp' -o -name '*.inc' -o -name '*.lpr' \) -newer "$wasm" -print -quit)
+  if [ -n "$newer" ]; then
+    echo "Note: $wasm is older than its sources ($newer), so the web tests that run it may fail;" \
+      "rebuild it with ./opensloper-make.sh web" >&2
+  fi
 }
 
 # Qt6 needs its Pascal bindings (libQt6Pas), not just Qt6 itself

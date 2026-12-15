@@ -45,7 +45,7 @@ git submodule update --init --recursive
 ./opensloper-make.sh bump minor  # the release's version (major|minor|patch|X.Y.Z): sets APP_VERSION, names CHANGELOG.md's Unreleased section; bump dev after a release sets VERSION+dev; commits nothing (see Releases in coding-standards.md)
 ./opensloper-make.sh format   # format sources with jcfsettings.cfg (--check to list only)
 ./opensloper-make.sh check    # rules the formatter cannot check (errors fail, warnings advise)
-./opensloper-make.sh coverage # line coverage of the tests (kcov) and web unit tests (Node) into release/coverage; --suite=X passes through
+./opensloper-make.sh coverage # line coverage of the tests (kcov, a process per suite, --jobs=N at a time, reports merged) and web unit tests (Node) into release/coverage; --suite=X passes through
 ./opensloper-make.sh pr-check # format, check, test and build in turn, stopping at the first failure; lists files format changed
 ./opensloper-make.sh docs     # regenerate docs/reference/ and build the site into release/site_docs (--serve to preview)
 ./opensloper-make.sh devdocs  # developer documentation of the code with PasDoc into release/dev_docs (not published or packaged)
