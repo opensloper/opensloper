@@ -80,6 +80,9 @@ Agreed, but not built.
     - A piece wider than half the ring is bent only over the half facing the zone. The rest stays flat and tangent, so a full skirt does not overlap itself.
   - A wrapped copy is written in world coordinates with zero `location` and `rotation_euler`, and marked `"wrapped": true` in `NAME.blender.json`.
     - The flat mesh goes in as a shape key named `Flat`, and the cloth's rest shape key is set to it. Blender then treats the flat piece as the rest state and the curve only as the starting state.
+    - The rest shape key gives the bending rest angles as well as the spring lengths: Blender works out both from each vertex's rest position, which the key sets. So a wrapped piece does not try to stay curved.
+    - Tried in Blender 5.2 on a strip 400 by 100 mm bent round a 150 mm radius, with no gravity. With the flat shape as its rest key, a stiff strip (bending 150) opened out flat within 120 frames. A cotton one (0.5) straightened only slowly, so a soft fabric keeps the curve it starts with unless something pulls it. A flat strip given a bent rest key curled up.
+    - Blender bug #115321 (open, since 3.6): the cloth ignores the rest shape key unless another modifier comes before it. The script puts a geometry nodes modifier that passes the mesh through unchanged before the cloth. A test where Blender is installed checks that a strip given a smaller rest key shrinks, so a fix or a new break shows.
     - UVs are still the flat piece frame.
   - Zones are computed, so a placement still fits after a measurement change, or for every size in a table.
   - Free placements stay for anything zones do not cover: bags, hats, a body with no arms.
@@ -120,7 +123,6 @@ Agreed, but not built.
 - Do game artists want the cloth mesh as even 10 mm triangles, or a coarser mesh that is easier to retopologise?
 - Should fold markings become creases (stiffer bending along the line), and stitch markings a vertex group for topstitching detail in Blender?
 - Is the generated body good enough to try the drape app on game characters, or does the user's own body (see To do) have to come first?
-- Does Blender's rest shape key cover bending angles as well as spring lengths? If not, a wrapped piece will try to stay curved, so either the bend has to be small or the bending rest state set another way. Test before building zones.
 - Which body levels should `level` offer by name (bust, waist, high hip, hip, knee, elbow)? Should they read the catalogue's height measurements or the body's own rings?
 - What strain counts as too tight? Woven cotton and jersey differ a lot, so a fabric may need its own `stretch_limit` before the Fit tab can warn instead of only showing numbers. The Fit tab shows numbers only until this is settled.
 - Is 5 mm a good default `layer_gap` for a shirt and jacket, or should it come from fabric thickness?
