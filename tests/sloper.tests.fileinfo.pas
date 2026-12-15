@@ -47,7 +47,7 @@ uses
   SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Measurements,
   Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Docs.Schema,
   Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials, Sloper.Core.Tour,
-  Sloper.Core.FileLimits, Sloper.Core.DrapeFit;
+  Sloper.Core.FileLimits, Sloper.Core.DrapeFit, Sloper.Core.BodyForm;
 
 const
   // Every member outside the objects, with values that make the writer write it
@@ -118,7 +118,8 @@ const
     ' {"id": "h", "say": "Canvas", "picture": {"image": "h.png", "of": {"canvas": true}}}]}';
 
 // The Blender scene of the bodice block example, placed by guesses, an edge
-// attached and its material denim, with every member the export writes
+// attached, a piece wrapped and its material denim, with every member the
+// export writes
 function FullBlenderScene: string;
 var
   Drape: TDrape;
@@ -132,6 +133,8 @@ begin
     Drape.LoadSources;
     Drape.GuessPlacements;
     Drape.SetAttached(0, Drape.AttachableEdges(Drape.Items[0].Piece)[0], True);
+    // Wrapped round the body
+    Drape.PlaceInZone(Drape.Items[1].Piece, ZonePlacementAt(bzTorsoBack, '#waist'));
     Drape.Sources[0].Pattern.SetMaterialFabric(Drape.Sources[0].Pattern.Materials[0], fbDenim);
     Result := DrapeSceneText(Drape, BuildDrapeExport(Drape), 'bodice.pieces.obj', 'bodice.body.obj', DEFAULT_MESH_SPACING);
   finally

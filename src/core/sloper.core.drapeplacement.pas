@@ -73,6 +73,10 @@ type
 // the middle of its seam line's extent. Computed, so a placement survives
 // measurement changes.
 function PieceAnchor(Piece: TPieceObject): TVec2;
+// The point of a piece that goes on a zone's point: for a piece on a fold,
+// the point of the fold line level with the anchor, so the piece opened out
+// is centred there; else the anchor
+function PieceZoneOrigin(Piece: TPieceObject): TVec2;
 // The seam line as the piece is placed: for a piece on a fold, opened out, the
 // half as drafted followed by its mirror image across the fold
 function PlacedSeamLine(Piece: TPieceObject): TVec2Array;
@@ -192,6 +196,13 @@ begin
   for Index := 0 to Count - 1 do
     if OnLine(Outline[Index], Fold) and OnLine(Outline[(Index + 1) mod Count], Fold) then
       Exit((Index + 1) mod Count);
+end;
+
+function PieceZoneOrigin(Piece: TPieceObject): TVec2;
+begin
+  Result := PieceAnchor(Piece);
+  if PlacedFoldStart(Piece) >= 0 then
+    Result := Piece.FoldLine.ClosestPoint(Result, True);
 end;
 
 function PlacedSeamLine(Piece: TPieceObject): TVec2Array;

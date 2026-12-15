@@ -228,6 +228,9 @@ resourcestring
   rsFileBlenderAttached = 'Its vertices held to the body, or where they are placed when there is no body: those of its ' +
     'attached edges, from 0';
   rsFileBlenderPosition = 'Where its origin goes: the object''s location';
+  rsFileBlenderWrapped = 'True for a piece placed in a zone of the body with wrap: its points in the pieces file are ' +
+    'already curved round the body, in the scene''s frame, and its position and rotation are 0. Its UVs are still the ' +
+    'flat piece''s, in its own frame';
   rsFileBlenderRotation = 'Its turns in degrees, in Blender''s XYZ Euler order: the object''s rotation_euler';
   rsFileBlenderGrain = 'The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or ' +
     'straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain';
@@ -932,6 +935,7 @@ begin
   R('objects[].vertices', mkWhole, rsFileBlenderVertices);
   R('objects[].position[]', mkSize, rsFileBlenderPosition);
   R('objects[].rotation[]', mkSize, rsFileBlenderRotation);
+  M('objects[].wrapped', mkFlag, rsFileBlenderWrapped);
   R('objects[].grain', mkVector, rsFileBlenderGrain);
   M('objects[].attached[]', mkWhole, rsFileBlenderAttached);
   R('seams', mkList, rsFileBlenderSeams);

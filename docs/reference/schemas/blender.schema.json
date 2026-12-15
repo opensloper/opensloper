@@ -104,6 +104,10 @@
               "type": "number"
             }
           },
+          "wrapped": {
+            "description": "True for a piece placed in a zone of the body with wrap: its points in the pieces file are already curved round the body, in the scene's frame, and its position and rotation are 0. Its UVs are still the flat piece's, in its own frame",
+            "type": "boolean"
+          },
           "grain": {
             "description": "The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain",
             "type": "array",

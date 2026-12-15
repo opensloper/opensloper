@@ -146,7 +146,7 @@ implementation
 uses
   Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
   Sloper.Core.Piece, Sloper.Core.Seam,
-  Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement;
+  Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement, Sloper.Core.DrapeWrap;
 
 const
   // Decimals of a coordinate in an OBJ file: mm to a thousandth
@@ -274,6 +274,8 @@ var
   Entry: TDrapeItem;
   Attached: TJSONArray;
   Vertex: integer;
+  Wrap: TZoneWrap;
+  Origin: TVec2;
 begin
   Entry := Drape.Items[Item];
   Drape.FindPiece(Entry.Piece, Piece);
@@ -293,8 +295,18 @@ begin
   end;
   Result.Add('color', MaterialColorText(GarmentBaseColor(Source.Pattern.PieceLook(Piece))));
   Result.Add('vertices', Length(Exported.Meshing.Meshes[Item].Points));
-  Result.Add('position', Vec3ToJSON(Entry.Placement.Position));
-  Result.Add('rotation', Vec3ToJSON(Entry.Placement.Rotation));
+  // A wrapped piece's points are already on the body
+  if Drape.ItemWrap(Item, Wrap, Origin) then
+  begin
+    Result.Add('position', Vec3ToJSON(Vec3(0, 0, 0)));
+    Result.Add('rotation', Vec3ToJSON(Vec3(0, 0, 0)));
+    Result.Add('wrapped', True);
+  end
+  else
+  begin
+    Result.Add('position', Vec3ToJSON(Entry.Placement.Position));
+    Result.Add('rotation', Vec3ToJSON(Entry.Placement.Rotation));
+  end;
   // A direction in the piece's frame, as its points are, so the script can
   // turn it with the piece
   Result.Add('grain', Vec3ToJSON(PieceFramePoint(FitGrain(Piece), Vec2(0, 0), CopyIsMirrored(Piece, Entry.Piece.Copy))));
@@ -426,11 +438,14 @@ var
   Mirrored: boolean;
   Frame: TVec3Array;
   Triangle: TMeshTriangle;
+  Wrapped: boolean;
+  Wrap: TZoneWrap;
+  Origin: TVec2;
 begin
   Lines := TStringBuilder.Create;
   try
     Lines.Append(OBJ_HEADER).Append(#10);
-    Lines.Append('# Each piece in its own frame; its placement is in the scene file').Append(#10);
+    Lines.Append('# Each piece in its own frame, its placement in the scene file, or curved round the body when wrapped').Append(#10);
     // OBJ counts vertices from 1 across the whole file
     Base := 1;
     for Item in Exported.ObjectItems do
@@ -439,15 +454,20 @@ begin
       Mesh := Exported.Meshing.Meshes[Item];
       Anchor := PieceAnchor(Piece);
       Mirrored := CopyIsMirrored(Piece, Drape.Items[Item].Piece.Copy);
+      Wrapped := Drape.ItemWrap(Item, Wrap, Origin);
       Lines.Append('o ').Append(DrapeObjectName(Drape, Item)).Append(#10);
       Frame := nil;
       SetLength(Frame, Length(Mesh.Points));
       for Index := 0 to High(Mesh.Points) do
       begin
         Frame[Index] := PieceFramePoint(Mesh.Points[Index], Anchor, Mirrored);
-        Lines.Append(ObjVertex(Frame[Index])).Append(#10);
+        if Wrapped then
+          Lines.Append(ObjVertex(WrapPoint(Wrap, PieceFramePoint(Mesh.Points[Index], Origin, Mirrored)))).Append(#10)
+        else
+          Lines.Append(ObjVertex(Frame[Index])).Append(#10);
       end;
-      // Seen from the right side of the fabric, as it would be worn
+      // The flat piece's frame, wrapped or not, seen from the right side of
+      // the fabric, as it would be worn
       for Index := 0 to High(Frame) do
         Lines.Append('vt ').Append(ObjNumber(Frame[Index].X * UV_PER_MM, UV_DECIMALS)).Append(' ').Append(
           ObjNumber(Frame[Index].Z * UV_PER_MM, UV_DECIMALS)).Append(#10);

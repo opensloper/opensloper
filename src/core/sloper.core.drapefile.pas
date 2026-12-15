@@ -30,7 +30,7 @@ interface
 
 uses
   SysUtils, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.PatternSources,
-  Sloper.Core.DrapePlacement, Sloper.Core.FileVersions, Sloper.Core.Measurements, Sloper.Core.BodyForm;
+  Sloper.Core.DrapePlacement, Sloper.Core.FileVersions, Sloper.Core.Measurements, Sloper.Core.BodyForm, Sloper.Core.DrapeWrap;
 
 const
   DRAPE_FORMAT = 'drape';
@@ -152,6 +152,9 @@ type
     function BodySet(out SizeIndex: integer): TMeasurementSet;
     // Reads the body's own measurement set, when it names one
     procedure ReadBodySet;
+    // The zone point of an item in a zone on this body: halfway along the
+    // zone when its level fails
+    function ItemZonePoint(Index: integer; const Measures: TBodyMeasures): TZonePoint;
   public
     Name: string;
     // Where the file is saved; relative paths start from its folder
@@ -193,6 +196,10 @@ type
     procedure PlaceInZone(const Copy: TDrapePieceCopy; const Zone: TDrapeZonePlacement);
     // Works out every zone placement again from the body and the gap
     procedure RefreshZones;
+    // For an item in a zone with wrap: how it is curved round the body, and
+    // the drafted point that goes on the zone point (PieceZoneOrigin). False
+    // for any other item.
+    function ItemWrap(Index: integer; out Wrap: TZoneWrap; out Origin: TVec2): boolean;
     // The zone placement's clearance: its own, else the gap
     function ZoneClearance(const Zone: TDrapeZonePlacement): double;
     // The zone placement's level in mm, as its formula gives it on this body.
@@ -939,29 +946,58 @@ end;
 
 // A level that cannot be worked out puts the piece halfway along its zone,
 // where it is easy to see, and the problems list says why
+function TDrape.ItemZonePoint(Index: integer; const Measures: TBodyMeasures): TZonePoint;
+var
+  Zone: TDrapeZonePlacement;
+  Level, First, Last: double;
+  Err: string;
+begin
+  Zone := Items[Index].Zone;
+  if not ZoneLevel(Zone, Level, Err) then
+  begin
+    ZoneSpan(Measures, Zone.Zone, First, Last);
+    Level := (First + Last) / 2;
+  end;
+  Result := ZonePoint(Measures, Zone.Zone, Level, Zone.Around, ZoneClearance(Zone));
+end;
+
+// The zone point takes the piece's zone origin, so the anchor goes where the
+// placement turns it from there
 procedure TDrape.RefreshZones;
 var
   Measures: TBodyMeasures;
   Index: integer;
-  Level, First, Last: double;
-  Err: string;
-  Zone: TDrapeZonePlacement;
   Point: TZonePoint;
+  Placement: TDrapePlacement;
+  Piece: TPieceObject;
 begin
   BodyMeasures(Measures);
   for Index := 0 to High(Items) do
   begin
     if not Items[Index].InZone then
       Continue;
-    Zone := Items[Index].Zone;
-    if not ZoneLevel(Zone, Level, Err) then
-    begin
-      ZoneSpan(Measures, Zone.Zone, First, Last);
-      Level := (First + Last) / 2;
-    end;
-    Point := ZonePoint(Measures, Zone.Zone, Level, Zone.Around, ZoneClearance(Zone));
-    Items[Index].Placement := FacingPlacement(Point.Position, Point.Normal, Point.Up, Zone.Spin);
+    Point := ItemZonePoint(Index, Measures);
+    Placement := FacingPlacement(Point.Position, Point.Normal, Point.Up, Items[Index].Zone.Spin);
+    if FindPiece(Items[Index].Piece, Piece) then
+      Placement.Position := Placement.Position + PlacementMatrix(Placement).Apply(PieceFramePoint(PieceAnchor(Piece),
+        PieceZoneOrigin(Piece), CopyIsMirrored(Piece, Items[Index].Piece.Copy)));
+    Items[Index].Placement := Placement;
   end;
+end;
+
+function TDrape.ItemWrap(Index: integer; out Wrap: TZoneWrap; out Origin: TVec2): boolean;
+var
+  Measures: TBodyMeasures;
+  Piece: TPieceObject;
+begin
+  Wrap := Default(TZoneWrap);
+  Origin := Vec2(0, 0);
+  Result := Items[Index].InZone and Items[Index].Zone.Wrap and FindPiece(Items[Index].Piece, Piece);
+  if not Result then
+    Exit;
+  BodyMeasures(Measures);
+  Wrap := ZoneWrap(ItemZonePoint(Index, Measures), ZoneClearance(Items[Index].Zone), Items[Index].Zone.Spin);
+  Origin := PieceZoneOrigin(Piece);
 end;
 
 procedure TDrape.Unplace(const Copy: TDrapePieceCopy);

@@ -76,6 +76,11 @@ type
     // the copy stretched more, and its front, on a fold, over the half drafted
     procedure TestPatternFitMap;
     procedure TestPatternFitMapNoDrape;
+    // Issue #202: a piece in a zone with wrap curved round the body, every
+    // edge and the seam as long as drafted, its right side out
+    procedure TestWrappedKeepsLengths;
+    procedure TestWrappedFoldPieceCentred;
+    procedure TestUnwrappedZoneStaysFlat;
   end;
 
   // Keeps the lines a run passes on
@@ -100,7 +105,7 @@ uses
   {$IFDEF UNIX}
   BaseUnix,
   {$ENDIF}
-  Classes, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
+  Classes, Math, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
 
 const
   SPACING = 10;
@@ -705,6 +710,123 @@ begin
   finally
     FreeAndNil(Drape);
     RemoveFolder(Folder);
+  end;
+end;
+
+procedure TTestDrapeExport.TestWrappedKeepsLengths;
+var
+  Front, Back: TPieceObject;
+  Exported: TDrapeExport;
+  Objects: TObjObjectArray;
+  Root, Entry, Pair: TJSONObject;
+  Pairs: TJSONArray;
+  Flat: TVec2Array;
+  Index, Corner, Triangle: integer;
+  A, B: integer;
+  FlatLength, WrappedLength, Outward: double;
+  Middle: TVec3;
+begin
+  FrontAndBack(Front, Back);
+  FDrape.PlaceInZone(DrapePieceCopy(FSource.Id, Front.Key, 1), ZonePlacementAt(bzTorsoFront, '#waist'));
+  FDrape.PlaceInZone(DrapePieceCopy(FSource.Id, Back.Key, 1), ZonePlacementAt(bzTorsoLeft, '#waist'));
+  Exported := BuildDrapeExport(FDrape, SPACING);
+  Objects := ParseObj(DrapePiecesOBJ(FDrape, Exported));
+  for Index := 0 to High(Objects) do
+  begin
+    Flat := Exported.Meshing.Meshes[Exported.ObjectItems[Index]].Points;
+    AssertTrue('curved, not flat', Abs(Objects[Index].Vertices[0].Y - Objects[Index].Vertices[High(Flat)].Y) +
+      Abs(Objects[Index].Vertices[0].X - Objects[Index].Vertices[High(Flat)].X) > 0);
+    for Triangle := 0 to High(Objects[Index].Triangles) do
+    begin
+      for Corner := 0 to 2 do
+      begin
+        A := Objects[Index].Triangles[Triangle][Corner];
+        B := Objects[Index].Triangles[Triangle][(Corner + 1) mod 3];
+        AssertNear('edge length', Distance(Flat[A], Flat[B]), Distance3(Objects[Index].Vertices[A], Objects[Index].Vertices[B]), 0.02);
+      end;
+      // Out from the body's centre line, square to the ring
+      Middle := (Objects[Index].Vertices[Objects[Index].Triangles[Triangle][0]] + Objects[Index].Vertices[Objects[Index].Triangles[Triangle][1]] +
+        Objects[Index].Vertices[Objects[Index].Triangles[Triangle][2]]) * (1 / 3);
+      Outward := Dot3(Normal(Objects[Index], Triangle), Vec3(Middle.X, Middle.Y, 0));
+      AssertTrue('right side out', Outward > 0);
+    end;
+  end;
+  Root := Scene(Exported);
+  try
+    for Index := 0 to 1 do
+    begin
+      Entry := Root.Arrays['objects'].Objects[Index];
+      AssertTrue('wrapped', Entry.Get('wrapped', False));
+      AssertNear('at the origin', 0, Abs(Entry.Arrays['position'].Floats[0]) + Abs(Entry.Arrays['position'].Floats[1]) +
+        Abs(Entry.Arrays['position'].Floats[2]), EXACT_TOLERANCE);
+    end;
+    // The side seam, on each piece, as long as drafted
+    Pairs := Root.Arrays['seams'].Objects[0].Arrays['pairs'];
+    FlatLength := 0;
+    WrappedLength := 0;
+    for Index := 1 to Pairs.Count - 1 do
+    begin
+      Pair := Pairs.Objects[Index];
+      A := Pairs.Objects[Index - 1].Get('firstVertex', 0);
+      B := Pair.Get('firstVertex', 0);
+      Flat := Exported.Meshing.Meshes[Exported.ObjectItems[0]].Points;
+      FlatLength := FlatLength + Distance(Flat[A], Flat[B]);
+      WrappedLength := WrappedLength + Distance3(Objects[0].Vertices[A], Objects[0].Vertices[B]);
+    end;
+    AssertTrue('a seam', FlatLength > 100);
+    AssertNear('seam length', FlatLength, WrappedLength, 0.05);
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+// Opened out, a piece on a fold is centred on the zone: the fold on the
+// body's centre front
+procedure TTestDrapeExport.TestWrappedFoldPieceCentred;
+var
+  Front: TPieceObject;
+  Objects: TObjObjectArray;
+  Vertex: TVec3;
+  Least, Most: double;
+  Zone: TDrapeZonePlacement;
+begin
+  Front := AddShape('Front', [0, 120, 120, 0], [0, 0, 200, 200]);
+  AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Front, EdgeBetween(Front, Vec2(0, 200), Vec2(0, 0))));
+  FPattern.Evaluate;
+  Zone := ZonePlacementAt(bzTorsoFront, '#waist');
+  FDrape.PlaceInZone(DrapePieceCopy(FSource.Id, Front.Key, 1), Zone);
+  Objects := ParseObj(DrapePiecesOBJ(FDrape, BuildDrapeExport(FDrape, SPACING)));
+  Least := MaxDouble;
+  Most := -MaxDouble;
+  for Vertex in Objects[0].Vertices do
+  begin
+    Least := Min(Least, Vertex.X);
+    Most := Max(Most, Vertex.X);
+  end;
+  AssertNear('centred when wrapped', -Least, Most, 2 * OBJ_TOLERANCE);
+  Zone.Wrap := False;
+  FDrape.PlaceInZone(DrapePieceCopy(FSource.Id, Front.Key, 1), Zone);
+  AssertNear('centred flat', 0, PlacePoint(Vec2(0, 100), PieceAnchor(Front), False, FDrape.Items[0].Placement).X, FINE_TOLERANCE);
+end;
+
+procedure TTestDrapeExport.TestUnwrappedZoneStaysFlat;
+var
+  Front, Back: TPieceObject;
+  Zone: TDrapeZonePlacement;
+  Root: TJSONObject;
+  Item: TObjObject;
+begin
+  FrontAndBack(Front, Back);
+  Zone := ZonePlacementAt(bzTorsoFront, '#bust');
+  Zone.Wrap := False;
+  FDrape.PlaceInZone(DrapePieceCopy(FSource.Id, Front.Key, 1), Zone);
+  for Item in ParseObj(DrapePiecesOBJ(FDrape, BuildDrapeExport(FDrape, SPACING))) do
+    AssertNear('flat in its frame', 0, Item.Vertices[0].Y, OBJ_TOLERANCE);
+  Root := Scene(BuildDrapeExport(FDrape, SPACING));
+  try
+    AssertNull('not wrapped', Root.Arrays['objects'].Objects[0].Find('wrapped'));
+  finally
+    FreeAndNil(Root);
   end;
 end;
 
