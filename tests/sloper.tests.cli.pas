@@ -117,7 +117,7 @@ uses
   Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.AppPaths, Sloper.Output.BlenderRun, Sloper.Core.Settings,
   Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
-  Sloper.Core.DrapeFit, Sloper.Core.Mesher;
+  Sloper.Core.DrapeFit, Sloper.Core.Mesher, Sloper.Tests.DrapeExport;
 
 function ExamplesFolder: string;
 begin
@@ -591,55 +591,27 @@ begin
 end;
 
 const
-  // How far in front of the body the stand-in result hangs, mm, and how high
-  STAND_IN_FRONT = 500;
-  STAND_IN_TOP = 1500;
   // Coarse, so the bodice meshes quickly
   FIT_SPACING = 40;
 
 procedure TTestCLI.WriteStandInResult(const DrapeFile, Hash: string);
 var
   Drape: TDrape;
-  Exported: TDrapeExport;
-  Root, Entry: TJSONObject;
-  Objects, Vertices: TJSONArray;
-  Item: integer;
-  Point: TVec2;
   Err: string;
 begin
   Drape := TDrape.Create;
-  Objects := TJSONArray.Create;
-  Root := TJSONObject.Create(['format', BLENDER_RESULT_FORMAT, 'version', BLENDER_RESULT_VERSION, 'units', 'mm', 'hash', Hash,
-    'frame', DEFAULT_DRAPE_FRAMES, 'objects', Objects]);
   try
     AssertTrue(Err, Drape.LoadFromFile(DrapeFile, Err));
     Drape.LoadSources;
-    Exported := BuildDrapeExport(Drape, FIT_SPACING);
-    for Item in Exported.ObjectItems do
-    begin
-      Vertices := TJSONArray.Create;
-      Entry := TJSONObject.Create(['name', DrapeObjectName(Drape, Item), 'vertices', Vertices]);
-      Objects.Add(Entry);
-      for Point in Exported.Meshing.Meshes[Item].Points do
-        Vertices.Add(TJSONArray.Create([JSONFloat(Point.X), -STAND_IN_FRONT, JSONFloat(STAND_IN_TOP - Point.Y)]));
-    end;
-    AssertTrue(Err, WriteTextFile(InFolder('bodice.result.json'), JSONToText(Root), Err));
+    AssertTrue(Err, WriteTextFile(InFolder('bodice.result.json'), StandInDrapeResult(Drape, FIT_SPACING, Hash), Err));
   finally
-    FreeAndNil(Root);
     FreeAndNil(Drape);
   end;
 end;
 
 function TTestCLI.SceneHash: string;
-var
-  Scene: TJSONData;
 begin
-  Scene := GetJSON(ReadWholeFile(InFolder('bodice.blender.json')));
-  try
-    Result := Scene.FindPath('hash').AsString;
-  finally
-    FreeAndNil(Scene);
-  end;
+  Result := SceneFileHash(InFolder('bodice.blender.json'));
 end;
 
 procedure TTestCLI.TestDrapeFit;

@@ -83,6 +83,12 @@ type
 
 // Reads the OBJ text the export writes
 function ParseObj(const Text: string): TObjObjectArray;
+// The text of a drape result for the drape's export at Spacing, with Hash: each
+// copy flat as drafted, upright and in front of the body, so nothing is
+// stretched and the ease is positive
+function StandInDrapeResult(Drape: TDrape; Spacing: double; const Hash: string): string;
+// The hash in an exported scene file
+function SceneFileHash(const SceneFile: string): string;
 
 implementation
 
@@ -90,12 +96,59 @@ uses
   {$IFDEF UNIX}
   BaseUnix,
   {$ENDIF}
-  Classes, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
+  Classes, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
 
 const
   SPACING = 10;
   // mm: OBJ coordinates are written to a thousandth
   OBJ_TOLERANCE = 1e-3;
+
+const
+  // How far in front of the body the stand-in result hangs, mm, and how high
+  STAND_IN_FRONT = 500;
+  STAND_IN_TOP = 1500;
+
+function StandInDrapeResult(Drape: TDrape; Spacing: double; const Hash: string): string;
+var
+  Exported: TDrapeExport;
+  Root, Entry: TJSONObject;
+  Objects, Vertices: TJSONArray;
+  Item: integer;
+  Point: TVec2;
+begin
+  Objects := TJSONArray.Create;
+  Root := TJSONObject.Create(['format', BLENDER_RESULT_FORMAT, 'version', BLENDER_RESULT_VERSION, 'units', 'mm', 'hash', Hash,
+    'frame', DEFAULT_DRAPE_FRAMES, 'objects', Objects]);
+  try
+    Exported := BuildDrapeExport(Drape, Spacing);
+    for Item in Exported.ObjectItems do
+    begin
+      Vertices := TJSONArray.Create;
+      Entry := TJSONObject.Create(['name', DrapeObjectName(Drape, Item), 'vertices', Vertices]);
+      Objects.Add(Entry);
+      for Point in Exported.Meshing.Meshes[Item].Points do
+        Vertices.Add(TJSONArray.Create([JSONFloat(Point.X), -STAND_IN_FRONT, JSONFloat(STAND_IN_TOP - Point.Y)]));
+    end;
+    Result := JSONToText(Root);
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+function SceneFileHash(const SceneFile: string): string;
+var
+  Text, Err: string;
+  Scene: TJSONData;
+begin
+  if not ReadTextFile(SceneFile, Text, Err) then
+    raise Exception.Create(Err);
+  Scene := GetJSON(Text);
+  try
+    Result := Scene.FindPath('hash').AsString;
+  finally
+    FreeAndNil(Scene);
+  end;
+end;
 
 function ParseObj(const Text: string): TObjObjectArray;
 var

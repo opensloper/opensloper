@@ -58,7 +58,7 @@ type
     aiDependents,
     // The side panel's tabs, those the commands above do not already give
     aiPropertiesTab, aiObjectsTab, aiGarmentTab, aiVariablesTab, aiLinesTab, aiMaterialsTab,
-    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab);
+    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitTab);
 
 const
   APP_ICON_NAMES: array[TAppIcon] of string = ('file-plus', 'folder-open', 'device-floppy', 'file-pencil',
@@ -80,7 +80,7 @@ const
     'arrow-narrow-right', 'arrow-narrow-left',
     'alert-triangle', 'sitemap',
     'adjustments-horizontal', 'list-tree', 'shirt', 'variable', 'brush', 'texture',
-    'files', 'puzzle', 'id-badge', 'message-question', 'components');
+    'files', 'puzzle', 'id-badge', 'message-question', 'components', 'gauge');
 
 type
   // Where a command's icon shows: on the toolbar along the top, on the design
@@ -349,6 +349,8 @@ resourcestring
   rsIconTabDrapePatternsText = 'The patterns placed, and the body they are placed on';
   rsIconTabDrapePiecesText = 'Every piece, placed or not; choose one to select it';
   rsIconTabDrapePropertiesText = 'Where the selected piece is placed and how it is turned';
+  rsIconTabFit = 'Fit';
+  rsIconTabFitText = 'How each piece fitted when the drape was last draped in Blender: its stretch and its ease';
   rsIconTabDrapeProblemsText = 'Pieces left out, pieces gone and files that cannot be read; choose one to select its piece';
   rsIconExportPDFText = 'Export the layout as a PDF';
   rsIconExportSVGText = 'Export the layout as SVG: true size, pieces where they lie';
@@ -608,6 +610,7 @@ begin
   Add(aiPatternsTab, rsIconTabPatterns, rsIconTabDrapePatternsText);
   Add(aiPiecesTab, rsIconTabPieces, rsIconTabDrapePiecesText);
   Add(aiPropertiesTab, rsIconTabProperties, rsIconTabDrapePropertiesText);
+  Add(aiFitTab, rsIconTabFit, rsIconTabFitText);
   Add(aiProblems, rsIconTabProblems, rsIconTabDrapeProblemsText);
 
   Start(saDrape, ipMenu, rsIconMenuFile);

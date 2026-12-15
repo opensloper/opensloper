@@ -96,7 +96,16 @@ used with the files it was draped from.
 
 ## Checking the fit
 
-`--fit` prints how the garment fits, from the result Blender wrote:
+After **Drape in Blender…** finishes, the drape app's **Fit** tab shows how
+the garment fits, from the result Blender wrote. Click a piece there to
+select it.
+
+- It is read again when you open the drape, and whenever Blender writes a new
+  result, even from the command line.
+- After a change to the drape or its patterns, it says so in bold. Drape it in
+  Blender again to see the fit now.
+
+`--fit` prints the same from the command line:
 
 ```
 opensloper-cli drape skirt.sdrape --fit

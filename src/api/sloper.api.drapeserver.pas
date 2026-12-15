@@ -47,6 +47,7 @@ type
     function DoListPieces: TJSONData;
     function DoListSeams(Params: TJSONObject): TJSONData;
     function DoRender(Params: TJSONObject): TJSONData;
+    function DoFitSummary: TJSONData;
     function DoPlacePiece(Params: TJSONObject): TJSONData;
     function DoSetPlacement(Params: TJSONObject): TJSONData;
     function DoTurnPiece(Params: TJSONObject): TJSONData;
@@ -86,7 +87,8 @@ resourcestring
     'out, so the simulation can pull them in; the seams say which edges are sewn, the placement from which direction. ' +
     'Pieces are listed by index; indexes change when a piece is unplaced, and after undo, so list them again then.' +
     LineEnding + LineEnding + 'How to work: call drape_state for the body and problems, and list_pieces for where each ' +
-    'piece is and which way it faces. Look with render, from the front and the sides, when the arrangement matters: it ' +
+    'piece is and which way it faces. After the user drapes it in Blender, fit_summary says how it fitted. Look with ' +
+    'render, from the front and the sides, when the arrangement matters: it ' +
     'numbers each piece by its index and draws a seam''s sides joined by thin orange lines, and a piece seen from its ' +
     'wrong side is paler. guess_placements places every waiting piece; round_body takes a piece round the body facing ' +
     'out; align_to_seam puts a piece beside the piece it is sewn to. A garment that would slide off, as a skirt, needs ' +
@@ -111,6 +113,13 @@ resourcestring
   rsDrapeView = 'Where it is seen from; default front';
   rsDrapeRenderWidth = 'The image''s width in pixels, from 16 to 4096; default 1000';
   rsDrapeRenderReturns = 'The image';
+  rsDrapeFitSummary = 'How the drape fitted when it was last draped in Blender, for each placed piece: how far it ' +
+    'stretched and how close it came to the body, and where. Read from the result Blender wrote beside the saved drape; ' +
+    'refused when there is none, or the drape or its patterns have changed since.';
+  rsDrapeFitSummaryReturns = '`frame`, the simulation''s last; `body`, whether there is one; and `copies`, each with ' +
+    'its `name`, its piece''s `index`, `stretch95` (the strain in percent that 95% of its area stays under), `mostStretch` ' +
+    'and `mostStretchNear`, and with a body `leastEase` (mm from the body, below 0 inside it) and `leastEaseNear`. A ' +
+    '"near" is the nearest seam or edge: `kind` (seam or edge), `name` and `distance` (mm)';
   rsDrapePlacePiece = 'Places a copy of a piece, or moves it when it is placed, with its placement as numbers.';
   rsDrapeSource = 'The pattern''s source id, from drape_state';
   rsDrapePiece = 'The piece''s id in its pattern';
@@ -170,6 +179,7 @@ resourcestring
   rsDrapeNothingToUndo = 'There is nothing to undo';
   rsDrapeNothingToRedo = 'There is nothing to redo';
   rsDrapeBusy = 'The user is changing the drape; try again in a moment';
+  rsDrapeNotSaved = 'The drape has not been saved, so it has not been draped in Blender';
   rsDrapeChangePlace = 'Place piece';
   rsDrapeChangeTurn = 'Turn piece';
   rsDrapeChangeRound = 'Move piece round the body';
@@ -186,7 +196,8 @@ implementation
 
 uses
   Math, base64, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.PatternSources, Sloper.Core.DrapeFile,
-  Sloper.Core.DrapeMesh, Sloper.API.Rpc, Sloper.API.Server, Sloper.Output.DrapeSVG, Sloper.Output.DraftPNG;
+  Sloper.Core.DrapeMesh, Sloper.API.Rpc, Sloper.API.Server, Sloper.Output.DrapeSVG, Sloper.Output.DraftPNG,
+  Sloper.Output.DrapeExport;
 
 const
   DEFAULT_RENDER_WIDTH = 1000;
@@ -219,6 +230,7 @@ begin
   AddApiMethod(Methods, 'render', rsDrapeRender, rsDrapeRenderReturns, True);
   AddApiParam(Methods, 'view', apChoice, False, rsDrapeView, string.Join(', ', DRAPE_VIEW_NAMES));
   AddApiParam(Methods, 'width', apWhole, False, rsDrapeRenderWidth);
+  AddApiMethod(Methods, 'fit_summary', rsDrapeFitSummary, rsDrapeFitSummaryReturns, True);
   AddApiMethod(Methods, 'place_piece', rsDrapePlacePiece, rsDrapePieceReturns);
   AddApiParam(Methods, 'source', apWhole, True, rsDrapeSource);
   AddApiParam(Methods, 'piece', apWhole, True, rsDrapePiece);
@@ -478,6 +490,20 @@ begin
   Result := TJSONObject.Create(['format', 'png', 'view', DRAPE_VIEW_NAMES[View], 'width', Width, 'png', EncodeStringBase64(Png)]);
 end;
 
+function TDrapeApiServer.DoFitSummary: TJSONData;
+var
+  SceneFile, Err: string;
+  Report: TDrapeFitReport;
+begin
+  if FDocument.Drape.FileName = '' then
+    raise EApiError.Create(RPC_REFUSED, rsDrapeNotSaved);
+  SceneFile := DrapeExportTarget(FDocument.Drape.FileName);
+  // The file's name alone: a folder may name the client
+  if not DrapeFitReport(FDocument.Drape, SceneFile, Report, Err) then
+    raise EApiError.Create(RPC_REFUSED, StringReplace(Err, ExtractFilePath(SceneFile), '', [rfReplaceAll]));
+  Result := DrapeFitJSON(Report);
+end;
+
 function TDrapeApiServer.DoPlacePiece(Params: TJSONObject): TJSONData;
 var
   Copy: TDrapePieceCopy;
@@ -720,6 +746,7 @@ begin
       'list_pieces': Result := DoListPieces;
       'list_seams': Result := DoListSeams(Params);
       'render': Result := DoRender(Params);
+      'fit_summary': Result := DoFitSummary;
       'place_piece': Result := DoPlacePiece(Params);
       'set_placement': Result := DoSetPlacement(Params);
       'turn_piece': Result := DoTurnPiece(Params);

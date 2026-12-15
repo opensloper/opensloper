@@ -43,6 +43,7 @@ Then [place the pieces](placing.md) round the body and
     | Patterns | The patterns placed, the body and its measurements, and the gap |
     | Pieces | Every piece, placed or not; double-click one not placed to place it by a guess |
     | Properties | Where the selected piece is placed and how it is turned, and the seams that join it to placed pieces |
+    | Fit | How each piece fitted when the drape was last draped in Blender (see [Checking the fit](blender.md#checking-the-fit)) |
     | Claude | Ask Claude to place the pieces (see [Asking Claude](#asking-claude)) |
     | Problems | Pieces left out, pieces gone from their pattern, seams left open, and files that cannot be read |
 
@@ -103,7 +104,8 @@ It uses the Anthropic API key set in the General tab of
 
 Claude places, turns, flips and aligns pieces, guesses placements, attaches
 edges, takes the figure's arms away or gives them back and sets the gap, as
-you can on the tabs, and can look at the body and pieces as a picture.
+you can on the tabs, and can look at the body and pieces as a picture. After
+you drape it in Blender, Claude can read how it fitted, as the Fit tab shows.
 Each change is one step on the undo history. It cannot save the drape, change
 a pattern or run Blender.
 

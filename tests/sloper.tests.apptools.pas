@@ -73,12 +73,14 @@ type
     procedure TestPlaceByNumbers;
     procedure TestRender;
     procedure TestAttachEdgeAndArms;
+    procedure TestFitSummary;
   end;
 
 implementation
 
 uses
-  Math, Sloper.API.Server, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Core.Geometry3;
+  Math, Sloper.API.Server, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Core.Geometry3, Sloper.Core.JSON, Sloper.Core.DrapeFile,
+  Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport;
 
 const
   CHANGE_PREFIX = 'Claude: ';
@@ -444,6 +446,51 @@ begin
   Answer := Call('render', '{"view": "left", "width": 300}');
   AssertEquals('left', Answer.Get('view', ''));
   AssertTrue('an image', Length(Answer.Get('png', '')) > 100);
+end;
+
+// The summary of a stand-in result: refused until the drape is saved, exported
+// and draped, and a message never names the folder
+procedure TTestDrapeTools.TestFitSummary;
+const
+  // Coarse, so the bodice meshes quickly
+  FIT_SPACING = 40;
+var
+  Folder, SceneFile, Err: string;
+  Files: TDrapeExportFiles;
+  Problems: TDrapeProblemArray;
+  Answer: TJSONObject;
+  Copies: TJSONArray;
+  Index: integer;
+begin
+  FDocument.Drape.FileName := '';
+  AssertEquals(rsDrapeNotSaved, Refusal('fit_summary', '{}'));
+  Folder := ConcatPaths([GetTempDir, 'opensloper-fit-test-' + IntToStr(GetProcessID)]);
+  ForceDirectories(Folder);
+  FDocument.Drape.FileName := ConcatPaths([Folder, 'bodice.sdrape']);
+  SceneFile := DrapeExportTarget(FDocument.Drape.FileName);
+  Files := DrapeExportFiles(SceneFile);
+  try
+    AssertEquals(Format(rsDrapeFitNoExport, ['bodice.blender.json']), Refusal('fit_summary', '{}'));
+    AssertTrue(Err, ExportDrape(FDocument.Drape, SceneFile, FIT_SPACING, '', Problems, Err));
+    AssertEquals(Format(rsDrapeFitNoResult, ['bodice.blender.json']), Refusal('fit_summary', '{}'));
+    AssertTrue(Err, WriteTextFile(Files.Draped, StandInDrapeResult(FDocument.Drape, FIT_SPACING, SceneFileHash(SceneFile)), Err));
+    Answer := Call('fit_summary');
+    AssertTrue('a body', Answer.Get('body', False));
+    Copies := Answer.Arrays['copies'];
+    AssertEquals('the back and front', 2, Copies.Count);
+    for Index := 0 to Copies.Count - 1 do
+    begin
+      AssertEquals('its piece', Index, Copies.Objects[Index].Get('index', -1));
+      AssertNear('unstretched', 0, Copies.Objects[Index].Get('stretch95', 1.0), LOOSE_TOLERANCE);
+      AssertTrue('in front of the body', Copies.Objects[Index].Get('leastEase', 0.0) > 0);
+    end;
+  finally
+    DeleteFile(Files.Scene);
+    DeleteFile(Files.Pieces);
+    DeleteFile(Files.Body);
+    DeleteFile(Files.Draped);
+    RemoveDir(Folder);
+  end;
 end;
 
 initialization
