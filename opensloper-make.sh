@@ -5,8 +5,9 @@
 #
 # Run ./opensloper-make.sh help for the commands. Toolchain overrides
 # (LAZBUILD, LAZARUS_PCP, LCL_WIDGETSET, JCF_SOURCE, PASDOC, TEST_JOBS,
-# BUILD_JOBS) can go in build.local.sh; see build.local.sh.example. File
-# arguments are relative to the repository root, where every command runs.
+# BUILD_JOBS, FORMAT_JOBS) can go in build.local.sh; see
+# build.local.sh.example. File arguments are relative to the repository root,
+# where every command runs.
 set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$SELF")"
@@ -60,10 +61,12 @@ Commands:
                          (errors fail, warnings advise; run before every commit);
                          with no files, also tsc, Oxlint and Prettier on the
                          TypeScript in web
-  format [--check] [FILE...]
-                         format the sources with jcfsettings.cfg, and with no
-                         files the TypeScript with Prettier; --check lists
-                         the files that need it and changes nothing
+  format [--check] [--jobs=N] [FILE...]
+                         format the sources with jcfsettings.cfg, N files at
+                         a time (FORMAT_JOBS, else the number of processors),
+                         and with no files the TypeScript with Prettier;
+                         --check lists the files that need it and changes
+                         nothing
   coverage [--rebuild] [--jobs=N] [RUNNER OPTIONS]
                          line coverage of the tests into release/coverage:
                          the Pascal tests run under kcov (pascal/index.html),
@@ -862,7 +865,7 @@ format_file() {
   log="$(mktemp)"
   if ! "$JCF" -clarify -inplace -y -config="$CONFIG" -F "$1" > "$log" 2>&1 ||
     grep -qiE 'exception|parse error' "$log"; then
-    echo "Could not format $1:" >&2
+    echo "Could not format ${2:-$1}:" >&2
     cat "$log" >&2
     rm -f "$log"
     return 1
@@ -870,8 +873,67 @@ format_file() {
   rm -f "$log"
 }
 
+# The Nth file of FOLDER/files, for format_in_parallel, formatted in place or,
+# with check, a copy of it compared with it: FOLDER/N.needed when it needs
+# formatting and FOLDER/N.failed, the formatter's errors, when it cannot be
+# formatted. Each formatter gets its own temporary folder, as it writes its
+# log there under one name
+format_one() {
+  local mode=$1 n=$2 folder=$3 f work
+  f=$(sed -n "${n}p" "$folder/files")
+  work="$folder/work.$n"
+  mkdir "$work"
+  if [ "$mode" = check ]; then
+    cp "$f" "$work/check.pas"
+    if TMPDIR="$work" format_file "$work/check.pas" "$f" 2> "$folder/$n.failed"; then
+      rm -f "$folder/$n.failed"
+      cmp -s "$f" "$work/check.pas" || : > "$folder/$n.needed"
+    fi
+  elif TMPDIR="$work" format_file "$f" 2> "$folder/$n.failed"; then
+    rm -f "$folder/$n.failed"
+  fi
+  rm -rf "$work"
+}
+
+# The FILEs after MODE (check or format) and JOBS, JOBS at a time. With check,
+# the files that need formatting are listed in their order, and the status
+# is 1 when there are any; the errors of files the formatter could not read
+# are printed after, and they make the status 1 too
+format_in_parallel() {
+  local mode=$1 jobs=$2 folder n f status=0
+  shift 2
+  [ $# -gt 0 ] || return 0
+  folder=$(mktemp -d)
+  # Expanded now: the variable is gone by the time the script exits
+  trap "rm -rf '$folder'" EXIT
+  printf '%s\n' "$@" > "$folder/files"
+  export JCF CONFIG
+  export -f format_file format_one
+  seq 1 $# | xargs -P "$jobs" -I{} bash -c 'format_one "$1" "$2" "$3"' _ "$mode" {} "$folder"
+  n=0
+  for f in "$@"; do
+    n=$((n + 1))
+    if [ -f "$folder/$n.needed" ]; then
+      echo "$f"
+      status=1
+    fi
+  done
+  n=0
+  for f in "$@"; do
+    n=$((n + 1))
+    if [ -f "$folder/$n.failed" ]; then
+      cat "$folder/$n.failed" >&2
+      status=1
+    fi
+  done
+  rm -rf "$folder"
+  trap - EXIT
+  return "$status"
+}
+
 # format: the Pascal sources, with the project settings in jcfsettings.cfg,
-# and, when given no files, the TypeScript with Prettier (see
+# --jobs=N files at a time (FORMAT_JOBS, else the number of processors), and,
+# when given no files, the TypeScript with Prettier (see
 # documents/coding-standards.md)
 cmd_format() {
   JCF="${JCF:-lib/jcf/jcf}"
@@ -879,13 +941,23 @@ cmd_format() {
   JCF_SOURCE="${JCF_SOURCE:-$LAZARUS_DIR/components/jcf2}"
   CONFIG="$PWD/jcfsettings.cfg"
 
+  local check=0 files f needed arg jobs=
+  for arg in "$@"; do
+    shift
+    case "$arg" in
+      --check) check=1 ;;
+      --jobs=*) jobs=${arg#--jobs=} ;;
+      *) set -- "$@" "$arg" ;;
+    esac
+  done
+  [ -z "$jobs" ] && jobs=${FORMAT_JOBS:-$(cpu_count)}
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "--jobs and FORMAT_JOBS need a number of processes, such as 4" >&2
+    exit 1
+  fi
+
   [ -x "$JCF" ] || build_jcf
 
-  local check=0 files f needed
-  if [ "${1:-}" = "--check" ]; then
-    check=1
-    shift
-  fi
   files=("$@")
   local everything=0
   if [ ${#files[@]} -eq 0 ]; then
@@ -896,26 +968,15 @@ cmd_format() {
   fi
 
   if [ "$check" -eq 1 ]; then
-    CHECK_DIR="$(mktemp -d)"
-    trap 'rm -rf "$CHECK_DIR"' EXIT
     needed=0
-    for f in "${files[@]}"; do
-      cp "$f" "$CHECK_DIR/check.pas"
-      format_file "$CHECK_DIR/check.pas"
-      if ! cmp -s "$f" "$CHECK_DIR/check.pas"; then
-        echo "$f"
-        needed=1
-      fi
-    done
+    format_in_parallel check "$jobs" "${files[@]}" || needed=1
     if [ "$everything" -eq 1 ]; then
       typescript_step format:check || needed=1
     fi
     exit "$needed"
   fi
 
-  for f in "${files[@]}"; do
-    format_file "$f"
-  done
+  format_in_parallel format "$jobs" "${files[@]}" || exit 1
   echo "Formatted ${#files[@]} files."
   if [ "$everything" -eq 1 ]; then
     typescript_step format

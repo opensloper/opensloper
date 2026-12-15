@@ -18,3 +18,6 @@ LAZARUS_PCP="$HOME/Packages/fpc_build/config_lazarus"
 # is the number of processors. 1 builds them one after another, for a machine
 # short of memory, as each compiler takes some hundreds of megabytes.
 #BUILD_JOBS=1
+# Files opensloper-make.sh format formats at once, a formatter each; the
+# default is the number of processors.
+#FORMAT_JOBS=1

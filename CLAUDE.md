@@ -43,7 +43,7 @@ git submodule update --init --recursive
 ./opensloper-make.sh package  # pack the built apps and installer for this platform into release/dist, with the offline guide from docs --offline (the release workflow runs it)
 ./opensloper-make.sh release  # a release's notes: APP_VERSION's CHANGELOG.md section (Unreleased while VERSION+dev), else its commits since the last release
 ./opensloper-make.sh bump minor  # the release's version (major|minor|patch|X.Y.Z): sets APP_VERSION, names CHANGELOG.md's Unreleased section; bump dev after a release sets VERSION+dev; commits nothing (see Releases in coding-standards.md)
-./opensloper-make.sh format   # format sources with jcfsettings.cfg (--check to list only)
+./opensloper-make.sh format   # format sources with jcfsettings.cfg, --jobs=N files at a time (FORMAT_JOBS, else the processors); --check to list only
 ./opensloper-make.sh check    # rules the formatter cannot check (errors fail, warnings advise)
 ./opensloper-make.sh coverage # line coverage of the tests (kcov, a process per suite, --jobs=N at a time, reports merged) and web unit tests (Node) into release/coverage; --suite=X passes through
 ./opensloper-make.sh pr-check # format, check, test and build in turn, stopping at the first failure; lists files format changed
@@ -54,7 +54,7 @@ git submodule update --init --recursive
 
 Always build, test, format, check and make docs through `./opensloper-make.sh`, even for a quick check: never call `lazbuild`, the compiler or `tests/opensloper_tests` directly, as the script sets the flags (`-B`, heaptrc, the widgetset) and checks the results.
 
-Toolchain overrides (`LAZBUILD`, `LAZARUS_PCP`, `LCL_WIDGETSET`, `JCF_SOURCE`, `PASDOC`, `TEST_JOBS`, `BUILD_JOBS`) go in the gitignored `build.local.sh`; see `build.local.sh.example`.
+Toolchain overrides (`LAZBUILD`, `LAZARUS_PCP`, `LCL_WIDGETSET`, `JCF_SOURCE`, `PASDOC`, `TEST_JOBS`, `BUILD_JOBS`, `FORMAT_JOBS`) go in the gitignored `build.local.sh`; see `build.local.sh.example`.
 
 Requires FPC 3.2.0 or later; CI (`.github/workflows/ci.yml`) uses the release Lazarus 4.8 with FPC 3.2.2, and its formatter is the reference. Linux uses the Qt5/Qt6 widgetset; macOS uses Cocoa. Run `opensloper-make.sh test` and `opensloper-make.sh check` before every commit. Pull request rules are in `CONTRIBUTING.md`.
 
