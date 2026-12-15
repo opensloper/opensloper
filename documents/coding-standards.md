@@ -6,7 +6,7 @@ How OpenSloper's Pascal code is named, laid out and formatted, then its TypeScri
 
 Code is formatted with JEDI Code Format (JCF), the formatter built into the Lazarus IDE, using the project settings in `jcfsettings.cfg`.
 
-- **From the command line:** `./opensloper-make.sh format` formats every source file; `./opensloper-make.sh format --check` lists files that need formatting without changing them; `./opensloper-make.sh format FILE...` formats only those files. Run it before committing.
+- **From the command line:** `./opensloper-make.sh format` formats every source file; `./opensloper-make.sh format --check` lists files that need formatting without changing them; `./opensloper-make.sh format FILE...` formats only those files. The files are formatted `--jobs=N` at a time (`FORMAT_JOBS` in `build.local.sh`, else the number of processors). Run it before committing.
 - **In the IDE:** use the same settings, so the IDE and `opensloper-make.sh format` agree. Copy `jcfsettings.cfg` over the IDE's copy in the Lazarus configuration folder (for the fpcupdeluxe install, `~/Packages/fpc_build/config_lazarus/jcfsettings.cfg`), then use Source → JEDI Code Format → Format Current Editor Window.
 - **Formatter version:** `opensloper-make.sh format` builds the command-line formatter into `lib/jcf` on first use, from the source of the Lazarus that `lazbuild` belongs to (override with `JCF_SOURCE` in `build.local.sh`). The reference is the release Lazarus that CI uses (4.8): CI fails a pull request whose files that formatter would change. Delete `lib/jcf` to rebuild it.
 - **Not formatted:** `src/packages/` (third-party code) and `src/core/clipper2/osclipper2.pas`, which Lazarus regenerates.
