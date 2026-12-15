@@ -62,11 +62,13 @@ type
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.API.Listener;
+  {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.API.Listener;
 
 const
   OPEN_LAYOUT = 'skirt.slayout';
   STALE_PID = 999999;
+  // How far ahead the stale file is dated, in days: a minute
+  STALE_AHEAD = 1 / 1440;
   // How long a told window may take to read the notice, and the step waited; ms
   TOLD_WAIT_MS = 5000;
   TOLD_STEP_MS = 20;
@@ -174,18 +176,28 @@ begin
   AssertFalse(Show(OPEN_LAYOUT));
 end;
 
-// A file left by a window that crashed, with nothing listening
+// A file left by a window that crashed, with nothing listening. Descriptor
+// 0 is free, as once standard input is closed, so the live window listens on
+// it; the stale file is newer, so tried first. Its failed connect once closed
+// descriptor 0, the live window's socket: issue #401.
 procedure TTestAppLink.TestStaleEndpointSkipped;
 var
   Folder, Err: string;
   Stale: TAutomationEndpoint;
+  {$IFDEF UNIX}
+  Kept: cint;
+  {$ENDIF}
 begin
-  // Fails on CI now and then, never locally: issue #401
-  Ignore('Fails on CI now and then: issue #401');
   AssertTrue(Err, PrepareAutomationFolder(Folder, Err));
   Stale := AutomationEndpointFor(Folder, STALE_PID, PUBLISH_KIND);
   Stale.Token := 'stale';
   AssertTrue(Err, WriteAutomationEndpoint(Stale, Err));
+  AssertEquals('stale file dated', 0, FileSetDate(Stale.InfoPath, DateTimeToFileDate(Now + STALE_AHEAD)));
+  {$IFDEF UNIX}
+  // -1 when it is closed already
+  Kept := fpDup(0);
+  fpClose(0);
+  {$ENDIF}
   try
     Listen;
     AssertTrue('the live window', Show(OPEN_LAYOUT));
@@ -194,6 +206,15 @@ begin
     AssertFalse('the stale file removed', FileExists(Stale.InfoPath));
   finally
     DeleteFile(Stale.InfoPath);
+    // Before descriptor 0 is given back, as it may still listen on it
+    FreeAndNil(FLink);
+    {$IFDEF UNIX}
+    if Kept >= 0 then
+    begin
+      fpDup2(Kept, 0);
+      fpClose(Kept);
+    end;
+    {$ENDIF}
   end;
 end;
 

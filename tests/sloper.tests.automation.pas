@@ -83,17 +83,21 @@ type
     // An endpoint left by a window that closed without tidying up
     procedure TestStaleEndpointPassedOver;
     procedure TestWrongTokenEndpointPassedOver;
+    // A connect that fails closes only its own socket: issue #401
+    procedure TestFailedConnectClosesOnlyItsSocket;
   end;
 
 implementation
 
 uses
-  Classes, ssockets, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.JSON, Sloper.Core.Version, Sloper.API.Endpoint, Sloper.API.MCP;
+  Classes, ssockets, {$IFDEF UNIX} BaseUnix, Sockets, {$ENDIF} Sloper.Core.JSON, Sloper.Core.Version, Sloper.API.Endpoint, Sloper.API.MCP;
 
 const
   ASSISTANT_PREFIX = 'Assistant: ';
   EVENT_WAIT_MS = 3000;
   EVENT_STEP_MS = 10;
+  // A process with no window listening
+  GONE_PID = 999999;
 
 procedure TTestAutomation.SetUp;
 begin
@@ -515,6 +519,56 @@ begin
   finally
     DeleteFile(Wrong.InfoPath);
   end;
+end;
+
+// Descriptor 0 is free once a process closes standard input, and the next
+// socket or file opened takes it: a window's own listening socket did in
+// TTestAppLink.TestStaleEndpointSkipped. Here a pipe holds it.
+procedure TTestAutomation.TestFailedConnectClosesOnlyItsSocket;
+{$IFDEF UNIX}
+var
+  Kept, Unused, Next: cint;
+  Pipe: TFilDes;
+  Gone: TAutomationEndpoint;
+  Connected: TSocketStream;
+{$ENDIF}
+begin
+  {$IFDEF UNIX}
+  // -1 when an earlier failed connect has closed it already
+  Kept := fpDup(0);
+  try
+    fpClose(0);
+    AssertEquals('pipe', 0, fpPipe(Pipe));
+    try
+      AssertEquals('the pipe holds descriptor 0', 0, Pipe[0]);
+      // The number the failed connect's socket takes, free again afterwards
+      Unused := fpSocket(AF_UNIX, SOCK_STREAM, 0);
+      fpClose(Unused);
+      Gone := AutomationEndpointFor(FFolder, GONE_PID);
+      Connected := nil;
+      try
+        Connected := ConnectAutomation(Gone);
+        Fail('connected to no window');
+      except
+        on ESocketError do ;
+      end;
+      FreeAndNil(Connected);
+      AssertTrue('descriptor 0 still open', fpFcntl(0, F_GETFD) <> -1);
+      Next := fpSocket(AF_UNIX, SOCK_STREAM, 0);
+      fpClose(Next);
+      AssertEquals('the failed socket closed', Unused, Next);
+    finally
+      fpClose(Pipe[1]);
+      fpClose(Pipe[0]);
+    end;
+  finally
+    if Kept >= 0 then
+    begin
+      fpDup2(Kept, 0);
+      fpClose(Kept);
+    end;
+  end;
+  {$ENDIF}
 end;
 
 initialization
