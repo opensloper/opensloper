@@ -337,7 +337,7 @@ begin
   FPatternsSide := FTabs.AddSection('patterns', rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
   FPropertiesSide := FTabs.AddSection(PROPERTIES_SECTION, rsTabProperties, aiPropertiesTab);
-  FFitSide := FTabs.AddSection(FIT_SECTION, rsTabFit, aiFitTab);
+  FFitSide := FTabs.AddSection(FIT_SECTION, rsTabFit, aiFitMap);
   FAssistant := TAssistantPanel.Create(Self);
   FAssistant.Parent := FTabs.AddSection(CLAUDE_SECTION, rsTabClaude, aiClaudeTab);
   FAssistant.Align := alClient;

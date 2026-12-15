@@ -29,11 +29,15 @@ interface
 uses
   Classes, SysUtils, Graphics, BGRABitmap, BGRABitmapTypes, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Pattern, Sloper.Core.Units, Sloper.Core.TextFields, Sloper.Core.Note, Sloper.Core.Drag, Sloper.Core.LabelPlacement, Sloper.Editor.View,
-  Sloper.Core.Stamp, Sloper.Core.Settings, Sloper.Editor.EndGrips, Sloper.Editor.SuggestionGrade, Sloper.Editor.Snap, Sloper.Editor.Scene;
+  Sloper.Core.Stamp, Sloper.Core.Settings, Sloper.Editor.EndGrips, Sloper.Editor.SuggestionGrade, Sloper.Editor.Snap, Sloper.Editor.Scene,
+  Sloper.Core.DrapeFit;
 
 type
   // What a drawing tool's second click would make, drawn from its first
   TSnapPreview = (spNone, spLine, spCircle, spRectangle);
+
+  // Which fit map is laid over the pieces, if any
+  TFitMapKind = (fmOff, fmStretch, fmEase);
 
   // What the canvas shows besides the pattern itself
   TPaintState = record
@@ -58,6 +62,11 @@ type
     // The note whose text is being typed, drawn with PreviewNoteText, which
     // is shown text with its draft values worked out; empty when none is
     PreviewNoteKey, PreviewNoteText: string;
+    // The fit map laid over its pieces, in place of their fills, and the
+    // legend's title
+    FitMapKind: TFitMapKind;
+    FitMap: TFitMap;
+    FitMapTitle: string;
   end;
 
   TPatternPainter = class
@@ -74,6 +83,8 @@ type
     // Normal, greyed when the object is locked, then in its state's colour
     function InkFor(Node: TDraftObject; const Normal: TBGRAPixel): TBGRAPixel;
     procedure DrawPieceFill(Piece: TPieceObject; const Points: TVec2Array; const Screen: array of TPointF);
+    // False when the piece has no map to draw
+    function DrawFitMap(Piece: TPieceObject): boolean;
     procedure DrawPiece(Piece: TPieceObject);
     procedure DrawChevron(const Position: TVec2; Angle: double; const AColor: TBGRAPixel);
     procedure DrawChevrons(Piece: TPieceObject);
@@ -128,7 +139,17 @@ type
     // The copies a transform being placed would make, dashed, and where the
     // pointer snapped
     procedure DrawTransformGhost(const Lines: array of TVec2Array; const Points: TVec2Array; HasMark: boolean; const Mark: TVec2);
+    // The fit map's colours and what they stand for, in a corner
+    procedure DrawFitLegend;
   end;
+
+resourcestring
+  rsFitLegendStretchLow = '-10%';
+  rsFitLegendStretchMiddle = 'as drafted';
+  rsFitLegendStretchHigh = '+20%';
+  rsFitLegendEaseLow = '0 mm';
+  rsFitLegendEaseMiddle = '10';
+  rsFitLegendEaseHigh = '30 mm';
 
 // Draws text from here on in a note's font, or in DefaultFont when it names none
 procedure UseNoteFont(Bitmap: TBGRABitmap; const Style: TTextStyle; const DefaultFont: string);
@@ -205,6 +226,12 @@ const
   GHOST_WIDTH = 1.5;
   // A transform's ghost point, in pixels
   TRANSFORM_GHOST_POINT = 2.5;
+  // The fit map's legend, in pixels: its bar, the space round it and from
+  // the canvas's corner
+  LEGEND_BAR_WIDTH = 200;
+  LEGEND_BAR_HEIGHT = 12;
+  LEGEND_PAD = 6;
+  LEGEND_MARGIN = 10;
 
 function Paper: TBGRAPixel;
 begin
@@ -526,6 +553,105 @@ begin
         Color.blue, MATERIAL_HATCH_ALPHA), 1);
 end;
 
+function FitPixel(const Colour: TFitColour): TBGRAPixel;
+begin
+  Result := BGRA(Round(Colour.Red * OPAQUE), Round(Colour.Green * OPAQUE), Round(Colour.Blue * OPAQUE));
+end;
+
+// A triangle stretched by Strain (a ratio less 1): further one way only
+function StrainStretch(Strain: double): TTriangleStretch;
+begin
+  Result := Default(TTriangleStretch);
+  Result.Largest := 1 + Max(Strain, 0);
+  Result.Smallest := 1 + Min(Strain, 0);
+end;
+
+function TPatternPainter.DrawFitMap(Piece: TPieceObject): boolean;
+var
+  Map: TFitMapPiece;
+  Triangle: TFitMapTriangle;
+  Found: boolean;
+  Screen: array[0..2] of TPointF;
+  Colours: array[0..2] of TBGRAPixel;
+  Corner: integer;
+begin
+  Result := False;
+  if (FState.FitMapKind = fmOff) or ((FState.FitMapKind = fmEase) and not FState.FitMap.HasBody) then
+    Exit;
+  Found := False;
+  for Map in FState.FitMap.Pieces do
+    if Map.PieceKey = Piece.Key then
+    begin
+      Found := True;
+      Break;
+    end;
+  if not Found then
+    Exit;
+  for Triangle in Map.Triangles do
+  begin
+    for Corner := 0 to 2 do
+      Screen[Corner] := ScreenPoint(FState.View.ToScreen(Triangle.Corners[Corner]));
+    if FState.FitMapKind = fmStretch then
+      FBitmap.FillPoly(Screen, FitPixel(StretchColour(Triangle.Stretch)), dmSet)
+    else
+    begin
+      for Corner := 0 to 2 do
+        Colours[Corner] := FitPixel(EaseColour(Triangle.Ease[Corner]));
+      FBitmap.FillPolyLinearColor(Screen, Colours);
+    end;
+  end;
+  Result := True;
+end;
+
+procedure TPatternPainter.DrawFitLegend;
+var
+  Left, Top, Step, TextTop: integer;
+  Share: double;
+  Colour: TFitColour;
+  LowText, MiddleText, HighText: string;
+  MiddleShare: double;
+begin
+  // Nothing to explain without a map, or the ease of a drape with no body
+  if (FState.FitMapKind = fmOff) or (Length(FState.FitMap.Pieces) = 0) or
+    ((FState.FitMapKind = fmEase) and not FState.FitMap.HasBody) then
+    Exit;
+  if FState.FitMapKind = fmStretch then
+  begin
+    LowText := rsFitLegendStretchLow;
+    MiddleText := rsFitLegendStretchMiddle;
+    HighText := rsFitLegendStretchHigh;
+    MiddleShare := FIT_COMPRESSION_BLUE / (FIT_COMPRESSION_BLUE + FIT_STRETCH_RED);
+  end
+  else
+  begin
+    LowText := rsFitLegendEaseLow;
+    MiddleText := rsFitLegendEaseMiddle;
+    HighText := rsFitLegendEaseHigh;
+    MiddleShare := FIT_EASE_YELLOW / FIT_EASE_GREEN;
+  end;
+  Left := LEGEND_MARGIN;
+  Top := FBitmap.Height - LEGEND_MARGIN - 3 * LEGEND_PAD - 2 * LABEL_FONT_HEIGHT - LEGEND_BAR_HEIGHT;
+  FBitmap.FillRect(Left, Top, Left + LEGEND_BAR_WIDTH + 2 * LEGEND_PAD, FBitmap.Height - LEGEND_MARGIN, Paper, dmSet);
+  FBitmap.Rectangle(Left, Top, Left + LEGEND_BAR_WIDTH + 2 * LEGEND_PAD, FBitmap.Height - LEGEND_MARGIN, ConstructionInk, dmSet);
+  FBitmap.TextOut(Left + LEGEND_PAD, Top + LEGEND_PAD, FState.FitMapTitle, Ink);
+  Top := Top + 2 * LEGEND_PAD + LABEL_FONT_HEIGHT;
+  for Step := 0 to LEGEND_BAR_WIDTH - 1 do
+  begin
+    Share := Step / (LEGEND_BAR_WIDTH - 1);
+    if FState.FitMapKind = fmStretch then
+      Colour := StretchColour(StrainStretch(-FIT_COMPRESSION_BLUE + Share * (FIT_COMPRESSION_BLUE + FIT_STRETCH_RED)))
+    else
+      Colour := EaseColour(Share * FIT_EASE_GREEN);
+    FBitmap.VertLine(Left + LEGEND_PAD + Step, Top, Top + LEGEND_BAR_HEIGHT - 1, FitPixel(Colour), dmSet);
+  end;
+  FBitmap.Rectangle(Left + LEGEND_PAD - 1, Top - 1, Left + LEGEND_PAD + LEGEND_BAR_WIDTH + 1, Top + LEGEND_BAR_HEIGHT + 1,
+    ConstructionInk, dmSet);
+  TextTop := Top + LEGEND_BAR_HEIGHT + LEGEND_PAD div 2;
+  FBitmap.TextOut(Left + LEGEND_PAD, TextTop, LowText, Ink);
+  FBitmap.TextOut(Left + LEGEND_PAD + Round(MiddleShare * LEGEND_BAR_WIDTH), TextTop, MiddleText, Ink, taCenter);
+  FBitmap.TextOut(Left + LEGEND_PAD + LEGEND_BAR_WIDTH, TextTop, HighText, Ink, taRightJustify);
+end;
+
 // The cutting line, filled with its material; the seam line is the edges drawn over it
 procedure TPatternPainter.DrawPiece(Piece: TPieceObject);
 var
@@ -546,7 +672,8 @@ begin
     Points[Index] := FState.View.ToScreen(Piece.CutLine[Index]);
     Screen[Index] := ScreenPoint(Points[Index]);
   end;
-  DrawPieceFill(Piece, Points, Screen);
+  if not DrawFitMap(Piece) then
+    DrawPieceFill(Piece, Points, Screen);
   if Piece.Key = FState.HoverKey then
     FBitmap.FillPolyAntialias(Screen, PieceHoverTint);
   LineColor := InkFor(Piece, ConstructionInk);

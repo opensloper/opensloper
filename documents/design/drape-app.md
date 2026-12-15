@@ -116,6 +116,13 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
     - With no saved drape, no export or no matching result, it shows the reason instead.
     - It is not read again on every edit: the hash no longer matches after one. Instead a bold note says the drape has changed since, while the drape's text differs from when it was read, or a pattern has been reloaded since. Undo back to it and the note goes.
     - Numbers only, no warnings: what strain is too tight is still an open question.
+  - **View → Fit Map** in the design app lays a fit map over the pieces as drafted, desktop only, as the drape app is.
+    - A submenu: Off, Stretch, Ease. The colours are the drape script's (`StretchColour`, `EaseColour` in `Sloper.Core.DrapeFit`; a test checks the script's constants), with a legend in the canvas's corner. Ease without a body draws nothing.
+    - `PatternFitMap` (`Sloper.Output.DrapeExport`) reads the pattern's own drape, `NAME.sdrape` beside it (as File → Drape… opens), through `DrapeFitReport`. It keeps the copies of this pattern's pieces. For a piece cut more than once it takes the copy with the highest stretch over 95%. The status bar names the copies drawn.
+    - `CopyFitMap` (`Sloper.Core.DrapeFit`) gives each copy's triangles as drafted, with their stretch and the ease at each corner. A piece on a fold was meshed opened out, so each triangle is cut at the fold line and the half drafted is kept, the ease along a cut edge in proportion.
+    - The design app reads it when Fit Map is chosen, then on its one-second watch whenever the age of the pattern file, its measurements, the drape file or the result changes. A failure (no drape, no result, another export) is a status message, and the map and legend go.
+    - The map is of the saved pattern. The pieces are matched by key, so unsaved edits move the outline but not the map.
+    - Drawn in place of the piece fills, under the lines, opaque: stretch one colour a triangle, ease shaded between corners.
   - **`fit_summary`**, a read-only drape server method, gives the JSON of `drape --fit --json`. It is refused, with the same messages, when the drape is not saved or there is no matching result; a message names the file without its folder.
   - **`opensloper-cli drape DRAPE --fit`** prints the summary.
     - Alone, it reads the last export's result and writes nothing. `--spacing` is refused, as the scene file gives it.

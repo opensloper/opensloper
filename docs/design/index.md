@@ -124,6 +124,10 @@ with, and of the points and edges the formula suggestions in view name, All
 shows every name, and None hides them. Hold ++n++ to see every name
 for a moment.
 
+View → Fit Map colours the pieces by how they fitted when the pattern's own
+drape was last draped in Blender: Stretch or Ease (see
+[The fit on the pattern](../drape/blender.md#the-fit-on-the-pattern)).
+
 ## Deleting what is in use
 
 When other objects use what you delete, a box asks what to do with them. It
