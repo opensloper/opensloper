@@ -114,9 +114,6 @@ Agreed, but not built.
   - Built so far: `drape.py --result` writes the draped vertices and stores the maps on the cloth, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit`, the drape app's Fit tab and the drape server's `fit_summary` give the summary, and the design app's View → Fit Map lays the maps over the pieces (The Blender script and Reading the result in drape-app.md).
   - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.
   - **Ease** below 0 means the cloth sits inside the body: a bad drape rather than a tight fit.
-- **Strengthen** (#202). One more placement option for a copy, beside its `layer` and `frozen` (built: Layers and Frozen in drape-app.md):
-  - `strengthen`: a stiffness factor, default 1, for a piece with interfacing or a stiff collar. Blender has one maximum stiffness per cloth object, so the maximum becomes the highest fabric stiffness times its factor. Each vertex's weight in the stiffness group is scaled down from that.
-  - It goes in the drape app's Properties tab, in its Cloth group, and in the drape server's `set_placement`.
 - **Re-draping from the last result** (#202). After a variable or measurement change, the drape can start from the previous result instead of from the placements.
   - `opensloper-cli drape DRAPE --from-result`, and **Drape Again from Result** in the drape app.
   - Each new vertex is mapped onto the old result. Its rest position is found in the old flat mesh of the same piece and copy. Its starting position is the matching point (by barycentric coordinates) on the old draped triangle.

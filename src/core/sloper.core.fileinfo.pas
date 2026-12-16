@@ -204,6 +204,9 @@ resourcestring
   rsFileDrapeLayer = 'The copy''s layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance';
   rsFileBlenderFrozen = 'Whether the object keeps its starting shape: pinned in its pattern''s cloth, or a collision ' +
     'object with no cloth when every object of its pattern is frozen; false when left out';
+  rsFileDrapeStrengthen = 'How many times stiffer than its fabric the copy is, from 1 to 10, as with interfacing; 1 when ' +
+    'left out';
+  rsFileBlenderStrengthen = 'How many times its fabric''s stretch, shear and bending stiffness the object has; 1 when left out';
   rsFileDrapeFrozen = 'Whether the copy keeps its starting shape in the simulation; false when left out';
   rsFileDrapeWrap = 'Whether the piece is curved round the body; true when left out. False places it flat';
 
@@ -920,6 +923,7 @@ begin
   M('placements[].wrap', mkFlag, rsFileDrapeWrap);
   M('placements[].layer', mkWhole, rsFileDrapeLayer);
   M('placements[].frozen', mkFlag, rsFileDrapeFrozen);
+  M('placements[].strengthen', mkSize, rsFileDrapeStrengthen);
   M('placements[].attached[]', mkWhole, rsFileDrapeAttached);
 
   FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE);
@@ -947,6 +951,7 @@ begin
   R('objects[].grain', mkVector, rsFileBlenderGrain);
   M('objects[].attached[]', mkWhole, rsFileBlenderAttached);
   M('objects[].frozen', mkFlag, rsFileBlenderFrozen);
+  M('objects[].strengthen', mkSize, rsFileBlenderStrengthen);
   R('seams', mkList, rsFileBlenderSeams);
   R('seams[].source', mkWhole, rsFileBlenderSeamSource);
   R('seams[].seam', mkWhole, rsFileBlenderSeam);

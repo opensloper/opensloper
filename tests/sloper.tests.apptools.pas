@@ -77,6 +77,7 @@ type
     procedure TestPlaceInZone;
     procedure TestLayer;
     procedure TestFrozen;
+    procedure TestStrengthen;
   end;
 
 implementation
@@ -527,6 +528,24 @@ begin
   AssertEquals(CHANGE_PREFIX + rsDrapeChangeThaw, FDocument.UndoDescription);
   FDocument.Undo;
   AssertTrue('undone', FDocument.Drape.Items[0].Frozen);
+end;
+
+// Issue #202: strengthen alone keeps a piece where it is
+procedure TTestDrapeTools.TestStrengthen;
+var
+  Answer: TJSONObject;
+begin
+  AssertNear('as its fabric at first', DEFAULT_STRENGTHEN, Call('list_pieces').Arrays['placed'].Objects[0].Get('strengthen', 0.0),
+    EXACT_TOLERANCE);
+  Call('set_placement', '{"index": 0, "zone": "torso_front", "level": "#waist"}');
+  Answer := Call('set_placement', '{"index": 0, "strengthen": 3}');
+  AssertNear('strengthened', 3, Answer.Get('strengthen', 0.0), EXACT_TOLERANCE);
+  AssertEquals('still in the zone', 'torso_front', Answer.Get('zone', ''));
+  AssertEquals(CHANGE_PREFIX + rsDrapeChangeStrengthen, FDocument.UndoDescription);
+  AssertEquals(Format(rsDrapeStrengthenRange, [DRAPE_MAX_STRENGTHEN]), Refusal('set_placement', '{"index": 0, "strengthen": 0.5}'));
+  AssertEquals(Format(rsDrapeStrengthenRange, [DRAPE_MAX_STRENGTHEN]), Refusal('set_placement', '{"index": 0, "strengthen": 11}'));
+  FDocument.Undo;
+  AssertNear('undone', DEFAULT_STRENGTHEN, FDocument.Drape.Items[0].Strengthen, EXACT_TOLERANCE);
 end;
 
 procedure TTestDrapeTools.TestRender;

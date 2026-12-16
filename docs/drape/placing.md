@@ -118,6 +118,16 @@ does not fall:
 For now a frozen piece keeps the shape it is placed in, not a shape from an
 earlier drape.
 
+## Strengthen a piece
+
+A collar, cuff or facing with interfacing is stiffer than its fabric. Set
+**Strengthen** in the **Cloth** group to how many times stiffer it is:
+
+- 1 is as its fabric, and is where every piece starts.
+- Up to 10, in steps of 0.5. Try 2 or 3 for a light interfacing.
+- It makes the piece harder to stretch and to bend in Blender. Its weight
+  stays its fabric's.
+
 The Problems tab lists a piece whose zone cannot be used:
 
 - its level cannot be worked out, such as a name from another zone;

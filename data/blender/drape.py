@@ -31,6 +31,8 @@ collision object with no cloth, for another pattern to drape over. A piece wrapp
 and rests flat, as its Flat shape key. With --result it also writes each object's
 vertices at the last frame to NAME.result.json, for OpenSloper's fit maps.
 The cloth keeps its fit maps as attributes, worked out as OpenSloper does:
+A strengthened copy, interfaced or a stiff collar, has its fabric's stretch,
+shear and bending stiffness that many times over.
 Stretch and Ease to see (Viewport Shading, Solid, Color: Attribute), and
 stretch, stretch_along and stretch_across the grain (percent, on faces) and
 ease (mm, on points) to use in shaders.
@@ -99,6 +101,11 @@ ATTACHED_GROUP = "Attached"
 # The cloth's pin group: the attached vertices and those of frozen copies,
 # which keep their starting shape
 PINNED_GROUP = "Pinned"
+# The vertex groups that raise each stiffness from the cloth's least to its
+# most, where fabrics or strengthening differ
+STRETCH_GROUP = "Stretch"
+SHEAR_GROUP = "Shear"
+BENDING_GROUP = "Bending"
 # How far off the body's surface the attached vertices are held, in metres
 ATTACHED_OFFSET = COLLISION_DISTANCE + BODY_THICKNESS
 PROGRESS_PREFIX = "OpenSloper:"
@@ -218,6 +225,8 @@ def build_garment(name, indexes, scene, imported, materials):
     attached = []
     frozen = []
     fabrics = []
+    # Each vertex's copy's stiffness factor
+    strengths = []
     slots = []
     for index in indexes:
         entry = scene["objects"][index]
@@ -233,6 +242,7 @@ def build_garment(name, indexes, scene, imported, materials):
             frozen.extend(range(len(vertices), len(vertices) + len(piece.vertices)))
         fabric = entry.get("fabric", DEFAULT_FABRIC)
         fabrics.extend([fabric if fabric in FABRICS else DEFAULT_FABRIC] * len(piece.vertices))
+        strengths.extend([entry.get("strengthen", 1)] * len(piece.vertices))
         vertices.extend((turn @ vertex.co + position) * METRES_PER_MM for vertex in piece.vertices)
         material = material_for(entry.get("material", ""), entry["color"], materials)
         if material not in slots:
@@ -275,7 +285,7 @@ def build_garment(name, indexes, scene, imported, materials):
         garment.vertex_groups.new(name=PINNED_GROUP).add(pinned, 1.0, "REPLACE")
     if flat:
         add_flat_shape(garment, flat)
-    return garment, starts, len(edges), len(attached), len(frozen), fabrics
+    return garment, starts, len(edges), len(attached), len(frozen), fabrics, strengths
 
 
 def flat_piece(piece, uv_layer, start):
@@ -320,8 +330,8 @@ def flat_shape(garment):
 
 
 def set_stiffness(garment, settings, name, values, group_setting, settings_pairs):
-    """A stiffness from each vertex's fabric: the least everywhere, and up to
-    the most through a vertex group where the fabrics differ."""
+    """A stiffness from each vertex's fabric and strengthening: the least
+    everywhere, and up to the most through a vertex group where they differ."""
     low, high = min(values), max(values)
     for low_setting, high_setting in settings_pairs:
         setattr(settings, low_setting, low)
@@ -336,7 +346,7 @@ def set_stiffness(garment, settings, name, values, group_setting, settings_pairs
         setattr(settings, group_setting, name)
 
 
-def add_cloth(garment, fabrics, options, others, body):
+def add_cloth(garment, fabrics, options, others, body, strengths=None):
     attached = ATTACHED_GROUP in garment.vertex_groups
     flat = flat_shape(garment)
     # Blender bug #115321: the cloth ignores its rest shape key unless another
@@ -360,12 +370,15 @@ def add_cloth(garment, fabrics, options, others, body):
     cloths = [FABRICS[fabric] for fabric in fabrics]
     settings.mass = options.mass if options.mass is not None else sum(cloth[0] for cloth in cloths) / len(cloths)
     settings.quality = options.quality
-    set_stiffness(garment, settings, "Stretch", [cloth[1] for cloth in cloths], "vertex_group_structural_stiffness",
+    if strengths is None:
+        strengths = [1] * len(cloths)
+    set_stiffness(garment, settings, STRETCH_GROUP, [cloth[1] * strength for cloth, strength in zip(cloths, strengths)],
+                  "vertex_group_structural_stiffness",
                   [("tension_stiffness", "tension_stiffness_max"), ("compression_stiffness", "compression_stiffness_max")])
-    set_stiffness(garment, settings, "Shear", [cloth[2] for cloth in cloths], "vertex_group_shear_stiffness",
-                  [("shear_stiffness", "shear_stiffness_max")])
-    set_stiffness(garment, settings, "Bending", [cloth[3] for cloth in cloths], "vertex_group_bending",
-                  [("bending_stiffness", "bending_stiffness_max")])
+    set_stiffness(garment, settings, SHEAR_GROUP, [cloth[2] * strength for cloth, strength in zip(cloths, strengths)],
+                  "vertex_group_shear_stiffness", [("shear_stiffness", "shear_stiffness_max")])
+    set_stiffness(garment, settings, BENDING_GROUP, [cloth[3] * strength for cloth, strength in zip(cloths, strengths)],
+                  "vertex_group_bending", [("bending_stiffness", "bending_stiffness_max")])
     # Lengths and bending angles at rest come from the flat pieces, so a
     # wrapped piece does not try to stay curved
     if flat is not None:
@@ -449,20 +462,20 @@ def main():
     placed = []
     for indexes in by_source.values():
         name = scene["objects"][indexes[0]]["name"].rsplit(" ", 2)[0] if len(by_source) > 1 else scene.get("name") or "Garment"
-        garment, starts, sewn, held, frozen, fabrics = build_garment(name, indexes, scene, imported, materials)
+        garment, starts, sewn, held, frozen, fabrics, strengths = build_garment(name, indexes, scene, imported, materials)
         report(f"{name}: {len(garment.data.vertices)} vertices, {sewn} sewing edges, {held} attached, {frozen} frozen, "
                + ", ".join(sorted(set(fabrics))))
-        garments.append((garment, fabrics, frozen == len(garment.data.vertices)))
+        garments.append((garment, fabrics, strengths, frozen == len(garment.data.vertices)))
         placed.append((garment, starts))
     for item in imported.values():
         bpy.data.objects.remove(item)
-    for garment, fabrics, all_frozen in garments:
+    for garment, fabrics, strengths, all_frozen in garments:
         if all_frozen:
             add_frozen(garment)
             report(f"{garment.name}: every piece frozen, so a collision object without cloth")
         else:
-            add_cloth(garment, fabrics, options, len(garments) > 1, body)
-    garments = [garment for garment, _, _ in garments]
+            add_cloth(garment, fabrics, options, len(garments) > 1, body, strengths)
+    garments = [garment for garment, _, _, _ in garments]
     add_view()
     target = bpy.context.scene
     target.frame_start = 1

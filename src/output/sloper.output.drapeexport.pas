@@ -319,6 +319,8 @@ begin
   end;
   if Entry.Frozen then
     Result.Add('frozen', True);
+  if Entry.Strengthen <> DEFAULT_STRENGTHEN then
+    Result.Add('strengthen', JSONFloat(Entry.Strengthen));
 end;
 
 function SceneSeams(Drape: TDrape; const Exported: TDrapeExport): TJSONArray;

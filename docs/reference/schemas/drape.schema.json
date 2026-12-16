@@ -183,6 +183,10 @@
             "description": "Whether the copy keeps its starting shape in the simulation; false when left out",
             "type": "boolean"
           },
+          "strengthen": {
+            "description": "How many times stiffer than its fabric the copy is, from 1 to 10, as with interfacing; 1 when left out",
+            "type": "number"
+          },
           "attached": {
             "description": "The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body",
             "type": "array",

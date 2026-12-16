@@ -151,6 +151,7 @@ type
     procedure TestLayerAddsToTheClearance;
     procedure TestLayerSaveAndLoad;
     procedure TestFrozenSaveAndLoad;
+    procedure TestStrengthenSaveAndLoad;
     procedure TestZoneProblems;
     procedure TestRefusesBadZones;
     procedure TestPlaceLeavesTheZone;
@@ -1352,6 +1353,12 @@ begin
   Refused('gap', HEAD + '"gap": -1}', rsDrapeBadGap);
   Refused('frozen', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], "rotation": [0, 0, 0], ' +
     '"frozen": 1}]}', Format(rsDrapeBadFrozen, [1]));
+  Refused('strengthen below 1', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], ' +
+    '"rotation": [0, 0, 0], "strengthen": 0.5}]}', Format(rsDrapeBadStrengthen, [1, DRAPE_MAX_STRENGTHEN]));
+  Refused('strengthen too much', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], ' +
+    '"rotation": [0, 0, 0], "strengthen": 11}]}', Format(rsDrapeBadStrengthen, [1, DRAPE_MAX_STRENGTHEN]));
+  Refused('strengthen a word', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], ' +
+    '"rotation": [0, 0, 0], "strengthen": "stiff"}]}', Format(rsDrapeBadStrengthen, [1, DRAPE_MAX_STRENGTHEN]));
   Refused('layer gap', HEAD + '"layerGap": -1}', rsDrapeBadLayerGap);
   Refused('negative layer', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
     '"layer": -1}]}', Format(rsDrapeBadLayer, [1, DRAPE_MAX_LAYER]));
@@ -1626,6 +1633,33 @@ begin
     AssertTrue(Err, Loaded.LoadFromText(Text, Err));
     AssertTrue('frozen', Loaded.Items[0].Frozen);
     AssertFalse('not frozen', Loaded.Items[1].Frozen);
+    AssertEquals('the same text', Text, Loaded.SaveToText);
+  finally
+    FreeAndNil(Loaded);
+  end;
+end;
+
+// Issue #202: a copy is as its fabric at first, and keeps its strengthening
+// through moving it
+procedure TTestDrapeFile.TestStrengthenSaveAndLoad;
+var
+  Loaded: TDrape;
+  Text, Err: string;
+begin
+  FDrape.Place(FrontCopy, UprightPlacement(Vec3(0, -200, 1000)));
+  FDrape.PlaceInZone(BackCopy, ZonePlacementAt(bzTorsoBack, '#waist'));
+  AssertNear('as its fabric', DEFAULT_STRENGTHEN, FDrape.Items[0].Strengthen, EXACT_TOLERANCE);
+  AssertNear('in a zone too', DEFAULT_STRENGTHEN, FDrape.Items[1].Strengthen, EXACT_TOLERANCE);
+  AssertTrue('left out at 1', Pos('"strengthen"', FDrape.SaveToText) = 0);
+  FDrape.Items[0].Strengthen := 2.5;
+  FDrape.Place(FrontCopy, UprightPlacement(Vec3(0, -250, 1000)));
+  AssertNear('kept when moved', 2.5, FDrape.Items[0].Strengthen, EXACT_TOLERANCE);
+  Text := FDrape.SaveToText;
+  Loaded := TDrape.Create;
+  try
+    AssertTrue(Err, Loaded.LoadFromText(Text, Err));
+    AssertNear('strengthened', 2.5, Loaded.Items[0].Strengthen, EXACT_TOLERANCE);
+    AssertNear('as its fabric when left out', DEFAULT_STRENGTHEN, Loaded.Items[1].Strengthen, EXACT_TOLERANCE);
     AssertEquals('the same text', Text, Loaded.SaveToText);
   finally
     FreeAndNil(Loaded);

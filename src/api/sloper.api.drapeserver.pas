@@ -106,7 +106,8 @@ resourcestring
   rsDrapeListPieces = 'Every placed copy of a piece, with its placement and which way its right side faces, and the copies ' +
     'waiting to be placed.';
   rsDrapeListPiecesReturns = '`placed`, each with `index`, `caption`, `source`, `piece`, `copy`, whether `mirrored`, its ' +
-    '`position` and `rotation` (x, y, z), `facing` (a unit vector), its `layer`, whether `frozen`, the names of its `attached` edges and, when it is in a ' +
+    '`position` and `rotation` (x, y, z), `facing` (a unit vector), its `layer`, whether `frozen`, `strengthen`, the names of its `attached` edges and, when it is in a '
+    +
     'zone, its `zone`, `level`, `around`, `clearance` (its own or the gap, without the layer''s share), `spin` and `wrap`; and `unplaced`, each with `caption`, `source`, '
     +
     '`piece` and `copy`';
@@ -138,7 +139,7 @@ resourcestring
   rsDrapeSetPlacement = 'Changes a placed piece''s placement; what is left out stays as it is. Either places it ' +
     'freely, with x, y, z and turns, which takes it out of any zone, or in a zone of the body, with zone, level, ' +
     'around, clearance, spin and wrap, where it follows the body when the measurements change. A layer can be given ' +
-    'with the zone''s settings, or alone for a piece in a zone; frozen with either, or alone.';
+    'with the zone''s settings, or alone for a piece in a zone; frozen and strengthen with either, or alone.';
   rsDrapeZone = 'The part of the body to place it on; needs level unless the piece is in a zone already';
   rsDrapeLevel = 'Where on the zone, as a formula in mm: a height on the torso, a distance down an arm or a leg from ' +
     'the armhole or the crotch. The zone''s levels are its variables: #crotch, #hip, #high_hip, #waist, #bust, ' +
@@ -152,6 +153,9 @@ resourcestring
     'jacket starts outside its shirt. Only for a piece in a zone';
   rsDrapeFrozen = 'Whether the piece keeps its starting shape in Blender, as placed: pinned in its pattern''s cloth, or, ' +
     'when every piece of its pattern is frozen, a solid object the others drape over';
+  rsDrapeStrengthen = 'How many times stiffer than its fabric the piece is in Blender, from 1 (as the fabric) to 10: for ' +
+    'interfacing or a stiff collar';
+  rsDrapeStrengthenRange = 'Strengthen must be a number from 1 to %d';
   rsDrapeLayerNeedsZone = 'A layer only moves a piece in a zone: place it in one first';
   rsDrapeLayerRange = 'The layer must be a whole number from 0 to %d';
   rsDrapeWrap = 'Whether the piece is curved round the body (true when first placed in a zone) or placed flat';
@@ -221,6 +225,7 @@ resourcestring
   rsDrapeChangeLayer = 'Change layer';
   rsDrapeChangeFrozen = 'Freeze piece';
   rsDrapeChangeThaw = 'Unfreeze piece';
+  rsDrapeChangeStrengthen = 'Strengthen piece';
   rsDrapeChangeAttach = 'Attach edge';
   rsDrapeChangeDetach = 'Let go of edge';
   rsDrapeChangeArms = 'Change arms';
@@ -280,6 +285,7 @@ begin
   AddApiParam(Methods, 'wrap', apFlag, False, rsDrapeWrap);
   AddApiParam(Methods, 'layer', apWhole, False, rsDrapeLayer);
   AddApiParam(Methods, 'frozen', apFlag, False, rsDrapeFrozen);
+  AddApiParam(Methods, 'strengthen', apNumber, False, rsDrapeStrengthen);
   AddApiMethod(Methods, 'turn_piece', rsDrapeTurnPiece, rsDrapePieceReturns);
   AddApiParam(Methods, 'index', apWhole, True, rsDrapeIndex);
   AddApiParam(Methods, 'axis', apChoice, True, rsDrapeAxis, string.Join(', ', AXIS_NAMES));
@@ -422,6 +428,7 @@ begin
   Result.Add('facing', Vec3JSON(PlacedNormal(Item.Placement)));
   Result.Add('layer', Item.Layer);
   Result.Add('frozen', Item.Frozen);
+  Result.Add('strengthen', Item.Strengthen);
   if Item.InZone then
   begin
     Result.Add('zone', BODY_ZONE_NAMES[Item.Zone.Zone]);
@@ -603,9 +610,10 @@ var
   Zone: TDrapeZonePlacement;
   Level: double;
   Err: string;
-  HasLayer, HasFrozen, Moves: boolean;
+  HasLayer, HasFrozen, HasStrengthen, Moves: boolean;
   Layer: integer;
   Frozen: boolean;
+  Strengthen: double;
   Description: string;
 begin
   Drape := FDocument.Drape;
@@ -615,16 +623,23 @@ begin
   HasLayer := WholeParam(Params, 'layer', Layer);
   if HasLayer and ((Layer < 0) or (Layer > DRAPE_MAX_LAYER)) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeLayerRange, [DRAPE_MAX_LAYER]));
+  Strengthen := DEFAULT_STRENGTHEN;
+  HasStrengthen := OptionalNumber(Params, 'strengthen', Strengthen);
+  if HasStrengthen and not ValidStrengthen(Strengthen) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeStrengthenRange, [DRAPE_MAX_STRENGTHEN]));
   if not HasAnyParam(Params, ZONE_PARAMS) then
   begin
-    // A layer or frozen alone leaves the piece where it is, in its zone
-    Moves := HasAnyParam(Params, FREE_PARAMS) or not (HasLayer or HasFrozen);
+    // A layer, frozen or strengthen alone leaves the piece where it is, in
+    // its zone
+    Moves := HasAnyParam(Params, FREE_PARAMS) or not (HasLayer or HasFrozen or HasStrengthen);
     if HasLayer and (Moves or not Drape.Items[Index].InZone) then
       raise EApiError.Create(RPC_REFUSED, rsDrapeLayerNeedsZone);
     if Moves then
       Description := rsDrapeChangePlace
     else if HasLayer then
       Description := rsDrapeChangeLayer
+    else if HasStrengthen then
+      Description := rsDrapeChangeStrengthen
     else if Frozen then
       Description := rsDrapeChangeFrozen
     else
@@ -636,6 +651,8 @@ begin
       Drape.Items[Index].Layer := Layer;
     if HasFrozen then
       Drape.Items[Index].Frozen := Frozen;
+    if HasStrengthen then
+      Drape.Items[Index].Strengthen := Strengthen;
     FDocument.EndChange;
     Exit(ItemJSON(Index));
   end;
@@ -671,6 +688,8 @@ begin
     Drape.Items[Index].Layer := Layer;
   if HasFrozen then
     Drape.Items[Index].Frozen := Frozen;
+  if HasStrengthen then
+    Drape.Items[Index].Strengthen := Strengthen;
   Drape.PlaceInZone(Drape.Items[Index].Piece, Zone);
   FDocument.EndChange;
   Result := ItemJSON(Index);

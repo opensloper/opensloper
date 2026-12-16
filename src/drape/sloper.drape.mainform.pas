@@ -53,6 +53,8 @@ type
     FLayerEdit: TSpinEdit;
     // Whether the selected piece keeps its starting shape in Blender
     FFrozenBox: TCheckBox;
+    // How many times stiffer than its fabric the selected piece is
+    FStrengthenEdit: TFloatSpinEdit;
     FPositionEdits, FRotationEdits: array[0..2] of TFloatSpinEdit;
     // The selected piece's zone, None first, and its settings there
     FZoneBox: TComboBox;
@@ -149,6 +151,7 @@ type
     procedure LayerGapChange(Sender: TObject);
     procedure LayerChange(Sender: TObject);
     procedure FrozenChange(Sender: TObject);
+    procedure StrengthenChange(Sender: TObject);
     procedure PieceBoxClick(Sender: TObject);
     procedure PieceBoxDoubleClick(Sender: TObject);
     procedure PlacementEditChange(Sender: TObject);
@@ -280,6 +283,8 @@ resourcestring
   rsFrozen = 'Frozen: keeps its shape';
   rsFrozenChange = 'Freeze Piece';
   rsThawChange = 'Unfreeze Piece';
+  rsStrengthen = 'Strengthen, times the fabric''s stiffness:';
+  rsStrengthenChange = 'Strengthen Piece';
   rsPosition = 'Position (mm)';
   rsRotation = 'Turn (degrees)';
   rsAxisX = 'X, to the body''s left:';
@@ -358,6 +363,8 @@ const
   GAP_MERGE_KEY = 'gap';
   LAYER_GAP_MERGE_KEY = 'layerGap';
   LAYER_MERGE_KEY = 'layer';
+  STRENGTHEN_MERGE_KEY = 'strengthen';
+  STRENGTHEN_STEP = 0.5;
   HALF_TURN = 180;
   WHEEL_ZOOM_STEP = 1.25;
   BODY_KIND_ITEMS: array[TDrapeBodyKind] of string = (rsBodyFigure, rsBodyNone);
@@ -718,6 +725,8 @@ begin
   FFrozenBox.BorderSpacing.Top := ControlGap;
   PlaceRow(FFrozenBox);
   FFrozenBox.OnChange := @FrozenChange;
+  FStrengthenEdit := AddSpin(rsStrengthen, DEFAULT_STRENGTHEN, DRAPE_MAX_STRENGTHEN, STRENGTHEN_STEP);
+  FStrengthenEdit.OnChange := @StrengthenChange;
   BeginGroup(rsPosition);
   for Axis := 0 to 2 do
   begin
@@ -1130,6 +1139,11 @@ begin
   FLayerEdit.Enabled := InZone;
   FFrozenBox.Checked := Has and Item.Frozen;
   FFrozenBox.Enabled := Has;
+  if Has then
+    FStrengthenEdit.Value := Item.Strengthen
+  else
+    FStrengthenEdit.Value := DEFAULT_STRENGTHEN;
+  FStrengthenEdit.Enabled := Has;
 end;
 
 procedure TDrapeForm.RefreshProblems;
@@ -1613,6 +1627,17 @@ begin
     FDocument.BeginChange(rsThawChange);
   FDocument.Drape.Items[FView.Selected].Frozen := FFrozenBox.Checked;
   FDocument.EndChange;
+end;
+
+procedure TDrapeForm.StrengthenChange(Sender: TObject);
+var
+  Copy: TDrapePieceCopy;
+begin
+  if FRefreshing or not SelectedCopy(Copy) then
+    Exit;
+  FDocument.BeginChange(rsStrengthenChange);
+  FDocument.Drape.Items[FView.Selected].Strengthen := FStrengthenEdit.Value;
+  FDocument.EndChange(STRENGTHEN_MERGE_KEY);
 end;
 
 procedure TDrapeForm.PieceBoxClick(Sender: TObject);
