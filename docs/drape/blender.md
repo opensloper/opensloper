@@ -103,7 +103,9 @@ used with the files it was draped from.
 
 After a small change, such as a little more ease or another size, the
 garment does not need to be sewn up from the flat pieces again.
-`--from-result` starts each piece where the last drape left it:
+File → **Drape Again from Result** starts each piece where the last drape
+left it, then drapes in Blender as **Drape in Blender…** does. From the
+command line, `--from-result` does the same:
 
 ```
 opensloper-cli drape skirt.sdrape --from-result --run
@@ -115,8 +117,9 @@ opensloper-cli drape skirt.sdrape --from-result --run
 - The seams are sewn already, so it sews for only 10 frames before gravity
   comes on. `--sewing-frames` changes this.
 - It needs the last drape's result, and the same pieces, copies and seams.
-  When a piece or a seam has been added or taken away, or there is no
-  result, it says why and starts from the placements.
+  When a piece or a seam has been added or taken away, or the result is from
+  an earlier export, it says why. The drape app asks whether to drape from
+  the placements instead; the command line just does.
 
 ## Checking the fit
 

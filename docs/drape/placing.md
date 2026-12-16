@@ -115,8 +115,9 @@ does not fall:
 - When every piece of a pattern is frozen, the pattern is a solid object in
   Blender. Another pattern drapes over it, and it takes no time to simulate.
 
-For now a frozen piece keeps the shape it is placed in, not a shape from an
-earlier drape.
+A frozen piece keeps the shape it starts in: as placed, or as it was last
+draped when you use
+[Drape Again from Result](blender.md#draping-again-from-the-last-result).
 
 ## Strengthen a piece
 
