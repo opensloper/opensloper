@@ -11,7 +11,7 @@ import sys
 from jsonschema import Draft202012Validator
 
 SCHEMAS = pathlib.Path(__file__).resolve().parent / "docs" / "reference" / "schemas"
-EXTENSIONS = {".sloper": "pattern", ".slm": "measurements", ".slayout": "layout", ".sdrape": "drape", ".blender.json": "blender", ".result.json": "blender-result", ".tour.json": "tour"}
+EXTENSIONS = {".sloper": "pattern", ".slm": "measurements", ".slayout": "layout", ".sdrape": "drape", ".blender.json": "blender", ".result.json": "blender-result", ".fitview.json": "fit-view", ".tour.json": "tour"}
 
 
 def kind_of(path):

@@ -81,6 +81,7 @@ type
     procedure TestDrapeFitNeedsAResult;
     procedure TestDrapeFitOtherExport;
     procedure TestDrapeFitOptions;
+    procedure TestDrapeFitView;
     procedure TestDrapeFromResult;
     procedure TestDrapeFromResultFallsBack;
     procedure TestDrapeSewingFrames;
@@ -122,7 +123,7 @@ uses
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.BodyForm, Sloper.Core.AppPaths,
   Sloper.Output.BlenderRun, Sloper.Core.Settings,
   Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
-  Sloper.Core.DrapeFit, Sloper.Core.Mesher, Sloper.Core.DrapeRestart, Sloper.Core.Geometry3, Sloper.Tests.DrapeExport;
+  Sloper.Core.DrapeFit, Sloper.Core.Mesher, Sloper.Core.DrapeRestart, Sloper.Core.Geometry3, Sloper.Tests.DrapeExport, Sloper.Core.FitView;
 
 function ExamplesFolder: string;
 begin
@@ -804,6 +805,40 @@ begin
     FreeAndNil(Root);
     FreeAndNil(Drape);
   end;
+end;
+
+procedure TTestCLI.TestDrapeFitView;
+var
+  DrapeFile, Scene, ViewFile, Text, Err: string;
+  View: TFitView;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  ViewFile := InFolder('bodice' + FIT_VIEW_EXTENSION);
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING)]));
+  WriteStandInResult(DrapeFile, SceneHash);
+  Scene := ReadWholeFile(InFolder('bodice.blender.json'));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--fit-view=' + ViewFile]));
+  AssertEquals(Format(rsWroteFile, [ViewFile]), FOut.Trim);
+  AssertEquals('not exported again', Scene, ReadWholeFile(InFolder('bodice.blender.json')));
+  AssertTrue(Err, ReadTextFile(ViewFile, Text, Err));
+  AssertTrue(Err, ReadFitView(Text, View, Err));
+  AssertEquals('the back and the front', 2, Length(View.Copies));
+  AssertTrue('the body', View.HasBody);
+  AssertEquals(FErr, 0, Run(['validate', ViewFile]));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--fit-view=' + ViewFile, '--without-body']));
+  AssertTrue(Err, ReadTextFile(ViewFile, Text, Err));
+  AssertTrue(Err, ReadFitView(Text, View, Err));
+  AssertFalse('no body', View.HasBody);
+  // With --fit, both
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--fit', '--fit-view=' + ViewFile]));
+  AssertTrue(FOut, FOut.StartsWith(Format(rsDrapeFitFrame, [DEFAULT_DRAPE_FRAMES])));
+  AssertTrue(FOut, Pos(Format(rsWroteFile, [ViewFile]), FOut) > 0);
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--without-body']));
+  AssertEquals(rsDrapeWithoutBody, FErr.Trim);
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit-view=' + ViewFile, '--spacing=20']));
+  AssertEquals(rsDrapeFitSpacing, FErr.Trim);
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit-view=' + ViewFile, '--from-result']));
+  AssertEquals(rsDrapeFitFromResult, FErr.Trim);
 end;
 
 procedure TTestCLI.TestDrapeFitOptions;

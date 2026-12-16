@@ -80,6 +80,9 @@ type
     // the copy stretched more, and its front, on a fold, over the half drafted
     procedure TestPatternFitMap;
     procedure TestPatternFitMapNoDrape;
+    // The fit view: the report's copies as draped, flat and fitted, and the
+    // body, unless left out
+    procedure TestFitView;
     // Issue #202: a piece in a zone with wrap curved round the body, every
     // edge and the seam as long as drafted, its right side out
     procedure TestWrappedKeepsLengths;
@@ -120,7 +123,7 @@ uses
   BaseUnix,
   {$ENDIF}
   Classes, Math, Process, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit,
-  Sloper.Core.Numeric, Sloper.Core.DrapeRestart;
+  Sloper.Core.Numeric, Sloper.Core.DrapeRestart, Sloper.Core.FitView;
 
 const
   SPACING = 10;
@@ -996,6 +999,68 @@ begin
     AssertNull('not curved', Root.Arrays['objects'].Objects[0].Find('curved'));
   finally
     FreeAndNil(Root);
+  end;
+end;
+
+procedure TTestDrapeExport.TestFitView;
+const
+  // mm: the file's coordinates are to a hundredth
+  WRITTEN_TOLERANCE = 0.005;
+var
+  Folder, PatternFile, ViewFile, Text, Err: string;
+  Drape: TDrape;
+  Report: TDrapeFitReport;
+  View: TFitView;
+  Index, Vertex: integer;
+  Lines: TStringArray;
+begin
+  PatternFile := SkirtWithResult(Folder);
+  Drape := TDrape.Create;
+  try
+    AssertTrue(Err, Drape.LoadFromFile(PatternDrapeFile(PatternFile), Err));
+    Drape.LoadSources;
+    AssertTrue(Err, DrapeFitReport(Drape, DrapeExportTarget(Drape.FileName), Report, Err));
+    ViewFile := ConcatPaths([Folder, 'skirt' + FIT_VIEW_EXTENSION]);
+    AssertTrue(Err, ExportDrapeFitView(Drape, DrapeExportTarget(Drape.FileName), ViewFile, True, Err));
+    AssertTrue(Err, ReadTextFile(ViewFile, Text, Err));
+    AssertTrue(Err, ReadFitView(Text, View, Err));
+    AssertEquals('the drape''s name', Drape.Name, View.Name);
+    AssertEquals('the frame', Report.Frame, View.Frame);
+    AssertEquals('the front and two backs', 3, Length(View.Copies));
+    AssertTrue('the body', View.HasBody);
+    AssertEquals('every body vertex', Length(Report.Body.Vertices), Length(View.Body.Vertices));
+    for Index := 0 to High(View.Copies) do
+    begin
+      AssertEquals('name', Report.Copies[Index].Name, View.Copies[Index].Name);
+      AssertTrue('a colour', View.Copies[Index].Color.StartsWith('#'));
+      Lines := DrapeFitCopyLines(Report.Copies[Index]);
+      AssertEquals('the summary', string.Join('|', Lines), string.Join('|', View.Copies[Index].Summary));
+      AssertEquals('every vertex', Length(Report.Copies[Index].Draped), Length(View.Copies[Index].Vertices));
+      AssertEquals('one flat point each', Length(View.Copies[Index].Vertices), Length(View.Copies[Index].Mesh.Points));
+      AssertEquals('every triangle', Length(Report.Copies[Index].Mesh.Triangles), Length(View.Copies[Index].Mesh.Triangles));
+      AssertEquals('a stretch each', Length(View.Copies[Index].Mesh.Triangles), Length(View.Copies[Index].Largest));
+      AssertEquals('an ease each', Length(View.Copies[Index].Vertices), Length(View.Copies[Index].Ease));
+      for Vertex := 0 to High(View.Copies[Index].Vertices) do
+      begin
+        AssertNear('draped', Report.Copies[Index].Draped[Vertex].Z, View.Copies[Index].Vertices[Vertex].Z, WRITTEN_TOLERANCE);
+        AssertNear('flat', Report.Copies[Index].Mesh.Points[Vertex].X, View.Copies[Index].Mesh.Points[Vertex].X, WRITTEN_TOLERANCE);
+      end;
+    end;
+    // The stand-in result widened the second back
+    AssertTrue('stretched', View.Copies[2].Largest[0] > 1.04);
+    // A client's body left out; the ease stays, as it was worked out
+    AssertTrue(Err, ExportDrapeFitView(Drape, DrapeExportTarget(Drape.FileName), ViewFile, False, Err));
+    AssertTrue(Err, ReadTextFile(ViewFile, Text, Err));
+    AssertTrue(Err, ReadFitView(Text, View, Err));
+    AssertFalse('no body', View.HasBody);
+    AssertTrue('the ease', Length(View.Copies[0].Ease) > 0);
+    // No result, no view
+    AssertTrue('result gone', DeleteFile(DrapeExportFiles(DrapeExportTarget(Drape.FileName)).Draped));
+    AssertFalse('no result', ExportDrapeFitView(Drape, DrapeExportTarget(Drape.FileName), ViewFile, True, Err));
+    AssertEquals(Format(rsDrapeFitNoResult, [DrapeExportTarget(Drape.FileName)]), Err);
+  finally
+    FreeAndNil(Drape);
+    RemoveFolder(Folder);
   end;
 end;
 

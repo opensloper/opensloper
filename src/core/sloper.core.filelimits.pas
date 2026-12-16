@@ -74,6 +74,10 @@ const
   EXCLUDED_PAGES_MAX_ITEMS = 1000;
   // The vertices of one object of a drape result
   MESH_VERTICES_MAX_ITEMS = 200000;
+  // The triangles of one mesh: a flat mesh has fewer than two a vertex
+  MESH_TRIANGLES_MAX_ITEMS = 2 * MESH_VERTICES_MAX_ITEMS;
+  // The lines of a copy's fit summary
+  FIT_SUMMARY_MAX_ITEMS = 10;
   // Any list without a limit of its own
   LIST_MAX_ITEMS = 1000;
 
@@ -86,6 +90,8 @@ const
   DRAPE_RESULT_MAX_BYTES = 256 * 1024 * 1024;
   // A drape export's scene or pieces, read back to drape again: as large
   DRAPE_EXPORT_MAX_BYTES = DRAPE_RESULT_MAX_BYTES;
+  // A drape's fit, to look at on the web: its meshes, worked out
+  FIT_VIEW_MAX_BYTES = DRAPE_RESULT_MAX_BYTES;
 
   // The largest number, mm or degrees, either way from 0, that a drape file,
   // its export, its result or an edit to a drape may hold: far beyond any
@@ -134,6 +140,7 @@ resourcestring
   rsLimitDrape = 'drape';
   rsLimitDrapeResult = 'drape result';
   rsLimitDrapeExport = 'drape export';
+  rsLimitFitView = 'fit view';
 
 implementation
 

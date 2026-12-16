@@ -20,7 +20,7 @@ The apps keep their files as JSON text, so other programs, scripts and assistant
 - Members marked required must be there for the file to load. Others may be left out of a file written by hand, and take their defaults. A file that does not load says why, and nothing of it is used.
 - The schemas list exactly the members the apps write. The apps also read a few members older files have, which the schemas leave out.
 - Every file has a `version`. The apps read a file of any version from 1 up to the one they write, bringing an older file up to date as they load it, and save it at the current version; they refuse a file newer than they know, made by a later release.
-- Text and lists have limits, given with each member of a pattern, measurement, layout, drape or drape result file. A formula holds at most 1000 characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. A pattern, layout or drape file is at most 32 MB, a measurement file 4 MB and a drape result 256 MB. A file over a limit does not load, and the message names the member.
+- Text and lists have limits, given with each member of a pattern, measurement, layout, drape, drape result or fit view file. A formula holds at most 1000 characters, as stored, with IDs. Characters are counted as Unicode code points, not bytes. A pattern, layout or drape file is at most 32 MB, a measurement file 4 MB and a drape result or fit view 256 MB. A file over a limit does not load, and the message names the member.
 
 ## Pattern (`.sloper`)
 
@@ -518,6 +518,60 @@ Version 1. JSON Schema, for files of this version: [blender-result.schema.json](
       ]
     }
   ]
+}
+```
+
+## Fit view (`.fitview.json`)
+
+A drape's fit, worked out, for the web drape viewer: each draped piece, its mesh as drafted, the stretch and ease on it, and the body. Written by the drape app's File -> Export Fit View... and opensloper-cli drape --fit-view. It holds no pattern, formulas or measurements. Meshes are lists of numbers, three to a vertex or triangle.
+
+Version 1. JSON Schema, for files of this version: [fit-view.schema.json](schemas/fit-view.schema.json).
+
+| Member | Value | Required | Description |
+| --- | --- | --- | --- |
+| `format` | one of: `fit-view` | yes | What the file is; a file with another value does not load |
+| `version` | whole number | yes | The version of the format, from 1. The apps read every older version and always write the current one; they refuse a file newer than they know |
+| `units` | one of: `mm` | yes | Always mm: values in this file are millimetres |
+| `name` | text, at most 100 characters | yes | The drape's name |
+| `frame` | whole number | yes | The frame of the simulation it is from: its last |
+| `copies` | list, at most 5000 items | yes | Each draped copy of a piece |
+| `copies[].name` | text, at most 1104 characters | yes | The copy's name, as the Blender scene gives it |
+| `copies[].color` | text, at most 7 characters | yes | Its material's colour, #rrggbb |
+| `copies[].summary[]` | list of at most 10 items, each text, at most 2000 characters |  | Its fit in words, as the drape app's Fit tab gives it |
+| `copies[].vertices[]` | list of at most 600000 items, each number | yes | Where each vertex ended up, x, y and z in turn, in mm with Blender's axes |
+| `copies[].points[]` | list of at most 400000 items, each number | yes | Each vertex as drafted, x and y in turn, in mm: the piece's mesh, a piece on a fold opened out |
+| `copies[].triangles[]` | list of at most 1200000 items, each whole number | yes | Each triangle's three vertices in turn, from 0 |
+| `copies[].stretch[]` | list of at most 800000 items, each number | yes | Each triangle's largest and smallest stretch in turn, 1 as drafted, below 1 squeezed |
+| `copies[].ease[]` | list of at most 200000 items, each number |  | Each vertex's distance from the body in mm, below 0 inside it; left out without a body |
+| `body` | group |  | The body the drape is on; left out when it has none, or when the body was not to be shared |
+| `body.vertices[]` | list of at most 600000 items, each number | yes | Each vertex of the body, x, y and z in turn, in mm with Blender's axes |
+| `body.triangles[]` | list of at most 1200000 items, each whole number | yes | Each triangle of the body's three vertices in turn, from 0 |
+
+### Example
+
+```json
+{
+  "format": "fit-view",
+  "version": 1,
+  "units": "mm",
+  "name": "Skirt",
+  "frame": 120,
+  "copies": [
+    {
+      "name": "skirt Front 1",
+      "color": "#4f7fb0",
+      "summary": ["Stretch: 2.1% over 95% of it, 4.8% at most"],
+      "vertices": [-152.4, -118.07, 982.5, -141.9, -121.33, 981.76, -147, -119.5, 960.2],
+      "points": [0, 0, 10, 0, 5, 20],
+      "triangles": [0, 1, 2],
+      "stretch": [1.021, 0.987],
+      "ease": [12.5, 11.8, 14]
+    }
+  ],
+  "body": {
+    "vertices": [0, 0, 0, 100, 0, 0, 0, 100, 0],
+    "triangles": [0, 1, 2]
+  }
 }
 ```
 

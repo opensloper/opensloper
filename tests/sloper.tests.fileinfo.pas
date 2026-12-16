@@ -47,7 +47,7 @@ uses
   SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Measurements,
   Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Docs.Schema,
   Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials, Sloper.Core.Tour,
-  Sloper.Core.FileLimits, Sloper.Core.DrapeFit, Sloper.Core.BodyForm;
+  Sloper.Core.FileLimits, Sloper.Core.DrapeFit, Sloper.Core.BodyForm, Sloper.Core.FitView;
 
 const
   // Every member outside the objects, with values that make the writer write it
@@ -157,10 +157,16 @@ var
   Err: string;
   Root: TJSONObject;
   Draped: TDrapeResult;
+  View: TFitView;
 begin
   Result := '';
   Err := '';
-  if (FormatName = BLENDER_FORMAT) or (FormatName = BLENDER_RESULT_FORMAT) then
+  if FormatName = FIT_VIEW_FORMAT then
+  begin
+    if ReadFitView(Text, View, Err) then
+      Result := FitViewToText(View);
+  end
+  else if (FormatName = BLENDER_FORMAT) or (FormatName = BLENDER_RESULT_FORMAT) then
   begin
     if ((FormatName = BLENDER_FORMAT) or ReadDrapeResult(Text, Draped, Err)) and ParseJSONObject(Text, Root, Err) then
     try
@@ -283,6 +289,8 @@ begin
     Texts := [FullBlenderScene]
   else if FormatName = BLENDER_RESULT_FORMAT then
     Texts := [ExampleOf(BLENDER_RESULT_FORMAT)]
+  else if FormatName = FIT_VIEW_FORMAT then
+    Texts := [ExampleOf(FIT_VIEW_FORMAT)]
   else
     Texts := [FULL_LAYOUT];
   Result := TStringList.Create;
@@ -383,7 +391,8 @@ var
 begin
   for Info in FileFormatInfos do
     AssertEquals(Info.FormatName, (Info.FormatName = PATTERN_FORMAT) or (Info.FormatName = MEASUREMENT_FORMAT) or
-      (Info.FormatName = LAYOUT_FORMAT) or (Info.FormatName = DRAPE_FORMAT) or (Info.FormatName = BLENDER_RESULT_FORMAT),
+      (Info.FormatName = LAYOUT_FORMAT) or (Info.FormatName = DRAPE_FORMAT) or (Info.FormatName = BLENDER_RESULT_FORMAT) or
+      (Info.FormatName = FIT_VIEW_FORMAT),
       Info.Limited);
 end;
 

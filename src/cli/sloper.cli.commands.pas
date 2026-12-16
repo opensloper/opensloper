@@ -61,15 +61,16 @@ resourcestring
   rsValidateValid = '%s: valid';
   rsValidateInvalid = '%s: not valid: %s';
   rsValidateNoFormat = 'The file does not say which format it is in; use a .sloper, .slm, .slayout or .sdrape file';
-  rsValidateUnknownFormat = 'The file''s format "%s" is not a pattern, measurements, layout or drape';
+  rsValidateUnknownFormat = 'The file''s format "%s" is not a pattern, measurements, layout, drape or fit view';
   rsDrapeNeedsDrape = 'The drape command needs a drape file (%s). Make one with opensloper-drape.';
   rsDrapeSpacing = 'The spacing must be a number of millimetres from %s to %s, such as 10';
   rsDrapeFrames = 'The frames must be a whole number from %d to %d, such as 120';
   rsDrapeHowToRun = 'To drape it, run: blender --background --python "%s"';
-  rsDrapeFitSpacing = 'With --fit and no --run, the spacing is the last export''s: leave out --spacing';
+  rsDrapeFitSpacing = 'With --fit or --fit-view and no --run, the spacing is the last export''s: leave out --spacing';
   rsDrapeFitJSONRun = '--json goes with --fit only without --run, as Blender''s progress is printed too';
   rsDrapeSewingFrames = 'The sewing frames must be a whole number from %d to %d, such as 40';
-  rsDrapeFitFromResult = 'With --fit and no --run, nothing is exported: leave out --from-result and --sewing-frames';
+  rsDrapeFitFromResult = 'With --fit or --fit-view and no --run, nothing is exported: leave out --from-result and --sewing-frames';
+  rsDrapeWithoutBody = '--without-body goes with --fit-view';
   rsDrapeRestarted = 'Each piece starts where the last drape left it';
   rsDrapeNoBlender = 'Blender was not found. Install Blender %s, or give its program with --blender';
   rsDrapeBlenderFailed = 'Blender stopped with code %d:';
@@ -97,7 +98,7 @@ uses
   Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport,
   Sloper.Output.BlenderRun, Sloper.Core.AppPaths,
   Sloper.Output.MaterialNeeded, Sloper.API.MCP, Sloper.API.Connection,
-  Sloper.Assistant.Http;
+  Sloper.Assistant.Http, Sloper.Core.FitView;
 
 var
   // Where the command being run writes, set by RunCli
@@ -213,6 +214,7 @@ var
   Measurements: TMeasurementSet;
   Layout: TLayout;
   Drape: TDrape;
+  View: TFitView;
 begin
   if FormatName = PATTERN_FORMAT then
   begin
@@ -250,6 +252,8 @@ begin
       FreeAndNil(Drape);
     end;
   end
+  else if FormatName = FIT_VIEW_FORMAT then
+    Result := ReadFitView(Text, View, ErrorMessage)
   else
   begin
     ErrorMessage := Format(rsValidateUnknownFormat, [FormatName]);
@@ -273,6 +277,8 @@ begin
     FormatName := LAYOUT_FORMAT
   else if Extension = DRAPE_EXTENSION then
     FormatName := DRAPE_FORMAT
+  else if LowerCase(FileName).EndsWith(FIT_VIEW_EXTENSION) then
+    FormatName := FIT_VIEW_FORMAT
   else
     FormatName := '';
   if FormatName <> '' then
@@ -769,14 +775,28 @@ begin
   Result := EXIT_SUCCESS;
 end;
 
-function RunDrape(const DrapeFile, OutputOption, SpacingOption, FramesOption, SewingOption, BlenderOption: string;
-  RunIt, FitIt, AsJSON, FromResult: boolean): integer;
+// Writes the fit view of the drape's last result to FitViewFile
+function WriteDrapeFitView(Drape: TDrape; const SceneFile, FitViewFile: string; WithBody: boolean): integer;
+var
+  Err: string;
+begin
+  if not ExportDrapeFitView(Drape, SceneFile, FitViewFile, WithBody, Err) then
+  begin
+    WriteLn(CliErr^, Err);
+    Exit(EXIT_FAILURE);
+  end;
+  WriteLn(CliOut^, Format(rsWroteFile, [FitViewFile]));
+  Result := EXIT_SUCCESS;
+end;
+
+function RunDrape(const DrapeFile, OutputOption, SpacingOption, FramesOption, SewingOption, BlenderOption, FitViewFile: string;
+  RunIt, FitIt, AsJSON, FromResult, WithoutBody: boolean): integer;
 var
   Drape: TDrape;
   Target, Err: string;
   Spacing: double;
   Frames, Sewing: integer;
-  Restarted: boolean;
+  Restarted, ReadsResult: boolean;
   Problems: TDrapeProblemArray;
   Problem: TDrapeProblem;
   Settings: TFormatSettings;
@@ -809,12 +829,19 @@ begin
     WriteLn(CliErr^, Format(rsDrapeSewingFrames, [MIN_SEWING_FRAMES, MAX_DRAPE_FRAMES]));
     Exit(EXIT_FAILURE);
   end;
-  if FitIt and not RunIt and (FromResult or (SewingOption <> '')) then
+  if WithoutBody and (FitViewFile = '') then
+  begin
+    WriteLn(CliErr^, rsDrapeWithoutBody);
+    Exit(EXIT_FAILURE);
+  end;
+  // A fit view reads the result as --fit does
+  ReadsResult := FitIt or (FitViewFile <> '');
+  if ReadsResult and not RunIt and (FromResult or (SewingOption <> '')) then
   begin
     WriteLn(CliErr^, rsDrapeFitFromResult);
     Exit(EXIT_FAILURE);
   end;
-  if FitIt and not RunIt and (SpacingOption <> '') then
+  if ReadsResult and not RunIt and (SpacingOption <> '') then
   begin
     WriteLn(CliErr^, rsDrapeFitSpacing);
     Exit(EXIT_FAILURE);
@@ -838,8 +865,15 @@ begin
     end;
     Drape.LoadSources;
     // The last export's result, without exporting again
-    if FitIt and not RunIt then
-      Exit(PrintDrapeFit(Drape, Target, AsJSON));
+    if ReadsResult and not RunIt then
+    begin
+      Result := EXIT_SUCCESS;
+      if FitIt then
+        Result := PrintDrapeFit(Drape, Target, AsJSON);
+      if (Result = EXIT_SUCCESS) and (FitViewFile <> '') then
+        Result := WriteDrapeFitView(Drape, Target, FitViewFile, not WithoutBody);
+      Exit;
+    end;
     if not ExportDrapeFrom(Drape, Target, Spacing, TAppPaths.BlenderScriptFile, FromResult, Sewing, Restarted, Problems, Err) then
     begin
       WriteLn(CliErr^, Err);
@@ -870,6 +904,8 @@ begin
     Result := RunDrapeInBlender(Files, BlenderOption, Frames);
     if (Result = EXIT_SUCCESS) and FitIt then
       Result := PrintDrapeFit(Drape, Target, False);
+    if (Result = EXIT_SUCCESS) and (FitViewFile <> '') then
+      Result := WriteDrapeFitView(Drape, Target, FitViewFile, not WithoutBody);
   finally
     FreeAndNil(Drape);
   end;
@@ -1170,7 +1206,8 @@ begin
     else if CommandName = 'drape' then
       Result := RunDrape(PatternFile, Parser.GetOptionValueAsString('output'), Parser.GetOptionValueAsString('spacing'),
         Parser.GetOptionValueAsString('frames'), Parser.GetOptionValueAsString('sewing-frames'), Parser.GetOptionValueAsString('blender'),
-        Parser.IsOption('run'), Parser.IsOption('fit'), Parser.IsOption('json'), Parser.IsOption('from-result'))
+        Parser.GetOptionValueAsString('fit-view'), Parser.IsOption('run'), Parser.IsOption('fit'), Parser.IsOption('json'),
+        Parser.IsOption('from-result'), Parser.IsOption('without-body'))
     else if CommandName = 'materials' then
       Result := RunMaterials(PatternFile, Parser.IsOption('json'))
     else if CommandName = 'export-draft' then
