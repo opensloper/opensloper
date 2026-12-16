@@ -34,7 +34,12 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap), Pieces (every copy; double-click places one by a guess), Properties (position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
+- **A wrapped piece** is drawn curved round the body, where the export puts it (`TDrape.ItemPoints`).
+  - It is cut into bands 20 mm across the wrap (`WrapBands`), each a face facing out from the body, so it shades and sorts as the body does.
+  - Only the piece's own edges are drawn. An edge lying on a cut is drawn once, in the band its inside is in.
+  - Seam lines and attached edges follow the curve.
 - **Gestures:** dragging the background turns the view, the middle button pans, the wheel zooms. Dragging a piece moves it across the view (Shift towards or away); with the modifier a sideways drag takes it round the body, facing out; a right-button drag turns it (Shift in 15° steps). Right-drag rather than Alt-drag, which Linux window managers take. Each drag is one undo step.
+  - Dragging a piece in a zone places it freely, from where its zone put it, flat. Undo puts it back in the zone.
 - Undo keeps the file's text before each change. The app keeps its tab as `drapeTab`, its recent files under `drape`, and listens on the apps' link as kind `drape`. **File → Drape…** in the design app (Ctrl+D) works as Publish… does, showing the pattern's `.sdrape` in a drape window already open or starting one.
 
 ## The mesher

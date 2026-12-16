@@ -112,6 +112,11 @@ type
     procedure TestFlatPastHalf;
     procedure TestSpin;
     procedure TestRoundAnArm;
+    // A piece drawn wrapped is cut into bands across the wrap: together they
+    // cover it once, and only its own edges are drawn, even one that lies
+    // on a cut
+    procedure TestBandsCoverThePiece;
+    procedure TestBandsAfterSpin;
   end;
 
   // A front and a back joined by a side seam, in a drape file
@@ -146,6 +151,10 @@ type
     procedure TestZoneProblems;
     procedure TestRefusesBadZones;
     procedure TestPlaceLeavesTheZone;
+    // A wrapped copy's outline is curved round the body as the export puts
+    // it, and the view draws it in bands, each facing out
+    procedure TestWrappedOutline;
+    procedure TestSceneWrappedInBands;
     procedure TestGuessUsesTheBody;
     procedure TestMissingBodyFile;
     procedure TestSceneBackToFront;
@@ -1107,6 +1116,56 @@ begin
   AssertNear('round the arm, square to it', 0, Dot3(WrapPoint(Wrap, Vec3(30, 0, 0)) - Point.Ring.Centre, ArmDirection(-1)), 1e-6);
 end;
 
+procedure TTestDrapeWrap.TestBandsCoverThePiece;
+const
+  // A U, 60 wide and 50 high, its sides on the cuts every 20 across
+  SHAPE: array[0..7] of array[0..1] of double = ((0, 0), (60, 0), (60, 50), (40, 50), (40, 20), (20, 20), (20, 50), (0, 50));
+  Width = 20;
+var
+  Polygon: TVec2Array;
+  Band: TWrapBand;
+  Bands: TWrapBandArray;
+  Index: integer;
+  Area, Drawn, Perimeter: double;
+  Point: TVec2;
+begin
+  Polygon := nil;
+  for Index := 0 to High(SHAPE) do
+    Insert(Vec2(SHAPE[Index][0], SHAPE[Index][1]), Polygon, Length(Polygon));
+  Perimeter := 0;
+  for Index := 0 to High(Polygon) do
+    Perimeter := Perimeter + Distance(Polygon[Index], Polygon[(Index + 1) mod Length(Polygon)]);
+  Bands := WrapBands(Polygon, 0, Width);
+  AssertEquals('three bands', 3, Length(Bands));
+  Area := 0;
+  Drawn := 0;
+  for Band in Bands do
+  begin
+    AssertEquals('an edge each', Length(Band.Points), Length(Band.Outline));
+    Area := Area + Abs(SignedArea(Band.Points));
+    for Point in Band.Points do
+      AssertTrue('within its band', (Point.X >= Floor(Band.Points[0].X / Width) * Width - FINE_TOLERANCE) and
+        (Point.X <= Band.Points[0].X + Width + FINE_TOLERANCE));
+    for Index := 0 to High(Band.Points) do
+      if Band.Outline[Index] then
+        Drawn := Drawn + Distance(Band.Points[Index], Band.Points[(Index + 1) mod Length(Band.Points)]);
+  end;
+  AssertNear('covered once', Abs(SignedArea(Polygon)), Area, FINE_TOLERANCE);
+  AssertNear('the outline drawn, and no cut', Perimeter, Drawn, FINE_TOLERANCE);
+end;
+
+procedure TTestDrapeWrap.TestBandsAfterSpin;
+var
+  Band: TWrapBand;
+  Bands: TWrapBandArray;
+begin
+  // Turned a quarter, the piece's height goes round the body
+  Bands := WrapBands([Vec2(-10, 0), Vec2(10, 0), Vec2(10, 100), Vec2(-10, 100)], 90, 20);
+  AssertEquals('across its height', 5, Length(Bands));
+  for Band in Bands do
+    AssertNear('a band 20 high', 20 * 20, Abs(SignedArea(Band.Points)), FINE_TOLERANCE);
+end;
+
 { TTestDrapeFile }
 
 procedure TTestDrapeFile.SetUp;
@@ -1651,6 +1710,55 @@ begin
   Faces := BuildDrapeScene(FDrape, CameraForView(DefaultDrapeCamera, tvBack));
   AssertEquals('one piece', 1, Length(Faces));
   AssertTrue('wrong side from the back', Faces[0].WrongSide);
+end;
+
+procedure TTestDrapeFile.TestWrappedOutline;
+var
+  Wrapped, Flat: TVec3Array;
+  Drafted: TVec2Array;
+  Wrap: TZoneWrap;
+  Origin: TVec2;
+  Index: integer;
+  Off: double;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#waist'));
+  AssertTrue('wrapped', FDrape.ItemWrap(0, Wrap, Origin));
+  AssertTrue(FDrape.PlacedOutline(FrontCopy, Wrapped));
+  Drafted := PlacedSeamLine(FFront);
+  AssertEquals('every point', Length(Drafted), Length(Wrapped));
+  for Index := 0 to High(Drafted) do
+    AssertVecNear3('as the export wraps it', WrapPoint(Wrap, PieceFramePoint(Drafted[Index], Origin, False)), Wrapped[Index]);
+  // Flat, every point lies in the piece's plane; wrapped, its sides come
+  // round the body
+  Flat := PlacePoints(Drafted, PieceAnchor(FFront), False, FDrape.Items[0].Placement);
+  Off := 0;
+  for Index := 0 to High(Wrapped) do
+    Off := Max(Off, Abs(Dot3(Wrapped[Index] - Flat[0], PlacedNormal(FDrape.Items[0].Placement))));
+  AssertTrue(Format('curved: %.1f mm', [Off]), Off > 5);
+end;
+
+procedure TTestDrapeFile.TestSceneWrappedInBands;
+var
+  Face: TDrapeFace;
+  Bands, FacingUs: integer;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#waist'));
+  Bands := 0;
+  FacingUs := 0;
+  for Face in BuildDrapeScene(FDrape, DefaultDrapeCamera) do
+    if Face.Item = 0 then
+    begin
+      Inc(Bands);
+      AssertEquals('which edges are drawn', Length(Face.Points), Length(Face.Edges));
+      if not Face.WrongSide then
+        Inc(FacingUs);
+    end;
+  // 120 wide in bands of 20 across, its middle at the zone point
+  AssertTrue(Format('in bands: %d', [Bands]), Bands >= 6);
+  AssertEquals('the right side out, towards the front', Bands, FacingUs);
+  for Face in BuildDrapeScene(FDrape, CameraForView(DefaultDrapeCamera, tvBack)) do
+    if Face.Item = 0 then
+      AssertTrue('the wrong side from the back', Face.WrongSide);
 end;
 
 procedure TTestDrapeFile.TestSceneWithoutBody;

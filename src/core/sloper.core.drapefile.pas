@@ -200,6 +200,9 @@ type
     // the drafted point that goes on the zone point (PieceZoneOrigin). False
     // for any other item.
     function ItemWrap(Index: integer; out Wrap: TZoneWrap; out Origin: TVec2): boolean;
+    // The item's drafted points where the view and the export put them:
+    // curved round the body when it is wrapped, else by its placement
+    function ItemPoints(Index: integer; const Points: TVec2Array): TVec3Array;
     // The zone placement's clearance: its own, else the gap
     function ZoneClearance(const Zone: TDrapeZonePlacement): double;
     // The zone placement's level in mm, as its formula gives it on this body.
@@ -1000,6 +1003,25 @@ begin
   Origin := PieceZoneOrigin(Piece);
 end;
 
+function TDrape.ItemPoints(Index: integer; const Points: TVec2Array): TVec3Array;
+var
+  Piece: TPieceObject;
+  Wrap: TZoneWrap;
+  Origin: TVec2;
+  Mirrored: boolean;
+  Each: integer;
+begin
+  Result := nil;
+  if not FindPiece(Items[Index].Piece, Piece) then
+    Exit;
+  Mirrored := CopyIsMirrored(Piece, Items[Index].Piece.Copy);
+  if not ItemWrap(Index, Wrap, Origin) then
+    Exit(PlacePoints(Points, PieceAnchor(Piece), Mirrored, Items[Index].Placement));
+  SetLength(Result, Length(Points));
+  for Each := 0 to High(Points) do
+    Result[Each] := WrapPoint(Wrap, PieceFramePoint(Points[Each], Origin, Mirrored));
+end;
+
 procedure TDrape.Unplace(const Copy: TDrapePieceCopy);
 var
   Index: integer;
@@ -1048,8 +1070,6 @@ var
   EdgeKey: string;
   PathIndex, First, Last, Count, Index: integer;
   Fold: TLine2;
-  Anchor: TVec2;
-  Flipped: boolean;
 begin
   Result := nil;
   if (Item < 0) or (Item > High(Items)) or not FindPiece(Items[Item].Piece, Piece) or (Piece.State <> esValid) then
@@ -1058,8 +1078,6 @@ begin
   Count := Length(Outline);
   if (Count < 3) or (Length(Piece.EdgeStarts) <> Length(Piece.Path)) then
     Exit;
-  Anchor := PieceAnchor(Piece);
-  Flipped := CopyIsMirrored(Piece, Items[Item].Piece.Copy);
   for EdgeKey in Items[Item].Attached do
   begin
     PathIndex := Piece.PathIndexOf(EdgeKey);
@@ -1074,7 +1092,7 @@ begin
     for Index := First to Last do
       Insert(Outline[Index mod Count], Points, Length(Points));
     SetLength(Result, Length(Result) + 1);
-    Result[High(Result)] := PlacePoints(Points, Anchor, Flipped, Items[Item].Placement);
+    Result[High(Result)] := ItemPoints(Item, Points);
     if PlacedFoldStart(Piece) >= 0 then
     begin
       Fold := Piece.FoldLine;
@@ -1082,7 +1100,7 @@ begin
       for Index := 0 to High(Points) do
         Insert(MirrorPoint(Points[Index], Fold.P1, Fold.P2), Mirrored, Length(Mirrored));
       SetLength(Result, Length(Result) + 1);
-      Result[High(Result)] := PlacePoints(Mirrored, Anchor, Flipped, Items[Item].Placement);
+      Result[High(Result)] := ItemPoints(Item, Mirrored);
     end;
   end;
 end;
@@ -1135,7 +1153,7 @@ begin
   Index := IndexOf(Copy);
   Result := (Index >= 0) and FindPiece(Copy, Piece) and CanPlace(Piece);
   if Result then
-    Points := PlacePoints(PlacedSeamLine(Piece), PieceAnchor(Piece), CopyIsMirrored(Piece, Copy.Copy), Items[Index].Placement);
+    Points := ItemPoints(Index, PlacedSeamLine(Piece));
 end;
 
 // The run of a seam side on one piece, in the seam's direction, as drafted:
@@ -1307,7 +1325,8 @@ var
   Piece, Partner: TPieceObject;
   OnSideB: boolean;
   Pattern: TPattern;
-  Own, Theirs: array[0..2] of TVec2;
+  Own, Theirs: TVec2Array;
+  From, Onto: TVec3Array;
   Link: TDrapeSeamLink;
 begin
   Result := nil;
@@ -1322,15 +1341,18 @@ begin
       // Once per seam and pair: from the copy on side A
       if not FindPartner(Copy, Seam, OnSideB, PartnerIndex) or OnSideB or not FindPiece(Items[PartnerIndex].Piece, Partner) then
         Continue;
+      SetLength(Own, 3);
+      SetLength(Theirs, 3);
       if not SideRun(Pattern, Seam, Piece, False, Own[0], Own[1], Own[2]) or not SideRun(Pattern, Seam, Partner, True, Theirs[0], Theirs[1], Theirs[2]) then
         Continue;
+      From := ItemPoints(ItemIndex, Own);
+      Onto := ItemPoints(PartnerIndex, Theirs);
       for Index := 0 to 2 do
       begin
         Link.Seam := Seam;
         Link.Item := ItemIndex;
-        Link.From := PlacePoint(Own[Index], PieceAnchor(Piece), CopyIsMirrored(Piece, Copy.Copy), Items[ItemIndex].Placement);
-        Link.Onto := PlacePoint(Theirs[Index], PieceAnchor(Partner), CopyIsMirrored(Partner, Items[PartnerIndex].Piece.Copy),
-          Items[PartnerIndex].Placement);
+        Link.From := From[Index];
+        Link.Onto := Onto[Index];
         Insert(Link, Result, Length(Result));
       end;
     end;
