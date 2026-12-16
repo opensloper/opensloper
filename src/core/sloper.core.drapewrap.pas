@@ -69,6 +69,10 @@ function ZoneWrap(const Point: TZonePoint; Clearance, Spin: double): TZoneWrap;
 // Where a point of the flat piece goes, given in its frame (Frame.X across,
 // Frame.Z up, the zone point at the origin; Frame.Y is not used)
 function WrapPoint(const Wrap: TZoneWrap; const Frame: TVec3): TVec3;
+// How far round the body, in degrees from the wrap's zone point and
+// anticlockwise seen from above, the grown ring is Along mm from it the same
+// way (negative the other way), in (-180, 180]
+function WrapAround(const Wrap: TZoneWrap; Along: double): double;
 // The flat piece Polygon, in its frame (X across, Y up the part), cut into
 // bands Width across the wrap after Spin, so each band is close to flat
 // once wrapped
@@ -172,6 +176,20 @@ begin
     Local := Local - Tangent * Beyond;
   end;
   Result := Wrap.Point.Ring.Centre + Wrap.Point.Ring.AcrossWay * Local.X + Wrap.Point.Ring.DepthWay * Local.Y + Wrap.Point.Up * Up;
+end;
+
+function WrapAround(const Wrap: TZoneWrap; Along: double): double;
+var
+  Index: integer;
+  Share, Turn: double;
+begin
+  Along := Along - Floor(Along / Wrap.Perimeter) * Wrap.Perimeter;
+  FindAlong(Wrap, Along, Index, Share);
+  Turn := Wrap.Turns[Index] + (Wrap.Turns[Index + 1] - Wrap.Turns[Index]) * Share;
+  // The ray through the body's ring there, as the zone point's angle is,
+  // from AcrossWay towards DepthWay
+  Result := RadToDeg(ArcTan2(Wrap.Point.Ring.HalfDepth * Sin(Turn), Wrap.Point.Ring.HalfAcross * Cos(Turn))) - Wrap.Point.Angle;
+  Result := Result - 360 * Ceil((Result - 180) / 360);
 end;
 
 type

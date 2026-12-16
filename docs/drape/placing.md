@@ -7,15 +7,21 @@ description: "Place pattern pieces round the body for draping, starting from a g
 A new drape places every piece by a guess, and Pieces → Guess Placements
 (++ctrl+g++) does the same for pieces not yet placed:
 
-1. The largest piece of each pattern stands upright by its grainline in front
-   of the body.
+1. The front of each pattern stands in front of the body. The front is the
+   piece on a fold with the deepest neckline, or else the largest piece.
 2. Each piece sewn to a placed piece goes beside it along their longest seam.
 3. The second of a pair cut mirrored goes as the mirror image of the first,
    on the other side of the body.
-4. Pieces with no seams wait in a row beside the body.
+4. The pieces are wrapped round the body, each in a zone of the torso:
+   - a piece on a fold on the centre front or centre back;
+   - its grainline hanging straight down;
+   - a pattern's pieces at the height where they best fit the body's girth,
+     such as a skirt from the waist.
+5. Pieces with no seams wait in a row beside the body.
 
-The guess is a strip of pieces in front of the body, not a garment: wrap it
-round the body by hand. Click a piece to select it, then:
+With no body, or for pieces that do not wrap round the torso, such as a circle
+skirt, the pieces stay flat in front of the body. Check the guess, and
+change what it got wrong. Click a piece to select it, then:
 
 | To | Do this |
 | --- | --- |

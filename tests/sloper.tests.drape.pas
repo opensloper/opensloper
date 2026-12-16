@@ -186,6 +186,15 @@ type
     procedure TestUndoAndRedo;
     procedure TestCancelRestores;
     procedure TestSkirtFrontDrawnOverForm;
+    // The guess hangs the skirt block from the waist: its front on the
+    // centre front, its backs a pair either side of the centre back
+    procedure TestGuessHangsSkirtFromWaist;
+    // The guess puts the bodice block from the shoulders to the waist, the
+    // front, its neckline deeper, in front, though the back is larger
+    procedure TestGuessPutsBodiceAboveWaist;
+    // A circle skirt hangs as a cone, not round a ring, so the guess leaves
+    // it flat
+    procedure TestGuessLeavesCircleSkirtFlat;
     // A change over the file's limits is taken back, and said why
     procedure TestChangeOverALimitRefused;
     procedure TestNewEmptyStartsClean;
@@ -1408,7 +1417,10 @@ procedure TTestDrapeFile.TestGuessPlacesEverything;
 var
   FrontLow, FrontHigh, BackLow, BackHigh: TVec3;
 begin
+  // With no body the pieces stay in the strip, flat
+  FDrape.Body.Kind := bkNone;
   AssertEquals('placed', 2, FDrape.GuessPlacements);
+  AssertFalse('flat', FDrape.Items[0].InZone);
   AssertEquals('none left', 0, Length(FDrape.Unplaced));
   // The front is the larger piece, so it goes first, in front of the body
   PlacedExtent(FrontCopy, FrontLow, FrontHigh);
@@ -1604,16 +1616,26 @@ end;
 
 procedure TTestDrapeFile.TestGuessUsesTheBody;
 var
-  Low, High: TVec3;
   Measures: TBodyMeasures;
+  Front, Back: TDrapeItem;
 begin
   FSource.Measurements := TMeasurementSet.Create;
   FSource.Measurements.Add('height_waist', 1040);
-  FDrape.GuessPlacements;
+  AssertEquals('placed', 2, FDrape.GuessPlacements);
   AssertTrue('a body', FDrape.BodyMeasures(Measures));
-  PlacedExtent(FrontCopy, Low, High);
-  AssertNear('middle at the waist', 1040, (Low.Z + High.Z) / 2, FINE_TOLERANCE);
-  AssertNear('the gap in front of the form', -(BodyFrontDepth(Measures) + FDrape.Gap), Low.Y, FINE_TOLERANCE);
+  // The strip is wrapped round the body: the front centred on its front,
+  // the back sewn on round the side
+  Front := FDrape.Items[FDrape.IndexOf(FrontCopy)];
+  Back := FDrape.Items[FDrape.IndexOf(BackCopy)];
+  AssertTrue('front in a zone', Front.InZone);
+  AssertTrue('front wrapped', Front.Zone.Wrap);
+  AssertTrue('torso front', Front.Zone.Zone = bzTorsoFront);
+  AssertNear('front centred', 0, Front.Zone.Around, FINE_TOLERANCE);
+  AssertNear('hung straight', 0, Front.Zone.Spin, FINE_TOLERANCE);
+  AssertEquals('at a named level', '#', Copy(Front.Zone.Level, 1, 1));
+  AssertTrue('back in a zone', Back.InZone);
+  AssertTrue('round from the front', Back.Zone.Zone <> bzTorsoFront);
+  AssertEquals('one level for both', Front.Zone.Level, Back.Zone.Level);
   FDrape.Body.Kind := bkNone;
   AssertFalse('no body', FDrape.BodyMeasures(Measures));
 end;
@@ -1644,7 +1666,10 @@ var
   Screen: TVec2;
   Depth: double;
 begin
+  // The flat strip, in front of the form
+  FDrape.Body.Kind := bkNone;
   FDrape.GuessPlacements;
+  FDrape.Body.Kind := bkMeasurements;
   Faces := BuildDrapeScene(FDrape, DefaultDrapeCamera);
   AssertTrue('body and pieces', Length(Faces) > 2);
   for Index := 1 to High(Faces) do
@@ -2029,37 +2054,167 @@ end;
 // The skirt block example, guessed and seen from low down to the form's right,
 // as it first showed wrongly: the front lies wholly in front of the form, so
 // it is on top all over
+// How high an item's outline reaches, down and up, as placed
+procedure ItemHeights(Drape: TDrape; const Copy: TDrapePieceCopy; out Bottom, Top: double);
+var
+  Points: TVec3Array;
+  Point: TVec3;
+begin
+  Bottom := MaxDouble;
+  Top := -MaxDouble;
+  if not Drape.PlacedOutline(Copy, Points) then
+    Exit;
+  for Point in Points do
+  begin
+    Bottom := Min(Bottom, Point.Z);
+    Top := Max(Top, Point.Z);
+  end;
+end;
+
+// The drape guessed for an example pattern, docs/examples/Folder/Name
+function GuessedExample(const Folder, Name: string): TDrapeDocument;
+begin
+  Result := TDrapeDocument.Create;
+  Result.NewForPattern(ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', Folder, Name]));
+end;
+
+// The item of a drape whose piece is named Name, copy Copy; False when
+// there is none
+function NamedItem(Drape: TDrape; const Name: string; Copy: integer; out Found: TDrapeItem): boolean;
+var
+  Item: TDrapeItem;
+  Piece: TPieceObject;
+begin
+  Found := Default(TDrapeItem);
+  for Item in Drape.Items do
+    if (Item.Piece.Copy = Copy) and Drape.FindPiece(Item.Piece, Piece) and SameText(Piece.Name, Name) then
+    begin
+      Found := Item;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+procedure TTestDrapeDocument.TestGuessHangsSkirtFromWaist;
+const
+  // mm the waistband may sit from the waist
+  WAIST_SLACK = 50;
+var
+  Document: TDrapeDocument;
+  Measures: TBodyMeasures;
+  Front, Back, Other: TDrapeItem;
+  Waist, Bottom, Top: double;
+begin
+  Document := GuessedExample('skirt-block', 'skirt-block.sloper');
+  try
+    AssertTrue('a body', Document.Drape.BodyMeasures(Measures));
+    AssertTrue(ZoneNamedLevel(Measures, bzTorsoFront, 'waist', Waist));
+    AssertTrue('front', NamedItem(Document.Drape, 'Front', 1, Front));
+    AssertTrue('back', NamedItem(Document.Drape, 'Back', 1, Back));
+    AssertTrue('other back', NamedItem(Document.Drape, 'Back', 2, Other));
+    AssertTrue('front in front', Front.InZone and (Front.Zone.Zone = bzTorsoFront));
+    AssertNear('its fold on the centre front', 0, Front.Zone.Around, FINE_TOLERANCE);
+    AssertTrue('backs behind', (Back.Zone.Zone = bzTorsoBack) and (Other.Zone.Zone = bzTorsoBack));
+    AssertNear('a pair', -Back.Zone.Around, Other.Zone.Around, FINE_TOLERANCE);
+    AssertNear('spun alike', -Back.Zone.Spin, Other.Zone.Spin, FINE_TOLERANCE);
+    AssertEquals('hung together', Front.Zone.Level, Back.Zone.Level);
+    ItemHeights(Document.Drape, Front.Piece, Bottom, Top);
+    AssertNear('the top at the waist', Waist, Top, WAIST_SLACK);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestGuessPutsBodiceAboveWaist;
+const
+  WAIST_SLACK = 50;
+var
+  Document: TDrapeDocument;
+  Measures: TBodyMeasures;
+  Front, Back: TDrapeItem;
+  Waist, Bottom, Top, Larger: double;
+  Piece: TPieceObject;
+begin
+  Document := GuessedExample('bodice-block', 'bodice-block.sloper');
+  try
+    AssertTrue('a body', Document.Drape.BodyMeasures(Measures));
+    AssertTrue(ZoneNamedLevel(Measures, bzTorsoFront, 'waist', Waist));
+    AssertTrue('front', NamedItem(Document.Drape, 'Front', 1, Front));
+    AssertTrue('back', NamedItem(Document.Drape, 'Back', 1, Back));
+    AssertTrue(Document.Drape.FindPiece(Back.Piece, Piece));
+    Larger := Abs(Piece.Area);
+    AssertTrue(Document.Drape.FindPiece(Front.Piece, Piece));
+    AssertTrue('the back the larger', Larger > Abs(Piece.Area));
+    AssertTrue('front in front', Front.InZone and (Front.Zone.Zone = bzTorsoFront));
+    AssertTrue('back behind', Back.InZone and (Back.Zone.Zone = bzTorsoBack));
+    AssertNear('the back fold on the centre back', 0, Back.Zone.Around, FINE_TOLERANCE);
+    ItemHeights(Document.Drape, Front.Piece, Bottom, Top);
+    AssertNear('the foot at the waist', Waist, Bottom, WAIST_SLACK);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestGuessLeavesCircleSkirtFlat;
+var
+  Document: TDrapeDocument;
+  Item: TDrapeItem;
+begin
+  Document := GuessedExample('circle-skirt', 'circle-skirt.sloper');
+  try
+    AssertTrue('placed', Length(Document.Drape.Items) > 0);
+    for Item in Document.Drape.Items do
+      AssertFalse('flat', Item.InZone);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
 procedure TTestDrapeDocument.TestSkirtFrontDrawnOverForm;
 var
   Document: TDrapeDocument;
   Camera: TDrapeCamera;
   Faces: TDrapeFaceArray;
   Points: TVec3Array;
-  Anchor: TVec3;
-  Screen: TVec2;
+  Seam, Drafted: TVec2Array;
+  Middle, Screen: TVec2;
   Depth: double;
   Item, Index, Last, Corner, Step: integer;
   Front: TDrapePieceCopy;
+  Piece: TPieceObject;
 begin
   Document := TDrapeDocument.Create;
   try
     Document.NewForPattern(ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', 'skirt-block',
       'skirt-block.sloper']));
     AssertTrue('placed', Length(Document.Drape.Items) > 0);
-    // The first guess is the largest piece, in front of the form
+    // The first guess is the front, laid flat in front of the form where the
+    // guess wrapped it
     Front := Document.Drape.Items[0].Piece;
     Item := Document.Drape.IndexOf(Front);
+    Document.Drape.Place(Front, Document.Drape.Items[Item].Placement);
     Camera := DefaultDrapeCamera;
     Camera.Target := Vec3(-400, 0, 750);
     Camera.Yaw := -44;
     Camera.Pitch := -16;
     Faces := BuildDrapeScene(Document.Drape, Camera);
-    AssertTrue(Document.Drape.PlacedOutline(Front, Points));
-    Anchor := Document.Drape.Items[Item].Placement.Position;
-    for Corner := 0 to High(Points) do
+    AssertTrue(Document.Drape.FindPiece(Front, Piece));
+    // Points on the piece as placed, wrapped or flat: from its middle part
+    // of the way to each corner, as drafted, but for those in a dart
+    Seam := PlacedSeamLine(Piece);
+    Middle := PolygonMiddle(Seam);
+    Drafted := nil;
+    for Corner := 0 to High(Seam) do
+      for Step := 1 to 9 do
+        Insert(Middle + (Seam[Corner] - Middle) * (Step / 10), Drafted, Length(Drafted));
+    Points := Document.Drape.ItemPoints(Item, Drafted);
+    AssertEquals('every point placed', Length(Drafted), Length(Points));
+    for Corner := 0 to High(Seam) do
       for Step := 1 to 9 do
       begin
-        Camera.Project(Anchor + (Points[Corner] - Anchor) * (Step / 10), Screen, Depth);
+        if not PointInPolygon(Drafted[Corner * 9 + Step - 1], Seam) then
+          Continue;
+        Camera.Project(Points[Corner * 9 + Step - 1], Screen, Depth);
         Last := -1;
         for Index := 0 to High(Faces) do
           if PointInPolygon(Screen, Faces[Index].Points) then

@@ -79,7 +79,7 @@ Agreed, but not built.
     - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
     - `wrap`: true by default. The piece is curved around the body.
   - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
-  - Built so far (C1 to C5): the zones and their points, placements with a zone in the drape file and `set_placement`, the wrap in the export, the flat rest shape in Blender, and the drape app's Properties tab and 3D view, which draws a wrapped piece curved.
+  - Built so far (C1 to C6): the zones and their points, placements with a zone in the drape file and `set_placement`, the wrap in the export, the flat rest shape in Blender, the drape app's Properties tab and 3D view, which draws a wrapped piece curved, and Guess Placements choosing torso zones (drape-app.md).
     - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
     - The point of the piece on the zone point is its anchor, except on a fold: there it is the fold line level with the anchor, so the piece opened out is centred on the zone.
     - Without `wrap` the piece lies flat: that point on the zone point, the right side facing out, the top up the part, then turned by `spin`.
@@ -101,11 +101,15 @@ Agreed, but not built.
     - UVs are still the flat piece frame.
   - Zones are computed, so a placement still fits after a measurement change, or for every size in a table.
   - Free placements stay for anything zones do not cover: bags, hats, a body with no arms.
-  - **Guess Placements** chooses a zone for each copy instead of making a strip. Mirrored pairs go left and right. A piece sewn to both sides of the body goes front or back.
+  - **Guess Placements** chooses torso zones. Still to do:
+    - Sleeves and trousers in the arm and leg zones.
+    - The height fit is tried on the skirt and bodice blocks. A source whose zone origin would be past the torso's ends, such as a dress, stays a flat strip.
+    - A flared source, such as a circle skirt, stays a flat strip: the wrap bends round a ring, and a flared piece hangs as a cone.
+  - The 3D view draws a wrapped piece as bands in painter's order. From an oblique camera, a body triangle can be drawn over a band near a wrapped piece's edge: a band turned sideways round the body has a plane the body's far side can be in front of. Front, back and side views look right.
   - Pieces start close to their seam partners and already curved, so the gravity-off sewing phase should be able to get shorter. `--sewing-frames` stays so this can be tested.
     - Tried with Blender 5.2, at the 10 mm spacing. The bodice in `torso_front` and `torso_back`, wrapped, drapes as well with 20 sewing frames as with 40. With 10 its seams are not closed when gravity comes on, and it slides to the waist.
     - The skirt block's free placements with 20 slide below the waist, and a side seam opens. The default is the same for every drape, so it stays 40.
-    - Look again once Guess Placements chooses zones (C6), as most drapes will then be wrapped.
+    - Look again now that Guess Placements chooses zones, as most drapes are wrapped.
 - **Fit maps** (#202). The drape result comes back to OpenSloper as two maps for each copy.
   - Built so far: `drape.py --result` writes the draped vertices and stores the maps on the cloth, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit`, the drape app's Fit tab and the drape server's `fit_summary` give the summary, and the design app's View → Fit Map lays the maps over the pieces (The Blender script and Reading the result in drape-app.md).
   - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.

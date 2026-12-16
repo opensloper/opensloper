@@ -17,7 +17,24 @@ The 3D frame has Blender's axes, so the export needs only a scale from mm to m: 
 
 **Align to Seam** places a copy so its side of a seam lies along the placed partner's: flat, beside it the gap apart, as sewn and opened out; or folded over onto it. A copy on the same side of the body is preferred as partner.
 
-**Guess Placements** places the largest piece of each source upright in front of the body at waist height, each copy sewn to a placed one along its longest seam, the other of each mirrored pair as its mirror image, and the rest in a row beside the body. The guess is a strip, not a garment: the user wraps it round the body.
+**Guess Placements** first lays each source out as a strip in front of the body, then wraps the strip round the body in the torso zones.
+
+- The strip: the front of each source stands upright in front of the body, each copy sewn to a placed one along its longest seam, the other of each mirrored pair as its mirror image, and the rest in a row beside the body.
+  - The front is the piece on a fold whose neckline dips most, at least 20 mm, below its highest point. Failing that it is the largest piece.
+  - Its zone origin, the fold on a fold, is on the body's centre line, so mirrored pairs lie alike either side.
+- The wrap, when there is a body: each piece of the strip goes in a zone, wrapped.
+  - Its zone and `around` come from how far across the strip its zone origin is, measured round the body from the centre front. Within 45° of a zone's centre is that zone.
+  - A fold is the centre front or the centre back, so a piece on a fold goes on its zone's centre line.
+  - Its `spin` hangs its grainline straight down, as a piece hangs in a garment.
+  - A source's pieces hang from one top line, such as a skirt's waist. They move up or down together, to where a line round them, level once wrapped, holds fabric most evenly in step with the body's girth, with every zone origin on the torso. Of heights that fit alike, the one nearest the waist wins.
+    - Below the torso the girth is the torso's foot, as a skirt hangs round both legs.
+    - Above the armpits only too much fabric counts, as the arms fill a bodice's armholes.
+  - Its `level` is the zone's nearest named level and the rest in mm, such as `#bust + 16`.
+- A source stays a flat strip, for the user to wrap, when:
+  - there is no body;
+  - its fabric does not follow the girth at any height, the share's variance above 0.05, as on a circle skirt: it hangs as a cone, not round a ring;
+  - no height puts every zone origin on the torso, as on a dress.
+- The guess puts nothing in the arm or leg zones yet.
 
 ## The drape file
 
