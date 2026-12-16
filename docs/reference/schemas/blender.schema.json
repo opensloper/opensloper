@@ -123,6 +123,10 @@
             "items": {
               "type": "integer"
             }
+          },
+          "frozen": {
+            "description": "Whether the object keeps its starting shape: pinned in its pattern's cloth, or a collision object with no cloth when every object of its pattern is frozen; false when left out",
+            "type": "boolean"
           }
         },
         "required": [

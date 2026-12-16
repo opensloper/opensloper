@@ -150,6 +150,7 @@ type
     procedure TestZoneFollowsTheGap;
     procedure TestLayerAddsToTheClearance;
     procedure TestLayerSaveAndLoad;
+    procedure TestFrozenSaveAndLoad;
     procedure TestZoneProblems;
     procedure TestRefusesBadZones;
     procedure TestPlaceLeavesTheZone;
@@ -1349,6 +1350,8 @@ begin
   Refused('sources', '{"format": "drape", "version": 1}', rsPatternSourcesList);
   Refused('body', HEAD + '"body": {"kind": "statue"}}', rsDrapeBadBody);
   Refused('gap', HEAD + '"gap": -1}', rsDrapeBadGap);
+  Refused('frozen', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], "rotation": [0, 0, 0], ' +
+    '"frozen": 1}]}', Format(rsDrapeBadFrozen, [1]));
   Refused('layer gap', HEAD + '"layerGap": -1}', rsDrapeBadLayerGap);
   Refused('negative layer', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
     '"layer": -1}]}', Format(rsDrapeBadLayer, [1, DRAPE_MAX_LAYER]));
@@ -1596,6 +1599,34 @@ begin
     AssertEquals('the same text', Text, Loaded.SaveToText);
     Loaded.Clear;
     AssertNear('cleared', DEFAULT_LAYER_GAP, Loaded.LayerGap, EXACT_TOLERANCE);
+  finally
+    FreeAndNil(Loaded);
+  end;
+end;
+
+// Issue #202: frozen is kept for a free piece and a piece in a zone, and
+// through moving it
+procedure TTestDrapeFile.TestFrozenSaveAndLoad;
+var
+  Loaded: TDrape;
+  Text, Err: string;
+begin
+  FDrape.Place(FrontCopy, UprightPlacement(Vec3(0, -200, 1000)));
+  FDrape.PlaceInZone(BackCopy, ZonePlacementAt(bzTorsoBack, '#waist'));
+  AssertTrue('left out when not frozen', Pos('"frozen"', FDrape.SaveToText) = 0);
+  FDrape.Items[0].Frozen := True;
+  FDrape.Items[1].Frozen := True;
+  FDrape.Place(FrontCopy, UprightPlacement(Vec3(0, -250, 1000)));
+  FDrape.PlaceInZone(BackCopy, ZonePlacementAt(bzTorsoBack, '#hip'));
+  AssertTrue('kept when moved', FDrape.Items[0].Frozen and FDrape.Items[1].Frozen);
+  FDrape.Items[1].Frozen := False;
+  Text := FDrape.SaveToText;
+  Loaded := TDrape.Create;
+  try
+    AssertTrue(Err, Loaded.LoadFromText(Text, Err));
+    AssertTrue('frozen', Loaded.Items[0].Frozen);
+    AssertFalse('not frozen', Loaded.Items[1].Frozen);
+    AssertEquals('the same text', Text, Loaded.SaveToText);
   finally
     FreeAndNil(Loaded);
   end;

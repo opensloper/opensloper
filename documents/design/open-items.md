@@ -114,15 +114,15 @@ Agreed, but not built.
   - Built so far: `drape.py --result` writes the draped vertices and stores the maps on the cloth, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit`, the drape app's Fit tab and the drape server's `fit_summary` give the summary, and the design app's View → Fit Map lays the maps over the pieces (The Blender script and Reading the result in drape-app.md).
   - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.
   - **Ease** below 0 means the cloth sits inside the body: a bad drape rather than a tight fit.
-- **Freeze and strengthen** (#202). Two more placement options for a copy, beside its `layer` (built: Layers in drape-app.md):
-  - `frozen`: the copy keeps its starting shape. A source whose copies are all frozen is exported as a collision object with no cloth modifier, which is quicker. For example, drape a shirt once, freeze it, and drape a jacket over it.
+- **Strengthen** (#202). One more placement option for a copy, beside its `layer` and `frozen` (built: Layers and Frozen in drape-app.md):
   - `strengthen`: a stiffness factor, default 1, for a piece with interfacing or a stiff collar. Blender has one maximum stiffness per cloth object, so the maximum becomes the highest fabric stiffness times its factor. Each vertex's weight in the stiffness group is scaled down from that.
-  - The same options go in the drape app's Properties tab, in its Cloth group, and in the drape server's `set_placement`.
+  - It goes in the drape app's Properties tab, in its Cloth group, and in the drape server's `set_placement`.
 - **Re-draping from the last result** (#202). After a variable or measurement change, the drape can start from the previous result instead of from the placements.
   - `opensloper-cli drape DRAPE --from-result`, and **Drape Again from Result** in the drape app.
   - Each new vertex is mapped onto the old result. Its rest position is found in the old flat mesh of the same piece and copy. Its starting position is the matching point (by barycentric coordinates) on the old draped triangle.
   - A vertex outside the old piece, where the piece has grown, uses the nearest old triangle.
   - The rest shape is still the new flat piece.
+  - A frozen copy then keeps its draped shape, so a shirt can be draped once, frozen and a jacket draped over it.
   - Sewn pairs may now be slightly apart, so a short sewing phase closes them (`--sewing-frames`, default 10 here).
   - It falls back to placements when copies are added or removed, a seam's pairing changes, or the result's hash does not match the previous export.
   - It works with **Re-draping in place** and the Blender add-on with a live link.

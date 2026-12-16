@@ -317,6 +317,8 @@ begin
     for Vertex in Exported.Meshing.Attached[Item] do
       Attached.Add(Vertex);
   end;
+  if Entry.Frozen then
+    Result.Add('frozen', True);
 end;
 
 function SceneSeams(Drape: TDrape; const Exported: TDrapeExport): TJSONArray;

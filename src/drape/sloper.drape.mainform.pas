@@ -51,6 +51,8 @@ type
     FGapEdit, FLayerGapEdit: TFloatSpinEdit;
     // The selected piece's layer: only in a zone does it move the piece
     FLayerEdit: TSpinEdit;
+    // Whether the selected piece keeps its starting shape in Blender
+    FFrozenBox: TCheckBox;
     FPositionEdits, FRotationEdits: array[0..2] of TFloatSpinEdit;
     // The selected piece's zone, None first, and its settings there
     FZoneBox: TComboBox;
@@ -146,6 +148,7 @@ type
     procedure GapChange(Sender: TObject);
     procedure LayerGapChange(Sender: TObject);
     procedure LayerChange(Sender: TObject);
+    procedure FrozenChange(Sender: TObject);
     procedure PieceBoxClick(Sender: TObject);
     procedure PieceBoxDoubleClick(Sender: TObject);
     procedure PlacementEditChange(Sender: TObject);
@@ -274,6 +277,9 @@ resourcestring
   rsClothGroup = 'Cloth';
   rsLayer = 'Layer, 0 next to the body (in a zone only):';
   rsLayerChange = 'Change Layer';
+  rsFrozen = 'Frozen: keeps its shape';
+  rsFrozenChange = 'Freeze Piece';
+  rsThawChange = 'Unfreeze Piece';
   rsPosition = 'Position (mm)';
   rsRotation = 'Turn (degrees)';
   rsAxisX = 'X, to the body''s left:';
@@ -707,6 +713,11 @@ begin
   FLayerEdit.MinValue := 0;
   FLayerEdit.MaxValue := DRAPE_MAX_LAYER;
   FLayerEdit.OnChange := @LayerChange;
+  FFrozenBox := TCheckBox.Create(Self);
+  FFrozenBox.Caption := rsFrozen;
+  FFrozenBox.BorderSpacing.Top := ControlGap;
+  PlaceRow(FFrozenBox);
+  FFrozenBox.OnChange := @FrozenChange;
   BeginGroup(rsPosition);
   for Axis := 0 to 2 do
   begin
@@ -1117,6 +1128,8 @@ begin
   FWrapBox.Enabled := InZone;
   FLayerEdit.Value := Item.Layer;
   FLayerEdit.Enabled := InZone;
+  FFrozenBox.Checked := Has and Item.Frozen;
+  FFrozenBox.Enabled := Has;
 end;
 
 procedure TDrapeForm.RefreshProblems;
@@ -1586,6 +1599,20 @@ begin
   FDocument.BeginChange(rsLayerChange);
   FDocument.Drape.Items[FView.Selected].Layer := FLayerEdit.Value;
   FDocument.EndChange(LAYER_MERGE_KEY);
+end;
+
+procedure TDrapeForm.FrozenChange(Sender: TObject);
+var
+  Copy: TDrapePieceCopy;
+begin
+  if FRefreshing or not SelectedCopy(Copy) then
+    Exit;
+  if FFrozenBox.Checked then
+    FDocument.BeginChange(rsFrozenChange)
+  else
+    FDocument.BeginChange(rsThawChange);
+  FDocument.Drape.Items[FView.Selected].Frozen := FFrozenBox.Checked;
+  FDocument.EndChange;
 end;
 
 procedure TDrapeForm.PieceBoxClick(Sender: TObject);

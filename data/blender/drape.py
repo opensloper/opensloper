@@ -24,8 +24,10 @@ opensloper-cli drape writes this script beside the scene file it reads
 It imports the pieces and the body, joins each pattern's pieces into one cloth
 object with a loose edge between every pair of vertices a seam sews, holds the
 vertices of attached edges on the body (or where they are placed, without
-one), sets up the cloth and collisions, runs the simulation and saves
-NAME.blend, at its last frame. A piece wrapped round the body starts curved
+one), pins the vertices of frozen copies where they start, sets up the cloth
+and collisions, runs the simulation and saves
+NAME.blend, at its last frame. A pattern whose copies are all frozen is a
+collision object with no cloth, for another pattern to drape over. A piece wrapped round the body starts curved
 and rests flat, as its Flat shape key. With --result it also writes each object's
 vertices at the last frame to NAME.result.json, for OpenSloper's fit maps.
 The cloth keeps its fit maps as attributes, worked out as OpenSloper does:
@@ -92,8 +94,11 @@ FABRICS = {
 SEWING_FORCE = 5
 BODY_COLOR = (0.89, 0.84, 0.77, 1)
 # The vertex group of the vertices held to the body, or where they are placed
-# when there is no body: the cloth's pin group
+# when there is no body
 ATTACHED_GROUP = "Attached"
+# The cloth's pin group: the attached vertices and those of frozen copies,
+# which keep their starting shape
+PINNED_GROUP = "Pinned"
 # How far off the body's surface the attached vertices are held, in metres
 ATTACHED_OFFSET = COLLISION_DISTANCE + BODY_THICKNESS
 PROGRESS_PREFIX = "OpenSloper:"
@@ -211,6 +216,7 @@ def build_garment(name, indexes, scene, imported, materials):
     starts = {}
     groups = []
     attached = []
+    frozen = []
     fabrics = []
     slots = []
     for index in indexes:
@@ -223,6 +229,8 @@ def build_garment(name, indexes, scene, imported, materials):
         starts[index] = len(vertices)
         groups.append((entry["name"], range(len(vertices), len(vertices) + len(piece.vertices))))
         attached.extend(len(vertices) + vertex for vertex in entry.get("attached", []))
+        if entry.get("frozen"):
+            frozen.extend(range(len(vertices), len(vertices) + len(piece.vertices)))
         fabric = entry.get("fabric", DEFAULT_FABRIC)
         fabrics.extend([fabric if fabric in FABRICS else DEFAULT_FABRIC] * len(piece.vertices))
         vertices.extend((turn @ vertex.co + position) * METRES_PER_MM for vertex in piece.vertices)
@@ -262,9 +270,12 @@ def build_garment(name, indexes, scene, imported, materials):
         group.add(list(members), 1.0, "REPLACE")
     if attached:
         garment.vertex_groups.new(name=ATTACHED_GROUP).add(attached, 1.0, "REPLACE")
+    pinned = sorted(set(attached) | set(frozen))
+    if pinned:
+        garment.vertex_groups.new(name=PINNED_GROUP).add(pinned, 1.0, "REPLACE")
     if flat:
         add_flat_shape(garment, flat)
-    return garment, starts, len(edges), len(attached), fabrics
+    return garment, starts, len(edges), len(attached), len(frozen), fabrics
 
 
 def flat_piece(piece, uv_layer, start):
@@ -343,8 +354,8 @@ def add_cloth(garment, fabrics, options, others, body):
         wrap.offset = ATTACHED_OFFSET
     cloth = garment.modifiers.new("Cloth", "CLOTH")
     settings = cloth.settings
-    if attached:
-        settings.vertex_group_mass = ATTACHED_GROUP
+    if PINNED_GROUP in garment.vertex_groups:
+        settings.vertex_group_mass = PINNED_GROUP
     # Blender's mass is the cloth's, not each vertex's: the fabrics' average
     cloths = [FABRICS[fabric] for fabric in fabrics]
     settings.mass = options.mass if options.mass is not None else sum(cloth[0] for cloth in cloths) / len(cloths)
@@ -378,6 +389,12 @@ def add_cloth(garment, fabrics, options, others, body):
     # Several patterns, a top over a skirt, push each other away
     if others:
         garment.modifiers.new("Collision", "COLLISION")
+
+
+def add_frozen(garment):
+    """A pattern whose copies are all frozen: no cloth, only a collision object
+    the other patterns drape over."""
+    garment.modifiers.new("Collision", "COLLISION")
 
 
 def add_body(path):
@@ -432,16 +449,20 @@ def main():
     placed = []
     for indexes in by_source.values():
         name = scene["objects"][indexes[0]]["name"].rsplit(" ", 2)[0] if len(by_source) > 1 else scene.get("name") or "Garment"
-        garment, starts, sewn, held, fabrics = build_garment(name, indexes, scene, imported, materials)
-        report(f"{name}: {len(garment.data.vertices)} vertices, {sewn} sewing edges, {held} attached, "
+        garment, starts, sewn, held, frozen, fabrics = build_garment(name, indexes, scene, imported, materials)
+        report(f"{name}: {len(garment.data.vertices)} vertices, {sewn} sewing edges, {held} attached, {frozen} frozen, "
                + ", ".join(sorted(set(fabrics))))
-        garments.append((garment, fabrics))
+        garments.append((garment, fabrics, frozen == len(garment.data.vertices)))
         placed.append((garment, starts))
     for item in imported.values():
         bpy.data.objects.remove(item)
-    for garment, fabrics in garments:
-        add_cloth(garment, fabrics, options, len(garments) > 1, body)
-    garments = [garment for garment, _ in garments]
+    for garment, fabrics, all_frozen in garments:
+        if all_frozen:
+            add_frozen(garment)
+            report(f"{garment.name}: every piece frozen, so a collision object without cloth")
+        else:
+            add_cloth(garment, fabrics, options, len(garments) > 1, body)
+    garments = [garment for garment, _, _ in garments]
     add_view()
     target = bpy.context.scene
     target.frame_start = 1
@@ -617,6 +638,9 @@ def store_fit_maps(maps):
 def bake_from_memory(garments):
     """Keeps the frames simulated, so the saved file shows them without simulating again."""
     for garment in garments:
+        # A frozen pattern has no cloth, and nothing to bake
+        if "Cloth" not in garment.modifiers:
+            continue
         cache = garment.modifiers["Cloth"].point_cache
         with bpy.context.temp_override(point_cache=cache):
             bpy.ops.ptcache.bake_from_cache()

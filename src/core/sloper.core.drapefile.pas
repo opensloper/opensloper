@@ -110,6 +110,10 @@ type
     // 0 innermost. In a zone, each layer puts the piece the drape's layer
     // gap further out; a free placement is where it is put.
     Layer: integer;
+    // The copy keeps its starting shape in the simulation: pinned in its
+    // pattern's cloth, or, when every copy of its pattern is frozen, a
+    // collision object with no cloth
+    Frozen: boolean;
   end;
 
   TDrapeItemArray = array of TDrapeItem;
@@ -295,6 +299,7 @@ resourcestring
   rsDrapeBadGap = 'The gap must be 0 or more';
   rsDrapeBadLayerGap = 'The layer gap must be 0 or more';
   rsDrapeBadLayer = 'Placement %d has a layer that is not a whole number from 0 to %d';
+  rsDrapeBadFrozen = 'Placement %d has "frozen" that is not true or false';
   rsDrapeSourceProblem = '%s: %s';
   rsDrapePieceGone = '%s: piece %s no longer exists';
   rsDrapeExtraCopy = '%s: %s is cut %d times now, but copy %d is still placed';
@@ -638,6 +643,8 @@ begin
       end;
       if Entry.Layer > 0 then
         Item.Add('layer', Entry.Layer);
+      if Entry.Frozen then
+        Item.Add('frozen', True);
       if Length(Entry.Attached) > 0 then
       begin
         Edges := TJSONArray.Create;
@@ -754,6 +761,12 @@ begin
         if Assigned(Item.Find('layer')) and (not GetJSONInteger(Item, 'layer', Entry.Layer) or (Entry.Layer < 0) or
           (Entry.Layer > DRAPE_MAX_LAYER)) then
           Exit(Fail(Format(rsDrapeBadLayer, [Index + 1, DRAPE_MAX_LAYER])));
+        if Assigned(Item.Find('frozen')) then
+        begin
+          if Item.Find('frozen').JSONType <> jtBoolean then
+            Exit(Fail(Format(rsDrapeBadFrozen, [Index + 1])));
+          Entry.Frozen := Item.Booleans['frozen'];
+        end;
         if IndexOf(Entry.Piece) >= 0 then
           Exit(Fail(Format(rsDrapeRepeatedPlacement, [Index + 1])));
         EdgeList := Item.Find('attached');

@@ -61,6 +61,7 @@ type
     // Each object's grain, in its own frame as its vertices are, mirrored
     // with a mirrored copy
     procedure TestSceneGrain;
+    procedure TestSceneFrozen;
     procedure TestBody;
     procedure TestNoBody;
     procedure TestUnplacedLeftOut;
@@ -85,6 +86,9 @@ type
     // key as its rest shape, which Blender bug #115321 can stop. A strip given
     // a smaller rest shape than it starts with shrinks.
     procedure TestRestShapeInBlender;
+    // Where Blender is installed: a frozen copy keeps its starting shape,
+    // pinned in its pattern's cloth, and a pattern frozen whole has no cloth
+    procedure TestFrozenInBlender;
   end;
 
   // Keeps the lines a run passes on
@@ -109,7 +113,8 @@ uses
   {$IFDEF UNIX}
   BaseUnix,
   {$ENDIF}
-  Classes, Math, Process, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
+  Classes, Math, Process, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit,
+  Sloper.Core.Numeric;
 
 const
   SPACING = 10;
@@ -488,6 +493,24 @@ begin
     AssertTrue('as drafted', PointsNear3(Vec3(Grain.X, 0, -Grain.Y), SceneGrain(0), OBJ_TOLERANCE));
     AssertTrue('mirrored', PointsNear3(Vec3(-Grain.X, 0, -Grain.Y), SceneGrain(1), OBJ_TOLERANCE));
     AssertTrue('slanted, so mirroring shows', Abs(Grain.X) > OBJ_TOLERANCE);
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+procedure TTestDrapeExport.TestSceneFrozen;
+var
+  Front, Back: TPieceObject;
+  Root: TJSONObject;
+begin
+  FrontAndBack(Front, Back);
+  FDrape.Place(DrapePieceCopy(FSource.Id, Front.Key, 1), UprightPlacement(Vec3(-200, -200, 1000)));
+  FDrape.Place(DrapePieceCopy(FSource.Id, Back.Key, 1), UprightPlacement(Vec3(200, -200, 1000)));
+  FDrape.Items[1].Frozen := True;
+  Root := Scene(BuildDrapeExport(FDrape, SPACING));
+  try
+    AssertNull('left out when not frozen', Root.Arrays['objects'].Objects[0].Find('frozen'));
+    AssertTrue('frozen', Root.Arrays['objects'].Objects[1].Get('frozen', False));
   finally
     FreeAndNil(Root);
   end;
@@ -1030,6 +1053,103 @@ begin
     FreeAndNil(Read);
     DeleteFile(Test);
     DeleteFile(Widths);
+    RemoveDir(Folder);
+  end;
+end;
+
+procedure TTestDrapeExport.TestFrozenInBlender;
+const
+  // Coarse and short, so Blender is quick, with gravity on after two frames
+  FROZEN_SPACING = 40;
+  FROZEN_FRAMES = '10';
+  SEWING_FRAMES = '2';
+  // mm: the OBJ's thousandths in Blender's single precision, and the
+  // result's hundredths
+  KEPT_TOLERANCE = 0.05;
+  // mm an unfrozen copy moves at least
+  LEAST_MOVE = 1;
+var
+  Blender, Folder, SceneFile, Output, Err: string;
+  Drape: TDrape;
+  Problems: TDrapeProblemArray;
+
+// How far each object's vertices moved from where they were exported, at
+// most, in the scene's order
+  function Moves: TDoubleArray;
+  var
+    Exported: TDrapeExport;
+    Read: TJSONData;
+    Text: string;
+    Started: TVec3Array;
+    Vertices: TJSONArray;
+    Index, Vertex: integer;
+  begin
+    Result := nil;
+    AssertTrue(Output, RunCommand(Blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python',
+      TAppPaths.BlenderScriptFile, '--', '--scene', SceneFile, '--frames', FROZEN_FRAMES, '--sewing-frames', SEWING_FRAMES,
+      '--result'], Output));
+    AssertTrue(Err, ReadTextFile(DrapeExportFiles(SceneFile).Draped, Text, Err));
+    Read := GetJSON(Text);
+    try
+      Exported := BuildDrapeExport(Drape, FROZEN_SPACING);
+      SetLength(Result, Length(Exported.ObjectItems));
+      for Index := 0 to High(Exported.ObjectItems) do
+      begin
+        Started := Drape.ItemPoints(Exported.ObjectItems[Index], Exported.Meshing.Meshes[Exported.ObjectItems[Index]].Points);
+        Vertices := TJSONObject(Read).Arrays['objects'].Objects[Index].Arrays['vertices'];
+        AssertEquals('every vertex', Length(Started), Vertices.Count);
+        Result[Index] := 0;
+        for Vertex := 0 to High(Started) do
+          Result[Index] := Max(Result[Index], Distance3(Started[Vertex], Vec3(Vertices.Arrays[Vertex].Floats[0],
+            Vertices.Arrays[Vertex].Floats[1], Vertices.Arrays[Vertex].Floats[2])));
+      end;
+    finally
+      FreeAndNil(Read);
+    end;
+  end;
+
+  procedure ExportIt;
+  begin
+    AssertTrue(Err, ExportDrape(Drape, SceneFile, FROZEN_SPACING, TAppPaths.BlenderScriptFile, Problems, Err));
+  end;
+
+var
+  Moved: TDoubleArray;
+  Index: integer;
+  Files: TDrapeExportFiles;
+  Each: string;
+begin
+  Blender := FindBlender('');
+  if Blender = '' then
+    Ignore('Blender is not installed');
+  Folder := IncludeTrailingPathDelimiter(GetTempDir) + 'sloper-frozen-' + IntToStr(Random(MaxInt));
+  AssertTrue(ForceDirectories(Folder));
+  SceneFile := ConcatPaths([Folder, 'bodice' + BLENDER_EXTENSION]);
+  Drape := TDrape.Create;
+  try
+    Drape.FileName := ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', 'bodice-block',
+      'bodice.sdrape']);
+    Drape.AddSource('bodice-block.sloper', '', '');
+    Drape.LoadSources;
+    AssertTrue('placed', Drape.GuessPlacements > 1);
+    Drape.Items[0].Frozen := True;
+    ExportIt;
+    Moved := Moves;
+    AssertTrue(Format('the frozen copy kept its shape: %.3f mm', [Moved[0]]), Moved[0] < KEPT_TOLERANCE);
+    AssertTrue(Format('the others draped: %.3f mm', [MaxValue(Moved[1..High(Moved)])]), MaxValue(Moved[1..High(Moved)]) > LEAST_MOVE);
+    AssertFalse('the pattern still cloth', Output.Contains('collision object without cloth'));
+    for Index := 0 to High(Drape.Items) do
+      Drape.Items[Index].Frozen := True;
+    ExportIt;
+    Moved := Moves;
+    AssertTrue('a collision object', Output.Contains('collision object without cloth'));
+    for Index := 0 to High(Moved) do
+      AssertTrue(Format('every copy kept its shape: %.3f mm', [Moved[Index]]), Moved[Index] < KEPT_TOLERANCE);
+  finally
+    FreeAndNil(Drape);
+    Files := DrapeExportFiles(SceneFile);
+    for Each in [Files.Scene, Files.Pieces, Files.Body, Files.Script, Files.Blend, Files.Draped] do
+      DeleteFile(Each);
     RemoveDir(Folder);
   end;
 end;
