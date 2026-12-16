@@ -65,6 +65,8 @@ type
 function FitViewToText(const View: TFitView): string;
 // Reads a fit view with every check and limit; False with why when it is not one
 function ReadFitView(const Text: string; out View: TFitView; out ErrorMessage: string): boolean;
+// The fit view a drape's is written to by default: NAME.fitview.json beside it
+function DrapeFitViewFile(const DrapeFile: string): string;
 
 resourcestring
   rsFitViewWrongFormat = 'This is not a fit view';
@@ -442,6 +444,11 @@ begin
     if not Result then
       View := Default(TFitView);
   end;
+end;
+
+function DrapeFitViewFile(const DrapeFile: string): string;
+begin
+  Result := ChangeFileExt(DrapeFile, FIT_VIEW_EXTENSION);
 end;
 
 end.

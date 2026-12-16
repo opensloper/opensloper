@@ -74,7 +74,7 @@ type
     FPieceCopies: TDrapePieceCopyArray;
     FCommands: TCommandSet;
     FSaveAction, FSaveAsAction, FUndoAction, FRedoAction, FReloadAction, FGuessAction, FFlipAction, FUnplaceAction,
-    FPerspectiveAction, FBlenderAction, FAgainAction: TAction;
+    FPerspectiveAction, FBlenderAction, FAgainAction, FFitViewAction: TAction;
     FRecent: TRecentMenu;
     FWatch: TTimer;
     FAppLink: TAppLink;
@@ -132,6 +132,7 @@ type
     procedure PreferencesClick(Sender: TObject);
     procedure BlenderClick(Sender: TObject);
     procedure AgainClick(Sender: TObject);
+    procedure FitViewClick(Sender: TObject);
     procedure DrapeInBlenderFrom(FromResult: boolean);
     function CanDrapeAgain: boolean;
     procedure ZoomInClick(Sender: TObject);
@@ -198,6 +199,17 @@ resourcestring
   rsMenuQuit = '&Quit';
   rsMenuBlender = '&Drape in Blender...';
   rsMenuAgain = 'Drape A&gain from Result';
+  rsMenuFitView = 'Export &Fit View...';
+  rsFilterFitView = 'Fit views (*.fitview.json)|*.fitview.json';
+  rsFitViewTitle = 'Export Fit View';
+  rsFitViewBody = 'Include the body in the fit view?' + LineEnding + LineEnding +
+    'The body is made from the drape''s measurements. Leave it out when they are a client''s and the view is to be ' +
+    'shared.';
+  rsFitViewInclude = 'Include';
+  rsFitViewLeaveOut = 'Leave Out';
+  rsFitViewCancel = 'Cancel';
+  rsFitViewWritten = 'Wrote %s, to open in the web drape viewer';
+  rsFitViewFailed = 'The fit view could not be written: %s';
   rsAgainTitle = 'Drape Again from Result';
   rsAgainCannot = '%s.' + LineEnding + LineEnding + 'Drape it in Blender from the placements?';
   rsAgainDrape = 'Drape';
@@ -338,7 +350,7 @@ uses
   LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
-  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits;
+  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView;
 
 const
   SIDE_WIDTH = 320;
@@ -508,6 +520,7 @@ begin
   FUnplaceAction := FCommands.NewAction(rsMenuUnplace, aiDelete, @UnplaceClick);
   FBlenderAction := FCommands.NewAction(rsMenuBlender, aiDrape, @BlenderClick);
   FAgainAction := FCommands.NewAction(rsMenuAgain, Low(TAppIcon), @AgainClick);
+  FFitViewAction := FCommands.NewAction(rsMenuFitView, Low(TAppIcon), @FitViewClick);
 
   Group := AddMenu(rsMenuFile);
   FCommands.AddMenuItem(Group, NewAction);
@@ -518,6 +531,7 @@ begin
   Group.AddSeparator;
   FCommands.AddMenuItem(Group, FBlenderAction);
   FCommands.AddMenuItem(Group, Plain(FAgainAction));
+  FCommands.AddMenuItem(Group, Plain(FFitViewAction));
   Group.AddSeparator;
   FCommands.AddMenuItem(Group, FCommands.NewAction(rsMenuQuit, aiQuit, @QuitClick, CommandShortCut(kcQuit)));
   Group := AddMenu(rsMenuEdit);
@@ -885,6 +899,9 @@ var
   OutOfDate: boolean;
 begin
   OutOfDate := FFitShown and (FFitReloaded or (FDocument.Drape.SaveToText <> FFitDrapeText));
+  // A fit view is of the drape as its result was draped
+  if Assigned(FFitViewAction) then
+    FFitViewAction.Enabled := FFitShown and not OutOfDate;
   // Above what it is about
   if OutOfDate and not FFitChanged.Visible then
     FFitChanged.Top := FFitHeader.Top - 1;
@@ -1225,6 +1242,7 @@ begin
   FUnplaceAction.Enabled := HasSelection;
   FBlenderAction.Enabled := Length(FDocument.Drape.Items) > 0;
   FAgainAction.Enabled := CanDrapeAgain;
+  FFitViewAction.Enabled := FFitShown and not FFitChanged.Visible;
 end;
 
 // A saved drape with pieces placed and a result of its last drape
@@ -1385,6 +1403,53 @@ end;
 procedure TDrapeForm.AgainClick(Sender: TObject);
 begin
   DrapeInBlenderFrom(True);
+end;
+
+// Writes what the Fit tab shows as a fit view, for the web drape viewer,
+// beside the drape by default. The body goes in only when the user says so,
+// as a body made from a client's measurements is personal.
+procedure TDrapeForm.FitViewClick(Sender: TObject);
+var
+  Dialog: TSaveDialog;
+  FileName, Err: string;
+  WithBody, Written: boolean;
+begin
+  FView.CancelDrag;
+  Dialog := TSaveDialog.Create(Self);
+  try
+    Dialog.Title := rsFitViewTitle;
+    Dialog.Filter := rsFilterFitView;
+    Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+    Dialog.InitialDir := ExtractFileDir(FDocument.Drape.FileName);
+    Dialog.FileName := ExtractFileName(DrapeFitViewFile(FDocument.Drape.FileName));
+    if not Dialog.Execute then
+      Exit;
+    FileName := Dialog.FileName;
+  finally
+    FreeAndNil(Dialog);
+  end;
+  // A name typed without the double extension gets it
+  if not LowerCase(FileName).EndsWith(FIT_VIEW_EXTENSION) then
+    FileName := ChangeFileExt(FileName, '') + FIT_VIEW_EXTENSION;
+  WithBody := False;
+  if FDocument.Drape.Body.Kind <> bkNone then
+    case QuestionDlg(rsFitViewTitle, rsFitViewBody, mtConfirmation, [mrYes, rsFitViewInclude, mrNo, rsFitViewLeaveOut, mrCancel,
+        rsFitViewCancel, 'IsCancel'], 0) of
+      mrYes: WithBody := True;
+      mrNo: WithBody := False;
+      else
+        Exit;
+    end;
+  Screen.BeginWaitCursor;
+  try
+    Written := ExportDrapeFitView(FDocument.Drape, DrapeExportTarget(FDocument.Drape.FileName), FileName, WithBody, Err);
+  finally
+    Screen.EndWaitCursor;
+  end;
+  if Written then
+    ShowStatus(Format(rsFitViewWritten, [ExtractFileName(FileName)]))
+  else
+    MessageDlg(Format(rsFitViewFailed, [Err]), mtError, [mbOK], 0);
 end;
 
 // Writes the files Blender needs beside the drape file, then runs Blender on
