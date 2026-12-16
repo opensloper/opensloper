@@ -31,9 +31,13 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap), Pieces (every copy; double-click places one by a guess), Properties (position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
+- **The Properties tab's zone.** A Zone box, None first, then the level formula with its value in mm or why it fails, Around, Spin, Clearance with a tick for the drape's gap, and Wrap.
+  - Choosing a zone keeps the piece's settings when its level works there (`TDrape.ZonePlacementFor`). Otherwise it starts at the zone's named level nearest the piece, along the zone's way up (`NearestZoneLevel`), wrapped, with the gap.
+  - None places it freely where its zone put it. Editing the position or turns does too, as dragging does.
+  - A number's steps merge into one undo step; a tick or a level is a step of its own.
 - **A wrapped piece** is drawn curved round the body, where the export puts it (`TDrape.ItemPoints`).
   - It is cut into bands 20 mm across the wrap (`WrapBands`), each a face facing out from the body, so it shades and sorts as the body does.
   - Only the piece's own edges are drawn. An edge lying on a cut is drawn once, in the band its inside is in.

@@ -50,6 +50,12 @@ type
     FBodySetLabel, FSelectionLabel: TLabel;
     FGapEdit: TFloatSpinEdit;
     FPositionEdits, FRotationEdits: array[0..2] of TFloatSpinEdit;
+    // The selected piece's zone, None first, and its settings there
+    FZoneBox: TComboBox;
+    FLevelEdit: TEdit;
+    FLevelValue: TLabel;
+    FAroundEdit, FSpinEdit, FClearanceEdit: TFloatSpinEdit;
+    FGapBox, FWrapBox: TCheckBox;
     // The seams the selected piece can be aligned along, as listed
     FSeamBox: TListBox;
     FSeams: TSeamObjectArray;
@@ -139,6 +145,11 @@ type
     procedure PieceBoxClick(Sender: TObject);
     procedure PieceBoxDoubleClick(Sender: TObject);
     procedure PlacementEditChange(Sender: TObject);
+    procedure ZoneBoxChange(Sender: TObject);
+    // Around, spin, clearance, the gap's tick, wrap, and the level once
+    // its editing is done: the zone placed again with them
+    procedure ZoneEditChange(Sender: TObject);
+    procedure RefreshZoneGroup(Has: boolean);
     procedure AlignClick(Sender: TObject);
     procedure SeamBoxClick(Sender: TObject);
     procedure ProblemSelect(Sender: TObject; const Key: string);
@@ -233,6 +244,28 @@ resourcestring
   rsPlaced = '%s';
   rsNotPlaced = '%s - not placed';
   rsNothingSelected = 'Select a piece in the view or on the Pieces tab';
+  rsZoneGroup = 'Zone of the body';
+  rsZoneNone = 'None: placed freely';
+  rsZoneTorsoFront = 'Torso front';
+  rsZoneTorsoBack = 'Torso back';
+  rsZoneTorsoLeft = 'Torso left';
+  rsZoneTorsoRight = 'Torso right';
+  rsZoneArmLeftFront = 'Left arm front';
+  rsZoneArmLeftBack = 'Left arm back';
+  rsZoneArmRightFront = 'Right arm front';
+  rsZoneArmRightBack = 'Right arm back';
+  rsZoneLegLeftFront = 'Left leg front';
+  rsZoneLegLeftBack = 'Left leg back';
+  rsZoneLegRightFront = 'Right leg front';
+  rsZoneLegRightBack = 'Right leg back';
+  rsZoneLevel = 'Level (mm), a formula such as #waist - 50:';
+  rsZoneLevelValue = '%s mm';
+  rsZoneAround = 'Round the body (degrees):';
+  rsZoneSpin = 'Spin in its own plane (degrees):';
+  rsZoneClearance = 'Clearance (mm):';
+  rsZoneUseGap = 'The drape''s gap';
+  rsZoneWrap = 'Wrap round the body';
+  rsZoneChange = 'Change Zone';
   rsPosition = 'Position (mm)';
   rsRotation = 'Turn (degrees)';
   rsAxisX = 'X, to the body''s left:';
@@ -273,7 +306,7 @@ uses
   LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
-  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts;
+  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm;
 
 const
   SIDE_WIDTH = 320;
@@ -301,6 +334,12 @@ const
   MAX_GAP = 500;
   // A step in a field joins the last one with the same key
   PLACEMENT_MERGE_KEY = 'placement';
+  ZONE_MERGE_KEY = 'zone';
+  ZONE_CAPTIONS: array[TBodyZone] of string = (rsZoneTorsoFront, rsZoneTorsoBack, rsZoneTorsoLeft, rsZoneTorsoRight, rsZoneArmLeftFront,
+    rsZoneArmLeftBack, rsZoneArmRightFront, rsZoneArmRightBack, rsZoneLegLeftFront, rsZoneLegLeftBack, rsZoneLegRightFront,
+    rsZoneLegRightBack);
+  // How far out from the body a zone's own clearance may be (mm)
+  MAX_CLEARANCE = 500;
   GAP_MERGE_KEY = 'gap';
   HALF_TURN = 180;
   WHEEL_ZOOM_STEP = 1.25;
@@ -617,8 +656,37 @@ const
   TURN_CAPTIONS: array[0..2] of string = (rsTurnX, rsTurnY, rsTurnZ);
 var
   Axis: integer;
+  Zone: TBodyZone;
 begin
   FSelectionLabel := AddLabel(rsNothingSelected);
+  BeginGroup(rsZoneGroup);
+  FZoneBox := TComboBox.Create(Self);
+  PlaceRow(FZoneBox);
+  FZoneBox.Style := csDropDownList;
+  FZoneBox.Items.Add(rsZoneNone);
+  for Zone in TBodyZone do
+    FZoneBox.Items.Add(ZONE_CAPTIONS[Zone]);
+  FZoneBox.OnChange := @ZoneBoxChange;
+  FLevelEdit := TEdit.Create(Self);
+  AddLabel(rsZoneLevel);
+  PlaceRow(FLevelEdit);
+  FLevelEdit.OnEditingDone := @ZoneEditChange;
+  FLevelValue := AddLabel('');
+  FAroundEdit := AddSpin(rsZoneAround, -HALF_TURN, HALF_TURN, TURN_STEP);
+  FAroundEdit.OnChange := @ZoneEditChange;
+  FSpinEdit := AddSpin(rsZoneSpin, -HALF_TURN, HALF_TURN, TURN_STEP);
+  FSpinEdit.OnChange := @ZoneEditChange;
+  FClearanceEdit := AddSpin(rsZoneClearance, 0, MAX_CLEARANCE, 1);
+  FClearanceEdit.OnChange := @ZoneEditChange;
+  FGapBox := TCheckBox.Create(Self);
+  FGapBox.Caption := rsZoneUseGap;
+  PlaceRow(FGapBox);
+  FGapBox.OnChange := @ZoneEditChange;
+  FWrapBox := TCheckBox.Create(Self);
+  FWrapBox.Caption := rsZoneWrap;
+  FWrapBox.BorderSpacing.Top := ControlGap;
+  PlaceRow(FWrapBox);
+  FWrapBox.OnChange := @ZoneEditChange;
   BeginGroup(rsPosition);
   for Axis := 0 to 2 do
   begin
@@ -980,9 +1048,52 @@ begin
       FAttachBox.Items.EndUpdate;
     end;
     FAttachBox.Enabled := Length(FAttachEdges) > 0;
+    RefreshZoneGroup(Has);
   finally
     FRefreshing := False;
   end;
+end;
+
+// Called while refreshing, so setting the fields changes nothing
+procedure TDrapeForm.RefreshZoneGroup(Has: boolean);
+var
+  Item: TDrapeItem;
+  InZone: boolean;
+  Level: double;
+  Err: string;
+begin
+  Item := Default(TDrapeItem);
+  if Has then
+    Item := FDocument.Drape.Items[FView.Selected];
+  InZone := Has and Item.InZone;
+  FZoneBox.Enabled := Has;
+  if InZone then
+    FZoneBox.ItemIndex := Ord(Item.Zone.Zone) + 1
+  else
+    FZoneBox.ItemIndex := 0;
+  // Not while it is being typed in
+  if not FLevelEdit.Focused or not InZone then
+    FLevelEdit.Text := Item.Zone.Level;
+  if not InZone then
+    FLevelValue.Caption := ''
+  else if FDocument.Drape.ZoneLevel(Item.Zone, Level, Err) then
+    FLevelValue.Caption := Format(rsZoneLevelValue, [FormatFloat('0.#', Level)])
+  else
+    FLevelValue.Caption := Err;
+  FAroundEdit.Value := Item.Zone.Around;
+  FSpinEdit.Value := Item.Zone.Spin;
+  if InZone then
+    FClearanceEdit.Value := FDocument.Drape.ZoneClearance(Item.Zone)
+  else
+    FClearanceEdit.Value := 0;
+  FGapBox.Checked := InZone and not Item.Zone.HasClearance;
+  FWrapBox.Checked := InZone and Item.Zone.Wrap;
+  FLevelEdit.Enabled := InZone;
+  FAroundEdit.Enabled := InZone;
+  FSpinEdit.Enabled := InZone;
+  FGapBox.Enabled := InZone;
+  FClearanceEdit.Enabled := InZone and Item.Zone.HasClearance;
+  FWrapBox.Enabled := InZone;
 end;
 
 procedure TDrapeForm.RefreshProblems;
@@ -1479,6 +1590,62 @@ begin
   FDocument.BeginChange(rsPlaceChange);
   FDocument.Drape.Place(Copy, Placement);
   FDocument.EndChange(PLACEMENT_MERGE_KEY);
+end;
+
+// None places the piece freely where its zone put it; a zone takes what
+// ZonePlacementFor gives, starting at the named level nearest the piece
+procedure TDrapeForm.ZoneBoxChange(Sender: TObject);
+var
+  Copy: TDrapePieceCopy;
+  Item: integer;
+  InZone: boolean;
+  Zone: TBodyZone;
+begin
+  if FRefreshing or not SelectedCopy(Copy) then
+    Exit;
+  Item := FView.Selected;
+  InZone := FDocument.Drape.Items[Item].InZone;
+  FDocument.BeginChange(rsZoneChange);
+  if FZoneBox.ItemIndex <= 0 then
+  begin
+    if InZone then
+      FDocument.Drape.Place(Copy, FDocument.Drape.Items[Item].Placement);
+  end
+  else
+  begin
+    Zone := TBodyZone(FZoneBox.ItemIndex - 1);
+    if not InZone or (FDocument.Drape.Items[Item].Zone.Zone <> Zone) then
+      FDocument.Drape.PlaceInZone(Copy, FDocument.Drape.ZonePlacementFor(Item, Zone));
+  end;
+  // Nothing changed, no step
+  FDocument.EndChange;
+end;
+
+procedure TDrapeForm.ZoneEditChange(Sender: TObject);
+var
+  Copy: TDrapePieceCopy;
+  Zone: TDrapeZonePlacement;
+begin
+  if FRefreshing or not SelectedCopy(Copy) or not FDocument.Drape.Items[FView.Selected].InZone then
+    Exit;
+  Zone := FDocument.Drape.Items[FView.Selected].Zone;
+  // A level is needed: an empty one is put back
+  if Trim(FLevelEdit.Text) <> '' then
+    Zone.Level := Trim(FLevelEdit.Text);
+  Zone.Around := FAroundEdit.Value;
+  Zone.Spin := FSpinEdit.Value;
+  Zone.HasClearance := not FGapBox.Checked;
+  if Zone.HasClearance then
+    Zone.Clearance := FClearanceEdit.Value;
+  Zone.Wrap := FWrapBox.Checked;
+  FDocument.BeginChange(rsZoneChange);
+  FDocument.Drape.PlaceInZone(Copy, Zone);
+  // A number's steps merge, as its arrows give many; a tick or a level is
+  // a step of its own
+  if Sender is TFloatSpinEdit then
+    FDocument.EndChange(ZONE_MERGE_KEY)
+  else
+    FDocument.EndChange;
 end;
 
 // Align (Tag 0) lays the piece beside its partner across the seam; Fold Over

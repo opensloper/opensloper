@@ -196,6 +196,13 @@ type
     procedure PlaceInZone(const Copy: TDrapePieceCopy; const Zone: TDrapeZonePlacement);
     // Works out every zone placement again from the body and the gap
     procedure RefreshZones;
+    // The zone's named level ('#waist') nearest the item's anchor as placed,
+    // along the zone's way up
+    function NearestZoneLevel(Item: integer; Zone: TBodyZone): string;
+    // What the item takes when put in Zone: its own zone settings when it
+    // is in one and its level works in Zone, else ZonePlacementAt's with the
+    // nearest named level
+    function ZonePlacementFor(Item: integer; Zone: TBodyZone): TDrapeZonePlacement;
     // For an item in a zone with wrap: how it is curved round the body, and
     // the drafted point that goes on the zone point (PieceZoneOrigin). False
     // for any other item.
@@ -810,6 +817,46 @@ begin
   Items[Index].InZone := True;
   Items[Index].Zone := Zone;
   RefreshZones;
+end;
+
+function TDrape.NearestZoneLevel(Item: integer; Zone: TBodyZone): string;
+var
+  Measures: TBodyMeasures;
+  Named: string;
+  Level, Off, Least: double;
+  Point: TZonePoint;
+begin
+  Result := '';
+  BodyMeasures(Measures);
+  Least := MaxDouble;
+  for Named in ZoneLevelNames(Zone) do
+    if ZoneNamedLevel(Measures, Zone, Named, Level) then
+    begin
+      Point := ZonePoint(Measures, Zone, Level, 0, 0);
+      Off := Abs(Dot3(Items[Item].Placement.Position - Point.Ring.Centre, Point.Up));
+      if Off < Least then
+      begin
+        Least := Off;
+        Result := '#' + Named;
+      end;
+    end;
+end;
+
+function TDrape.ZonePlacementFor(Item: integer; Zone: TBodyZone): TDrapeZonePlacement;
+var
+  Level: double;
+  Err: string;
+begin
+  if Items[Item].InZone then
+  begin
+    Result := Items[Item].Zone;
+    Result.Zone := Zone;
+    if ZoneLevel(Result, Level, Err) then
+      Exit;
+  end
+  else
+    Result := ZonePlacementAt(Zone, '');
+  Result.Level := NearestZoneLevel(Item, Zone);
 end;
 
 type
