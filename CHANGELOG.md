@@ -13,6 +13,13 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).
+- The web Measurements app works on a phone: the page fits the screen, the toolbar shows only icons, and the side panel starts hidden and shows under the table, with a button at its foot to hide it again. On any screen a button at the end of the bar over the table hides or shows the side panel, which narrows on a tablet to keep beside the table (#385).
+
+### Experimental: draping in Blender (#202)
+
+These are experimental: the drape file, the Blender scene and result files, and the fit's numbers may still change, and the fit is not yet checked against real garments.
+
 - The drape app's File menu has **Drape Again from Result**: after a small change, each piece starts in Blender where the last drape left it, as `opensloper-cli drape --from-result` does. When it cannot, because pieces or seams have changed or the result is from an earlier export, it asks whether to drape from the placements instead (#202).
 - `opensloper-cli drape DRAPE --from-result` drapes again from the last result: after a small change, each piece starts where the last drape left it, with any fabric it has gained carrying on from its edge, and the seams are sewn for 10 frames instead of 40. When pieces or seams have been added or removed, or there is no result, it says why and starts from the placements. `--sewing-frames` sets the frames sewn before gravity comes on. The Blender scene file's `wrapped` is now `curved`, and it has `sewingFrames` and `draftHash` (#202).
 - A piece in a drape can be **strengthened**, for interfacing or a stiff collar: in Blender its fabric's stretch, shear and bending stiffness are multiplied by its factor, from 1 to 10. Set it in the drape app's Properties tab, in the Cloth group; the drape server's `set_placement` takes `strengthen` (#202).
@@ -23,10 +30,8 @@ Changed, Fixed and Removed under each version.
 - The drape app has a **Fit** tab: after Drape in Blender… it shows how each piece fitted, its stretch and its ease off the body, each with the seam or edge it is near. Click a piece there to select it. It reads a drape from the command line too, and says when the drape or its patterns have changed since. Claude in the drape app can read it, and the drape server's `fit_summary` gives it as `opensloper-cli drape --fit --json` does, which now gives each piece's `index` too (#202).
 - A drape in Blender now shows its fit: the cloth keeps colour attributes `Stretch` (white as drafted, red where it stretches, blue where it bunches) and `Ease` (red on the body, through yellow, to green with room to spare), and the values themselves as `stretch`, `stretch_along`, `stretch_across` and `ease`. In Blender, choose Solid shading and Color: Attribute to see them (#202).
 - `opensloper-cli drape DRAPE --fit` prints how a draped garment fits, from the result Blender wrote: for each piece, its stretch over 95% of it and at most, and its least ease off the body, each with the seam or edge it is near. Alone it reads the last export's result without exporting again; with `--run` it prints once Blender has finished; `--json` prints it for scripts. A result from before a change to the patterns, measurements or drape is refused, with a message to drape again (#202).
-- On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).
 - Draping in Blender also writes `NAME.result.json`: every point of the draped garment at the last frame, for the coming fit maps. The Blender scene file has a `hash` of the export, which the result carries, so a result is only used with the meshes it came from (#202).
 - Drape meshes follow tight curves, such as a small sleeve cap or a neckline: the outline gets extra points where a step would cut across the curve by more than 0.5 mm, without making the rest of the mesh finer. On a seam, both sides get the extra points at the same shares of their length, so every point is sewn (#202).
-- The web Measurements app works on a phone: the page fits the screen, the toolbar shows only icons, and the side panel starts hidden and shows under the table, with a button at its foot to hide it again. On any screen a button at the end of the bar over the table hides or shows the side panel, which narrows on a tablet to keep beside the table (#385).
 
 ## 0.13.0 — 2026-12-12
 
