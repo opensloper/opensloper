@@ -198,6 +198,12 @@ Simulating takes a minute or more at the 10 mm spacing. Tests check the script's
 
 File → **Drape in Blender…** saves a new drape first, writes the export with the Preferences' spacing, finds Blender and runs it in `Sloper.Drape.BlenderDialog`: a modal window whose thread runs `RunBlender` (`Sloper.Output.BlenderRun`), showing the step or "Simulating frame N of M". Cancel ends Blender. Done, it offers **Open in Blender**; failed, it shows Blender's last lines. Without Blender the files are still written and the app says where. The Blender program, spacing and frames are preferences, not drape file settings; the CLI keeps its own options and uses the preferred Blender only without `--blender`.
 
+File → **Drape Again from Result** does the same from the last result (`ExportDrapeFrom`, Re-draping from the last result).
+
+- It is enabled while the drape has pieces placed and a result beside its export, as the Fit tab's watch sees it.
+- It checks first, writing nothing (`CanStartFromLastResult`). When the drape cannot start from the result, it asks whether to drape from the placements: **Drape** or **Cancel**. Cancel keeps the last export and result, and so the Fit tab.
+- Restarted, the status bar says each piece starts where the last drape left it. It is cleared when a drape starts.
+
 **Security.** Running Blender runs Python, so what is run must not come from a drape's folder, which may be downloaded or shared.
 
 - Blender is started from an argument list, never a shell; nothing from a drape or pattern goes into it but the scene's path and the frame count. `--factory-startup` leaves the user's add-ons and startup file out.

@@ -57,6 +57,7 @@ type
     procedure TestSceneHash;
     procedure TestSceneSewingFrames;
     procedure TestRestartExportReadBack;
+    procedure TestCanStartFromLastResult;
     procedure TestPairsMeetWhenPlaced;
     procedure TestMeshesFaceTheRightSide;
     procedure TestMirroredCopyMirrored;
@@ -775,6 +776,37 @@ begin
     FindClose(Found);
   end;
   RemoveDir(Folder);
+end;
+
+// Whether a drape can start from its last result is told without writing
+// anything, so the last export and its result stay
+procedure TTestDrapeExport.TestCanStartFromLastResult;
+var
+  Front, Back: TPieceObject;
+  Folder, SceneFile, Reason, Err, Written, Kept: string;
+  Problems: TDrapeProblemArray;
+  Files: TDrapeExportFiles;
+begin
+  FrontAndBack(Front, Back);
+  Folder := IncludeTrailingPathDelimiter(GetTempDir) + 'sloper-start-again-' + IntToStr(Random(MaxInt));
+  AssertTrue(ForceDirectories(Folder));
+  try
+    SceneFile := ConcatPaths([Folder, 'dress' + BLENDER_EXTENSION]);
+    Files := DrapeExportFiles(SceneFile);
+    AssertFalse('no export', CanStartFromLastResult(FDrape, SceneFile, SPACING, Reason));
+    AssertEquals(Format(rsRestartFromPlacements, [rsRestartNoExport]), Reason);
+    AssertFalse('nothing written', FileExists(Files.Scene));
+    AssertTrue(Err, ExportDrape(FDrape, SceneFile, SPACING, '', Problems, Err));
+    AssertFalse('no result', CanStartFromLastResult(FDrape, SceneFile, SPACING, Reason));
+    AssertEquals(Format(rsRestartFromPlacements, [rsRestartNoResult]), Reason);
+    AssertTrue(Err, WriteTextFile(Files.Draped, StandInDrapeResult(FDrape, SPACING, SceneFileHash(SceneFile)), Err));
+    AssertTrue(Err, ReadTextFile(SceneFile, Written, Err));
+    AssertTrue(Reason, CanStartFromLastResult(FDrape, SceneFile, SPACING, Reason));
+    AssertTrue(Err, ReadTextFile(SceneFile, Kept, Err));
+    AssertEquals('the last export kept', Written, Kept);
+  finally
+    RemoveFolder(Folder);
+  end;
 end;
 
 procedure TTestDrapeExport.TestPatternFitMap;

@@ -74,7 +74,7 @@ type
     FPieceCopies: TDrapePieceCopyArray;
     FCommands: TCommandSet;
     FSaveAction, FSaveAsAction, FUndoAction, FRedoAction, FReloadAction, FGuessAction, FFlipAction, FUnplaceAction,
-    FPerspectiveAction, FBlenderAction: TAction;
+    FPerspectiveAction, FBlenderAction, FAgainAction: TAction;
     FRecent: TRecentMenu;
     FWatch: TTimer;
     FAppLink: TAppLink;
@@ -128,6 +128,9 @@ type
     procedure RedoClick(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
     procedure BlenderClick(Sender: TObject);
+    procedure AgainClick(Sender: TObject);
+    procedure DrapeInBlenderFrom(FromResult: boolean);
+    function CanDrapeAgain: boolean;
     procedure ZoomInClick(Sender: TObject);
     procedure ZoomOutClick(Sender: TObject);
     procedure FitClick(Sender: TObject);
@@ -191,6 +194,12 @@ resourcestring
   rsMenuSaveAs = 'Save &As...';
   rsMenuQuit = '&Quit';
   rsMenuBlender = '&Drape in Blender...';
+  rsMenuAgain = 'Drape A&gain from Result';
+  rsAgainTitle = 'Drape Again from Result';
+  rsAgainCannot = '%s.' + LineEnding + LineEnding + 'Drape it in Blender from the placements?';
+  rsAgainDrape = 'Drape';
+  rsAgainCancel = 'Cancel';
+  rsAgainStarted = 'Each piece starts where the last drape left it';
   rsBlenderNotFound = 'Blender was not found, so the files for it were written but not draped: %s. Install Blender %s, ' +
     'or choose its program in Edit -> Preferences -> Drape.';
   rsBlenderExportFailed = 'The files for Blender could not be written: %s';
@@ -495,6 +504,7 @@ begin
   FFlipAction := FCommands.NewAction(rsMenuFlip, aiMirror, @FlipClick);
   FUnplaceAction := FCommands.NewAction(rsMenuUnplace, aiDelete, @UnplaceClick);
   FBlenderAction := FCommands.NewAction(rsMenuBlender, aiDrape, @BlenderClick);
+  FAgainAction := FCommands.NewAction(rsMenuAgain, Low(TAppIcon), @AgainClick);
 
   Group := AddMenu(rsMenuFile);
   FCommands.AddMenuItem(Group, NewAction);
@@ -504,6 +514,7 @@ begin
   FCommands.AddMenuItem(Group, FSaveAsAction);
   Group.AddSeparator;
   FCommands.AddMenuItem(Group, FBlenderAction);
+  FCommands.AddMenuItem(Group, Plain(FAgainAction));
   Group.AddSeparator;
   FCommands.AddMenuItem(Group, FCommands.NewAction(rsMenuQuit, aiQuit, @QuitClick, CommandShortCut(kcQuit)));
   Group := AddMenu(rsMenuEdit);
@@ -856,6 +867,9 @@ begin
     end;
   end;
   RefreshFitChanged;
+  // The result read is the one a drape again starts from
+  if Assigned(FAgainAction) then
+    FAgainAction.Enabled := CanDrapeAgain;
 end;
 
 // Shown while the drape is not as it was when its fit was read
@@ -1199,6 +1213,13 @@ begin
   FFlipAction.Enabled := HasSelection;
   FUnplaceAction.Enabled := HasSelection;
   FBlenderAction.Enabled := Length(FDocument.Drape.Items) > 0;
+  FAgainAction.Enabled := CanDrapeAgain;
+end;
+
+// A saved drape with pieces placed and a result of its last drape
+function TDrapeForm.CanDrapeAgain: boolean;
+begin
+  Result := (Length(FDocument.Drape.Items) > 0) and (FFitFile <> '') and (FFitAge >= 0);
 end;
 
 procedure TDrapeForm.ShowStatus(const AText: string);
@@ -1345,17 +1366,31 @@ begin
   end;
 end;
 
-// Writes the files Blender needs beside the drape file, then runs Blender on
-// them while a window shows how far it is
 procedure TDrapeForm.BlenderClick(Sender: TObject);
+begin
+  DrapeInBlenderFrom(False);
+end;
+
+procedure TDrapeForm.AgainClick(Sender: TObject);
+begin
+  DrapeInBlenderFrom(True);
+end;
+
+// Writes the files Blender needs beside the drape file, then runs Blender on
+// them while a window shows how far it is. From the last result, each piece
+// starts where that drape left it; when it cannot, the user chooses whether
+// to drape from the placements, before anything is written.
+procedure TDrapeForm.DrapeInBlenderFrom(FromResult: boolean);
 var
   Preferences: TPreferences;
   Files: TDrapeExportFiles;
   Problems: TDrapeProblemArray;
   Blender, Reason, Script: string;
-  Written: boolean;
+  Written, Restarted, Possible: boolean;
 begin
   FView.CancelDrag;
+  // What the last drape said is about that drape
+  ShowStatus('');
   if (FDocument.Drape.FileName = '') and not SaveAs then
     Exit;
   Script := TAppPaths.BlenderScriptFile;
@@ -1366,9 +1401,26 @@ begin
   end;
   Preferences := UserPreferences;
   Files := DrapeExportFiles(DrapeExportTarget(FDocument.Drape.FileName));
+  if FromResult then
+  begin
+    Screen.BeginWaitCursor;
+    try
+      Possible := CanStartFromLastResult(FDocument.Drape, Files.Scene, Preferences.DrapeSpacing, Reason);
+    finally
+      Screen.EndWaitCursor;
+    end;
+    if not Possible then
+    begin
+      if QuestionDlg(rsAgainTitle, Format(rsAgainCannot, [Reason]), mtConfirmation, [mrOk, rsAgainDrape, mrCancel, rsAgainCancel,
+        'IsCancel'], 0) <> mrOk then
+        Exit;
+      FromResult := False;
+    end;
+  end;
   Screen.BeginWaitCursor;
   try
-    Written := ExportDrape(FDocument.Drape, Files.Scene, Preferences.DrapeSpacing, Script, Problems, Reason);
+    Written := ExportDrapeFrom(FDocument.Drape, Files.Scene, Preferences.DrapeSpacing, Script, FromResult, AUTO_SEWING_FRAMES,
+      Restarted, Problems, Reason);
   finally
     Screen.EndWaitCursor;
   end;
@@ -1386,6 +1438,8 @@ begin
   if DrapeInBlender(Self, Blender, Script, Files, Preferences.DrapeFrames) then
     FTabs.ActiveKey := FIT_SECTION;
   ReadFit;
+  if Restarted then
+    ShowStatus(rsAgainStarted);
 end;
 
 procedure TDrapeForm.ZoomInClick(Sender: TObject);

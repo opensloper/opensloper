@@ -119,6 +119,9 @@ function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; co
 // AUTO_SEWING_FRAMES for fewer when it restarts.
 function ExportDrapeFrom(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; FromResult: boolean;
   SewingFrames: integer; out Restarted: boolean; out Problems: TDrapeProblemArray; out ErrorMessage: string): boolean;
+// Whether ExportDrapeFrom could start the drape from the last result, with
+// why not when it could not; nothing is written
+function CanStartFromLastResult(Drape: TDrape; const SceneFile: string; Spacing: double; out Reason: string): boolean;
 // How the drape fits, from the result Blender wrote for its export to
 // SceneFile. The export is made again in memory, at the scene's spacing, so a
 // result is used only while the drape and its patterns are as they were
@@ -823,6 +826,14 @@ begin
   Result := RestartStarts(Old, New, Draped, OldHash, Starts, Reason);
   if Result then
     Exported.Starts := Starts;
+end;
+
+function CanStartFromLastResult(Drape: TDrape; const SceneFile: string; Spacing: double; out Reason: string): boolean;
+var
+  Exported: TDrapeExport;
+begin
+  Exported := BuildDrapeExport(Drape, Spacing);
+  Result := StartsFromLastResult(Drape, Exported, DrapeExportFiles(SceneFile), Spacing, Reason);
 end;
 
 function ExportDrapeFrom(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; FromResult: boolean;
