@@ -468,6 +468,7 @@ begin
   AssertNear('the measurement read', Waist, Position(Answer).Get('z', 0.0), FINE_TOLERANCE);
   AssertNear('round to the left', 1, Answer.Objects['facing'].Get('x', 0.0), FINE_TOLERANCE);
   AssertEquals(rsDrapeZoneOrPosition, Refusal('set_placement', '{"index": 0, "zone": "torso_back", "x": 0}'));
+  AssertEquals(rsDrapeBadClearance, Refusal('set_placement', '{"index": 0, "clearance": -1}'));
   // The guess wrapped it too: moved, it is free
   AssertNull('free', Call('set_placement', '{"index": 1, "x": 0}').Find('zone'));
   AssertEquals(rsDrapeNotInZone, Refusal('set_placement', '{"index": 1, "around": 10}'));

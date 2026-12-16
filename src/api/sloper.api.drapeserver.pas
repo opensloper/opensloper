@@ -210,6 +210,7 @@ resourcestring
   rsDrapeNoSeam = 'No seam %s joins this piece to a placed piece; list_seams gives them';
   rsDrapeCannotAlign = 'The piece cannot be aligned to seam %s';
   rsDrapeBadGap = 'The gap must be 0 or more';
+  rsDrapeBadClearance = 'The clearance must be 0 or more';
   rsDrapeNothingToUndo = 'There is nothing to undo';
   rsDrapeNothingToRedo = 'There is nothing to redo';
   rsDrapeBusy = 'The user is changing the drape; try again in a moment';
@@ -675,7 +676,7 @@ begin
   if OptionalNumber(Params, 'clearance', Zone.Clearance) then
   begin
     if Zone.Clearance < 0 then
-      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['clearance']));
+      raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeBadClearance);
     Zone.HasClearance := True;
   end;
   if Assigned(Params.Find('wrap')) then

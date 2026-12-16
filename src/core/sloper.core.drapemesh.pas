@@ -193,7 +193,7 @@ type
     function PointAlong(Item: integer; Position: double): TVec2;
     // The stretch of the item's line along path edge PathIndex, Low to High;
     // it runs with the path unless on a fold's mirrored half
-    function EdgeRange(const Instance: TSeamInstance; PathIndex: integer; out Low, High: double): boolean;
+    function EdgeRange(const Instance: TSeamInstance; PathIndex: integer; out Lower, Upper: double): boolean;
     function Segment(Seam: TSeamObject; const Entry: TSeamEntry; OnSideB: boolean; const Instance: TSeamInstance;
       out Part: TSeamSegment): boolean;
     function PositionIn(const Part: TSeamSegment; Distance: double): double;
@@ -281,17 +281,17 @@ begin
     EnsureRange((Position - FLines[Item].Along[Index]) / Step, 0, 1));
 end;
 
-function TDrapeMesher.EdgeRange(const Instance: TSeamInstance; PathIndex: integer; out Low, High: double): boolean;
+function TDrapeMesher.EdgeRange(const Instance: TSeamInstance; PathIndex: integer; out Lower, Upper: double): boolean;
 var
   Count, First, Last, Start, LowIndex, HighIndex: integer;
   Line: TItemLine;
 begin
-  Low := 0;
-  High := 0;
+  Lower := 0;
+  Upper := 0;
   Line := FLines[Instance.Item];
   Count := Length(Line.Piece.Outline);
   First := Line.Piece.EdgeStarts[PathIndex];
-  if PathIndex < System.High(Line.Piece.Path) then
+  if PathIndex < High(Line.Piece.Path) then
     Last := Line.Piece.EdgeStarts[PathIndex + 1]
   else
     Last := Count;
@@ -312,11 +312,11 @@ begin
     LowIndex := Count - 1 + ((Start - 1 - Last) mod Count + Count) mod Count;
     HighIndex := Count - 1 + ((Start - 1 - First) mod Count + Count) mod Count;
   end;
-  Result := (LowIndex >= 0) and (LowIndex <= HighIndex) and (HighIndex <= System.High(Line.Along));
+  Result := (LowIndex >= 0) and (LowIndex <= HighIndex) and (HighIndex <= High(Line.Along));
   if Result then
   begin
-    Low := Line.Along[LowIndex];
-    High := Line.Along[HighIndex];
+    Lower := Line.Along[LowIndex];
+    Upper := Line.Along[HighIndex];
   end;
 end;
 
@@ -325,21 +325,21 @@ function TDrapeMesher.Segment(Seam: TSeamObject; const Entry: TSeamEntry; OnSide
 var
   Piece: TPieceObject;
   PathIndex: integer;
-  Low, High: double;
+  Lower, Upper: double;
 begin
   Part := Default(TSeamSegment);
   Piece := FLines[Instance.Item].Piece;
   PathIndex := Piece.PathIndexOf(Entry.EdgeKey);
-  if (PathIndex < 0) or (Entry.EdgeKey = Piece.FoldEdgeKey) or not EdgeRange(Instance, PathIndex, Low, High) then
+  if (PathIndex < 0) or (Entry.EdgeKey = Piece.FoldEdgeKey) or not EdgeRange(Instance, PathIndex, Lower, Upper) then
     Exit(False);
   Part.Item := Instance.Item;
-  Part.Length := High - Low;
+  Part.Length := Upper - Lower;
   // Along the path, unless the seam runs back along the edge as drawn
   Part.Forward := (Seam.RunsForward(Piece, Entry, OnSideB) = not Piece.Path[PathIndex].Reversed) <> Instance.MirrorHalf;
   if Part.Forward then
-    Part.Start := Low
+    Part.Start := Lower
   else
-    Part.Start := High;
+    Part.Start := Upper;
   Result := True;
 end;
 
@@ -438,7 +438,7 @@ end;
 procedure TDrapeMesher.AddCorners(Breaks: TSeamBreakList; const Parts: TSeamSegmentArray; Total: double);
 var
   Part: TSeamSegment;
-  Done, Low, High: double;
+  Done, Lower, Upper: double;
   Index, Count: integer;
   Line: TItemLine;
 begin
@@ -447,10 +447,10 @@ begin
   begin
     Line := FLines[Part.Item];
     Count := Length(Line.Points);
-    Low := Min(Part.Start, PositionIn(Part, Part.Length));
-    High := Max(Part.Start, PositionIn(Part, Part.Length));
+    Lower := Min(Part.Start, PositionIn(Part, Part.Length));
+    Upper := Max(Part.Start, PositionIn(Part, Part.Length));
     for Index := 0 to Count - 1 do
-      if (Line.Along[Index] > Low + ALONG_TOLERANCE) and (Line.Along[Index] < High - ALONG_TOLERANCE) and
+      if (Line.Along[Index] > Lower + ALONG_TOLERANCE) and (Line.Along[Index] < Upper - ALONG_TOLERANCE) and
         (TurnAt(Line.Points[(Index + Count - 1) mod Count], Line.Points[Index], Line.Points[(Index + 1) mod Count]) > MESH_CORNER_ANGLE) then
         Breaks.Add(MakeBreak((Done + Abs(Line.Along[Index] - Part.Start)) / Total, False));
     Done := Done + Part.Length;
@@ -951,11 +951,11 @@ var
   EdgeKey: string;
   Instance: TSeamInstance;
   Half: boolean;
-  Low, High: double;
+  Lower, Upper: double;
   Range: TAttachedRange;
 begin
   Result := nil;
-  for Item := 0 to System.High(FLines) do
+  for Item := 0 to High(FLines) do
     if Assigned(FLines[Item].Piece) then
       for EdgeKey in FDrape.Items[Item].Attached do
       begin
@@ -968,11 +968,11 @@ begin
           if Half and (FLines[Item].FoldStart < 0) then
             Continue;
           Instance.MirrorHalf := Half;
-          if EdgeRange(Instance, PathIndex, Low, High) and (High - Low > ALONG_TOLERANCE) then
+          if EdgeRange(Instance, PathIndex, Lower, Upper) and (Upper - Lower > ALONG_TOLERANCE) then
           begin
             Range.Item := Item;
-            Range.FirstPin := AddPin(Item, Low);
-            Range.LastPin := AddPin(Item, High);
+            Range.FirstPin := AddPin(Item, Lower);
+            Range.LastPin := AddPin(Item, Upper);
             Insert(Range, Result, Length(Result));
           end;
         end;

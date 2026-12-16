@@ -809,6 +809,16 @@ begin
   end;
 end;
 
+function HasFile(const Files: TStringArray; const FileName: string): boolean;
+var
+  Each: string;
+begin
+  for Each in Files do
+    if SameFileName(ExpandFileName(Each), ExpandFileName(FileName)) then
+      Exit(True);
+  Result := False;
+end;
+
 procedure TTestDrapeExport.TestPatternFitMap;
 const
   FRONT_KEY = '47';
@@ -833,6 +843,12 @@ begin
     AssertEquals('the front and back', 2, Length(Map.Pieces));
     AssertTrue(Err, Drape.LoadFromFile(PatternDrapeFile(PatternFile), Err));
     Drape.LoadSources;
+    // Every file the map was read from, so a change to any is seen
+    AssertTrue('the pattern', HasFile(Map.Files, Drape.Sources[0].PatternPath));
+    AssertTrue('its measurements', HasFile(Map.Files, Drape.Sources[0].MeasurementPath));
+    AssertTrue('the drape', HasFile(Map.Files, PatternDrapeFile(PatternFile)));
+    AssertTrue('the scene', HasFile(Map.Files, DrapeExportTarget(PatternDrapeFile(PatternFile))));
+    AssertTrue('the result', HasFile(Map.Files, DrapeExportFiles(DrapeExportTarget(PatternDrapeFile(PatternFile))).Draped));
     Exported := BuildDrapeExport(Drape, 40);
     AssertTrue('the front', Drape.FindPiece(DrapePieceCopy(1, FRONT_KEY, 1), Front));
     FoldX := Front.FoldLine.P1.X;

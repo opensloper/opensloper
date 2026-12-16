@@ -83,6 +83,9 @@ type
     // since, and a group for each copy
     FFitHeader, FFitChanged: TLabel;
     FFitRows: TScrollBox;
+    // The copy each Fit row is about, by its Tag: the drape's items move when
+    // one is unplaced, so a row keeps its copy rather than its item
+    FFitCopies: TDrapePieceCopyArray;
     // The result it was read from (none for a drape not saved) and its age,
     // and the drape's text then; a pattern reloaded since makes it out of date
     FFitFile: string;
@@ -825,6 +828,7 @@ begin
       end;
     FreeAndNil(Row);
   end;
+  FFitCopies := nil;
   FFitFile := FitResultFile;
   FFitAge := FileAge(FFitFile);
   FFitDrapeText := FDocument.Drape.SaveToText;
@@ -852,11 +856,12 @@ begin
         for Copy in Report.Copies do
         begin
           BeginGroup(Copy.Name);
-          FRowParent.Tag := Copy.Item;
+          Insert(FDocument.Drape.Items[Copy.Item].Piece, FFitCopies, Length(FFitCopies));
+          FRowParent.Tag := High(FFitCopies);
           TGroupBox(FRowParent).OnClick := @FitCopyClick;
           TGroupBox(FRowParent).Cursor := crHandPoint;
           Lines := AddLabel(string.Join(LineEnding, DrapeFitCopyLines(Copy)));
-          Lines.Tag := Copy.Item;
+          Lines.Tag := High(FFitCopies);
           Lines.OnClick := @FitCopyClick;
           Lines.Cursor := crHandPoint;
           EndGroup;
@@ -890,10 +895,14 @@ end;
 
 procedure TDrapeForm.FitCopyClick(Sender: TObject);
 var
-  Item: integer;
+  Row, Item: integer;
 begin
-  Item := TComponent(Sender).Tag;
-  if (Item >= 0) and (Item <= High(FDocument.Drape.Items)) then
+  Row := TComponent(Sender).Tag;
+  if (Row < 0) or (Row > High(FFitCopies)) then
+    Exit;
+  // Unplaced since, it has nothing to select
+  Item := FDocument.Drape.IndexOf(FFitCopies[Row]);
+  if Item >= 0 then
     FView.Selected := Item;
 end;
 

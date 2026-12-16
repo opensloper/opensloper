@@ -123,20 +123,20 @@ end;
 // to the next
 procedure FindAlong(const Wrap: TZoneWrap; Along: double; out Index: integer; out Share: double);
 var
-  Low, High, Middle: integer;
+  Lower, Upper, Middle: integer;
 begin
-  Low := 0;
-  High := WRAP_RING_SAMPLES;
-  while High - Low > 1 do
+  Lower := 0;
+  Upper := WRAP_RING_SAMPLES;
+  while Upper - Lower > 1 do
   begin
-    Middle := (Low + High) div 2;
+    Middle := (Lower + Upper) div 2;
     if Wrap.Lengths[Middle] <= Along then
-      Low := Middle
+      Lower := Middle
     else
-      High := Middle;
+      Upper := Middle;
   end;
-  Index := Low;
-  Share := (Along - Wrap.Lengths[Low]) / Max(Wrap.Lengths[Low + 1] - Wrap.Lengths[Low], 1e-12);
+  Index := Lower;
+  Share := (Along - Wrap.Lengths[Lower]) / Max(Wrap.Lengths[Lower + 1] - Wrap.Lengths[Lower], 1e-12);
 end;
 
 // The point Along round the grown ring, and the unit tangent there the way
