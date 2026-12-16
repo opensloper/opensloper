@@ -380,7 +380,9 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
 | `pieces` | text | yes | The pieces' OBJ file, relative to this file's folder: one object for each entry of objects, in the same order and with the same names |
 | `body` | text |  | The body's OBJ file, relative to this file's folder; left out when the drape has no body |
 | `spacing` | number | yes | About how far apart the meshes' points are |
-| `hash` | text | yes | SHA-1 of this file without its hash and of both OBJ files, as 40 lowercase hex digits with no 0x: the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from |
+| `sewingFrames` | whole number | yes | The frames the seams are sewn in before gravity comes on: 40, or 10 when re-draped from the last result, as its seams are sewn already. The script's --sewing-frames overrides it |
+| `hash` | text | yes | SHA-1 of this file without its hash and draftHash, and of both OBJ files, as 40 lowercase hex digits with no 0x: the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from |
+| `draftHash` | text | yes | The hash this export would have with every piece placed and the sewing frames 40: the same as hash unless it was re-draped from the last result or given other sewing frames. OpenSloper checks a drape against it, to read the fit of a drape however it started |
 | `objects` | list | yes | Every placed copy of a piece that could be meshed |
 | `objects[].name` | text | yes | Its object's name in the OBJ file: the pattern file's name, the piece's and the copy |
 | `objects[].source` | whole number | yes | The drape file's source the piece is from |
@@ -393,7 +395,7 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
 | `objects[].vertices` | whole number | yes | How many vertices its mesh has |
 | `objects[].position[]` | list, each number | yes | Where its origin goes: the object's location |
 | `objects[].rotation[]` | list, each number | yes | Its turns in degrees, in Blender's XYZ Euler order: the object's rotation_euler |
-| `objects[].wrapped` | true or false |  | True for a piece placed in a zone of the body with wrap: its points in the pieces file are already curved round the body, in the scene's frame, and its position and rotation are 0. Its UVs are still the flat piece's, in its own frame |
+| `objects[].curved` | true or false |  | True for a piece whose points in the pieces file are where it starts, in the scene's frame, and whose position and rotation are 0: one placed in a zone of the body with wrap, curved round the body, or one re-draped from the last result. Its UVs are still the flat piece's, in its own frame, its shape at rest |
 | `objects[].grain` | three numbers: [x, y, z] | yes | The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain |
 | `objects[].attached[]` | list, each whole number |  | Its vertices held to the body, or where they are placed when there is no body: those of its attached edges, from 0 |
 | `objects[].frozen` | true or false |  | Whether the object keeps its starting shape: pinned in its pattern's cloth, or a collision object with no cloth when every object of its pattern is frozen; false when left out |
@@ -419,7 +421,9 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
   "pieces": "skirt.pieces.obj",
   "body": "skirt.body.obj",
   "spacing": 10,
+  "sewingFrames": 40,
   "hash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",
+  "draftHash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",
   "objects": [
     {
       "name": "skirt Front 1",

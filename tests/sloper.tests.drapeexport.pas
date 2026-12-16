@@ -55,6 +55,8 @@ type
     procedure TestFileNames;
     procedure TestSceneListsObjectsAndSeams;
     procedure TestSceneHash;
+    procedure TestSceneSewingFrames;
+    procedure TestRestartExportReadBack;
     procedure TestPairsMeetWhenPlaced;
     procedure TestMeshesFaceTheRightSide;
     procedure TestMirroredCopyMirrored;
@@ -117,7 +119,7 @@ uses
   BaseUnix,
   {$ENDIF}
   Classes, Math, Process, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit,
-  Sloper.Core.Numeric;
+  Sloper.Core.Numeric, Sloper.Core.DrapeRestart;
 
 const
   SPACING = 10;
@@ -304,7 +306,9 @@ begin
     AssertEquals('SHA-1 in hex', 40, Length(Hash));
     for Index := 1 to Length(Hash) do
       AssertTrue('lowercase hex, no 0x', Hash[Index] in ['0'..'9', 'a'..'f']);
+    AssertEquals('placed, its hash as placed', Hash, Root.Get('draftHash', ''));
     Root.Delete('hash');
+    Root.Delete('draftHash');
     Pieces := DrapePiecesOBJ(FDrape, Exported);
     if Exported.HasBody then
       Body := BodyOBJ(Exported.Body)
@@ -330,6 +334,82 @@ begin
   finally
     FreeAndNil(Root);
   end;
+end;
+
+procedure TTestDrapeExport.TestSceneSewingFrames;
+var
+  Front, Back: TPieceObject;
+  Exported: TDrapeExport;
+  Root: TJSONObject;
+  Placement: string;
+begin
+  FrontAndBack(Front, Back);
+  Exported := BuildDrapeExport(FDrape, SPACING);
+  Root := Scene(Exported);
+  try
+    AssertEquals('as the script takes them', DEFAULT_SEWING_FRAMES, Root.Get('sewingFrames', 0));
+    Placement := Root.Get('draftHash', '');
+  finally
+    FreeAndNil(Root);
+  end;
+  Exported.SewingFrames := RESTART_SEWING_FRAMES;
+  Root := Scene(Exported);
+  try
+    AssertEquals(RESTART_SEWING_FRAMES, Root.Get('sewingFrames', 0));
+    AssertTrue('another export', Root.Get('hash', '') <> Placement);
+    AssertEquals('the same as placed', Placement, Root.Get('draftHash', ''));
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+// What the restart reads of an export is what was written: each copy's flat
+// piece, in mm, and the copies each seam sews
+procedure TTestDrapeExport.TestRestartExportReadBack;
+const
+  // mm: UVs are written to a thousandth of a mm
+  UV_TOLERANCE = 2e-3;
+var
+  Front, Back: TPieceObject;
+  Exported: TDrapeExport;
+  Read: TRestartExport;
+  Hash, Err, SceneText: string;
+  Root: TJSONObject;
+  Index, Item: integer;
+  Drafted: TFlatMesh;
+  Triangle: TMeshTriangle;
+begin
+  FrontAndBack(Front, Back);
+  Exported := BuildDrapeExport(FDrape, SPACING);
+  SceneText := DrapeSceneText(FDrape, Exported, 'dress.pieces.obj', 'dress.body.obj', SPACING);
+  AssertTrue(Err, RestartExportFromTexts(SceneText, DrapePiecesOBJ(FDrape, Exported), Read, Hash, Err));
+  Root := Scene(Exported);
+  try
+    AssertEquals('the scene''s hash', Root.Get('hash', ''), Hash);
+  finally
+    FreeAndNil(Root);
+  end;
+  AssertEquals('every copy', Length(Exported.ObjectItems), Length(Read.Objects));
+  for Index := 0 to High(Read.Objects) do
+  begin
+    Item := Exported.ObjectItems[Index];
+    AssertEquals(DrapeObjectName(FDrape, Item), Read.Objects[Index].Name);
+    AssertEquals('source', FSource.Id, Read.Objects[Index].Source);
+    AssertEquals('piece', FDrape.Items[Item].Piece.PieceKey, Read.Objects[Index].PieceKey);
+    AssertEquals('copy', FDrape.Items[Item].Piece.Copy, Read.Objects[Index].Copy);
+    Drafted := Exported.Meshing.Meshes[Item];
+    AssertEquals('every point', Length(Drafted.Points), Length(Read.Objects[Index].Mesh.Points));
+    AssertEquals('every triangle', Length(Drafted.Triangles), Length(Read.Objects[Index].Mesh.Triangles));
+    // The same piece in its own frame: its edges as long as drafted
+    for Triangle in Read.Objects[Index].Mesh.Triangles do
+      AssertNear('edge in mm', Distance(Drafted.Points[Triangle.First], Drafted.Points[Triangle.Second]),
+        Distance(Read.Objects[Index].Mesh.Points[Triangle.First], Read.Objects[Index].Mesh.Points[Triangle.Second]), UV_TOLERANCE);
+  end;
+  AssertTrue('the side seam', Length(Read.Seams) > 0);
+  for Index := 0 to High(Read.Seams) do
+    AssertTrue('sews two copies', Read.Seams[Index].First <> Read.Seams[Index].Second);
+  AssertFalse('pieces of another scene', RestartExportFromTexts(SceneText, '', Read, Hash, Err));
+  AssertEquals(rsRestartBadExport, Err);
 end;
 
 procedure TTestDrapeExport.TestSceneListsObjectsAndSeams;
@@ -614,6 +694,8 @@ begin
   AssertTrue('result version', Pos('RESULT_VERSION = ' + IntToStr(BLENDER_RESULT_VERSION), Script) > 0);
   AssertTrue('result name', Pos('RESULT_SUFFIX = "' + BLENDER_RESULT_EXTENSION + '"', Script) > 0);
   AssertTrue('frames', Pos('DEFAULT_FRAMES = ' + IntToStr(DEFAULT_DRAPE_FRAMES), Script) > 0);
+  AssertTrue('sewing frames', Pos('SEWING_FRAMES = ' + IntToStr(DEFAULT_SEWING_FRAMES), Script) > 0);
+  AssertTrue('the scene''s sewing frames', Pos('scene.get("sewingFrames", SEWING_FRAMES)', Script) > 0);
   AssertTrue('Blender version', Pos('BLENDER_VERSION = (' + StringReplace(BLENDER_SCRIPT_VERSION, '.', ', ', []) + ')', Script) > 0);
   // Cloth settings for every fabric a material can take, and cotton for none
   for Index := 1 to High(FABRIC_NAMES) do
@@ -789,7 +871,7 @@ begin
     for Index := 0 to 1 do
     begin
       Entry := Root.Arrays['objects'].Objects[Index];
-      AssertTrue('wrapped', Entry.Get('wrapped', False));
+      AssertTrue('curved', Entry.Get('curved', False));
       AssertNear('at the origin', 0, Abs(Entry.Arrays['position'].Floats[0]) + Abs(Entry.Arrays['position'].Floats[1]) +
         Abs(Entry.Arrays['position'].Floats[2]), EXACT_TOLERANCE);
     end;
@@ -857,7 +939,7 @@ begin
     AssertNear('flat in its frame', 0, Item.Vertices[0].Y, OBJ_TOLERANCE);
   Root := Scene(BuildDrapeExport(FDrape, SPACING));
   try
-    AssertNull('not wrapped', Root.Arrays['objects'].Objects[0].Find('wrapped'));
+    AssertNull('not curved', Root.Arrays['objects'].Objects[0].Find('curved'));
   finally
     FreeAndNil(Root);
   end;

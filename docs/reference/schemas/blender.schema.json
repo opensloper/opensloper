@@ -36,8 +36,16 @@
       "description": "About how far apart the meshes' points are",
       "type": "number"
     },
+    "sewingFrames": {
+      "description": "The frames the seams are sewn in before gravity comes on: 40, or 10 when re-draped from the last result, as its seams are sewn already. The script's --sewing-frames overrides it",
+      "type": "integer"
+    },
     "hash": {
-      "description": "SHA-1 of this file without its hash and of both OBJ files, as 40 lowercase hex digits with no 0x: the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from",
+      "description": "SHA-1 of this file without its hash and draftHash, and of both OBJ files, as 40 lowercase hex digits with no 0x: the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from",
+      "type": "string"
+    },
+    "draftHash": {
+      "description": "The hash this export would have with every piece placed and the sewing frames 40: the same as hash unless it was re-draped from the last result or given other sewing frames. OpenSloper checks a drape against it, to read the fit of a drape however it started",
       "type": "string"
     },
     "objects": {
@@ -104,8 +112,8 @@
               "type": "number"
             }
           },
-          "wrapped": {
-            "description": "True for a piece placed in a zone of the body with wrap: its points in the pieces file are already curved round the body, in the scene's frame, and its position and rotation are 0. Its UVs are still the flat piece's, in its own frame",
+          "curved": {
+            "description": "True for a piece whose points in the pieces file are where it starts, in the scene's frame, and whose position and rotation are 0: one placed in a zone of the body with wrap, curved round the body, or one re-draped from the last result. Its UVs are still the flat piece's, in its own frame, its shape at rest",
             "type": "boolean"
           },
           "grain": {
@@ -214,7 +222,9 @@
     "units",
     "pieces",
     "spacing",
+    "sewingFrames",
     "hash",
+    "draftHash",
     "objects",
     "seams"
   ],

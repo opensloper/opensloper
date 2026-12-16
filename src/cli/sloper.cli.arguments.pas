@@ -92,6 +92,9 @@ resourcestring
   rsOptRun = 'drape: run Blender on the files written, which saves the draped result as NAME.blend';
   rsOptBlender = 'drape: the Blender program to run; default: blender on the path, or where its installer puts it';
   rsOptFrames = 'drape: how many frames Blender simulates; default: 120';
+  rsOptFromResult = 'drape: start each piece where the last drape left it, from the result Blender wrote, so a small ' +
+    'change drapes again from there; when it cannot, says why and starts from the placements';
+  rsOptSewingFrames = 'drape: the frames the seams are sewn in before gravity comes on; default: 10 when it starts from the last result, else 40';
   rsOptFit = 'drape: print how the drape fits, from the result Blender wrote: for each piece, its stretch over 95% of it and ' +
     'at most, and its least ease, each with the seam or edge it is near. Alone, it reads the last export''s result ' +
     'without exporting again; with --run, it prints once Blender has finished';
@@ -120,13 +123,14 @@ const
     (Name: 'measurements'; Usage: 'measurements list FILE [-s SIZE] [--json]' + LineEnding +
     'measurements set FILE KEY VALUE [-s SIZE] [-d TEXT]' + LineEnding + 'measurements missing FILE PATTERN'; Description: rsCmdMeasurements),
     (Name: 'pack'; Usage: 'pack LAYOUT'; Description: rsCmdPack),
-    (Name: 'drape'; Usage: 'drape DRAPE [-o FILE] [--spacing=MM] [--run] [--blender=PROGRAM] [--frames=N] [--fit]' + LineEnding +
+    (Name: 'drape'; Usage: 'drape DRAPE [-o FILE] [--spacing=MM] [--from-result] [--sewing-frames=N] [--run] [--blender=PROGRAM] ' +
+    '[--frames=N] [--fit]' + LineEnding +
     'drape DRAPE --fit [-o FILE] [--json]'; Description: rsCmdDrape),
     (Name: 'materials'; Usage: 'materials LAYOUT|PATTERN [--json]'; Description: rsCmdMaterials),
     (Name: 'serve'; Usage: 'serve [--connect]'; Description: rsCmdServe),
     (Name: 'check-connection'; Usage: 'check-connection [--url=URL] [--ca-file=FILE]'; Description: rsCmdCheckConnection),
     (Name: 'doc'; Usage: 'doc TOPIC [-o FILE]' + LineEnding + 'doc'; Description: rsCmdDoc));
-  CLI_OPTIONS: array[0..19] of TCliOption = (
+  CLI_OPTIONS: array[0..21] of TCliOption = (
     (Name: 'help'; Short: '-h'; Long: '--help'; Parameter: ''; Description: rsOptHelp),
     (Name: 'version'; Short: '-V'; Long: '--version'; Parameter: ''; Description: rsOptVersion),
     (Name: 'measurements'; Short: '-m'; Long: '--measurements'; Parameter: 'file'; Description: rsOptMeasurements),
@@ -143,6 +147,8 @@ const
     (Name: 'run'; Short: ''; Long: '--run'; Parameter: ''; Description: rsOptRun),
     (Name: 'blender'; Short: ''; Long: '--blender'; Parameter: 'program'; Description: rsOptBlender),
     (Name: 'frames'; Short: ''; Long: '--frames'; Parameter: 'n'; Description: rsOptFrames),
+    (Name: 'from-result'; Short: ''; Long: '--from-result'; Parameter: ''; Description: rsOptFromResult),
+    (Name: 'sewing-frames'; Short: ''; Long: '--sewing-frames'; Parameter: 'n'; Description: rsOptSewingFrames),
     (Name: 'fit'; Short: ''; Long: '--fit'; Parameter: ''; Description: rsOptFit),
     (Name: 'connect'; Short: ''; Long: '--connect'; Parameter: ''; Description: rsOptConnect),
     (Name: 'url'; Short: ''; Long: '--url'; Parameter: 'url'; Description: rsOptUrl),

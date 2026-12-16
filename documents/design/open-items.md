@@ -115,9 +115,8 @@ Agreed, but not built.
   - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.
   - **Ease** below 0 means the cloth sits inside the body: a bad drape rather than a tight fit.
 - **Re-draping from the last result** (#202). After a variable or measurement change, the drape can start from the previous result instead of from the placements.
-  - Built so far: the mapping and its refusals, `Sloper.Core.DrapeRestart` (Reading the result in drape-app.md).
-  - To do: reading the old export's scene and OBJ into its description, and exporting the starts as each copy's curved Basis with the Flat shape key as its rest shape, as for a wrapped copy, so drape.py needs nothing new.
-  - `opensloper-cli drape DRAPE --from-result`, and **Drape Again from Result** in the drape app.
+  - Built so far: the mapping, the export and `opensloper-cli drape DRAPE --from-result` (Reading the result in drape-app.md).
+  - To do: **Drape Again from Result** in the drape app.
   - Each new vertex is mapped onto the old result. Its rest position is found in the old flat mesh of the same piece and copy. Its starting position is the matching point (by barycentric coordinates) on the old draped triangle.
   - A vertex outside the old piece, where the piece has grown, uses the nearest old triangle.
   - The rest shape is still the new flat piece.

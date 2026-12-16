@@ -114,6 +114,14 @@ const
   DEFAULT_DRAPE_FRAMES = 120;
   MIN_DRAPE_FRAMES = 1;
   MAX_DRAPE_FRAMES = 10000;
+  // The frames the seams are sewn in before gravity comes on: fewer when the
+  // drape starts from the last result, as its seams are sewn already
+  DEFAULT_SEWING_FRAMES = 40;
+  RESTART_SEWING_FRAMES = 10;
+  MIN_SEWING_FRAMES = 0;
+  // Sewing frames to suit how the drape starts: RESTART_SEWING_FRAMES when it
+  // starts from the last result, else DEFAULT_SEWING_FRAMES
+  AUTO_SEWING_FRAMES = -1;
 
 type
   TAppSettings = class

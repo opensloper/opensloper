@@ -68,6 +68,9 @@ resourcestring
   rsDrapeHowToRun = 'To drape it, run: blender --background --python "%s"';
   rsDrapeFitSpacing = 'With --fit and no --run, the spacing is the last export''s: leave out --spacing';
   rsDrapeFitJSONRun = '--json goes with --fit only without --run, as Blender''s progress is printed too';
+  rsDrapeSewingFrames = 'The sewing frames must be a whole number from %d to %d, such as 40';
+  rsDrapeFitFromResult = 'With --fit and no --run, nothing is exported: leave out --from-result and --sewing-frames';
+  rsDrapeRestarted = 'Each piece starts where the last drape left it';
   rsDrapeNoBlender = 'Blender was not found. Install Blender %s, or give its program with --blender';
   rsDrapeBlenderFailed = 'Blender stopped with code %d:';
   rsDrapeRunning = 'Running %s';
@@ -766,13 +769,14 @@ begin
   Result := EXIT_SUCCESS;
 end;
 
-function RunDrape(const DrapeFile, OutputOption, SpacingOption, FramesOption, BlenderOption: string;
-  RunIt, FitIt, AsJSON: boolean): integer;
+function RunDrape(const DrapeFile, OutputOption, SpacingOption, FramesOption, SewingOption, BlenderOption: string;
+  RunIt, FitIt, AsJSON, FromResult: boolean): integer;
 var
   Drape: TDrape;
   Target, Err: string;
   Spacing: double;
-  Frames: integer;
+  Frames, Sewing: integer;
+  Restarted: boolean;
   Problems: TDrapeProblemArray;
   Problem: TDrapeProblem;
   Settings: TFormatSettings;
@@ -797,6 +801,17 @@ begin
   if (FramesOption <> '') and (not TryStrToInt(FramesOption, Frames) or (Frames < MIN_DRAPE_FRAMES) or (Frames > MAX_DRAPE_FRAMES)) then
   begin
     WriteLn(CliErr^, Format(rsDrapeFrames, [MIN_DRAPE_FRAMES, MAX_DRAPE_FRAMES]));
+    Exit(EXIT_FAILURE);
+  end;
+  Sewing := AUTO_SEWING_FRAMES;
+  if (SewingOption <> '') and (not TryStrToInt(SewingOption, Sewing) or (Sewing < MIN_SEWING_FRAMES) or (Sewing > MAX_DRAPE_FRAMES)) then
+  begin
+    WriteLn(CliErr^, Format(rsDrapeSewingFrames, [MIN_SEWING_FRAMES, MAX_DRAPE_FRAMES]));
+    Exit(EXIT_FAILURE);
+  end;
+  if FitIt and not RunIt and (FromResult or (SewingOption <> '')) then
+  begin
+    WriteLn(CliErr^, rsDrapeFitFromResult);
     Exit(EXIT_FAILURE);
   end;
   if FitIt and not RunIt and (SpacingOption <> '') then
@@ -825,13 +840,15 @@ begin
     // The last export's result, without exporting again
     if FitIt and not RunIt then
       Exit(PrintDrapeFit(Drape, Target, AsJSON));
-    if not ExportDrape(Drape, Target, Spacing, TAppPaths.BlenderScriptFile, Problems, Err) then
+    if not ExportDrapeFrom(Drape, Target, Spacing, TAppPaths.BlenderScriptFile, FromResult, Sewing, Restarted, Problems, Err) then
     begin
       WriteLn(CliErr^, Err);
       Exit(EXIT_FAILURE);
     end;
     for Problem in Problems do
       WriteLn(CliErr^, Format(rsWarning, [Problem.Text]));
+    if Restarted then
+      WriteLn(CliOut^, rsDrapeRestarted);
     Files := DrapeExportFiles(Target);
     WriteLn(CliOut^, Format(rsWroteFile, [Files.Pieces]));
     if Drape.Body.Kind <> bkNone then
@@ -1152,8 +1169,8 @@ begin
       Result := RunPack(PatternFile)
     else if CommandName = 'drape' then
       Result := RunDrape(PatternFile, Parser.GetOptionValueAsString('output'), Parser.GetOptionValueAsString('spacing'),
-        Parser.GetOptionValueAsString('frames'), Parser.GetOptionValueAsString('blender'), Parser.IsOption('run'),
-        Parser.IsOption('fit'), Parser.IsOption('json'))
+        Parser.GetOptionValueAsString('frames'), Parser.GetOptionValueAsString('sewing-frames'), Parser.GetOptionValueAsString('blender'),
+        Parser.IsOption('run'), Parser.IsOption('fit'), Parser.IsOption('json'), Parser.IsOption('from-result'))
     else if CommandName = 'materials' then
       Result := RunMaterials(PatternFile, Parser.IsOption('json'))
     else if CommandName = 'export-draft' then

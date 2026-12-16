@@ -38,7 +38,8 @@ unit Sloper.Output.DrapeExport;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.DrapeFit;
+  SysUtils, fpjson, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.DrapeFit,
+  Sloper.Core.DrapeRestart;
 
 type
   // The files of an export, all in one folder
@@ -58,6 +59,11 @@ type
     Body: TBodyMesh;
     // The drape's problems, then the meshing's: what is left out or left open
     Problems: TDrapeProblemArray;
+    // Where each object's vertices start when re-draped from the last result,
+    // in the scene's frame; none for an object placed as the drape places it
+    Starts: TVec3Arrays;
+    // The frames the seams are sewn in before gravity comes on
+    SewingFrames: integer;
   end;
 
   // How a drape fits, from the result of its last export: a summary for each
@@ -96,12 +102,23 @@ function BodyOBJ(const Mesh: TBodyMesh): string;
 // The hash of an export: SHA-1, in hex, of the scene's text without its hash
 // and the meshes' texts ('' for no body)
 function DrapeExportHash(const SceneText, PiecesText, BodyText: string): string;
+// An export's copies and the copies its seams sew, from its scene's and
+// pieces' texts, with the scene's hash
+function RestartExportFromTexts(const SceneText, PiecesText: string; out Export: TRestartExport; out Hash: string;
+  out ErrorMessage: string): boolean;
 // Writes the scene and its meshes, the body's only when there is one, and a
 // copy of ScriptSource, the Blender script; with none (or '') the script is
 // left out, with a problem. False, with a message, when a file cannot be
 // written.
 function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; out Problems: TDrapeProblemArray;
   out ErrorMessage: string): boolean;
+// As ExportDrape, re-draping from the last result when FromResult: each
+// copy's vertices start where the last drape left the same place of the
+// fabric. When it cannot, a problem says why and the drape starts from the
+// placements; Restarted says which. SewingFrames go in the scene;
+// AUTO_SEWING_FRAMES for fewer when it restarts.
+function ExportDrapeFrom(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; FromResult: boolean;
+  SewingFrames: integer; out Restarted: boolean; out Problems: TDrapeProblemArray; out ErrorMessage: string): boolean;
 // How the drape fits, from the result Blender wrote for its export to
 // SceneFile. The export is made again in memory, at the scene's spacing, so a
 // result is used only while the drape and its patterns are as they were
@@ -134,6 +151,9 @@ resourcestring
   rsDrapeFitNoExport = 'The drape has not been exported to %s. Drape it in Blender first';
   rsDrapeFitBadScene = '%s is not a Blender scene of OpenSloper''s';
   rsDrapeFitNoResult = 'There is no drape result beside %s. Drape it in Blender first';
+  rsRestartNoExport = 'The drape has not been exported before';
+  rsRestartNoResult = 'There is no result of the last export';
+  rsRestartBadExport = 'The last export cannot be read';
   rsFitMapNoDrape = 'There is no drape of this pattern: %s. Make one with File -> Drape..., then drape it in Blender';
   rsDrapeFitFrame = 'The drape at frame %d in Blender:';
   rsDrapeFitStretch = 'Stretch: %s%% over 95%% of it, %s%% at most%s';
@@ -146,7 +166,8 @@ implementation
 uses
   Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
   Sloper.Core.Piece, Sloper.Core.Seam,
-  Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement, Sloper.Core.DrapeWrap;
+  Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement, Sloper.Core.DrapeWrap,
+  Sloper.Core.Settings, Sloper.Core.Numeric;
 
 const
   // Decimals of a coordinate in an OBJ file: mm to a thousandth
@@ -223,6 +244,7 @@ begin
   for Problem in Result.Meshing.Problems do
     Insert(Problem, Result.Problems, Length(Result.Problems));
   Result.HasBody := Drape.BodyMesh(Result.Body);
+  Result.SewingFrames := DEFAULT_SEWING_FRAMES;
 end;
 
 function DrapeObjectName(Drape: TDrape; Item: integer): string;
@@ -266,8 +288,15 @@ begin
     Result[Exported.ObjectItems[Index]] := Index;
 end;
 
-function SceneObject(Drape: TDrape; const Exported: TDrapeExport; Item: integer): TJSONObject;
+// Whether the object has starts of its own, from the last result
+function HasStarts(const Exported: TDrapeExport; ObjectIndex: integer): boolean;
+begin
+  Result := (ObjectIndex < Length(Exported.Starts)) and (Length(Exported.Starts[ObjectIndex]) > 0);
+end;
+
+function SceneObject(Drape: TDrape; const Exported: TDrapeExport; ObjectIndex: integer): TJSONObject;
 var
+  Item: integer;
   Piece: TPieceObject;
   Source: TPatternSource;
   Material: TPatternMaterial;
@@ -277,6 +306,7 @@ var
   Wrap: TZoneWrap;
   Origin: TVec2;
 begin
+  Item := Exported.ObjectItems[ObjectIndex];
   Entry := Drape.Items[Item];
   Drape.FindPiece(Entry.Piece, Piece);
   Source := Drape.FindSource(Entry.Piece.SourceId);
@@ -295,12 +325,13 @@ begin
   end;
   Result.Add('color', MaterialColorText(GarmentBaseColor(Source.Pattern.PieceLook(Piece))));
   Result.Add('vertices', Length(Exported.Meshing.Meshes[Item].Points));
-  // A wrapped piece's points are already on the body
-  if Drape.ItemWrap(Item, Wrap, Origin) then
+  // The points of a piece wrapped or started from the last result are
+  // already where it starts
+  if HasStarts(Exported, ObjectIndex) or Drape.ItemWrap(Item, Wrap, Origin) then
   begin
     Result.Add('position', Vec3ToJSON(Vec3(0, 0, 0)));
     Result.Add('rotation', Vec3ToJSON(Vec3(0, 0, 0)));
-    Result.Add('wrapped', True);
+    Result.Add('curved', True);
   end
   else
   begin
@@ -370,13 +401,13 @@ begin
   end;
 end;
 
-// The scene's text, with Hash unless it is ''
+// The scene's text, with Hash and DraftHash unless they are ''
 function SceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double;
-  const Hash: string): string;
+  const Hash, DraftHash: string): string;
 var
   Root: TJSONObject;
   Objects: TJSONArray;
-  Item: integer;
+  Index: integer;
 begin
   Root := TJSONObject.Create;
   try
@@ -388,12 +419,15 @@ begin
     if Exported.HasBody then
       Root.Add('body', BodyFile);
     Root.Add('spacing', JSONFloat(Spacing));
+    Root.Add('sewingFrames', Exported.SewingFrames);
     if Hash <> '' then
       Root.Add('hash', Hash);
+    if DraftHash <> '' then
+      Root.Add('draftHash', DraftHash);
     Objects := TJSONArray.Create;
     Root.Add('objects', Objects);
-    for Item in Exported.ObjectItems do
-      Objects.Add(SceneObject(Drape, Exported, Item));
+    for Index := 0 to High(Exported.ObjectItems) do
+      Objects.Add(SceneObject(Drape, Exported, Index));
     Root.Add('seams', SceneSeams(Drape, Exported));
     Result := JSONToText(Root);
   finally
@@ -407,17 +441,44 @@ begin
   Result := SHA1Print(SHA1String(SceneText + #0 + PiecesText + #0 + BodyText + #0));
 end;
 
-// The meshes' texts and the scene's, with the hash of all three
+// The export as placed: no starts of its own and the sewing frames the
+// script takes by default
+function Placed(const Exported: TDrapeExport): TDrapeExport;
+begin
+  Result := Exported;
+  Result.Starts := nil;
+  Result.SewingFrames := DEFAULT_SEWING_FRAMES;
+end;
+
+function ExportBodyText(const Exported: TDrapeExport): string;
+begin
+  if Exported.HasBody then
+    Result := BodyOBJ(Exported.Body)
+  else
+    Result := '';
+end;
+
+// The hash of the export as placed: the export's own hash when it is placed,
+// and what the fit checks a drape against, as it is the same however the
+// drape was started
+function PlacedHash(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double): string;
+var
+  Plain: TDrapeExport;
+begin
+  Plain := Placed(Exported);
+  Result := DrapeExportHash(SceneText(Drape, Plain, PiecesFile, BodyFile, Spacing, '', ''), DrapePiecesOBJ(Drape, Plain),
+    ExportBodyText(Plain));
+end;
+
+// The meshes' texts and the scene's, with the hash of all three and the
+// hash as placed
 procedure ExportTexts(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double;
   out Scene, Pieces, Body: string);
 begin
   Pieces := DrapePiecesOBJ(Drape, Exported);
-  if Exported.HasBody then
-    Body := BodyOBJ(Exported.Body)
-  else
-    Body := '';
-  Scene := SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing,
-    DrapeExportHash(SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing, ''), Pieces, Body));
+  Body := ExportBodyText(Exported);
+  Scene := SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing, DrapeExportHash(SceneText(Drape, Exported, PiecesFile,
+    BodyFile, Spacing, '', ''), Pieces, Body), PlacedHash(Drape, Exported, PiecesFile, BodyFile, Spacing));
 end;
 
 function DrapeSceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double): string;
@@ -435,7 +496,7 @@ end;
 function DrapePiecesOBJ(Drape: TDrape; const Exported: TDrapeExport): string;
 var
   Lines: TStringBuilder;
-  Item, Index, Base, First, Third: integer;
+  ObjectIndex, Item, Index, Base, First, Third: integer;
   Piece: TPieceObject;
   Mesh: TFlatMesh;
   Anchor: TVec2;
@@ -449,11 +510,12 @@ begin
   Lines := TStringBuilder.Create;
   try
     Lines.Append(OBJ_HEADER).Append(#10);
-    Lines.Append('# Each piece in its own frame, its placement in the scene file, or curved round the body when wrapped').Append(#10);
+    Lines.Append('# Each piece in its own frame, its placement in the scene file, or where it starts when curved').Append(#10);
     // OBJ counts vertices from 1 across the whole file
     Base := 1;
-    for Item in Exported.ObjectItems do
+    for ObjectIndex := 0 to High(Exported.ObjectItems) do
     begin
+      Item := Exported.ObjectItems[ObjectIndex];
       Drape.FindPiece(Drape.Items[Item].Piece, Piece);
       Mesh := Exported.Meshing.Meshes[Item];
       Anchor := PieceAnchor(Piece);
@@ -465,7 +527,9 @@ begin
       for Index := 0 to High(Mesh.Points) do
       begin
         Frame[Index] := PieceFramePoint(Mesh.Points[Index], Anchor, Mirrored);
-        if Wrapped then
+        if HasStarts(Exported, ObjectIndex) then
+          Lines.Append(ObjVertex(Exported.Starts[ObjectIndex][Index])).Append(#10)
+        else if Wrapped then
           Lines.Append(ObjVertex(WrapPoint(Wrap, PieceFramePoint(Mesh.Points[Index], Origin, Mirrored)))).Append(#10)
         else
           Lines.Append(ObjVertex(Frame[Index])).Append(#10);
@@ -518,15 +582,273 @@ end;
 function ExportDrape(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; out Problems: TDrapeProblemArray;
   out ErrorMessage: string): boolean;
 var
+  Restarted: boolean;
+begin
+  Result := ExportDrapeFrom(Drape, SceneFile, Spacing, ScriptSource, False, AUTO_SEWING_FRAMES, Restarted, Problems, ErrorMessage);
+end;
+
+function ObjNumbers(const Line: string; Count: integer; out Values: TDoubleArray): boolean;
+var
+  Parts: TStringArray;
+  Index: integer;
+begin
+  Values := nil;
+  Parts := Line.Split([' '], TStringSplitOptions.ExcludeEmpty);
+  Result := Length(Parts) = Count + 1;
+  if not Result then
+    Exit;
+  SetLength(Values, Count);
+  for Index := 0 to Count - 1 do
+    if not TextToFiniteFloat(Parts[Index + 1], Values[Index]) then
+      Exit(False);
+end;
+
+// The OBJ face's vertices, numbered from 1 across the file, each given as
+// vertex/texture with both the same, as the pieces file writes them
+function ObjFace(const Line: string; out Corners: array of integer): boolean;
+var
+  Parts: TStringArray;
+  Index, Slash: integer;
+begin
+  Parts := Line.Split([' '], TStringSplitOptions.ExcludeEmpty);
+  Result := Length(Parts) = Length(Corners) + 1;
+  for Index := 0 to High(Corners) do
+  begin
+    if not Result then
+      Exit;
+    Slash := Pos('/', Parts[Index + 1]);
+    if Slash > 0 then
+      Result := TryStrToInt(Copy(Parts[Index + 1], 1, Slash - 1), Corners[Index])
+    else
+      Result := TryStrToInt(Parts[Index + 1], Corners[Index]);
+  end;
+end;
+
+// Each object's flat mesh from the pieces' OBJ text: its UVs, back in mm,
+// and its triangles
+function ReadPiecesMeshes(const PiecesText: string; out Meshes: array of TFlatMesh; out Counts: array of integer): boolean;
+var
+  Lines: TStringArray;
+  Line: string;
+  Current, Base, Vertices, Index: integer;
+  Values: TDoubleArray;
+  Corners: array[0..2] of integer;
+  Triangle: TMeshTriangle;
+begin
+  Lines := PiecesText.Split([#10]);
+  Current := -1;
+  Base := 1;
+  Vertices := 0;
+  for Index := 0 to High(Meshes) do
+  begin
+    Meshes[Index] := Default(TFlatMesh);
+    Counts[Index] := 0;
+  end;
+  for Line in Lines do
+    if Line.StartsWith('o ') then
+    begin
+      if Current >= 0 then
+        Inc(Base, Counts[Current]);
+      Inc(Current);
+      if Current > High(Meshes) then
+        Exit(False);
+    end
+    else if Line.StartsWith('v ') then
+    begin
+      if Current < 0 then
+        Exit(False);
+      Inc(Counts[Current]);
+      Inc(Vertices);
+    end
+    else if Line.StartsWith('vt ') then
+    begin
+      if (Current < 0) or not ObjNumbers(Line, 2, Values) then
+        Exit(False);
+      Insert(Vec2(Values[0] / UV_PER_MM, Values[1] / UV_PER_MM), Meshes[Current].Points, Length(Meshes[Current].Points));
+    end
+    else if Line.StartsWith('f ') then
+    begin
+      if (Current < 0) or not ObjFace(Line, Corners) then
+        Exit(False);
+      for Index := 0 to 2 do
+      begin
+        Dec(Corners[Index], Base);
+        if (Corners[Index] < 0) or (Corners[Index] >= Counts[Current]) then
+          Exit(False);
+      end;
+      Triangle.First := Corners[0];
+      Triangle.Second := Corners[1];
+      Triangle.Third := Corners[2];
+      Insert(Triangle, Meshes[Current].Triangles, Length(Meshes[Current].Triangles));
+    end;
+  // Every object, each with a texture coordinate for each vertex
+  Result := Current = High(Meshes);
+  for Index := 0 to High(Meshes) do
+    Result := Result and (Length(Meshes[Index].Points) = Counts[Index]);
+end;
+
+function KnownKey(const Keys: array of string; const Key: string): boolean;
+var
+  Each: string;
+begin
+  for Each in Keys do
+    if Each = Key then
+      Exit(True);
+  Result := False;
+end;
+
+function RestartExportFromTexts(const SceneText, PiecesText: string; out Export: TRestartExport; out Hash: string;
+  out ErrorMessage: string): boolean;
+var
+  Root, Entry, Pair: TJSONObject;
+  Objects, Seams, Pairs: TJSONArray;
+  FormatName, Key: string;
+  Index, Each, Number, Vertices: integer;
+  Meshes: array of TFlatMesh;
+  Counts: array of integer;
+  Seam: TRestartSeam;
+  Seen: array of string;
+begin
+  Export := Default(TRestartExport);
+  Hash := '';
+  if not ParseJSONObject(SceneText, Root, ErrorMessage) then
+  begin
+    ErrorMessage := rsRestartBadExport;
+    Exit(False);
+  end;
+  // Until the whole export is read
+  ErrorMessage := rsRestartBadExport;
+  try
+    Result := False;
+    if not GetJSONString(Root, 'format', FormatName) or (FormatName <> BLENDER_FORMAT) or not GetJSONString(Root, 'hash', Hash) or
+      not (Root.Find('objects') is TJSONArray) or not (Root.Find('seams') is TJSONArray) then
+      Exit;
+    Objects := Root.Arrays['objects'];
+    SetLength(Export.Objects, Objects.Count);
+    for Index := 0 to Objects.Count - 1 do
+    begin
+      if not (Objects.Items[Index] is TJSONObject) then
+        Exit;
+      Entry := Objects.Objects[Index];
+      if not GetJSONString(Entry, 'name', Export.Objects[Index].Name) or not GetJSONInteger(Entry, 'source', Export.Objects[Index].Source) or
+        not GetJSONInteger(Entry, 'piece', Number) or not GetJSONInteger(Entry, 'copy', Export.Objects[Index].Copy) or not
+        GetJSONInteger(Entry, 'vertices', Vertices) then
+        Exit;
+      Export.Objects[Index].PieceKey := IntToStr(Number);
+    end;
+    Meshes := nil;
+    Counts := nil;
+    SetLength(Meshes, Objects.Count);
+    SetLength(Counts, Objects.Count);
+    if not ReadPiecesMeshes(PiecesText, Meshes, Counts) then
+      Exit;
+    for Index := 0 to Objects.Count - 1 do
+    begin
+      GetJSONInteger(Objects.Objects[Index], 'vertices', Vertices);
+      if Counts[Index] <> Vertices then
+        Exit;
+      Export.Objects[Index].Mesh := Meshes[Index];
+    end;
+    Seams := Root.Arrays['seams'];
+    for Index := 0 to Seams.Count - 1 do
+    begin
+      if not (Seams.Items[Index] is TJSONObject) then
+        Exit;
+      Entry := Seams.Objects[Index];
+      if not GetJSONInteger(Entry, 'source', Seam.Source) or not GetJSONInteger(Entry, 'seam', Number) or not (Entry.Find('pairs') is TJSONArray) then
+        Exit;
+      Seam.SeamKey := IntToStr(Number);
+      if not GetJSONString(Entry, 'name', Seam.Name) then
+        Seam.Name := Seam.SeamKey;
+      Pairs := Entry.Arrays['pairs'];
+      // One for each two copies it sews, however many vertices
+      Seen := nil;
+      for Each := 0 to Pairs.Count - 1 do
+      begin
+        if not (Pairs.Items[Each] is TJSONObject) then
+          Exit;
+        Pair := Pairs.Objects[Each];
+        if not GetJSONInteger(Pair, 'first', Seam.First) or not GetJSONInteger(Pair, 'second', Seam.Second) or (Seam.First < 0) or
+          (Seam.First >= Objects.Count) or (Seam.Second < 0) or (Seam.Second >= Objects.Count) then
+          Exit;
+        Key := Format('%d:%d', [Seam.First, Seam.Second]);
+        if KnownKey(Seen, Key) then
+          Continue;
+        Insert(Key, Seen, Length(Seen));
+        Insert(Seam, Export.Seams, Length(Export.Seams));
+      end;
+    end;
+    ErrorMessage := '';
+    Result := True;
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+// Starts for Exported from the last export's result at SceneFile, or False
+// with why not, ready to show
+function StartsFromLastResult(Drape: TDrape; var Exported: TDrapeExport; const Files: TDrapeExportFiles; Spacing: double;
+  out Reason: string): boolean;
+var
+  OldScene, OldPieces, OldHash, NewHash, Err: string;
+  Old, New: TRestartExport;
+  Draped: TDrapeResult;
+  Plain: TDrapeExport;
+  Starts: TVec3Arrays;
+begin
+  Reason := '';
+  if not FileExists(Files.Scene) or not FileExists(Files.Pieces) then
+    Reason := rsRestartNoExport
+  else if not FileExists(Files.Draped) then
+    Reason := rsRestartNoResult
+  else if not ReadTextFile(Files.Scene, OldScene, Err) or not ReadTextFile(Files.Pieces, OldPieces, Err) or not
+    RestartExportFromTexts(OldScene, OldPieces, Old, OldHash, Err) then
+    Reason := rsRestartBadExport
+  else if not LoadDrapeResult(Files.Draped, Draped, Err) then
+    Reason := Err;
+  if Reason <> '' then
+  begin
+    Reason := Format(rsRestartFromPlacements, [Reason]);
+    Exit(False);
+  end;
+  // The new export described as the old one was, from the texts it writes;
+  // its hash is not needed, so any stands in
+  Plain := Placed(Exported);
+  if not RestartExportFromTexts(SceneText(Drape, Plain, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing, '-', ''),
+    DrapePiecesOBJ(Drape, Plain), New, NewHash, Err) then
+  begin
+    Reason := Format(rsRestartFromPlacements, [rsRestartBadExport]);
+    Exit(False);
+  end;
+  Result := RestartStarts(Old, New, Draped, OldHash, Starts, Reason);
+  if Result then
+    Exported.Starts := Starts;
+end;
+
+function ExportDrapeFrom(Drape: TDrape; const SceneFile: string; Spacing: double; const ScriptSource: string; FromResult: boolean;
+  SewingFrames: integer; out Restarted: boolean; out Problems: TDrapeProblemArray; out ErrorMessage: string): boolean;
+var
   Files: TDrapeExportFiles;
   Exported: TDrapeExport;
-  Script, Scene, Pieces, Body: string;
+  Script, Scene, Pieces, Body, Reason: string;
   Problem: TDrapeProblem;
 begin
   Files := DrapeExportFiles(SceneFile);
   Exported := BuildDrapeExport(Drape, Spacing);
   Problems := Exported.Problems;
   ErrorMessage := '';
+  // Read before the export writes over the last one
+  Restarted := FromResult and StartsFromLastResult(Drape, Exported, Files, Spacing, Reason);
+  if SewingFrames <> AUTO_SEWING_FRAMES then
+    Exported.SewingFrames := SewingFrames
+  else if Restarted then
+    Exported.SewingFrames := RESTART_SEWING_FRAMES;
+  if FromResult and not Restarted then
+  begin
+    Problem.Text := Reason;
+    Problem.Item := -1;
+    Insert(Problem, Problems, Length(Problems));
+  end;
   ExportTexts(Drape, Exported, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing, Scene, Pieces, Body);
   Result := WriteTextFile(Files.Pieces, Pieces, ErrorMessage) and (not Exported.HasBody or WriteTextFile(Files.Body, Body, ErrorMessage)) and
     WriteTextFile(Files.Scene, Scene, ErrorMessage);
@@ -542,19 +864,25 @@ begin
     Result := ReadTextFile(ScriptSource, Script, ErrorMessage) and WriteTextFile(Files.Script, Script, ErrorMessage);
 end;
 
-// The spacing the scene at SceneFile was meshed at
-function SceneSpacing(const SceneFile: string; out Spacing: double; out ErrorMessage: string): boolean;
+// The spacing the scene at SceneFile was meshed at, its hash, and its hash
+// as placed
+function SceneFacts(const SceneFile: string; out Spacing: double; out Hash, Placement: string; out ErrorMessage: string): boolean;
 var
   Text, FormatName: string;
   Root: TJSONObject;
 begin
   Spacing := DEFAULT_MESH_SPACING;
+  Hash := '';
+  Placement := '';
   Result := ReadTextFile(SceneFile, Text, ErrorMessage) and ParseJSONObject(Text, Root, ErrorMessage);
   if not Result then
     Exit;
   try
     Result := GetJSONString(Root, 'format', FormatName) and (FormatName = BLENDER_FORMAT) and
       GetJSONNumber(Root, 'spacing', Spacing) and (Spacing > 0);
+    GetJSONString(Root, 'hash', Hash);
+    if not GetJSONString(Root, 'draftHash', Placement) then
+      Placement := Hash;
     if not Result then
       ErrorMessage := Format(rsDrapeFitBadScene, [SceneFile]);
   finally
@@ -567,7 +895,7 @@ var
   Files: TDrapeExportFiles;
   Spacing: double;
   Exported: TDrapeExport;
-  Pieces, Body, Hash: string;
+  Hash, SceneHash, ScenePlacement: string;
   FitPieces: TFitPieceArray;
   Draped: TDrapeResult;
   Surface: TBodySurface;
@@ -588,16 +916,14 @@ begin
     ErrorMessage := Format(rsDrapeFitNoResult, [Files.Scene]);
     Exit(False);
   end;
-  if not SceneSpacing(Files.Scene, Spacing, ErrorMessage) or not LoadDrapeResult(Files.Draped, Draped, ErrorMessage) then
+  if not SceneFacts(Files.Scene, Spacing, SceneHash, ScenePlacement, ErrorMessage) or not LoadDrapeResult(Files.Draped, Draped, ErrorMessage) then
     Exit(False);
   Exported := BuildDrapeExport(Drape, Spacing);
-  Pieces := DrapePiecesOBJ(Drape, Exported);
-  Body := '';
-  if Exported.HasBody then
-    Body := BodyOBJ(Exported.Body);
-  // As ExportTexts works it out for the files written
-  Hash := DrapeExportHash(SceneText(Drape, Exported, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing, ''),
-    Pieces, Body);
+  // The drape as it is now, placed, must be the one exported, however that
+  // export started; the result must then be of the files written
+  Hash := PlacedHash(Drape, Exported, ExtractFileName(Files.Pieces), ExtractFileName(Files.Body), Spacing);
+  if Hash = ScenePlacement then
+    Hash := SceneHash;
   FitPieces := nil;
   SetLength(FitPieces, Length(Exported.ObjectItems));
   for Index := 0 to High(Exported.ObjectItems) do

@@ -221,7 +221,7 @@ resourcestring
     'in the same order and with the same names';
   rsFileBlenderBody = 'The body''s OBJ file, relative to this file''s folder; left out when the drape has no body';
   rsFileBlenderSpacing = 'About how far apart the meshes'' points are';
-  rsFileBlenderHash = 'SHA-1 of this file without its hash and of both OBJ files, as 40 lowercase hex digits with no 0x: ' +
+  rsFileBlenderHash = 'SHA-1 of this file without its hash and draftHash, and of both OBJ files, as 40 lowercase hex digits with no 0x: ' +
     'the script copies it into the result it writes, so a result is only ever laid on the meshes it was draped from';
   rsFileBlenderObjects = 'Every placed copy of a piece that could be meshed';
   rsFileBlenderObjectName = 'Its object''s name in the OBJ file: the pattern file''s name, the piece''s and the copy';
@@ -236,9 +236,14 @@ resourcestring
   rsFileBlenderAttached = 'Its vertices held to the body, or where they are placed when there is no body: those of its ' +
     'attached edges, from 0';
   rsFileBlenderPosition = 'Where its origin goes: the object''s location';
-  rsFileBlenderWrapped = 'True for a piece placed in a zone of the body with wrap: its points in the pieces file are ' +
-    'already curved round the body, in the scene''s frame, and its position and rotation are 0. Its UVs are still the ' +
-    'flat piece''s, in its own frame';
+  rsFileBlenderCurved = 'True for a piece whose points in the pieces file are where it starts, in the scene''s frame, ' +
+    'and whose position and rotation are 0: one placed in a zone of the body with wrap, curved round the body, or one ' +
+    're-draped from the last result. Its UVs are still the flat piece''s, in its own frame, its shape at rest';
+  rsFileBlenderSewingFrames = 'The frames the seams are sewn in before gravity comes on: 40, or 10 when re-draped from ' +
+    'the last result, as its seams are sewn already. The script''s --sewing-frames overrides it';
+  rsFileBlenderDraftHash = 'The hash this export would have with every piece placed and the sewing frames 40: the same as ' +
+    'hash unless it was re-draped from the last result or given other sewing frames. OpenSloper checks a drape against it, ' +
+    'to read the fit of a drape however it started';
   rsFileBlenderRotation = 'Its turns in degrees, in Blender''s XYZ Euler order: the object''s rotation_euler';
   rsFileBlenderGrain = 'The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or ' +
     'straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain';
@@ -553,7 +558,9 @@ const
     '  "pieces": "skirt.pieces.obj",' + LineEnding +
     '  "body": "skirt.body.obj",' + LineEnding +
     '  "spacing": 10,' + LineEnding +
+    '  "sewingFrames": 40,' + LineEnding +
     '  "hash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",' + LineEnding +
+    '  "draftHash": "3f2a9c41d07be5f8a6e1c2d94b0f7a3e8c5d1b26",' + LineEnding +
     '  "objects": [' + LineEnding +
     '    {' + LineEnding +
     '      "name": "skirt Front 1",' + LineEnding +
@@ -934,7 +941,9 @@ begin
   R('pieces', mkText, rsFileBlenderPieces);
   M('body', mkText, rsFileBlenderBody);
   R('spacing', mkSize, rsFileBlenderSpacing);
+  R('sewingFrames', mkWhole, rsFileBlenderSewingFrames);
   R('hash', mkText, rsFileBlenderHash);
+  R('draftHash', mkText, rsFileBlenderDraftHash);
   R('objects', mkList, rsFileBlenderObjects);
   R('objects[].name', mkText, rsFileBlenderObjectName);
   R('objects[].source', mkWhole, rsFileBlenderSource);
@@ -947,7 +956,7 @@ begin
   R('objects[].vertices', mkWhole, rsFileBlenderVertices);
   R('objects[].position[]', mkSize, rsFileBlenderPosition);
   R('objects[].rotation[]', mkSize, rsFileBlenderRotation);
-  M('objects[].wrapped', mkFlag, rsFileBlenderWrapped);
+  M('objects[].curved', mkFlag, rsFileBlenderCurved);
   R('objects[].grain', mkVector, rsFileBlenderGrain);
   M('objects[].attached[]', mkWhole, rsFileBlenderAttached);
   M('objects[].frozen', mkFlag, rsFileBlenderFrozen);

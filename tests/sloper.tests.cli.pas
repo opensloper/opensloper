@@ -81,6 +81,10 @@ type
     procedure TestDrapeFitNeedsAResult;
     procedure TestDrapeFitOtherExport;
     procedure TestDrapeFitOptions;
+    procedure TestDrapeFromResult;
+    procedure TestDrapeFromResultFallsBack;
+    procedure TestDrapeSewingFrames;
+    procedure TestDrapeFromResultInBlender;
     // Where Blender is installed: the fit maps the script stores on the cloth
     // are the ones OpenSloper works out from the result it wrote
     procedure TestDrapeMapsInBlender;
@@ -118,7 +122,7 @@ uses
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.BodyForm, Sloper.Core.AppPaths,
   Sloper.Output.BlenderRun, Sloper.Core.Settings,
   Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
-  Sloper.Core.DrapeFit, Sloper.Core.Mesher, Sloper.Tests.DrapeExport;
+  Sloper.Core.DrapeFit, Sloper.Core.Mesher, Sloper.Core.DrapeRestart, Sloper.Core.Geometry3, Sloper.Tests.DrapeExport;
 
 function ExamplesFolder: string;
 begin
@@ -811,6 +815,160 @@ begin
   AssertEquals(rsDrapeFitSpacing, FErr.Trim);
   AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit', '--run', '--json']));
   AssertEquals(rsDrapeFitJSONRun, FErr.Trim);
+end;
+
+// The OBJ vertices of the pieces file, in order
+function PiecesVertices(const PiecesFile: string): TVec3Array;
+var
+  Lines: TStringList;
+  Line: string;
+  Parts: TStringArray;
+  Settings: TFormatSettings;
+begin
+  Result := nil;
+  Settings := DefaultFormatSettings;
+  Settings.DecimalSeparator := '.';
+  Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(PiecesFile);
+    for Line in Lines do
+      if Line.StartsWith('v ') then
+      begin
+        Parts := Line.Split([' ']);
+        Insert(Vec3(StrToFloat(Parts[1], Settings), StrToFloat(Parts[2], Settings), StrToFloat(Parts[3], Settings)), Result,
+          Length(Result));
+      end;
+  finally
+    FreeAndNil(Lines);
+  end;
+end;
+
+// The vertices of the result file, every object's in turn
+function ResultVertices(const ResultFile: string): TVec3Array;
+var
+  Root: TJSONData;
+  Objects, Vertices: TJSONData;
+  Index, Vertex: integer;
+begin
+  Result := nil;
+  Root := GetJSON(ReadWholeFile(ResultFile));
+  try
+    Objects := Root.FindPath('objects');
+    for Index := 0 to Objects.Count - 1 do
+    begin
+      Vertices := Objects.Items[Index].FindPath('vertices');
+      for Vertex := 0 to Vertices.Count - 1 do
+        Insert(Vec3(Vertices.Items[Vertex].Items[0].AsFloat, Vertices.Items[Vertex].Items[1].AsFloat,
+          Vertices.Items[Vertex].Items[2].AsFloat), Result, Length(Result));
+    end;
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+// An unchanged drape starts where the last result left it, and its fit is
+// still read once draped again
+procedure TTestCLI.TestDrapeFromResult;
+const
+  // mm: the result's points are exact, the OBJ's written to a thousandth
+  START_TOLERANCE = 0.01;
+var
+  DrapeFile: string;
+  Scene: TJSONData;
+  Starts, Draped: TVec3Array;
+  Index: integer;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING)]));
+  WriteStandInResult(DrapeFile, SceneHash);
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING), '--from-result']));
+  AssertEquals('no warnings', '', FErr);
+  AssertEquals(FOut, rsDrapeRestarted, OutLines[0]);
+  Draped := ResultVertices(InFolder('bodice.result.json'));
+  Starts := PiecesVertices(InFolder('bodice.pieces.obj'));
+  AssertEquals('every vertex', Length(Draped), Length(Starts));
+  for Index := 0 to High(Starts) do
+    AssertTrue(Format('vertex %d where it was draped', [Index]), Distance3(Draped[Index], Starts[Index]) < START_TOLERANCE);
+  Scene := GetJSON(ReadWholeFile(InFolder('bodice.blender.json')));
+  try
+    AssertEquals('sewn already', RESTART_SEWING_FRAMES, Scene.FindPath('sewingFrames').AsInteger);
+    AssertFalse('another export', Scene.FindPath('hash').AsString = Scene.FindPath('draftHash').AsString);
+    for Index := 0 to Scene.FindPath('objects').Count - 1 do
+    begin
+      AssertTrue('curved', Scene.FindPath(Format('objects[%d].curved', [Index])).AsBoolean);
+      AssertEquals('placed by its points', 0, Scene.FindPath(Format('objects[%d].position[2]', [Index])).AsFloat);
+    end;
+  finally
+    FreeAndNil(Scene);
+  end;
+  // The old result is of the old export; one of this export fits
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit']));
+  AssertEquals(rsDrapeResultOtherExport, FErr.Trim);
+  WriteStandInResult(DrapeFile, SceneHash);
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--fit']));
+  AssertEquals(FOut, Format(rsDrapeFitFrame, [DEFAULT_DRAPE_FRAMES]), OutLines[0]);
+end;
+
+procedure TTestCLI.TestDrapeFromResultFallsBack;
+var
+  DrapeFile: string;
+  Scene: TJSONData;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING), '--from-result']));
+  AssertEquals(Format(rsWarning, [Format(rsRestartFromPlacements, [rsRestartNoExport])]), FErr.Trim);
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING), '--from-result']));
+  AssertEquals(Format(rsWarning, [Format(rsRestartFromPlacements, [rsRestartNoResult])]), FErr.Trim);
+  AssertFalse(FOut, Pos(rsDrapeRestarted, FOut) > 0);
+  // A result of another export
+  WriteStandInResult(DrapeFile, StringOfChar('0', Length(SceneHash)));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING), '--from-result']));
+  AssertEquals(Format(rsWarning, [Format(rsRestartFromPlacements, [rsRestartOtherExport])]), FErr.Trim);
+  Scene := GetJSON(ReadWholeFile(InFolder('bodice.blender.json')));
+  try
+    AssertEquals('sewn from the placements', DEFAULT_SEWING_FRAMES, Scene.FindPath('sewingFrames').AsInteger);
+    AssertEquals('placed', Scene.FindPath('hash').AsString, Scene.FindPath('draftHash').AsString);
+  finally
+    FreeAndNil(Scene);
+  end;
+end;
+
+procedure TTestCLI.TestDrapeSewingFrames;
+var
+  DrapeFile: string;
+  Scene: TJSONData;
+begin
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--sewing-frames=-1']));
+  AssertEquals(Format(rsDrapeSewingFrames, [MIN_SEWING_FRAMES, MAX_DRAPE_FRAMES]), FErr.Trim);
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit', '--from-result']));
+  AssertEquals(rsDrapeFitFromResult, FErr.Trim);
+  AssertEquals(EXIT_FAILURE, Run(['drape', DrapeFile, '--fit', '--sewing-frames=5']));
+  AssertEquals(rsDrapeFitFromResult, FErr.Trim);
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--spacing=' + IntToStr(FIT_SPACING), '--sewing-frames=25']));
+  Scene := GetJSON(ReadWholeFile(InFolder('bodice.blender.json')));
+  try
+    AssertEquals(25, Scene.FindPath('sewingFrames').AsInteger);
+    AssertFalse('not as placed', Scene.FindPath('hash').AsString = Scene.FindPath('draftHash').AsString);
+  finally
+    FreeAndNil(Scene);
+  end;
+end;
+
+// Draped in Blender, then again from its result: the second drape's result
+// is read as its fit
+procedure TTestCLI.TestDrapeFromResultInBlender;
+var
+  DrapeFile: string;
+begin
+  if FindBlender('') = '' then
+    Exit;
+  DrapeFile := GuessedBodiceDrape;
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--run', '--frames=2', '--spacing=40']));
+  AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--run', '--frames=2', '--spacing=40', '--from-result', '--fit']));
+  AssertEquals(FOut, rsDrapeRestarted, OutLines[0]);
+  AssertTrue(FOut, Pos('frame 2 of 2', FOut) > 0);
+  AssertTrue(FOut, Pos(Format(rsDrapeFitFrame, [2]), FOut) > 0);
 end;
 
 // Windows and macOS keep a file's name as typed, .SLAYOUT included

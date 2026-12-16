@@ -333,7 +333,7 @@ begin
   Old := TwoCopies(GridMesh(0, 0, 150, 80, 10));
   Draped := FlatInSpace(Old);
   Draped.Hash := 'def';
-  AssertRefused('another export', Old, Old, Draped, rsDrapeResultOtherExport);
+  AssertRefused('another export', Old, Old, Draped, rsRestartOtherExport);
 end;
 
 procedure TTestDrapeRestart.TestRefusesOtherVertices;
@@ -344,9 +344,9 @@ begin
   Old := TwoCopies(GridMesh(0, 0, 150, 80, 10));
   Draped := FlatInSpace(Old);
   SetLength(Draped.Objects[1].Vertices, 3);
-  AssertRefused('vertices', Old, Old, Draped, Format(rsDrapeResultVertexCount, [2, 3, Length(Old.Objects[1].Mesh.Points)]));
+  AssertRefused('vertices', Old, Old, Draped, Format(rsRestartVertexCount, [2, 3, Length(Old.Objects[1].Mesh.Points)]));
   SetLength(Draped.Objects, 1);
-  AssertRefused('objects', Old, Old, Draped, Format(rsDrapeResultObjectCount, [1, 2]));
+  AssertRefused('objects', Old, Old, Draped, Format(rsRestartObjectCount, [1, 2]));
 end;
 
 procedure TTestDrapeRestart.TestRefusesCopiesAddedOrRemoved;

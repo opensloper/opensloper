@@ -99,6 +99,25 @@ The result holds the scene file's `hash`, which changes whenever the pieces,
 their placements, the seams or the body change, so a result is only ever
 used with the files it was draped from.
 
+## Draping again from the last result
+
+After a small change, such as a little more ease or another size, the
+garment does not need to be sewn up from the flat pieces again.
+`--from-result` starts each piece where the last drape left it:
+
+```
+opensloper-cli drape skirt.sdrape --from-result --run
+```
+
+- Each point of the changed pieces starts on the draped cloth, where the
+  same place of the fabric was. Where a piece has grown, the extra fabric
+  carries on from its edge.
+- The seams are sewn already, so it sews for only 10 frames before gravity
+  comes on. `--sewing-frames` changes this.
+- It needs the last drape's result, and the same pieces, copies and seams.
+  When a piece or a seam has been added or taken away, or there is no
+  result, it says why and starts from the placements.
+
 ## Checking the fit
 
 After **Drape in Blender…** finishes, the drape app's **Fit** tab shows how
