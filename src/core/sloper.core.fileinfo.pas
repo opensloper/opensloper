@@ -268,6 +268,26 @@ resourcestring
   rsFileDrapeResultVertices = 'Where each vertex of the object ended up, in the order the pieces'' OBJ file lists them, ' +
     'in mm with Blender''s axes';
 
+  rsFileFitViewTitle = 'Fit view';
+  rsFileFitViewSummary = 'A drape''s fit, worked out, for the web drape viewer: each draped piece, its mesh as drafted, ' +
+    'the stretch and ease on it, and the body. Written by the drape app''s File -> Export Fit View... and ' +
+    'opensloper-cli drape --fit-view. It holds no pattern, formulas or measurements. Meshes are lists of numbers, ' +
+    'three to a vertex or triangle.';
+  rsFileFitViewName = 'The drape''s name';
+  rsFileFitViewFrame = 'The frame of the simulation it is from: its last';
+  rsFileFitViewCopies = 'Each draped copy of a piece';
+  rsFileFitViewCopyName = 'The copy''s name, as the Blender scene gives it';
+  rsFileFitViewColor = 'Its material''s colour, #rrggbb';
+  rsFileFitViewSummaryLines = 'Its fit in words, as the drape app''s Fit tab gives it';
+  rsFileFitViewVertices = 'Where each vertex ended up, x, y and z in turn, in mm with Blender''s axes';
+  rsFileFitViewPoints = 'Each vertex as drafted, x and y in turn, in mm: the piece''s mesh, a piece on a fold opened out';
+  rsFileFitViewTriangles = 'Each triangle''s three vertices in turn, from 0';
+  rsFileFitViewStretch = 'Each triangle''s largest and smallest stretch in turn, 1 as drafted, below 1 squeezed';
+  rsFileFitViewEase = 'Each vertex''s distance from the body in mm, below 0 inside it; left out without a body';
+  rsFileFitViewBody = 'The body the drape is on; left out when it has none, or when the body was not to be shared';
+  rsFileFitViewBodyVertices = 'Each vertex of the body, x, y and z in turn, in mm with Blender''s axes';
+  rsFileFitViewBodyTriangles = 'Each triangle of the body''s three vertices in turn, from 0';
+
   rsFileTourTitle = 'Tour';
   rsFileTourSummary = 'A guided tour of the Design app, bundled with it: each step says what to do, points at a tool, ' +
     'tab, field or object by name, waits until it is done and lists the Automation API calls Show me makes. Only ' +
@@ -343,7 +363,7 @@ implementation
 uses
   SysUtils, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.TextFields,
   Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Tour, Sloper.Core.FileLimits,
-  Sloper.Core.BodyForm;
+  Sloper.Core.BodyForm, Sloper.Core.FitView;
 
 const
   // As the apps name them; Sloper.Output.Layout is outside the core, so a test
@@ -547,6 +567,31 @@ const
     '      ]' + LineEnding +
     '    }' + LineEnding +
     '  ]' + LineEnding +
+    '}';
+
+  FIT_VIEW_EXAMPLE =
+    '{' + LineEnding +
+    '  "format": "fit-view",' + LineEnding +
+    '  "version": 1,' + LineEnding +
+    '  "units": "mm",' + LineEnding +
+    '  "name": "Skirt",' + LineEnding +
+    '  "frame": 120,' + LineEnding +
+    '  "copies": [' + LineEnding +
+    '    {' + LineEnding +
+    '      "name": "skirt Front 1",' + LineEnding +
+    '      "color": "#4f7fb0",' + LineEnding +
+    '      "summary": ["Stretch: 2.1% over 95% of it, 4.8% at most"],' + LineEnding +
+    '      "vertices": [-152.4, -118.07, 982.5, -141.9, -121.33, 981.76, -147, -119.5, 960.2],' + LineEnding +
+    '      "points": [0, 0, 10, 0, 5, 20],' + LineEnding +
+    '      "triangles": [0, 1, 2],' + LineEnding +
+    '      "stretch": [1.021, 0.987],' + LineEnding +
+    '      "ease": [12.5, 11.8, 14]' + LineEnding +
+    '    }' + LineEnding +
+    '  ],' + LineEnding +
+    '  "body": {' + LineEnding +
+    '    "vertices": [0, 0, 0, 100, 0, 0, 0, 100, 0],' + LineEnding +
+    '    "triangles": [0, 1, 2]' + LineEnding +
+    '  }' + LineEnding +
     '}';
 
   BLENDER_EXAMPLE =
@@ -985,6 +1030,39 @@ begin
   LimitLength(DRAPE_OBJECT_NAME_MAX_LENGTH);
   R('objects[].vertices[]', mkVector, rsFileDrapeResultVertices);
   LimitItems(MESH_VERTICES_MAX_ITEMS);
+
+  FileFormat(FIT_VIEW_FORMAT, FIT_VIEW_EXTENSION, FIT_VIEW_VERSION, rsFileFitViewTitle, rsFileFitViewSummary, FIT_VIEW_EXAMPLE,
+    FIT_VIEW_MAX_BYTES, rsLimitFitView);
+  R('format', mkChoice, rsFileFormat, FIT_VIEW_FORMAT);
+  R('version', mkWhole, rsFileVersion);
+  R('units', mkChoice, rsFileUnitsMM, 'mm');
+  R('name', mkText, rsFileFitViewName);
+  LimitLength(TITLE_MAX_LENGTH);
+  R('frame', mkWhole, rsFileFitViewFrame);
+  R('copies', mkList, rsFileFitViewCopies);
+  LimitItems(PLACEMENTS_MAX_ITEMS);
+  R('copies[].name', mkText, rsFileFitViewCopyName);
+  LimitLength(DRAPE_OBJECT_NAME_MAX_LENGTH);
+  R('copies[].color', mkText, rsFileFitViewColor);
+  LimitLength(COLOR_MAX_LENGTH);
+  M('copies[].summary[]', mkText, rsFileFitViewSummaryLines);
+  LimitItems(FIT_SUMMARY_MAX_ITEMS);
+  LimitLength(NOTE_TEXT_MAX_LENGTH);
+  R('copies[].vertices[]', mkSize, rsFileFitViewVertices);
+  LimitItems(3 * MESH_VERTICES_MAX_ITEMS);
+  R('copies[].points[]', mkSize, rsFileFitViewPoints);
+  LimitItems(2 * MESH_VERTICES_MAX_ITEMS);
+  R('copies[].triangles[]', mkWhole, rsFileFitViewTriangles);
+  LimitItems(3 * MESH_TRIANGLES_MAX_ITEMS);
+  R('copies[].stretch[]', mkSize, rsFileFitViewStretch);
+  LimitItems(2 * MESH_TRIANGLES_MAX_ITEMS);
+  M('copies[].ease[]', mkSize, rsFileFitViewEase);
+  LimitItems(MESH_VERTICES_MAX_ITEMS);
+  M('body', mkGroup, rsFileFitViewBody);
+  R('body.vertices[]', mkSize, rsFileFitViewBodyVertices);
+  LimitItems(3 * MESH_VERTICES_MAX_ITEMS);
+  R('body.triangles[]', mkWhole, rsFileFitViewBodyTriangles);
+  LimitItems(3 * MESH_TRIANGLES_MAX_ITEMS);
 
   FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE);
   R('format', mkChoice, rsFileFormat, TOUR_FORMAT);

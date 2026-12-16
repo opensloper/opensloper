@@ -179,7 +179,9 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 - **The fit view file** (#451), for the web drape viewer. It holds what is needed to look at a drape's fit, already worked out, and no pattern.
   - `NAME.fitview.json`, format `fit-view`, with a schema and limits as the result has: 256 MB, at most 5000 copies, 200,000 vertices a copy, and numbers within `DRAPE_MAX_NUMBER`.
   - Top level: the drape's `name`, the result's `frame`, and `units` mm.
-  - Each copy: its `name` and material `colour`; its draped `vertices` (x, y, z, as the result gives them); its flat `points` as drafted (the mesh, a fold piece opened out); its `triangles`, indexes into both; the `stretch` of each triangle, largest and smallest; the `ease` at each vertex, left out without a body; and its `summary`, the Fit tab's lines as text.
+  - Each copy: its `name` and material `color`; its draped `vertices` (as the result gives them); its flat `points` as drafted (the mesh, a fold piece opened out); its `triangles`, indexes into both; the `stretch` of each triangle, largest and smallest; the `ease` at each vertex, left out without a body; and its `summary`, the Fit tab's lines as text.
+  - Meshes are flat lists of numbers, three to a vertex or triangle, two to a flat point or a triangle's stretch, so they read straight into WebGL's buffers. Each list is one line: a fine mesh has millions of numbers, too many for `JSONToText`'s one a line.
+  - Coordinates and ease are to a hundredth of a mm, stretch to four decimals (`FitViewToText`, `ReadFitView` in `Sloper.Core.FitView`). The reader checks every count and index, as well as the schema's limits.
   - `body`: the body's `vertices` and `triangles`, in the same frame. Left out when the drape has no body, or when asked to, as a body made from a client's measurements is personal.
   - It holds no formulas, patterns or measurement values.
   - Written from `DrapeFitReport`, so it is refused, with the same messages, when there is no matching result.

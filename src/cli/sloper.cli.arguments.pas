@@ -81,7 +81,7 @@ resourcestring
   rsArgKey = 'measurements set: the key; measurements missing: the pattern file';
   rsArgValue = 'measurements set: the value in mm';
   rsCmdCheck = 'Evaluate a pattern and report problems';
-  rsCmdValidate = 'Check that one pattern, measurement, layout or drape file is well formed and within the file ' +
+  rsCmdValidate = 'Check that one pattern, measurement, layout, drape or fit view file is well formed and within the file ' +
     'format''s limits, as the apps load it. Reads no other file and does not evaluate the draft';
   rsCmdExport = 'Export a layout file as PDF, SVG or DXF';
   rsCmdExportDraft = 'Export a pattern''s draft as SVG or a PNG image, as the drafting window shows it';
@@ -98,6 +98,10 @@ resourcestring
   rsOptFit = 'drape: print how the drape fits, from the result Blender wrote: for each piece, its stretch over 95% of it and ' +
     'at most, and its least ease, each with the seam or edge it is near. Alone, it reads the last export''s result ' +
     'without exporting again; with --run, it prints once Blender has finished';
+  rsOptFitView = 'drape: write the fit view to FILE, for the web drape viewer: the draped pieces, their stretch and ease, ' +
+    'and the body, with no pattern. As --fit, alone it reads the last export''s result; with --run, it writes once Blender ' +
+    'has finished';
+  rsOptWithoutBody = 'drape: leave the body out of the fit view, as a body made from a client''s measurements is personal';
   rsCmdPack = 'Pack a layout''s pieces and rewrite the layout file';
   rsCmdMaterials = 'Estimate how much of each material a layout''s patterns, or one pattern, need to cut';
   rsCmdServe = 'Answer JSON-RPC 2.0 on stdin and stdout, one message per line, as the Automation API and as an MCP server';
@@ -124,13 +128,13 @@ const
     'measurements set FILE KEY VALUE [-s SIZE] [-d TEXT]' + LineEnding + 'measurements missing FILE PATTERN'; Description: rsCmdMeasurements),
     (Name: 'pack'; Usage: 'pack LAYOUT'; Description: rsCmdPack),
     (Name: 'drape'; Usage: 'drape DRAPE [-o FILE] [--spacing=MM] [--from-result] [--sewing-frames=N] [--run] [--blender=PROGRAM] ' +
-    '[--frames=N] [--fit]' + LineEnding +
-    'drape DRAPE --fit [-o FILE] [--json]'; Description: rsCmdDrape),
+    '[--frames=N] [--fit] [--fit-view=FILE [--without-body]]' + LineEnding +
+    'drape DRAPE --fit [-o FILE] [--json]' + LineEnding + 'drape DRAPE --fit-view=FILE [--without-body] [-o FILE]'; Description: rsCmdDrape),
     (Name: 'materials'; Usage: 'materials LAYOUT|PATTERN [--json]'; Description: rsCmdMaterials),
     (Name: 'serve'; Usage: 'serve [--connect]'; Description: rsCmdServe),
     (Name: 'check-connection'; Usage: 'check-connection [--url=URL] [--ca-file=FILE]'; Description: rsCmdCheckConnection),
     (Name: 'doc'; Usage: 'doc TOPIC [-o FILE]' + LineEnding + 'doc'; Description: rsCmdDoc));
-  CLI_OPTIONS: array[0..21] of TCliOption = (
+  CLI_OPTIONS: array[0..23] of TCliOption = (
     (Name: 'help'; Short: '-h'; Long: '--help'; Parameter: ''; Description: rsOptHelp),
     (Name: 'version'; Short: '-V'; Long: '--version'; Parameter: ''; Description: rsOptVersion),
     (Name: 'measurements'; Short: '-m'; Long: '--measurements'; Parameter: 'file'; Description: rsOptMeasurements),
@@ -150,6 +154,8 @@ const
     (Name: 'from-result'; Short: ''; Long: '--from-result'; Parameter: ''; Description: rsOptFromResult),
     (Name: 'sewing-frames'; Short: ''; Long: '--sewing-frames'; Parameter: 'n'; Description: rsOptSewingFrames),
     (Name: 'fit'; Short: ''; Long: '--fit'; Parameter: ''; Description: rsOptFit),
+    (Name: 'fit-view'; Short: ''; Long: '--fit-view'; Parameter: 'file'; Description: rsOptFitView),
+    (Name: 'without-body'; Short: ''; Long: '--without-body'; Parameter: ''; Description: rsOptWithoutBody),
     (Name: 'connect'; Short: ''; Long: '--connect'; Parameter: ''; Description: rsOptConnect),
     (Name: 'url'; Short: ''; Long: '--url'; Parameter: 'url'; Description: rsOptUrl),
     (Name: 'ca-file'; Short: ''; Long: '--ca-file'; Parameter: 'file'; Description: rsOptCaFile));

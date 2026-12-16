@@ -129,6 +129,7 @@ uses
   Sloper.Tests.Mesher,
   Sloper.Tests.DrapeMesh,
   Sloper.Tests.DrapeFit,
+  Sloper.Tests.FitView,
   Sloper.Tests.DrapeRestart,
   Sloper.Tests.DrapeExport,
   Sloper.Tests.AppTools,

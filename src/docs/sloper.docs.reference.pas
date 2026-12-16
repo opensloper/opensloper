@@ -31,9 +31,9 @@ const
   // A page is written to docs/reference/TOPIC.md, and a schema, whose topic is
   // its file name, to docs/reference/schemas/TOPIC; opensloper.py, the Python
   // client of the Automation API, to docs/reference/opensloper.py
-  DOC_TOPICS: array[0..14] of string = ('functions', 'operations', 'files', 'shortcuts', 'icons', 'cli', 'api', 'pattern.schema.json',
+  DOC_TOPICS: array[0..15] of string = ('functions', 'operations', 'files', 'shortcuts', 'icons', 'cli', 'api', 'pattern.schema.json',
     'measurements.schema.json', 'layout.schema.json', 'drape.schema.json', 'blender.schema.json', 'blender-result.schema.json',
-    'tour.schema.json',
+    'fit-view.schema.json', 'tour.schema.json',
     'opensloper.py');
 
 // The page or schema for Topic; False when there is no such topic
@@ -144,10 +144,10 @@ resourcestring
     '- Every file has a `version`. The apps read a file of any version from 1 up to the one they write, bringing an ' +
     'older file up to date as they load it, and save it at the current version; they refuse a file newer than they ' +
     'know, made by a later release.';
-  rsDocFilesLimits = '- Text and lists have limits, given with each member of a pattern, measurement, layout, drape or drape ' +
-    'result file. A formula holds at most %d characters, as stored, with IDs. Characters are counted as Unicode code ' +
+  rsDocFilesLimits = '- Text and lists have limits, given with each member of a pattern, measurement, layout, drape, drape ' +
+    'result or fit view file. A formula holds at most %d characters, as stored, with IDs. Characters are counted as Unicode code ' +
     'points, not bytes. A pattern, layout or drape file is at most %d MB, a measurement file %d MB and a drape result ' +
-    '%d MB. A file over a limit does not load, and the message names the member.';
+    'or fit view %d MB. A file over a limit does not load, and the message names the member.';
   rsDocFilesVersion = 'Version %d. JSON Schema, for files of this version: [%s](schemas/%s).';
   rsDocFilesObjects = 'Each entry in `objects` is an object whose members depend on its `type`; they are listed on ' +
     '[Operations and objects](operations.md).';

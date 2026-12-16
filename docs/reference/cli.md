@@ -26,7 +26,7 @@ opensloper-cli check PATTERN [-m FILE] [-s SIZE] [--json]
 
 ### validate
 
-Check that one pattern, measurement, layout or drape file is well formed and within the file format's limits, as the apps load it. Reads no other file and does not evaluate the draft
+Check that one pattern, measurement, layout, drape or fit view file is well formed and within the file format's limits, as the apps load it. Reads no other file and does not evaluate the draft
 
 ```
 opensloper-cli validate FILE [--json]
@@ -79,8 +79,9 @@ opensloper-cli pack LAYOUT
 Export a drape file for Blender's cloth simulation: the pieces' and the body's meshes as OBJ, a scene file with the placements and the vertices each seam sews, and the script that drapes them; with --run, run Blender on it
 
 ```
-opensloper-cli drape DRAPE [-o FILE] [--spacing=MM] [--from-result] [--sewing-frames=N] [--run] [--blender=PROGRAM] [--frames=N] [--fit]
+opensloper-cli drape DRAPE [-o FILE] [--spacing=MM] [--from-result] [--sewing-frames=N] [--run] [--blender=PROGRAM] [--frames=N] [--fit] [--fit-view=FILE [--without-body]]
 opensloper-cli drape DRAPE --fit [-o FILE] [--json]
+opensloper-cli drape DRAPE --fit-view=FILE [--without-body] [-o FILE]
 ```
 
 ### materials
@@ -139,6 +140,8 @@ opensloper-cli doc
 | `--from-result` |  | drape: start each piece where the last drape left it, from the result Blender wrote, so a small change drapes again from there; when it cannot, says why and starts from the placements |
 | `--sewing-frames` | n | drape: the frames the seams are sewn in before gravity comes on; default: 10 when it starts from the last result, else 40 |
 | `--fit` |  | drape: print how the drape fits, from the result Blender wrote: for each piece, its stretch over 95% of it and at most, and its least ease, each with the seam or edge it is near. Alone, it reads the last export's result without exporting again; with --run, it prints once Blender has finished |
+| `--fit-view` | file | drape: write the fit view to FILE, for the web drape viewer: the draped pieces, their stretch and ease, and the body, with no pattern. As --fit, alone it reads the last export's result; with --run, it writes once Blender has finished |
+| `--without-body` |  | drape: leave the body out of the fit view, as a body made from a client's measurements is personal |
 | `--connect` |  | serve: work on the pattern open in the design window, which must allow assistants to connect (Assistance menu, or --automation) |
 | `--url` | url | check-connection: the API to reach; default: ANTHROPIC_BASE_URL, or https://api.anthropic.com |
 | `--ca-file` | file | check-connection: trust the certificates in this PEM file, in place of those OpenSloper uses |

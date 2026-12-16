@@ -46,6 +46,9 @@ function FormatRoundedJSONFloat(Value: double; Decimals: integer): string;
 // A number too small reads as 0.
 function TextToFiniteFloat(const Text: string; out Value: double): boolean;
 function JSONFloat(Value: double): TJSONData;
+// Value as text to Decimals places, with a point, no trailing zeros and no
+// -0: for meshes written as text, where 17 digits would be noise
+function FixedNumberText(Value: double; Decimals: integer): string;
 // Two-space indent, "key": value, members in insertion order, LF line ends
 function JSONToText(Data: TJSONData): string;
 
@@ -146,6 +149,21 @@ end;
 function JSONFloat(Value: double): TJSONData;
 begin
   Result := TOSJSONFloat.Create(Value);
+end;
+
+function FixedNumberText(Value: double; Decimals: integer): string;
+begin
+  Result := FloatToStrF(Value, ffFixed, 15, Decimals, JSONFormatSettings);
+  // Trailing zeros, then a bare point, go; -0 is 0
+  if Pos('.', Result) > 0 then
+  begin
+    while Result.EndsWith('0') do
+      SetLength(Result, Length(Result) - 1);
+    if Result.EndsWith('.') then
+      SetLength(Result, Length(Result) - 1);
+  end;
+  if Result = '-0' then
+    Result := '0';
 end;
 
 procedure WriteValue(Data: TJSONData; const Indent: string; Lines: TStrings; var Line: string);

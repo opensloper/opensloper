@@ -38,8 +38,8 @@ unit Sloper.Output.DrapeExport;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh, Sloper.Core.DrapeFit,
-  Sloper.Core.DrapeRestart;
+  SysUtils, fpjson, Sloper.Core.Geometry3, Sloper.Core.Mesher, Sloper.Core.BodyForm, Sloper.Core.DrapeFile, Sloper.Core.DrapeMesh,
+  Sloper.Core.DrapeFit, Sloper.Core.DrapeRestart, Sloper.Core.FitView;
 
 type
   // The files of an export, all in one folder
@@ -77,12 +77,18 @@ type
     Mesh: TFlatMesh;
     Fit: TCopyFit;
     Summary: TCopyFitSummary;
+    // Where each vertex of the mesh ended up, from the result
+    Draped: TVec3Array;
+    // Its material's colour, #rrggbb, as the scene gives it
+    Color: string;
   end;
 
   TDrapeFitReport = record
     // The frame of the simulation it is from
     Frame: integer;
     HasBody: boolean;
+    // The body the result was draped on, when it has one
+    Body: TBodyMesh;
     Copies: array of TDrapeFitCopy;
   end;
 
@@ -147,6 +153,13 @@ function DrapeFitCopyLines(const Copy: TDrapeFitCopy): TStringArray;
 // The summary as JSON, as opensloper-cli drape --fit --json and the drape
 // server's fit_summary give it
 function DrapeFitJSON(const Report: TDrapeFitReport): TJSONObject;
+// The fit, to look at on the web: the report's copies and, when WithBody,
+// its body
+function DrapeFitView(const Name: string; const Report: TDrapeFitReport; WithBody: boolean): TFitView;
+// Writes the fit view of the drape's last result, from its export to
+// SceneFile, to FileName. False, with a message, when there is no matching
+// result, as DrapeFitReport, or the file cannot be written.
+function ExportDrapeFitView(Drape: TDrape; const SceneFile, FileName: string; WithBody: boolean; out ErrorMessage: string): boolean;
 
 resourcestring
   rsDrapeExportNoScript = 'The Blender script is missing from the program''s data folder, so %s was not written';
@@ -167,7 +180,7 @@ resourcestring
 implementation
 
 uses
-  Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
+  Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
   Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement, Sloper.Core.DrapeWrap,
   Sloper.Core.Settings, Sloper.Core.Numeric, Sloper.Core.FileLimits;
@@ -202,26 +215,6 @@ begin
   Result.Script := Base + BLENDER_SCRIPT_EXTENSION;
   Result.Blend := Base + BLEND_EXTENSION;
   Result.Draped := Base + BLENDER_RESULT_EXTENSION;
-end;
-
-function ObjNumber(Value: double; Decimals: integer): string;
-var
-  Settings: TFormatSettings;
-begin
-  Settings := DefaultFormatSettings;
-  Settings.DecimalSeparator := '.';
-  Settings.ThousandSeparator := #0;
-  Result := FloatToStrF(Value, ffFixed, 15, Decimals, Settings);
-  // Trailing zeros, then a bare point, go; -0 is 0
-  if Pos('.', Result) > 0 then
-  begin
-    while Result.EndsWith('0') do
-      SetLength(Result, Length(Result) - 1);
-    if Result.EndsWith('.') then
-      SetLength(Result, Length(Result) - 1);
-  end;
-  if Result = '-0' then
-    Result := '0';
 end;
 
 function BuildDrapeExport(Drape: TDrape; Spacing: double): TDrapeExport;
@@ -500,7 +493,7 @@ end;
 
 function ObjVertex(const Point: TVec3): string;
 begin
-  Result := 'v ' + ObjNumber(Point.X, OBJ_DECIMALS) + ' ' + ObjNumber(Point.Y, OBJ_DECIMALS) + ' ' + ObjNumber(Point.Z, OBJ_DECIMALS);
+  Result := 'v ' + FixedNumberText(Point.X, OBJ_DECIMALS) + ' ' + FixedNumberText(Point.Y, OBJ_DECIMALS) + ' ' + FixedNumberText(Point.Z, OBJ_DECIMALS);
 end;
 
 function DrapePiecesOBJ(Drape: TDrape; const Exported: TDrapeExport): string;
@@ -547,8 +540,8 @@ begin
       // The flat piece's frame, wrapped or not, seen from the right side of
       // the fabric, as it would be worn
       for Index := 0 to High(Frame) do
-        Lines.Append('vt ').Append(ObjNumber(Frame[Index].X * UV_PER_MM, UV_DECIMALS)).Append(' ').Append(
-          ObjNumber(Frame[Index].Z * UV_PER_MM, UV_DECIMALS)).Append(#10);
+        Lines.Append('vt ').Append(FixedNumberText(Frame[Index].X * UV_PER_MM, UV_DECIMALS)).Append(' ').Append(
+          FixedNumberText(Frame[Index].Z * UV_PER_MM, UV_DECIMALS)).Append(#10);
       for Triangle in Mesh.Triangles do
       begin
         First := Triangle.First;
@@ -967,6 +960,8 @@ begin
     Exit;
   Report.Frame := Draped.Frame;
   Report.HasBody := Exported.HasBody;
+  if Exported.HasBody then
+    Report.Body := Exported.Body;
   SetLength(Report.Copies, Length(Exported.ObjectItems));
   for Index := 0 to High(Exported.ObjectItems) do
   begin
@@ -976,6 +971,8 @@ begin
     Report.Copies[Index].Item := Item;
     Report.Copies[Index].Mesh := FitPieces[Index].Mesh;
     Report.Copies[Index].Fit := Fits[Index];
+    Report.Copies[Index].Draped := Draped.Objects[Index].Vertices;
+    Report.Copies[Index].Color := MaterialColorText(GarmentBaseColor(Drape.FindSource(Drape.Items[Item].Piece.SourceId).Pattern.PieceLook(Piece)));
     Report.Copies[Index].Summary := SummarizeCopyFit(Drape.FindSource(Drape.Items[Item].Piece.SourceId).Pattern, Piece,
       FitPieces[Index], Fits[Index]);
   end;
@@ -1128,6 +1125,52 @@ begin
         Entry.Add('leastEaseNear', NearJSON(Copy.Summary.LeastEaseNear));
     end;
   end;
+end;
+
+function DrapeFitView(const Name: string; const Report: TDrapeFitReport; WithBody: boolean): TFitView;
+var
+  Index, Each: integer;
+  Copy: TDrapeFitCopy;
+begin
+  Result := Default(TFitView);
+  Result.Name := Name;
+  Result.Frame := Report.Frame;
+  Result.HasBody := Report.HasBody and WithBody;
+  if Result.HasBody then
+    Result.Body := Report.Body;
+  SetLength(Result.Copies, Length(Report.Copies));
+  for Index := 0 to High(Report.Copies) do
+  begin
+    Copy := Report.Copies[Index];
+    Result.Copies[Index].Name := Copy.Name;
+    Result.Copies[Index].Color := Copy.Color;
+    Result.Copies[Index].Summary := DrapeFitCopyLines(Copy);
+    Result.Copies[Index].Vertices := Copy.Draped;
+    Result.Copies[Index].Mesh := Copy.Mesh;
+    SetLength(Result.Copies[Index].Largest, Length(Copy.Fit.Stretch));
+    SetLength(Result.Copies[Index].Smallest, Length(Copy.Fit.Stretch));
+    for Each := 0 to High(Copy.Fit.Stretch) do
+    begin
+      Result.Copies[Index].Largest[Each] := Copy.Fit.Stretch[Each].Largest;
+      Result.Copies[Index].Smallest[Each] := Copy.Fit.Stretch[Each].Smallest;
+    end;
+    SetLength(Result.Copies[Index].Ease, Length(Copy.Fit.Ease));
+    for Each := 0 to High(Copy.Fit.Ease) do
+      Result.Copies[Index].Ease[Each] := Copy.Fit.Ease[Each];
+  end;
+end;
+
+function ExportDrapeFitView(Drape: TDrape; const SceneFile, FileName: string; WithBody: boolean; out ErrorMessage: string): boolean;
+var
+  Report: TDrapeFitReport;
+  Name: string;
+begin
+  // A drape with no name of its own goes by its file's
+  Name := Drape.Name;
+  if Name = '' then
+    Name := ChangeFileExt(ExtractFileName(Drape.FileName), '');
+  Result := DrapeFitReport(Drape, SceneFile, Report, ErrorMessage) and
+    WriteTextFileAtomic(FileName, FitViewToText(DrapeFitView(Name, Report, WithBody)), ErrorMessage);
 end;
 
 end.
