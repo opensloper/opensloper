@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenSloper Drape Viewer</title>
+    <link rel="icon" href="opensloper-drape.svg" type="image/svg+xml" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="help.css" />
+    <meta name="theme-color" content="#f2f1ed" />
+    <style>
+      /* As the other web apps' pages */
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      /* The toolbar, then the view beside the pieces list, and the status bar */
+      body {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        font:
+          13px system-ui,
+          sans-serif;
+        color: #222428;
+        background: #f2f1ed;
+      }
+      #toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border-bottom: 1px solid #d8d6cf;
+      }
+      button {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: none;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover:not(:disabled) {
+        border-color: #c8c5bc;
+        background: #fbfaf7;
+      }
+      button img {
+        width: 18px;
+        height: 18px;
+      }
+      #main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(240px, 30vw, 360px);
+        min-height: 0;
+      }
+      /* Where the draped pieces are drawn; a line saying what to open until a fit view is */
+      #view {
+        display: grid;
+        place-items: center;
+        min-width: 0;
+        min-height: 0;
+        background: #fbfaf7;
+      }
+      #empty {
+        max-width: 420px;
+        padding: 16px;
+        text-align: center;
+        color: #6b6a66;
+      }
+      /* A file dragged over the page */
+      body.dropping #view {
+        outline: 2px dashed #2574d6;
+        outline-offset: -8px;
+      }
+      #side {
+        overflow-y: auto;
+        border-left: 1px solid #d8d6cf;
+      }
+      #side h2 {
+        margin: 0;
+        padding: 8px;
+        font-size: 13px;
+      }
+      #pieces {
+        margin: 0;
+        padding: 0 4px 8px;
+        list-style: none;
+      }
+      /* A piece: its colour, its name, and the Fit tab's lines for it */
+      #pieces button {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        gap: 2px 8px;
+        width: 100%;
+        text-align: left;
+        white-space: normal;
+      }
+      #pieces button[aria-pressed='true'] {
+        border-color: #2574d6;
+        background: #e8f0fb;
+      }
+      .swatch {
+        width: 12px;
+        height: 12px;
+        margin-top: 2px;
+        border: 1px solid rgb(0 0 0 / 25%);
+        border-radius: 2px;
+      }
+      .piece-name {
+        font-weight: 600;
+      }
+      .piece-summary {
+        grid-column: 2;
+        color: #4a4945;
+      }
+      /* A message, as the desktop's status bar */
+      #status {
+        padding: 4px 8px;
+        border-top: 1px solid #d8d6cf;
+        min-height: 1.4em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #open-input {
+        display: none;
+      }
+      /* A phone's screen: the toolbar's buttons show only their icons, and the
+         pieces list is under the view */
+      @media (max-width: 640px) {
+        button span {
+          display: none;
+        }
+        #main {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: minmax(240px, 1fr) auto;
+        }
+        #side {
+          border-left: none;
+          border-top: 1px solid #d8d6cf;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toolbar"></div>
+    <div id="main">
+      <div id="view"><p id="empty"></p></div>
+      <div id="side">
+        <h2 id="pieces-title"></h2>
+        <ul id="pieces"></ul>
+      </div>
+    </div>
+    <div id="status"><span id="message"></span></div>
+    <input id="open-input" type="file" accept=".json" />
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

@@ -56,6 +56,17 @@ Saves the pattern.
 
 Returns: As `open` gives it, with `text`, the contents, when asked for.
 
+### `validate`
+
+Checks a file's contents as the apps load the file, with every check and limit, as `opensloper-cli validate --json` does. Reads no other file and changes nothing.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `text` | text | yes | The file's contents |
+| `format` | one of: `pattern`, `measurements`, `layout`, `drape`, `fit-view` |  | The file's format, when its text does not say |
+
+Returns: `valid` true; or `valid` false and `problems`, a list of what is wrong.
+
 ### `convert_units`
 
 Converts the pattern to another unit, rewriting only lengths, as one undo step. While a number's role is open nothing changes and the reply lists it; mark each and call again.

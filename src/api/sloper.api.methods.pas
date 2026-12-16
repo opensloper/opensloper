@@ -107,6 +107,11 @@ resourcestring
   rsApiSavePath = 'Where to save it, a .sloper file; by default, where it was opened from. A file that is not a pattern is never replaced';
   rsApiSaveText = 'Gives the file''s contents as `text` instead of writing a file, and counts the pattern as saved';
   rsApiSaveReturns = 'As `open` gives it, with `text`, the contents, when asked for';
+  rsApiValidate = 'Checks a file''s contents as the apps load the file, with every check and limit, as ' +
+    '`opensloper-cli validate --json` does. Reads no other file and changes nothing.';
+  rsApiValidateText = 'The file''s contents';
+  rsApiValidateFormat = 'The file''s format, when its text does not say';
+  rsApiValidateReturns = '`valid` true; or `valid` false and `problems`, a list of what is wrong';
   rsApiUseMeasurements = 'Uses another measurement file for the pattern, which records it; not an undo step. A file ' +
     'given as text is not written by `set_measurement`.';
   rsApiUseMeasurementsPath = 'The measurement file (.slm); give this or text';
@@ -610,6 +615,10 @@ begin
   Method('save', agFiles, rsApiSave, rsApiSaveReturns);
   P('path', apText, False, rsApiSavePath);
   P('text', apFlag, False, rsApiSaveText);
+  Method('validate', agFiles, rsApiValidate, rsApiValidateReturns);
+  ReadsOnly;
+  P('text', apText, True, rsApiValidateText);
+  P('format', apChoice, False, rsApiValidateFormat, 'pattern, measurements, layout, drape, fit-view');
   Method('convert_units', agFiles, rsApiConvertUnits, rsApiConvertReturns);
   ForTours;
   P('units', apChoice, True, rsApiConvertUnitsUnits, Joined(MEASURE_UNIT_NAMES));

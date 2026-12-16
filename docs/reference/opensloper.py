@@ -250,6 +250,27 @@ class OpenSloper:
             "text": text,
         })
 
+    def validate(
+        self,
+        text: str,
+        *,
+        format: Literal["pattern", "measurements", "layout", "drape", "fit-view"] | None = None,
+    ) -> Any:
+        """Checks a file's contents as the apps load the file, with every check and limit, as
+        `opensloper-cli validate --json` does. Reads no other file and changes nothing.
+
+        Args:
+            text: The file's contents.
+            format: The file's format, when its text does not say.
+
+        Returns:
+            `valid` true; or `valid` false and `problems`, a list of what is wrong.
+        """
+        return self._send("validate", {
+            "text": text,
+            "format": format,
+        })
+
     def convert_units(
         self,
         units: Literal["mm", "cm", "in"],

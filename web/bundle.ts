@@ -2,7 +2,7 @@
 // copies what they load beside them: the design app into out/design, with the
 // toolbar icons and the example patterns of the user guide, the publish and
 // measurements apps, with their examples, into out/publish and
-// out/measurements, and the spike's
+// out/measurements, the drape viewer into out/drape, and the spike's
 // page into engine/out/browser. The engine
 // (engine_lib.wasm) is built first by ./opensloper-make.sh web. Each app's
 // folder ends with its manifest and its service worker (sw.js), given the list
@@ -22,6 +22,7 @@ const STORAGE_CONFIG = 'storage.json';
 const DESIGN = 'out/design';
 const PUBLISH = 'out/publish';
 const MEASUREMENTS = 'out/measurements';
+const DRAPE = 'out/drape';
 const SERVICE_WORKER = 'sw.js';
 
 // What the browser needs to offer to install an app; icon is the name of
@@ -191,6 +192,21 @@ await installable(
   'opensloper-measure',
 );
 
+// The Drape viewer, its own page with the same engine (issue #451)
+await rm(DRAPE, { recursive: true, force: true });
+await mkdir(DRAPE, { recursive: true });
+await bundle(['src/drape/main.ts', 'src/engine/worker.ts'], DRAPE);
+await copyFile('src/drape/index.html', join(DRAPE, 'index.html'));
+await copyFile('src/ui/help.css', join(DRAPE, 'help.css'));
+await copyFile(ENGINE, join(DRAPE, 'engine_lib.wasm'));
+await cp('../data/icons', join(DRAPE, 'icons'), { recursive: true });
+await installable(
+  DRAPE,
+  'drape',
+  manifest('OpenSloper Drape Viewer', 'How a garment fits, from a fit view', 'opensloper-drape'),
+  'opensloper-drape',
+);
+
 await bundle(['engine/browser/main.ts', 'src/engine/worker.ts'], 'engine/out/browser');
 await copyFile('engine/browser/index.html', 'engine/out/browser/index.html');
-console.log('Bundled out/design, out/publish, out/measurements and engine/out/browser');
+console.log('Bundled out/design, out/publish, out/measurements, out/drape and engine/out/browser');
