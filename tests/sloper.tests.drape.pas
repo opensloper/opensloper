@@ -154,6 +154,10 @@ type
     // A wrapped copy's outline is curved round the body as the export puts
     // it, and the view draws it in bands, each facing out
     procedure TestWrappedOutline;
+    // A piece given a zone in the drape app starts at the zone's named level
+    // nearest it, and one moved to another zone keeps what still works there
+    procedure TestNearestZoneLevel;
+    procedure TestZonePlacementFor;
     procedure TestSceneWrappedInBands;
     procedure TestGuessUsesTheBody;
     procedure TestMissingBodyFile;
@@ -1735,6 +1739,52 @@ begin
   for Index := 0 to High(Wrapped) do
     Off := Max(Off, Abs(Dot3(Wrapped[Index] - Flat[0], PlacedNormal(FDrape.Items[0].Placement))));
   AssertTrue(Format('curved: %.1f mm', [Off]), Off > 5);
+end;
+
+procedure TTestDrapeFile.TestNearestZoneLevel;
+var
+  Measures: TBodyMeasures;
+  Level: double;
+begin
+  FDrape.BodyMeasures(Measures);
+  AssertTrue(ZoneNamedLevel(Measures, bzTorsoFront, 'bust', Level));
+  FDrape.Place(FrontCopy, UprightPlacement(Vec3(0, -200, Level + 10)));
+  AssertEquals('a little above the bust', '#bust', FDrape.NearestZoneLevel(0, bzTorsoFront));
+  AssertEquals('the same height at the back', '#bust', FDrape.NearestZoneLevel(0, bzTorsoBack));
+  AssertTrue(ZoneNamedLevel(Measures, bzLegLeftFront, 'knee', Level));
+  FDrape.Place(FrontCopy, UprightPlacement(ZonePoint(Measures, bzLegLeftFront, Level, 0, 20).Position));
+  AssertEquals('by the knee', '#knee', FDrape.NearestZoneLevel(0, bzLegLeftFront));
+end;
+
+procedure TTestDrapeFile.TestZonePlacementFor;
+var
+  Measures: TBodyMeasures;
+  Level: double;
+  Zone, Moved: TDrapeZonePlacement;
+begin
+  FDrape.BodyMeasures(Measures);
+  AssertTrue(ZoneNamedLevel(Measures, bzTorsoFront, 'waist', Level));
+  FDrape.Place(FrontCopy, UprightPlacement(Vec3(0, -200, Level)));
+  Zone := FDrape.ZonePlacementFor(0, bzTorsoFront);
+  AssertTrue('the zone', Zone.Zone = bzTorsoFront);
+  AssertEquals('the nearest level', '#waist', Zone.Level);
+  AssertTrue('wrapped', Zone.Wrap);
+  AssertFalse('the gap', Zone.HasClearance);
+  Zone.Level := '#waist - 50';
+  Zone.Around := 30;
+  Zone.Spin := 10;
+  Zone.Wrap := False;
+  FDrape.PlaceInZone(FrontCopy, Zone);
+  Moved := FDrape.ZonePlacementFor(0, bzTorsoBack);
+  AssertTrue('the back', Moved.Zone = bzTorsoBack);
+  AssertEquals('the level works there', '#waist - 50', Moved.Level);
+  AssertEquals('round', 30, Moved.Around);
+  AssertEquals('spun', 10, Moved.Spin);
+  AssertFalse('flat', Moved.Wrap);
+  Moved := FDrape.ZonePlacementFor(0, bzArmLeftFront);
+  AssertEquals('no waist on an arm', '#', Copy(Moved.Level, 1, 1));
+  AssertFalse('nor its formula', Pos('waist', Moved.Level) > 0);
+  AssertEquals('the rest kept', 30, Moved.Around);
 end;
 
 procedure TTestDrapeFile.TestSceneWrappedInBands;
