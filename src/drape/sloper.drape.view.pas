@@ -22,7 +22,9 @@
 // round the body, the middle button pans and the wheel zooms. Dragging a piece
 // moves it across the view (with Shift, towards or away), with the modifier
 // round the body, and with the right button turns it about its anchor (with
-// Shift, in 15 degree steps); each drag is one undo step.
+// Shift, in 15 degree steps); each drag is one undo step. A piece in a zone
+// is placed freely once dragged, from where its zone put it, flat. A wrapped
+// piece is drawn curved round the body, in bands.
 unit Sloper.Drape.View;
 
 {$mode ObjFPC}{$H+}
@@ -44,8 +46,10 @@ type
     FSelected: integer;
     FDrag: TDrapeDrag;
     FDragStart, FLastPoint: TPoint;
-    // The selected piece's placement when its drag began
+    // The selected piece's placement when its drag began, and whether it
+    // was in a zone then
     FDragFrom: TDrapePlacement;
+    FDragInZone: boolean;
     FOnSelectionChange: TNotifyEvent;
     FOnCameraChange: TNotifyEvent;
     // Set by FitAll; the fit is made when the view next paints, at its size
@@ -59,6 +63,11 @@ type
     // the vertical, up and down about the view's right
     function TurnedFrom(X, Y: integer; Snap: boolean): TDrapePlacement;
     procedure CameraChanged;
+    // The pen a piece's edges are drawn with, thicker when it is selected
+    procedure PieceEdgePen(Item: integer);
+    // Takes the dragged piece out of its zone, once it moves, so it is
+    // placed freely from where the zone put it
+    procedure FreeDragged;
   protected
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: integer); override;
@@ -173,6 +182,20 @@ begin
     FOnSelectionChange(Self);
 end;
 
+procedure TDrapeCanvas.PieceEdgePen(Item: integer);
+begin
+  if Item = FSelected then
+  begin
+    Canvas.Pen.Color := SELECTED_EDGE_COLOR;
+    Canvas.Pen.Width := Scale96ToForm(SELECTED_EDGE_WIDTH);
+  end
+  else
+  begin
+    Canvas.Pen.Color := PIECE_EDGE_COLOR;
+    Canvas.Pen.Width := 1;
+  end;
+end;
+
 procedure TDrapeCanvas.Paint;
 var
   Faces: TDrapeFaceArray;
@@ -199,17 +222,21 @@ begin
       Points[Index] := Point(Round(Face.Points[Index].X + Middle.X), Round(Face.Points[Index].Y + Middle.Y));
     Canvas.Brush.Color := RGBToColor(Face.Color.Red, Face.Color.Green, Face.Color.Blue);
     Canvas.Pen.Width := 1;
-    // The body's triangles are edged in their own colour, so no seams show
-    if Face.Item < 0 then
+    // The body's triangles, and the bands of a wrapped piece, are edged in
+    // their own colour, so no seams show
+    if (Face.Item < 0) or (Length(Face.Edges) > 0) then
       Canvas.Pen.Color := Canvas.Brush.Color
-    else if Face.Item = FSelected then
-    begin
-      Canvas.Pen.Color := SELECTED_EDGE_COLOR;
-      Canvas.Pen.Width := Scale96ToForm(SELECTED_EDGE_WIDTH);
-    end
     else
-      Canvas.Pen.Color := PIECE_EDGE_COLOR;
+      PieceEdgePen(Face.Item);
     Canvas.Polygon(Points);
+    // A band's own edges, the piece's outline, drawn as a whole piece's are
+    if (Face.Item >= 0) and (Length(Face.Edges) > 0) then
+    begin
+      PieceEdgePen(Face.Item);
+      for Index := 0 to High(Points) do
+        if Face.Edges[Index] then
+          Canvas.Line(Points[Index], Points[(Index + 1) mod Length(Points)]);
+    end;
   end;
   Canvas.Pen.Color := SEAM_LINE_COLOR;
   Canvas.Pen.Width := 1;
@@ -309,6 +336,7 @@ begin
     begin
       Selected := Picked;
       FDragFrom := FDocument.Drape.Items[Picked].Placement;
+      FDragInZone := FDocument.Drape.Items[Picked].InZone;
       if Button = mbRight then
       begin
         FDocument.BeginChange(rsDrapeTurnPiece);
@@ -356,20 +384,28 @@ begin
       else
         Moved.Position := Moved.Position + FCamera.ScreenToWorld(Delta);
       FDocument.Drape.Items[FSelected].Placement := Moved;
+      FreeDragged;
       FDocument.LiveUpdate;
     end;
     ddTurn:
     begin
       FDocument.Drape.Items[FSelected].Placement := TurnedFrom(X, Y, ssShift in Shift);
+      FreeDragged;
       FDocument.LiveUpdate;
     end;
     ddRoundBody:
     begin
       FDocument.Drape.Items[FSelected].Placement := RoundBodyPlacement(FDragFrom, (X - FDragStart.X) * TURN_DEGREES_PER_PIXEL);
+      FreeDragged;
       FDocument.LiveUpdate;
     end;
   end;
   FLastPoint := Point(X, Y);
+end;
+
+procedure TDrapeCanvas.FreeDragged;
+begin
+  FDocument.Drape.Items[FSelected].InZone := False;
 end;
 
 procedure TDrapeCanvas.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: integer);
@@ -380,7 +416,10 @@ begin
     begin
       // A click without a drag only selects; an unchanged file adds no step
       if Max(Abs(X - FDragStart.X), Abs(Y - FDragStart.Y)) < DRAG_THRESHOLD then
+      begin
         FDocument.Drape.Items[FSelected].Placement := FDragFrom;
+        FDocument.Drape.Items[FSelected].InZone := FDragInZone;
+      end;
       FDocument.EndChange;
     end;
     ddOrbit:
@@ -397,6 +436,7 @@ begin
   if FDrag in [ddMove, ddTurn, ddRoundBody] then
   begin
     FDocument.Drape.Items[FSelected].Placement := FDragFrom;
+    FDocument.Drape.Items[FSelected].InZone := FDragInZone;
     FDocument.EndChange;
     FDocument.LiveUpdate;
   end;

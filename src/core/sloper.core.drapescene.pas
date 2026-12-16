@@ -45,6 +45,9 @@ type
     Item: integer;
     // A piece seen from its wrong side, drawn paler
     WrongSide: boolean;
+    // For a band of a wrapped piece, whether each edge, from a point to the
+    // next, is the piece's own and is drawn; nil when every edge is
+    Edges: array of boolean;
   end;
 
   TDrapeFaceArray = array of TDrapeFace;
@@ -72,7 +75,7 @@ function DrapePieceAt(const Faces: TDrapeFaceArray; const Point: TVec2): integer
 implementation
 
 uses
-  Math, Sloper.Core.Piece, Sloper.Core.PatternSources, Sloper.Core.Garment;
+  Math, Sloper.Core.Piece, Sloper.Core.PatternSources, Sloper.Core.Garment, Sloper.Core.DrapeWrap;
 
 const
   BODY_COLOR: TMaterialColor = (Red: 226; Green: 214; Blue: 196);
@@ -84,6 +87,9 @@ const
   // How far back (mm) an orthographic camera is taken to be, for telling which
   // side of a piece is nearer: further than anything is placed
   ORTHOGRAPHIC_VIEWER = 1e6;
+  // How wide (mm) the bands a wrapped piece is drawn in are, so each is close
+  // to flat
+  WRAP_BAND_WIDTH = 20;
 
 function Shaded(const Color: TMaterialColor; Light: double): TMaterialColor;
 begin
@@ -183,6 +189,83 @@ begin
   end;
 end;
 
+// A polygon's normal by Newell's method, which holds for one not quite flat
+function PolygonNormal(const Points: TVec3Array): TVec3;
+var
+  Index: integer;
+  Here, Next: TVec3;
+begin
+  Result := Vec3(0, 0, 0);
+  for Index := 0 to High(Points) do
+  begin
+    Here := Points[Index];
+    Next := Points[(Index + 1) mod Length(Points)];
+    Result := Result + Vec3((Here.Y - Next.Y) * (Here.Z + Next.Z), (Here.Z - Next.Z) * (Here.X + Next.X),
+      (Here.X - Next.X) * (Here.Y + Next.Y));
+  end;
+  Result := Result.Normalized;
+end;
+
+// A face of a piece, lit from the camera and paler from its wrong side
+procedure AddPieceFace(var Faces: TSceneFaceArray; var Scene: TSceneFace; const Camera: TDrapeCamera; const Color: TMaterialColor;
+  Item: integer);
+var
+  Facing: double;
+begin
+  Scene.Face.Item := Item;
+  Facing := -Dot3(Scene.Normal, Camera.Forward);
+  Scene.Face.WrongSide := Facing < 0;
+  Scene.Face.Color := Shaded(Color, AMBIENT + DIFFUSE * Abs(Facing));
+  if Scene.Face.WrongSide then
+    Scene.Face.Color := Faded(Scene.Face.Color, WRONG_SIDE_FADE);
+  Insert(Scene, Faces, Length(Faces));
+end;
+
+// A wrapped piece in bands across its wrap, each facing out from the body
+procedure AddWrappedFaces(var Faces: TSceneFaceArray; Drape: TDrape; Index: integer; Piece: TPieceObject; const Camera: TDrapeCamera;
+  const Color: TMaterialColor);
+var
+  Wrap: TZoneWrap;
+  Origin: TVec2;
+  Mirrored: boolean;
+  Drafted, Frame: TVec2Array;
+  Band: TWrapBand;
+  Points: TVec3Array;
+  Out, Flat: TVec3;
+  Each: integer;
+  Scene: TSceneFace;
+begin
+  Drape.ItemWrap(Index, Wrap, Origin);
+  Mirrored := CopyIsMirrored(Piece, Drape.Items[Index].Piece.Copy);
+  // The outline in the piece's frame, as the wrap takes it
+  Drafted := PlacedSeamLine(Piece);
+  Frame := nil;
+  SetLength(Frame, Length(Drafted));
+  for Each := 0 to High(Drafted) do
+  begin
+    Flat := PieceFramePoint(Drafted[Each], Origin, Mirrored);
+    Frame[Each] := Vec2(Flat.X, Flat.Z);
+  end;
+  Points := nil;
+  for Band in WrapBands(Frame, Wrap.Spin, WRAP_BAND_WIDTH) do
+  begin
+    SetLength(Points, Length(Band.Points));
+    for Each := 0 to High(Band.Points) do
+      Points[Each] := WrapPoint(Wrap, Vec3(Band.Points[Each].X, 0, Band.Points[Each].Y));
+    if not ProjectAll(Camera, Points, Scene.Face) then
+      Continue;
+    Scene.Face.Edges := Copy(Band.Outline);
+    Scene.Middle := MiddleOf(Points);
+    Scene.Normal := PolygonNormal(Points);
+    // The right side faces out from the body
+    Out := Scene.Middle - Wrap.Point.Ring.Centre;
+    Out := Out - Wrap.Point.Up * Dot3(Out, Wrap.Point.Up);
+    if Dot3(Scene.Normal, Out) < 0 then
+      Scene.Normal := Scene.Normal * -1;
+    AddPieceFace(Faces, Scene, Camera, Color, Index);
+  end;
+end;
+
 function PieceFaces(Drape: TDrape; const Camera: TDrapeCamera): TSceneFaceArray;
 var
   Index: integer;
@@ -190,26 +273,28 @@ var
   Scene: TSceneFace;
   Piece: TPieceObject;
   Source: TPatternSource;
-  Facing: double;
+  Color: TMaterialColor;
+  Wrap: TZoneWrap;
+  Origin: TVec2;
 begin
   Result := nil;
   for Index := 0 to High(Drape.Items) do
   begin
     if not Drape.PlacedOutline(Drape.Items[Index].Piece, Points) or (Length(Points) < 3) then
       Continue;
-    if not ProjectAll(Camera, Points, Scene.Face) then
-      Continue;
     Drape.FindPiece(Drape.Items[Index].Piece, Piece);
     Source := Drape.FindSource(Drape.Items[Index].Piece.SourceId);
-    Scene.Face.Item := Index;
+    Color := GarmentBaseColor(Source.Pattern.PieceLook(Piece));
+    if Drape.ItemWrap(Index, Wrap, Origin) then
+    begin
+      AddWrappedFaces(Result, Drape, Index, Piece, Camera, Color);
+      Continue;
+    end;
+    if not ProjectAll(Camera, Points, Scene.Face) then
+      Continue;
     Scene.Normal := PlacedNormal(Drape.Items[Index].Placement);
     Scene.Middle := Drape.Items[Index].Placement.Position;
-    Facing := -Dot3(Scene.Normal, Camera.Forward);
-    Scene.Face.WrongSide := Facing < 0;
-    Scene.Face.Color := Shaded(GarmentBaseColor(Source.Pattern.PieceLook(Piece)), AMBIENT + DIFFUSE * Abs(Facing));
-    if Scene.Face.WrongSide then
-      Scene.Face.Color := Faded(Scene.Face.Color, WRONG_SIDE_FADE);
-    Insert(Scene, Result, Length(Result));
+    AddPieceFace(Result, Scene, Camera, Color, Index);
   end;
 end;
 
