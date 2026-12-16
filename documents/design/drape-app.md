@@ -171,6 +171,14 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
     - With `--run`, it prints once Blender has finished.
     - `--json` prints it as JSON, stretch in percent and ease in mm. It is refused with `--run`, as Blender's progress is printed too.
     - No export, no result, or a result of another export: a message saying to drape it in Blender, and exit code 1.
+- **Re-draping from the last result** (`Sloper.Core.DrapeRestart`, #202). After a change, each new vertex starts where the old drape put the same place of the fabric.
+  - The old export and the new are described alike (`TRestartExport`): each copy's source, piece and copy, its flat mesh in the piece's own frame (anchor at the origin, a mirrored copy mirrored, as the OBJ's UVs give it), and which copies each seam sews.
+  - `RestartStarts` matches the new copies to the old by source, piece and copy, not by order, and gives each new copy's starting vertices.
+  - **Inside the old flat piece**, a new vertex takes its barycentric coordinates in the old triangle there, applied to that triangle's draped corners. A grid of cells, about two triangles each, finds the triangle.
+  - **Outside it**, where the piece has grown, the vertex takes its coordinates in the nearest old triangle, extended rather than held to its edge. So 10 mm of growth starts 10 mm on along the draped cloth, not squashed onto the old edge. The grid is searched in rings outward until a whole ring is further than the nearest triangle found.
+  - **Refused**, with what changed and that the drape starts from the placements: the result is not of the old export (the caller passes its hash, as for the fit), its objects or vertices are not the old export's, a copy was added or removed, or a seam sews other copies (either way round is the same).
+  - As for the fit, the caller reads the old export's files and works out its hash, so the core needs no files or hashing.
+  - A copy's rest shape stays its new flat mesh.
 
 Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none), which also checks the result against the scene.
 

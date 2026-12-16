@@ -1032,7 +1032,7 @@ const
   // most of the way to its rest width
   REST_SCALE = '0.8';
   FRAMES = 20;
-  Width = 400;
+  STRIP_WIDTH = 400;
   SHRUNK = 360;
 var
   Blender, Folder, Test, Widths, Output, Text, Err: string;
@@ -1053,7 +1053,7 @@ begin
     AssertTrue(Err, ReadTextFile(Widths, Text, Err));
     Read := GetJSON(Text);
     // The script's metres in single precision, back in mm
-    AssertNear('starts as its basis shape', Width, Read.Items[0].AsFloat, LOOSE_TOLERANCE);
+    AssertNear('starts as its basis shape', STRIP_WIDTH, Read.Items[0].AsFloat, LOOSE_TOLERANCE);
     AssertTrue(Format('shrinks towards its rest shape: %.1f mm', [Read.Items[1].AsFloat]), Read.Items[1].AsFloat < SHRUNK);
   finally
     FreeAndNil(Read);
