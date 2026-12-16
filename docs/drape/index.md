@@ -42,7 +42,7 @@ Then [place the pieces](placing.md) round the body and
     | --- | --- |
     | Patterns | The patterns placed, the body and its measurements, and the gap |
     | Pieces | Every piece, placed or not; double-click one not placed to place it by a guess |
-    | Properties | Where the selected piece is placed and how it is turned, and the seams that join it to placed pieces |
+    | Properties | The selected piece's zone of the body, where it is placed and how it is turned, and the seams that join it to placed pieces |
     | Fit | How each piece fitted when the drape was last draped in Blender (see [Checking the fit](blender.md#checking-the-fit)) |
     | Claude | Ask Claude to place the pieces (see [Asking Claude](#asking-claude)) |
     | Problems | Pieces left out, pieces gone from their pattern, seams left open, and files that cannot be read |
