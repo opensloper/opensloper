@@ -79,12 +79,12 @@ Agreed, but not built.
     - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
     - `wrap`: true by default. The piece is curved around the body.
   - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
-  - Built so far (C1 to C3): the zones and their points, placements with a zone in the drape file and `set_placement`, and the wrap in the export.
+  - Built so far (C1 to C4): the zones and their points, placements with a zone in the drape file and `set_placement`, the wrap in the export, and the flat rest shape in Blender.
     - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
     - The point of the piece on the zone point is its anchor, except on a fold: there it is the fold line level with the anchor, so the piece opened out is centred on the zone.
     - Without `wrap` the piece lies flat: that point on the zone point, the right side facing out, the top up the part, then turned by `spin`.
     - With `wrap`, `Sloper.Core.DrapeWrap` measures the ring grown out by the clearance at 2048 points. A point of the piece goes as far round it as it is across the piece, after `spin`. Past a quarter of the ring either way it goes on along the tangent.
-    - The 3D view still draws a wrapped piece flat (C5), and Blender takes its curved shape as the rest shape until C4.
+    - The 3D view still draws a wrapped piece flat (C5).
     - A level that fails puts the piece halfway along its zone, and the problems list says why. So do a zone with no body, an arm zone on a body without arms, and a level past the zone's ends.
     - Moving, turning or aligning a piece places it freely again.
   - With `wrap`, the exporter bends the piece mesh around the ring at the anchor's level, grown outward by `clearance`.
@@ -93,6 +93,9 @@ Agreed, but not built.
     - A piece wider than half the ring is bent only over the half facing the zone. The rest stays flat and tangent, so a full skirt does not overlap itself.
   - A wrapped copy is written in world coordinates with zero `location` and `rotation_euler`, and marked `"wrapped": true` in `NAME.blender.json`.
     - The flat mesh goes in as a shape key named `Flat`, and the cloth's rest shape key is set to it. Blender then treats the flat piece as the rest state and the curve only as the starting state.
+      - The script makes it from the copy's UVs, which are the flat piece's frame in metres, as (u, 0, v). The copy's other vertices keep their places in it.
+      - Blender 5.2 gives a new shape key a value of 1, so the script sets it to 0. Otherwise the cloth starts flat at the origin and falls.
+      - The script's fit maps measure a wrapped copy against its `Flat` key, so they match `Sloper.Core.DrapeFit`'s. The Blender maps test wraps one bodice piece to check this.
     - The rest shape key gives the bending rest angles as well as the spring lengths: Blender works out both from each vertex's rest position, which the key sets. So a wrapped piece does not try to stay curved.
     - Tried in Blender 5.2 on a strip 400 by 100 mm bent round a 150 mm radius, with no gravity. With the flat shape as its rest key, a stiff strip (bending 150) opened out flat within 120 frames. A cotton one (0.5) straightened only slowly, so a soft fabric keeps the curve it starts with unless something pulls it. A flat strip given a bent rest key curled up.
     - Blender bug #115321 (open, since 3.6): the cloth ignores the rest shape key unless another modifier comes before it. The script puts a geometry nodes modifier that passes the mesh through unchanged before the cloth. A test where Blender is installed checks that a strip given a smaller rest key shrinks, so a fix or a new break shows.
@@ -101,6 +104,9 @@ Agreed, but not built.
   - Free placements stay for anything zones do not cover: bags, hats, a body with no arms.
   - **Guess Placements** chooses a zone for each copy instead of making a strip. Mirrored pairs go left and right. A piece sewn to both sides of the body goes front or back.
   - Pieces start close to their seam partners and already curved, so the gravity-off sewing phase should be able to get shorter. `--sewing-frames` stays so this can be tested.
+    - Tried with Blender 5.2, at the 10 mm spacing. The bodice in `torso_front` and `torso_back`, wrapped, drapes as well with 20 sewing frames as with 40. With 10 its seams are not closed when gravity comes on, and it slides to the waist.
+    - The skirt block's free placements with 20 slide below the waist, and a side seam opens. The default is the same for every drape, so it stays 40.
+    - Look again once Guess Placements chooses zones (C6), as most drapes will then be wrapped.
 - **Fit maps** (#202). The drape result comes back to OpenSloper as two maps for each copy.
   - Built so far: `drape.py --result` writes the draped vertices and stores the maps on the cloth, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit`, the drape app's Fit tab and the drape server's `fit_summary` give the summary, and the design app's View → Fit Map lays the maps over the pieces (The Blender script and Reading the result in drape-app.md).
   - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.

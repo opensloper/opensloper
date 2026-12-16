@@ -115,7 +115,8 @@ implementation
 uses
   Classes, Math, Process, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units,
   Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
-  Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.AppPaths, Sloper.Output.BlenderRun, Sloper.Core.Settings,
+  Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.BodyForm, Sloper.Core.AppPaths,
+  Sloper.Output.BlenderRun, Sloper.Core.Settings,
   Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
   Sloper.Core.DrapeFit, Sloper.Core.Mesher, Sloper.Tests.DrapeExport;
 
@@ -703,6 +704,7 @@ const
   RESULT_STEP = 0.01;
   STRETCH_TOLERANCE = 0.01;
   EASE_TOLERANCE = 0.05;
+  WRAP_LEVEL = '#bust - 60';
   // Prints each fit attribute of the cloth to a file, in order
   DUMP = 'import bpy, json, sys; ' +
     'mesh = [o for o in bpy.data.objects if "Cloth" in o.modifiers][0].data; ' +
@@ -740,6 +742,20 @@ begin
   if Blender = '' then
     Ignore('Blender is not installed');
   DrapeFile := GuessedBodiceDrape;
+  // One copy wrapped round the body, so its drafted shape in the script is
+  // the flat shape key the cloth rests in
+  Drape := TDrape.Create;
+  try
+    AssertTrue(Err, Drape.LoadFromFile(DrapeFile, Err));
+    Drape.LoadSources;
+    if Drape.Items[0].Placement.Position.Y < 0 then
+      Drape.PlaceInZone(Drape.Items[0].Piece, ZonePlacementAt(bzTorsoFront, WRAP_LEVEL))
+    else
+      Drape.PlaceInZone(Drape.Items[0].Piece, ZonePlacementAt(bzTorsoBack, WRAP_LEVEL));
+    AssertTrue(Err, Drape.SaveToFile(DrapeFile, Err));
+  finally
+    FreeAndNil(Drape);
+  end;
   AssertEquals(FErr, 0, Run(['drape', DrapeFile, '--run', '--blender=' + Blender, '--spacing=' + IntToStr(MAPS_SPACING),
     '--frames=' + MAPS_FRAMES]));
   Dumped := InFolder('maps.json');

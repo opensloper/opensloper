@@ -81,6 +81,10 @@ type
     procedure TestWrappedKeepsLengths;
     procedure TestWrappedFoldPieceCentred;
     procedure TestUnwrappedZoneStaysFlat;
+    // Where Blender is installed: the cloth takes a wrapped copy's flat shape
+    // key as its rest shape, which Blender bug #115321 can stop. A strip given
+    // a smaller rest shape than it starts with shrinks.
+    procedure TestRestShapeInBlender;
   end;
 
   // Keeps the lines a run passes on
@@ -105,7 +109,7 @@ uses
   {$IFDEF UNIX}
   BaseUnix,
   {$ENDIF}
-  Classes, Math, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
+  Classes, Math, Process, jsonparser, Sloper.Core.JSON, Sloper.Core.Mesher, Sloper.Core.AppPaths, Sloper.Core.Settings, Sloper.Core.DrapeFit;
 
 const
   SPACING = 10;
@@ -963,6 +967,74 @@ begin
 end;
 {$ENDIF}
 
+procedure TTestDrapeExport.TestRestShapeInBlender;
+const
+  // The strip, 400 by 100 mm, as the script's metres, and its rest shape this
+  // much smaller
+  STRIP_TEST = 'import argparse, importlib.util, json, sys' + #10 +
+    'import bpy' + #10 +
+    'from mathutils import Vector' + #10 +
+    'script, out = sys.argv[-2:]' + #10 +
+    'spec = importlib.util.spec_from_file_location("drape", script)' + #10 +
+    'drape = importlib.util.module_from_spec(spec)' + #10 +
+    'spec.loader.exec_module(drape)' + #10 +
+    'bpy.ops.wm.read_factory_settings(use_empty=True)' + #10 +
+    'across, up = 20, 5' + #10 +
+    'points = [(0.4 * i / across, 0, 0.1 * j / up) for j in range(up + 1) for i in range(across + 1)]' + #10 +
+    'faces = [(j * (across + 1) + i, j * (across + 1) + i + 1, (j + 1) * (across + 1) + i + 1, (j + 1) * (across + 1) + i)' + #10 +
+    '         for j in range(up) for i in range(across)]' + #10 +
+    'mesh = bpy.data.meshes.new("Strip")' + #10 +
+    'mesh.from_pydata(points, [], faces)' + #10 +
+    'strip = bpy.data.objects.new("Strip", mesh)' + #10 +
+    'bpy.context.scene.collection.objects.link(strip)' + #10 +
+    'drape.add_flat_shape(strip, {index: Vector(point) * %s for index, point in enumerate(points)})' + #10 +
+    'options = argparse.Namespace(mass=None, quality=drape.CLOTH_QUALITY, sewing_force=drape.SEWING_FORCE,' + #10 +
+    '                             sewing_frames=drape.SEWING_FRAMES, frames=%d)' + #10 +
+    'drape.add_cloth(strip, [drape.DEFAULT_FABRIC] * len(points), options, False, None)' + #10 +
+    'widths = []' + #10 +
+    'for frame in (1, options.frames):' + #10 +
+    '    bpy.context.scene.frame_set(frame)' + #10 +
+    '    evaluated = strip.evaluated_get(bpy.context.evaluated_depsgraph_get())' + #10 +
+    '    shape = evaluated.to_mesh()' + #10 +
+    '    widths.append((shape.vertices[across].co - shape.vertices[0].co).length / drape.METRES_PER_MM)' + #10 +
+    '    evaluated.to_mesh_clear()' + #10 +
+    'json.dump(widths, open(out, "w"))' + #10;
+  // Rest shape and frames: with no gravity while it sews, the strip shrinks
+  // most of the way to its rest width
+  REST_SCALE = '0.8';
+  FRAMES = 20;
+  Width = 400;
+  SHRUNK = 360;
+var
+  Blender, Folder, Test, Widths, Output, Text, Err: string;
+  Read: TJSONData;
+begin
+  Blender := FindBlender('');
+  if Blender = '' then
+    Ignore('Blender is not installed');
+  Folder := IncludeTrailingPathDelimiter(GetTempDir) + 'sloper-rest-shape-' + IntToStr(Random(MaxInt));
+  AssertTrue(ForceDirectories(Folder));
+  Test := ConcatPaths([Folder, 'strip.py']);
+  Widths := ConcatPaths([Folder, 'widths.json']);
+  Read := nil;
+  try
+    AssertTrue(Err, WriteTextFile(Test, Format(STRIP_TEST, [REST_SCALE, FRAMES]), Err));
+    AssertTrue(Output, RunCommand(Blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python', Test,
+      '--', TAppPaths.BlenderScriptFile, Widths], Output));
+    AssertTrue(Err, ReadTextFile(Widths, Text, Err));
+    Read := GetJSON(Text);
+    // The script's metres in single precision, back in mm
+    AssertNear('starts as its basis shape', Width, Read.Items[0].AsFloat, LOOSE_TOLERANCE);
+    AssertTrue(Format('shrinks towards its rest shape: %.1f mm', [Read.Items[1].AsFloat]), Read.Items[1].AsFloat < SHRUNK);
+  finally
+    FreeAndNil(Read);
+    DeleteFile(Test);
+    DeleteFile(Widths);
+    RemoveDir(Folder);
+  end;
+end;
+
 initialization
   RegisterTest(TTestDrapeExport);
+
 end.
