@@ -176,6 +176,16 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
     - With `--run`, it prints once Blender has finished.
     - `--json` prints it as JSON, stretch in percent and ease in mm. It is refused with `--run`, as Blender's progress is printed too.
     - No export, no result, or a result of another export: a message saying to drape it in Blender, and exit code 1.
+- **The fit view file** (#451), for the web drape viewer. It holds what is needed to look at a drape's fit, already worked out, and no pattern.
+  - `NAME.fitview.json`, format `fit-view`, with a schema and limits as the result has: 256 MB, at most 5000 copies, 200,000 vertices a copy, and numbers within `DRAPE_MAX_NUMBER`.
+  - Top level: the drape's `name`, the result's `frame`, and `units` mm.
+  - Each copy: its `name` and material `colour`; its draped `vertices` (x, y, z, as the result gives them); its flat `points` as drafted (the mesh, a fold piece opened out); its `triangles`, indexes into both; the `stretch` of each triangle, largest and smallest; the `ease` at each vertex, left out without a body; and its `summary`, the Fit tab's lines as text.
+  - `body`: the body's `vertices` and `triangles`, in the same frame. Left out when the drape has no body, or when asked to, as a body made from a client's measurements is personal.
+  - It holds no formulas, patterns or measurement values.
+  - Written from `DrapeFitReport`, so it is refused, with the same messages, when there is no matching result.
+  - **The drape app**: File → Export Fit View…, enabled when the Fit tab shows a result. It asks whether to include the body, when there is one.
+  - **`opensloper-cli drape DRAPE --fit-view=FILE`** writes it from the last result, as `--fit` reads it; `--without-body` leaves the body out.
+  - Read by the web drape viewer ([Web version](web-version.md)), and checked by `opensloper-cli validate`.
 - **Re-draping from the last result** (`Sloper.Core.DrapeRestart`, #202). After a change, each new vertex starts where the old drape put the same place of the fabric.
   - The old export and the new are described alike (`TRestartExport`): each copy's source, piece and copy, its flat mesh in the piece's own frame (anchor at the origin, a mirrored copy mirrored, as the OBJ's UVs give it), and which copies each seam sews.
   - `RestartStarts` matches the new copies to the old by source, piece and copy, not by order, and gives each new copy's starting vertices.

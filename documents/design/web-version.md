@@ -18,10 +18,29 @@ The editor runs in the browser, since sending every drag to the server would mak
 
 - The browser cannot run Blender. A web drape would mean downloading the export, running Blender locally and uploading the result.
 - Drape users need Blender installed, so they have the desktop app. The web beta is for sewists who want nothing to install.
-- A 3D view and placement editor would be a large piece of TypeScript.
+- A 3D placement editor would be a large piece of TypeScript.
 - Simulating cloth in the browser would break the rule that the apps have no cloth solver.
-- A viewer for a drape's result is a future idea (see [Open items](open-items.md)).
 - So the design app's View → Fit Map, which reads a drape's result, is desktop-only too.
+- A drape can still be looked at on the web: the drape viewer (below) shows a fit view file the drape app writes.
+
+## Drape viewer
+
+`/drape/` shows a drape's result and its fit maps, with no editing (#451). A designer can share how a garment fits with a sewist who has no Blender.
+
+- **It opens a fit view file** (`NAME.fitview.json`, see [Drape app](drape-app.md)), not the drape's own files.
+  - To work out the maps itself, the browser would need the drape file, every pattern and its measurements, the scene, the pieces OBJ, the result and the mesher.
+  - A fit view holds what is needed to look, already worked out, and no pattern. So a fit can be shared without the pattern.
+- **Opening.** Open… or a file dropped on the page. Nothing is uploaded.
+  - The engine checks the file's schema and limits with the Automation API's `validate`, which takes a file's `text` and answers as `opensloper-cli validate --json` does.
+  - The page then reads the JSON itself, as it holds only meshes, numbers and text.
+- **The 3D view** draws the draped copies and the body with WebGL: one shader with a colour for each vertex, and a depth buffer.
+  - No library: three.js would add about 600 KB for one coloured mesh.
+  - Drawing back to front on a 2D canvas, as the desktop does, is too slow at a fine spacing (160,000 vertices).
+  - Gestures as in the drape app: drag to orbit, middle button to pan, wheel to zoom, and the same fixed views.
+  - Colour by stretch, by ease, or plain in each copy's material colour, with a legend. The body can be shown or hidden.
+- **The pieces list** at the side gives each copy's summary, as the Fit tab does. Clicking one highlights it in the view and shows its flat map: its mesh as drafted, coloured as in the view.
+- **Colours** come from one source: the stretch and ease scales are copied into `web/src/editor/fitColours.ts`, kept the same as `StretchColour` and `EaseColour`, and a web unit test checks them.
+- A bundled example: the skirt block's drape, from a real Blender run.
 
 ## Engine
 
@@ -241,7 +260,7 @@ A file in the library is a `StoredFile` of its path, name and the version it was
 
 ## Editor
 
-A TypeScript single-page app per job, as on the desktop, sharing one engine module. Each is its own page, built into `web/out/design`, `web/out/measurements` and `web/out/publish`. opensloper.com serves them at `/design/`, `/measurements/` and `/publish/`. Drafting comes first, opening measurement files the user supplies. The measurements editor follows on the same structure, then publish. There are no measurement forms on the server.
+A TypeScript single-page app per job, as on the desktop, sharing one engine module. Each is its own page, built into `web/out/design`, `web/out/measurements` and `web/out/publish`, and the drape viewer into `web/out/drape`. opensloper.com serves them at `/design/`, `/measurements/`, `/publish/` and `/drape/`. Drafting comes first, opening measurement files the user supplies. The measurements editor follows on the same structure, then publish. There are no measurement forms on the server.
 
 - The canvas draws from the computed geometry the engine reports (Canvas2D, WebGL if needed), not from `render`'s SVG.
 - Tools, shortcuts, snapping, undo steps and colours match the desktop, following these design files.
@@ -596,7 +615,7 @@ Every one takes `unit`, the table's: mm (the default), cm or in; a bad one is re
 
 ## Hosting
 
-The apps are the files in `web/out/design`, `web/out/publish` and `web/out/measurements`. They are plain static files, so any web server can host them, and the GPL lets anyone do so.
+The apps are the files in `web/out/design`, `web/out/publish`, `web/out/measurements` and `web/out/drape`. They are plain static files, so any web server can host them, and the GPL lets anyone do so.
 
 - `.wasm` files must be sent as `application/wasm`.
 - A host should send the security headers the apps are built for:
