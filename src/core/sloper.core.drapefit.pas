@@ -162,6 +162,10 @@ type
     Frame: integer;
     HasBody: boolean;
     Pieces: TFitMapPieceArray;
+    // The files it is read from, so a change to any is seen: the drape, its
+    // patterns and measurements, its body's measurements, the scene and the
+    // result
+    Files: array of string;
   end;
 
   // The body's surface, for distances to it. Triangles are kept in a grid of
@@ -534,10 +538,10 @@ function TBodySurface.CellDistance(const Point: TVec3; AX, AY, AZ: integer): dou
 
   function Gap(Value, Lowest: double; Cell: integer): double;
   var
-    Low: double;
+    Lower: double;
   begin
-    Low := Lowest + Cell * FCellSize;
-    Result := Max(Max(Low - Value, Value - (Low + FCellSize)), 0);
+    Lower := Lowest + Cell * FCellSize;
+    Result := Max(Max(Lower - Value, Value - (Lower + FCellSize)), 0);
   end;
 
 begin

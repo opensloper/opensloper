@@ -139,6 +139,9 @@ type
     // The files the fit map was read from, with their ages, to read it again
     // when one changes
     FFitMapStamp: string;
+    // The files the map was last read from, with the drape's other patterns
+    // and the body's measurements, as PatternFitMap gives them
+    FFitMapFiles: array of string;
     FRoleActions: array[TEdgeRole] of TAction;
     FRoleBox: TComboBox;
     FSidePanel: TSideTabs;
@@ -1218,16 +1221,19 @@ begin
 end;
 
 // The pattern's own drape, its result, the pattern and its measurements as
-// saved: a change to any can change the map
+// saved, and every file the map was read from: a change to any can change
+// the map
 function TMainForm.FitMapStamp: string;
 var
-  DrapeFile: string;
+  DrapeFile, Each: string;
 begin
   if FDocument.FileName = '' then
     Exit('');
   DrapeFile := PatternDrapeFile(FDocument.FileName);
   Result := string.Join('|', [FDocument.FileName, IntToStr(FileAge(FDocument.FileName)), IntToStr(FileAge(DrapeFile)),
     IntToStr(FileAge(DrapeExportFiles(DrapeExportTarget(DrapeFile)).Draped)), IntToStr(FileAge(FDocument.MeasurementPath))]);
+  for Each in FFitMapFiles do
+    Result := Result + '|' + IntToStr(FileAge(Each));
 end;
 
 procedure TMainForm.ReadFitMap;
@@ -1238,9 +1244,10 @@ var
   Piece: TFitMapPiece;
 begin
   Map := Default(TFitMap);
-  FFitMapStamp := FitMapStamp;
+  FFitMapFiles := nil;
   if FCanvas.FitMapKind = fmOff then
   begin
+    FFitMapStamp := FitMapStamp;
     FCanvas.SetFitMap(Map, '');
     Exit;
   end;
@@ -1264,6 +1271,9 @@ begin
   else
     Title := rsFitMapEaseTitle;
   FCanvas.SetFitMap(Map, Title);
+  // Read or not, a change to any of its files may change what it says
+  FFitMapFiles := Map.Files;
+  FFitMapStamp := FitMapStamp;
   // The files are beside the pattern, so their folder goes without saying
   if FDocument.FileName <> '' then
     Err := StringReplace(Err, ExtractFilePath(ExpandFileName(FDocument.FileName)), '', [rfReplaceAll]);

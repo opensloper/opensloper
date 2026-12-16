@@ -477,11 +477,18 @@ end;
 // hash as placed
 procedure ExportTexts(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double;
   out Scene, Pieces, Body: string);
+var
+  Hash, Placement: string;
 begin
   Pieces := DrapePiecesOBJ(Drape, Exported);
   Body := ExportBodyText(Exported);
-  Scene := SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing, DrapeExportHash(SceneText(Drape, Exported, PiecesFile,
-    BodyFile, Spacing, '', ''), Pieces, Body), PlacedHash(Drape, Exported, PiecesFile, BodyFile, Spacing));
+  Hash := DrapeExportHash(SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing, '', ''), Pieces, Body);
+  // An export as placed is its own: its meshes need not be written again
+  if (Length(Exported.Starts) = 0) and (Exported.SewingFrames = DEFAULT_SEWING_FRAMES) then
+    Placement := Hash
+  else
+    Placement := PlacedHash(Drape, Exported, PiecesFile, BodyFile, Spacing);
+  Scene := SceneText(Drape, Exported, PiecesFile, BodyFile, Spacing, Hash, Placement);
 end;
 
 function DrapeSceneText(Drape: TDrape; const Exported: TDrapeExport; const PiecesFile, BodyFile: string; Spacing: double): string;
@@ -996,10 +1003,21 @@ begin
   end;
   Drape := TDrape.Create;
   try
+    Map.Files := [DrapeFile];
     Result := Drape.LoadFromFile(DrapeFile, ErrorMessage);
     if not Result then
       Exit;
     Drape.LoadSources;
+    Map.Files := [DrapeFile, DrapeExportTarget(DrapeFile), DrapeExportFiles(DrapeExportTarget(DrapeFile)).Draped];
+    if Drape.Body.MeasurementFile <> '' then
+      Insert(ResolveSourcePath(DrapeFile, Drape.Body.MeasurementFile), Map.Files, Length(Map.Files));
+    for Source in Drape.Sources do
+    begin
+      if Source.PatternPath <> '' then
+        Insert(Source.PatternPath, Map.Files, Length(Map.Files));
+      if Source.MeasurementPath <> '' then
+        Insert(Source.MeasurementPath, Map.Files, Length(Map.Files));
+    end;
     Result := DrapeFitReport(Drape, DrapeExportTarget(DrapeFile), Report, ErrorMessage);
     if not Result then
       Exit;

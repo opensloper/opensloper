@@ -154,7 +154,7 @@ type
     function CellOf(const APoint: TVec2; out Column, Row: integer): boolean;
     procedure Consider(Index: integer; const APoint: TVec2);
   public
-    constructor Create(const Low, High: TVec2; CellSize: double);
+    constructor Create(const Lower, Upper: TVec2; CellSize: double);
     destructor Destroy; override;
     // Adds the point and returns its index
     function Insert(const APoint: TVec2): integer;
@@ -172,21 +172,21 @@ begin
     Result := int64(From) shl 32 or int64(Onto);
 end;
 
-constructor TDelaunay.Create(const Low, High: TVec2; CellSize: double);
+constructor TDelaunay.Create(const Lower, Upper: TVec2; CellSize: double);
 var
   Middle: TVec2;
   Size: double;
 begin
   FCellSize := Max(CellSize, EPSILON);
-  FOrigin := Low;
-  FColumns := Max(1, Ceil((High.X - Low.X) / FCellSize) + 1);
-  FRows := Max(1, Ceil((High.Y - Low.Y) / FCellSize) + 1);
+  FOrigin := Lower;
+  FColumns := Max(1, Ceil((Upper.X - Lower.X) / FCellSize) + 1);
+  FRows := Max(1, Ceil((Upper.Y - Lower.Y) / FCellSize) + 1);
   SetLength(FCells, FColumns * FRows);
   FBig := TIndexList.Create;
   FBoundary := TEdgeCounts.Create;
   FCavity := TIndexList.Create;
-  Middle := (Low + High) * 0.5;
-  Size := Max(Max(High.X - Low.X, High.Y - Low.Y), 1) * SUPER_TRIANGLE_SCALE;
+  Middle := (Lower + Upper) * 0.5;
+  Size := Max(Max(Upper.X - Lower.X, Upper.Y - Lower.Y), 1) * SUPER_TRIANGLE_SCALE;
   FPoints := [Vec2(Middle.X - Size, Middle.Y - Size), Vec2(Middle.X + Size, Middle.Y - Size), Vec2(Middle.X, Middle.Y + Size)];
   FPointCount := 3;
   AddTriangle(0, 1, 2);
@@ -397,25 +397,25 @@ end;
 // The point Along a polyline, given the length to each of its points
 function PointAlong(const Run: TVec2Array; const Lengths: TDoubleArray; Along: double): TVec2;
 var
-  Low, High, Middle: integer;
+  Lower, Upper, Middle: integer;
   Segment: double;
 begin
   // The last segment starting at or before Along
-  Low := 0;
-  High := System.High(Run) - 1;
-  while Low < High do
+  Lower := 0;
+  Upper := High(Run) - 1;
+  while Lower < Upper do
   begin
-    Middle := (Low + High + 1) div 2;
+    Middle := (Lower + Upper + 1) div 2;
     if Lengths[Middle] <= Along then
-      Low := Middle
+      Lower := Middle
     else
-      High := Middle - 1;
+      Upper := Middle - 1;
   end;
-  Segment := Lengths[Low + 1] - Lengths[Low];
+  Segment := Lengths[Lower + 1] - Lengths[Lower];
   if Segment > EPSILON then
-    Result := Lerp(Run[Low], Run[Low + 1], EnsureRange((Along - Lengths[Low]) / Segment, 0, 1))
+    Result := Lerp(Run[Lower], Run[Lower + 1], EnsureRange((Along - Lengths[Lower]) / Segment, 0, 1))
   else
-    Result := Run[Low];
+    Result := Run[Lower];
 end;
 
 // How far the polyline strays between From and Till (lengths along it) from
@@ -527,25 +527,25 @@ type
     Cells: array of TIndexArray;
   end;
 
-function BuildEdgeGrid(const Outline: TVec2Array; const Low, High: TVec2; Reach: double): TEdgeGrid;
+function BuildEdgeGrid(const Outline: TVec2Array; const Lower, Upper: TVec2; Reach: double): TEdgeGrid;
 var
   Index, Column, Row, FirstColumn, LastColumn, FirstRow, LastRow: integer;
   Start, Finish: TVec2;
 begin
-  Result.Origin := Low;
+  Result.Origin := Lower;
   Result.CellSize := Max(Reach, EPSILON);
-  Result.Columns := Max(1, Ceil((High.X - Low.X) / Result.CellSize) + 1);
-  Result.Rows := Max(1, Ceil((High.Y - Low.Y) / Result.CellSize) + 1);
+  Result.Columns := Max(1, Ceil((Upper.X - Lower.X) / Result.CellSize) + 1);
+  Result.Rows := Max(1, Ceil((Upper.Y - Lower.Y) / Result.CellSize) + 1);
   Result.Cells := nil;
   SetLength(Result.Cells, Result.Columns * Result.Rows);
-  for Index := 0 to System.High(Outline) do
+  for Index := 0 to High(Outline) do
   begin
     Start := Outline[Index];
     Finish := Outline[(Index + 1) mod Length(Outline)];
-    FirstColumn := Max(0, Floor((Min(Start.X, Finish.X) - Reach - Low.X) / Result.CellSize));
-    LastColumn := Min(Result.Columns - 1, Floor((Max(Start.X, Finish.X) + Reach - Low.X) / Result.CellSize));
-    FirstRow := Max(0, Floor((Min(Start.Y, Finish.Y) - Reach - Low.Y) / Result.CellSize));
-    LastRow := Min(Result.Rows - 1, Floor((Max(Start.Y, Finish.Y) + Reach - Low.Y) / Result.CellSize));
+    FirstColumn := Max(0, Floor((Min(Start.X, Finish.X) - Reach - Lower.X) / Result.CellSize));
+    LastColumn := Min(Result.Columns - 1, Floor((Max(Start.X, Finish.X) + Reach - Lower.X) / Result.CellSize));
+    FirstRow := Max(0, Floor((Min(Start.Y, Finish.Y) - Reach - Lower.Y) / Result.CellSize));
+    LastRow := Min(Result.Rows - 1, Floor((Max(Start.Y, Finish.Y) + Reach - Lower.Y) / Result.CellSize));
     for Row := FirstRow to LastRow do
       for Column := FirstColumn to LastColumn do
         Insert(Index, Result.Cells[Row * Result.Columns + Column], Length(Result.Cells[Row * Result.Columns + Column]));
@@ -605,34 +605,34 @@ end;
 // clear of it
 function InnerPoints(const Outline: TVec2Array; Spacing: double): TVec2Array;
 var
-  Low, High, Point: TVec2;
+  Lower, Upper, Point: TVec2;
   RowStep, Reach: double;
   Row, Crossing, Count: integer;
   Crossings: TDoubleArray;
   Grid: TEdgeGrid;
 begin
   Result := nil;
-  Low := Outline[0];
-  High := Outline[0];
+  Lower := Outline[0];
+  Upper := Outline[0];
   for Point in Outline do
   begin
-    Low := Vec2(Min(Low.X, Point.X), Min(Low.Y, Point.Y));
-    High := Vec2(Max(High.X, Point.X), Max(High.Y, Point.Y));
+    Lower := Vec2(Min(Lower.X, Point.X), Min(Lower.Y, Point.Y));
+    Upper := Vec2(Max(Upper.X, Point.X), Max(Upper.Y, Point.Y));
   end;
   Reach := Spacing * MIN_INNER_DISTANCE_SHARE;
-  Grid := BuildEdgeGrid(Outline, Low, High, Reach);
+  Grid := BuildEdgeGrid(Outline, Lower, Upper, Reach);
   RowStep := Spacing * Sqrt(3) / 2;
   Row := 0;
   Count := 0;
-  Point.Y := Low.Y + RowStep / 2;
-  while Point.Y < High.Y do
+  Point.Y := Lower.Y + RowStep / 2;
+  while Point.Y < Upper.Y do
   begin
     Crossings := RowCrossings(Outline, Point.Y);
     Crossing := 0;
-    Point.X := Low.X + Spacing / 2 * (1 + Ord(Odd(Row)));
-    while Point.X < High.X do
+    Point.X := Lower.X + Spacing / 2 * (1 + Ord(Odd(Row)));
+    while Point.X < Upper.X do
     begin
-      while (Crossing <= System.High(Crossings)) and (Crossings[Crossing] <= Point.X) do
+      while (Crossing <= High(Crossings)) and (Crossings[Crossing] <= Point.X) do
         Inc(Crossing);
       // An odd number of crossings to the left is inside
       if Odd(Crossing) and not NearOutline(Grid, Outline, Point, Reach) then
