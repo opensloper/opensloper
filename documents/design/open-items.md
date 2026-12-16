@@ -79,7 +79,7 @@ Agreed, but not built.
     - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
     - `wrap`: true by default. The piece is curved around the body.
   - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
-  - Built so far (C1 to C6): the zones and their points, placements with a zone in the drape file and `set_placement`, the wrap in the export, the flat rest shape in Blender, the drape app's Properties tab and 3D view, which draws a wrapped piece curved, and Guess Placements choosing torso zones (drape-app.md).
+  - Built so far (C1 to C7): the zones and their points, placements with a zone in the drape file and `set_placement`, the wrap in the export, the flat rest shape in Blender, the drape app's Properties tab and 3D view, which draws a wrapped piece curved, Guess Placements choosing torso zones (drape-app.md), and the user guide's Place a piece in a zone of the body, with a drape step in the skirt block tutorial.
     - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
     - The point of the piece on the zone point is its anchor, except on a fold: there it is the fold line level with the anchor, so the piece opened out is centred on the zone.
     - Without `wrap` the piece lies flat: that point on the zone point, the right side facing out, the top up the part, then turned by `spin`.

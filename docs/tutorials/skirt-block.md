@@ -602,6 +602,27 @@ click on its front side to pick the front.
 
 Every side matches its partner, so the status bar shows no problems.
 
+## 7. Drape it
+
+Save the pattern and choose File → Drape… (++ctrl+d++). The drape app opens
+with the skirt guessed onto the body:
+
+- the front on the centre front, its fold down the middle;
+- the two backs either side of the centre back, meeting there;
+- the waist just below the body's waist.
+
+Turn the view round the body, or use View → Back, to see the backs.
+
+Click the front, and open the Properties tab. Under **Zone of the body** it is
+in **Torso front**, at a level such as `#crotch + 5`: the middle of its fold is
+5 mm above the body's crotch line. The two backs are in **Torso back**, at the
+same level, about 45° either side of the centre.
+
+Because the pieces are placed in zones, they follow the body. Change the
+skirt's measurements, save them, and the drape moves the pieces to the new
+body. See [Place a piece in a zone of the body](../drape/placing.md#place-a-piece-in-a-zone-of-the-body)
+for each setting, and [Drape in Blender](../drape/blender.md) to see it hang.
+
 ## What next
 
 <!-- tour-step {
@@ -611,7 +632,7 @@ Every side matches its partner, so the status bar shows no problems.
 
 - Change the measurements, or the ease, and watch the whole block follow.
 - Open File → Publish… to lay the pieces out and print them.
-- Open File → Drape… to see the skirt on a body and drape it in Blender: the
-  example's drape file, beside the pattern, has the pieces placed already.
+- Drape the example's skirt in Blender: its drape file, beside the pattern,
+  has the pieces placed already.
 - Read [Measurements and formulas](../design/formulas.md) and
   [Pieces](../design/pieces.md) for more on each step.

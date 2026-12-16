@@ -39,6 +39,61 @@ left, Y towards its back, Z up from the floor) and its **turn** in degrees
 about X, then Y, then Z. These are the numbers Blender uses for an object's
 rotation.
 
+## Place a piece in a zone of the body
+
+A piece can be placed in a **zone** of the body instead of at a position. It
+then follows the body: change the measurements or the size, and the piece
+moves with it. The guess places pieces in zones.
+
+Select the piece, and on the Properties tab choose a zone under **Zone of the
+body**:
+
+| Zone | Where |
+| --- | --- |
+| Torso front, back, left and right | Round the torso, from the crotch to the neck |
+| Left and right arm, front and back | Down an arm, from the armhole to the wrist |
+| Left and right leg, front and back | Down a leg, from the crotch to the ankle |
+| None: placed freely | Leaves the zone; the piece stays where its zone put it, flat |
+
+Then set where in the zone it goes:
+
+| Setting | What it does |
+| --- | --- |
+| **Level** | How high, in mm, as a formula. On the torso it is a height; on an arm or leg it is how far down the limb. The zone's named levels are its variables, such as `#waist - 50` |
+| **Round the body** | Degrees round from the zone's centre. From the front, 90 reaches the body's left side |
+| **Spin in its own plane** | Degrees the piece turns flat, as for a piece cut on the bias |
+| **Clearance** | How far off the body the piece goes. Tick **The drape's gap** to use the gap from the Patterns tab |
+| **Wrap round the body** | Curves the piece round the body; untick it to lay the piece flat |
+
+Each zone has its own named levels, which are always on the body:
+
+| Zone | Named levels |
+| --- | --- |
+| Torso | `#crotch`, `#hip`, `#high_hip`, `#waist`, `#bust`, `#armpit`, `#shoulder`, `#neck` |
+| Arms | `#elbow`, `#wrist` |
+| Legs | `#knee`, `#calf`, `#ankle` |
+
+A level can also use the body's measurements, such as `@height_waist`. The
+value in mm shows under the formula, or why it cannot be worked out.
+
+The level and the angle place one point of the piece: the middle of its
+grainline, or its middle if it has none. For a piece on a fold it is the
+point on the fold level with that. So a piece on a
+fold at 0° is centred on the zone.
+
+A wrapped piece keeps its lengths, as fabric does. Past a quarter of the way
+round the body it goes on flat, so a wide piece does not overlap itself. In
+Blender the piece starts curved, but the flat piece is its shape at rest.
+
+Dragging a piece in a zone, or typing its position or turn, places it freely
+again, flat. Undo puts it back in the zone.
+
+The Problems tab lists a piece whose zone cannot be used:
+
+- its level cannot be worked out, such as a name from another zone;
+- its level is past the zone's end: the piece is kept at the end;
+- it is on an arm and the body has no arms, or there is no body.
+
 ## Align to a seam
 
 The Properties tab lists the seams that join the selected piece to placed
