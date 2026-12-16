@@ -77,6 +77,8 @@ type
     // file or measurements, which come as text after
     procedure TestOpenText;
     procedure TestSaveText;
+    // The web drape viewer checks a fit view as opensloper-cli validate does
+    procedure TestValidate;
     // A set given as text is never written: the file it names may not exist
     procedure TestMeasurementsTextNotWritten;
     procedure TestOpenNeedsPathOrText;
@@ -190,7 +192,7 @@ type
 implementation
 
 uses
-  base64, Sloper.Output.Layout, Sloper.Core.Geometry,
+  base64, Sloper.Output.Layout, Sloper.Core.Geometry, Sloper.Core.FileInfo, Sloper.Core.FitView, Sloper.API.Validate,
   Sloper.Core.Arrange, Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Variables,
   Sloper.Core.Draft, Sloper.Core.PieceDetect, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Features;
 
@@ -1175,6 +1177,36 @@ begin
   AssertNear('the edit kept', 20, Answer.Get('value', 0.0), EXACT_TOLERANCE);
   AssertTrue('the file untouched', ReadTextFile(FPatternPath, Text, FAskedToWrite));
   AssertEquals('still ten', 0, Pos('"20"', Text));
+end;
+
+procedure TTestAPI.TestValidate;
+
+  procedure CheckProblem(const Params, Problem: string);
+  begin
+    Call('validate', Params);
+    AssertFalse('not valid: ' + Params, Answer.Get('valid', True));
+    AssertEquals('one problem', 1, Answer.Arrays['problems'].Count);
+    AssertEquals(Problem, Answer.Arrays['problems'].Strings[0]);
+  end;
+
+var
+  Text, Err: string;
+  Info: TFileFormatInfo;
+begin
+  AssertTrue(FindFileFormatInfo(FIT_VIEW_FORMAT, Info));
+  Call('validate', '{"text": "' + StringToJSONString(Info.Example) + '"}');
+  AssertTrue('the example', Answer.Get('valid', False));
+  AssertNull('no problems', Answer.Find('problems'));
+  // A pattern says its format too; given it, the text need not say
+  AssertTrue(ReadTextFile(FPatternPath, Text, Err));
+  Call('validate', '{"text": "' + StringToJSONString(Text) + '", "format": "pattern"}');
+  AssertTrue('the pattern', Answer.Get('valid', False));
+  CheckProblem('{"text": "{}"}', rsValidateNoFormat);
+  CheckProblem('{"text": "' + StringToJSONString('{"format": "tour"}') + '"}', Format(rsValidateUnknownFormat, ['tour']));
+  CheckProblem('{"text": "' + StringToJSONString(StringReplace(Info.Example, '"mm"', '"cm"', [])) + '"}',
+    Format(rsFitViewUnits, ['cm']));
+  Call('validate', '{}');
+  AssertEquals('text is needed', RPC_INVALID_PARAMS, ErrorCode);
 end;
 
 procedure TTestAPI.TestMeasurementsTextNotWritten;

@@ -248,6 +248,16 @@ resourcestring
   rsPackLeftOut = '%s; %d did not fit on the sheet and were set below it';
   rsProblemCount = 'Problems: %d';
   rsProblemCountBlocking = 'Problems: %d, %d stop printing';
+  rsDrapeViewTitle = 'OpenSloper Drape Viewer';
+  rsDrapeViewSummary = 'How a garment fits, from a fit view the drape app exports.';
+  rsDrapeViewOpenHint = 'Open a fit view (.fitview.json), which the drape app exports';
+  rsDrapeViewEmpty = 'Open a fit view, or drop one here. The drape app exports one from File, Export Fit View.';
+  rsDrapeViewNotAView = '%s is not a fit view (.fitview.json)';
+  rsDrapeViewTooLarge = '%s is larger than %d MB, the most a fit view may be';
+  rsDrapeViewOpened = 'Opened %s: %d pieces at frame %d';
+  rsDrapeViewOpenFailed = 'Could not open %s: %s';
+  rsDrapeViewPieces = 'Pieces';
+  rsDrapeViewPieceHint = 'Highlight this piece';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
   rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
   rsMeasureExamplePerson = 'One person (Sam)';
@@ -548,7 +558,11 @@ begin
     Sloper.Editor.Captions.rsTourHideMarker, Sloper.Editor.Captions.rsTourShowMarker, Sloper.Editor.Captions.rsTourMarkerHint,
     Sloper.Editor.Captions.rsTourSpeed, Sloper.Editor.Captions.rsTourSpeedHint, Sloper.Editor.Captions.rsTourSpeedValue,
     Sloper.Editor.Captions.rsTourFinished, Sloper.Editor.Captions.rsTourRebuild, Sloper.Editor.Captions.rsTourWayTool,
-    Sloper.Editor.Captions.rsTourWayToolNoKey, Sloper.Editor.Captions.rsTourWayCommand, Sloper.Editor.Captions.rsTourWayMenu, Sloper.Editor.Captions.rsClose];
+    Sloper.Editor.Captions.rsTourWayToolNoKey, Sloper.Editor.Captions.rsTourWayCommand, Sloper.Editor.Captions.rsTourWayMenu, Sloper.Editor.Captions.rsClose,
+    Sloper.API.WebText.rsDrapeViewTitle, Sloper.API.WebText.rsDrapeViewSummary, Sloper.API.WebText.rsDrapeViewOpenHint,
+    Sloper.API.WebText.rsDrapeViewEmpty, Sloper.API.WebText.rsDrapeViewNotAView, Sloper.API.WebText.rsDrapeViewTooLarge,
+    Sloper.API.WebText.rsDrapeViewOpened, Sloper.API.WebText.rsDrapeViewOpenFailed, Sloper.API.WebText.rsDrapeViewPieces,
+    Sloper.API.WebText.rsDrapeViewPieceHint];
 end;
 
 end.

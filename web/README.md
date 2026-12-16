@@ -18,7 +18,7 @@ app (issue #84), as `documents/design/web-version.md` describes them.
 | `src/publish/`      | The Publish app's page and `main.ts`, as `Sloper.Publish.MainForm`                                                                                           |
 | `src/measurements/` | The Measurements app's page, `main.ts` as `Sloper.Measurements.MainForm`, and its table (`measurementGrid.ts`)                                               |
 | `tests/`            | Unit tests (`*.test.ts`, run with `node --test`) and the browser tests (see below); `browser.ts` serves the apps for them                                    |
-| `bundle.ts`         | Bundles the pages with esbuild into `out/design`, `out/publish`, `out/measurements` and `engine/out/browser`                                                 |
+| `bundle.ts`         | Bundles the pages with esbuild into `out/design`, `out/publish`, `out/measurements`, `out/drape` and `engine/out/browser`                                    |
 
 ## The Design app
 
@@ -65,6 +65,13 @@ Built into `out/measurements`, step by step (`documents/design/open-items.md`).
 - **The table** has a row a measurement: its key, a value column a size, or one Value column, and its description. Every cell is edited in the grid. **Add**, **Delete**, **Up** and **Down** are over it.
 - **Show in** chooses mm, cm or inches.
 
+## The Drape viewer
+
+Built into `out/drape`, step by step (issue #451).
+
+- **Open**, or a file dropped on the page, takes a fit view (`NAME.fitview.json`), which the drape app exports. The engine checks it with `validate`.
+- **The pieces list** gives each copy's colour and summary. Clicking one highlights it.
+
 ## The Design and Publish apps
 
 - **File System Access**, in Chrome and Edge, saves files in place. It also finds a pattern's measurement file, or a layout's patterns, in a folder granted once. Other browsers upload and download files.
@@ -96,6 +103,7 @@ Or serve one app on its own:
 python3 -m http.server 8766 --bind 127.0.0.1 --directory web/out/design    # http://127.0.0.1:8766/
 python3 -m http.server 8767 --bind 127.0.0.1 --directory web/out/publish   # http://127.0.0.1:8767/
 python3 -m http.server 8768 --bind 127.0.0.1 --directory web/out/measurements   # http://127.0.0.1:8768/
+python3 -m http.server 8769 --bind 127.0.0.1 --directory web/out/drape   # http://127.0.0.1:8769/
 ```
 
 - Serve the app over HTTP. Its module worker does not load from `file://`.
@@ -103,6 +111,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory web/out/measurements   
 - In Design, open a `.sloper` file and choose its measurement file with it, or later with Measurements….
 - In Publish, open a `.slayout` with its patterns, or a pattern with its measurement file.
 - In Measurements, open a `.slm`, such as `docs/examples/measurements/size-table.slm`.
+- In the Drape viewer, open a `.fitview.json`, written by the drape app's Export Fit View… or `opensloper-cli drape --fit-view`.
 
 ## Testing
 

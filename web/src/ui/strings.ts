@@ -689,4 +689,18 @@ export const STRINGS = {
   tourWayMenu: (menu: string, command: string): string => fill('Sloper.Editor.Captions.rsTourWayMenu', menu, command),
   tourClose: 'Sloper.Editor.Captions.rsClose',
   tourCancel: 'Sloper.Editor.DeleteChoice.rsDeleteCancel',
+  // The Drape viewer, at /drape/ (issue #451)
+  drapeViewApp: 'Sloper.API.WebText.rsDrapeViewTitle',
+  drapeViewSummary: 'Sloper.API.WebText.rsDrapeViewSummary',
+  drapeViewOpenHint: 'Sloper.API.WebText.rsDrapeViewOpenHint',
+  drapeViewEmpty: 'Sloper.API.WebText.rsDrapeViewEmpty',
+  drapeViewNotAView: (name: string): string => fill('Sloper.API.WebText.rsDrapeViewNotAView', name),
+  drapeViewTooLarge: (name: string, megabytes: number): string =>
+    fill('Sloper.API.WebText.rsDrapeViewTooLarge', name, megabytes),
+  drapeViewOpened: (name: string, pieces: number, frame: number): string =>
+    fill('Sloper.API.WebText.rsDrapeViewOpened', name, pieces, frame),
+  drapeViewOpenFailed: (name: string, reason: string): string =>
+    fill('Sloper.API.WebText.rsDrapeViewOpenFailed', name, reason),
+  drapeViewPieces: 'Sloper.API.WebText.rsDrapeViewPieces',
+  drapeViewPieceHint: 'Sloper.API.WebText.rsDrapeViewPieceHint',
 };

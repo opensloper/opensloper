@@ -118,7 +118,7 @@ type
 implementation
 
 uses
-  Classes, Math, Process, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units,
+  Classes, Math, Process, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units, Sloper.API.Validate,
   Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.BodyForm, Sloper.Core.AppPaths,
   Sloper.Output.BlenderRun, Sloper.Core.Settings,

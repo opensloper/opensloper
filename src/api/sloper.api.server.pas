@@ -87,6 +87,7 @@ type
     // Cancels the open change and raises the pattern's reason for refusing it
     function DoOpen(Params: TJSONObject): TJSONData;
     function DoSave(Params: TJSONObject): TJSONData;
+    function DoValidate(Params: TJSONObject): TJSONData;
     function DoUseMeasurements(Params: TJSONObject): TJSONData;
     function DoGetMeasurements: TJSONData;
     function DoMissingMeasurements: TJSONData;
@@ -338,7 +339,7 @@ uses
   Sloper.Core.Features,
   Sloper.Core.Settings, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.UnitConvert, Sloper.Core.Fragment, Sloper.Core.VariableImport, base64,
   Sloper.Output.DraftSVG, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Core.Garment, Sloper.Output.GarmentSVG, Sloper.Output.GarmentPNG,
-  Sloper.Output.LayoutExport, Sloper.Core.Version, Sloper.Core.SvgImport, Sloper.Core.TypeChange, Sloper.API.Methods;
+  Sloper.Output.LayoutExport, Sloper.Core.Version, Sloper.Core.SvgImport, Sloper.Core.TypeChange, Sloper.API.Methods, Sloper.API.Validate;
 
 const
   VARIABLE_TYPE = 'variable';
@@ -1121,6 +1122,24 @@ begin
     raise EApiError.Create(RPC_REFUSED, Format(rsApiSaveExtension, [ExtractFileName(Path)]));
   if FileExists(Path) and not IsPatternFile(Path) then
     raise EApiError.Create(RPC_REFUSED, Format(rsApiNotAPattern, [ExtractFileName(Path)]));
+end;
+
+// Checks a file's text as opensloper-cli validate --json does; the document
+// is not touched
+function TApiServer.DoValidate(Params: TJSONObject): TJSONData;
+var
+  Err, FormatName, Text: string;
+  Valid: boolean;
+begin
+  Text := RequireString(Params, 'text');
+  FormatName := OptionalString(Params, 'format');
+  if FormatName = '' then
+    Valid := FileFormatOf('', Text, FormatName, Err) and ValidText(FormatName, Text, Err)
+  else
+    Valid := ValidText(FormatName, Text, Err);
+  Result := TJSONObject.Create(['valid', Valid]);
+  if not Valid then
+    TJSONObject(Result).Add('problems', TJSONArray.Create([Err]));
 end;
 
 function TApiServer.DoSave(Params: TJSONObject): TJSONData;
@@ -3352,6 +3371,7 @@ begin
   case Method of
     'open': Result := DoOpen(Params);
     'save': Result := DoSave(Params);
+    'validate': Result := DoValidate(Params);
     'use_measurements': Result := DoUseMeasurements(Params);
     'get_measurements': Result := DoGetMeasurements;
     'arrange': Result := DoArrange(Params);
