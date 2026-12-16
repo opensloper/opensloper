@@ -214,6 +214,31 @@ The numbers are there too, for shaders and scripts:
 They are worked out as `--fit` works them out, so they agree with what it
 prints.
 
+## Sharing the fit
+
+File → **Export Fit View…** writes how the garment fits to one file,
+`skirt.fitview.json`, for the web drape viewer. Anyone can look at it there,
+with no Blender and nothing to install.
+
+- It holds the draped pieces, their stretch and ease, and the summary the
+  Fit tab shows.
+- It holds no pattern, formulas or measurements, so you can share a fit
+  without sharing the pattern.
+- It asks whether to include the body. The body is made from the drape's
+  measurements, so leave it out when they are a client's. The ease still
+  goes in.
+- It is there once the Fit tab shows a result, and not after a change to the
+  drape until you drape it again.
+
+From the command line, `--fit-view` writes the same file from the last
+result, and `--without-body` leaves the body out:
+
+```
+opensloper-cli drape skirt.sdrape --fit-view=skirt.fitview.json
+```
+
+With `--run`, it writes the file once Blender has finished.
+
 ## Examples
 
 Each [example pattern](../getting-started/examples.md) and tutorial pattern
