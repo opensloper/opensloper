@@ -338,7 +338,7 @@ uses
   LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
-  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm;
+  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits;
 
 const
   SIDE_WIDTH = 320;
@@ -710,6 +710,8 @@ begin
   FLevelEdit := TEdit.Create(Self);
   AddLabel(rsZoneLevel);
   PlaceRow(FLevelEdit);
+  // As long as a drape file may hold
+  FLevelEdit.MaxLength := FORMULA_MAX_LENGTH;
   FLevelEdit.OnEditingDone := @ZoneEditChange;
   FLevelValue := AddLabel('');
   FAroundEdit := AddSpin(rsZoneAround, -HALF_TURN, HALF_TURN, TURN_STEP);

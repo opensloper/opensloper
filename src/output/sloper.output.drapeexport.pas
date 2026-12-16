@@ -170,7 +170,7 @@ uses
   Generics.Collections, sha1, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Geometry3, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
   Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Materials, Sloper.Core.Garment, Sloper.Core.PatternSources, Sloper.Core.DrapePlacement, Sloper.Core.DrapeWrap,
-  Sloper.Core.Settings, Sloper.Core.Numeric;
+  Sloper.Core.Settings, Sloper.Core.Numeric, Sloper.Core.FileLimits;
 
 const
   // Decimals of a coordinate in an OBJ file: mm to a thousandth
@@ -672,7 +672,9 @@ begin
     end
     else if Line.StartsWith('vt ') then
     begin
-      if (Current < 0) or not ObjNumbers(Line, 2, Values) then
+      // A number so large the grid it is mapped with would overflow is not one
+      // it wrote
+      if (Current < 0) or not ObjNumbers(Line, 2, Values) or not ValidDrapeNumber(Values[0] / UV_PER_MM) or not ValidDrapeNumber(Values[1] / UV_PER_MM) then
         Exit(False);
       Insert(Vec2(Values[0] / UV_PER_MM, Values[1] / UV_PER_MM), Meshes[Current].Points, Length(Meshes[Current].Points));
     end
@@ -811,7 +813,8 @@ begin
     Reason := rsRestartNoExport
   else if not FileExists(Files.Draped) then
     Reason := rsRestartNoResult
-  else if not ReadTextFile(Files.Scene, OldScene, Err) or not ReadTextFile(Files.Pieces, OldPieces, Err) or not
+  else if not ReadTextFileWithin(Files.Scene, DRAPE_EXPORT_MAX_BYTES, rsLimitDrapeExport, OldScene, Err) or not
+    ReadTextFileWithin(Files.Pieces, DRAPE_EXPORT_MAX_BYTES, rsLimitDrapeExport, OldPieces, Err) or not
     RestartExportFromTexts(OldScene, OldPieces, Old, OldHash, Err) then
     Reason := rsRestartBadExport
   else if not LoadDrapeResult(Files.Draped, Draped, Err) then
@@ -892,7 +895,8 @@ begin
   Spacing := DEFAULT_MESH_SPACING;
   Hash := '';
   Placement := '';
-  Result := ReadTextFile(SceneFile, Text, ErrorMessage) and ParseJSONObject(Text, Root, ErrorMessage);
+  Result := ReadTextFileWithin(SceneFile, DRAPE_EXPORT_MAX_BYTES, rsLimitDrapeExport, Text, ErrorMessage) and
+    ParseJSONObject(Text, Root, ErrorMessage);
   if not Result then
     Exit;
   try

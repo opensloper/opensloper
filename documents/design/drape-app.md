@@ -135,7 +135,7 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - Colours are on points and face corners because those are what the viewport's Color: Attribute shows. The ranges are constants in the script until fabrics get a stretch limit.
   - They are stored after the frames are baked, as changing the mesh before would throw the simulated frames away.
 - **Reading the result** (`Sloper.Core.DrapeFit`). It reads the result and works out two fit maps for each copy.
-  - The result file has a schema and limits, as the drape file does: at most 5000 objects, 200,000 vertices an object and 256 MB.
+  - The result file has a schema and limits, as the drape file does: at most 5000 objects, 200,000 vertices an object, 256 MB, and coordinates within 1,000,000 mm (`DRAPE_MAX_NUMBER`).
   - A result is refused unless its hash is the current export's, and its objects and their vertices are as many as the export's. It is never shown on the wrong mesh.
   - The caller passes in the flat meshes (`MeshDrape`) and the export's hash (`DrapeExportHash`). So the core never reads the OBJ files or uses the output units.
   - **Stretch, for each triangle.** The drafted triangle is compared with the draped one.

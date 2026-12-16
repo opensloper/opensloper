@@ -36,6 +36,8 @@ type
     procedure TestTextCountsCharactersNotBytes;
     procedure TestListLength;
     procedure TestFileSize;
+    // A file over its limit is refused before it is read
+    procedure TestReadFileWithin;
     // The loaders refuse a file over a limit, naming the member
     procedure TestPatternVariableName;
     procedure TestPatternObjectMembers;
@@ -139,6 +141,28 @@ begin
   AssertFalse(CheckFileSize(StringOfChar(' ', MEASUREMENTS_MAX_BYTES + 1), MEASUREMENTS_MAX_BYTES, rsLimitMeasurements,
     Message));
   AssertEquals('The file is 4.1 MB; the most a measurement file can be is 4 MB', Message);
+end;
+
+procedure TTestFileLimits.TestReadFileWithin;
+const
+  BYTES_PER_MB = 1024 * 1024;
+var
+  FileName, Text, Message: string;
+begin
+  FileName := ConcatPaths([GetTempDir, 'opensloper-within-' + IntToStr(GetProcessID) + '.txt']);
+  AssertTrue(Message, WriteTextFile(FileName, StringOfChar(' ', BYTES_PER_MB + BYTES_PER_MB div 10), Message));
+  try
+    AssertTrue(Message, ReadTextFileWithin(FileName, 2 * BYTES_PER_MB, rsLimitDrapeExport, Text, Message));
+    AssertEquals('read whole', BYTES_PER_MB + BYTES_PER_MB div 10, Length(Text));
+    // Refused before it is read
+    AssertFalse(ReadTextFileWithin(FileName, BYTES_PER_MB, rsLimitDrapeExport, Text, Message));
+    AssertEquals('The file is 1.1 MB; the most a drape export can be is 1 MB', Message);
+    AssertEquals('nothing read', '', Text);
+    AssertFalse('missing', ReadTextFileWithin(FileName + '.gone', BYTES_PER_MB, rsLimitDrapeExport, Text, Message));
+    AssertTrue('says why', Message <> '');
+  finally
+    DeleteFile(FileName);
+  end;
 end;
 
 // The message loading Text as a pattern gives; it must fail

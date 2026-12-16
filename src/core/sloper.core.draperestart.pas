@@ -82,6 +82,8 @@ function RestartStarts(const Old, New: TRestartExport; const Draped: TDrapeResul
 // vertices draped: inside a triangle by its barycentric coordinates there,
 // outside the mesh by those in the nearest triangle, extended
 function MapOntoDraped(const Mesh: TFlatMesh; const Draped: TVec3Array; const Points: TVec2Array): TVec3Array;
+// The cells of the grid MapOntoDraped finds Mesh's triangles in, for tests
+function RestartGridCells(const Mesh: TFlatMesh): integer;
 
 resourcestring
   rsRestartOtherExport = 'The last result is from an earlier export';
@@ -105,6 +107,8 @@ const
   INSIDE_SLACK = 1e-9;
   // About how many triangles share a cell of the grid
   TRIANGLES_PER_CELL = 2;
+  // The most cells for each triangle, however wide and flat the mesh
+  CELLS_PER_TRIANGLE = 4;
 
 type
   TIndexArray = array of integer;
@@ -223,6 +227,10 @@ begin
   Width := Max(Highest.X - Result.Lowest.X, MIN_AREA);
   Height := Max(Highest.Y - Result.Lowest.Y, MIN_AREA);
   Result.Size := Max(Sqrt(Width * Height * TRIANGLES_PER_CELL / Max(1, Length(Mesh.Triangles))), MIN_AREA);
+  // A mesh wide and flat would need cells by the million, or more than an
+  // integer counts: larger cells keep them few
+  while (Int(Width / Result.Size) + 1) * (Int(Height / Result.Size) + 1) > Max(1, Length(Mesh.Triangles)) * CELLS_PER_TRIANGLE do
+    Result.Size := Result.Size * 2;
   Result.Across := Max(1, Ceil(Width / Result.Size));
   Result.Down := Max(1, Ceil(Height / Result.Size));
   SetLength(Result.Cells, Result.Across * Result.Down);
@@ -394,6 +402,11 @@ begin
     Starts[Index] := MapOntoDraped(Old.Objects[Before].Mesh, Draped.Objects[Before].Vertices, New.Objects[Index].Mesh.Points);
   end;
   Result := True;
+end;
+
+function RestartGridCells(const Mesh: TFlatMesh): integer;
+begin
+  Result := Length(BuildGrid(Mesh).Cells);
 end;
 
 end.

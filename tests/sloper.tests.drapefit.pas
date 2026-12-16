@@ -319,8 +319,11 @@ begin
   AssertEquals(Format(rsDrapeResultUnits, ['cm']), Err);
   AssertFalse('no hash', ReadDrapeResult(StringReplace(Good, '"hash"', '"other"', []), Draped, Err));
   AssertFalse('two numbers', ReadDrapeResult(StringReplace(Good, '[1, 2, 3]', '[1, 2]', []), Draped, Err));
-  AssertEquals(Format(rsDrapeResultBadVertex, [1, 1]), Err);
+  AssertEquals(Format(rsDrapeResultBadVertex, [1, 1, DRAPE_MAX_NUMBER]), Err);
   AssertFalse('a word', ReadDrapeResult(StringReplace(Good, '[1, 2, 3]', '[1, "2", 3]', []), Draped, Err));
+  // So large the fit's maths would overflow
+  AssertFalse('huge', ReadDrapeResult(StringReplace(Good, '[1, 2, 3]', '[1e150, 2, 3]', []), Draped, Err));
+  AssertEquals(Format(rsDrapeResultBadVertex, [1, 1, DRAPE_MAX_NUMBER]), Err);
   AssertFalse('no vertices', ReadDrapeResult(StringReplace(Good, '"vertices"', '"points"', []), Draped, Err));
   AssertEquals(Format(rsDrapeResultBadObject, [1]), Err);
   AssertEquals('left empty', 0, Length(Draped.Objects));

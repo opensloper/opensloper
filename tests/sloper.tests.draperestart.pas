@@ -51,6 +51,8 @@ type
     procedure TestRefusesOtherVertices;
     procedure TestRefusesCopiesAddedOrRemoved;
     procedure TestRefusesSeamSewingOthers;
+    // A mesh wide and flat, however wide, is found in a grid of a few cells
+    procedure TestFlatWideMeshFewCells;
   end;
 
 implementation
@@ -381,6 +383,22 @@ begin
   New := TwoCopies(GridMesh(0, 0, 150, 80, 10));
   New.Seams := nil;
   AssertRefused('no longer sewn', Old, New, Draped, Format(rsRestartSeamChanged, ['Centre']));
+end;
+
+procedure TTestDrapeRestart.TestFlatWideMeshFewCells;
+const
+  // The most cells a one-triangle mesh needs
+  FEW_CELLS = 16;
+var
+  Mesh: TFlatMesh;
+begin
+  Mesh := Default(TFlatMesh);
+  Mesh.Points := [Vec2(-1e6, 0), Vec2(1e6, 0), Vec2(0, 0)];
+  SetLength(Mesh.Triangles, 1);
+  Mesh.Triangles[0].First := 0;
+  Mesh.Triangles[0].Second := 1;
+  Mesh.Triangles[0].Third := 2;
+  AssertTrue('few cells', RestartGridCells(Mesh) <= FEW_CELLS);
 end;
 
 initialization

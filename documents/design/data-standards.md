@@ -28,6 +28,8 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - Each loader runs it after the version check, before reading anything: patterns, measurements, layouts and drapes, and a pasted fragment, whose variables and objects become the pattern's.
 - A file over a limit is refused, with a message naming the member: `Object 6's name has 80 characters; the most is 64` within a pattern's object, else its path with items numbered from 1, `The member sources[2].pattern has 1025 characters; the most is 1024`. Nothing is trimmed, as a trimmed name or formula would change the pattern.
 - The size limit is checked on the text, before parsing (`CheckFileSize`): `The file is 40.2 MB; the most a pattern can be is 32 MB`. Sizes are rounded up to a tenth of a megabyte, so a file just over never reads as the limit.
+- A drape result, and the export read back to drape again, are checked by their size before they are read (`ReadTextFileWithin`), as they can be hundreds of megabytes.
+- Every number in a drape file, its export and its result, in mm or degrees, is at most 1,000,000 either way (`DRAPE_MAX_NUMBER`). Larger ones are refused, as the placement and fit maths would overflow. The Automation API refuses them in a drape edit too.
 - A formula is counted in ID form, as stored. Note text counts with its `{= }` fields in ID form too.
 
 **Editing.** The apps never save a file they would refuse. Built, apart from what each line says is planned.
@@ -100,6 +102,8 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 | --- | --- |
 | Pattern, layout, drape | 32 MB |
 | Measurements | 4 MB |
+| Drape result | 256 MB |
+| Drape export's scene and pieces, read back to drape again | 256 MB |
 
 **Checking one file on its own.** Built. `opensloper-cli check` evaluates a pattern with its measurements, so it needs both. A new command checks one file's validity alone:
 

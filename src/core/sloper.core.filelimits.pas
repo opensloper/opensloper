@@ -84,6 +84,13 @@ const
   MEASUREMENTS_MAX_BYTES = 4 * 1024 * 1024;
   // What Blender writes after a drape: every vertex, as text
   DRAPE_RESULT_MAX_BYTES = 256 * 1024 * 1024;
+  // A drape export's scene or pieces, read back to drape again: as large
+  DRAPE_EXPORT_MAX_BYTES = DRAPE_RESULT_MAX_BYTES;
+
+  // The largest number, mm or degrees, either way from 0, that a drape file,
+  // its export, its result or an edit to a drape may hold: far beyond any
+  // body, and small enough that the placement maths cannot overflow
+  DRAPE_MAX_NUMBER = 1000000;
 
 type
   // The kinds of text an edit box can hold, for its most characters
@@ -109,6 +116,10 @@ function CheckListLength(Count, MaxItems: integer; const What: string; out Messa
 // True when a file's Text is at most MaxBytes; else Message says so, naming
 // the kind of file as KindName gives it (rsLimitPattern)
 function CheckFileSize(const Text: string; MaxBytes: integer; const KindName: string; out Message: string): boolean;
+// The text of FileName, when it is at most MaxBytes; else False with a
+// message as CheckFileSize gives it, before any of it is read
+function ReadTextFileWithin(const FileName: string; MaxBytes: integer; const KindName: string; out Text: string;
+  out Message: string): boolean;
 // Each text limit by its name in TEXT_LIMIT_NAMES: {"name": 64, …}
 function TextLimitsToJSON: TJSONObject;
 
@@ -122,11 +133,12 @@ resourcestring
   rsLimitLayout = 'layout';
   rsLimitDrape = 'drape';
   rsLimitDrapeResult = 'drape result';
+  rsLimitDrapeExport = 'drape export';
 
 implementation
 
 uses
-  SysUtils, Math;
+  SysUtils, Math, Sloper.Core.JSON;
 
 const
   // The top two bits of a byte that continues a UTF-8 character
@@ -197,6 +209,29 @@ begin
   Result := Length(Text) <= MaxBytes;
   if not Result then
     Message := Format(rsLimitFileSize, [MegabytesText(Length(Text)), KindName, MegabytesText(MaxBytes)]);
+end;
+
+function ReadTextFileWithin(const FileName: string; MaxBytes: integer; const KindName: string; out Text: string;
+  out Message: string): boolean;
+var
+  Found: TSearchRec;
+begin
+  Text := '';
+  Message := '';
+  if FindFirst(FileName, faAnyFile, Found) = 0 then
+  try
+    if Found.Size > MaxBytes then
+    begin
+      Message := Format(rsLimitFileSize, [MegabytesText(Found.Size), KindName, MegabytesText(MaxBytes)]);
+      Exit(False);
+    end;
+  finally
+    FindClose(Found);
+  end;
+  // Checked again, as the file may have grown since
+  Result := ReadTextFile(FileName, Text, Message) and CheckFileSize(Text, MaxBytes, KindName, Message);
+  if not Result then
+    Text := '';
 end;
 
 function TextLimitsToJSON: TJSONObject;

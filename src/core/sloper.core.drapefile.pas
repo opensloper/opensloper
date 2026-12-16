@@ -288,6 +288,10 @@ type
 // fold, as the publish app flips them
 function CopyIsMirrored(Piece: TPieceObject; Copy: integer): boolean;
 function DrapePieceCopy(SourceId: integer; const PieceKey: string; Copy: integer): TDrapePieceCopy;
+// Whether a drape may hold Value, mm or degrees: from -DRAPE_MAX_NUMBER to
+// DRAPE_MAX_NUMBER, so its placement maths cannot overflow
+function ValidDrapeNumber(Value: double): boolean;
+function ValidDrapeVector(const Value: TVec3): boolean;
 // Whether a copy can be strengthened by Factor: from 1 to DRAPE_MAX_STRENGTHEN
 function ValidStrengthen(Factor: double): boolean;
 // A zone placement at Level, wrapped, with the drape's gap and no turns
@@ -305,8 +309,8 @@ resourcestring
   rsDrapeUnknownSource = 'Placement %d uses source %d, which is not in the file';
   rsDrapeRepeatedPlacement = 'Placement %d places a copy already placed';
   rsDrapeBadBody = 'The body is not valid';
-  rsDrapeBadGap = 'The gap must be 0 or more';
-  rsDrapeBadLayerGap = 'The layer gap must be 0 or more';
+  rsDrapeBadGap = 'The gap must be a number from 0 to %d mm';
+  rsDrapeBadLayerGap = 'The layer gap must be a number from 0 to %d mm';
   rsDrapeBadLayer = 'Placement %d has a layer that is not a whole number from 0 to %d';
   rsDrapeBadFrozen = 'Placement %d has "frozen" that is not true or false';
   rsDrapeBadStrengthen = 'Placement %d has "strengthen" that is not a number from 1 to %d';
@@ -560,6 +564,16 @@ begin
   Result := False;
 end;
 
+function ValidDrapeNumber(Value: double): boolean;
+begin
+  Result := not IsNan(Value) and (Abs(Value) <= DRAPE_MAX_NUMBER);
+end;
+
+function ValidDrapeVector(const Value: TVec3): boolean;
+begin
+  Result := ValidDrapeNumber(Value.X) and ValidDrapeNumber(Value.Y) and ValidDrapeNumber(Value.Z);
+end;
+
 function ValidStrengthen(Factor: double): boolean;
 begin
   Result := not IsNan(Factor) and (Factor >= DEFAULT_STRENGTHEN) and (Factor <= DRAPE_MAX_STRENGTHEN);
@@ -598,12 +612,12 @@ begin
     (Trim(Zone.Level) = '') then
     Exit(False);
   Zone.Zone := Found;
-  if Assigned(Item.Find('around')) and not GetJSONNumber(Item, 'around', Zone.Around) then
+  if Assigned(Item.Find('around')) and (not GetJSONNumber(Item, 'around', Zone.Around) or not ValidDrapeNumber(Zone.Around)) then
     Exit(False);
-  if Assigned(Item.Find('spin')) and not GetJSONNumber(Item, 'spin', Zone.Spin) then
+  if Assigned(Item.Find('spin')) and (not GetJSONNumber(Item, 'spin', Zone.Spin) or not ValidDrapeNumber(Zone.Spin)) then
     Exit(False);
   Zone.HasClearance := Assigned(Item.Find('clearance'));
-  if Zone.HasClearance and (not GetJSONNumber(Item, 'clearance', Zone.Clearance) or (Zone.Clearance < 0)) then
+  if Zone.HasClearance and (not GetJSONNumber(Item, 'clearance', Zone.Clearance) or (Zone.Clearance < 0) or not ValidDrapeNumber(Zone.Clearance)) then
     Exit(False);
   if Assigned(Item.Find('wrap')) then
   begin
@@ -741,10 +755,10 @@ begin
       Exit(Fail(TextValue));
     if not ReadBody(Root.Find('body'), Body) then
       Exit(Fail(rsDrapeBadBody));
-    if Assigned(Root.Find('gap')) and (not GetJSONNumber(Root, 'gap', Gap) or (Gap < 0)) then
-      Exit(Fail(rsDrapeBadGap));
-    if Assigned(Root.Find('layerGap')) and (not GetJSONNumber(Root, 'layerGap', LayerGap) or (LayerGap < 0)) then
-      Exit(Fail(rsDrapeBadLayerGap));
+    if Assigned(Root.Find('gap')) and (not GetJSONNumber(Root, 'gap', Gap) or (Gap < 0) or not ValidDrapeNumber(Gap)) then
+      Exit(Fail(Format(rsDrapeBadGap, [DRAPE_MAX_NUMBER])));
+    if Assigned(Root.Find('layerGap')) and (not GetJSONNumber(Root, 'layerGap', LayerGap) or (LayerGap < 0) or not ValidDrapeNumber(LayerGap)) then
+      Exit(Fail(Format(rsDrapeBadLayerGap, [DRAPE_MAX_NUMBER])));
 
     Data := Root.Find('placements');
     if Assigned(Data) then
@@ -766,7 +780,8 @@ begin
             Exit(Fail(Format(rsDrapeBadZone, [Index + 1])));
         end
         else if not JSONToVec3(Item.Find('position'), Entry.Placement.Position) or not
-          JSONToVec3(Item.Find('rotation'), Entry.Placement.Rotation) then
+          JSONToVec3(Item.Find('rotation'), Entry.Placement.Rotation) or not ValidDrapeVector(Entry.Placement.Position) or
+          not ValidDrapeVector(Entry.Placement.Rotation) then
           Exit(Fail(Format(rsDrapeBadPlacement, [Index + 1])));
         if not Assigned(FindSource(Entry.Piece.SourceId)) then
           Exit(Fail(Format(rsDrapeUnknownSource, [Index + 1, Entry.Piece.SourceId])));
