@@ -1350,7 +1350,7 @@ begin
   Refused('format', '{"format": "layout", "version": 1, "sources": []}', rsDrapeWrongFormat);
   Refused('sources', '{"format": "drape", "version": 1}', rsPatternSourcesList);
   Refused('body', HEAD + '"body": {"kind": "statue"}}', rsDrapeBadBody);
-  Refused('gap', HEAD + '"gap": -1}', rsDrapeBadGap);
+  Refused('gap', HEAD + '"gap": -1}', Format(rsDrapeBadGap, [DRAPE_MAX_NUMBER]));
   Refused('frozen', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], "rotation": [0, 0, 0], ' +
     '"frozen": 1}]}', Format(rsDrapeBadFrozen, [1]));
   Refused('strengthen below 1', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], ' +
@@ -1359,7 +1359,7 @@ begin
     '"rotation": [0, 0, 0], "strengthen": 11}]}', Format(rsDrapeBadStrengthen, [1, DRAPE_MAX_STRENGTHEN]));
   Refused('strengthen a word', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], ' +
     '"rotation": [0, 0, 0], "strengthen": "stiff"}]}', Format(rsDrapeBadStrengthen, [1, DRAPE_MAX_STRENGTHEN]));
-  Refused('layer gap', HEAD + '"layerGap": -1}', rsDrapeBadLayerGap);
+  Refused('layer gap', HEAD + '"layerGap": -1}', Format(rsDrapeBadLayerGap, [DRAPE_MAX_NUMBER]));
   Refused('negative layer', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
     '"layer": -1}]}', Format(rsDrapeBadLayer, [1, DRAPE_MAX_LAYER]));
   Refused('layer too far out', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
@@ -1375,6 +1375,19 @@ begin
   Refused('attached', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], "rotation": [0, 0, 0], ' +
     '"attached": ["waist"]}]}', Format(rsDrapeBadAttached, [1]));
   Refused('arms', HEAD + '"body": {"kind": "measurements", "arms": "no"}}', rsDrapeBadBody);
+  // Numbers so large the placement maths would overflow
+  Refused('huge gap', HEAD + '"gap": 1e300}', Format(rsDrapeBadGap, [DRAPE_MAX_NUMBER]));
+  Refused('huge layer gap', HEAD + '"layerGap": 1e300}', Format(rsDrapeBadLayerGap, [DRAPE_MAX_NUMBER]));
+  Refused('huge position', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [1e300, 0, 0], ' +
+    '"rotation": [0, 0, 0]}]}', Format(rsDrapeBadPlacement, [1]));
+  Refused('huge rotation', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0, 0], ' +
+    '"rotation": [0, 1e300, 0]}]}', Format(rsDrapeBadPlacement, [1]));
+  Refused('huge around', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
+    '"around": 1e300}]}', Format(rsDrapeBadZone, [1]));
+  Refused('huge spin', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
+    '"spin": -1e300}]}', Format(rsDrapeBadZone, [1]));
+  Refused('huge clearance', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
+    '"clearance": 1e300}]}', Format(rsDrapeBadZone, [1]));
 end;
 
 procedure TTestDrapeFile.TestUnplacedAndPlace;

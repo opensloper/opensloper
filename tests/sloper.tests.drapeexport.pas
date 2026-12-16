@@ -374,7 +374,7 @@ var
   Front, Back: TPieceObject;
   Exported: TDrapeExport;
   Read: TRestartExport;
-  Hash, Err, SceneText: string;
+  Hash, Err, SceneText, Pieces: string;
   Root: TJSONObject;
   Index, Item: integer;
   Drafted: TFlatMesh;
@@ -410,6 +410,12 @@ begin
   for Index := 0 to High(Read.Seams) do
     AssertTrue('sews two copies', Read.Seams[Index].First <> Read.Seams[Index].Second);
   AssertFalse('pieces of another scene', RestartExportFromTexts(SceneText, '', Read, Hash, Err));
+  AssertEquals(rsRestartBadExport, Err);
+  // A texture coordinate so large the grid it is mapped with would overflow
+  Pieces := DrapePiecesOBJ(FDrape, Exported);
+  Index := Pos(#10'vt ', Pieces);
+  Pieces := Copy(Pieces, 1, Index) + 'vt 1e200 0' + Copy(Pieces, Pos(#10, Copy(Pieces, Index + 1, MaxInt)) + Index, MaxInt);
+  AssertFalse('a huge UV', RestartExportFromTexts(SceneText, Pieces, Read, Hash, Err));
   AssertEquals(rsRestartBadExport, Err);
 end;
 

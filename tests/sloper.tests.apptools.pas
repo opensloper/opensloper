@@ -84,7 +84,7 @@ implementation
 
 uses
   Math, Sloper.API.Server, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Core.Geometry3, Sloper.Core.JSON, Sloper.Core.DrapeFile,
-  Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport, Sloper.Core.Formula;
+  Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport, Sloper.Core.Formula, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   CHANGE_PREFIX = 'Claude: ';
@@ -421,13 +421,13 @@ begin
   Call('undo');
   AssertEquals('both back', 2, Length(FDocument.Drape.Items));
   AssertEquals(Format(rsDrapeNoItem, [7]), Refusal('flip_piece', '{"index": 7}'));
-  AssertEquals(rsDrapeBadGap, Refusal('set_gap', '{"gap": -1}'));
+  AssertEquals(Format(rsDrapeBadGap, [DRAPE_MAX_NUMBER]), Refusal('set_gap', '{"gap": -1}'));
   AssertNear('the gap', 30, Call('set_gap', '{"gap": 30}').Get('gap', 0.0), EXACT_TOLERANCE);
   AssertNear('the layer gap kept', DEFAULT_LAYER_GAP, Call('drape_state').Get('layerGap', 0.0), EXACT_TOLERANCE);
   Answer := Call('set_gap', '{"layerGap": 8}');
   AssertNear('the gap kept', 30, Answer.Get('gap', 0.0), EXACT_TOLERANCE);
   AssertNear('the layer gap', 8, Answer.Get('layerGap', 0.0), EXACT_TOLERANCE);
-  AssertEquals(rsDrapeBadLayerGap, Refusal('set_gap', '{"layerGap": -1}'));
+  AssertEquals(Format(rsDrapeBadLayerGap, [DRAPE_MAX_NUMBER]), Refusal('set_gap', '{"layerGap": -1}'));
   AssertEquals(rsDrapeNoGap, Refusal('set_gap', '{}'));
 end;
 
@@ -469,6 +469,18 @@ begin
   AssertNear('round to the left', 1, Answer.Objects['facing'].Get('x', 0.0), FINE_TOLERANCE);
   AssertEquals(rsDrapeZoneOrPosition, Refusal('set_placement', '{"index": 0, "zone": "torso_back", "x": 0}'));
   AssertEquals(rsDrapeBadClearance, Refusal('set_placement', '{"index": 0, "clearance": -1}'));
+  // Refused before anything changes: the piece keeps its zone, and the next
+  // edit is not refused as busy
+  AssertEquals(Format(rsDrapeNumberRange, ['around', DRAPE_MAX_NUMBER]), Refusal('set_placement', '{"index": 0, "around": 1e300}'));
+  AssertEquals(Format(rsDrapeNumberRange, ['spin', DRAPE_MAX_NUMBER]), Refusal('set_placement', '{"index": 0, "spin": -1e300}'));
+  AssertEquals(Format(rsDrapeNumberRange, ['x', DRAPE_MAX_NUMBER]), Refusal('set_placement', '{"index": 0, "x": 1e300}'));
+  AssertEquals(Format(rsDrapeNumberRange, ['angle', DRAPE_MAX_NUMBER]), Refusal('turn_piece', '{"index": 0, "axis": "x", "angle": 1e300}'));
+  AssertEquals(Format(rsDrapeNumberRange, ['gap', DRAPE_MAX_NUMBER]), Refusal('set_gap', '{"gap": 1e300}'));
+  // A level longer than a drape file may hold is taken back as the change ends
+  AssertEquals('long level', Format(rsLimitTextLength, [Format(rsFileCheckMember, ['placements[1].level']), FORMULA_MAX_LENGTH + 6,
+    FORMULA_MAX_LENGTH]), Refusal('set_placement', '{"index": 0, "level": "#waist' +
+    StringOfChar(' ', FORMULA_MAX_LENGTH) + '"}'));
+  AssertEquals('still in its zone', 'torso_front', Call('set_placement', '{"index": 0, "wrap": true}').Get('zone', ''));
   // The guess wrapped it too: moved, it is free
   AssertNull('free', Call('set_placement', '{"index": 1, "x": 0}').Find('zone'));
   AssertEquals(rsDrapeNotInZone, Refusal('set_placement', '{"index": 1, "around": 10}'));

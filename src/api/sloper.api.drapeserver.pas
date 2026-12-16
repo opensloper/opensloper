@@ -209,7 +209,7 @@ resourcestring
   rsDrapeNoBodyForArms = 'There is no body, so it has no arms';
   rsDrapeNoSeam = 'No seam %s joins this piece to a placed piece; list_seams gives them';
   rsDrapeCannotAlign = 'The piece cannot be aligned to seam %s';
-  rsDrapeBadGap = 'The gap must be 0 or more';
+  rsDrapeNumberRange = 'Parameter "%s" must be a number from -%1:d to %1:d';
   rsDrapeBadClearance = 'The clearance must be 0 or more';
   rsDrapeNothingToUndo = 'There is nothing to undo';
   rsDrapeNothingToRedo = 'There is nothing to redo';
@@ -236,7 +236,7 @@ implementation
 uses
   Math, base64, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.PatternSources, Sloper.Core.DrapeFile,
   Sloper.Core.DrapeMesh, Sloper.API.Rpc, Sloper.API.Server, Sloper.Output.DrapeSVG, Sloper.Output.DraftPNG,
-  Sloper.Output.DrapeExport, Sloper.Core.BodyForm;
+  Sloper.Output.DrapeExport, Sloper.Core.BodyForm, Sloper.Core.FileLimits;
 
 const
   DEFAULT_RENDER_WIDTH = 1000;
@@ -331,10 +331,23 @@ begin
   Result := rsDrapeSystem;
 end;
 
+// A number a drape may hold, when given: refused when so large the placement
+// maths would overflow
+function DrapeNumber(Params: TJSONObject; const AName: string; var Value: double): boolean;
+var
+  Number: double;
+begin
+  Number := Value;
+  Result := OptionalNumber(Params, AName, Number);
+  if Result and not ValidDrapeNumber(Number) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeNumberRange, [AName, DRAPE_MAX_NUMBER]));
+  Value := Number;
+end;
+
 function RequireNumber(Params: TJSONObject; const AName: string): double;
 begin
   Result := 0;
-  if not OptionalNumber(Params, AName, Result) then
+  if not DrapeNumber(Params, AName, Result) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, [AName]));
 end;
 
@@ -344,7 +357,7 @@ var
 begin
   Value := 0;
   Number := 0;
-  Result := OptionalNumber(Params, AName, Number);
+  Result := DrapeNumber(Params, AName, Number);
   if Result then
   begin
     if Frac(Number) <> 0 then
@@ -368,12 +381,12 @@ end;
 function PlacementParam(Params: TJSONObject; const Base: TDrapePlacement): TDrapePlacement;
 begin
   Result := Base;
-  OptionalNumber(Params, 'x', Result.Position.X);
-  OptionalNumber(Params, 'y', Result.Position.Y);
-  OptionalNumber(Params, 'z', Result.Position.Z);
-  OptionalNumber(Params, 'turnX', Result.Rotation.X);
-  OptionalNumber(Params, 'turnY', Result.Rotation.Y);
-  OptionalNumber(Params, 'turnZ', Result.Rotation.Z);
+  DrapeNumber(Params, 'x', Result.Position.X);
+  DrapeNumber(Params, 'y', Result.Position.Y);
+  DrapeNumber(Params, 'z', Result.Position.Z);
+  DrapeNumber(Params, 'turnX', Result.Rotation.X);
+  DrapeNumber(Params, 'turnY', Result.Rotation.Y);
+  DrapeNumber(Params, 'turnZ', Result.Rotation.Z);
 end;
 
 function CaptionOf(Drape: TDrape; const Copy: TDrapePieceCopy): string;
@@ -616,6 +629,7 @@ var
   Frozen: boolean;
   Strengthen: double;
   Description: string;
+  Placement: TDrapePlacement;
 begin
   Drape := FDocument.Drape;
   Index := ItemIndex(Params);
@@ -625,7 +639,7 @@ begin
   if HasLayer and ((Layer < 0) or (Layer > DRAPE_MAX_LAYER)) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeLayerRange, [DRAPE_MAX_LAYER]));
   Strengthen := DEFAULT_STRENGTHEN;
-  HasStrengthen := OptionalNumber(Params, 'strengthen', Strengthen);
+  HasStrengthen := DrapeNumber(Params, 'strengthen', Strengthen);
   if HasStrengthen and not ValidStrengthen(Strengthen) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeStrengthenRange, [DRAPE_MAX_STRENGTHEN]));
   if not HasAnyParam(Params, ZONE_PARAMS) then
@@ -645,9 +659,11 @@ begin
       Description := rsDrapeChangeFrozen
     else
       Description := rsDrapeChangeThaw;
+    // Read before the change, so a number refused changes nothing
+    Placement := PlacementParam(Params, Drape.Items[Index].Placement);
     BeginChange(Description);
     if Moves then
-      Drape.Place(Drape.Items[Index].Piece, PlacementParam(Params, Drape.Items[Index].Placement));
+      Drape.Place(Drape.Items[Index].Piece, Placement);
     if HasLayer then
       Drape.Items[Index].Layer := Layer;
     if HasFrozen then
@@ -671,9 +687,9 @@ begin
     Zone.Zone := TBodyZone(ChoiceParam(Params, 'zone', BODY_ZONE_NAMES));
   if Assigned(Params.Find('level')) then
     Zone.Level := RequireString(Params, 'level');
-  OptionalNumber(Params, 'around', Zone.Around);
-  OptionalNumber(Params, 'spin', Zone.Spin);
-  if OptionalNumber(Params, 'clearance', Zone.Clearance) then
+  DrapeNumber(Params, 'around', Zone.Around);
+  DrapeNumber(Params, 'spin', Zone.Spin);
+  if DrapeNumber(Params, 'clearance', Zone.Clearance) then
   begin
     if Zone.Clearance < 0 then
       raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeBadClearance);
@@ -784,14 +800,14 @@ var
 begin
   Gap := FDocument.Drape.Gap;
   LayerGap := FDocument.Drape.LayerGap;
-  HasGap := OptionalNumber(Params, 'gap', Gap);
-  HasLayerGap := OptionalNumber(Params, 'layerGap', LayerGap);
+  HasGap := DrapeNumber(Params, 'gap', Gap);
+  HasLayerGap := DrapeNumber(Params, 'layerGap', LayerGap);
   if not HasGap and not HasLayerGap then
     raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeNoGap);
   if (Gap < 0) or IsNan(Gap) then
-    raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeBadGap);
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeBadGap, [DRAPE_MAX_NUMBER]));
   if (LayerGap < 0) or IsNan(LayerGap) then
-    raise EApiError.Create(RPC_INVALID_PARAMS, rsDrapeBadLayerGap);
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsDrapeBadLayerGap, [DRAPE_MAX_NUMBER]));
   BeginChange(rsDrapeChangeGap);
   FDocument.Drape.Gap := Gap;
   FDocument.Drape.LayerGap := LayerGap;
@@ -885,11 +901,22 @@ begin
   Result := TJSONObject.Create(['description', Description]);
 end;
 
-// A change over a file's limits is taken back by the document, and refused here
+// A change over a file's limits is taken back by the document, and refused
+// here. A change the call began and did not end, as it failed, is taken back
+// too, so the drape is as it was and the next edit is not refused as busy.
 function TDrapeApiServer.CallMethod(const Method: string; Params: TJSONObject): TJSONData;
+var
+  WasOpen: boolean;
 begin
   FDocument.ForgetRefusal;
-  Result := DispatchMethod(Method, Params);
+  WasOpen := FDocument.ChangeOpen;
+  try
+    Result := DispatchMethod(Method, Params);
+  except
+    if not WasOpen then
+      FDocument.CancelChange;
+    raise;
+  end;
   if FDocument.LastRefusal <> '' then
   begin
     FreeAndNil(Result);

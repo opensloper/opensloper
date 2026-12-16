@@ -241,7 +241,7 @@ resourcestring
   rsDrapeResultWrongFormat = 'This is not a drape result';
   rsDrapeResultUnits = 'Units "%s" are not supported; use mm';
   rsDrapeResultBadObject = 'Object %d of the drape result is not valid';
-  rsDrapeResultBadVertex = 'Vertex %d of object %d of the drape result is not three numbers';
+  rsDrapeResultBadVertex = 'Vertex %d of object %d of the drape result is not three numbers from -%2:d to %2:d mm';
   rsDrapeResultOtherExport = 'The drape result is from another export of the drape. Drape it in Blender again';
   rsDrapeResultObjectCount = 'The drape result has %d objects, but the export has %d. Drape it in Blender again';
   rsDrapeResultVertexCount = 'Object %d of the drape result has %d vertices, but its mesh has %d. Drape it in Blender again';
@@ -349,9 +349,10 @@ begin
       end;
       SetLength(Entry.Vertices, VertexList.Count);
       for Vertex := 0 to VertexList.Count - 1 do
-        if not ReadVertex(VertexList.Items[Vertex], Entry.Vertices[Vertex]) then
+        // A number so large the fit's maths would overflow is not one Blender drapes to
+        if not ReadVertex(VertexList.Items[Vertex], Entry.Vertices[Vertex]) or not ValidDrapeVector(Entry.Vertices[Vertex]) then
         begin
-          ErrorMessage := Format(rsDrapeResultBadVertex, [Vertex + 1, Index + 1]);
+          ErrorMessage := Format(rsDrapeResultBadVertex, [Vertex + 1, Index + 1, DRAPE_MAX_NUMBER]);
           Exit;
         end;
       DrapeResult.Objects[Index] := Entry;
@@ -369,7 +370,8 @@ var
   Text: string;
 begin
   DrapeResult := Default(TDrapeResult);
-  Result := ReadTextFile(FileName, Text, ErrorMessage) and ReadDrapeResult(Text, DrapeResult, ErrorMessage);
+  Result := ReadTextFileWithin(FileName, DRAPE_RESULT_MAX_BYTES, rsLimitDrapeResult, Text, ErrorMessage) and
+    ReadDrapeResult(Text, DrapeResult, ErrorMessage);
 end;
 
 function FitGrain(Piece: TPieceObject): TVec2;
