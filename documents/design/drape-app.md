@@ -48,7 +48,7 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer and Frozen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
 - **The Properties tab's zone.** A Zone box, None first, then the level formula with its value in mm or why it fails, Around, Spin, Clearance with a tick for the drape's gap, and Wrap.
@@ -59,7 +59,12 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - In a zone, the piece goes its zone's clearance plus `layer × layerGap` off the body (`TDrape.ItemClearance`), and wraps round a ring grown as far. So a jacket starts outside its shirt.
   - A free placement is where the user put it, so its layer moves nothing. The Properties tab greys Layer out for it; the drape server's `set_placement` refuses a layer for it.
   - A copy keeps its layer when placed freely or in a zone again. Guess Placements gives a new copy layer 0.
-  - The Cloth group is where `frozen` and `strengthen` go next (#202).
+  - The Cloth group is where `strengthen` goes next (#202).
+- **Frozen.** Any placed copy, free or in a zone, can be `frozen`: it keeps its starting shape in Blender, as placed, flat or wrapped.
+  - The file writes `frozen: true` only when set, and so does the Blender scene's object.
+  - The starting shape is the placement until re-draping from the last result (open-items) lets a draped shirt be frozen as draped.
+  - Frozen copies stay in the result and the fit maps.
+  - `set_placement` takes `frozen`; it and `layer`, given alone, never move the piece. `list_pieces` reports both.
 - **A wrapped piece** is drawn curved round the body, where the export puts it (`TDrape.ItemPoints`).
   - It is cut into bands 20 mm across the wrap (`WrapBands`), each a face facing out from the body, so it shades and sorts as the body does.
   - Only the piece's own edges are drawn. An edge lying on a cut is drawn once, in the band its inside is in.
@@ -102,7 +107,9 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 - **Sewing goes first, without gravity:** gravity is keyed 0 for the first 40 frames and 1 after, up to 120, as pieces with gravity from the start slid off before they were sewn. The frames are baked, so the saved `NAME.blend` opens at its last frame.
 - **Fabrics.** Each material's fabric has its cloth settings in the script (mass, tension, shear, bending, from Blender's presets), so the numbers live with the simulator they are for. Blender's stiffness can vary per vertex but its mass cannot, so each stiffness is the least of the cloth's fabrics with a vertex group raising it to the most, and the mass is the average.
 - **Wrapped copies.** A copy marked `wrapped` starts curved round the body, its mesh's `Basis`, and rests flat: a `Flat` shape key made from its UVs is the cloth's rest shape key. A pass-through geometry nodes modifier before the cloth is needed for Blender to use it (bug #115321).
-- **Attachments.** An attached edge's vertices go in an `Attached` group, the cloth's pin group; on a body a Shrinkwrap puts them on its surface first, so a waist stays on the hips while the rest falls. With no body they are pinned where placed, so a bag hangs from its top. An attached edge cannot move, so it is placed where it sits once sewn.
+- **Attachments.** An attached edge's vertices go in an `Attached` group; on a body a Shrinkwrap puts them on its surface first, so a waist stays on the hips while the rest falls. With no body they are pinned where placed, so a bag hangs from its top. An attached edge cannot move, so it is placed where it sits once sewn.
+- **Frozen copies.** The cloth's pin group is `Pinned`: the attached vertices and every vertex of a frozen copy, which so stays where it starts. `Attached` alone drives the Shrinkwrap, so frozen vertices are not pulled onto the body.
+  - A source whose copies are all frozen gets no cloth, only a Collision modifier, so another source drapes over it and no time goes on simulating it. Its frames have nothing to bake.
 - Progress lines start `OpenSloper:`. It refuses a scene of another format or a newer version. Options after `--` include `--frames`, `--sewing-frames`, `--mass`, `--quality`, `--sewing-force`, `--output`, `--no-simulate` and `--result`.
 - **The result.** With `--result`, after the last frame and before saving, it writes `NAME.result.json` beside the scene, for the fit maps.
   - Format `blender-result`, version 1, `units` mm, the scene's `hash`, the last `frame`, and `objects`: each object's `name` and `vertices`.

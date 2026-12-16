@@ -65,7 +65,10 @@ blender --background --python skirt.blender.py
 
 It joins each pattern's pieces into one cloth object, with an edge between
 every pair of points a seam sews, and the body pushes the cloth away.
-Attached edges are pinned: onto the body, or where they are placed. Each
+Attached edges are pinned: onto the body, or where they are placed. Frozen
+pieces are pinned whole where they are placed, and a pattern frozen whole is
+a solid object the others drape over (see
+[Freeze a piece](placing.md#freeze-a-piece)). Each
 piece drapes as its material's **Fabric** (see
 [Material](../design/pieces.md#material)): heavier or stiffer for denim,
 canvas or leather, softer for silk or jersey, cotton when none is set. A

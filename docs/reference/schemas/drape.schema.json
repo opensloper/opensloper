@@ -179,6 +179,10 @@
             "description": "The copy's layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance",
             "type": "integer"
           },
+          "frozen": {
+            "description": "Whether the copy keeps its starting shape in the simulation; false when left out",
+            "type": "boolean"
+          },
           "attached": {
             "description": "The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body",
             "type": "array",

@@ -76,6 +76,7 @@ type
     procedure TestFitSummary;
     procedure TestPlaceInZone;
     procedure TestLayer;
+    procedure TestFrozen;
   end;
 
 implementation
@@ -502,6 +503,30 @@ begin
   AssertEquals(rsDrapeLayerNeedsZone, Refusal('set_placement', '{"index": 0, "x": 0, "layer": 1}'));
   Call('set_placement', '{"index": 1, "x": 0}');
   AssertEquals(rsDrapeLayerNeedsZone, Refusal('set_placement', '{"index": 1, "layer": 1}'));
+end;
+
+// Issue #202: frozen alone keeps a piece where it is, in its zone or free
+procedure TTestDrapeTools.TestFrozen;
+var
+  Answer: TJSONObject;
+begin
+  AssertFalse('not frozen at first', Call('list_pieces').Arrays['placed'].Objects[0].Get('frozen', True));
+  Call('set_placement', '{"index": 0, "zone": "torso_front", "level": "#waist"}');
+  Answer := Call('set_placement', '{"index": 0, "frozen": true}');
+  AssertTrue('frozen', Answer.Get('frozen', False));
+  AssertEquals('still in the zone', 'torso_front', Answer.Get('zone', ''));
+  AssertEquals(CHANGE_PREFIX + rsDrapeChangeFrozen, FDocument.UndoDescription);
+  Answer := Call('set_placement', '{"index": 0, "x": 5, "frozen": false}');
+  AssertFalse('unfrozen', Answer.Get('frozen', True));
+  AssertNull('placed freely', Answer.Find('zone'));
+  AssertNear('where it was put', 5, Position(Answer).Get('x', 0.0), EXACT_TOLERANCE);
+  Answer := Call('set_placement', '{"index": 0, "frozen": true}');
+  AssertTrue('a free piece frozen', Answer.Get('frozen', False));
+  AssertNear('and left where it is', 5, Position(Answer).Get('x', 0.0), EXACT_TOLERANCE);
+  Call('set_placement', '{"index": 0, "frozen": false}');
+  AssertEquals(CHANGE_PREFIX + rsDrapeChangeThaw, FDocument.UndoDescription);
+  FDocument.Undo;
+  AssertTrue('undone', FDocument.Drape.Items[0].Frozen);
 end;
 
 procedure TTestDrapeTools.TestRender;

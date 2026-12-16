@@ -317,6 +317,7 @@ Version 1. JSON Schema, for files of this version: [drape.schema.json](schemas/d
 | `placements[].spin` | number |  | The piece's turn in degrees in its own plane, anticlockwise seen from its right side, as for a piece on the bias; 0 when left out |
 | `placements[].wrap` | true or false |  | Whether the piece is curved round the body; true when left out. False places it flat |
 | `placements[].layer` | whole number |  | The copy's layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance |
+| `placements[].frozen` | true or false |  | Whether the copy keeps its starting shape in the simulation; false when left out |
 | `placements[].attached[]` | list of at most 1000 items, each whole number |  | The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body |
 
 ### Example
@@ -394,6 +395,7 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
 | `objects[].wrapped` | true or false |  | True for a piece placed in a zone of the body with wrap: its points in the pieces file are already curved round the body, in the scene's frame, and its position and rotation are 0. Its UVs are still the flat piece's, in its own frame |
 | `objects[].grain` | three numbers: [x, y, z] | yes | The way its grain runs, length 1, in its own frame as its OBJ vertices are: along its grainline, or straight up the piece when it has none. The script turns it with the object, to work out stretch along and across the grain |
 | `objects[].attached[]` | list, each whole number |  | Its vertices held to the body, or where they are placed when there is no body: those of its attached edges, from 0 |
+| `objects[].frozen` | true or false |  | Whether the object keeps its starting shape: pinned in its pattern's cloth, or a collision object with no cloth when every object of its pattern is frozen; false when left out |
 | `seams` | list | yes | The seams between placed copies, each with the vertices it sews together |
 | `seams[].source` | whole number | yes | The source the seam is from |
 | `seams[].seam` | whole number | yes | The seam's ID in its pattern |

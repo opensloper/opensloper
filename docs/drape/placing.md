@@ -104,6 +104,20 @@ A layer moves only a piece in a zone. For a piece placed freely, the field is
 greyed out: put it where you want it. A piece keeps its layer when it is
 placed freely and back in a zone.
 
+## Freeze a piece
+
+Tick **Frozen** in the **Cloth** group to keep a piece's shape when it is
+draped in Blender. It stays as placed, flat or curved round the body, and
+does not fall:
+
+- When some of a pattern's pieces are frozen, the others still drape and are
+  sewn to them.
+- When every piece of a pattern is frozen, the pattern is a solid object in
+  Blender. Another pattern drapes over it, and it takes no time to simulate.
+
+For now a frozen piece keeps the shape it is placed in, not a shape from an
+earlier drape.
+
 The Problems tab lists a piece whose zone cannot be used:
 
 - its level cannot be worked out, such as a name from another zone;

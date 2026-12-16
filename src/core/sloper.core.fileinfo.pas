@@ -202,6 +202,9 @@ resourcestring
   rsFileDrapeSpin = 'The piece''s turn in degrees in its own plane, anticlockwise seen from its right side, as for a ' +
     'piece on the bias; 0 when left out';
   rsFileDrapeLayer = 'The copy''s layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance';
+  rsFileBlenderFrozen = 'Whether the object keeps its starting shape: pinned in its pattern''s cloth, or a collision ' +
+    'object with no cloth when every object of its pattern is frozen; false when left out';
+  rsFileDrapeFrozen = 'Whether the copy keeps its starting shape in the simulation; false when left out';
   rsFileDrapeWrap = 'Whether the piece is curved round the body; true when left out. False places it flat';
 
   rsFileBlenderTitle = 'Blender scene';
@@ -916,6 +919,7 @@ begin
   M('placements[].spin', mkSize, rsFileDrapeSpin);
   M('placements[].wrap', mkFlag, rsFileDrapeWrap);
   M('placements[].layer', mkWhole, rsFileDrapeLayer);
+  M('placements[].frozen', mkFlag, rsFileDrapeFrozen);
   M('placements[].attached[]', mkWhole, rsFileDrapeAttached);
 
   FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE);
@@ -942,6 +946,7 @@ begin
   M('objects[].wrapped', mkFlag, rsFileBlenderWrapped);
   R('objects[].grain', mkVector, rsFileBlenderGrain);
   M('objects[].attached[]', mkWhole, rsFileBlenderAttached);
+  M('objects[].frozen', mkFlag, rsFileBlenderFrozen);
   R('seams', mkList, rsFileBlenderSeams);
   R('seams[].source', mkWhole, rsFileBlenderSeamSource);
   R('seams[].seam', mkWhole, rsFileBlenderSeam);
