@@ -406,6 +406,11 @@
         <UnitName Value="Sloper.Tests.DrapeFit"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.draperestart.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.DrapeRestart"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.drapeexport.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.DrapeExport"/>
