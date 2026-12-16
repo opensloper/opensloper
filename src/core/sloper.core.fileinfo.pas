@@ -182,6 +182,7 @@ resourcestring
   rsFileDrapeAttached = 'The IDs of the piece''s edges held to the body in Blender, as a waist or a strap''s end, or ' +
     'held where they are placed when there is no body';
   rsFileDrapeGap = 'How far pieces are placed off the body and apart across a seam';
+  rsFileDrapeLayerGap = 'How far each layer out adds to a zone placement''s clearance; 5 when left out';
   rsFileDrapePlacements = 'Where each copy of each piece is placed; a copy not listed is left out';
   rsFileDrapePosition = 'Where the piece''s anchor goes: x, y and z. The anchor is the middle of its grainline, else ' +
     'the middle of its seam line''s extent. Needed unless the piece is placed in a zone';
@@ -200,6 +201,7 @@ resourcestring
   rsFileDrapeClearance = 'How far out from the body the anchor is placed; the gap when left out';
   rsFileDrapeSpin = 'The piece''s turn in degrees in its own plane, anticlockwise seen from its right side, as for a ' +
     'piece on the bias; 0 when left out';
+  rsFileDrapeLayer = 'The copy''s layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance';
   rsFileDrapeWrap = 'Whether the piece is curved round the body; true when left out. False places it flat';
 
   rsFileBlenderTitle = 'Blender scene';
@@ -899,6 +901,7 @@ begin
   LimitLength(SIZE_NAME_MAX_LENGTH);
   M('body.arms', mkFlag, rsFileDrapeBodyArms);
   M('gap', mkSize, rsFileDrapeGap);
+  M('layerGap', mkSize, rsFileDrapeLayerGap);
   M('placements', mkList, rsFileDrapePlacements);
   LimitItems(PLACEMENTS_MAX_ITEMS);
   R('placements[].source', mkWhole, rsFilePlacementSource);
@@ -912,6 +915,7 @@ begin
   M('placements[].clearance', mkSize, rsFileDrapeClearance);
   M('placements[].spin', mkSize, rsFileDrapeSpin);
   M('placements[].wrap', mkFlag, rsFileDrapeWrap);
+  M('placements[].layer', mkWhole, rsFileDrapeLayer);
   M('placements[].attached[]', mkWhole, rsFileDrapeAttached);
 
   FileFormat(BLENDER_FORMAT, BLENDER_EXTENSION, BLENDER_VERSION, rsFileBlenderTitle, rsFileBlenderSummary, BLENDER_EXAMPLE);

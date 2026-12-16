@@ -38,6 +38,11 @@ const
   DRAPE_EXTENSION = '.sdrape';
   // How far (mm) pieces are placed off the body and apart across a seam
   DEFAULT_DRAPE_GAP = 20;
+  // How far (mm) each layer out from the body adds to a zone's clearance, so
+  // a jacket starts outside its shirt
+  DEFAULT_LAYER_GAP = 5;
+  // The outermost layer a copy can be on
+  DRAPE_MAX_LAYER = 20;
   // The scene file the drape is exported to for Blender
   // (Sloper.Output.DrapeExport), with its meshes beside it: written, never read
   BLENDER_FORMAT = 'blender';
@@ -102,6 +107,9 @@ type
     Attached: TStringArray;
     InZone: boolean;
     Zone: TDrapeZonePlacement;
+    // 0 innermost. In a zone, each layer puts the piece the drape's layer
+    // gap further out; a free placement is where it is put.
+    Layer: integer;
   end;
 
   TDrapeItemArray = array of TDrapeItem;
@@ -172,6 +180,8 @@ type
     FileName: string;
     Body: TDrapeBody;
     Gap: double;
+    // Added to a zone's clearance for each layer of a copy out from the body
+    LayerGap: double;
     Items: TDrapeItemArray;
     constructor Create;
     destructor Destroy; override;
@@ -223,6 +233,9 @@ type
     function ItemPoints(Index: integer; const Points: TVec2Array): TVec3Array;
     // The zone placement's clearance: its own, else the gap
     function ZoneClearance(const Zone: TDrapeZonePlacement): double;
+    // How far out from the body an item in a zone is placed: its zone's
+    // clearance and its layer's share of the layer gap
+    function ItemClearance(Index: integer): double;
     // The zone placement's level in mm, as its formula gives it on this body.
     // False with the reason when the formula fails.
     function ZoneLevel(const Zone: TDrapeZonePlacement; out Level: double; out ErrorMessage: string): boolean;
@@ -280,6 +293,8 @@ resourcestring
   rsDrapeRepeatedPlacement = 'Placement %d places a copy already placed';
   rsDrapeBadBody = 'The body is not valid';
   rsDrapeBadGap = 'The gap must be 0 or more';
+  rsDrapeBadLayerGap = 'The layer gap must be 0 or more';
+  rsDrapeBadLayer = 'Placement %d has a layer that is not a whole number from 0 to %d';
   rsDrapeSourceProblem = '%s: %s';
   rsDrapePieceGone = '%s: piece %s no longer exists';
   rsDrapeExtraCopy = '%s: %s is cut %d times now, but copy %d is still placed';
@@ -369,6 +384,7 @@ begin
   Name := '';
   Body := Default(TDrapeBody);
   Gap := DEFAULT_DRAPE_GAP;
+  LayerGap := DEFAULT_LAYER_GAP;
   Items := nil;
 end;
 
@@ -602,6 +618,8 @@ begin
     if Body.NoArms then
       Item.Add('arms', False);
     Root.Add('gap', JSONFloat(Gap));
+    if LayerGap <> DEFAULT_LAYER_GAP then
+      Root.Add('layerGap', JSONFloat(LayerGap));
     List := TJSONArray.Create;
     Root.Add('placements', List);
     for Entry in Items do
@@ -618,6 +636,8 @@ begin
         Item.Add('position', Vec3ToJSON(Entry.Placement.Position));
         Item.Add('rotation', Vec3ToJSON(Entry.Placement.Rotation));
       end;
+      if Entry.Layer > 0 then
+        Item.Add('layer', Entry.Layer);
       if Length(Entry.Attached) > 0 then
       begin
         Edges := TJSONArray.Create;
@@ -699,6 +719,8 @@ begin
       Exit(Fail(rsDrapeBadBody));
     if Assigned(Root.Find('gap')) and (not GetJSONNumber(Root, 'gap', Gap) or (Gap < 0)) then
       Exit(Fail(rsDrapeBadGap));
+    if Assigned(Root.Find('layerGap')) and (not GetJSONNumber(Root, 'layerGap', LayerGap) or (LayerGap < 0)) then
+      Exit(Fail(rsDrapeBadLayerGap));
 
     Data := Root.Find('placements');
     if Assigned(Data) then
@@ -729,6 +751,9 @@ begin
           Entry.Piece.Copy := 1;
         if (Entry.Piece.Copy < 1) then
           Exit(Fail(Format(rsDrapeBadPlacement, [Index + 1])));
+        if Assigned(Item.Find('layer')) and (not GetJSONInteger(Item, 'layer', Entry.Layer) or (Entry.Layer < 0) or
+          (Entry.Layer > DRAPE_MAX_LAYER)) then
+          Exit(Fail(Format(rsDrapeBadLayer, [Index + 1, DRAPE_MAX_LAYER])));
         if IndexOf(Entry.Piece) >= 0 then
           Exit(Fail(Format(rsDrapeRepeatedPlacement, [Index + 1])));
         EdgeList := Item.Find('attached');
@@ -1005,6 +1030,11 @@ begin
     Result := Gap;
 end;
 
+function TDrape.ItemClearance(Index: integer): double;
+begin
+  Result := ZoneClearance(Items[Index].Zone) + Items[Index].Layer * LayerGap;
+end;
+
 // A level that cannot be worked out puts the piece halfway along its zone,
 // where it is easy to see, and the problems list says why
 function TDrape.ItemZonePoint(Index: integer; const Measures: TBodyMeasures): TZonePoint;
@@ -1019,7 +1049,7 @@ begin
     ZoneSpan(Measures, Zone.Zone, First, Last);
     Level := (First + Last) / 2;
   end;
-  Result := ZonePoint(Measures, Zone.Zone, Level, Zone.Around, ZoneClearance(Zone));
+  Result := ZonePoint(Measures, Zone.Zone, Level, Zone.Around, ItemClearance(Index));
 end;
 
 // The zone point takes the piece's zone origin, so the anchor goes where the
@@ -1057,7 +1087,7 @@ begin
   if not Result then
     Exit;
   BodyMeasures(Measures);
-  Wrap := ZoneWrap(ItemZonePoint(Index, Measures), ZoneClearance(Items[Index].Zone), Items[Index].Zone.Spin);
+  Wrap := ZoneWrap(ItemZonePoint(Index, Measures), ItemClearance(Index), Items[Index].Zone.Spin);
   Origin := PieceZoneOrigin(Piece);
 end;
 

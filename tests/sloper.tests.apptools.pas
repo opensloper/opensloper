@@ -75,6 +75,7 @@ type
     procedure TestAttachEdgeAndArms;
     procedure TestFitSummary;
     procedure TestPlaceInZone;
+    procedure TestLayer;
   end;
 
 implementation
@@ -420,6 +421,12 @@ begin
   AssertEquals(Format(rsDrapeNoItem, [7]), Refusal('flip_piece', '{"index": 7}'));
   AssertEquals(rsDrapeBadGap, Refusal('set_gap', '{"gap": -1}'));
   AssertNear('the gap', 30, Call('set_gap', '{"gap": 30}').Get('gap', 0.0), EXACT_TOLERANCE);
+  AssertNear('the layer gap kept', DEFAULT_LAYER_GAP, Call('drape_state').Get('layerGap', 0.0), EXACT_TOLERANCE);
+  Answer := Call('set_gap', '{"layerGap": 8}');
+  AssertNear('the gap kept', 30, Answer.Get('gap', 0.0), EXACT_TOLERANCE);
+  AssertNear('the layer gap', 8, Answer.Get('layerGap', 0.0), EXACT_TOLERANCE);
+  AssertEquals(rsDrapeBadLayerGap, Refusal('set_gap', '{"layerGap": -1}'));
+  AssertEquals(rsDrapeNoGap, Refusal('set_gap', '{}'));
 end;
 
 procedure TTestDrapeTools.TestPlaceByNumbers;
@@ -471,6 +478,30 @@ begin
   Answer := Call('list_pieces').Arrays['placed'].Objects[0];
   AssertEquals('back in the zone after undo', 'torso_front', Answer.Get('zone', ''));
   AssertNear('and round the body', 1, Answer.Objects['facing'].Get('x', 0.0), FINE_TOLERANCE);
+end;
+
+// Issue #202: a layer moves a piece in a zone out by the layer gap, and is
+// refused for a free piece
+procedure TTestDrapeTools.TestLayer;
+var
+  Answer: TJSONObject;
+  Inner: double;
+begin
+  AssertEquals('innermost at first', 0, Call('list_pieces').Arrays['placed'].Objects[0].Get('layer', -1));
+  Inner := Position(Call('set_placement', '{"index": 0, "zone": "torso_front", "level": "#waist"}')).Get('y', 0.0);
+  Answer := Call('set_placement', '{"index": 0, "layer": 2}');
+  AssertEquals('layer', 2, Answer.Get('layer', -1));
+  AssertEquals('still in the zone', 'torso_front', Answer.Get('zone', ''));
+  AssertNear('clearance without the layer', DEFAULT_DRAPE_GAP, Answer.Get('clearance', 0.0), EXACT_TOLERANCE);
+  AssertNear('two layers out', Inner - 2 * DEFAULT_LAYER_GAP, Position(Answer).Get('y', 0.0), FINE_TOLERANCE);
+  AssertEquals(CHANGE_PREFIX + rsDrapeChangeLayer, FDocument.UndoDescription);
+  Answer := Call('set_placement', '{"index": 0, "around": 10, "layer": 1}');
+  AssertEquals('with the zone''s settings', 1, Answer.Get('layer', -1));
+  AssertEquals(Format(rsDrapeLayerRange, [DRAPE_MAX_LAYER]), Refusal('set_placement', '{"index": 0, "layer": 21}'));
+  AssertEquals(Format(rsDrapeLayerRange, [DRAPE_MAX_LAYER]), Refusal('set_placement', '{"index": 0, "layer": -1}'));
+  AssertEquals(rsDrapeLayerNeedsZone, Refusal('set_placement', '{"index": 0, "x": 0, "layer": 1}'));
+  Call('set_placement', '{"index": 1, "x": 0}');
+  AssertEquals(rsDrapeLayerNeedsZone, Refusal('set_placement', '{"index": 1, "layer": 1}'));
 end;
 
 procedure TTestDrapeTools.TestRender;

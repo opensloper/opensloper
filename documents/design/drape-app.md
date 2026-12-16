@@ -38,7 +38,7 @@ The 3D frame has Blender's axes, so the export needs only a scale from mm to m: 
 
 ## The drape file
 
-`.sdrape`, format `drape` (`Sloper.Core.DrapeFile`): the sources (as a layout's, `Sloper.Core.PatternSources`), the body (`measurements`, defaulting to the first source's set and size, or `none`; `arms: false` leaves the arms out), the gap (20 mm, how far pieces sit off the body and apart across a seam), and placements: source, piece ID, copy, `position`, `rotation` and `attached` edge IDs. A copy with no placement is left out of the export, with a problem; a placement whose piece has gone is a problem, never dropped silently. As in the publish app, the even copies of a piece cut mirrored are the mirrored ones.
+`.sdrape`, format `drape` (`Sloper.Core.DrapeFile`): the sources (as a layout's, `Sloper.Core.PatternSources`), the body (`measurements`, defaulting to the first source's set and size, or `none`; `arms: false` leaves the arms out), the gap (20 mm, how far pieces sit off the body and apart across a seam), the layer gap (`layerGap`, 5 mm, written only when it differs), and placements: source, piece ID, copy, `position`, `rotation`, `layer` (written only when above 0) and `attached` edge IDs. A copy with no placement is left out of the export, with a problem; a placement whose piece has gone is a problem, never dropped silently. As in the publish app, the even copies of a piece cut mirrored are the mirrored ones.
 
 ## The body
 
@@ -48,13 +48,18 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
 - **The Properties tab's zone.** A Zone box, None first, then the level formula with its value in mm or why it fails, Around, Spin, Clearance with a tick for the drape's gap, and Wrap.
   - Choosing a zone keeps the piece's settings when its level works there (`TDrape.ZonePlacementFor`). Otherwise it starts at the zone's named level nearest the piece, along the zone's way up (`NearestZoneLevel`), wrapped, with the gap.
   - None places it freely where its zone put it. Editing the position or turns does too, as dragging does.
   - A number's steps merge into one undo step; a tick or a level is a step of its own.
+- **Layers.** Each copy has a `layer`, 0 innermost to 20 (`DRAPE_MAX_LAYER`).
+  - In a zone, the piece goes its zone's clearance plus `layer × layerGap` off the body (`TDrape.ItemClearance`), and wraps round a ring grown as far. So a jacket starts outside its shirt.
+  - A free placement is where the user put it, so its layer moves nothing. The Properties tab greys Layer out for it; the drape server's `set_placement` refuses a layer for it.
+  - A copy keeps its layer when placed freely or in a zone again. Guess Placements gives a new copy layer 0.
+  - The Cloth group is where `frozen` and `strengthen` go next (#202).
 - **A wrapped piece** is drawn curved round the body, where the export puts it (`TDrape.ItemPoints`).
   - It is cut into bands 20 mm across the wrap (`WrapBands`), each a face facing out from the body, so it shades and sorts as the body does.
   - Only the piece's own edges are drawn. An edge lying on a cut is drawn once, in the band its inside is in.

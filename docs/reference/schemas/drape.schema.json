@@ -98,6 +98,10 @@
       "description": "How far pieces are placed off the body and apart across a seam",
       "type": "number"
     },
+    "layerGap": {
+      "description": "How far each layer out adds to a zone placement's clearance; 5 when left out",
+      "type": "number"
+    },
     "placements": {
       "description": "Where each copy of each piece is placed; a copy not listed is left out",
       "type": "array",
@@ -170,6 +174,10 @@
           "wrap": {
             "description": "Whether the piece is curved round the body; true when left out. False places it flat",
             "type": "boolean"
+          },
+          "layer": {
+            "description": "The copy's layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance",
+            "type": "integer"
           },
           "attached": {
             "description": "The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body",

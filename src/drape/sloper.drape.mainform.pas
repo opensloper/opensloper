@@ -48,7 +48,9 @@ type
     FRemoveSourceButton, FBodySetButton, FBodyPatternSetButton: TButton;
     FBodyKindBox, FBodySizeBox: TComboBox;
     FBodySetLabel, FSelectionLabel: TLabel;
-    FGapEdit: TFloatSpinEdit;
+    FGapEdit, FLayerGapEdit: TFloatSpinEdit;
+    // The selected piece's layer: only in a zone does it move the piece
+    FLayerEdit: TSpinEdit;
     FPositionEdits, FRotationEdits: array[0..2] of TFloatSpinEdit;
     // The selected piece's zone, None first, and its settings there
     FZoneBox: TComboBox;
@@ -142,6 +144,8 @@ type
     procedure ArmsChange(Sender: TObject);
     procedure AttachClickCheck(Sender: TObject);
     procedure GapChange(Sender: TObject);
+    procedure LayerGapChange(Sender: TObject);
+    procedure LayerChange(Sender: TObject);
     procedure PieceBoxClick(Sender: TObject);
     procedure PieceBoxDoubleClick(Sender: TObject);
     procedure PlacementEditChange(Sender: TObject);
@@ -233,6 +237,7 @@ resourcestring
   rsBodySize = 'Size:';
   rsBodySizeOfPattern = '(the pattern''s)';
   rsGap = 'Gap (mm):';
+  rsLayerGap = 'Layer gap (mm):';
   rsArms = 'Arms';
   rsArmsChange = 'Change Arms';
   rsAttachGroup = 'Attached to the body';
@@ -266,6 +271,9 @@ resourcestring
   rsZoneUseGap = 'The drape''s gap';
   rsZoneWrap = 'Wrap round the body';
   rsZoneChange = 'Change Zone';
+  rsClothGroup = 'Cloth';
+  rsLayer = 'Layer, 0 next to the body (in a zone only):';
+  rsLayerChange = 'Change Layer';
   rsPosition = 'Position (mm)';
   rsRotation = 'Turn (degrees)';
   rsAxisX = 'X, to the body''s left:';
@@ -295,6 +303,7 @@ resourcestring
   rsRemovePatternChange = 'Remove Pattern';
   rsBodyChange = 'Change Body';
   rsGapChange = 'Change Gap';
+  rsLayerGapChange = 'Change Layer Gap';
   rsPlaceChange = 'Place Piece';
   rsGuessChange = 'Guess Placements';
   rsFlipChange = 'Flip Piece';
@@ -341,6 +350,8 @@ const
   // How far out from the body a zone's own clearance may be (mm)
   MAX_CLEARANCE = 500;
   GAP_MERGE_KEY = 'gap';
+  LAYER_GAP_MERGE_KEY = 'layerGap';
+  LAYER_MERGE_KEY = 'layer';
   HALF_TURN = 180;
   WHEEL_ZOOM_STEP = 1.25;
   BODY_KIND_ITEMS: array[TDrapeBodyKind] of string = (rsBodyFigure, rsBodyNone);
@@ -629,6 +640,8 @@ begin
   FArmsBox.OnChange := @ArmsChange;
   FGapEdit := AddSpin(rsGap, 0, MAX_GAP, 1);
   FGapEdit.OnChange := @GapChange;
+  FLayerGapEdit := AddSpin(rsLayerGap, 0, MAX_GAP, 1);
+  FLayerGapEdit.OnChange := @LayerGapChange;
   EndGroup;
 end;
 
@@ -687,6 +700,13 @@ begin
   FWrapBox.BorderSpacing.Top := ControlGap;
   PlaceRow(FWrapBox);
   FWrapBox.OnChange := @ZoneEditChange;
+  BeginGroup(rsClothGroup);
+  AddLabel(rsLayer);
+  FLayerEdit := TSpinEdit.Create(Self);
+  PlaceRow(FLayerEdit);
+  FLayerEdit.MinValue := 0;
+  FLayerEdit.MaxValue := DRAPE_MAX_LAYER;
+  FLayerEdit.OnChange := @LayerChange;
   BeginGroup(rsPosition);
   for Axis := 0 to 2 do
   begin
@@ -928,6 +948,7 @@ begin
   FArmsBox.Checked := not Drape.Body.NoArms;
   FArmsBox.Enabled := Drape.Body.Kind <> bkNone;
   FGapEdit.Value := Drape.Gap;
+  FLayerGapEdit.Value := Drape.LayerGap;
 end;
 
 function TDrapeForm.CopyCaption(const Copy: TDrapePieceCopy): string;
@@ -1094,6 +1115,8 @@ begin
   FGapBox.Enabled := InZone;
   FClearanceEdit.Enabled := InZone and Item.Zone.HasClearance;
   FWrapBox.Enabled := InZone;
+  FLayerEdit.Value := Item.Layer;
+  FLayerEdit.Enabled := InZone;
 end;
 
 procedure TDrapeForm.RefreshProblems;
@@ -1543,6 +1566,26 @@ begin
   FDocument.BeginChange(rsGapChange);
   FDocument.Drape.Gap := FGapEdit.Value;
   FDocument.EndChange(GAP_MERGE_KEY);
+end;
+
+procedure TDrapeForm.LayerGapChange(Sender: TObject);
+begin
+  if FRefreshing then
+    Exit;
+  FDocument.BeginChange(rsLayerGapChange);
+  FDocument.Drape.LayerGap := FLayerGapEdit.Value;
+  FDocument.EndChange(LAYER_GAP_MERGE_KEY);
+end;
+
+procedure TDrapeForm.LayerChange(Sender: TObject);
+var
+  Copy: TDrapePieceCopy;
+begin
+  if FRefreshing or not SelectedCopy(Copy) or not FDocument.Drape.Items[FView.Selected].InZone then
+    Exit;
+  FDocument.BeginChange(rsLayerChange);
+  FDocument.Drape.Items[FView.Selected].Layer := FLayerEdit.Value;
+  FDocument.EndChange(LAYER_MERGE_KEY);
 end;
 
 procedure TDrapeForm.PieceBoxClick(Sender: TObject);
