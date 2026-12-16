@@ -27,8 +27,8 @@ vertices of attached edges on the body (or where they are placed, without
 one), pins the vertices of frozen copies where they start, sets up the cloth
 and collisions, runs the simulation and saves
 NAME.blend, at its last frame. A pattern whose copies are all frozen is a
-collision object with no cloth, for another pattern to drape over. A piece wrapped round the body starts curved
-and rests flat, as its Flat shape key. With --result it also writes each object's
+collision object with no cloth, for another pattern to drape over. A curved piece, wrapped round the body or
+re-draped from the last result, starts where its vertices are and rests flat, as its Flat shape key. With --result it also writes each object's
 vertices at the last frame to NAME.result.json, for OpenSloper's fit maps.
 The cloth keeps its fit maps as attributes, worked out as OpenSloper does:
 A strengthened copy, interfaced or a stiff collar, has its fabric's stretch,
@@ -127,7 +127,7 @@ EASE_YELLOW = 10
 EASE_GREEN = 30
 # A drafted triangle with less area than this, in square metres, has none
 MIN_REST_AREA = 1e-12
-# A wrapped copy starts curved round the body, its Basis shape, and the cloth
+# A curved copy starts where its vertices are, its Basis shape, and the cloth
 # takes its flat piece, this shape key, as its rest shape
 FLAT_SHAPE = "Flat"
 # The modifier before the cloth that Blender needs to use a rest shape key
@@ -149,7 +149,8 @@ def arguments():
     parser.add_argument("--scene", default=scene, help="the scene file (default: the one named like this script)")
     parser.add_argument("--frames", type=int, default=DEFAULT_FRAMES, help="frames to simulate")
     parser.add_argument("--mass", type=float, help="kg per vertex, in place of the fabrics'")
-    parser.add_argument("--sewing-frames", type=int, default=SEWING_FRAMES, help="frames sewn before gravity comes on")
+    parser.add_argument("--sewing-frames", type=int, help="frames sewn before gravity comes on (default: the scene's, else "
+                        + str(SEWING_FRAMES) + ")")
     parser.add_argument("--quality", type=int, default=CLOTH_QUALITY, help="cloth steps per frame")
     parser.add_argument("--sewing-force", type=float, default=SEWING_FORCE, help="the most a sewing edge pulls with; 0 for no limit")
     parser.add_argument("--output", help="the .blend file to save (default: beside the scene file)")
@@ -218,7 +219,7 @@ def material_for(name, color, cache):
 def build_garment(name, indexes, scene, imported, materials):
     """One mesh of the pattern's pieces, as placed, with its seams' sewing edges."""
     vertices, faces, face_uvs, face_materials = [], [], [], []
-    # Each wrapped vertex's flat position, by its index in the garment
+    # Each curved vertex's flat position, by its index in the garment
     flat = {}
     starts = {}
     groups = []
@@ -248,7 +249,7 @@ def build_garment(name, indexes, scene, imported, materials):
         if material not in slots:
             slots.append(material)
         uv_layer = piece.uv_layers.active
-        if entry.get("wrapped"):
+        if entry.get("curved"):
             if uv_layer is None:
                 raise SystemExit(f"{entry['name']} has no UVs: export the drape again")
             flat.update(flat_piece(piece, uv_layer, starts[index]))
@@ -289,7 +290,7 @@ def build_garment(name, indexes, scene, imported, materials):
 
 
 def flat_piece(piece, uv_layer, start):
-    """A wrapped piece's vertices flat, by their index in the garment from
+    """A curved piece's vertices flat, by their index in the garment from
     start: its UVs are the flat piece's frame, a mm to 0.001, so in metres,
     across and up with the right side facing -Y."""
     flat = {}
@@ -301,7 +302,7 @@ def flat_piece(piece, uv_layer, start):
 
 
 def add_flat_shape(garment, flat):
-    """The Flat shape key: the wrapped vertices flat, the others as placed."""
+    """The Flat shape key: the curved vertices flat, the others as placed."""
     garment.shape_key_add(name="Basis", from_mix=False)
     key = garment.shape_key_add(name=FLAT_SHAPE, from_mix=False)
     # Blender gives a new key full weight: the cloth starts from Basis
@@ -380,7 +381,7 @@ def add_cloth(garment, fabrics, options, others, body, strengths=None):
     set_stiffness(garment, settings, BENDING_GROUP, [cloth[3] * strength for cloth, strength in zip(cloths, strengths)],
                   "vertex_group_bending", [("bending_stiffness", "bending_stiffness_max")])
     # Lengths and bending angles at rest come from the flat pieces, so a
-    # wrapped piece does not try to stay curved
+    # curved piece does not try to stay curved
     if flat is not None:
         settings.rest_shape_key = flat
     settings.use_sewing_springs = True
@@ -444,6 +445,8 @@ def main():
         report(f"written for Blender {BLENDER_VERSION[0]}.{BLENDER_VERSION[1]}; this is {bpy.app.version_string}, so it may not work")
     options = arguments()
     scene = read_scene(options.scene)
+    if options.sewing_frames is None:
+        options.sewing_frames = scene.get("sewingFrames", SEWING_FRAMES)
     folder = os.path.dirname(os.path.abspath(options.scene))
     # A result from an earlier run must not outlive this one
     if options.result and os.path.exists(options.result_file):
@@ -594,7 +597,7 @@ def fit_maps(scene, placed, body):
         body_local = body_world.inverted()
     maps = []
     for garment, starts in placed:
-        # As drafted: the flat shape where wrapped copies have one
+        # As drafted: the flat shape where curved copies have one
         flat = flat_shape(garment)
         rest = [garment.matrix_world @ point.co for point in (flat.data if flat is not None else garment.data.vertices)]
         # Each vertex's object, for the grain of the faces that start there

@@ -84,6 +84,9 @@ function RestartStarts(const Old, New: TRestartExport; const Draped: TDrapeResul
 function MapOntoDraped(const Mesh: TFlatMesh; const Draped: TVec3Array; const Points: TVec2Array): TVec3Array;
 
 resourcestring
+  rsRestartOtherExport = 'The last result is from an earlier export';
+  rsRestartObjectCount = 'The last result has %d objects, but its export has %d';
+  rsRestartVertexCount = 'Object %d of the last result has %d vertices, but its mesh has %d';
   rsRestartCopyAdded = '%s is placed now but was not when it was last draped';
   rsRestartCopyRemoved = '%s was draped last time but is not placed now';
   rsRestartSeamChanged = 'Seam %s sews other pieces than when it was last draped';
@@ -365,12 +368,12 @@ begin
   Starts := nil;
   ErrorMessage := '';
   if Draped.Hash <> ExpectedHash then
-    Exit(Refuse(rsDrapeResultOtherExport));
+    Exit(Refuse(rsRestartOtherExport));
   if Length(Draped.Objects) <> Length(Old.Objects) then
-    Exit(Refuse(Format(rsDrapeResultObjectCount, [Length(Draped.Objects), Length(Old.Objects)])));
+    Exit(Refuse(Format(rsRestartObjectCount, [Length(Draped.Objects), Length(Old.Objects)])));
   for Index := 0 to High(Old.Objects) do
     if Length(Draped.Objects[Index].Vertices) <> Length(Old.Objects[Index].Mesh.Points) then
-      Exit(Refuse(Format(rsDrapeResultVertexCount, [Index + 1, Length(Draped.Objects[Index].Vertices),
+      Exit(Refuse(Format(rsRestartVertexCount, [Index + 1, Length(Draped.Objects[Index].Vertices),
         Length(Old.Objects[Index].Mesh.Points)])));
   for Index := 0 to High(New.Objects) do
     if FindObject(Old, ObjectKey(New.Objects[Index])) < 0 then

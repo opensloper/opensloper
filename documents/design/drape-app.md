@@ -95,9 +95,12 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 
 - **The scene** (format `blender`, with a schema, read by no app) names the OBJ files, lists each placed copy as an object (name, source, piece, copy, mirrored, material, colour, fabric, vertex count, `position`, `rotation`, `grain`, `attached` vertices) and each seam's vertex pairs.
   - `grain` is the copy's grain direction (`FitGrain`), length 1, in its own frame as its vertices are, so the script turns it with the copy. A mirrored copy's grain is mirrored too.
-- **The scene's `hash`** is SHA-1 of the scene without its hash and of both OBJ files, as 40 lowercase hex digits with no `0x`. Readers compare it as text, exactly.
+- **The scene's `hash`** is SHA-1 of the scene without its hash and `draftHash`, and of both OBJ files, as 40 lowercase hex digits with no `0x`. Readers compare it as text, exactly.
   - The same drape exports with the same hash. A change to a mesh, a placement, a seam or the body gives a new one, even when the vertex counts stay the same.
   - It ties a draped result to the meshes it was draped from.
+- **`draftHash`** is the hash the export would have as placed: no starts from a result and 40 sewing frames. It is the same as `hash` for an ordinary export.
+  - The fit checks the drape as it is now against it, so a drape started from a result still has its fit read (Reading the result).
+- **`sewingFrames`**, the frames sewn before gravity comes on: 40, or 10 when the drape starts from the last result, as its seams are sewn already. The script takes it unless given `--sewing-frames`.
 - **Each piece is in its own frame**, its anchor at the origin, so the placement sets the Blender object's `location` and `rotation_euler` unchanged and the piece can be moved in Blender as in the app. A mirrored copy's mesh is mirrored and its triangles reversed.
 - The OBJ files are in mm with Blender's axes, imported with forward Y and up Z; vertices are in the mesher's order, which Blender's importer keeps per object, so the pairs hold. Texture coordinates are the piece's frame in metres, so a fabric photo can be laid on at real scale. Object names have control characters made spaces, so a file name cannot add lines to the OBJ.
 - Unplaced copies and open seams are warnings; the files are still written.
@@ -107,9 +110,10 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 `data/blender/drape.py`, one fixed script rather than text generated per export, written for Blender 5.2.
 
 - It imports the pieces and body, and builds **one cloth object per source** from the pieces as placed, with a loose edge per sewn pair, since Blender's sewing springs act only within one mesh; each piece keeps a vertex group, its UVs and a material of its colour. Several sources (a top and a skirt) also collide with each other.
-- **Sewing goes first, without gravity:** gravity is keyed 0 for the first 40 frames and 1 after, up to 120, as pieces with gravity from the start slid off before they were sewn. The frames are baked, so the saved `NAME.blend` opens at its last frame.
+- **Sewing goes first, without gravity:** gravity is keyed 0 for the scene's `sewingFrames` (40 by default) and 1 after, up to 120, as pieces with gravity from the start slid off before they were sewn. The frames are baked, so the saved `NAME.blend` opens at its last frame.
 - **Fabrics.** Each material's fabric has its cloth settings in the script (mass, tension, shear, bending, from Blender's presets), so the numbers live with the simulator they are for. Blender's stiffness can vary per vertex but its mass cannot, so each stiffness is the least of the cloth's fabrics with a vertex group raising it to the most, and the mass is the average. A strengthened copy's stiffnesses are its fabric's times its factor before the least and the most are found, so the most can be a strengthened copy's, and every other vertex's weight is scaled down from it.
-- **Wrapped copies.** A copy marked `wrapped` starts curved round the body, its mesh's `Basis`, and rests flat: a `Flat` shape key made from its UVs is the cloth's rest shape key. A pass-through geometry nodes modifier before the cloth is needed for Blender to use it (bug #115321).
+- **Curved copies.** A copy marked `curved` starts where its OBJ vertices are, its mesh's `Basis`, and rests flat: a `Flat` shape key made from its UVs is the cloth's rest shape key. A pass-through geometry nodes modifier before the cloth is needed for Blender to use it (bug #115321).
+  - A wrapped copy is curved round the body. A copy re-draped from the last result starts where that drape left it.
 - **Attachments.** An attached edge's vertices go in an `Attached` group; on a body a Shrinkwrap puts them on its surface first, so a waist stays on the hips while the rest falls. With no body they are pinned where placed, so a bag hangs from its top. An attached edge cannot move, so it is placed where it sits once sewn.
 - **Frozen copies.** The cloth's pin group is `Pinned`: the attached vertices and every vertex of a frozen copy, which so stays where it starts. `Attached` alone drives the Shrinkwrap, so frozen vertices are not pulled onto the body.
   - A source whose copies are all frozen gets no cloth, only a Collision modifier, so another source drapes over it and no time goes on simulating it. Its frames have nothing to bake.
@@ -149,7 +153,8 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
     - The most stretch, placed at its triangle's middle, and the least ease, at its vertex.
     - Each is placed by the nearest seam or edge (`NearestSeamOrEdge`): the piece's outline edge nearest the point, by the seam it is sewn in, else by the edge's own name, with the distance.
     - On a fold, the half opened out mirrors the piece, so the point is measured from across the fold too.
-  - **From the files** (`DrapeFitReport`, in `Sloper.Output.DrapeExport`). It reads the spacing from the scene file, makes the export again in memory at that spacing, works out its hash, and loads the result beside the scene.
+  - **From the files** (`DrapeFitReport`, in `Sloper.Output.DrapeExport`). It reads the spacing from the scene file, makes the export again in memory at that spacing, works out its hash as placed, and loads the result beside the scene.
+    - The hash as placed must be the scene's `draftHash`, and the result's hash the scene's `hash`. So the fit reads a drape however it started.
     - The summary's text (`DrapeFitFrameText`, `DrapeFitCopyLines`) and JSON (`DrapeFitJSON`) are there too, so the CLI, the Fit tab and the API say the same.
     - The JSON gives each copy's `index`, as the drape server's tools number placed pieces.
   - **The Fit tab** in the drape app shows the summary: a line with the frame, then a group for each copy with its stretch and ease lines.
@@ -177,8 +182,15 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - **Inside the old flat piece**, a new vertex takes its barycentric coordinates in the old triangle there, applied to that triangle's draped corners. A grid of cells, about two triangles each, finds the triangle.
   - **Outside it**, where the piece has grown, the vertex takes its coordinates in the nearest old triangle, extended rather than held to its edge. So 10 mm of growth starts 10 mm on along the draped cloth, not squashed onto the old edge. The grid is searched in rings outward until a whole ring is further than the nearest triangle found.
   - **Refused**, with what changed and that the drape starts from the placements: the result is not of the old export (the caller passes its hash, as for the fit), its objects or vertices are not the old export's, a copy was added or removed, or a seam sews other copies (either way round is the same).
-  - As for the fit, the caller reads the old export's files and works out its hash, so the core needs no files or hashing.
+  - As for the fit, the caller reads the old export's files and passes its hash, so the core needs no files or hashing.
   - A copy's rest shape stays its new flat mesh.
+  - **The export** (`ExportDrapeFrom`, in `Sloper.Output.DrapeExport`) reads the last export before writing over it.
+    - The old scene gives each object's source, piece, copy and vertex count, and the copies each seam sews, one for each two copies; the old pieces OBJ gives each object's UVs, back in mm, and triangles (`RestartExportFromTexts`).
+    - The new export is described from the texts it writes, the same way, so both sides are rounded alike.
+    - The starts become each copy's OBJ vertices, marked `curved` with no position or rotation, as a wrapped copy is. drape.py needs nothing new.
+    - It sews for 10 frames, unless given other sewing frames.
+    - When it cannot restart (no export, no result, or a refusal), the reason is a warning and the drape starts from the placements.
+  - **`opensloper-cli drape DRAPE --from-result`**, with or without `--run`, prints that each piece starts where the last drape left it, or the warning. `--sewing-frames=N` sets the scene's sewing frames. Neither goes with `--fit` alone, which exports nothing.
 
 Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none), which also checks the result against the scene.
 
