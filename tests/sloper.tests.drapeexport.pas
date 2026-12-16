@@ -89,6 +89,9 @@ type
     // Where Blender is installed: a frozen copy keeps its starting shape,
     // pinned in its pattern's cloth, and a pattern frozen whole has no cloth
     procedure TestFrozenInBlender;
+    // Where Blender is installed: a strengthened copy's stiffness is its
+    // fabric's times its factor, the most in the cloth, the others the least
+    procedure TestStrengthenInBlender;
   end;
 
   // Keeps the lines a run passes on
@@ -507,10 +510,13 @@ begin
   FDrape.Place(DrapePieceCopy(FSource.Id, Front.Key, 1), UprightPlacement(Vec3(-200, -200, 1000)));
   FDrape.Place(DrapePieceCopy(FSource.Id, Back.Key, 1), UprightPlacement(Vec3(200, -200, 1000)));
   FDrape.Items[1].Frozen := True;
+  FDrape.Items[1].Strengthen := 4;
   Root := Scene(BuildDrapeExport(FDrape, SPACING));
   try
     AssertNull('left out when not frozen', Root.Arrays['objects'].Objects[0].Find('frozen'));
     AssertTrue('frozen', Root.Arrays['objects'].Objects[1].Get('frozen', False));
+    AssertNull('left out as its fabric', Root.Arrays['objects'].Objects[0].Find('strengthen'));
+    AssertNear('strengthened', 4, Root.Arrays['objects'].Objects[1].Get('strengthen', 0.0), EXACT_TOLERANCE);
   finally
     FreeAndNil(Root);
   end;
@@ -1149,6 +1155,98 @@ begin
     FreeAndNil(Drape);
     Files := DrapeExportFiles(SceneFile);
     for Each in [Files.Scene, Files.Pieces, Files.Body, Files.Script, Files.Blend, Files.Draped] do
+      DeleteFile(Each);
+    RemoveDir(Folder);
+  end;
+end;
+
+procedure TTestDrapeExport.TestStrengthenInBlender;
+const
+  // Reads the saved scene's cloth: its stiffnesses, least and most, and each
+  // stiffness group's weight on the first vertex of each copy
+  READ_CLOTH = 'import json, sys' + #10 +
+    'import bpy' + #10 +
+    'out, starts = sys.argv[-1], json.loads(sys.argv[-2])' + #10 +
+    'garment = next(item for item in bpy.data.objects if "Cloth" in item.modifiers)' + #10 +
+    'settings = garment.modifiers["Cloth"].settings' + #10 +
+    'names = ["tension_stiffness", "tension_stiffness_max", "compression_stiffness", "compression_stiffness_max",' + #10 +
+    '         "shear_stiffness", "shear_stiffness_max", "bending_stiffness", "bending_stiffness_max"]' + #10 +
+    'found = {name: getattr(settings, name) for name in names}' + #10 +
+    'for group in ("Stretch", "Shear", "Bending"):' + #10 +
+    '    index = garment.vertex_groups[group].index' + #10 +
+    '    found[group] = [sum(g.weight for g in garment.data.vertices[start].groups if g.group == index) for start in starts]' + #10 +
+    'json.dump(found, open(out, "w"))' + #10;
+  STRENGTH_SPACING = 40;
+  FACTOR = 3;
+  // Cotton's stretch, shear and bending stiffness in drape.py
+  COTTON_STRETCH = 15;
+  COTTON_SHEAR = 5;
+  COTTON_BENDING = 0.5;
+  // Blender keeps its settings in single precision
+  SETTING_TOLERANCE = 1e-4;
+var
+  Blender, Folder, SceneFile, Test, Found, Blend, Output, Text, Err, Each: string;
+  Drape: TDrape;
+  Problems: TDrapeProblemArray;
+  Exported: TDrapeExport;
+  Starts: TJSONArray;
+  Start, Index: integer;
+  Read: TJSONObject;
+  Files: TDrapeExportFiles;
+  Group: string;
+begin
+  Blender := FindBlender('');
+  if Blender = '' then
+    Ignore('Blender is not installed');
+  Folder := IncludeTrailingPathDelimiter(GetTempDir) + 'sloper-strengthen-' + IntToStr(Random(MaxInt));
+  AssertTrue(ForceDirectories(Folder));
+  SceneFile := ConcatPaths([Folder, 'bodice' + BLENDER_EXTENSION]);
+  Test := ConcatPaths([Folder, 'read.py']);
+  Found := ConcatPaths([Folder, 'found.json']);
+  Blend := DrapeExportFiles(SceneFile).Blend;
+  Drape := TDrape.Create;
+  Starts := TJSONArray.Create;
+  Read := nil;
+  try
+    Drape.FileName := ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', 'bodice-block',
+      'bodice.sdrape']);
+    Drape.AddSource('bodice-block.sloper', '', '');
+    Drape.LoadSources;
+    AssertTrue('placed', Drape.GuessPlacements > 1);
+    Drape.Items[0].Strengthen := FACTOR;
+    AssertTrue(Err, ExportDrape(Drape, SceneFile, STRENGTH_SPACING, TAppPaths.BlenderScriptFile, Problems, Err));
+    // Where each copy's vertices start in the one cloth of the pattern
+    Exported := BuildDrapeExport(Drape, STRENGTH_SPACING);
+    Start := 0;
+    for Index in Exported.ObjectItems do
+    begin
+      Starts.Add(Start);
+      Inc(Start, Length(Exported.Meshing.Meshes[Index].Points));
+    end;
+    AssertTrue(Output, RunCommand(Blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python',
+      TAppPaths.BlenderScriptFile, '--', '--scene', SceneFile, '--no-simulate'], Output));
+    AssertTrue(Err, WriteTextFile(Test, READ_CLOTH, Err));
+    AssertTrue(Output, RunCommand(Blender, ['--background', '--factory-startup', '--disable-autoexec', Blend, '--python-exit-code', '1',
+      '--python', Test, '--', Starts.AsJSON, Found], Output));
+    AssertTrue(Err, ReadTextFile(Found, Text, Err));
+    AssertTrue(Err, ParseJSONObject(Text, Read, Err));
+    AssertNear('the least stretch, cotton''s', COTTON_STRETCH, Read.Get('tension_stiffness', 0.0), SETTING_TOLERANCE);
+    AssertNear('the most stretch', COTTON_STRETCH * FACTOR, Read.Get('tension_stiffness_max', 0.0), SETTING_TOLERANCE);
+    AssertNear('the most compression', COTTON_STRETCH * FACTOR, Read.Get('compression_stiffness_max', 0.0), SETTING_TOLERANCE);
+    AssertNear('the most shear', COTTON_SHEAR * FACTOR, Read.Get('shear_stiffness_max', 0.0), SETTING_TOLERANCE);
+    AssertNear('the most bending', COTTON_BENDING * FACTOR, Read.Get('bending_stiffness_max', 0.0), SETTING_TOLERANCE);
+    for Group in ['Stretch', 'Shear', 'Bending'] do
+    begin
+      AssertNear(Group + ': the strengthened copy the most', 1, Read.Arrays[Group].Floats[0], SETTING_TOLERANCE);
+      for Index := 1 to Read.Arrays[Group].Count - 1 do
+        AssertNear(Group + ': the others the least', 0, Read.Arrays[Group].Floats[Index], SETTING_TOLERANCE);
+    end;
+  finally
+    FreeAndNil(Read);
+    FreeAndNil(Starts);
+    FreeAndNil(Drape);
+    Files := DrapeExportFiles(SceneFile);
+    for Each in [Files.Scene, Files.Pieces, Files.Body, Files.Script, Files.Blend, Files.Draped, Test, Found] do
       DeleteFile(Each);
     RemoveDir(Folder);
   end;

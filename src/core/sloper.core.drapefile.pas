@@ -43,6 +43,10 @@ const
   DEFAULT_LAYER_GAP = 5;
   // The outermost layer a copy can be on
   DRAPE_MAX_LAYER = 20;
+  // A copy's stiffness factor, for interfacing or a stiff collar: as its
+  // fabric at first, at most this many times stiffer
+  DEFAULT_STRENGTHEN = 1;
+  DRAPE_MAX_STRENGTHEN = 10;
   // The scene file the drape is exported to for Blender
   // (Sloper.Output.DrapeExport), with its meshes beside it: written, never read
   BLENDER_FORMAT = 'blender';
@@ -114,6 +118,9 @@ type
     // pattern's cloth, or, when every copy of its pattern is frozen, a
     // collision object with no cloth
     Frozen: boolean;
+    // Its fabric's stretch, shear and bending stiffness are multiplied by
+    // this, from 1 to DRAPE_MAX_STRENGTHEN
+    Strengthen: double;
   end;
 
   TDrapeItemArray = array of TDrapeItem;
@@ -281,6 +288,8 @@ type
 // fold, as the publish app flips them
 function CopyIsMirrored(Piece: TPieceObject; Copy: integer): boolean;
 function DrapePieceCopy(SourceId: integer; const PieceKey: string; Copy: integer): TDrapePieceCopy;
+// Whether a copy can be strengthened by Factor: from 1 to DRAPE_MAX_STRENGTHEN
+function ValidStrengthen(Factor: double): boolean;
 // A zone placement at Level, wrapped, with the drape's gap and no turns
 function ZonePlacementAt(Zone: TBodyZone; const Level: string): TDrapeZonePlacement;
 function DrapeFileVersions: TFormatVersions;
@@ -300,6 +309,7 @@ resourcestring
   rsDrapeBadLayerGap = 'The layer gap must be 0 or more';
   rsDrapeBadLayer = 'Placement %d has a layer that is not a whole number from 0 to %d';
   rsDrapeBadFrozen = 'Placement %d has "frozen" that is not true or false';
+  rsDrapeBadStrengthen = 'Placement %d has "strengthen" that is not a number from 1 to %d';
   rsDrapeSourceProblem = '%s: %s';
   rsDrapePieceGone = '%s: piece %s no longer exists';
   rsDrapeExtraCopy = '%s: %s is cut %d times now, but copy %d is still placed';
@@ -550,6 +560,11 @@ begin
   Result := False;
 end;
 
+function ValidStrengthen(Factor: double): boolean;
+begin
+  Result := not IsNan(Factor) and (Factor >= DEFAULT_STRENGTHEN) and (Factor <= DRAPE_MAX_STRENGTHEN);
+end;
+
 function ZonePlacementAt(Zone: TBodyZone; const Level: string): TDrapeZonePlacement;
 begin
   Result := Default(TDrapeZonePlacement);
@@ -645,6 +660,8 @@ begin
         Item.Add('layer', Entry.Layer);
       if Entry.Frozen then
         Item.Add('frozen', True);
+      if Entry.Strengthen <> DEFAULT_STRENGTHEN then
+        Item.Add('strengthen', JSONFloat(Entry.Strengthen));
       if Length(Entry.Attached) > 0 then
       begin
         Edges := TJSONArray.Create;
@@ -767,6 +784,9 @@ begin
             Exit(Fail(Format(rsDrapeBadFrozen, [Index + 1])));
           Entry.Frozen := Item.Booleans['frozen'];
         end;
+        Entry.Strengthen := DEFAULT_STRENGTHEN;
+        if Assigned(Item.Find('strengthen')) and (not GetJSONNumber(Item, 'strengthen', Entry.Strengthen) or not ValidStrengthen(Entry.Strengthen)) then
+          Exit(Fail(Format(rsDrapeBadStrengthen, [Index + 1, DRAPE_MAX_STRENGTHEN])));
         if IndexOf(Entry.Piece) >= 0 then
           Exit(Fail(Format(rsDrapeRepeatedPlacement, [Index + 1])));
         EdgeList := Item.Find('attached');
@@ -852,6 +872,7 @@ begin
     SetLength(Items, Length(Items) + 1);
     Index := High(Items);
     Items[Index].Piece := Copy;
+    Items[Index].Strengthen := DEFAULT_STRENGTHEN;
   end;
   Items[Index].Placement := Placement;
   Items[Index].InZone := False;

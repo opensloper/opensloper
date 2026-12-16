@@ -73,7 +73,9 @@ piece drapes as its material's **Fabric** (see
 [Material](../design/pieces.md#material)): heavier or stiffer for denim,
 canvas or leather, softer for silk or jersey, cotton when none is set. A
 pattern's pieces are one cloth in Blender, so their stiffness follows each
-piece's fabric but their weight is the average of them all. For
+piece's fabric, and how much it is strengthened (see
+[Strengthen a piece](placing.md#strengthen-a-piece)), but their weight is
+the average of them all. For
 the first 40 frames the seams close with no gravity, so the pieces do not
 fall before they are sewn; then gravity comes on and the garment settles,
 up to frame 120 (`--frames` changes this). Each piece keeps its own group

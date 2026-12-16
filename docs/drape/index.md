@@ -104,9 +104,9 @@ It uses the Anthropic API key set in the General tab of
 **Edit → Preferences**, the same key as the design app's Claude tab (see
 [Asking Claude](../design/claude.md#setting-it-up)).
 
-Claude places, turns, flips, aligns and freezes pieces, guesses placements, attaches
-edges, takes the figure's arms away or gives them back and sets the gap, as
-you can on the tabs, and can look at the body and pieces as a picture. After
+Claude places, turns, flips, aligns, freezes and strengthens pieces, guesses
+placements, attaches edges, takes the figure's arms away or gives them back
+and sets the gap, as you can on the tabs, and can look at the body and pieces as a picture. After
 you drape it in Blender, Claude can read how it fitted, as the Fit tab shows.
 Each change is one step on the undo history. It cannot save the drape, change
 a pattern or run Blender.

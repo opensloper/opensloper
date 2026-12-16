@@ -127,6 +127,10 @@
           "frozen": {
             "description": "Whether the object keeps its starting shape: pinned in its pattern's cloth, or a collision object with no cloth when every object of its pattern is frozen; false when left out",
             "type": "boolean"
+          },
+          "strengthen": {
+            "description": "How many times its fabric's stretch, shear and bending stiffness the object has; 1 when left out",
+            "type": "number"
           }
         },
         "required": [

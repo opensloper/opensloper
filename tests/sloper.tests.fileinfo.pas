@@ -87,7 +87,7 @@ const
     ' "sources": [{"id": 1, "pattern": "dress.sloper", "measurementFile": "sizes.slm", "size": "38"}],' +
     ' "body": {"kind": "measurements", "measurementFile": "me.slm", "size": "40", "arms": false}, "gap": 15, "layerGap": 8,' +
     ' "placements": [{"source": 1, "piece": 42, "copy": 2, "position": [10, -170, 900], "rotation": [0, 90, 0],' +
-    ' "attached": [7], "frozen": true}, {"source": 1, "piece": 43, "copy": 1, "zone": "arm_left_back", "level": "#elbow - 20",' +
+    ' "attached": [7], "frozen": true, "strengthen": 2.5}, {"source": 1, "piece": 43, "copy": 1, "zone": "arm_left_back", "level": "#elbow - 20",' +
     ' "around": 10, "clearance": 12, "spin": 45, "wrap": false, "layer": 1}]}';
 
   // Every member of a tour, with a step for each kind of point and wait
@@ -134,6 +134,7 @@ begin
     Drape.GuessPlacements;
     Drape.SetAttached(0, Drape.AttachableEdges(Drape.Items[0].Piece)[0], True);
     Drape.Items[0].Frozen := True;
+    Drape.Items[0].Strengthen := 2;
     // Wrapped round the body
     Drape.PlaceInZone(Drape.Items[1].Piece, ZonePlacementAt(bzTorsoBack, '#waist'));
     Drape.Sources[0].Pattern.SetMaterialFabric(Drape.Sources[0].Pattern.Materials[0], fbDenim);

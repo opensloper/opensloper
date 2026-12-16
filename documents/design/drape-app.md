@@ -48,7 +48,7 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer and Frozen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, Frozen and Strengthen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
 - **The Properties tab's zone.** A Zone box, None first, then the level formula with its value in mm or why it fails, Around, Spin, Clearance with a tick for the drape's gap, and Wrap.
@@ -59,12 +59,15 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - In a zone, the piece goes its zone's clearance plus `layer × layerGap` off the body (`TDrape.ItemClearance`), and wraps round a ring grown as far. So a jacket starts outside its shirt.
   - A free placement is where the user put it, so its layer moves nothing. The Properties tab greys Layer out for it; the drape server's `set_placement` refuses a layer for it.
   - A copy keeps its layer when placed freely or in a zone again. Guess Placements gives a new copy layer 0.
-  - The Cloth group is where `strengthen` goes next (#202).
 - **Frozen.** Any placed copy, free or in a zone, can be `frozen`: it keeps its starting shape in Blender, as placed, flat or wrapped.
   - The file writes `frozen: true` only when set, and so does the Blender scene's object.
   - The starting shape is the placement until re-draping from the last result (open-items) lets a draped shirt be frozen as draped.
   - Frozen copies stay in the result and the fit maps.
-  - `set_placement` takes `frozen`; it and `layer`, given alone, never move the piece. `list_pieces` reports both.
+  - `set_placement` takes `frozen`. It, `layer` and `strengthen`, given alone, never move the piece. `list_pieces` reports all three.
+- **Strengthen.** Any placed copy has a stiffness factor, `strengthen`, from 1 (as its fabric) to 10 (`DRAPE_MAX_STRENGTHEN`), for interfacing or a stiff collar.
+  - It multiplies the fabric's stretch, shear and bending stiffness, not its mass: interfacing adds stiffness more than weight.
+  - The file writes it only when it is not 1, and so does the Blender scene's object.
+  - The Properties tab's field steps by 0.5; each step merges into one undo step.
 - **A wrapped piece** is drawn curved round the body, where the export puts it (`TDrape.ItemPoints`).
   - It is cut into bands 20 mm across the wrap (`WrapBands`), each a face facing out from the body, so it shades and sorts as the body does.
   - Only the piece's own edges are drawn. An edge lying on a cut is drawn once, in the band its inside is in.
@@ -105,7 +108,7 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
 
 - It imports the pieces and body, and builds **one cloth object per source** from the pieces as placed, with a loose edge per sewn pair, since Blender's sewing springs act only within one mesh; each piece keeps a vertex group, its UVs and a material of its colour. Several sources (a top and a skirt) also collide with each other.
 - **Sewing goes first, without gravity:** gravity is keyed 0 for the first 40 frames and 1 after, up to 120, as pieces with gravity from the start slid off before they were sewn. The frames are baked, so the saved `NAME.blend` opens at its last frame.
-- **Fabrics.** Each material's fabric has its cloth settings in the script (mass, tension, shear, bending, from Blender's presets), so the numbers live with the simulator they are for. Blender's stiffness can vary per vertex but its mass cannot, so each stiffness is the least of the cloth's fabrics with a vertex group raising it to the most, and the mass is the average.
+- **Fabrics.** Each material's fabric has its cloth settings in the script (mass, tension, shear, bending, from Blender's presets), so the numbers live with the simulator they are for. Blender's stiffness can vary per vertex but its mass cannot, so each stiffness is the least of the cloth's fabrics with a vertex group raising it to the most, and the mass is the average. A strengthened copy's stiffnesses are its fabric's times its factor before the least and the most are found, so the most can be a strengthened copy's, and every other vertex's weight is scaled down from it.
 - **Wrapped copies.** A copy marked `wrapped` starts curved round the body, its mesh's `Basis`, and rests flat: a `Flat` shape key made from its UVs is the cloth's rest shape key. A pass-through geometry nodes modifier before the cloth is needed for Blender to use it (bug #115321).
 - **Attachments.** An attached edge's vertices go in an `Attached` group; on a body a Shrinkwrap puts them on its surface first, so a waist stays on the hips while the rest falls. With no body they are pinned where placed, so a bag hangs from its top. An attached edge cannot move, so it is placed where it sits once sewn.
 - **Frozen copies.** The cloth's pin group is `Pinned`: the attached vertices and every vertex of a frozen copy, which so stays where it starts. `Attached` alone drives the Shrinkwrap, so frozen vertices are not pulled onto the body.
