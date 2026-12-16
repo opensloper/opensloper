@@ -25,7 +25,8 @@ It imports the pieces and the body, joins each pattern's pieces into one cloth
 object with a loose edge between every pair of vertices a seam sews, holds the
 vertices of attached edges on the body (or where they are placed, without
 one), sets up the cloth and collisions, runs the simulation and saves
-NAME.blend, at its last frame. With --result it also writes each object's
+NAME.blend, at its last frame. A piece wrapped round the body starts curved
+and rests flat, as its Flat shape key. With --result it also writes each object's
 vertices at the last frame to NAME.result.json, for OpenSloper's fit maps.
 The cloth keeps its fit maps as attributes, worked out as OpenSloper does:
 Stretch and Ease to see (Viewport Shading, Solid, Color: Attribute), and
@@ -114,6 +115,13 @@ EASE_YELLOW = 10
 EASE_GREEN = 30
 # A drafted triangle with less area than this, in square metres, has none
 MIN_REST_AREA = 1e-12
+# A wrapped copy starts curved round the body, its Basis shape, and the cloth
+# takes its flat piece, this shape key, as its rest shape
+FLAT_SHAPE = "Flat"
+# The modifier before the cloth that Blender needs to use a rest shape key
+# (Blender bug #115321), and its node group, which passes the mesh through
+REST_SHAPE_MODIFIER = "Rest Shape"
+PASS_THROUGH_NODES = "Pass Through"
 
 
 def report(text):
@@ -198,6 +206,8 @@ def material_for(name, color, cache):
 def build_garment(name, indexes, scene, imported, materials):
     """One mesh of the pattern's pieces, as placed, with its seams' sewing edges."""
     vertices, faces, face_uvs, face_materials = [], [], [], []
+    # Each wrapped vertex's flat position, by its index in the garment
+    flat = {}
     starts = {}
     groups = []
     attached = []
@@ -220,6 +230,10 @@ def build_garment(name, indexes, scene, imported, materials):
         if material not in slots:
             slots.append(material)
         uv_layer = piece.uv_layers.active
+        if entry.get("wrapped"):
+            if uv_layer is None:
+                raise SystemExit(f"{entry['name']} has no UVs: export the drape again")
+            flat.update(flat_piece(piece, uv_layer, starts[index]))
         for polygon in piece.polygons:
             faces.append([starts[index] + vertex for vertex in polygon.vertices])
             face_uvs.append([uv_layer.data[loop].uv.copy() for loop in polygon.loop_indices] if uv_layer else None)
@@ -248,7 +262,50 @@ def build_garment(name, indexes, scene, imported, materials):
         group.add(list(members), 1.0, "REPLACE")
     if attached:
         garment.vertex_groups.new(name=ATTACHED_GROUP).add(attached, 1.0, "REPLACE")
+    if flat:
+        add_flat_shape(garment, flat)
     return garment, starts, len(edges), len(attached), fabrics
+
+
+def flat_piece(piece, uv_layer, start):
+    """A wrapped piece's vertices flat, by their index in the garment from
+    start: its UVs are the flat piece's frame, a mm to 0.001, so in metres,
+    across and up with the right side facing -Y."""
+    flat = {}
+    for polygon in piece.polygons:
+        for vertex, loop in zip(polygon.vertices, polygon.loop_indices):
+            uv = uv_layer.data[loop].uv
+            flat[start + vertex] = Vector((uv.x, 0, uv.y))
+    return flat
+
+
+def add_flat_shape(garment, flat):
+    """The Flat shape key: the wrapped vertices flat, the others as placed."""
+    garment.shape_key_add(name="Basis", from_mix=False)
+    key = garment.shape_key_add(name=FLAT_SHAPE, from_mix=False)
+    # Blender gives a new key full weight: the cloth starts from Basis
+    key.value = 0
+    for vertex, point in flat.items():
+        key.data[vertex].co = point
+
+
+def pass_through_nodes():
+    group = bpy.data.node_groups.get(PASS_THROUGH_NODES)
+    if group is None:
+        group = bpy.data.node_groups.new(PASS_THROUGH_NODES, "GeometryNodeTree")
+        group.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        group.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        given = group.nodes.new("NodeGroupInput")
+        given.location = (-200, 0)
+        out = group.nodes.new("NodeGroupOutput")
+        out.location = (200, 0)
+        group.links.new(given.outputs[0], out.inputs[0])
+    return group
+
+
+def flat_shape(garment):
+    keys = garment.data.shape_keys
+    return keys.key_blocks.get(FLAT_SHAPE) if keys is not None else None
 
 
 def set_stiffness(garment, settings, name, values, group_setting, settings_pairs):
@@ -270,6 +327,11 @@ def set_stiffness(garment, settings, name, values, group_setting, settings_pairs
 
 def add_cloth(garment, fabrics, options, others, body):
     attached = ATTACHED_GROUP in garment.vertex_groups
+    flat = flat_shape(garment)
+    # Blender bug #115321: the cloth ignores its rest shape key unless another
+    # modifier comes first
+    if flat is not None:
+        garment.modifiers.new(REST_SHAPE_MODIFIER, "NODES").node_group = pass_through_nodes()
     # Attached vertices start on the body, where the shrinkwrap puts them, and
     # stay there: the cloth pins what the modifiers before it give
     if attached and body is not None:
@@ -293,6 +355,10 @@ def add_cloth(garment, fabrics, options, others, body):
                   [("shear_stiffness", "shear_stiffness_max")])
     set_stiffness(garment, settings, "Bending", [cloth[3] for cloth in cloths], "vertex_group_bending",
                   [("bending_stiffness", "bending_stiffness_max")])
+    # Lengths and bending angles at rest come from the flat pieces, so a
+    # wrapped piece does not try to stay curved
+    if flat is not None:
+        settings.rest_shape_key = flat
     settings.use_sewing_springs = True
     settings.sewing_force_max = options.sewing_force
     collisions = cloth.collision_settings
@@ -494,7 +560,9 @@ def fit_maps(scene, placed, body):
         body_local = body_world.inverted()
     maps = []
     for garment, starts in placed:
-        rest = [garment.matrix_world @ vertex.co for vertex in garment.data.vertices]
+        # As drafted: the flat shape where wrapped copies have one
+        flat = flat_shape(garment)
+        rest = [garment.matrix_world @ point.co for point in (flat.data if flat is not None else garment.data.vertices)]
         # Each vertex's object, for the grain of the faces that start there
         grains = [None] * len(rest)
         for index, start in starts.items():
