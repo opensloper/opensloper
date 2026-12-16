@@ -148,6 +148,8 @@ type
     procedure TestZonePlacement;
     procedure TestZoneSaveAndLoad;
     procedure TestZoneFollowsTheGap;
+    procedure TestLayerAddsToTheClearance;
+    procedure TestLayerSaveAndLoad;
     procedure TestZoneProblems;
     procedure TestRefusesBadZones;
     procedure TestPlaceLeavesTheZone;
@@ -1347,6 +1349,13 @@ begin
   Refused('sources', '{"format": "drape", "version": 1}', rsPatternSourcesList);
   Refused('body', HEAD + '"body": {"kind": "statue"}}', rsDrapeBadBody);
   Refused('gap', HEAD + '"gap": -1}', rsDrapeBadGap);
+  Refused('layer gap', HEAD + '"layerGap": -1}', rsDrapeBadLayerGap);
+  Refused('negative layer', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
+    '"layer": -1}]}', Format(rsDrapeBadLayer, [1, DRAPE_MAX_LAYER]));
+  Refused('layer too far out', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
+    '"layer": 21}]}', Format(rsDrapeBadLayer, [1, DRAPE_MAX_LAYER]));
+  Refused('layer a fraction', HEAD + '"placements": [{"source": 1, "piece": 3, "zone": "torso_front", "level": "#waist", ' +
+    '"layer": 1.5}]}', Format(rsDrapeBadLayer, [1, DRAPE_MAX_LAYER]));
   Refused('position', HEAD + '"placements": [{"source": 1, "piece": 3, "position": [0, 0], "rotation": [0, 0, 0]}]}',
     Format(rsDrapeBadPlacement, [1]));
   Refused('source', HEAD + '"placements": [{"source": 2, "piece": 3, "position": [0, 0, 0], "rotation": [0, 0, 0]}]}',
@@ -1530,6 +1539,66 @@ begin
   FDrape.Gap := DEFAULT_DRAPE_GAP + 10;
   FDrape.RefreshZones;
   AssertNear('10 further out', -10, FDrape.Items[0].Placement.Position.Y - Before.Y, FINE_TOLERANCE);
+end;
+
+// Issue #202: each layer out puts a piece in a zone the layer gap further
+// from the body, wrapped round a ring grown as far; a free piece stays put
+procedure TTestDrapeFile.TestLayerAddsToTheClearance;
+var
+  Before, Freed: TVec3;
+  Measures: TBodyMeasures;
+  Wrap: TZoneWrap;
+  Origin: TVec2;
+  Clearance: double;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#hip'));
+  Before := FDrape.Items[0].Placement.Position;
+  FDrape.Items[0].Layer := 2;
+  FDrape.RefreshZones;
+  Clearance := DEFAULT_DRAPE_GAP + 2 * DEFAULT_LAYER_GAP;
+  AssertNear('clearance', Clearance, FDrape.ItemClearance(0), EXACT_TOLERANCE);
+  AssertNear('two layers out', -2 * DEFAULT_LAYER_GAP, FDrape.Items[0].Placement.Position.Y - Before.Y, FINE_TOLERANCE);
+  FDrape.BodyMeasures(Measures);
+  AssertTrue('wrapped', FDrape.ItemWrap(0, Wrap, Origin));
+  AssertNear('round a ring grown as far',
+    ZoneWrap(ZonePoint(Measures, bzTorsoFront, Measures.HipHeight, 0, Clearance), Clearance, 0).Perimeter, Wrap.Perimeter,
+    FINE_TOLERANCE);
+  FDrape.LayerGap := 8;
+  FDrape.RefreshZones;
+  AssertNear('the layer gap', -16, FDrape.Items[0].Placement.Position.Y - Before.Y, FINE_TOLERANCE);
+  FDrape.Place(FrontCopy, FDrape.Items[0].Placement);
+  Freed := FDrape.Items[0].Placement.Position;
+  AssertEquals('kept when freed', 2, FDrape.Items[0].Layer);
+  FDrape.LayerGap := 20;
+  FDrape.RefreshZones;
+  AssertVecNear3('a free piece stays put', Freed, FDrape.Items[0].Placement.Position);
+end;
+
+procedure TTestDrapeFile.TestLayerSaveAndLoad;
+var
+  Loaded: TDrape;
+  Text, Err: string;
+begin
+  FDrape.PlaceInZone(FrontCopy, ZonePlacementAt(bzTorsoFront, '#waist'));
+  FDrape.PlaceInZone(BackCopy, ZonePlacementAt(bzTorsoBack, '#waist'));
+  Text := FDrape.SaveToText;
+  AssertTrue('layer 0 left out', Pos('"layer"', Text) = 0);
+  AssertTrue('the first layer gap left out', Pos('"layerGap"', Text) = 0);
+  FDrape.Items[1].Layer := 3;
+  FDrape.LayerGap := 7.5;
+  Text := FDrape.SaveToText;
+  Loaded := TDrape.Create;
+  try
+    AssertTrue(Err, Loaded.LoadFromText(Text, Err));
+    AssertEquals('innermost', 0, Loaded.Items[0].Layer);
+    AssertEquals('layer', 3, Loaded.Items[1].Layer);
+    AssertNear('layer gap', 7.5, Loaded.LayerGap, EXACT_TOLERANCE);
+    AssertEquals('the same text', Text, Loaded.SaveToText);
+    Loaded.Clear;
+    AssertNear('cleared', DEFAULT_LAYER_GAP, Loaded.LayerGap, EXACT_TOLERANCE);
+  finally
+    FreeAndNil(Loaded);
+  end;
 end;
 
 procedure TTestDrapeFile.TestZoneProblems;

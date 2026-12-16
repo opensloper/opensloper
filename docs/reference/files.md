@@ -303,6 +303,7 @@ Version 1. JSON Schema, for files of this version: [drape.schema.json](schemas/d
 | `body.size` | text, at most 32 characters |  | The body's size, for a size table; the first source's when left out |
 | `body.arms` | true or false |  | Whether the figure has its arms, true when left out; false leaves them and the hands out, so a full skirt does not catch on them |
 | `gap` | number |  | How far pieces are placed off the body and apart across a seam |
+| `layerGap` | number |  | How far each layer out adds to a zone placement's clearance; 5 when left out |
 | `placements` | list, at most 5000 items |  | Where each copy of each piece is placed; a copy not listed is left out |
 | `placements[].source` | whole number | yes | The source the piece is from |
 | `placements[].piece` | whole number | yes | The piece's ID in that source's pattern |
@@ -315,6 +316,7 @@ Version 1. JSON Schema, for files of this version: [drape.schema.json](schemas/d
 | `placements[].clearance` | number |  | How far out from the body the anchor is placed; the gap when left out |
 | `placements[].spin` | number |  | The piece's turn in degrees in its own plane, anticlockwise seen from its right side, as for a piece on the bias; 0 when left out |
 | `placements[].wrap` | true or false |  | Whether the piece is curved round the body; true when left out. False places it flat |
+| `placements[].layer` | whole number |  | The copy's layer, 0 innermost to 20; 0 when left out. In a zone, each layer adds the layer gap to the clearance |
 | `placements[].attached[]` | list of at most 1000 items, each whole number |  | The IDs of the piece's edges held to the body in Blender, as a waist or a strap's end, or held where they are placed when there is no body |
 
 ### Example

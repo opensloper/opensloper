@@ -69,6 +69,8 @@ beside it; a skirt or trousers drape the same without them.
 
 The **gap** is how far pieces are placed off the body and apart across a
 seam, 20 mm by default, so the simulation has room to pull them in.
+The **layer gap**, 5 mm by default, is how much further out each layer goes,
+for one garment over another (see [Layers](placing.md#layers)).
 
 ## Look around
 

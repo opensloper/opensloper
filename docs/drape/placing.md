@@ -88,6 +88,22 @@ Blender the piece starts curved, but the flat piece is its shape at rest.
 Dragging a piece in a zone, or typing its position or turn, places it freely
 again, flat. Undo puts it back in the zone.
 
+## Layers
+
+When one garment goes over another, such as a jacket over a shirt, put the
+outer one on a higher layer. Set **Layer** in the Properties tab's **Cloth**
+group:
+
+- 0 is next to the body, and is where every piece starts.
+- Each layer out puts the piece further off the body by the **layer gap**,
+  5 mm by default. Set it on the Patterns tab.
+- So a jacket on layer 1 starts outside its shirt on layer 0, and the two do
+  not begin tangled in Blender.
+
+A layer moves only a piece in a zone. For a piece placed freely, the field is
+greyed out: put it where you want it. A piece keeps its layer when it is
+placed freely and back in a zone.
+
 The Problems tab lists a piece whose zone cannot be used:
 
 - its level cannot be worked out, such as a name from another zone;
