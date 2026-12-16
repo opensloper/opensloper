@@ -139,6 +139,17 @@ type
     // front of the centre line the body reaches
     procedure GuessFrame(out Height, Depth: double);
     function GuessFirstPieces: integer;
+    // Which way the strip piece Index faces: 1 the front, -1 the back, as
+    // the strip turns a piece over to lie beside its partner
+    function StripFacing(Index: integer): double;
+    // The zone, around and spin, but not the level, that the strip piece
+    // Index would have round the body, and its zone origin's height. A piece
+    // the strip turned over is turned right side out about its zone origin
+    // by half a turn about the vertical or the horizontal, whichever keeps
+    // its own up pointing up. False for a piece facing neither front nor
+    // back.
+    function StripSlot(Index: integer; out Zone: TDrapeZonePlacement; out Height: double): boolean;
+    procedure WrapStrip(const Copies: TDrapePieceCopyArray);
     function GuessAlongSeams: integer;
     function GuessMirroredCopies: integer;
     function GuessRest: integer;
@@ -1436,13 +1447,32 @@ begin
   Result := Assigned(Seam);
 end;
 
+// How far below a fold piece's highest point its fold starts, as drafted: a
+// front's neckline dips more than a back's. 0 for a piece not on a fold.
+function NecklineDip(Piece: TPieceObject): double;
+var
+  Point: TVec2;
+  Highest: double;
+begin
+  Result := 0;
+  if PlacedFoldStart(Piece) < 0 then
+    Exit;
+  Highest := Infinity;
+  for Point in Piece.Outline do
+    Highest := Min(Highest, Point.Y);
+  Result := Min(Piece.FoldLine.P1.Y, Piece.FoldLine.P2.Y) - Highest;
+end;
+
 function TDrape.GuessFirstPieces: integer;
+const
+  // mm a neckline dips by, at least, to tell a front from a back
+  FRONT_DIP = 20;
 var
   Source: TPatternSource;
   Copy, Largest: TDrapePieceCopy;
   Item: TDrapeItem;
   Piece: TPieceObject;
-  LargestArea: double;
+  LargestArea, Deepest: double;
   Placed: boolean;
   Turn, Height, Depth: double;
   Placement: TDrapePlacement;
@@ -1456,12 +1486,17 @@ begin
       Placed := Placed or (Item.Piece.SourceId = Source.Id);
     if Placed then
       Continue;
+    // The front goes first: the piece whose neckline dips most, else the
+    // largest
     LargestArea := 0;
+    Deepest := FRONT_DIP;
     Largest := Default(TDrapePieceCopy);
     for Copy in Unplaced do
-      if (Copy.SourceId = Source.Id) and (Copy.Copy = 1) and FindPiece(Copy, Piece) and (Abs(Piece.Area) > LargestArea) then
+      if (Copy.SourceId = Source.Id) and (Copy.Copy = 1) and FindPiece(Copy, Piece) and (Abs(Piece.Area) > 0) and
+        ((NecklineDip(Piece) > Deepest) or ((Deepest = FRONT_DIP) and (Abs(Piece.Area) > LargestArea))) then
       begin
         LargestArea := Abs(Piece.Area);
+        Deepest := Max(Deepest, NecklineDip(Piece));
         Largest := Copy;
       end;
     if (LargestArea <= 0) or not FindPiece(Largest, Piece) then
@@ -1472,6 +1507,9 @@ begin
       Turn := Piece.Grainline.Angle - 90;
     Placement := UprightPlacement(Vec3(0, -(Depth + Gap), Height));
     Placement.Rotation := Vec3(0, Turn, 0);
+    // Its zone origin, the fold on a fold, on the body's centre line, so the
+    // strip's mirrored pairs lie either side of the body alike
+    Placement.Position.X := -PlacePoint(PieceZoneOrigin(Piece), PieceAnchor(Piece), False, Placement).X;
     Place(Largest, Placement);
     Inc(Result);
   end;
@@ -1545,16 +1583,353 @@ begin
     end;
 end;
 
+function TDrape.StripFacing(Index: integer): double;
+begin
+  Result := Dot3(PlacedNormal(Items[Index].Placement), Vec3(0, -1, 0));
+end;
+
+function TDrape.StripSlot(Index: integer; out Zone: TDrapeZonePlacement; out Height: double): boolean;
+const
+  // Degrees either side of a zone's centre that are its
+  ZONE_HALF = 45;
+  QUARTER = 90;
+  HALF = 180;
+var
+  Piece: TPieceObject;
+  Placement: TDrapePlacement;
+  Origin, Across, Up: TVec3;
+  Measures: TBodyMeasures;
+  Angle, Facing, Rounded: double;
+begin
+  Zone := Default(TDrapeZonePlacement);
+  Height := 0;
+  Placement := Items[Index].Placement;
+  Facing := StripFacing(Index);
+  Result := FindPiece(Items[Index].Piece, Piece) and (Abs(Facing) > 1 - EPSILON);
+  if not Result then
+    Exit;
+  Origin := PlacePoint(PieceZoneOrigin(Piece), PieceAnchor(Piece), CopyIsMirrored(Piece, Items[Index].Piece.Copy), Placement);
+  Height := Origin.Z;
+  BodyMeasures(Measures);
+  // As far round the body from the front's centre as across the strip
+  Angle := WrapAround(ZoneWrap(ZonePoint(Measures, bzTorsoFront, Height, 0, Gap), Gap, 0), Origin.X);
+  Rounded := Angle;
+  if Abs(Angle) <= ZONE_HALF then
+    Zone.Zone := bzTorsoFront
+  else if (Angle > ZONE_HALF) and (Angle <= HALF - ZONE_HALF) then
+  begin
+    Zone.Zone := bzTorsoLeft;
+    Angle := Angle - QUARTER;
+  end
+  else if (Angle < -ZONE_HALF) and (Angle >= ZONE_HALF - HALF) then
+  begin
+    Zone.Zone := bzTorsoRight;
+    Angle := Angle + QUARTER;
+  end
+  else
+  begin
+    Zone.Zone := bzTorsoBack;
+    Angle := Angle - HALF * Sign(Angle);
+  end;
+  Zone.Around := Round(Angle * 10) / 10;
+  // A fold is the centre front or the centre back
+  if PlacedFoldStart(Piece) >= 0 then
+  begin
+    Zone.Around := 0;
+    if Abs(Rounded) <= QUARTER then
+      Zone.Zone := bzTorsoFront
+    else
+      Zone.Zone := bzTorsoBack;
+  end;
+  Across := PlacementMatrix(Placement).Apply(Vec3(1, 0, 0));
+  Up := PlacementMatrix(Placement).Apply(Vec3(0, 0, 1));
+  // About the horizontal, each point stays as far across the strip, so a
+  // seam stays beside its partner
+  if (Facing < 0) and (Up.Z >= 0) then
+    Across := Vec3(-Across.X, -Across.Y, Across.Z)
+  else if Facing < 0 then
+    Across := Vec3(Across.X, -Across.Y, -Across.Z);
+  // The turn in the strip's plane, seen from the front, as WrapPoint takes
+  // its spin
+  Zone.Spin := Round(RadToDeg(ArcTan2(Across.Z, Across.X)) * 10) / 10;
+  Zone.Wrap := True;
+end;
+
+// The spin that hangs a piece's grainline straight down the body, as a piece
+// hangs in a garment; none for a piece without one
+function GrainSpin(Piece: TPieceObject; Mirrored: boolean): double;
+const
+  HALF = 180;
+var
+  Grain: TVec3;
+begin
+  Result := 0;
+  if (Piece.GrainKind = gkNone) or (Piece.Grainline.Length <= EPSILON) then
+    Exit;
+  Grain := PieceFramePoint(Piece.Grainline.P2, Piece.Grainline.P1, Mirrored);
+  Result := RadToDeg(ArcTan2(Grain.X, Grain.Z));
+  // Either end of the grainline may point up
+  if Result > HALF / 2 then
+    Result := Result - HALF
+  else if Result <= -HALF / 2 then
+    Result := Result + HALF;
+  Result := Round(Result * 10) / 10;
+end;
+
+// A piece's seam line as wrapped, unrolled flat: across the body as X and
+// height as Z, its zone origin at Height and turned by Spin
+function SpunOutline(Piece: TPieceObject; Mirrored: boolean; Spin, Height: double): TVec3Array;
+var
+  Seam: TVec2Array;
+  Frame: TVec3;
+  Each: integer;
+  Turn: double;
+begin
+  Turn := DegToRad(Spin);
+  Seam := PlacedSeamLine(Piece);
+  Result := nil;
+  SetLength(Result, Length(Seam));
+  for Each := 0 to High(Seam) do
+  begin
+    Frame := PieceFramePoint(Seam[Each], PieceZoneOrigin(Piece), Mirrored);
+    Result[Each] := Vec3(Frame.X * Cos(Turn) - Frame.Z * Sin(Turn), 0, Height + Frame.X * Sin(Turn) + Frame.Z * Cos(Turn));
+  end;
+end;
+
+// How long a level line at height Z is inside the polygons, in the XZ plane:
+// the fabric along it, without darts or the gaps between pieces
+function InsideAcross(const Polygons: array of TVec3Array; Z: double): double;
+var
+  Polygon: TVec3Array;
+  Crossings: array of double;
+  Each, Next, Swap: integer;
+  Share, Hold: double;
+begin
+  Result := 0;
+  for Polygon in Polygons do
+  begin
+    Crossings := nil;
+    for Each := 0 to High(Polygon) do
+    begin
+      Next := (Each + 1) mod Length(Polygon);
+      if (Polygon[Each].Z > Z) <> (Polygon[Next].Z > Z) then
+      begin
+        Share := (Z - Polygon[Each].Z) / (Polygon[Next].Z - Polygon[Each].Z);
+        Insert(Polygon[Each].X + (Polygon[Next].X - Polygon[Each].X) * Share, Crossings, Length(Crossings));
+      end;
+    end;
+    for Each := 1 to High(Crossings) do
+      for Swap := Each downto 1 do
+        if Crossings[Swap] < Crossings[Swap - 1] then
+        begin
+          Hold := Crossings[Swap];
+          Crossings[Swap] := Crossings[Swap - 1];
+          Crossings[Swap - 1] := Hold;
+        end;
+    Each := 0;
+    while Each < High(Crossings) do
+    begin
+      Result := Result + Crossings[Each + 1] - Crossings[Each];
+      Inc(Each, 2);
+    end;
+  end;
+end;
+
+// The zone's named level nearest Height, and how far from it: '#bust - 12'
+function NearestLevelText(const Measures: TBodyMeasures; Zone: TBodyZone; Height: double): string;
+var
+  Named, Best: string;
+  Level, Nearest, Off: double;
+begin
+  Best := '';
+  Nearest := 0;
+  for Named in ZoneLevelNames(Zone) do
+    if ZoneNamedLevel(Measures, Zone, Named, Level) and ((Best = '') or (Abs(Height - Level) < Abs(Height - Nearest))) then
+    begin
+      Best := Named;
+      Nearest := Level;
+    end;
+  Off := Round(Height - Nearest);
+  if Off > 0 then
+    Result := Format('#%s + %s', [Best, FormatFloat('0', Off)])
+  else if Off < 0 then
+    Result := Format('#%s - %s', [Best, FormatFloat('0', -Off)])
+  else
+    Result := '#' + Best;
+end;
+
+procedure TDrape.WrapStrip(const Copies: TDrapePieceCopyArray);
+const
+  // mm between the level lines across the strip, which is also the step the
+  // strip is moved up or down by
+  ROW_STEP = 10;
+  ARMPIT_LEVEL = 'armpit';
+  // The most the share of the girth may vary by (its variance) along a
+  // source's pieces for them to be wrapped: more is a flared piece, such as
+  // a circle skirt, that hangs as a cone rather than round a ring
+  MOST_SPREAD = 0.05;
+var
+  Each, Index, Row, Rows, Steps, Step, OnBody, Best, Armpit: integer;
+  Copy: TDrapePieceCopy;
+  Piece: TPieceObject;
+  Zones: array of TDrapeZonePlacement;
+  Heights, Girths, Fabric: array of double;
+  Slotted: array of boolean;
+  Polygons: array of TVec3Array;
+  Measures: TBodyMeasures;
+  Source: TPatternSource;
+  First, Last, Bottom, Top, Move, Share, Cost, BestCost, Off, Level, Waist, Depth, Natural: double;
+  LowestOrigin, HighestOrigin: double;
+  Wraps: boolean;
+  Point: TVec3;
+begin
+  Zones := nil;
+  Heights := nil;
+  Slotted := nil;
+  SetLength(Zones, Length(Copies));
+  SetLength(Heights, Length(Copies));
+  SetLength(Slotted, Length(Copies));
+  // Every slot is read from the strip before any piece leaves it
+  for Each := 0 to High(Copies) do
+  begin
+    Index := IndexOf(Copies[Each]);
+    Slotted[Each] := (Index >= 0) and StripSlot(Index, Zones[Each], Heights[Each]) and FindPiece(Copies[Each], Piece);
+    if not Slotted[Each] then
+      Continue;
+    // Its grain hanging straight, and its top at 0: a source's pieces hang
+    // from one line, as a skirt's from the waist
+    Zones[Each].Spin := GrainSpin(Piece, CopyIsMirrored(Piece, Copies[Each].Copy));
+    Heights[Each] := 0;
+    for Point in SpunOutline(Piece, CopyIsMirrored(Piece, Copies[Each].Copy), Zones[Each].Spin, 0) do
+      Heights[Each] := Min(Heights[Each], -Point.Z);
+  end;
+  // The body's girth at each step up the torso
+  BodyMeasures(Measures);
+  ZoneSpan(Measures, bzTorsoFront, First, Last);
+  GuessFrame(Waist, Depth);
+  Steps := Floor((Last - First) / ROW_STEP) + 1;
+  Girths := nil;
+  SetLength(Girths, Steps);
+  Armpit := Steps;
+  if ZoneNamedLevel(Measures, bzTorsoFront, ARMPIT_LEVEL, Level) then
+    Armpit := Ceil((Level - First) / ROW_STEP);
+  for Step := 0 to Steps - 1 do
+    Girths[Step] := ZoneWrap(ZonePoint(Measures, bzTorsoFront, First + Step * ROW_STEP, 0, 0), 0, 0).Perimeter;
+  // Each source's strip runs from the centre front to the centre back. A
+  // line round the body through its pieces, level once each is wrapped,
+  // holds fabric in step with the body's girth at its height: the share of
+  // the girth the pieces cover, and some ease. The pieces move up or down
+  // together to where that share is most even with every zone origin on the
+  // torso, the nearest the waist first. Below
+  // the torso a piece hangs round the legs together, about as wide as the
+  // torso's foot; above it, round the neck. Above the armpits only too much
+  // fabric counts: there the arms fill a bodice's armholes.
+  for Source in FSources.Items do
+  begin
+    Polygons := nil;
+    Bottom := MaxDouble;
+    Top := -MaxDouble;
+    LowestOrigin := MaxDouble;
+    HighestOrigin := -MaxDouble;
+    for Each := 0 to High(Copies) do
+    begin
+      Copy := Copies[Each];
+      if not Slotted[Each] or (Copy.SourceId <> Source.Id) or not FindPiece(Copy, Piece) then
+        Continue;
+      LowestOrigin := Min(LowestOrigin, Heights[Each]);
+      HighestOrigin := Max(HighestOrigin, Heights[Each]);
+      Insert(SpunOutline(Piece, CopyIsMirrored(Piece, Copy.Copy), Zones[Each].Spin, Heights[Each]), Polygons,
+        Length(Polygons));
+      for Point in Polygons[High(Polygons)] do
+      begin
+        Bottom := Min(Bottom, Point.Z);
+        Top := Max(Top, Point.Z);
+      end;
+    end;
+    if Length(Polygons) = 0 then
+      Continue;
+    Rows := Floor((Top - Bottom) / ROW_STEP);
+    Fabric := nil;
+    SetLength(Fabric, Rows);
+    for Row := 0 to Rows - 1 do
+      Fabric[Row] := InsideAcross(Polygons, Bottom + (Row + 0.5) * ROW_STEP);
+    Best := 0;
+    Off := 0;
+    // The move that puts the pieces' middle at the waist
+    Natural := Waist - (Bottom + Top) / 2;
+    BestCost := MaxDouble;
+    // Some of the pieces stay on the torso
+    for Step := 1 - Rows to Steps - 1 do
+    begin
+      // The pieces' row Row is at girth step Row + Step
+      Share := 0;
+      OnBody := 0;
+      for Row := 0 to Rows - 1 do
+        if Fabric[Row] > 0 then
+        begin
+          Share := Share + Fabric[Row] / Girths[EnsureRange(Row + Step, 0, Steps - 1)];
+          Inc(OnBody);
+        end;
+      Move := First + Step * ROW_STEP - (Bottom + 0.5 * ROW_STEP);
+      if (OnBody = 0) or (LowestOrigin + Move < First) or (HighestOrigin + Move > Last) then
+        Continue;
+      Share := Share / OnBody;
+      Cost := 0;
+      for Row := 0 to Rows - 1 do
+        if Fabric[Row] > 0 then
+        begin
+          Level := Fabric[Row] / Girths[EnsureRange(Row + Step, 0, Steps - 1)] - Share;
+          if (Row + Step < Armpit) or (Level > 0) then
+            Cost := Cost + Sqr(Level);
+        end;
+      Cost := Cost / OnBody;
+      if (Cost < BestCost - EPSILON) or ((Abs(Cost - BestCost) <= EPSILON) and (Abs(Move - Natural) < Abs(Off - Natural))) then
+      begin
+        BestCost := Cost;
+        Best := Step;
+        Off := Move;
+      end;
+    end;
+    // A source that does not fit round the torso stays a flat strip, for
+    // the user to place
+    Wraps := BestCost <= MOST_SPREAD;
+    Move := First + Best * ROW_STEP - (Bottom + 0.5 * ROW_STEP);
+    for Each := 0 to High(Copies) do
+      if Slotted[Each] and (Copies[Each].SourceId = Source.Id) then
+      begin
+        Heights[Each] := Heights[Each] + Move;
+        Slotted[Each] := Wraps;
+      end;
+  end;
+  for Each := 0 to High(Copies) do
+    if Slotted[Each] then
+    begin
+      Zones[Each].Level := NearestLevelText(Measures, Zones[Each].Zone, Heights[Each]);
+      PlaceInZone(Copies[Each], Zones[Each]);
+    end;
+end;
+
 function TDrape.GuessPlacements: integer;
 var
   Step: integer;
+  Before, Strip: TDrapePieceCopyArray;
+  Copy: TDrapePieceCopy;
 begin
+  Before := Unplaced;
   Result := GuessFirstPieces;
   repeat
     Step := GuessAlongSeams + GuessMirroredCopies;
     Inc(Result, Step);
   until Step = 0;
+  // On a body the strip goes round it; the pieces sewn to none stay in
+  // their row beside it
+  Strip := nil;
+  for Copy in Before do
+    if IndexOf(Copy) >= 0 then
+      Insert(Copy, Strip, Length(Strip));
   Inc(Result, GuessRest);
+  if Body.Kind <> bkNone then
+    WrapStrip(Strip);
 end;
 
 function TDrape.Problems: TDrapeProblemArray;
