@@ -70,7 +70,9 @@ Built into `out/measurements`, step by step (`documents/design/open-items.md`).
 Built into `out/drape`, step by step (issue #451).
 
 - **Open**, or a file dropped on the page, takes a fit view (`NAME.fitview.json`), which the drape app exports. The engine checks it with `validate`.
-- **The pieces list** gives each copy's colour and summary. Clicking one highlights it.
+- **The 3D view** draws the copies and the body with WebGL (`drape/drapeView.ts`), from buffers `drape/fitScene.ts` builds. The camera (`editor/drapeCamera.ts`) and the fit colours (`editor/fitColours.ts`) are copies of the Pascal, each with a unit test.
+- **The toolbar** fits, zooms and turns the view to the drape app's fixed views, colours it by stretch, ease or material with a legend, and shows or hides the body.
+- **The pieces list** gives each copy's colour and summary. Clicking one highlights it: the other copies are dimmed.
 
 ## The Design and Publish apps
 

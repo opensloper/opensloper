@@ -4,12 +4,23 @@
 // checks it with validate, as opensloper-cli validate does, and the page then
 // reads it itself (fitView.ts). The pieces list at the side gives each
 // copy's colour and its summary, as the drape app's Fit tab does; clicking
-// one highlights it.
+// one highlights it. The 3D view (drapeView.ts) draws the copies and the body,
+// coloured by stretch, by ease or by material, with a legend.
 // Nothing leaves the machine: the file is read in the browser.
 import { Engine } from '../engine/engine.ts';
 import { stringsField } from '../engine/replies.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
+import { DRAPE_VIEWS, type DrapeView, ZOOM_STEP } from '../editor/drapeCamera.ts';
+import {
+  EASE_LEGEND_MIDDLE,
+  STRETCH_LEGEND_MIDDLE,
+  easeLegendColour,
+  stretchLegendColour,
+  type FitColour,
+} from '../editor/fitColours.ts';
+import { DrapeView3D } from './drapeView.ts';
+import { buildFitScene, type ColourBy, fitSceneColours, type FitScene, hasEase } from './fitScene.ts';
 import { type FitView, parseFitView } from './fitView.ts';
 
 const FIT_VIEW_FORMAT = 'fit-view';
@@ -19,6 +30,10 @@ const FIT_VIEW_MAX_MB = 256;
 const BYTES_PER_MB = 1024 * 1024;
 // A fit view is JSON; its name normally ends .fitview.json
 const JSON_EXTENSION = '.json';
+// Colours along a legend's bar
+const LEGEND_STOPS = 12;
+const PERCENT = 100;
+const BYTE = 255;
 
 function element<T extends HTMLElement>(id: string, type: new () => T): T {
   const found = document.getElementById(id);
@@ -34,6 +49,11 @@ const openInput = element('open-input', HTMLInputElement);
 const empty = element('empty', HTMLElement);
 const piecesTitle = element('pieces-title', HTMLElement);
 const pieces = element('pieces', HTMLUListElement);
+const canvas = element('canvas', HTMLCanvasElement);
+const legend = element('legend', HTMLElement);
+const legendTitle = element('legend-title', HTMLElement);
+const legendBar = element('legend-bar', HTMLElement);
+const legendLabels = element('legend-labels', HTMLElement);
 
 function showMessage(text: string): void {
   message.textContent = text;
@@ -60,9 +80,82 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
   return button;
 }
 
+function textButton(caption: string, hint: string, action: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.title = hint;
+  button.textContent = caption;
+  button.addEventListener('click', action);
+  return button;
+}
+
+function group(...items: HTMLElement[]): HTMLElement {
+  const result = document.createElement('div');
+  result.className = 'group';
+  result.append(...items);
+  return result;
+}
+
+function cssColour(colour: FitColour): string {
+  return `rgb(${colour.map((part) => String(Math.round(part * BYTE))).join(' ')})`;
+}
+
+function legendLabel(text: string): HTMLSpanElement {
+  const label = document.createElement('span');
+  label.textContent = text;
+  return label;
+}
+
+// The legend's bar from Colour along it, and its labels at each end and at
+// Middle of the way along
+function showLegend(
+  title: string,
+  colour: (share: number) => FitColour,
+  middle: number,
+  labels: [string, string, string],
+): void {
+  legendTitle.textContent = title;
+  const stops = Array.from({ length: LEGEND_STOPS }, (_, index) => {
+    const share = index / (LEGEND_STOPS - 1);
+    return `${cssColour(colour(share))} ${String(share * PERCENT)}%`;
+  });
+  legendBar.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
+  const [low, centre, high] = [legendLabel(labels[0]), legendLabel(labels[1]), legendLabel(labels[2])];
+  low.style.left = '0';
+  centre.style.left = `${String(middle * PERCENT)}%`;
+  centre.style.transform = 'translateX(-50%)';
+  high.style.right = '0';
+  legendLabels.replaceChildren(low, centre, high);
+}
+
+// What the pieces' colours may show, in the Colour by box
+const COLOUR_CHOICES: [ColourBy, () => string][] = [
+  ['stretch', () => STRINGS.drapeViewStretch],
+  ['ease', () => STRINGS.drapeViewEase],
+  ['plain', () => STRINGS.drapeViewMaterial],
+];
+
+const VIEW_CAPTIONS: Record<DrapeView, () => string> = {
+  front: () => STRINGS.drapeViewFront,
+  back: () => STRINGS.drapeViewBack,
+  left: () => STRINGS.drapeViewLeft,
+  right: () => STRINGS.drapeViewRight,
+  top: () => STRINGS.drapeViewTop,
+  threeQuarter: () => STRINGS.drapeViewThreeQuarter,
+};
+
 class DrapeViewer {
   private readonly engine: Engine;
   private view: FitView | undefined;
+  private scene: FitScene | undefined;
+  // Undefined when the browser cannot draw in WebGL
+  private view3D: DrapeView3D | undefined;
+  private colourBy: ColourBy = 'stretch';
+  private bodyShown = true;
+  private readonly controls: (HTMLButtonElement | HTMLSelectElement)[] = [];
+  private readonly colourSelect = document.createElement('select');
+  private readonly easeOption = document.createElement('option');
+  private bodyButton: HTMLButtonElement | undefined;
   // The copy highlighted, by its place in the list; -1 for none
   private chosen = -1;
   // A file is being read and checked
@@ -78,6 +171,13 @@ class DrapeViewer {
         openInput.click();
       }),
     );
+    try {
+      this.view3D = DrapeView3D.create(canvas);
+    } catch (error: unknown) {
+      console.error(error);
+    }
+    canvas.title = STRINGS.drapeViewGestures;
+    this.addViewControls();
     openInput.addEventListener('change', () => {
       const file = openInput.files?.[0];
       // The same file again is a change too
@@ -143,7 +243,12 @@ class DrapeViewer {
       }
       this.view = parseFitView(text);
       this.chosen = -1;
+      this.scene = buildFitScene(this.view);
+      if (!hasEase(this.view) && this.colourBy === 'ease') {
+        this.colourBy = 'stretch';
+      }
       this.showView();
+      this.view3D?.show(this.scene, fitSceneColours(this.view, this.scene, this.colourBy, this.chosen));
       document.title = `${file.name} — ${STRINGS.drapeViewApp}`;
       showMessage(STRINGS.drapeViewOpened(file.name, this.view.copies.length, this.view.frame));
     } catch (error: unknown) {
@@ -155,10 +260,105 @@ class DrapeViewer {
     }
   }
 
-  // The pieces list, and the line saying what to open until a fit view is
+  // The toolbar's camera, colour and body controls, off until a view opens
+  private addViewControls(): void {
+    const camera = group(
+      iconButton('zoom-scan', STRINGS.fitBody, STRINGS.fitBodyHint, () => {
+        this.view3D?.fitAll();
+      }),
+      iconButton('zoom-in', STRINGS.zoomIn, STRINGS.zoomInHint, () => {
+        this.view3D?.zoomBy(ZOOM_STEP);
+      }),
+      iconButton('zoom-out', STRINGS.zoomOut, STRINGS.zoomOutHint, () => {
+        this.view3D?.zoomBy(1 / ZOOM_STEP);
+      }),
+    );
+    const turns = group(
+      ...DRAPE_VIEWS.map((view) => {
+        const button = textButton(VIEW_CAPTIONS[view](), STRINGS.drapeViewTurnHint, () => {
+          this.view3D?.showView(view);
+          document.body.dataset.view = view;
+        });
+        button.dataset.view = view;
+        return button;
+      }),
+    );
+    for (const [value, caption] of COLOUR_CHOICES) {
+      const option = value === 'ease' ? this.easeOption : document.createElement('option');
+      option.value = value;
+      option.textContent = caption();
+      this.colourSelect.append(option);
+    }
+    this.colourSelect.id = 'colour-by';
+    this.colourSelect.title = STRINGS.drapeViewColourByHint;
+    this.colourSelect.addEventListener('change', () => {
+      this.colourBy = COLOUR_CHOICES.find(([value]) => value === this.colourSelect.value)?.[0] ?? 'stretch';
+      this.showColours();
+    });
+    const label = document.createElement('label');
+    label.append(STRINGS.drapeViewColourBy, this.colourSelect);
+    this.bodyButton = iconButton('eye', STRINGS.drapeViewBody, STRINGS.drapeViewBodyHint, () => {
+      this.bodyShown = !this.bodyShown;
+      this.view3D?.showBody(this.bodyShown);
+      this.showBodyButton();
+    });
+    this.bodyButton.id = 'body';
+    toolbar.append(camera, turns, group(label, this.bodyButton));
+    this.controls.push(
+      ...camera.querySelectorAll('button'),
+      ...turns.querySelectorAll('button'),
+      this.colourSelect,
+      this.bodyButton,
+    );
+  }
+
+  private showBodyButton(): void {
+    if (this.bodyButton === undefined) {
+      return;
+    }
+    this.bodyButton.setAttribute('aria-pressed', String(this.bodyShown));
+    this.bodyButton.hidden = this.view?.body === undefined;
+    document.body.dataset.body = String(this.bodyShown && this.view?.body !== undefined);
+  }
+
+  // The copies' colours in the view, with the legend for them
+  private showColours(): void {
+    const view = this.view;
+    if (view !== undefined && this.scene !== undefined) {
+      this.view3D?.colour(fitSceneColours(view, this.scene, this.colourBy, this.chosen));
+    }
+    legend.hidden = view === undefined || this.view3D === undefined || this.colourBy === 'plain';
+    if (this.colourBy === 'stretch') {
+      showLegend(STRINGS.fitStretchTitle, stretchLegendColour, STRETCH_LEGEND_MIDDLE, [
+        STRINGS.fitStretchLow,
+        STRINGS.fitStretchMiddle,
+        STRINGS.fitStretchHigh,
+      ]);
+    } else if (this.colourBy === 'ease') {
+      showLegend(STRINGS.fitEaseTitle, easeLegendColour, EASE_LEGEND_MIDDLE, [
+        STRINGS.fitEaseLow,
+        STRINGS.fitEaseMiddle,
+        STRINGS.fitEaseHigh,
+      ]);
+    }
+    this.colourSelect.value = this.colourBy;
+    document.body.dataset.colourBy = this.colourBy;
+  }
+
+  // The pieces list, the view and its controls, and the line saying what to
+  // open until a fit view is
   private showView(): void {
     const view = this.view;
-    empty.hidden = view !== undefined;
+    empty.hidden = view !== undefined && this.view3D !== undefined;
+    if (view !== undefined && this.view3D === undefined) {
+      empty.textContent = STRINGS.drapeViewNoWebGL;
+    }
+    canvas.hidden = view === undefined || this.view3D === undefined;
+    for (const control of this.controls) {
+      control.disabled = view === undefined || this.view3D === undefined;
+    }
+    this.easeOption.disabled = view === undefined || !hasEase(view);
+    this.showBodyButton();
     pieces.replaceChildren(
       ...(view?.copies ?? []).map((copy, index) => {
         const button = document.createElement('button');
@@ -200,6 +400,7 @@ class DrapeViewer {
       button.setAttribute('aria-pressed', String(index === this.chosen));
     });
     document.body.dataset.chosen = String(this.chosen);
+    this.showColours();
   }
 }
 

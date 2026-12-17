@@ -1,7 +1,10 @@
 // Drives the built Drape viewer in headless Chromium (issue #451): the page
 // asks for a fit view until one is open; one opens with Open…, listing its
 // pieces with their colours and summaries, and a click highlights a piece,
-// a second click clearing it. A file the engine finds is not a valid fit
+// a second click clearing it. The 3D view draws the copies and the body; the
+// toolbar turns it, colours it by stretch, ease or material with a legend,
+// and hides the body, and a fit view with neither body nor ease offers
+// neither. A file the engine finds is not a valid fit
 // view, or whose name is not JSON, is refused with the open one kept, and
 // a file dropped on the page opens as Open… does. SCREENSHOT, as in
 // design.ts, keeps the page at the end.
@@ -13,8 +16,8 @@ import type { Page } from 'puppeteer-core';
 import { checkHelp, launchBrowser, serveApp, status, waitForData, waitForStatus, watchProblems } from './browser.ts';
 
 // A copy of the format's example (Sloper.Core.FileInfo)
-function copy(copyName: string, color: string, summary: string[]): object {
-  return {
+function copy(copyName: string, color: string, summary: string[], withEase = true): object {
+  const result = {
     name: copyName,
     color,
     summary,
@@ -24,6 +27,10 @@ function copy(copyName: string, color: string, summary: string[]): object {
     stretch: [1.021, 0.987],
     ease: [12.5, 11.8, 14],
   };
+  if (!withEase) {
+    return { ...result, ease: undefined };
+  }
+  return result;
 }
 
 // As the format's example, with a second copy
@@ -40,6 +47,35 @@ function fitView(name: string, units = 'mm'): string {
     ],
     body: { vertices: [0, 0, 0, 100, 0, 0, 0, 100, 0], triangles: [0, 1, 2] },
   });
+}
+
+// A drape with no body: no body and no ease
+function bareFitView(): string {
+  return JSON.stringify({
+    format: 'fit-view',
+    version: 1,
+    units: 'mm',
+    name: 'Bare',
+    frame: 80,
+    copies: [copy('skirt Front 1', '#4f7fb0', ['Stretch: 2.1% over 95% of it, 4.8% at most'], false)],
+  });
+}
+
+// What the legend says: its title and its three labels; empty when hidden
+async function legendText(page: Page): Promise<string[]> {
+  return page.$eval('#legend', (legend) =>
+    legend.hasAttribute('hidden')
+      ? []
+      : [
+          legend.querySelector('#legend-title')?.textContent ?? '',
+          ...[...legend.querySelectorAll('#legend-labels span')].map((label) => label.textContent),
+        ],
+  );
+}
+
+async function setColourBy(page: Page, value: string): Promise<void> {
+  await page.select('#colour-by', value);
+  await waitForData(page, 'colourBy', value);
 }
 
 // The pieces list: each piece's name, swatch colour and summary lines
@@ -65,6 +101,8 @@ try {
   await writeFile(view, fitView('Skirt'));
   const broken = join(folder, 'broken.fitview.json');
   await writeFile(broken, fitView('Broken', 'cm'));
+  const bare = join(folder, 'bare.fitview.json');
+  await writeFile(bare, bareFitView());
   const notJson = join(folder, 'skirt.sloper');
   await writeFile(notJson, '{}');
 
@@ -99,6 +137,32 @@ try {
   ]);
   assert.deepEqual(await pressed(page), ['false', 'false']);
 
+  // The view draws the body's triangle and each copy's, coloured by stretch
+  assert.equal(await page.$eval('#canvas', (canvas) => canvas instanceof HTMLElement && canvas.hidden), false);
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#canvas')?.dataset.corners === '9');
+  assert.equal(await page.$eval('body', (body) => body.dataset.colourBy), 'stretch');
+  assert.deepEqual(await legendText(page), ['Stretch', '-10%', 'as drafted', '+20%']);
+  await setColourBy(page, 'ease');
+  assert.deepEqual(await legendText(page), ['Ease off the body', '0 mm', '10', '30 mm']);
+  await setColourBy(page, 'plain');
+  assert.deepEqual(await legendText(page), [], 'no legend for material colours');
+  await setColourBy(page, 'stretch');
+  // Body hides the body and shows it again
+  await page.click('#body');
+  await waitForData(page, 'body', 'false');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#canvas')?.dataset.corners === '6');
+  assert.equal(await page.$eval('#body', (button) => button.getAttribute('aria-pressed')), 'false');
+  await page.click('#body');
+  await waitForData(page, 'body', 'true');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#canvas')?.dataset.corners === '9');
+  // The fixed views, as the drape app's
+  assert.deepEqual(
+    await page.$$eval('#toolbar button[data-view]', (buttons) => buttons.map((button) => button.textContent)),
+    ['Front', 'Back', 'Left Side', 'Right Side', 'Top', 'Three-Quarter'],
+  );
+  await page.click('#toolbar button[data-view="threeQuarter"]');
+  await waitForData(page, 'view', 'threeQuarter');
+
   // A click highlights a piece; another on it clears it
   await page.click('#pieces li:nth-child(2) button');
   await waitForData(page, 'chosen', '1');
@@ -113,6 +177,21 @@ try {
   assert.equal(await page.title(), 'skirt.fitview.json — OpenSloper Drape Viewer');
   await input.uploadFile(notJson);
   await waitForStatus(page, 'skirt.sloper is not a fit view (.fitview.json)');
+
+  // With no body there is no Body button and no ease to colour by
+  await setColourBy(page, 'ease');
+  await input.uploadFile(bare);
+  await waitForStatus(page, 'Opened bare.fitview.json: 1 pieces at frame 80');
+  assert.equal(await page.$eval('#body', (button) => button instanceof HTMLElement && button.hidden), true);
+  assert.equal(
+    await page.$eval(
+      '#colour-by option[value="ease"]',
+      (option) => option instanceof HTMLOptionElement && option.disabled,
+    ),
+    true,
+  );
+  assert.equal(await page.$eval('body', (body) => body.dataset.colourBy), 'stretch', 'ease falls back to stretch');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#canvas')?.dataset.corners === '3');
 
   // A file dropped on the page opens as Open… does
   await page.evaluate((text) => {
