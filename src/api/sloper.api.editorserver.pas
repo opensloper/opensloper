@@ -179,6 +179,7 @@ type
     function DoMeasurementSet(Params: TJSONObject): TJSONData;
     function DoMeasurementsSave(Params: TJSONObject): TJSONData;
     function DoMeasurementsRevert: TJSONData;
+    function DoMeasurementsMove(Params: TJSONObject): TJSONData;
     function DoMeasurementSize(Params: TJSONObject): TJSONData;
     function DoMeasurementScale(Params: TJSONObject): TJSONData;
     function DoSuggest(Params: TJSONObject): TJSONData;
@@ -549,6 +550,10 @@ resourcestring
     '`file`, as the pattern records it, and `message`, what was saved, in words';
   rsEditorMeasurementsRevert = 'Drops the Measurements tab''s unsaved edits.';
   rsEditorMeasurementsRevertReturns = '`done`, true';
+  rsEditorMeasurementsMove = 'Records the measurement set given as text at another place, once its file has been put ' +
+    'there. The size in use and unsaved edits stay; refused with no such set.';
+  rsEditorMeasurementsMoveFile = 'Where the pattern records the set, relative to the pattern''s folder with /';
+  rsEditorMeasurementsMoveReturns = '`file`, as the pattern records it';
   rsEditorMeasurementSize = 'Uses another size of a size table; refused while edits are unsaved.';
   rsEditorMeasurementSizeName = 'The size, as the table names it';
   rsEditorMeasurementSizeReturns = '`size`, the one used';
@@ -986,6 +991,8 @@ begin
     AddApiMethod(Built, 'editor_measurements_save', rsEditorMeasurementsSave, rsEditorMeasurementsSaveReturns);
     AddApiParam(Built, 'file', apText, False, rsEditorMeasurementsFile);
     AddApiMethod(Built, 'editor_measurements_revert', rsEditorMeasurementsRevert, rsEditorMeasurementsRevertReturns);
+    AddApiMethod(Built, 'editor_measurements_move', rsEditorMeasurementsMove, rsEditorMeasurementsMoveReturns);
+    AddApiParam(Built, 'file', apText, True, rsEditorMeasurementsMoveFile);
     AddApiMethod(Built, 'editor_measurement_size', rsEditorMeasurementSize, rsEditorMeasurementSizeReturns);
     AddApiParam(Built, 'size', apText, True, rsEditorMeasurementSizeName);
     AddApiMethod(Built, 'editor_measurement_scale', rsEditorMeasurementScale, rsEditorMeasurementScaleReturns);
@@ -2330,6 +2337,19 @@ function TEditorApiServer.DoMeasurementsRevert: TJSONData;
 begin
   Pending.Clear;
   Result := TJSONObject.Create(['done', True]);
+end;
+
+function TEditorApiServer.DoMeasurementsMove(Params: TJSONObject): TJSONData;
+begin
+  CheckMeasurementsShared;
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsApiBusy);
+  // The edits waiting are kept for the set's path, so they move with it
+  Pending;
+  if not Document.MoveMeasurementsText(RequireString(Params, 'file')) then
+    raise EApiError.Create(RPC_REFUSED, rsDocumentNoMeasurements);
+  FPendingPath := Document.MeasurementPath;
+  Result := TJSONObject.Create(['file', Document.Pattern.MeasurementFile]);
 end;
 
 function TEditorApiServer.DoMeasurementSize(Params: TJSONObject): TJSONData;
@@ -4030,6 +4050,7 @@ begin
     'editor_about': Result := TJSONObject.Create(['version', APP_VERSION, 'guide', USER_GUIDE_URL, 'source', SOURCE_URL]);
     'editor_strings': Result := TJSONObject.Create(['strings', ProjectStringsToJSON]);
     'editor_measurements_revert': Result := DoMeasurementsRevert;
+    'editor_measurements_move': Result := DoMeasurementsMove(Params);
     'editor_measurement_size': Result := DoMeasurementSize(Params);
     'editor_measurement_scale': Result := DoMeasurementScale(Params);
     'editor_suggest': Result := DoSuggest(Params);

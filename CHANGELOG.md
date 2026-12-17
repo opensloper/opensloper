@@ -13,6 +13,9 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- In the web Design app, saving a pattern to cloud storage offers to save its measurement file there too, so the pattern opens again with its measurements instead of as a single point. Save as to another folder keeps the pattern's link to its measurement file. When a pattern in cloud storage lacks its measurement file, **Find it…** chooses one there or on the computer (#456).
+- The web apps say cloud storage where they said library.
+
 ## 0.14.0 — 2026-12-17
 
 - On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).

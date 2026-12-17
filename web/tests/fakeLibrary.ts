@@ -16,6 +16,8 @@ interface Version {
 
 export class FakeLibrary {
   signedIn = true;
+  // The paths whose reads fail, as when the server is in trouble
+  readonly broken = new Set<string>();
   // Every request, as METHOD path?query, for the tests to look over
   readonly requests: string[] = [];
   private readonly files = new Map<string, Version[]>();
@@ -73,6 +75,10 @@ export class FakeLibrary {
     } else if (method === 'GET' && endpoint === 'files') {
       send(response, 200, this.list(url.searchParams.get('folder') ?? ''));
     } else if (method === 'GET' && endpoint === 'file') {
+      if (this.broken.has(path)) {
+        send(response, 500, { error: 'broken', message: 'In trouble' });
+        return;
+      }
       const wanted = url.searchParams.get('version');
       const versions = this.files.get(path) ?? [];
       const found = wanted === null ? versions.at(-1) : versions.find((each) => each.version === wanted);

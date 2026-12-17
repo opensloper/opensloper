@@ -355,6 +355,11 @@ export class FileAccess implements Storage {
     return { file: undefined, needsLeave };
   }
 
+  // The user chooses where files go on the machine
+  placeFor(): undefined {
+    return undefined;
+  }
+
   // The path from the pattern to a file, when a granted folder holds both
   async pathBetween(from: StoredFile, to: StoredFile): Promise<string | undefined> {
     const pattern = handleOf(from);

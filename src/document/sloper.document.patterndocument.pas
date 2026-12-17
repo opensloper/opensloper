@@ -128,6 +128,7 @@ type
     procedure TrimUndo;
     procedure RequireNoChange;
     function MeasurementFileFor(const PatternFileName: string): string;
+    function MeasurementPathOf(const Reference: string): string;
     // Before a first save: a set in memory under a bare file name is put
     // beside the pattern, as SaveToFile says. False when it cannot be written
     function PlaceMeasurementsBeside(const PatternFileName: string; out ErrorMessage: string): boolean;
@@ -179,6 +180,10 @@ type
     // the one it has. Nothing is read or written for it: ChangeMeasurements
     // changes MeasurementText, for whoever supplied it to save.
     function UseMeasurementsText(const Text, Reference: string; out ErrorMessage: string): boolean;
+    // Records the set given as text at another place, as Reference above, once
+    // whoever supplied it has put its file there; the size in use and any edits
+    // waiting stay. False with no such set.
+    function MoveMeasurementsText(const Reference: string): boolean;
     // A small edit to the current measurement file: it is re-read, this key
     // changed or added, and written, then the set is loaded again and the
     // pattern re-evaluated. A set given as text is changed in
@@ -819,6 +824,34 @@ begin
   Result := True;
 end;
 
+// The path the set is kept under, from where the pattern records it: a pattern
+// with a file keeps a full path, which MeasurementFileFor makes relative
+// again; one without keeps the reference as it is
+function TPatternDocument.MeasurementPathOf(const Reference: string): string;
+begin
+  if (FFileName = '') or (Reference = '') then
+    Exit(Reference);
+  Result := ExpandFileName(ConcatPaths([ExtractFileDir(FFileName), StringReplace(Reference, '/', PathDelim, [rfReplaceAll])]));
+end;
+
+function TPatternDocument.MoveMeasurementsText(const Reference: string): boolean;
+var
+  OldStored: string;
+begin
+  RequireNoChange;
+  if not Assigned(FMeasurements) or not FMeasurementsInMemory or (Reference = '') then
+    Exit(False);
+  OldStored := FPattern.MeasurementFile;
+  FMeasurementPath := MeasurementPathOf(Reference);
+  FPattern.MeasurementFile := MeasurementFileFor(FFileName);
+  if FPattern.MeasurementFile <> OldStored then
+  begin
+    FMeasurementsChanged := True;
+    Notify([dcFile]);
+  end;
+  Result := True;
+end;
+
 function TPatternDocument.UseMeasurementsText(const Text, Reference: string; out ErrorMessage: string): boolean;
 var
   NewSet: TMeasurementSet;
@@ -829,10 +862,7 @@ begin
   NewPath := Reference;
   if NewPath = '' then
     NewPath := FPattern.MeasurementFile;
-  // A pattern with a file keeps a full path, which MeasurementFileFor makes
-  // relative again; one without keeps the reference as it is
-  if (FFileName <> '') and (NewPath <> '') then
-    NewPath := ExpandFileName(ConcatPaths([ExtractFileDir(FFileName), StringReplace(NewPath, '/', PathDelim, [rfReplaceAll])]));
+  NewPath := MeasurementPathOf(NewPath);
   NewSet := TMeasurementSet.Create;
   try
     if not NewSet.LoadFromText(Text, ErrorMessage) then

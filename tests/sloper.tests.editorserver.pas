@@ -172,6 +172,7 @@ type
     // The Measurements tab's unsaved edits, saved to a set given as text
     procedure TestMeasurementEdits;
     procedure TestMeasurementsNewSet;
+    procedure TestMeasurementsMove;
     procedure TestMeasurementSizeAndScale;
     // With a size table, each suggestion's values at the first and last
     // sizes, and the preview of where it puts the point at them
@@ -3698,6 +3699,34 @@ begin
   Call('editor_list_measurements');
   AssertEquals('the pattern records it', 'sets/me.slm', Answer.Strings['file']);
   AssertEquals('listed', 'measurement', Answer.Arrays['rows'].Objects[0].Strings['key']);
+end;
+
+procedure TTestEditorServer.TestMeasurementsMove;
+begin
+  Call('editor_measurements_move', '{"file": "block.slm"}');
+  AssertEquals('no set to move', RPC_REFUSED, ErrorCode);
+  Call('use_measurements', '{"text": "' + StringToJSONString(SIZE_TABLE) + '", "file": "../sets/block.slm"}');
+  Answer;
+  Call('editor_measurement_size', '{"size": "38"}');
+  Answer;
+  Call('editor_measurement_set', '{"key": "waist", "column": "description", "text": "Natural waist"}');
+  Answer;
+  Call('save', '{"text": true}');
+  Answer;
+  Call('editor_measurements_move', '{"file": "../sets/block.slm"}');
+  AssertEquals('the same place', '../sets/block.slm', Answer.Strings['file']);
+  Call('editor_changes');
+  AssertFalse('changes nothing', Answer.Booleans['modified']);
+  Call('editor_measurements_move', '{"file": "block.slm"}');
+  AssertEquals('as recorded', 'block.slm', Answer.Strings['file']);
+  Call('editor_snapshot');
+  AssertTrue('the pattern changed', Answer.Booleans['modified']);
+  AssertEquals('in the pattern', 'block.slm', Answer.Strings['measurementsFile']);
+  AssertTrue('in its text', Pos('"block.slm"', Answer.Strings['text']) > 0);
+  AssertEquals('the set as it was', SIZE_TABLE, Answer.Strings['measurementsText']);
+  Call('editor_list_measurements');
+  AssertEquals('the size kept', '38', Answer.Strings['size']);
+  AssertEquals('the edit still waits', 1, Answer.Integers['pendingCount']);
 end;
 
 procedure TTestEditorServer.TestMeasurementSizeAndScale;

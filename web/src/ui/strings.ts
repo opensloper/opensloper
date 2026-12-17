@@ -140,6 +140,12 @@ export const STRINGS = {
   libraryThisComputerHint: 'Sloper.API.WebText.rsLibraryThisComputerHint',
   libraryReplace: (value: string): string => fill('Sloper.API.WebText.rsLibraryReplace', value),
   libraryBadName: 'Sloper.API.WebText.rsLibraryBadName',
+  // A pattern's measurement file, when cloud storage does not have it
+  librarySaveSet: (file: string): string => fill('Sloper.API.WebText.rsLibrarySaveSet', file),
+  libraryOtherSet: (file: string): string => fill('Sloper.API.WebText.rsLibraryOtherSet', file),
+  libraryFindSet: (file: string): string => fill('Sloper.API.WebText.rsLibraryFindSet', file),
+  librarySetSignedOut: (file: string): string => fill('Sloper.API.WebText.rsLibrarySetSignedOut', file),
+  librarySetUnreachable: (file: string): string => fill('Sloper.API.WebText.rsLibrarySetUnreachable', file),
   // The kinds of file the pickers offer
   patternFiles: 'Sloper.API.WebText.rsPatternFiles',
   measurementFiles: 'Sloper.API.WebText.rsMeasurementFiles',
