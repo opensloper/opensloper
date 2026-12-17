@@ -73,6 +73,7 @@ Built into `out/drape`, step by step (issue #451).
 - **The 3D view** draws the copies and the body with WebGL (`drape/drapeView.ts`), from buffers `drape/fitScene.ts` builds. The camera (`editor/drapeCamera.ts`) and the fit colours (`editor/fitColours.ts`) are copies of the Pascal, each with a unit test.
 - **The toolbar** fits, zooms and turns the view to the drape app's fixed views, colours it by stretch, ease or material with a legend, and shows or hides the body.
 - **The pieces list** gives each copy's colour and summary. Clicking one highlights it: the other copies are dimmed.
+- **The flat map** under the list shows the chosen copy's mesh as drafted, coloured as in the 3D view (`drape/flatMap.ts`). Both views draw through `drape/meshPainter.ts`.
 
 ## The Design and Publish apps
 

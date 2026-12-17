@@ -178,6 +178,15 @@
         border: 1px solid rgb(0 0 0 / 25%);
         border-radius: 2px;
       }
+      /* The chosen piece's flat map, under the list */
+      #flat {
+        border-top: 1px solid #d8d6cf;
+      }
+      #flat-canvas {
+        display: block;
+        width: 100%;
+        height: 280px;
+      }
       .piece-name {
         font-weight: 600;
       }
@@ -229,6 +238,10 @@
       <div id="side">
         <h2 id="pieces-title"></h2>
         <ul id="pieces"></ul>
+        <section id="flat" hidden>
+          <h2 id="flat-title"></h2>
+          <canvas id="flat-canvas"></canvas>
+        </section>
       </div>
     </div>
     <div id="status"><span id="message"></span></div>

@@ -257,7 +257,7 @@ resourcestring
   rsDrapeViewOpened = 'Opened %s: %d pieces at frame %d';
   rsDrapeViewOpenFailed = 'Could not open %s: %s';
   rsDrapeViewPieces = 'Pieces';
-  rsDrapeViewPieceHint = 'Highlight this piece';
+  rsDrapeViewPieceHint = 'Highlight this piece and show it as drafted';
   rsDrapeViewFront = 'Front';
   rsDrapeViewBack = 'Back';
   rsDrapeViewLeft = 'Left Side';
@@ -273,6 +273,7 @@ resourcestring
   rsDrapeViewBody = 'Body';
   rsDrapeViewBodyHint = 'Show or hide the body';
   rsDrapeViewGestures = 'Drag to turn the view, drag with the middle button to move it, and use the wheel to zoom';
+  rsDrapeViewFlatMap = 'As drafted: %s';
   rsDrapeViewNoWebGL = 'This browser cannot draw in 3D (WebGL is off or missing), so only the pieces list shows';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
   rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
@@ -583,7 +584,7 @@ begin
     Sloper.API.WebText.rsDrapeViewThreeQuarter, Sloper.API.WebText.rsDrapeViewTurnHint, Sloper.API.WebText.rsDrapeViewColourBy,
     Sloper.API.WebText.rsDrapeViewColourByHint, Sloper.API.WebText.rsDrapeViewStretch, Sloper.API.WebText.rsDrapeViewEase,
     Sloper.API.WebText.rsDrapeViewMaterial, Sloper.API.WebText.rsDrapeViewBody, Sloper.API.WebText.rsDrapeViewBodyHint,
-    Sloper.API.WebText.rsDrapeViewGestures, Sloper.API.WebText.rsDrapeViewNoWebGL, Sloper.Core.IconSet.rsIconFitBody,
+    Sloper.API.WebText.rsDrapeViewGestures, Sloper.API.WebText.rsDrapeViewNoWebGL, Sloper.API.WebText.rsDrapeViewFlatMap, Sloper.Core.IconSet.rsIconFitBody,
     Sloper.Core.IconSet.rsIconFitBodyText, Sloper.Editor.Captions.rsFitMapStretchTitle, Sloper.Editor.Captions.rsFitMapEaseTitle,
     Sloper.Editor.Captions.rsFitLegendStretchLow, Sloper.Editor.Captions.rsFitLegendStretchMiddle,
     Sloper.Editor.Captions.rsFitLegendStretchHigh, Sloper.Editor.Captions.rsFitLegendEaseLow,

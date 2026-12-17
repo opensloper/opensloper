@@ -719,6 +719,7 @@ export const STRINGS = {
   drapeViewBodyHint: 'Sloper.API.WebText.rsDrapeViewBodyHint',
   drapeViewGestures: 'Sloper.API.WebText.rsDrapeViewGestures',
   drapeViewNoWebGL: 'Sloper.API.WebText.rsDrapeViewNoWebGL',
+  drapeViewFlatMap: (name: string): string => fill('Sloper.API.WebText.rsDrapeViewFlatMap', name),
   fitBody: 'Sloper.Core.IconSet.rsIconFitBody',
   fitBodyHint: 'Sloper.Core.IconSet.rsIconFitBodyText',
   // The fit maps' legends, as the design app's canvas draws them

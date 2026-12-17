@@ -4,7 +4,7 @@
 // a second click clearing it. The 3D view draws the copies and the body; the
 // toolbar turns it, colours it by stretch, ease or material with a legend,
 // and hides the body, and a fit view with neither body nor ease offers
-// neither. A file the engine finds is not a valid fit
+// neither. A piece chosen shows its flat map, its mesh as drafted. A file the engine finds is not a valid fit
 // view, or whose name is not JSON, is refused with the open one kept, and
 // a file dropped on the page opens as Open… does. SCREENSHOT, as in
 // design.ts, keeps the page at the end.
@@ -71,6 +71,10 @@ async function legendText(page: Page): Promise<string[]> {
           ...[...legend.querySelectorAll('#legend-labels span')].map((label) => label.textContent),
         ],
   );
+}
+
+async function flatShown(page: Page): Promise<boolean> {
+  return page.$eval('#flat', (section) => !section.hasAttribute('hidden'));
 }
 
 async function setColourBy(page: Page, value: string): Promise<void> {
@@ -163,12 +167,17 @@ try {
   await page.click('#toolbar button[data-view="threeQuarter"]');
   await waitForData(page, 'view', 'threeQuarter');
 
-  // A click highlights a piece; another on it clears it
+  // A click highlights a piece and shows its flat map; another on it clears it
+  assert.equal(await flatShown(page), false, 'no flat map until a piece is chosen');
   await page.click('#pieces li:nth-child(2) button');
   await waitForData(page, 'chosen', '1');
   assert.deepEqual(await pressed(page), ['false', 'true']);
+  assert.equal(await flatShown(page), true);
+  assert.equal(await page.$eval('#flat-title', (title) => title.textContent), 'As drafted: skirt Back 1');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#flat-canvas')?.dataset.corners === '3');
   await page.click('#pieces li:nth-child(2) button');
   await waitForData(page, 'chosen', '-1');
+  assert.equal(await flatShown(page), false);
 
   // The engine refuses a fit view in cm, and the open one stays
   await input.uploadFile(broken);

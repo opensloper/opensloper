@@ -5,7 +5,8 @@
 // reads it itself (fitView.ts). The pieces list at the side gives each
 // copy's colour and its summary, as the drape app's Fit tab does; clicking
 // one highlights it. The 3D view (drapeView.ts) draws the copies and the body,
-// coloured by stretch, by ease or by material, with a legend.
+// coloured by stretch, by ease or by material, with a legend. The chosen
+// piece's flat map, its mesh as drafted, shows under the list (flatMap.ts).
 // Nothing leaves the machine: the file is read in the browser.
 import { Engine } from '../engine/engine.ts';
 import { stringsField } from '../engine/replies.ts';
@@ -20,7 +21,8 @@ import {
   type FitColour,
 } from '../editor/fitColours.ts';
 import { DrapeView3D } from './drapeView.ts';
-import { buildFitScene, type ColourBy, fitSceneColours, type FitScene, hasEase } from './fitScene.ts';
+import { FlatMapView } from './flatMap.ts';
+import { buildFitScene, COLOUR_BYTES, type ColourBy, fitSceneColours, type FitScene, hasEase } from './fitScene.ts';
 import { type FitView, parseFitView } from './fitView.ts';
 
 const FIT_VIEW_FORMAT = 'fit-view';
@@ -50,6 +52,9 @@ const empty = element('empty', HTMLElement);
 const piecesTitle = element('pieces-title', HTMLElement);
 const pieces = element('pieces', HTMLUListElement);
 const canvas = element('canvas', HTMLCanvasElement);
+const flat = element('flat', HTMLElement);
+const flatTitle = element('flat-title', HTMLElement);
+const flatCanvas = element('flat-canvas', HTMLCanvasElement);
 const legend = element('legend', HTMLElement);
 const legendTitle = element('legend-title', HTMLElement);
 const legendBar = element('legend-bar', HTMLElement);
@@ -150,6 +155,7 @@ class DrapeViewer {
   private scene: FitScene | undefined;
   // Undefined when the browser cannot draw in WebGL
   private view3D: DrapeView3D | undefined;
+  private flatMap: FlatMapView | undefined;
   private colourBy: ColourBy = 'stretch';
   private bodyShown = true;
   private readonly controls: (HTMLButtonElement | HTMLSelectElement)[] = [];
@@ -173,6 +179,7 @@ class DrapeViewer {
     );
     try {
       this.view3D = DrapeView3D.create(canvas);
+      this.flatMap = FlatMapView.create(flatCanvas);
     } catch (error: unknown) {
       console.error(error);
     }
@@ -324,9 +331,22 @@ class DrapeViewer {
   // The copies' colours in the view, with the legend for them
   private showColours(): void {
     const view = this.view;
-    if (view !== undefined && this.scene !== undefined) {
-      this.view3D?.colour(fitSceneColours(view, this.scene, this.colourBy, this.chosen));
+    const scene = this.scene;
+    const copy = view?.copies[this.chosen];
+    if (view !== undefined && scene !== undefined) {
+      const colours = fitSceneColours(view, scene, this.colourBy, this.chosen);
+      this.view3D?.colour(colours);
+      // The chosen copy's corners, which are not dimmed
+      const start = scene.copyStarts[this.chosen];
+      if (copy !== undefined && start !== undefined) {
+        this.flatMap?.show(
+          copy,
+          colours.subarray(start * COLOUR_BYTES, (start + copy.triangles.length) * COLOUR_BYTES),
+        );
+      }
     }
+    flat.hidden = copy === undefined || this.flatMap === undefined;
+    flatTitle.textContent = copy === undefined ? '' : STRINGS.drapeViewFlatMap(copy.name);
     legend.hidden = view === undefined || this.view3D === undefined || this.colourBy === 'plain';
     if (this.colourBy === 'stretch') {
       showLegend(STRINGS.fitStretchTitle, stretchLegendColour, STRETCH_LEGEND_MIDDLE, [
