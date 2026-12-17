@@ -660,6 +660,8 @@ class DesignApp {
       iconButton(ICONS.open, STRINGS.open, STRINGS.openHint, () => {
         this.open();
       }),
+      // Straight after Open…, as in the other web apps
+      this.exampleBox(),
       this.measurementsBox(),
       iconButton(ICONS.save, STRINGS.save, this.files === undefined ? STRINGS.saveHint : STRINGS.saveToFileHint, () => {
         this.run(this.save(false));
@@ -700,7 +702,6 @@ class DesignApp {
       problemHalos,
       selectPrevious,
       selectNext,
-      this.exampleBox(),
       this.labelBox(),
       this.toolsSelect,
     );
