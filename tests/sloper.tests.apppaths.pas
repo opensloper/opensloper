@@ -194,7 +194,12 @@ procedure TTestAppPaths.TestCacheDirEndsWithAppName;
 begin
   if TAppPaths.IsPortable then
     Exit;
+  // Windows keeps it under the app's local folder, beside its settings
+  {$IFDEF WINDOWS}
+  AssertTrue(TAppPaths.CacheDir, AnsiEndsText(ConcatPaths(['OpenSloper', 'Cache']), TAppPaths.CacheDir));
+  {$ELSE}
   AssertTrue(TAppPaths.CacheDir, AnsiEndsText('opensloper', TAppPaths.CacheDir));
+  {$ENDIF}
   AssertTrue(TAppPaths.DefaultDocumentsDir, AnsiEndsText('OpenSloper', TAppPaths.DefaultDocumentsDir));
 end;
 
