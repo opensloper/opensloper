@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import {
   assertUpdateHidden,
+  assertExamplesAfterOpen,
   checkHelp,
   launchBrowser,
   serveApp,
@@ -127,6 +128,7 @@ try {
   await waitForData(page, 'ready', 'true');
   assert.equal(await page.title(), 'OpenSloper Drape Viewer');
   await checkHelp(page, 'OpenSloper Drape Viewer', 'drape/viewer/');
+  await assertExamplesAfterOpen(page);
   assert.match(await page.$eval('#view', (element) => element.textContent), /Open a fit view, or drop one here/u);
   assert.equal(await page.$eval('#pieces-title', (element) => element.textContent), 'Pieces');
   const input = await page.$('input#open-input');

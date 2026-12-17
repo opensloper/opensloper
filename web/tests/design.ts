@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import {
   bodyData,
+  assertExamplesAfterOpen,
   checkHelp,
   clickReplaced,
   launchBrowser,
@@ -281,6 +282,7 @@ try {
   await page.goto(`http://127.0.0.1:${String(port)}/`);
   await waitForData(page, 'ready', 'true');
   await checkHelp(page, 'OpenSloper', 'design/');
+  await assertExamplesAfterOpen(page);
 
   await page.click('.side-column [data-tab="measurements"]');
   assert.ok(await isDisabled(page, '#measurement-test'), 'no test sizes on a new pattern without measurements');

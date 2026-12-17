@@ -25,6 +25,7 @@ import type { Page } from 'puppeteer-core';
 import { isMac } from '../src/ui/shortcuts.ts';
 import {
   bodyData,
+  assertExamplesAfterOpen,
   checkHelp,
   launchBrowser,
   pressWithMod,
@@ -271,6 +272,7 @@ try {
   await page.goto(`http://127.0.0.1:${String(app.port)}/`);
   await waitForData(page, 'ready', 'true');
   await checkHelp(page, 'OpenSloper Publish', 'publish/');
+  await assertExamplesAfterOpen(page);
   const input = await page.$('input#open-input');
   assert.ok(input);
 

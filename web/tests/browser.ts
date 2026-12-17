@@ -269,6 +269,12 @@ export async function assertUpdateHidden(page: Page): Promise<void> {
   assert.equal(shown, false, 'no Update button while nothing waits');
 }
 
+// The Examples box comes straight after Open… on the toolbar, in every web app (#459)
+export async function assertExamplesAfterOpen(page: Page): Promise<void> {
+  const before = await page.$eval('#examples', (box) => box.previousElementSibling?.textContent.trim() ?? '');
+  assert.match(before, /^Open/u, `Examples comes straight after Open…, not after "${before}"`);
+}
+
 // Help… at the toolbar's end: About shows the app's name and the version and
 // closes with OK; User Guide opens the app's section of the guide in a new tab
 export async function checkHelp(page: Page, title: string, section: string): Promise<void> {
