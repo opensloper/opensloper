@@ -11,7 +11,7 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
-## Unreleased
+## 0.14.0 — 2026-12-17
 
 - On Linux and macOS, an app that found a file left by a window that had crashed could close one of its own files or connections by mistake, so Publish… could miss the publish window already open, and a window could stop hearing from the other apps. Now it closes only its own failed connection (#401).
 - The web Measurements app works on a phone: the page fits the screen, the toolbar shows only icons, and the side panel starts hidden and shows under the table, with a button at its foot to hide it again. On any screen a button at the end of the bar over the table hides or shows the side panel, which narrows on a tablet to keep beside the table (#385).
