@@ -36,9 +36,13 @@ The editor runs in the browser, since sending every drag to the server would mak
 - **The 3D view** draws the draped copies and the body with WebGL: one shader with a colour for each vertex, and a depth buffer.
   - No library: three.js would add about 600 KB for one coloured mesh.
   - Drawing back to front on a 2D canvas, as the desktop does, is too slow at a fine spacing (160,000 vertices).
-  - Gestures as in the drape app: drag to orbit, middle button to pan, wheel to zoom, and the same fixed views.
-  - Colour by stretch, by ease, or plain in each copy's material colour, with a legend. The body can be shown or hidden.
-- **The pieces list** at the side gives each copy's summary, as the Fit tab does. Clicking one highlights it in the view and shows its flat map: its mesh as drafted, coloured as in the view.
+  - Lit from the camera, as the drape app's view: what faces the viewer is brightest.
+  - Gestures as in the drape app: drag to orbit, middle button to pan, wheel to zoom, and the same fixed views. Fit Body, Zoom In and Zoom Out are on the toolbar.
+  - The camera is a copy of the drape app's (`web/src/editor/drapeCamera.ts`), orthographic only, with a unit test.
+  - Colour by stretch, by ease, or plain in each copy's material colour, with a legend. The legends' text is the design app's Fit Map legend, from `Sloper.Editor.Captions`.
+  - The body can be shown or hidden. With no body in the file, there is no Body button. With no ease, Ease cannot be chosen.
+  - Without WebGL, the page says so and shows only the pieces list.
+- **The pieces list** at the side gives each copy's summary, as the Fit tab does. Clicking one highlights it in the view, dimming the others, and shows its flat map: its mesh as drafted, coloured as in the view.
 - **Colours** come from one source: the stretch and ease scales are copied into `web/src/editor/fitColours.ts`, kept the same as `StretchColour` and `EaseColour`, and a web unit test checks them.
 - A bundled example: the skirt block's drape, from a real Blender run.
 

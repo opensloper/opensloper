@@ -43,6 +43,15 @@ resourcestring
   rsMaterialsLengthHint = 'How long a sheet of it is, with a width; empty for a roll';
   rsMaterialsTurnsHint = 'Pieces may lie a quarter turn round on it, as on felt, foam or most leather boards';
   rsMaterialsFabricHint = 'How it drapes in Blender, from the drape app: its weight and how stiff it is';
+  // The fit maps' legends, in the design app's canvas and the web drape viewer
+  rsFitMapStretchTitle = 'Stretch';
+  rsFitMapEaseTitle = 'Ease off the body';
+  rsFitLegendStretchLow = '-10%';
+  rsFitLegendStretchMiddle = 'as drafted';
+  rsFitLegendStretchHigh = '+20%';
+  rsFitLegendEaseLow = '0 mm';
+  rsFitLegendEaseMiddle = '10';
+  rsFitLegendEaseHigh = '30 mm';
   rsMaterialsClose = 'Close';
   rsListSearch = 'Search';
   rsObjectsAll = 'All objects';

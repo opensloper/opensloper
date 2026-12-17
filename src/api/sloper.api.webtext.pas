@@ -258,6 +258,22 @@ resourcestring
   rsDrapeViewOpenFailed = 'Could not open %s: %s';
   rsDrapeViewPieces = 'Pieces';
   rsDrapeViewPieceHint = 'Highlight this piece';
+  rsDrapeViewFront = 'Front';
+  rsDrapeViewBack = 'Back';
+  rsDrapeViewLeft = 'Left Side';
+  rsDrapeViewRight = 'Right Side';
+  rsDrapeViewTop = 'Top';
+  rsDrapeViewThreeQuarter = 'Three-Quarter';
+  rsDrapeViewTurnHint = 'Look from this side';
+  rsDrapeViewColourBy = 'Colour by';
+  rsDrapeViewColourByHint = 'What the pieces'' colours show: their stretch, their ease off the body, or their materials';
+  rsDrapeViewStretch = 'Stretch';
+  rsDrapeViewEase = 'Ease';
+  rsDrapeViewMaterial = 'Material';
+  rsDrapeViewBody = 'Body';
+  rsDrapeViewBodyHint = 'Show or hide the body';
+  rsDrapeViewGestures = 'Drag to turn the view, drag with the middle button to move it, and use the wheel to zoom';
+  rsDrapeViewNoWebGL = 'This browser cannot draw in 3D (WebGL is off or missing), so only the pieces list shows';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
   rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
   rsMeasureExamplePerson = 'One person (Sam)';
@@ -562,7 +578,16 @@ begin
     Sloper.API.WebText.rsDrapeViewTitle, Sloper.API.WebText.rsDrapeViewSummary, Sloper.API.WebText.rsDrapeViewOpenHint,
     Sloper.API.WebText.rsDrapeViewEmpty, Sloper.API.WebText.rsDrapeViewNotAView, Sloper.API.WebText.rsDrapeViewTooLarge,
     Sloper.API.WebText.rsDrapeViewOpened, Sloper.API.WebText.rsDrapeViewOpenFailed, Sloper.API.WebText.rsDrapeViewPieces,
-    Sloper.API.WebText.rsDrapeViewPieceHint];
+    Sloper.API.WebText.rsDrapeViewPieceHint, Sloper.API.WebText.rsDrapeViewFront, Sloper.API.WebText.rsDrapeViewBack,
+    Sloper.API.WebText.rsDrapeViewLeft, Sloper.API.WebText.rsDrapeViewRight, Sloper.API.WebText.rsDrapeViewTop,
+    Sloper.API.WebText.rsDrapeViewThreeQuarter, Sloper.API.WebText.rsDrapeViewTurnHint, Sloper.API.WebText.rsDrapeViewColourBy,
+    Sloper.API.WebText.rsDrapeViewColourByHint, Sloper.API.WebText.rsDrapeViewStretch, Sloper.API.WebText.rsDrapeViewEase,
+    Sloper.API.WebText.rsDrapeViewMaterial, Sloper.API.WebText.rsDrapeViewBody, Sloper.API.WebText.rsDrapeViewBodyHint,
+    Sloper.API.WebText.rsDrapeViewGestures, Sloper.API.WebText.rsDrapeViewNoWebGL, Sloper.Core.IconSet.rsIconFitBody,
+    Sloper.Core.IconSet.rsIconFitBodyText, Sloper.Editor.Captions.rsFitMapStretchTitle, Sloper.Editor.Captions.rsFitMapEaseTitle,
+    Sloper.Editor.Captions.rsFitLegendStretchLow, Sloper.Editor.Captions.rsFitLegendStretchMiddle,
+    Sloper.Editor.Captions.rsFitLegendStretchHigh, Sloper.Editor.Captions.rsFitLegendEaseLow,
+    Sloper.Editor.Captions.rsFitLegendEaseMiddle, Sloper.Editor.Captions.rsFitLegendEaseHigh];
 end;
 
 end.

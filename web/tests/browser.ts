@@ -85,7 +85,8 @@ export async function launchBrowser(): Promise<Browser> {
       : '/usr/bin/chromium';
   return launch({
     executablePath: process.env.CHROMIUM ?? executable,
-    args: ['--no-sandbox', '--disable-gpu'],
+    // SwiftShader draws the drape viewer's WebGL without a GPU
+    args: ['--no-sandbox', '--disable-gpu', '--enable-unsafe-swiftshader'],
   });
 }
 

@@ -421,8 +421,6 @@ resourcestring
   rsFitMapRead = 'Fit map of %s at frame %d in Blender: %s';
   rsFitMapNone = 'Fit map: %s places none of this pattern''s pieces';
   rsFitMapNoBody = 'Fit map: %s has no body, so there is no ease';
-  rsFitMapStretchTitle = 'Stretch';
-  rsFitMapEaseTitle = 'Ease off the body';
   rsPieceHiddenStatus = '%s; 1 piece hidden';
   rsPiecesHiddenStatus = '%s; %d pieces hidden';
   rsPieceIsolatedStatus = '%s; %s isolated';

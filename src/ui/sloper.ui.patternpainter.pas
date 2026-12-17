@@ -143,14 +143,6 @@ type
     procedure DrawFitLegend;
   end;
 
-resourcestring
-  rsFitLegendStretchLow = '-10%';
-  rsFitLegendStretchMiddle = 'as drafted';
-  rsFitLegendStretchHigh = '+20%';
-  rsFitLegendEaseLow = '0 mm';
-  rsFitLegendEaseMiddle = '10';
-  rsFitLegendEaseHigh = '30 mm';
-
 // Draws text from here on in a note's font, or in DefaultFont when it names none
 procedure UseNoteFont(Bitmap: TBGRABitmap; const Style: TTextStyle; const DefaultFont: string);
 // A stamp's drawing in its own colours, faded to Alpha, its top left at
@@ -161,7 +153,7 @@ implementation
 
 uses
   Math, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Transform,
-  Sloper.Core.Materials, Sloper.Editor.RulerTicks;
+  Sloper.Core.Materials, Sloper.Editor.RulerTicks, Sloper.Editor.Captions;
 
 const
   // How much of the paper covers what an isolated piece does not use
