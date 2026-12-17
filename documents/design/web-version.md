@@ -47,7 +47,9 @@ The editor runs in the browser, since sending every drag to the server would mak
   - It is drawn with WebGL too, so ease blends across each triangle as on the design app's fit map.
   - The file has no outline, so the mesh's edge is the piece's.
 - **Colours** come from one source: the stretch and ease scales are copied into `web/src/editor/fitColours.ts`, kept the same as `StretchColour` and `EaseColour`, and a web unit test checks them.
-- A bundled example: the skirt block's drape, from a real Blender run.
+- A bundled example: the skirt block's drape, from a real Blender run (`docs/examples/skirt-block/skirt-block.fitview.json`), under Examples as in the other apps.
+- It works offline once loaded, as the other apps. It keeps no work, so an update reloads at once.
+- The user guide's page is `docs/drape/viewer.md`; Help → User Guide opens it.
 
 ## Engine
 

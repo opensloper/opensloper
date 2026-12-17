@@ -719,6 +719,8 @@ export const STRINGS = {
   drapeViewBodyHint: 'Sloper.API.WebText.rsDrapeViewBodyHint',
   drapeViewGestures: 'Sloper.API.WebText.rsDrapeViewGestures',
   drapeViewNoWebGL: 'Sloper.API.WebText.rsDrapeViewNoWebGL',
+  drapeViewExamplesHint: 'Sloper.API.WebText.rsDrapeViewExamplesHint',
+  drapeViewExampleSkirt: 'Sloper.API.WebText.rsDrapeViewExampleSkirt',
   drapeViewFlatMap: (name: string): string => fill('Sloper.API.WebText.rsDrapeViewFlatMap', name),
   fitBody: 'Sloper.Core.IconSet.rsIconFitBody',
   fitBodyHint: 'Sloper.Core.IconSet.rsIconFitBodyText',
