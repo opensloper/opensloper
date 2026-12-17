@@ -43,6 +43,9 @@ The editor runs in the browser, since sending every drag to the server would mak
   - The body can be shown or hidden. With no body in the file, there is no Body button. With no ease, Ease cannot be chosen.
   - Without WebGL, the page says so and shows only the pieces list.
 - **The pieces list** at the side gives each copy's summary, as the Fit tab does. Clicking one highlights it in the view, dimming the others, and shows its flat map: its mesh as drafted, coloured as in the view.
+  - The flat map is under the list, fitted to its panel, x right and y down as the design app shows a piece.
+  - It is drawn with WebGL too, so ease blends across each triangle as on the design app's fit map.
+  - The file has no outline, so the mesh's edge is the piece's.
 - **Colours** come from one source: the stretch and ease scales are copied into `web/src/editor/fitColours.ts`, kept the same as `StretchColour` and `EaseColour`, and a web unit test checks them.
 - A bundled example: the skirt block's drape, from a real Blender run.
 
