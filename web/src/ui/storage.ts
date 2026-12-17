@@ -60,6 +60,8 @@ export type WriteResult =
 export interface Found {
   file: StoredFile | undefined;
   needsLeave: boolean;
+  // Why the storage could not look, in words, as when signed out; the file may be there
+  problem?: string;
 }
 
 export interface Storage {
@@ -94,6 +96,10 @@ export interface Storage {
   // /). Ask lets it ask for leave to read, which needs a click the user has
   // just made.
   findBeside(from: StoredFile, path: string, ask: boolean): Promise<Found>;
+  // Where a file a pattern records at the path goes, when it is not there:
+  // at the path, or beside the pattern when the path leads out of the
+  // storage. Undefined where only the user can say, as on the machine.
+  placeFor(from: StoredFile, path: string): StoredFile | undefined;
   // The path from one file to another, as a pattern records its measurement
   // file, when the storage knows where both are
   pathBetween(from: StoredFile, to: StoredFile): Promise<string | undefined>;

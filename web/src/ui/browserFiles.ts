@@ -77,6 +77,10 @@ export class BrowserFiles implements Storage {
     return Promise.resolve({ file: undefined, needsLeave: false });
   }
 
+  placeFor(): undefined {
+    return undefined;
+  }
+
   async pathBetween(): Promise<string | undefined> {
     return Promise.resolve(undefined);
   }

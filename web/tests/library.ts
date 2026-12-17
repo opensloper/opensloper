@@ -17,12 +17,15 @@ import type { Page } from 'puppeteer-core';
 import { FakeLibrary } from './fakeLibrary.ts';
 import {
   launchBrowser,
+  openInDialog,
   pressWithMod,
   queuePicks,
   serveApp,
   standInPickers,
   TIMEOUT_MS,
+  waitFor,
   waitForData,
+  waitForDialog,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -53,34 +56,6 @@ async function addPoint(page: Page): Promise<void> {
   await page.mouse.move(x, y);
   await page.mouse.click(x, y);
   await waitForData(page, 'modified', 'true');
-}
-
-async function waitForDialog(page: Page): Promise<void> {
-  await page.waitForSelector('.library-dialog[open]', { timeout: TIMEOUT_MS });
-}
-
-// Opens a file in the dialog by the folders to it, then its path
-async function openInDialog(page: Page, folders: string[], path: string): Promise<void> {
-  for (const folder of folders) {
-    // oxlint-disable-next-line no-await-in-loop
-    await page.waitForSelector(`.library-list li[data-folder="${folder}"]`, { timeout: TIMEOUT_MS });
-    // oxlint-disable-next-line no-await-in-loop
-    await page.click(`.library-list li[data-folder="${folder}"]`);
-  }
-  const item = `.library-list li[data-path="${path}"]`;
-  await page.waitForSelector(item, { timeout: TIMEOUT_MS });
-  await page.click(item, { count: 2 });
-}
-
-async function waitFor(check: () => boolean, what: string): Promise<void> {
-  for (let tries = 0; tries < 100; tries++) {
-    if (check()) {
-      return;
-    }
-    // oxlint-disable-next-line no-await-in-loop
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  assert.fail(`waiting for ${what}`);
 }
 
 const library = new FakeLibrary();

@@ -54,6 +54,15 @@ import {
   type TourEntry,
 } from '../ui/toursDialog.ts';
 
+// What keeping a pattern's measurement set with it did: whether the pattern
+// may be saved, and what to say, if anything. The file and path the set had
+// are put back when the pattern is not saved after all.
+interface SetKept {
+  ok: boolean;
+  note: string;
+  before?: { handle: StoredFile | undefined; path: string };
+}
+
 // The names of the texts and files kept as work in progress
 const WORK_PATTERN = 'pattern';
 const WORK_MEASUREMENTS = 'measurements';
@@ -338,6 +347,9 @@ class DesignApp {
   private readonly files: Storage | undefined;
   private patternHandle: StoredFile | undefined;
   private measurementsHandle: StoredFile | undefined;
+  // Where the set was not saved with the pattern, as the user chose or as
+  // another file is there, so each save does not ask again
+  private setLeftOut: StoredFile | undefined;
   // The link the set was last handed to the Measurements app with, so its
   // save is taken again here even without file handles
   private editLink = '';
@@ -1211,6 +1223,75 @@ class DesignApp {
     const path = this.patternHandle === undefined ? undefined : await files.pathBetween(this.patternHandle, handle);
     await this.useMeasurements(await files.read(handle), path);
     this.measurementsHandle = handle;
+    if (this.patternHandle !== undefined) {
+      const kept = await this.keepSetWith(files, this.patternHandle);
+      if (kept.note !== '') {
+        showMessage(kept.note);
+      }
+    }
+  }
+
+  // Where the storage finds the set by the path the pattern records, as a
+  // library does, makes sure it will: a set already in the storage is
+  // recorded by its path from the pattern, and one that is not, as an
+  // example's or one from the machine, is saved there if the user agrees. A
+  // different file already there is left alone.
+  private async keepSetWith(files: Storage, pattern: StoredFile): Promise<SetKept> {
+    const nothing: SetKept = { ok: true, note: '' };
+    const generation = this.document.state.generation;
+    const snapshot = await this.document.read('editor_snapshot');
+    const text = stringField(snapshot, 'measurementsText') ?? '';
+    const recorded = stringField(snapshot, 'measurementsFile') ?? '';
+    const place = recorded === '' ? undefined : files.placeFor(pattern, recorded);
+    if (text === '' || place === undefined) {
+      return nothing;
+    }
+    const before = { handle: this.measurementsHandle, path: recorded };
+    const use = async (handle: StoredFile, path: string): Promise<SetKept> => {
+      if (this.document.state.generation === generation) {
+        this.measurementsHandle = handle;
+        await this.recordSetAt(path, recorded);
+      }
+      return { ok: true, note: '', before };
+    };
+    const known =
+      before.handle === undefined
+        ? undefined
+        : { handle: before.handle, path: await files.pathBetween(pattern, before.handle) };
+    if (known?.path !== undefined) {
+      return use(known.handle, known.path);
+    }
+    if (this.setLeftOut !== undefined && (await files.same(this.setLeftOut, place))) {
+      return nothing;
+    }
+    const path = (await files.pathBetween(pattern, place)) ?? recorded;
+    const name = files.nameOf(place);
+    const found = await files.findBeside(pattern, path, false);
+    if (found.problem !== undefined) {
+      return { ok: true, note: found.problem };
+    }
+    if (found.file !== undefined) {
+      if ((await (await files.read(found.file)).text()) === text) {
+        return use(found.file, path);
+      }
+      this.setLeftOut = place;
+      return { ok: true, note: STRINGS.libraryOtherSet(name) };
+    }
+    if (this.document.state.generation !== generation) {
+      return nothing;
+    }
+    if (!window.confirm(STRINGS.librarySaveSet(name))) {
+      this.setLeftOut = place;
+      return nothing;
+    }
+    const result = await files.write(place, text);
+    return result.written ? use(result.file, path) : { ok: false, note: writeFailed(result, name) };
+  }
+
+  private async recordSetAt(path: string, recorded: string): Promise<void> {
+    if (path !== recorded) {
+      await this.document.call('editor_measurements_move', { file: path });
+    }
   }
 
   // The set's file to write: the one it came from, else the one the pattern
@@ -1229,7 +1310,8 @@ class DesignApp {
   }
 
   // Looks in the granted folders, asking leave to read them, then has the
-  // user choose the folder that holds the pattern and its measurements
+  // user choose the folder that holds the pattern and its measurements, or,
+  // where no folder is granted, as in a library, the measurement file itself
   private async findMeasurements(): Promise<void> {
     const files = this.files;
     const pattern = this.patternHandle;
@@ -1238,6 +1320,22 @@ class DesignApp {
       return;
     }
     let found = await files.findBeside(pattern, wanted, true);
+    if (found.problem !== undefined) {
+      this.offerFind(wanted, found.problem);
+      return;
+    }
+    if (found.file === undefined && files.placeFor(pattern, wanted) !== undefined) {
+      const chosen = await files.openMeasurements(pattern);
+      if (this.patternHandle !== pattern) {
+        return;
+      }
+      if (chosen === undefined) {
+        this.offerFind(wanted);
+      } else {
+        await this.useMeasurementsFile(files, chosen);
+      }
+      return;
+    }
     if (found.file === undefined && !found.needsLeave) {
       if (!(await files.grantFolder(pattern))) {
         this.offerFind(wanted);
@@ -1252,10 +1350,12 @@ class DesignApp {
     }
   }
 
-  private offerFind(wanted: string): void {
-    showActions(STRINGS.findMeasurements(wanted), [
+  // Problem is why the storage could not look, when it could not
+  private offerFind(wanted: string, problem?: string): void {
+    const byPath = this.patternHandle !== undefined && this.files?.placeFor(this.patternHandle, wanted) !== undefined;
+    showActions(problem ?? (byPath ? STRINGS.libraryFindSet(baseName(wanted)) : STRINGS.findMeasurements(wanted)), [
       [
-        STRINGS.findMeasurementsButton,
+        problem === undefined ? STRINGS.findMeasurementsButton : STRINGS.libraryTryAgain,
         () => {
           this.run(this.findMeasurements());
         },
@@ -1835,7 +1935,7 @@ class DesignApp {
     // granted needs a click on the button offered
     const found = await this.files.findBeside(pattern.handle, wanted, false);
     if (found.file === undefined) {
-      this.offerFind(wanted);
+      this.offerFind(wanted, found.problem);
     } else {
       await this.useMeasurementsFile(this.files, found.file);
     }
@@ -1849,6 +1949,7 @@ class DesignApp {
     this.editLink = '';
     this.patternHandle = handle;
     this.measurementsHandle = undefined;
+    this.setLeftOut = undefined;
     this.document.fileName = pattern.name;
     this.updateState();
     showMessage(STRINGS.opened(pattern.name, numberField(answer, 'objects') ?? 0));
@@ -1866,6 +1967,7 @@ class DesignApp {
     }
     await this.document.call('use_measurements', params);
     this.wantedMeasurements = '';
+    this.setLeftOut = undefined;
     this.editLink = '';
     showMessage(STRINGS.measurementsUsed(file.name));
   }
@@ -1909,6 +2011,12 @@ class DesignApp {
       if (handle === undefined || this.document.state.generation !== generation) {
         return;
       }
+      // The set first, so a pattern is not left without it when it cannot be saved
+      const kept = await this.keepSetWith(files, handle);
+      if (!kept.ok) {
+        showMessage(kept.note);
+        return;
+      }
       const snapshot = await this.document.read('editor_snapshot');
       const text = stringField(snapshot, 'text');
       const revision = numberField(snapshot, 'revision');
@@ -1920,6 +2028,10 @@ class DesignApp {
       }
       const result = await files.write(handle, text);
       if (!result.written) {
+        if (kept.before !== undefined && this.document.state.generation === generation) {
+          this.measurementsHandle = kept.before.handle;
+          await this.recordSetAt(kept.before.path, stringField(snapshot, 'measurementsFile') ?? '');
+        }
         showMessage(writeFailed(result, files.nameOf(handle)));
         return;
       }
@@ -1931,7 +2043,8 @@ class DesignApp {
         if (this.document.state.modified) {
           void this.autosave.flush();
         }
-        showMessage(STRINGS.saved(files.nameOf(result.file)));
+        const saved = STRINGS.saved(files.nameOf(result.file));
+        showMessage(kept.note === '' ? saved : `${saved}. ${kept.note}`);
       }
     } finally {
       this.saving = false;

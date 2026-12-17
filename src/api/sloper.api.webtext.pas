@@ -69,7 +69,7 @@ resourcestring
   rsWriteRefused = 'OpenSloper was not allowed to write %s';
   // Saving over a file that changed since it was opened
   rsFileChanged = '%s has changed since it was opened. Open it again, or save your edits as a different file.';
-  // The library dialog, for a storage server the host offers
+  // The cloud storage dialog, for a storage server the host offers
   rsLibraryOpenTitle = 'Open from %s';
   rsLibrarySaveTitle = 'Save to %s';
   rsLibrarySignedInAs = 'Signed in as %s';
@@ -77,8 +77,8 @@ resourcestring
   rsLibrarySignIn = 'Sign in';
   rsLibraryTryAgain = 'Try again';
   rsLibraryUnreachable = '%s cannot be reached. Try again, or use a file on this computer.';
-  rsLibrarySignedOut = '%s was not saved: you are no longer signed in to the library. Sign in, then save again.';
-  rsLibraryMissing = '%s is no longer in the library';
+  rsLibrarySignedOut = '%s was not saved: you are no longer signed in to cloud storage. Sign in, then save again.';
+  rsLibraryMissing = '%s is no longer in cloud storage';
   rsLibraryUp = 'Up';
   rsLibraryUpHint = 'The folder this one is in';
   rsLibraryEmpty = 'Nothing here yet';
@@ -90,6 +90,14 @@ resourcestring
   rsLibraryThisComputerHint = 'Use a file on this computer instead';
   rsLibraryReplace = '%s is already there. Replace it?';
   rsLibraryBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
+  // A pattern's measurement file, when cloud storage does not have it
+  rsLibrarySaveSet =
+    'The pattern needs its measurement file %s, which is not in cloud storage. Save it there too?';
+  rsLibraryOtherSet = 'Cloud storage already has a different %s beside the pattern, which was left as it is';
+  rsLibraryFindSet =
+    'The pattern uses the measurement file %s, which is not in cloud storage: find it there or on this computer';
+  rsLibrarySetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
+  rsLibrarySetUnreachable = '%s was not read: cloud storage cannot be reached';
   // The kinds of file the pickers offer
   rsPatternFiles = 'OpenSloper pattern';
   rsMeasurementFiles = 'OpenSloper measurements';
@@ -392,7 +400,9 @@ begin
     Sloper.API.WebText.rsLibrarySignedOut, Sloper.API.WebText.rsLibraryMissing, Sloper.API.WebText.rsLibraryUp,
     Sloper.API.WebText.rsLibraryUpHint, Sloper.API.WebText.rsLibraryEmpty, Sloper.API.WebText.rsLibraryName, Sloper.API.WebText.rsLibraryOpen,
     Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
-    Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName, Sloper.API.WebText.rsPatternFiles,
+    Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName,
+    Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryOtherSet, Sloper.API.WebText.rsLibraryFindSet,
+    Sloper.API.WebText.rsLibrarySetSignedOut, Sloper.API.WebText.rsLibrarySetUnreachable, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
     Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
     Sloper.API.WebText.rsWorkLeftOver, Sloper.API.WebText.rsWorkOpen, Sloper.API.WebText.rsWorkDiscard,

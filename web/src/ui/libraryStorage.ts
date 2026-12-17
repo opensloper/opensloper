@@ -27,6 +27,20 @@ const EXTENSIONS: Record<FileKind, string> = {
   layout: LAYOUT_EXTENSION,
 };
 
+// A path from the top of a disk, as a pattern records its measurement file
+// before it has a file of its own, or one Windows wrote: it names nothing in the library
+const DISK_PATH = /^\/|[\\:]/u;
+
+// A request the server refused, with its status
+class RequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(String(status));
+    this.status = status;
+  }
+}
+
 export interface LibraryConfig {
   // The storage API's address, ending in /
   api: URL;
@@ -168,7 +182,7 @@ export class LibraryClient {
       return undefined;
     }
     if (!response.ok) {
-      throw new Error(`${response.status}`);
+      throw new RequestError(response.status);
     }
     const data: unknown = await response.json();
     const gotVersion = isObject(data) ? text(data.version) : undefined;
@@ -359,9 +373,24 @@ export class LibraryStorage implements Storage {
       }
       this.texts.set(`${got.path}\n${got.version}`, got.text);
       return { file: libraryFile(got.path, got.version), needsLeave: false };
-    } catch {
-      return { file: undefined, needsLeave: false };
+    } catch (error: unknown) {
+      const name = baseName(path);
+      const signedOut = error instanceof RequestError && error.status === 401;
+      return {
+        file: undefined,
+        needsLeave: false,
+        problem: signedOut ? STRINGS.librarySetSignedOut(name) : STRINGS.librarySetUnreachable(name),
+      };
     }
+  }
+
+  placeFor(from: StoredFile, path: string): StoredFile | undefined {
+    if (!isLibraryFile(from)) {
+      return undefined;
+    }
+    const folder = from.path.split('/').slice(0, -1);
+    const parts = DISK_PATH.test(path) ? undefined : walkPath(folder, path);
+    return libraryFile((parts ?? [...folder, path.split(/[\\/]/u).at(-1) ?? path]).join('/'), null);
   }
 
   async pathBetween(from: StoredFile, to: StoredFile): Promise<string | undefined> {
