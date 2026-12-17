@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { access, copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { build } from 'esbuild';
+import { DRAPE_EXAMPLES } from './src/drape/examples.ts';
 import { MEASUREMENT_EXAMPLES } from './src/measurements/examples.ts';
 import { PUBLISH_EXAMPLES } from './src/publish/examples.ts';
 
@@ -200,6 +201,10 @@ await copyFile('src/drape/index.html', join(DRAPE, 'index.html'));
 await copyFile('src/ui/help.css', join(DRAPE, 'help.css'));
 await copyFile(ENGINE, join(DRAPE, 'engine_lib.wasm'));
 await cp('../data/icons', join(DRAPE, 'icons'), { recursive: true });
+await copyExamples(
+  DRAPE,
+  DRAPE_EXAMPLES().map(({ path }) => path),
+);
 await installable(
   DRAPE,
   'drape',

@@ -46,6 +46,17 @@
         cursor: pointer;
         white-space: nowrap;
       }
+      /* A button the page hides, as Body with no body; display: flex would show it */
+      button[hidden] {
+        display: none;
+      }
+      /* Shown at the toolbar's end while a new version waits, as the other apps' */
+      #update {
+        margin-left: auto;
+        color: #fff;
+        background: #2574d6;
+        border-color: #2574d6;
+      }
       button:hover:not(:disabled) {
         border-color: #c8c5bc;
         background: #fbfaf7;

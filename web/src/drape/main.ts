@@ -7,10 +7,15 @@
 // one highlights it. The 3D view (drapeView.ts) draws the copies and the body,
 // coloured by stretch, by ease or by material, with a legend. The chosen
 // piece's flat map, its mesh as drafted, shows under the list (flatMap.ts).
+// Examples… opens the user guide's fit view. Once loaded, the viewer works
+// offline, as the other web apps do.
 // Nothing leaves the machine: the file is read in the browser.
 import { Engine } from '../engine/engine.ts';
 import { stringsField } from '../engine/replies.ts';
+import { baseName } from '../ui/download.ts';
+import { fetchExampleFile } from '../ui/examples.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
+import { keepOffline } from '../ui/offline.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { DRAPE_VIEWS, type DrapeView, ZOOM_STEP } from '../editor/drapeCamera.ts';
 import {
@@ -21,6 +26,7 @@ import {
   type FitColour,
 } from '../editor/fitColours.ts';
 import { DrapeView3D } from './drapeView.ts';
+import { DRAPE_EXAMPLES } from './examples.ts';
 import { FlatMapView } from './flatMap.ts';
 import { buildFitScene, COLOUR_BYTES, type ColourBy, fitSceneColours, type FitScene, hasEase } from './fitScene.ts';
 import { type FitView, parseFitView } from './fitView.ts';
@@ -177,6 +183,7 @@ class DrapeViewer {
         openInput.click();
       }),
     );
+    toolbar.append(this.exampleBox());
     try {
       this.view3D = DrapeView3D.create(canvas);
       this.flatMap = FlatMapView.create(flatCanvas);
@@ -265,6 +272,35 @@ class DrapeViewer {
       this.busy = false;
       delete document.body.dataset.opening;
     }
+  }
+
+  // The user guide's fit views, fetched from the site as the other apps' examples
+  private exampleBox(): HTMLSelectElement {
+    const box = document.createElement('select');
+    box.id = 'examples';
+    box.title = STRINGS.drapeViewExamplesHint;
+    box.setAttribute('aria-label', STRINGS.drapeViewExamplesHint);
+    box.add(new Option(STRINGS.examples, '', true, true));
+    for (const example of DRAPE_EXAMPLES()) {
+      box.add(new Option(example.caption, example.path));
+    }
+    box.addEventListener('change', () => {
+      const path = box.value;
+      box.value = '';
+      if (path !== '') {
+        this.openExample(path).catch(showFailure);
+      }
+    });
+    return box;
+  }
+
+  private async openExample(path: string): Promise<void> {
+    const file = await fetchExampleFile(new URL(`examples/${path}`, window.location.href));
+    if (file === undefined) {
+      showMessage(STRINGS.exampleMissing(baseName(path)));
+      return;
+    }
+    await this.open(file);
   }
 
   // The toolbar's camera, colour and body controls, off until a view opens
@@ -439,9 +475,14 @@ async function main(): Promise<void> {
       title: STRINGS.drapeViewApp,
       summary: STRINGS.drapeViewSummary,
       logo: 'opensloper-drape.svg',
-      section: 'drape/',
+      section: 'drape/viewer/',
     }),
   );
+  // Offline use is a convenience: the viewer runs without it. It keeps no
+  // work, so there is nothing to save before an update.
+  keepOffline(toolbar, async () => undefined, showFailure).catch((error: unknown) => {
+    console.warn('not kept for offline use', error);
+  });
   showMessage('');
   document.body.dataset.ready = 'true';
 }

@@ -4,7 +4,8 @@
 // a second click clearing it. The 3D view draws the copies and the body; the
 // toolbar turns it, colours it by stretch, ease or material with a legend,
 // and hides the body, and a fit view with neither body nor ease offers
-// neither. A piece chosen shows its flat map, its mesh as drafted. A file the engine finds is not a valid fit
+// neither. A piece chosen shows its flat map, its mesh as drafted. The
+// guide's example opens from Examples…, and the viewer works offline. A file the engine finds is not a valid fit
 // view, or whose name is not JSON, is refused with the open one kept, and
 // a file dropped on the page opens as Open… does. SCREENSHOT, as in
 // design.ts, keeps the page at the end.
@@ -13,7 +14,16 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { checkHelp, launchBrowser, serveApp, status, waitForData, waitForStatus, watchProblems } from './browser.ts';
+import {
+  assertUpdateHidden,
+  checkHelp,
+  launchBrowser,
+  serveApp,
+  status,
+  waitForData,
+  waitForStatus,
+  watchProblems,
+} from './browser.ts';
 
 // A copy of the format's example (Sloper.Core.FileInfo)
 function copy(copyName: string, color: string, summary: string[], withEase = true): object {
@@ -116,7 +126,7 @@ try {
   await page.goto(`http://127.0.0.1:${String(app.port)}/`);
   await waitForData(page, 'ready', 'true');
   assert.equal(await page.title(), 'OpenSloper Drape Viewer');
-  await checkHelp(page, 'OpenSloper Drape Viewer', 'drape/');
+  await checkHelp(page, 'OpenSloper Drape Viewer', 'drape/viewer/');
   assert.match(await page.$eval('#view', (element) => element.textContent), /Open a fit view, or drop one here/u);
   assert.equal(await page.$eval('#pieces-title', (element) => element.textContent), 'Pieces');
   const input = await page.$('input#open-input');
@@ -191,7 +201,7 @@ try {
   await setColourBy(page, 'ease');
   await input.uploadFile(bare);
   await waitForStatus(page, 'Opened bare.fitview.json: 1 pieces at frame 80');
-  assert.equal(await page.$eval('#body', (button) => button instanceof HTMLElement && button.hidden), true);
+  assert.equal(await page.$eval('#body', (button) => button.checkVisibility()), false, 'no Body button');
   assert.equal(
     await page.$eval(
       '#colour-by option[value="ease"]',
@@ -212,6 +222,20 @@ try {
   await waitForStatus(page, 'Opened dropped.fitview.json: 2 pieces at frame 120');
   assert.equal(await page.title(), 'dropped.fitview.json — OpenSloper Drape Viewer');
   assert.ok(!(await page.$eval('body', (body) => body.classList.contains('dropping'))), 'the drop outline goes');
+
+  // The guide's example opens from Examples…
+  await page.select('#examples', 'skirt-block/skirt-block.fitview.json');
+  await waitForStatus(page, 'Opened skirt-block.fitview.json: 3 pieces at frame 120');
+  assert.equal(await page.title(), 'skirt-block.fitview.json — OpenSloper Drape Viewer');
+
+  // Kept for offline use: with the server gone it still comes, example and all
+  await waitForData(page, 'offline', 'true');
+  await assertUpdateHidden(page);
+  app.close();
+  await page.reload();
+  await waitForData(page, 'ready', 'true');
+  await page.select('#examples', 'skirt-block/skirt-block.fitview.json');
+  await waitForStatus(page, 'Opened skirt-block.fitview.json: 3 pieces at frame 120');
 
   // SCREENSHOT names a PNG file to keep what the page shows at the end
   if ((process.env.SCREENSHOT ?? '') !== '') {

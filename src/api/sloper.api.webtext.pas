@@ -273,6 +273,8 @@ resourcestring
   rsDrapeViewBody = 'Body';
   rsDrapeViewBodyHint = 'Show or hide the body';
   rsDrapeViewGestures = 'Drag to turn the view, drag with the middle button to move it, and use the wheel to zoom';
+  rsDrapeViewExamplesHint = 'Open a fit view from the user guide';
+  rsDrapeViewExampleSkirt = 'Skirt block tutorial';
   rsDrapeViewFlatMap = 'As drafted: %s';
   rsDrapeViewNoWebGL = 'This browser cannot draw in 3D (WebGL is off or missing), so only the pieces list shows';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
@@ -584,7 +586,9 @@ begin
     Sloper.API.WebText.rsDrapeViewThreeQuarter, Sloper.API.WebText.rsDrapeViewTurnHint, Sloper.API.WebText.rsDrapeViewColourBy,
     Sloper.API.WebText.rsDrapeViewColourByHint, Sloper.API.WebText.rsDrapeViewStretch, Sloper.API.WebText.rsDrapeViewEase,
     Sloper.API.WebText.rsDrapeViewMaterial, Sloper.API.WebText.rsDrapeViewBody, Sloper.API.WebText.rsDrapeViewBodyHint,
-    Sloper.API.WebText.rsDrapeViewGestures, Sloper.API.WebText.rsDrapeViewNoWebGL, Sloper.API.WebText.rsDrapeViewFlatMap, Sloper.Core.IconSet.rsIconFitBody,
+    Sloper.API.WebText.rsDrapeViewGestures, Sloper.API.WebText.rsDrapeViewNoWebGL, Sloper.API.WebText.rsDrapeViewFlatMap,
+    Sloper.API.WebText.rsDrapeViewExamplesHint,
+    Sloper.API.WebText.rsDrapeViewExampleSkirt, Sloper.Core.IconSet.rsIconFitBody,
     Sloper.Core.IconSet.rsIconFitBodyText, Sloper.Editor.Captions.rsFitMapStretchTitle, Sloper.Editor.Captions.rsFitMapEaseTitle,
     Sloper.Editor.Captions.rsFitLegendStretchLow, Sloper.Editor.Captions.rsFitLegendStretchMiddle,
     Sloper.Editor.Captions.rsFitLegendStretchHigh, Sloper.Editor.Captions.rsFitLegendEaseLow,

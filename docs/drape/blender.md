@@ -217,8 +217,8 @@ prints.
 ## Sharing the fit
 
 File → **Export Fit View…** writes how the garment fits to one file,
-`skirt.fitview.json`, for the web drape viewer. Anyone can look at it there,
-with no Blender and nothing to install.
+`skirt.fitview.json`, for the [web drape viewer](viewer.md). Anyone can look
+at it there, with no Blender and nothing to install.
 
 - It holds the draped pieces, their stretch and ease, and the summary the
   Fit tab shows.
