@@ -11,12 +11,12 @@
 import { LayoutDocument } from '../document/layoutDocument.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, isLibraryFile, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
+import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import type { Vec2 } from '../editor/view.ts';
 import { Engine } from '../engine/engine.ts';
 import { booleanField, numberField, recordsField, stringField, stringsField } from '../engine/replies.ts';
-import { baseName, downloadBlob, downloadText } from '../ui/download.ts';
+import { baseName, downloadBlob, downloadText, splitExtension } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { PreviewCanvas } from '../ui/previewCanvas.ts';
 import { ProblemsPanel } from '../ui/problemsPanel.ts';
@@ -68,6 +68,23 @@ const WORK_FILE = 'file:';
 const WORK_LAYOUT_HANDLE = 'layout';
 const WORK_SOURCES_HANDLE = 'sources';
 
+function isSet(path: string): boolean {
+  return path.toLowerCase().endsWith(MEASUREMENTS_EXTENSION);
+}
+
+// Name, or else the next free name of its stem, as size-table2.slm
+function freeName(name: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(name)) {
+    return name;
+  }
+  const [stem, extension] = splitExtension(name);
+  let number = 2;
+  while (taken.has(`${stem}${String(number)}${extension}`)) {
+    number++;
+  }
+  return `${stem}${String(number)}${extension}`;
+}
+
 // A file the layout's sources read, recorded at another path
 interface Move {
   from: string;
@@ -75,30 +92,14 @@ interface Move {
 }
 
 // What keeping a layout's files with it did: whether the layout may be
-// saved, what to say, if anything, and the files recorded at other paths,
-// put back when the layout is not saved after all
+// saved, whether the user declined to copy its files, what to say, if
+// anything, and the files recorded at other paths, put back when the layout
+// is not saved after all
 interface SourcesKept {
   ok: boolean;
+  declined?: boolean;
   note: string;
   moves: Move[];
-}
-
-// Where one file the layout's sources read goes with it, as keepSourcesWith decides
-interface SourcePlace {
-  // Its path from the layout, where the storage has it already
-  to?: string;
-  // Where it is to be written, and its path from the layout there
-  write?: { place: StoredFile; to: string };
-  // A different file where it would go, left alone
-  other?: StoredFile;
-  // Why the storage could not look
-  problem?: string;
-}
-
-// A file left out of the storage, as sourcesLeftOut keeps it: where it
-// would go, which only a storage that places files by path says
-function leftOutKey(place: StoredFile): string {
-  return isLibraryFile(place) ? place.path : '';
 }
 
 // The Problems tab's keys, as the desktop's: what a problem names
@@ -228,9 +229,6 @@ class PublishApp {
   // The file the paths the layout's sources record start from: the layout's,
   // or the pattern a new layout was started for
   private sourcesHandle: StoredFile | undefined;
-  // Files not saved with the layout, as the user chose or as another file is
-  // there, so each save does not ask again
-  private readonly sourcesLeftOut = new Set<string>();
   private saving = false;
   private readonly autosave: Autosave;
   // A layout started for a pattern whose files were not all chosen: once
@@ -425,7 +423,6 @@ class PublishApp {
     this.layoutHandle = work.handles[WORK_LAYOUT_HANDLE];
     this.sourcesHandle = work.handles[WORK_SOURCES_HANDLE];
     this.started = undefined;
-    this.sourcesLeftOut.clear();
     this.document.fileName = work.fileName;
     await this.document.call('publish_mark_unsaved');
     await this.autosave.discard(work);
@@ -657,112 +654,165 @@ class PublishApp {
   }
 
   // Where the storage finds the files the layout's sources read by their
-  // paths from it, as cloud storage does, makes sure it will, as the design
-  // page does for a pattern's measurement file: a file already in the
-  // storage is recorded by its path from the layout, and one that is not, as
-  // an example's or one from the machine, is saved there if the user agrees,
-  // beside the layout when its path leads out of the storage. A different
-  // file already there is left alone.
+  // paths from it, as cloud storage does, each must be a file of the
+  // layout's folder, named plainly (issue #464), as the design page keeps a
+  // pattern's measurement file. Each is recorded by its file name, two of the
+  // same name kept apart by the next free name. One there already of the
+  // same text is used; the rest are copied there after one question, before
+  // the layout is written. When the folder has a different file of that
+  // name, the user chooses that one or a copy under the next free name.
+  // Declined, the layout is not saved there. Measurement files come first, as
+  // a pattern names its set and is compared once the set has its name.
   private async keepSourcesWith(files: Storage, layout: StoredFile): Promise<SourcesKept> {
     const generation = this.document.generation;
-    const nothing: SourcesKept = { ok: true, note: '', moves: [] };
+    const moves: Move[] = [];
+    if (files.placeFor(layout, LAYOUT_EXTENSION) === undefined) {
+      return { ok: true, note: '', moves };
+    }
+    const used = stringsField(await this.document.read('publish_snapshot'), 'used') ?? [];
+    // The name each file is recorded by now, by its first path, and the names taken
+    const names = new Map<string, string>();
+    const taken = new Set<string>();
+    const toWrite: string[] = [];
+    // A file recorded at another path, kept as one move from its first path
+    const move = async (from: string, to: string): Promise<void> => {
+      const now = names.get(from) ?? from;
+      names.set(from, to);
+      taken.add(to);
+      if (now === to) {
+        return;
+      }
+      await this.document.moveFiles([{ from: now, to }]);
+      const earlier = moves.find((each) => each.from === from);
+      if (earlier === undefined) {
+        moves.push({ from, to });
+      } else {
+        earlier.to = to;
+      }
+    };
+    const groups = [used.filter(isSet), used.filter((path) => !isSet(path))];
+    // All at once, so a pattern and its set move together and the pattern names it anew
+    for (const path of groups.flat()) {
+      const name = freeName(baseName(path.replaceAll('\\', '/')), taken);
+      names.set(path, name);
+      taken.add(name);
+      if (name !== path) {
+        moves.push({ from: path, to: name });
+      }
+    }
+    await this.document.moveFiles(moves);
+    for (const group of groups) {
+      // oxlint-disable-next-line no-await-in-loop
+      const texts = await this.sourceTexts();
+      for (const path of group) {
+        const name = names.get(path) ?? path;
+        const text = texts.get(name);
+        if (text === undefined) {
+          // Missing: named plainly, to be put beside the layout later
+          continue;
+        }
+        // Each may ask the user
+        // oxlint-disable-next-line no-await-in-loop
+        const placed = await this.placeSource(files, layout, name, text, taken, generation);
+        if (placed.problem !== undefined) {
+          return { ok: false, note: placed.problem, moves };
+        }
+        if (placed.name === undefined) {
+          return { ok: false, declined: true, note: STRINGS.librarySourcesNotSaved(files.nameOf(layout)), moves };
+        }
+        if (placed.there !== undefined) {
+          // oxlint-disable-next-line no-await-in-loop
+          await this.document.giveFiles(new Map([[name, placed.there]]));
+        }
+        // oxlint-disable-next-line no-await-in-loop
+        await move(path, placed.name);
+        if (placed.write === true) {
+          toWrite.push(placed.name);
+        }
+      }
+    }
+    if (this.document.generation !== generation) {
+      return { ok: false, note: '', moves };
+    }
+    if (toWrite.length > 0 && !window.confirm(STRINGS.librarySaveSources(toWrite))) {
+      return { ok: false, declined: true, note: STRINGS.librarySourcesNotSaved(files.nameOf(layout)), moves };
+    }
+    // Read again, as a pattern whose measurement file moved names it anew
+    const texts = await this.sourceTexts();
+    for (const name of toWrite) {
+      const place = files.placeFor(layout, name);
+      if (place !== undefined) {
+        // One after another, the sets first, so a refusal stops the rest
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await files.write(place, texts.get(name) ?? '');
+        if (!result.written) {
+          return { ok: false, note: writeFailed(result, name), moves };
+        }
+      }
+    }
+    return { ok: true, note: '', moves };
+  }
+
+  // Every file the sources were given, by its path from the layout
+  private async sourceTexts(): Promise<Map<string, string>> {
     const snapshot = await this.document.read('publish_snapshot');
-    const texts = new Map(
+    return new Map(
       recordsField(snapshot, 'files').map((file): [string, string] => [
         stringField(file, 'path') ?? '',
         stringField(file, 'text') ?? '',
       ]),
     );
-    const base = this.sourcesHandle;
-    const elsewhere = base !== undefined && !(await files.same(base, layout)) ? base : undefined;
-    const moves: Move[] = [];
-    const notes: string[] = [];
-    const toWrite: { place: StoredFile; move: Move }[] = [];
-    for (const path of stringsField(snapshot, 'used') ?? []) {
-      const text = texts.get(path);
-      if (text !== undefined) {
-        // One after another: few files, and each may be read
-        // oxlint-disable-next-line no-await-in-loop
-        const where = await this.placeSource(files, layout, elsewhere, path, text);
-        if (where.problem !== undefined) {
-          return { ok: true, note: where.problem, moves: [] };
-        }
-        if (where.write !== undefined && !this.sourcesLeftOut.has(leftOutKey(where.write.place))) {
-          toWrite.push({ place: where.write.place, move: { from: path, to: where.write.to } });
-        } else if (where.to !== undefined && where.to !== path) {
-          moves.push({ from: path, to: where.to });
-        } else if (where.other !== undefined && !this.sourcesLeftOut.has(leftOutKey(where.other))) {
-          this.sourcesLeftOut.add(leftOutKey(where.other));
-          notes.push(STRINGS.libraryOtherSources(files.nameOf(where.other)));
-        }
-      }
-    }
-    if (this.document.generation !== generation) {
-      return nothing;
-    }
-    const note = notes.join('. ');
-    if (
-      toWrite.length > 0 &&
-      !window.confirm(STRINGS.librarySaveSources(toWrite.map((each) => files.nameOf(each.place))))
-    ) {
-      for (const each of toWrite) {
-        this.sourcesLeftOut.add(leftOutKey(each.place));
-      }
-      toWrite.length = 0;
-    }
-    moves.push(...toWrite.map((each) => each.move).filter((move) => move.from !== move.to));
-    await this.document.moveFiles(moves);
-    // Read again, as a pattern whose measurement file moved names it anew
-    const moved = await this.document.read('publish_snapshot');
-    const movedTexts = new Map(
-      recordsField(moved, 'files').map((file): [string, string] => [
-        stringField(file, 'path') ?? '',
-        stringField(file, 'text') ?? '',
-      ]),
-    );
-    for (const { place, move } of toWrite) {
-      // One after another, so a refusal stops the rest
-      // oxlint-disable-next-line no-await-in-loop
-      const result = await files.write(place, movedTexts.get(move.to) ?? texts.get(move.from) ?? '');
-      if (!result.written) {
-        return { ok: false, note: writeFailed(result, files.nameOf(place)), moves };
-      }
-    }
-    return { ok: true, note, moves };
   }
 
-  // Where a file the sources read at the path goes with the layout: where
-  // it already is in the storage, beside the file the sources' paths
-  // started from (elsewhere, when that is not the layout), or at its path
-  // from the layout, or beside the layout when that leads out of the storage
+  // Where one file the layout's sources read, named plainly, goes beside the
+  // layout: under its name where the folder has none or one of its text, else
+  // the file there (there, its text) if the user takes it, else a copy under
+  // the next free name. No name when the user declines.
   private async placeSource(
     files: Storage,
     layout: StoredFile,
-    elsewhere: StoredFile | undefined,
-    path: string,
+    name: string,
     text: string,
-  ): Promise<SourcePlace> {
-    const textOf = async (file: StoredFile): Promise<string> => (await files.read(file)).text();
-    if (elsewhere !== undefined && files.placeFor(elsewhere, path) !== undefined) {
-      const there = await files.findBeside(elsewhere, path, false);
-      const to = there.file === undefined ? undefined : await files.pathBetween(layout, there.file);
-      if (there.file !== undefined && to !== undefined && (await textOf(there.file)) === text) {
-        return { to };
-      }
-    }
-    const place = files.placeFor(layout, path);
-    if (place === undefined) {
-      return {};
-    }
-    const to = (await files.pathBetween(layout, place)) ?? path;
-    const found = await files.findBeside(layout, to, false);
+    taken: ReadonlySet<string>,
+    generation: number,
+  ): Promise<{ name?: string; write?: boolean; there?: string; problem?: string }> {
+    let found = await files.findBeside(layout, name, false);
     if (found.problem !== undefined) {
       return { problem: found.problem };
     }
     if (found.file === undefined) {
-      return { write: { place, to } };
+      return { name, write: true };
     }
-    return (await textOf(found.file)) === text ? { to } : { other: place };
+    const there = await (await files.read(found.file)).text();
+    if (there === text) {
+      return { name };
+    }
+    if (this.document.generation !== generation) {
+      return {};
+    }
+    if (window.confirm(STRINGS.libraryUseOtherSource(name))) {
+      return { name, there };
+    }
+    const tried = new Set([...taken, name]);
+    let copy = name;
+    while (found.file !== undefined) {
+      copy = freeName(name, tried);
+      tried.add(copy);
+      // One after another: each name is looked for until one is free
+      // oxlint-disable-next-line no-await-in-loop
+      found = await files.findBeside(layout, copy, false);
+      if (found.problem !== undefined) {
+        return { problem: found.problem };
+      }
+      // oxlint-disable-next-line no-await-in-loop
+      if (found.file !== undefined && (await (await files.read(found.file)).text()) === text) {
+        return { name: copy };
+      }
+    }
+    if (this.document.generation !== generation || !window.confirm(STRINGS.librarySaveSourceAs(name, copy))) {
+      return {};
+    }
+    return { name: copy, write: true };
   }
 
   // The files back at the paths they had, when the layout was not saved
@@ -773,15 +823,16 @@ class PublishApp {
   }
 
   // Where the storage finds files by their paths, as cloud storage does, the
-  // first file missing, chosen there or on this computer. One in the storage
-  // is used where it is; one from the computer is offered to be saved with
-  // the layout. False when cancelled.
+  // first file missing, chosen there or on this computer. A layout in the
+  // storage offers to copy it beside it (keepSourcesWith); a new layout uses
+  // it where it is. False when cancelled.
   private async chooseMissing(files: Storage, from: StoredFile, found: Map<string, string>): Promise<boolean> {
     const [path] = this.document.state.missing;
     if (path === undefined) {
       return false;
     }
     const kind = path.toLowerCase().endsWith(MEASUREMENTS_EXTENSION) ? 'measurements' : 'pattern';
+    const generation = this.document.generation;
     const [chosen] = await files.openSources(kind, from);
     if (chosen === undefined || this.sourcesHandle !== from) {
       return false;
@@ -789,14 +840,22 @@ class PublishApp {
     const text = await (await files.read(chosen)).text();
     found.set(baseName(path), text);
     await this.document.giveFiles(new Map([[path, text]]));
+    if (this.layoutHandle !== undefined && (await files.same(this.layoutHandle, from))) {
+      // A layout in the storage takes it beside it
+      const kept = await this.keepSourcesWith(files, this.layoutHandle);
+      if (!kept.ok) {
+        await this.putBack(kept.moves, generation);
+      }
+      if (kept.declined === true) {
+        showMessage(STRINGS.librarySourceNotBeside(files.nameOf(chosen)));
+      } else if (kept.note !== '') {
+        showMessage(kept.note);
+      }
+      return true;
+    }
     const to = await files.pathBetween(from, chosen);
     if (to !== undefined && to !== path) {
       await this.document.moveFiles([{ from: path, to }]);
-    } else if (to === undefined && this.layoutHandle !== undefined && (await files.same(this.layoutHandle, from))) {
-      const kept = await this.keepSourcesWith(files, this.layoutHandle);
-      if (kept.note !== '') {
-        showMessage(kept.note);
-      }
     }
     return true;
   }
@@ -1015,7 +1074,6 @@ class PublishApp {
       this.layoutHandle = undefined;
       this.sourcesHandle = pattern?.handle;
       this.started = { pattern: name, files };
-      this.sourcesLeftOut.clear();
       this.document.fileName = name.replace(/\.[^.]*$/, LAYOUT_EXTENSION);
       this.showState(STRINGS.layoutStarted(name));
     } else {
@@ -1023,7 +1081,6 @@ class PublishApp {
       this.layoutHandle = layout.handle;
       this.sourcesHandle = layout.handle;
       this.started = undefined;
-      this.sourcesLeftOut.clear();
       this.document.fileName = layout.file.name;
       this.showState(STRINGS.layoutOpened(layout.file.name));
     }

@@ -151,7 +151,11 @@ export const STRINGS = {
   librarySetUnreachable: (file: string): string => fill('Sloper.API.WebText.rsLibrarySetUnreachable', file),
   // A layout's patterns and measurement files, when cloud storage does not have them
   librarySaveSources: (files: string[]): string => fill('Sloper.API.WebText.rsLibrarySaveSources', files.join(', ')),
-  libraryOtherSources: (file: string): string => fill('Sloper.API.WebText.rsLibraryOtherSources', file),
+  libraryUseOtherSource: (file: string): string => fill('Sloper.API.WebText.rsLibraryUseOtherSource', file),
+  librarySaveSourceAs: (file: string, copy: string): string =>
+    fill('Sloper.API.WebText.rsLibrarySaveSourceAs', file, copy),
+  librarySourcesNotSaved: (layout: string): string => fill('Sloper.API.WebText.rsLibrarySourcesNotSaved', layout),
+  librarySourceNotBeside: (file: string): string => fill('Sloper.API.WebText.rsLibrarySourceNotBeside', file),
   libraryFindSources: (files: string[]): string => fill('Sloper.API.WebText.rsLibraryFindSources', files.join(', ')),
   // The kinds of file the pickers offer
   patternFiles: 'Sloper.API.WebText.rsPatternFiles',

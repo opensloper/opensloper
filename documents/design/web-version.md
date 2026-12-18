@@ -275,14 +275,15 @@ A file in cloud storage is a `StoredFile` of its path, name and the version it w
 - A pattern opened without its set says so. Find it… opens the cloud storage dialog, and a set chosen there or on the computer is offered to be copied beside the pattern.
 - Signed out or unreachable is said as such, with Try again: the file is not taken as missing, and the pattern is not saved.
 
-**A layout's files in cloud storage** go with the layout in the same way (issue #456; `keepSourcesWith` in `publish/main.ts`). When a layout is saved there, each pattern and measurement file its sources read (`used` in `publish_snapshot`) is treated as the table above treats a set:
+**A layout's files in cloud storage** are files of the layout's folder in the same way, each named plainly (issues #456 and #464; `keepSourcesWith` in `publish/main.ts`). When a layout is saved there, each pattern and measurement file its sources read (`used` in `publish_snapshot`) is treated as the table above treats a set:
 
-- The files not there are listed in one question. They are written before the layout.
-- A file already in cloud storage beside where the layout's paths started is recorded by its path from the layout, as after Save as to another folder, or for a layout started from a pattern there.
-- A file whose path leads out of cloud storage goes beside the layout. When it is a pattern's measurement file, the copy of the pattern written names it at its new path, so the pattern also opens with it in Design.
-- `publish_files_move` records the new paths. The texts stay given under the old paths too, so an undo that brings those back still finds them.
-- Find them… opens the cloud storage dialog for the first file missing. One chosen in cloud storage is used where it is; one from the computer is offered to be saved with the layout.
-- Files the user leaves out are not asked about again until another layout is opened.
+- Each is recorded by its file name, all in one `publish_files_move`, so a pattern and its set move together and the copy of the pattern names its set anew. Two of one name, as two sets from different folders, are kept apart by the next free name.
+- Measurement files are compared first, then patterns, as a pattern's text names its set.
+- A different file of a name in the folder: the app asks whether to use that one, else to save under the next free name.
+- The files to save are listed in one question. They are written before the layout, sets first. Declined, the layout is not saved there, and the status bar says why.
+- `publish_files_move` records the new paths, and they are put back when the layout is not saved. The texts stay given under the old paths too, so an undo that brings those back still finds them.
+- Find them… opens the cloud storage dialog for the first file missing. For a layout in cloud storage, the file chosen there or on the computer is offered to be copied beside it.
+- Not handled: a source whose layout names its own measurement file, while its pattern names another in a folder. The server refuses the pattern's copy, and the app shows its message.
 
 **Work in progress** is kept in browser storage, so a closed tab loses nothing. It never leaves the machine (`Autosave` in `ui/autosave.ts`).
 

@@ -2,7 +2,7 @@
 // documents/design/web-version.md (A storage server) over files kept in
 // memory, with storage.json beside the app. It is just enough to drive the
 // apps' library (src/ui/libraryStorage.ts) through every answer the API
-// gives, with the rule that a pattern names its measurement file in its own
+// gives, with the rule that a pattern or layout names only files in its own
 // folder; a host's real server is not part of this repository.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -19,8 +19,6 @@ export class FakeLibrary {
   signedIn = true;
   // The paths whose reads fail, as when the server is in trouble
   readonly broken = new Set<string>();
-  // Whether a pattern naming a file outside its folder is refused
-  sameFolder = true;
   // Every request, as METHOD path?query, for the tests to look over
   readonly requests: string[] = [];
   private readonly files = new Map<string, Version[]>();
@@ -119,7 +117,7 @@ export class FakeLibrary {
       send(response, 422, { error: 'invalid', message: 'Not an OpenSloper file', problems: [] });
       return;
     }
-    const outside = this.sameFolder ? referencesOutside(body.path, data) : undefined;
+    const outside = referencesOutside(body.path, data);
     if (outside !== undefined) {
       send(response, 422, { error: 'invalid', message: `${outside} is not in the same folder`, problems: [] });
       return;
@@ -149,15 +147,26 @@ export class FakeLibrary {
   }
 }
 
-// The first file a pattern names outside its own folder, by a path with a
-// folder in it or from the top of a disk, as a storage server may refuse
-// (documents/design/web-version.md, A storage server); undefined when there is none
+// The first file a pattern or layout names outside its own folder, by a
+// path with a folder in it or from the top of a disk, as a storage server may
+// refuse (documents/design/web-version.md, A storage server); undefined when
+// there is none
 function referencesOutside(path: string, data: unknown): string | undefined {
-  if (!path.endsWith('.sloper') || typeof data !== 'object' || data === null) {
+  if (typeof data !== 'object' || data === null) {
     return undefined;
   }
-  const reference: unknown = Reflect.get(data, 'measurementFile');
-  return typeof reference === 'string' && /[/\\:]/u.test(reference) ? reference : undefined;
+  const names: unknown[] = [];
+  if (path.endsWith('.sloper')) {
+    names.push(Reflect.get(data, 'measurementFile'));
+  } else if (path.endsWith('.slayout')) {
+    const sources: unknown = Reflect.get(data, 'sources');
+    for (const source of Array.isArray(sources) ? sources : []) {
+      if (typeof source === 'object' && source !== null) {
+        names.push(Reflect.get(source, 'pattern'), Reflect.get(source, 'measurementFile'));
+      }
+    }
+  }
+  return names.find((name): name is string => typeof name === 'string' && /[/\\:]/u.test(name));
 }
 
 function putBody(body: string): { path: string; text: string; baseVersion: string | null } | undefined {

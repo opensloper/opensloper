@@ -102,10 +102,14 @@ resourcestring
     'The pattern uses the measurement file %s, which is not in cloud storage: find it there or on this computer';
   rsLibrarySetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
   rsLibrarySetUnreachable = '%s was not read: cloud storage cannot be reached';
-  // A layout's patterns and measurement files, when cloud storage does not have them
-  rsLibrarySaveSources = 'The layout needs %s, which cloud storage does not have. Save them there too?';
-  rsLibraryOtherSources = 'Cloud storage already has a different %s where the layout looks for it, which was left ' +
-    'as it is';
+  // A layout's patterns and measurement files, which cloud storage keeps in the layout's folder
+  rsLibrarySaveSources = 'In cloud storage the layout needs %s in its own folder. Save copies there?';
+  rsLibraryUseOtherSource = 'The layout''s folder already has a different %s. Use that one for the layout?';
+  rsLibrarySaveSourceAs = 'Save the layout''s %s beside it as %s instead?';
+  rsLibrarySourcesNotSaved = '%s was not saved: in cloud storage a layout''s patterns and measurement files must be ' +
+    'in its folder';
+  rsLibrarySourceNotBeside = '%s is not in the layout''s folder, so the layout cannot be saved to cloud storage with ' +
+    'it until it is';
   rsLibraryFindSources = 'The layout needs %s, which cloud storage does not have: find them there or on this computer';
   // The kinds of file the pickers offer
   rsPatternFiles = 'OpenSloper pattern';
@@ -414,7 +418,9 @@ begin
     Sloper.API.WebText.rsLibrarySaveSetAs, Sloper.API.WebText.rsLibrarySetNotSaved,
     Sloper.API.WebText.rsLibrarySetNotBeside, Sloper.API.WebText.rsLibraryFindSet,
     Sloper.API.WebText.rsLibrarySetSignedOut, Sloper.API.WebText.rsLibrarySetUnreachable,
-    Sloper.API.WebText.rsLibrarySaveSources, Sloper.API.WebText.rsLibraryOtherSources,
+    Sloper.API.WebText.rsLibrarySaveSources, Sloper.API.WebText.rsLibraryUseOtherSource,
+    Sloper.API.WebText.rsLibrarySaveSourceAs, Sloper.API.WebText.rsLibrarySourcesNotSaved,
+    Sloper.API.WebText.rsLibrarySourceNotBeside,
     Sloper.API.WebText.rsLibraryFindSources, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
     Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
