@@ -8,9 +8,10 @@
 // particular service.
 import { baseName } from './download.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION, relativePath, walkPath } from './fileAccess.ts';
-import { LibraryDialog } from './libraryDialog.ts';
+import { LibraryDialog, pathFor } from './libraryDialog.ts';
 import {
   isLibraryFile,
+  type FileAt,
   type FileKind,
   type Found,
   type LibraryFile,
@@ -256,8 +257,11 @@ export class LibraryStorage implements Storage {
   private folder = '';
   // Texts read or written, by path and version, so a file just picked is not fetched twice
   private readonly texts = new Map<string, string>();
+  // The host's page that signs the user in
+  private readonly signIn: URL;
 
   constructor(config: LibraryConfig, local: Storage) {
+    this.signIn = config.signIn;
     this.client = new LibraryClient(config.api);
     this.local = local;
     this.dialog = new LibraryDialog(this.client, config.name, config.signIn);
@@ -400,6 +404,26 @@ export class LibraryStorage implements Storage {
         : undefined;
     }
     return this.local.pathBetween(from, to);
+  }
+
+  // The path comes from a link, so one that breaks the rules of paths is
+  // taken as missing, never asked for
+  async fileAt(path: string): Promise<FileAt> {
+    if (pathFor('', path, '') !== path) {
+      return { problem: 'missing' };
+    }
+    try {
+      const got = await this.client.get(path);
+      if (got === undefined) {
+        return { problem: 'missing' };
+      }
+      this.texts.set(`${got.path}\n${got.version}`, got.text);
+      return { file: libraryFile(got.path, got.version) };
+    } catch (error: unknown) {
+      return error instanceof RequestError && error.status === 401
+        ? { problem: 'signedOut', signIn: this.signIn }
+        : { problem: 'unreachable' };
+    }
   }
 
   // The library needs no folder granted: what a file names is found by its path

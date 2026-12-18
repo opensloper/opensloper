@@ -44,6 +44,7 @@ import { MeasurementGrid } from './measurementGrid.ts';
 import { PatternCheck } from './patternCheck.ts';
 import { ExportDialog, ReportDialog } from './seamlyDialogs.ts';
 import { announceSaved, receiveHandedFiles } from '../ui/appHandoff.ts';
+import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
 
 const PATTERN_EXTENSION = '.sloper';
 // The Seamly2D and Valentina files Import reads, as the desktop's filter
@@ -441,13 +442,14 @@ class MeasurementsApp {
   }
 
   // The set and pattern the design app handed over with Edit in Measurements
-  // App: the set opened and the pattern checked against it; else the work a
-  // closed tab left is offered
+  // App: the set opened and the pattern checked against it; else the file
+  // the address names; else the work a closed tab left is offered
   private async openHanded(): Promise<void> {
     const handoff = await receiveHandedFiles();
     const set = handoff?.files.find((each) => each.name.toLowerCase().endsWith(MEASUREMENTS_EXTENSION));
     if (handoff === undefined || set === undefined) {
-      await this.offerLeftOver();
+      const path = pathFromAddress();
+      await (path === undefined ? this.offerLeftOver() : this.openAddressed(path));
       return;
     }
     await this.openFile(new File([set.text], set.name), set.handle);
@@ -456,6 +458,29 @@ class MeasurementsApp {
     if (pattern !== undefined) {
       await this.checkPattern(new File([pattern.text], pattern.name));
     }
+  }
+
+  // The cloud storage file the address names, then the work a closed tab
+  // left. When the file is not opened, its message stays, and the work waits
+  // for the next start.
+  private async openAddressed(path: string): Promise<void> {
+    const got = await readAddressed(this.files, path, () => {
+      this.run(this.openAddressed(path));
+    });
+    if (!('file' in got)) {
+      message.replaceChildren(got.problem);
+      if (got.action !== undefined) {
+        const [caption, action] = got.action;
+        message.append(' ', plainButton(caption, caption, action));
+      }
+      return;
+    }
+    if (!got.file.name.toLowerCase().endsWith(MEASUREMENTS_EXTENSION)) {
+      showMessage(STRINGS.measureNotASet(got.file.name));
+      return;
+    }
+    await this.openFile(got.file, got.handle);
+    await this.offerLeftOver();
   }
 
   // Nothing depends on the catalogue, so without it the table still works

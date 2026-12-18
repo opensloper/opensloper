@@ -5,7 +5,7 @@
 // Where there is no library the apps upload and download files themselves.
 import { downloadText } from './download.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from './fileAccess.ts';
-import type { BrowserFile, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
+import type { BrowserFile, FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
 
 const EXTENSIONS: Record<FileKind, string> = {
   pattern: PATTERN_EXTENSION,
@@ -87,6 +87,11 @@ export class BrowserFiles implements Storage {
 
   async grantFolder(): Promise<boolean> {
     return Promise.resolve(false);
+  }
+
+  // Only cloud storage holds files by path
+  async fileAt(): Promise<FileAt> {
+    return Promise.resolve({ problem: 'none' });
   }
 
   // The browser's file chooser, while the user's click counts; empty when cancelled
