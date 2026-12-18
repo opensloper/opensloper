@@ -234,6 +234,10 @@ type
     // ReadSourcesFromDisk; their paths are as SourceFiles' keys
     function UseSourceFiles: TSourceFiles;
     procedure ReadSourcesFromDisk;
+    // As TPatternSources.MoveFiles; LoadSources reads them again
+    procedure MoveSourceFiles(const FromPaths, ToPaths: array of string);
+    // As TPatternSources.UsedPaths
+    function UsedSourcePaths: TStringArray;
     function SaveToText: string;
     function LoadFromText(const Text: string; out ErrorMessage: string): boolean;
     function SaveToFile(const AFileName: string; out ErrorMessage: string): boolean;
@@ -730,6 +734,16 @@ end;
 procedure TLayout.ReadSourcesFromDisk;
 begin
   FSources.UseDisk;
+end;
+
+procedure TLayout.MoveSourceFiles(const FromPaths, ToPaths: array of string);
+begin
+  FSources.MoveFiles(FromPaths, ToPaths);
+end;
+
+function TLayout.UsedSourcePaths: TStringArray;
+begin
+  Result := FSources.UsedPaths;
 end;
 
 function TLayout.GetSources: TPatternSourceList;

@@ -74,6 +74,10 @@ type
     procedure MarkUnsaved;
     // Reads the pattern files again; not an undo step
     procedure Reload;
+    // Records files given at other paths, as TPatternSources.MoveFiles, and
+    // reads the sources again. Not an undo step: the layout is not changed,
+    // only where it finds its files.
+    procedure MoveSourceFiles(const FromPaths, ToPaths: array of string);
     // Call regularly: reads the sources again once a saved file has stopped
     // changing, and returns the names of the patterns read, '' when none
     function CheckSources: string;
@@ -271,6 +275,13 @@ end;
 
 procedure TLayoutDocument.Reload;
 begin
+  FLayout.LoadSources;
+  Changed;
+end;
+
+procedure TLayoutDocument.MoveSourceFiles(const FromPaths, ToPaths: array of string);
+begin
+  FLayout.MoveSourceFiles(FromPaths, ToPaths);
   FLayout.LoadSources;
   Changed;
 end;

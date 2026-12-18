@@ -188,6 +188,16 @@ export class LayoutDocument {
     this.changed();
   }
 
+  // Records files given at other paths, once they have been put there: the
+  // sources read them from the new paths. Not an undo step.
+  async moveFiles(moves: readonly { from: string; to: string }[]): Promise<void> {
+    if (moves.length === 0) {
+      return;
+    }
+    this.current = parseState(await this.engine.call('publish_files_move', { moves }));
+    this.changed();
+  }
+
   // The layout file's text, to download, counted as saved
   async save(): Promise<string> {
     return stringField(await this.call('publish_save'), 'text') ?? '';

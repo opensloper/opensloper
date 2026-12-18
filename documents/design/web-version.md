@@ -272,6 +272,15 @@ A file in cloud storage is a `StoredFile` of its path, name and the version it w
 - A pattern opened without its set says so. Find it… opens the cloud storage dialog, and a set chosen on the computer is offered to be saved there.
 - Signed out or unreachable is said as such, with Try again: the file is not taken as missing.
 
+**A layout's files in cloud storage** go with the layout in the same way (issue #456; `keepSourcesWith` in `publish/main.ts`). When a layout is saved there, each pattern and measurement file its sources read (`used` in `publish_snapshot`) is treated as the table above treats a set:
+
+- The files not there are listed in one question. They are written before the layout.
+- A file already in cloud storage beside where the layout's paths started is recorded by its path from the layout, as after Save as to another folder, or for a layout started from a pattern there.
+- A file whose path leads out of cloud storage goes beside the layout. When it is a pattern's measurement file, the copy of the pattern written names it at its new path, so the pattern also opens with it in Design.
+- `publish_files_move` records the new paths. The texts stay given under the old paths too, so an undo that brings those back still finds them.
+- Find them… opens the cloud storage dialog for the first file missing. One chosen in cloud storage is used where it is; one from the computer is offered to be saved with the layout.
+- Files the user leaves out are not asked about again until another layout is opened.
+
 **Work in progress** is kept in browser storage, so a closed tab loses nothing. It never leaves the machine (`Autosave` in `ui/autosave.ts`).
 
 - A second after each change, while the pattern is not saved, `editor_snapshot` gives the pattern file's text, without counting it saved, and the measurement set's text.
@@ -518,6 +527,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
 | `publish_tables` | The Publish app's shortcuts, as `editor_tables` gives the design app's |
 | `publish_open` | Opens a layout from its text, or starts one for a pattern among the files, with the files given (`OpenText`, `NewForPattern`) |
 | `publish_add_files` | Gives more files, and reads the sources again. Not an undo step |
+| `publish_files_move` | Records files at other paths, once they are put there. Not an undo step |
 | `publish_state` | `layout_state`'s answer, with `missing`: the files the sources need and were not given; `tray`: the copies waiting, each with its caption and whether it can be placed; and `summary`, the status bar's |
 | `publish_patterns` | The Patterns tab's list: each pattern's source id, caption, measurement file, whether the layout chose it, its size and sizes, and its problem |
 | `publish_add_pattern` | Adds a pattern by its path, with files for it to read; one undo step |
@@ -541,7 +551,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
 | `publish_turn`, `publish_flip`, `publish_unplace` | Turn 90°, Flip and Back to tray for a placed piece, by its placement index; each one undo step |
 | `publish_place_copy` | Places one copy from the tray, by its index there, in the rows below the others; refused when its piece cannot be placed |
 | `publish_save` | The layout file's text, counted as saved (`TLayoutDocument.SaveText`), to download |
-| `publish_snapshot`, `publish_mark_unsaved` | The layout's text and the files its sources were given, kept as work in progress; and counting work opened again as not saved |
+| `publish_snapshot`, `publish_mark_unsaved` | The layout's text and the files its sources were given, kept as work in progress, with the paths they read now; and counting work opened again as not saved |
 | `publish_text`, `publish_saved` | The layout file's text, to write to a file, and then that it was written (`TLayoutDocument.MarkSaved`): only that text counts as saved |
 | `publish_export` | The layout as PDF, SVG or DXF-AAMA, in Base64, refused as the desktop's export is (`LayoutBytes`) |
 

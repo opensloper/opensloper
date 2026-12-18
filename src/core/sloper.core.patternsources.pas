@@ -93,6 +93,16 @@ type
     // relative paths start from
     procedure Load(Source: TPatternSource; const OwnerFile: string);
     procedure LoadAll(const OwnerFile: string);
+    // Records files given at other paths, once whoever supplied them has put
+    // them there: each of FromPaths, from the owning file, becomes the one
+    // of ToPaths at the same index. A pattern whose measurement file moves
+    // where its reference no longer leads names the new path in the text
+    // given for it; where no path from the pattern is known, the source
+    // names the set itself. The texts stay under the old paths as well, for
+    // an undo that brings those back. Load the sources again afterwards.
+    procedure MoveFiles(const FromPaths, ToPaths: array of string);
+    // The paths the sources read, each once, as LoadFromFiles found them
+    function UsedPaths: TStringArray;
     // Reads the source from the files' contents, as the web editor holds
     // them, rather than from disk; an empty MeasurementText is no set
     procedure LoadText(Source: TPatternSource; const PatternText, MeasurementText: string);
@@ -115,6 +125,10 @@ function ResolveSourcePath(const OwnerFile, Stored: string): string;
 // A stored path with '/' between its parts, '.' left out and each '..' taking
 // away the part before it, where there is one: the key of a TSourceFiles
 function NormalSourcePath(const Path: string): string;
+// The path from the folder of FromFile to ToPath, both paths from the same
+// folder, with '/'; empty where none is known, as when FromFile's folder is
+// above that one or either is rooted
+function RelativeSourcePath(const FromFile, ToPath: string): string;
 // A checksum of the contents: file times only go to the second, and these
 // files are small enough to read each time. '-' when the file cannot be read.
 function FileStamp(const Path: string): string;
@@ -128,7 +142,7 @@ resourcestring
 implementation
 
 uses
-  Math, crc, Sloper.Core.JSON, Sloper.Core.PatternFile;
+  Math, StrUtils, crc, Sloper.Core.JSON, Sloper.Core.PatternFile;
 
 function FileStamp(const Path: string): string;
 var
@@ -185,6 +199,29 @@ begin
   Result := string.Join('/', Parts, 0, Count);
   if Rooted then
     Result := '/' + Result;
+end;
+
+function RelativeSourcePath(const FromFile, ToPath: string): string;
+var
+  FromParts, ToParts: TStringArray;
+  Common, Index: integer;
+begin
+  FromParts := NormalSourcePath(FromFile).Split('/');
+  ToParts := NormalSourcePath(ToPath).Split('/');
+  if (Length(FromParts) = 0) or (Length(ToParts) = 0) or (FromParts[0] = '') or (ToParts[0] = '') then
+    Exit('');
+  // The folders both lie in, the file names left out
+  Common := 0;
+  while (Common < High(FromParts)) and (Common < High(ToParts)) and (FromParts[Common] = ToParts[Common]) do
+    Inc(Common);
+  Result := '';
+  for Index := Common to High(FromParts) - 1 do
+  begin
+    if FromParts[Index] = '..' then
+      Exit('');
+    Result := Result + '../';
+  end;
+  Result := Result + string.Join('/', ToParts, Common, Length(ToParts) - Common);
 end;
 
 // The measurement file a pattern at PatternPath, a normal path, names as Reference
@@ -464,6 +501,91 @@ begin
     Exit;
   end;
   FinishInMemory(Source, MeasurementText);
+end;
+
+// The text given for the pattern at PatternPath, naming the set at SetPath;
+// false where no path from the pattern to the set is known
+function NameSetIn(Files: TSourceFiles; const PatternPath, SetPath: string): boolean;
+var
+  Reference, Text, Reason: string;
+  Pattern: TPattern;
+begin
+  Reference := RelativeSourcePath(PatternPath, SetPath);
+  if (Reference = '') or not Files.Find(PatternPath, Text) then
+    Exit(False);
+  Pattern := TPattern.Create;
+  try
+    Result := LoadPatternFromText(Pattern, Text, Reason);
+    if Result then
+    begin
+      Pattern.MeasurementFile := Reference;
+      Files.Add(PatternPath, SavePatternToText(Pattern));
+    end;
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+procedure TPatternSources.MoveFiles(const FromPaths, ToPaths: array of string);
+
+  function Moved(const Path: string): string;
+  var
+    Index: integer;
+  begin
+    for Index := 0 to High(FromPaths) do
+      if NormalSourcePath(FromPaths[Index]) = Path then
+        Exit(NormalSourcePath(ToPaths[Index]));
+    Result := Path;
+  end;
+
+var
+  Source: TPatternSource;
+  Index: integer;
+  Text, OldPattern, NewPattern, OldSet, NewSet: string;
+begin
+  if not Assigned(FFiles) then
+    Exit;
+  for Index := 0 to Min(High(FromPaths), High(ToPaths)) do
+    if FFiles.Find(FromPaths[Index], Text) then
+      FFiles.Add(ToPaths[Index], Text);
+  for Source in FItems do
+  begin
+    OldPattern := NormalSourcePath(Source.PatternFile);
+    NewPattern := Moved(OldPattern);
+    if NewPattern <> OldPattern then
+      Source.PatternFile := NewPattern;
+    OldSet := Source.MeasurementPath;
+    if OldSet = '' then
+      Continue;
+    NewSet := Moved(OldSet);
+    if Source.MeasurementFile <> '' then
+    begin
+      if NewSet <> OldSet then
+        Source.MeasurementFile := NewSet;
+    end
+    else if Assigned(Source.Pattern) and (NormalSiblingPath(NewPattern, Source.Pattern.MeasurementFile) <> NewSet) and not
+      NameSetIn(FFiles, NewPattern, NewSet) then
+      Source.MeasurementFile := NewSet;
+  end;
+end;
+
+function TPatternSources.UsedPaths: TStringArray;
+
+  procedure AddOnce(const Path: string);
+  begin
+    if (Path <> '') and (IndexStr(Path, Result) < 0) then
+      Insert(Path, Result, Length(Result));
+  end;
+
+var
+  Source: TPatternSource;
+begin
+  Result := nil;
+  for Source in FItems do
+  begin
+    AddOnce(Source.PatternPath);
+    AddOnce(Source.MeasurementPath);
+  end;
 end;
 
 procedure TPatternSources.LoadAll(const OwnerFile: string);
