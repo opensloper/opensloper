@@ -90,6 +90,11 @@ resourcestring
   rsLibraryThisComputerHint = 'Use a file on this computer instead';
   rsLibraryReplace = '%s is already there. Replace it?';
   rsLibraryBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
+  // A cloud storage file a link to the app names (?open=)
+  rsOpenAddressMissing = '%s was not opened: it is not in cloud storage';
+  rsOpenAddressNoCloud = '%s was not opened: this site has no cloud storage';
+  rsOpenAddressSignedOut = 'Sign in to cloud storage to open %s';
+  rsOpenAddressUnreachable = '%s was not opened: cloud storage cannot be reached';
   // A pattern's measurement file, which cloud storage keeps in the pattern's folder
   rsLibrarySaveSet =
     'In cloud storage the pattern needs its measurement file %s in its own folder. Save a copy there?';
@@ -414,6 +419,8 @@ begin
     Sloper.API.WebText.rsLibraryUpHint, Sloper.API.WebText.rsLibraryEmpty, Sloper.API.WebText.rsLibraryName, Sloper.API.WebText.rsLibraryOpen,
     Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
     Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName,
+    Sloper.API.WebText.rsOpenAddressMissing, Sloper.API.WebText.rsOpenAddressNoCloud,
+    Sloper.API.WebText.rsOpenAddressSignedOut, Sloper.API.WebText.rsOpenAddressUnreachable,
     Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryUseOtherSet,
     Sloper.API.WebText.rsLibrarySaveSetAs, Sloper.API.WebText.rsLibrarySetNotSaved,
     Sloper.API.WebText.rsLibrarySetNotBeside, Sloper.API.WebText.rsLibraryFindSet,

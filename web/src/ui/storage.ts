@@ -64,6 +64,12 @@ export interface Found {
   problem?: string;
 }
 
+// The file at a path in cloud storage, as a link to it names it, or why it
+// was not got: no cloud storage on this host, no such file, signed out (with
+// the host's sign-in page), or the server not reached
+export type FileAt =
+  { file: StoredFile } | { problem: 'none' | 'missing' | 'unreachable' } | { problem: 'signedOut'; signIn: URL };
+
 export interface Storage {
   // The file's name, with its extension, as the title and messages show it
   nameOf(file: StoredFile): string;
@@ -106,6 +112,9 @@ export interface Storage {
   // Asks the user for a place that holds the file and those it names, so
   // findBeside can look there; false when cancelled
   grantFolder(startIn: StoredFile | undefined): Promise<boolean>;
+  // The file at the path in cloud storage, at its latest version, as a link
+  // to the app names it (?open=)
+  fileAt(path: string): Promise<FileAt>;
 }
 
 // The storage for this page: the host's library when it offers one, with the

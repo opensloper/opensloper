@@ -20,6 +20,7 @@ import { GO_TO_SOURCE, LABEL_MODES, PatternCanvas, SELECT_TOOL, ZOOM_TOOL, type 
 import { showContextMenu, type ContextItem } from '../ui/contextMenu.ts';
 import type { ListPanelEvents } from '../ui/listPanel.ts';
 import { baseName, downloadText, splitExtension } from '../ui/download.ts';
+import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { FeaturesPanel } from '../ui/featuresPanel.ts';
@@ -828,6 +829,26 @@ class DesignApp {
     keepOffline(toolbar, async () => this.autosave.flush(), showFailure).catch((error: unknown) => {
       console.warn('not kept for offline use', error);
     });
+    const path = pathFromAddress();
+    await (path === undefined ? this.offerLeftOver() : this.openAddressed(path));
+  }
+
+  // The cloud storage file the address names, then the work a closed tab
+  // left. When the file is not opened, its message stays, and the work waits
+  // for the next start.
+  private async openAddressed(path: string): Promise<void> {
+    const got = await readAddressed(this.files, path, () => {
+      this.run(this.openAddressed(path));
+    });
+    if (!('file' in got)) {
+      showActions(got.problem, got.action === undefined ? [] : [got.action]);
+      return;
+    }
+    if (!got.file.name.toLowerCase().endsWith(PATTERN_EXTENSION)) {
+      showMessage(STRINGS.notAPattern(got.file.name));
+      return;
+    }
+    await this.openFiles([got]);
     await this.offerLeftOver();
   }
 

@@ -141,6 +141,10 @@ export const STRINGS = {
   libraryReplace: (value: string): string => fill('Sloper.API.WebText.rsLibraryReplace', value),
   libraryBadName: 'Sloper.API.WebText.rsLibraryBadName',
   // A pattern's measurement file, when cloud storage does not have it
+  openAddressMissing: (path: string): string => fill('Sloper.API.WebText.rsOpenAddressMissing', path),
+  openAddressNoCloud: (path: string): string => fill('Sloper.API.WebText.rsOpenAddressNoCloud', path),
+  openAddressSignedOut: (path: string): string => fill('Sloper.API.WebText.rsOpenAddressSignedOut', path),
+  openAddressUnreachable: (path: string): string => fill('Sloper.API.WebText.rsOpenAddressUnreachable', path),
   librarySaveSet: (file: string): string => fill('Sloper.API.WebText.rsLibrarySaveSet', file),
   libraryUseOtherSet: (file: string): string => fill('Sloper.API.WebText.rsLibraryUseOtherSet', file),
   librarySaveSetAs: (file: string): string => fill('Sloper.API.WebText.rsLibrarySaveSetAs', file),

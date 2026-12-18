@@ -6,7 +6,7 @@
 // uploading and downloading. Nothing leaves the machine. It is the storage
 // the apps use where the browser has the API (storage.ts).
 import { allRecords, FOLDERS_STORE, putRecord } from './browserStore.ts';
-import type { FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
+import type { FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
 import { STRINGS } from './strings.ts';
 
 // The pickers and permissions, which the DOM library does not declare yet
@@ -321,6 +321,11 @@ export class FileAccess implements Storage {
       }
     }
     return true;
+  }
+
+  // Only cloud storage holds files by path
+  async fileAt(): Promise<FileAt> {
+    return Promise.resolve({ problem: 'none' });
   }
 
   // The file a pattern records, by its path from the pattern, in a granted

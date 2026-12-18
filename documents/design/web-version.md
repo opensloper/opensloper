@@ -258,6 +258,17 @@ A file in cloud storage is a `StoredFile` of its path, name and the version it w
 - A pattern opened from cloud storage finds its measurement file by its path, and a layout its sources, with no folder to grant.
 - A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
 
+**Opening from an address** (issue #465; `ui/openFromAddress.ts`). A host's own pages link to a file in cloud storage with `?open=PATH` on an app's page, as `/design/?open=mine/shirt.sloper`:
+
+- The file opens at its latest version, as the dialog's Open does. The files it names are found beside it.
+- Design takes a pattern, Measurements a measurement file, and Publish a layout or a pattern to start a layout for. A file of another kind is refused with a message.
+- `open` is removed from the address once read, as `handoff` and `tour` are, so a reload does not open it again.
+- The path comes from a link, so it is untrusted. One that breaks the rules of paths is taken as missing and never asked for; any other goes to the storage API only as a path, and is shown as text.
+- Signed out, the status bar has Sign in, in the same tab. Its `next` keeps `?open=`, so the file opens after signing in. When cloud storage cannot be reached, it has Try again.
+- A file not there, or a host with no cloud storage, is said in the status bar, and the app starts as usual.
+- Once the file is open, work a closed tab left is offered as at any start. When the file was not opened, its message stays, and the work is offered at the next start.
+- Handed files (`handoff`) come first in Publish and Measurements.
+
 **A pattern's measurement file in cloud storage** is a file of the pattern's folder, which the pattern names plainly, as `bodice.slm` (issues #456 and #464; `keepSetWith` in `design/main.ts`). When a pattern is saved there, or a set is chosen for one there:
 
 | The set | What happens |

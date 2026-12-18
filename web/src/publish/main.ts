@@ -34,6 +34,7 @@ import { PatternsTab } from './patternsTab.ts';
 import { PrintDialog } from './printDialog.ts';
 import { PiecesTab } from './piecesTab.ts';
 import { receiveHandedFiles } from '../ui/appHandoff.ts';
+import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
 
 // The desktop's icons for the toolbar's commands and the side panel's tabs
 // (APP_ICON_NAMES)
@@ -526,14 +527,36 @@ class PublishApp {
   }
 
   // The pattern the design app handed over with Publish…, a layout started
-  // for it; else the work a closed tab left is offered
+  // for it; else the file the address names; else the work a closed tab
+  // left is offered
   private async openHanded(): Promise<void> {
     const handed = (await receiveHandedFiles())?.files ?? [];
     if (handed.length === 0) {
-      await this.offerLeftOver();
+      const path = pathFromAddress();
+      await (path === undefined ? this.offerLeftOver() : this.openAddressed(path));
       return;
     }
     await this.openFiles(handed.map((each) => ({ file: new File([each.text], each.name), handle: each.handle })));
+  }
+
+  // The cloud storage file the address names, a layout or a pattern to
+  // start one for, then the work a closed tab left. When the file is not
+  // opened, its message stays, and the work waits for the next start.
+  private async openAddressed(path: string): Promise<void> {
+    const got = await readAddressed(this.files, path, () => {
+      this.run(this.openAddressed(path));
+    });
+    if (!('file' in got)) {
+      showActions(got.problem, got.action === undefined ? [] : [got.action]);
+      return;
+    }
+    const name = got.file.name.toLowerCase();
+    if (!name.endsWith(LAYOUT_EXTENSION) && !name.endsWith(PATTERN_EXTENSION)) {
+      showMessage(STRINGS.notALayout(got.file.name));
+      return;
+    }
+    await this.openFiles([got]);
+    await this.offerLeftOver();
   }
 
   // The layout's base name, for the files it is saved and exported as
