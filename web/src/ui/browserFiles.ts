@@ -89,6 +89,11 @@ export class BrowserFiles implements Storage {
     return Promise.resolve(false);
   }
 
+  // Only cloud storage has the host's pages
+  manageAddress(): undefined {
+    return undefined;
+  }
+
   // Only cloud storage holds files by path
   async fileAt(): Promise<FileAt> {
     return Promise.resolve({ problem: 'none' });

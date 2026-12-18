@@ -17,6 +17,8 @@ interface Version {
 
 export class FakeLibrary {
   signedIn = true;
+  // The host's page for the user's files, which storage.json names when given
+  manage: string | undefined;
   // The paths whose reads fail, as when the server is in trouble
   readonly broken = new Set<string>();
   // Every request, as METHOD path?query, for the tests to look over
@@ -43,7 +45,12 @@ export class FakeLibrary {
   readonly handle = (request: IncomingMessage, response: ServerResponse): boolean => {
     const url = new URL(request.url ?? '/', 'http://x');
     if (url.pathname.endsWith('/storage.json')) {
-      send(response, 200, { api: API, name: 'Test Library', signIn: SIGN_IN });
+      send(response, 200, {
+        api: API,
+        name: 'Test Library',
+        signIn: SIGN_IN,
+        ...(this.manage === undefined ? {} : { manage: this.manage }),
+      });
       return true;
     }
     if (!url.pathname.startsWith(API)) {

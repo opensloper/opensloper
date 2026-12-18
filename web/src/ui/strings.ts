@@ -140,6 +140,10 @@ export const STRINGS = {
   libraryThisComputerHint: 'Sloper.API.WebText.rsLibraryThisComputerHint',
   libraryReplace: (value: string): string => fill('Sloper.API.WebText.rsLibraryReplace', value),
   libraryBadName: 'Sloper.API.WebText.rsLibraryBadName',
+  libraryManage: 'Sloper.API.WebText.rsLibraryManage',
+  libraryManageHint: 'Sloper.API.WebText.rsLibraryManageHint',
+  manageFile: 'Sloper.API.WebText.rsManageFile',
+  manageFileHint: 'Sloper.API.WebText.rsManageFileHint',
   // A pattern's measurement file, when cloud storage does not have it
   openAddressMissing: (path: string): string => fill('Sloper.API.WebText.rsOpenAddressMissing', path),
   openAddressNoCloud: (path: string): string => fill('Sloper.API.WebText.rsOpenAddressNoCloud', path),

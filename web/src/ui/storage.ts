@@ -115,6 +115,9 @@ export interface Storage {
   // The file at the path in cloud storage, at its latest version, as a link
   // to the app names it (?open=)
   fileAt(path: string): Promise<FileAt>;
+  // The host's page for the file in cloud storage, for its earlier versions,
+  // moving and deleting; undefined for another file, or a host with no such page
+  manageAddress(file: StoredFile | undefined): URL | undefined;
 }
 
 // The storage for this page: the host's library when it offers one, with the

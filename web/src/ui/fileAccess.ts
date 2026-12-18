@@ -323,6 +323,11 @@ export class FileAccess implements Storage {
     return true;
   }
 
+  // Only cloud storage has the host's pages
+  manageAddress(): undefined {
+    return undefined;
+  }
+
   // Only cloud storage holds files by path
   async fileAt(): Promise<FileAt> {
     return Promise.resolve({ problem: 'none' });

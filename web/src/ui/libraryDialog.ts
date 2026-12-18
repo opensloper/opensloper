@@ -27,6 +27,13 @@ export function pathFor(folder: string, name: string, extension: string): string
   return typed === '' || bad ? undefined : parts.join('/');
 }
 
+// The host's page for the user's files, at the path of a folder or file
+export function managePage(manage: URL, path: string): URL {
+  const page = new URL(manage);
+  page.searchParams.set('path', path);
+  return page;
+}
+
 export class LibraryDialog {
   private readonly client: LibraryClient;
   private readonly libraryName: string;
@@ -50,7 +57,8 @@ export class LibraryDialog {
   private selected: LibraryChoice | undefined;
   private finish: ((result: DialogResult) => void) | undefined;
 
-  constructor(client: LibraryClient, libraryName: string, signIn: URL) {
+  // Manage is the host's page for the user's files, when it has one
+  constructor(client: LibraryClient, libraryName: string, signIn: URL, manage: URL | undefined) {
     this.client = client;
     this.libraryName = libraryName;
     this.signInAddress = signIn;
@@ -100,6 +108,14 @@ export class LibraryDialog {
       this.end('local');
     });
     local.title = STRINGS.libraryThisComputerHint;
+    // Folders, moving, deleting and earlier versions are the host's pages' job
+    const manageButton = this.button(STRINGS.libraryManage, 'library-manage', () => {
+      if (manage !== undefined) {
+        window.open(managePage(manage, this.folder), '_blank', 'noopener');
+      }
+    });
+    manageButton.title = STRINGS.libraryManageHint;
+    manageButton.hidden = manage === undefined;
     const cancel = this.button(STRINGS.libraryCancel, 'library-cancel', () => {
       this.end(undefined);
     });
@@ -110,13 +126,19 @@ export class LibraryDialog {
     buttons.className = 'library-buttons';
     const spacer = make('span');
     spacer.className = 'library-spacer';
-    buttons.append(local, spacer, cancel, this.confirmButton);
+    buttons.append(local, manageButton, spacer, cancel, this.confirmButton);
     this.dialog.append(this.title, whoRow, pathRow, this.list, this.nameRow, this.notes, buttons);
     // Escape, or closed by the browser; a close of our own may arrive after
     // the dialog has opened again, which it leaves alone
     this.dialog.addEventListener('close', () => {
       if (!this.dialog.open) {
         this.end(undefined);
+      }
+    });
+    // Back from the host's pages, or from signing in, the folder is listed again
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.dialog.open) {
+        this.run(this.refresh());
       }
     });
     document.body.append(this.dialog);

@@ -228,6 +228,7 @@ File watching is dropped on the web. File formats do not change.
 **A storage server** (issue #331) lets a host keep users' files in cloud storage of its own (`LibraryStorage` in `ui/libraryStorage.ts`: the code calls it the library, and the text users read calls it cloud storage). The apps name no particular service; a host turns it on, and other hosts are unaffected.
 
 - **Turning it on.** The host replaces the `storage.json` beside each app's `index.html`. The build's own holds `{}`, no cloud storage, and the apps work as above. The service worker never keeps it: it comes from the network, and offline the answer is `{}`, so the apps work on the machine. It holds `api`, the storage API's address on the same origin, ending in `/`; `name`, what the apps call the storage; and `signIn`, the page that signs the user in, to which the app adds `?next=` and its own address.
+- **The host's pages.** Managing files (folders, moving, deleting, earlier versions) is the host's job, on pages of its own, so the dialog stays Open and Save (issue #466). An optional `manage` in `storage.json` gives the address of the host's page for the user's files. It must be on the same origin, as `signIn` must; without it, or on another origin, the apps show no link to it. The apps add `?path=` and a folder's or file's path, and open it in a new tab.
 - **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
@@ -254,9 +255,12 @@ A file in cloud storage is a `StoredFile` of its path, name and the version it w
 - It lists a folder's folders and the files of the kinds asked for, with Up. Open takes the file chosen; it is read at the version it was listed at, so a later save conflicts only with a real change.
 - Save as takes a name, which may name new folders below the one shown (`copies/copy`), and adds the extension. A file already there is replaced only when the user agrees, from its latest version.
 - It starts in the folder of the file open, else the one last used.
+- **Manage files…** opens the host's pages at the folder shown, where `manage` is given. Coming back to the tab, an open dialog lists its folder again, so a change made there shows.
 - **On this computer…** turns to the user's machine: File System Access where the browser has it, else uploading and downloading (`BrowserFiles` in `ui/browserFiles.ts`), so the machine stays a click away.
 - A pattern opened from cloud storage finds its measurement file by its path, and a layout its sources, with no folder to grant.
 - A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
+
+**Manage file…** in each app's toolbar, after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
 
 **Opening from an address** (issue #465; `ui/openFromAddress.ts`). A host's own pages link to a file in cloud storage with `?open=PATH` on an app's page, as `/design/?open=mine/shirt.sloper`:
 

@@ -42,6 +42,8 @@ const ICONS = {
   open: 'folder-open',
   save: 'device-floppy',
   saveAs: 'file-pencil',
+  // Web only: the file's page in cloud storage
+  manage: 'cloud-cog',
   undo: 'arrow-back-up',
   redo: 'arrow-forward-up',
   zoomIn: 'zoom-in',
@@ -226,7 +228,37 @@ class PublishApp {
   // Where the browser lets files be opened and saved in place
   private readonly files: Storage | undefined;
   // The layout's file, once opened from one or saved to one; Save writes it
-  private layoutHandle: StoredFile | undefined;
+  private layoutFile: StoredFile | undefined;
+  // The Manage file… button, there only with cloud storage
+  private manageButton: HTMLButtonElement | undefined;
+
+  private get layoutHandle(): StoredFile | undefined {
+    return this.layoutFile;
+  }
+
+  // The Manage file… button shows for a file in cloud storage when the host has pages for it
+  private set layoutHandle(handle: StoredFile | undefined) {
+    this.layoutFile = handle;
+    if (this.manageButton !== undefined) {
+      this.manageButton.hidden = this.files?.manageAddress(handle) === undefined;
+    }
+  }
+
+  private makeManageButton(): HTMLButtonElement {
+    this.manageButton = this.button('manage', STRINGS.manageFile, STRINGS.manageFileHint, () => {
+      this.manageFile();
+    });
+    this.manageButton.hidden = true;
+    return this.manageButton;
+  }
+
+  // Opens the file's page in cloud storage in a new tab
+  private manageFile(): void {
+    const page = this.files?.manageAddress(this.layoutHandle);
+    if (page !== undefined) {
+      window.open(page, '_blank', 'noopener');
+    }
+  }
   // The file the paths the layout's sources record start from: the layout's,
   // or the pattern a new layout was started for
   private sourcesHandle: StoredFile | undefined;
@@ -454,6 +486,7 @@ class PublishApp {
             this.button('saveAs', STRINGS.saveAs, STRINGS.layoutSaveAsHint, () => {
               this.run(this.save(true));
             }),
+            this.makeManageButton(),
           ]),
       divider(),
       this.button('undo', STRINGS.undo, STRINGS.undoHint, () => {
