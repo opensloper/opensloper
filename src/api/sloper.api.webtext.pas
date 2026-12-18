@@ -89,6 +89,11 @@ resourcestring
   rsLibraryThisComputer = 'On this computer…';
   rsLibraryThisComputerHint = 'Use a file on this computer instead';
   rsLibraryReplace = '%s is already there. Replace it?';
+  rsLibraryManage = 'Manage files…';
+  rsLibraryManageHint = 'Open the cloud storage pages in a new tab, for folders, moving, deleting and earlier versions';
+  rsManageFile = 'Manage file…';
+  rsManageFileHint = 'Open this file''s page in cloud storage in a new tab, for its earlier versions, moving and ' +
+    'deleting';
   rsLibraryBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
   // A cloud storage file a link to the app names (?open=)
   rsOpenAddressMissing = '%s was not opened: it is not in cloud storage';
@@ -419,6 +424,8 @@ begin
     Sloper.API.WebText.rsLibraryUpHint, Sloper.API.WebText.rsLibraryEmpty, Sloper.API.WebText.rsLibraryName, Sloper.API.WebText.rsLibraryOpen,
     Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
     Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName,
+    Sloper.API.WebText.rsLibraryManage, Sloper.API.WebText.rsLibraryManageHint, Sloper.API.WebText.rsManageFile,
+    Sloper.API.WebText.rsManageFileHint,
     Sloper.API.WebText.rsOpenAddressMissing, Sloper.API.WebText.rsOpenAddressNoCloud,
     Sloper.API.WebText.rsOpenAddressSignedOut, Sloper.API.WebText.rsOpenAddressUnreachable,
     Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryUseOtherSet,

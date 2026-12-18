@@ -116,7 +116,29 @@ class MeasurementsApp {
   private readonly document: MeasurementDocument;
   private readonly files: Storage | undefined;
   private readonly autosave: Autosave;
-  private fileHandle: StoredFile | undefined;
+  private setFile: StoredFile | undefined;
+  // The Manage file… button, there only with cloud storage
+  private manageButton: HTMLButtonElement | undefined;
+
+  private get fileHandle(): StoredFile | undefined {
+    return this.setFile;
+  }
+
+  // The Manage file… button shows for a file in cloud storage when the host has pages for it
+  private set fileHandle(handle: StoredFile | undefined) {
+    this.setFile = handle;
+    if (this.manageButton !== undefined) {
+      this.manageButton.hidden = this.files?.manageAddress(handle) === undefined;
+    }
+  }
+
+  // Opens the file's page in cloud storage in a new tab
+  private manageFile(): void {
+    const page = this.files?.manageAddress(this.fileHandle);
+    if (page !== undefined) {
+      window.open(page, '_blank', 'noopener');
+    }
+  }
   private diskText: string | undefined;
   // The link the design app handed the open set over with, passed back when
   // it is saved so the design app takes it again; '' for a set opened here
@@ -331,7 +353,11 @@ class MeasurementsApp {
     );
     toolbar.append(openButton, this.exampleBox(), this.saveButton);
     if (this.files !== undefined) {
-      toolbar.append(this.saveAsButton);
+      this.manageButton = iconButton('cloud-cog', STRINGS.manageFile, STRINGS.manageFileHint, () => {
+        this.manageFile();
+      });
+      this.manageButton.hidden = true;
+      toolbar.append(this.saveAsButton, this.manageButton);
     }
     const secondDivider = document.createElement('span');
     secondDivider.className = 'divider';

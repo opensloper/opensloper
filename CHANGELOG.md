@@ -17,6 +17,7 @@ Changed, Fixed and Removed under each version.
 - In the web Publish app, saving a layout to cloud storage offers to save copies of its patterns and measurement files in the same folder, so the layout opens again with them, and the folder can be moved or copied with nothing left behind. Save as into another folder takes them along. If the folder already has a different file of a name, you choose that one or a copy under the next free name. Declined, the layout is not saved there. When a layout in cloud storage lacks a file, **Find them…** chooses one there or on the computer and copies it beside the layout (#456, #464).
 - The web apps say cloud storage where they said library.
 - On a site with cloud storage, a link to a web app with `?open=` and a file's path in cloud storage opens that file, so the site's own pages can link to your files. Signed out, the app offers to sign in and then opens it (#465).
+- On a site with cloud storage and pages of its own for your files, the web apps link to those pages: **Manage files…** in the cloud storage dialog, at the folder shown, and **Manage file…** in each app's toolbar, at the file open, for its earlier versions, moving and deleting (#466).
 
 ## 0.14.0 — 2026-12-17
 

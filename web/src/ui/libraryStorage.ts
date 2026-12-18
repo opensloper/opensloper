@@ -8,7 +8,7 @@
 // particular service.
 import { baseName } from './download.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION, relativePath, walkPath } from './fileAccess.ts';
-import { LibraryDialog, pathFor } from './libraryDialog.ts';
+import { LibraryDialog, managePage, pathFor } from './libraryDialog.ts';
 import {
   isLibraryFile,
   type FileAt,
@@ -49,6 +49,8 @@ export interface LibraryConfig {
   name: string;
   // The page that signs the user in
   signIn: URL;
+  // The host's page for the user's files, when it has one
+  manage: URL | undefined;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -95,7 +97,9 @@ export async function readLibraryConfig(): Promise<LibraryConfig | undefined> {
   if (api === undefined || signIn === undefined || name === undefined || !api.pathname.endsWith('/')) {
     return undefined;
   }
-  return { api, name, signIn };
+  // Optional, and left out when it names another origin
+  const manage = sameOrigin(data.manage);
+  return { api, name, signIn, manage };
 }
 
 export type Session = { state: 'in'; user: string } | { state: 'out' } | { state: 'unreachable' };
@@ -259,12 +263,15 @@ export class LibraryStorage implements Storage {
   private readonly texts = new Map<string, string>();
   // The host's page that signs the user in
   private readonly signIn: URL;
+  // The host's page for the user's files, when it has one
+  private readonly manage: URL | undefined;
 
   constructor(config: LibraryConfig, local: Storage) {
     this.signIn = config.signIn;
+    this.manage = config.manage;
     this.client = new LibraryClient(config.api);
     this.local = local;
-    this.dialog = new LibraryDialog(this.client, config.name, config.signIn);
+    this.dialog = new LibraryDialog(this.client, config.name, config.signIn, config.manage);
   }
 
   nameOf(file: StoredFile): string {
@@ -404,6 +411,10 @@ export class LibraryStorage implements Storage {
         : undefined;
     }
     return this.local.pathBetween(from, to);
+  }
+
+  manageAddress(file: StoredFile | undefined): URL | undefined {
+    return this.manage !== undefined && isLibraryFile(file) ? managePage(this.manage, file.path) : undefined;
   }
 
   // The path comes from a link, so one that breaks the rules of paths is

@@ -76,6 +76,8 @@ const ICONS = {
   publish: 'printer',
   save: 'device-floppy',
   saveAs: 'file-pencil',
+  // Web only: the file's page in cloud storage
+  manage: 'cloud-cog',
   exportDraft: 'file-type-svg',
   importStamp: 'file-import',
   print: 'printer',
@@ -348,7 +350,37 @@ class DesignApp {
   private wantedMeasurements = '';
   // Files in place, where the browser can; the pattern's file and its set's when opened so
   private readonly files: Storage | undefined;
-  private patternHandle: StoredFile | undefined;
+  private patternFile: StoredFile | undefined;
+  // The Manage file… button, there only with cloud storage
+  private manageButton: HTMLButtonElement | undefined;
+
+  private get patternHandle(): StoredFile | undefined {
+    return this.patternFile;
+  }
+
+  // The Manage file… button shows for a file in cloud storage when the host has pages for it
+  private set patternHandle(handle: StoredFile | undefined) {
+    this.patternFile = handle;
+    if (this.manageButton !== undefined) {
+      this.manageButton.hidden = this.files?.manageAddress(handle) === undefined;
+    }
+  }
+
+  private makeManageButton(): HTMLButtonElement {
+    this.manageButton = iconButton(ICONS.manage, STRINGS.manageFile, STRINGS.manageFileHint, () => {
+      this.manageFile();
+    });
+    this.manageButton.hidden = true;
+    return this.manageButton;
+  }
+
+  // Opens the file's page in cloud storage in a new tab
+  private manageFile(): void {
+    const page = this.files?.manageAddress(this.patternHandle);
+    if (page !== undefined) {
+      window.open(page, '_blank', 'noopener');
+    }
+  }
   private measurementsHandle: StoredFile | undefined;
   // The link the set was last handed to the Measurements app with, so its
   // save is taken again here even without file handles
@@ -685,6 +717,7 @@ class DesignApp {
             iconButton(ICONS.saveAs, STRINGS.saveAs, STRINGS.saveAsHint, () => {
               this.run(this.save(true));
             }),
+            this.makeManageButton(),
           ]),
       this.undoButton,
       this.redoButton,
