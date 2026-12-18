@@ -50,9 +50,14 @@ export type FileKind = 'pattern' | 'measurements' | 'layout';
 // What a write did: written gives the file as it now is, to save to next
 // time; refused, the storage did not take it, with the reason it gave where
 // there is one; changed, the file has changed since it was opened, so
-// writing would lose that change
+// writing would lose that change, with the file as it now is where the
+// storage knows it (current); gone, the file is no longer there, as when it
+// was moved, renamed or deleted on the host's pages
 export type WriteResult =
-  { written: true; file: StoredFile } | { written: false; reason: 'refused' | 'changed'; message?: string };
+  | { written: true; file: StoredFile }
+  | { written: false; reason: 'refused' | 'changed' | 'gone'; message?: string; current?: StoredFile };
+
+export type WriteFailure = Extract<WriteResult, { written: false }>;
 
 // What a search for a file a pattern or layout names found: the file, or
 // whether a place that may hold it needs the user's leave to be read, which
@@ -133,9 +138,45 @@ export async function createStorage(): Promise<Storage | undefined> {
 }
 
 // What the status bar says when a write was not done
-export function writeFailed(result: { reason: 'refused' | 'changed'; message?: string }, name: string): string {
+export function writeFailed(
+  result: { reason: 'refused' | 'changed' | 'gone'; message?: string },
+  name: string,
+): string {
   if (result.reason === 'changed') {
     return STRINGS.fileChanged(name);
   }
+  if (result.reason === 'gone') {
+    return STRINGS.fileGone(name);
+  }
   return result.message ?? STRINGS.writeRefused(name);
+}
+
+// What a save of the file open says when it was not done, with the buttons
+// that help: Save as for a file changed or gone on the host's pages, and Open
+// that version for one changed there, as it now is
+export function saveFailed(
+  result: WriteFailure,
+  name: string,
+  saveAs: () => void,
+  openCurrent: (file: StoredFile) => void,
+): { text: string; actions: [caption: string, action: () => void][] } {
+  const current = result.current;
+  if (result.reason === 'gone') {
+    return { text: STRINGS.fileGone(name), actions: [[STRINGS.saveAs, saveAs]] };
+  }
+  if (result.reason === 'changed' && current !== undefined) {
+    return {
+      text: STRINGS.fileChangedThere(name),
+      actions: [
+        [
+          STRINGS.openThatVersion,
+          () => {
+            openCurrent(current);
+          },
+        ],
+        [STRINGS.saveAs, saveAs],
+      ],
+    };
+  }
+  return { text: writeFailed(result, name), actions: [] };
 }

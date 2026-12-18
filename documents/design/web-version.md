@@ -242,7 +242,7 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 | `GET session` | `{"user", "csrfToken"}`; 401 when not signed in |
 | `GET files?folder=PATH` | The folder's `folders` (names) and `files`, each `{"name", "path", "version", "modified", "size"}`; the top is `folder=` |
 | `GET file?path=PATH` | `{"path", "version", "modified", "text"}`; with `&version=V`, that version from its history; 404 when there is none |
-| `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`. `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest; 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
+| `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`. `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest, or `current` `null` when the file is no longer there (moved, renamed or deleted); 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
 | `POST move` with `{"from", "to", "baseVersion"}` | `{"path", "version"}`: renamed or moved; 409 as for `PUT` |
 | `DELETE file?path=PATH&baseVersion=V` | 204; 409 `changed` when V is not the latest |
 | `GET history?path=PATH` | `{"versions"}`, newest first, each `{"version", "modified", "size"}` |
@@ -259,6 +259,10 @@ A file in cloud storage is a `StoredFile` of its path, name and the version it w
 - **On this computer…** turns to the user's machine: File System Access where the browser has it, else uploading and downloading (`BrowserFiles` in `ui/browserFiles.ts`), so the machine stays a click away.
 - A pattern opened from cloud storage finds its measurement file by its path, and a layout its sources, with no folder to grant.
 - A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
+- **A file changed on the host's pages while it is open** (issue #466). The server refuses its Save with 409 `changed`, and the app can tell only what `current` says (`saveFailed` in `ui/storage.ts`):
+  - `current` is `null`: moved, renamed or deleted. The status bar says the file is no longer in cloud storage, with Save as.
+  - `current` has a version: changed or restored. The status bar has Open that version and Save as. Opening it asks first when there are changes not saved.
+  - This is for each app's own Save: the pattern, the layout and the set. Copies saved with them, and the Design Measurements tab, say why in the status bar only.
 
 **Manage file…** in each app's toolbar, after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
 

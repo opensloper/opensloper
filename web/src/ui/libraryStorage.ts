@@ -122,8 +122,25 @@ export interface FileText {
   text: string;
 }
 
+// A write refused gives, with a 409, the file's current version, or null
+// when it is no longer there (moved, renamed or deleted)
 type PutAnswer =
-  { ok: true; version: string } | { ok: false; status: number; error: string | undefined; message: string | undefined };
+  | { ok: true; version: string }
+  | {
+      ok: false;
+      status: number;
+      error: string | undefined;
+      message: string | undefined;
+      current: string | null | undefined;
+    };
+
+// The version a 409's current gives, null for none, undefined when it says nothing
+function currentVersion(data: unknown): string | null | undefined {
+  if (!isObject(data) || !('current' in data)) {
+    return undefined;
+  }
+  return isObject(data.current) ? (text(data.current.version) ?? null) : null;
+}
 
 // The storage API's requests (documents/design/web-version.md)
 export class LibraryClient {
@@ -215,6 +232,7 @@ export class LibraryClient {
       status: response.status,
       error: isObject(data) ? text(data.error) : undefined,
       message: isObject(data) ? text(data.message) : undefined,
+      current: currentVersion(data),
     };
   }
 
@@ -359,8 +377,14 @@ export class LibraryStorage implements Storage {
       this.texts.set(`${file.path}\n${answer.version}`, body);
       return { written: true, file: libraryFile(file.path, answer.version) };
     }
+    // Changed or restored on the host's pages, or moved, renamed or deleted there
     if (answer.status === 409) {
-      return { written: false, reason: 'changed' };
+      if (answer.current === null) {
+        return { written: false, reason: 'gone' };
+      }
+      return answer.current === undefined
+        ? { written: false, reason: 'changed' }
+        : { written: false, reason: 'changed', current: libraryFile(file.path, answer.current) };
     }
     if (answer.status === 401) {
       return { written: false, reason: 'refused', message: STRINGS.librarySignedOut(file.name) };

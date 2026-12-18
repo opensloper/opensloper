@@ -31,7 +31,14 @@ import { MaterialsDialog } from '../ui/materialDialog.ts';
 import { PrintDialog } from '../ui/printDialog.ts';
 import { MaterialsPanel } from '../ui/materialPanel.ts';
 import { MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
+import {
+  createStorage,
+  saveFailed,
+  type Storage,
+  type StoredFile,
+  type WriteFailure,
+  writeFailed,
+} from '../ui/storage.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MeasurementsPanel } from '../ui/measurementsPanel.ts';
 import { ObjectsPanel } from '../ui/objectsPanel.ts';
@@ -2107,7 +2114,7 @@ class DesignApp {
           this.measurementsHandle = kept.before.handle;
           await this.recordSetAt(kept.before.path, stringField(snapshot, 'measurementsFile') ?? '');
         }
-        showMessage(writeFailed(result, files.nameOf(handle)));
+        this.showSaveFailed(files, result, files.nameOf(handle));
         return;
       }
       await this.document.call('editor_save_complete', { revision });
@@ -2123,6 +2130,29 @@ class DesignApp {
       }
     } finally {
       this.saving = false;
+    }
+  }
+
+  // A save of the file open not done, with Save as, and Open that version
+  // for a file changed in the storage since it was opened
+  private showSaveFailed(files: Storage, result: WriteFailure, name: string): void {
+    const failed = saveFailed(
+      result,
+      name,
+      () => {
+        this.run(this.save(true));
+      },
+      (current) => {
+        this.run(this.openCurrent(files, current));
+      },
+    );
+    showActions(failed.text, failed.actions);
+  }
+
+  // The pattern as it now is in the storage; the changes here are dropped only when the user agrees
+  private async openCurrent(files: Storage, current: StoredFile): Promise<void> {
+    if (this.mayDropChanges()) {
+      await this.openFiles([{ file: await files.read(current), handle: current }]);
     }
   }
 

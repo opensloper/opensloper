@@ -128,7 +128,7 @@ try {
   library.write(PATTERN, elsewhere);
   await addPoint(page);
   await pressWithMod(page, 's');
-  await waitForStatus(page, 'skirt-pieces.sloper has changed since it was opened');
+  await waitForStatus(page, 'skirt-pieces.sloper was not saved: it was changed in cloud storage since it was opened');
   assert.equal(library.versions(PATTERN), 3, 'nothing written over it');
 
   // Save as names a new file, in a new folder, and saves to it after
