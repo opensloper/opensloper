@@ -11,7 +11,14 @@
 import { LayoutDocument } from '../document/layoutDocument.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
+import {
+  createStorage,
+  saveFailed,
+  type Storage,
+  type StoredFile,
+  type WriteFailure,
+  writeFailed,
+} from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import type { Vec2 } from '../editor/view.ts';
 import { Engine } from '../engine/engine.ts';
@@ -694,7 +701,7 @@ class PublishApp {
       const result = await files.write(handle, text);
       if (!result.written) {
         await this.putBack(kept.moves, generation);
-        showMessage(writeFailed(result, files.nameOf(handle)));
+        this.showSaveFailed(files, result, files.nameOf(handle));
         return;
       }
       await this.document.saved(text);
@@ -706,6 +713,29 @@ class PublishApp {
       showMessage(kept.note === '' ? saved : `${saved}. ${kept.note}`);
     } finally {
       this.saving = false;
+    }
+  }
+
+  // A save of the file open not done, with Save as, and Open that version
+  // for a file changed in the storage since it was opened
+  private showSaveFailed(files: Storage, result: WriteFailure, name: string): void {
+    const failed = saveFailed(
+      result,
+      name,
+      () => {
+        this.run(this.save(true));
+      },
+      (current) => {
+        this.run(this.openCurrent(files, current));
+      },
+    );
+    showActions(failed.text, failed.actions);
+  }
+
+  // The layout as it now is in the storage; the changes here are dropped only when the user agrees
+  private async openCurrent(files: Storage, current: StoredFile): Promise<void> {
+    if (this.mayOpen()) {
+      await this.openFiles([{ file: await files.read(current), handle: current }]);
     }
   }
 

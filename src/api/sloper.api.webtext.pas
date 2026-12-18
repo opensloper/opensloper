@@ -69,6 +69,12 @@ resourcestring
   rsWriteRefused = 'OpenSloper was not allowed to write %s';
   // Saving over a file that changed since it was opened
   rsFileChanged = '%s has changed since it was opened. Open it again, or save your edits as a different file.';
+  // A file in cloud storage changed or gone on the host's pages while it was open
+  rsFileGone = '%s was not saved: it is no longer in cloud storage, as it was moved, renamed or deleted there. ' +
+    'Save as to keep your work.';
+  rsFileChangedThere = '%s was not saved: it was changed in cloud storage since it was opened. Open that version, ' +
+    'or Save as to keep your work.';
+  rsOpenThatVersion = 'Open that version';
   // The cloud storage dialog, for a storage server the host offers
   rsLibraryOpenTitle = 'Open from %s';
   rsLibrarySaveTitle = 'Save to %s';
@@ -417,7 +423,8 @@ begin
     Sloper.Editor.Captions.rsPaper, Sloper.API.WebText.rsPrintOpen, Sloper.API.WebText.rsPrintOpenHint,
     Sloper.API.WebText.rsPrintDownload, Sloper.API.WebText.rsPrintDownloadHint, Sloper.API.WebText.rsPrintClose,
     Sloper.API.WebText.rsPrintMaking, Sloper.API.WebText.rsPrintOpened, Sloper.API.WebText.rsPrintDownloaded,
-    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsLibraryOpenTitle,
+    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsFileGone,
+    Sloper.API.WebText.rsFileChangedThere, Sloper.API.WebText.rsOpenThatVersion, Sloper.API.WebText.rsLibraryOpenTitle,
     Sloper.API.WebText.rsLibrarySaveTitle, Sloper.API.WebText.rsLibrarySignedInAs, Sloper.API.WebText.rsLibrarySignInAbout,
     Sloper.API.WebText.rsLibrarySignIn, Sloper.API.WebText.rsLibraryTryAgain, Sloper.API.WebText.rsLibraryUnreachable,
     Sloper.API.WebText.rsLibrarySignedOut, Sloper.API.WebText.rsLibraryMissing, Sloper.API.WebText.rsLibraryUp,

@@ -31,7 +31,7 @@ import { Autosave, type Work, type WorkFiles } from '../ui/autosave.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, type Storage, type StoredFile, writeFailed } from '../ui/storage.ts';
+import { createStorage, saveFailed, type Storage, type StoredFile, type WriteFailure } from '../ui/storage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
@@ -814,7 +814,7 @@ class MeasurementsApp {
       }
       const result = await files.write(handle, text);
       if (!result.written) {
-        showMessage(writeFailed(result, files.nameOf(handle)));
+        this.showSaveFailed(files, result, files.nameOf(handle));
         return;
       }
       const savedName = files.nameOf(result.file);
@@ -826,6 +826,30 @@ class MeasurementsApp {
     } finally {
       this.fileBusy = false;
     }
+  }
+
+  // A save of the file open not done, with Save as, and Open that version
+  // for a file changed in the storage since it was opened
+  private showSaveFailed(files: Storage, result: WriteFailure, name: string): void {
+    const failed = saveFailed(
+      result,
+      name,
+      () => {
+        this.run(this.save(true));
+      },
+      (current) => {
+        this.run(this.openCurrent(files, current));
+      },
+    );
+    message.replaceChildren(failed.text);
+    for (const [caption, action] of failed.actions) {
+      message.append(' ', plainButton(caption, caption, action));
+    }
+  }
+
+  // The set as it now is in the storage; openFile drops the changes here only when the user agrees
+  private async openCurrent(files: Storage, current: StoredFile): Promise<void> {
+    await this.openFile(await files.read(current), current);
   }
 
   private async offerLeftOver(): Promise<void> {

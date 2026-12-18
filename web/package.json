@@ -14,7 +14,7 @@
     "coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=../release/coverage/web/lcov.info tests/*.test.ts",
     "bundle": "node bundle.ts",
     "build": "npm run check && npm test && npm run bundle",
-    "test:browser": "node tests/design.ts && node tests/files.ts && node tests/offline.ts && node tests/publish.ts && node tests/publishFiles.ts && node tests/publishOffline.ts && node tests/measurements.ts && node tests/measurementsFiles.ts && node tests/appLinks.ts && node tests/library.ts && node tests/librarySets.ts && node tests/librarySources.ts && node tests/libraryOpen.ts && node tests/libraryManage.ts && node tests/tour.ts && node tests/drape.ts",
+    "test:browser": "node tests/design.ts && node tests/files.ts && node tests/offline.ts && node tests/publish.ts && node tests/publishFiles.ts && node tests/publishOffline.ts && node tests/measurements.ts && node tests/measurementsFiles.ts && node tests/appLinks.ts && node tests/library.ts && node tests/librarySets.ts && node tests/librarySources.ts && node tests/libraryOpen.ts && node tests/libraryManage.ts && node tests/libraryChanged.ts && node tests/tour.ts && node tests/drape.ts",
     "measure": "node engine/browser/measure.ts",
     "pictures": "node tools/pictures.ts"
   },

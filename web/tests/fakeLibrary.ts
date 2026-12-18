@@ -33,6 +33,20 @@ export class FakeLibrary {
     return version;
   }
 
+  // Deletes the file, as the host's pages would
+  remove(path: string): void {
+    this.files.delete(path);
+  }
+
+  // Moves the file and its versions, as the host's pages would
+  move(from: string, to: string): void {
+    const versions = this.files.get(from);
+    if (versions !== undefined) {
+      this.files.set(to, versions);
+      this.files.delete(from);
+    }
+  }
+
   read(path: string): string | undefined {
     return this.files.get(path)?.at(-1)?.text;
   }
@@ -114,7 +128,11 @@ export class FakeLibrary {
       return;
     }
     if (body.baseVersion !== null && latest?.version !== body.baseVersion) {
-      send(response, 409, { error: 'changed', message: 'Changed', current: { version: latest?.version } });
+      send(response, 409, {
+        error: 'changed',
+        message: 'Changed',
+        current: latest === undefined ? null : { version: latest.version },
+      });
       return;
     }
     let data: unknown;
