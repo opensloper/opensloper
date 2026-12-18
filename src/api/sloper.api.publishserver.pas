@@ -43,6 +43,7 @@ type
     procedure AddFiles(Params: TJSONObject);
     function DoOpen(Params: TJSONObject): TJSONData;
     function DoAddFiles(Params: TJSONObject): TJSONData;
+    function DoFilesMove(Params: TJSONObject): TJSONData;
     function DoState: TJSONData;
     function DoScene: TJSONData;
     function DoPress(Params: TJSONObject): TJSONData;
@@ -89,6 +90,13 @@ resourcestring
   rsPublishLayout = 'The layout file''s text';
   rsPublishPattern = 'Without a layout, the path of the pattern among the files to start a layout for';
   rsPublishAddFiles = 'Gives more files, as those named in `missing`, and reads the sources again. Not an undo step.';
+  rsPublishFilesMove = 'Records files given at other paths, once they have been put there, as when the layout is ' +
+    'saved somewhere else with its files: the sources read them from the new paths. A pattern whose measurement ' +
+    'file moves where the path it records no longer leads names the new path in the text given for it. Not an ' +
+    'undo step.';
+  rsPublishMoves = 'The files moved, each with its old path `from` and its new path `to`, from the layout';
+  rsPublishMoveFrom = 'The file''s path from the layout as given, with /';
+  rsPublishMoveTo = 'Its new path from the layout, with /';
   rsPublishState = 'The layout, as layout_state gives it, with the files still needed.';
   rsPublishStateReturns = 'What layout_state gives, with `missing`: the paths, from the layout, of the files sources ' +
     'need and were not given; `tray`: the copies waiting to be placed, each with its `caption` and whether it ' +
@@ -126,7 +134,7 @@ resourcestring
   rsPublishSnapshot = 'The layout file''s text and every file its sources were given, to keep as work in progress ' +
     'and open again with publish_open.';
   rsPublishSnapshotReturns = '`layout`, the layout file''s text; `files`, each with its `path` from the layout and ' +
-    'its `text`';
+    'its `text`; `used`, the paths of the files the sources read now';
   rsPublishMarkUnsaved = 'Counts the layout as not saved, as work in progress opened again is; not an undo step.';
   rsPublishSave = 'The layout file''s text, to download, counted as saved.';
   rsPublishSaveReturns = '`text`, the layout file''s text';
@@ -266,6 +274,10 @@ begin
     AddApiParam(Built, 'files', apList, True, rsPublishFiles);
     AddApiParam(Built, 'files[].path', apText, True, rsPublishFilePath);
     AddApiParam(Built, 'files[].text', apText, True, rsPublishFileText);
+    AddApiMethod(Built, 'publish_files_move', rsPublishFilesMove, rsPublishStateReturns);
+    AddApiParam(Built, 'moves', apList, True, rsPublishMoves);
+    AddApiParam(Built, 'moves[].from', apText, True, rsPublishMoveFrom);
+    AddApiParam(Built, 'moves[].to', apText, True, rsPublishMoveTo);
     AddApiMethod(Built, 'publish_state', rsPublishState, rsPublishStateReturns, True);
     for Index := 0 to High(LAYOUT_COMMANDS) do
       AddApiMethod(Built, PUBLISH_PREFIX + LAYOUT_COMMANDS[Index], Format(rsPublishLayoutMethod, [LAYOUT_COMMANDS[Index]]),
@@ -430,6 +442,39 @@ function TPublishApiServer.DoAddFiles(Params: TJSONObject): TJSONData;
 begin
   AddFiles(Params);
   FDocument.Reload;
+  Result := DoState;
+end;
+
+function TPublishApiServer.DoFilesMove(Params: TJSONObject): TJSONData;
+var
+  Data: TJSONData;
+  Item: TJSONObject;
+  FromPaths, ToPaths: TStringArray;
+  Index: integer;
+  FromPath, ToPath: string;
+begin
+  Data := nil;
+  if Assigned(Params) then
+    Data := Params.Find('moves');
+  if not Assigned(Data) or (Data.JSONType <> jtArray) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['moves']));
+  FromPaths := nil;
+  ToPaths := nil;
+  for Index := 0 to Data.Count - 1 do
+  begin
+    if Data.Items[Index].JSONType <> jtObject then
+      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['moves[]']));
+    Item := TJSONObject(Data.Items[Index]);
+    if not GetJSONString(Item, 'from', FromPath) or (FromPath = '') then
+      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['moves[].from']));
+    if not GetJSONString(Item, 'to', ToPath) or (ToPath = '') then
+      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['moves[].to']));
+    Insert(FromPath, FromPaths, Length(FromPaths));
+    Insert(ToPath, ToPaths, Length(ToPaths));
+  end;
+  // A drag left open holds placements read before the move
+  FDrag.Cancel;
+  FDocument.MoveSourceFiles(FromPaths, ToPaths);
   Result := DoState;
 end;
 
@@ -1000,14 +1045,17 @@ end;
 
 function TPublishApiServer.DoSnapshot: TJSONData;
 var
-  Files: TJSONArray;
+  Files, Used: TJSONArray;
   Path, Text: string;
 begin
   Files := TJSONArray.Create;
-  Result := TJSONObject.Create(['layout', FDocument.Layout.SaveToText, 'files', Files]);
+  Used := TJSONArray.Create;
+  Result := TJSONObject.Create(['layout', FDocument.Layout.SaveToText, 'files', Files, 'used', Used]);
   for Path in FDocument.SourceFiles.Paths do
     if FDocument.SourceFiles.Find(Path, Text) then
       Files.Add(TJSONObject.Create(['path', Path, 'text', Text]));
+  for Path in FDocument.Layout.UsedSourcePaths do
+    Used.Add(Path);
 end;
 
 function TPublishApiServer.DoTitle: TJSONData;
@@ -1092,6 +1140,7 @@ begin
     'publish_tables': Result := TJSONObject.Create(['shortcuts', ShortcutsToJSON(saPublish), 'limits', TextLimitsToJSON]);
     'publish_open': Result := DoOpen(Params);
     'publish_add_files': Result := DoAddFiles(Params);
+    'publish_files_move': Result := DoFilesMove(Params);
     'publish_state': Result := DoState;
     'publish_scene': Result := DoScene;
     'publish_press': Result := DoPress(Params);

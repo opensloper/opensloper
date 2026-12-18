@@ -89,6 +89,8 @@ type
     procedure TestSave;
     procedure TestSavedOnceWritten;
     procedure TestSnapshotOpensAgain;
+    procedure TestFilesMove;
+    procedure TestFilesMoveRefused;
     procedure TestExport;
     procedure TestExportRefused;
     procedure TestTables;
@@ -905,6 +907,36 @@ begin
   Call('publish_state', TJSONObject.Create);
   AssertTrue('not saved', Answer.Booleans['modified']);
   AssertFalse('not an undo step', Answer.Booleans['canUndo']);
+end;
+
+// The set put in a folder: read from there, and the snapshot says so
+procedure TTestPublishServer.TestFilesMove;
+const
+  MOVED = 'sizes/' + SET_FILE;
+var
+  Used: TJSONArray;
+begin
+  Call('publish_open', TJSONObject.Create(['files', Files([PATTERN_FILE, SET_FILE]), 'pattern', PATTERN_FILE]));
+  Call('publish_files_move', TJSONObject.Create(['moves', TJSONArray.Create([TJSONObject.Create(['from', SET_FILE,
+    'to', MOVED])])]));
+  AssertEquals('nothing missing', '', Missing);
+  AssertFalse('not an undo step', Answer.Booleans['canUndo']);
+  Call('publish_snapshot', TJSONObject.Create);
+  Used := Answer.Arrays['used'];
+  AssertEquals('two files used', 2, Used.Count);
+  AssertEquals('the pattern', PATTERN_FILE, Used.Strings[0]);
+  AssertEquals('the set where it went', MOVED, Used.Strings[1]);
+  AssertEquals('the old one still given', 3, Answer.Arrays['files'].Count);
+end;
+
+procedure TTestPublishServer.TestFilesMoveRefused;
+begin
+  Call('publish_files_move', TJSONObject.Create);
+  AssertEquals('no moves', RPC_INVALID_PARAMS, ErrorCode);
+  Call('publish_files_move', TJSONObject.Create(['moves', TJSONArray.Create([TJSONObject.Create(['from', SET_FILE])])]));
+  AssertEquals('nowhere to go', RPC_INVALID_PARAMS, ErrorCode);
+  Call('publish_files_move', TJSONObject.Create(['moves', TJSONArray.Create(['a.slm'])]));
+  AssertEquals('a move that is no object', RPC_INVALID_PARAMS, ErrorCode);
 end;
 
 procedure TTestPublishServer.TestSave;

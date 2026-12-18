@@ -98,6 +98,11 @@ resourcestring
     'The pattern uses the measurement file %s, which is not in cloud storage: find it there or on this computer';
   rsLibrarySetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
   rsLibrarySetUnreachable = '%s was not read: cloud storage cannot be reached';
+  // A layout's patterns and measurement files, when cloud storage does not have them
+  rsLibrarySaveSources = 'The layout needs %s, which cloud storage does not have. Save them there too?';
+  rsLibraryOtherSources = 'Cloud storage already has a different %s where the layout looks for it, which was left ' +
+    'as it is';
+  rsLibraryFindSources = 'The layout needs %s, which cloud storage does not have: find them there or on this computer';
   // The kinds of file the pickers offer
   rsPatternFiles = 'OpenSloper pattern';
   rsMeasurementFiles = 'OpenSloper measurements';
@@ -402,7 +407,9 @@ begin
     Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
     Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName,
     Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryOtherSet, Sloper.API.WebText.rsLibraryFindSet,
-    Sloper.API.WebText.rsLibrarySetSignedOut, Sloper.API.WebText.rsLibrarySetUnreachable, Sloper.API.WebText.rsPatternFiles,
+    Sloper.API.WebText.rsLibrarySetSignedOut, Sloper.API.WebText.rsLibrarySetUnreachable,
+    Sloper.API.WebText.rsLibrarySaveSources, Sloper.API.WebText.rsLibraryOtherSources,
+    Sloper.API.WebText.rsLibraryFindSources, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
     Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
     Sloper.API.WebText.rsWorkLeftOver, Sloper.API.WebText.rsWorkOpen, Sloper.API.WebText.rsWorkDiscard,
