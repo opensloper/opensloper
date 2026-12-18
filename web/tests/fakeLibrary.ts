@@ -2,7 +2,8 @@
 // documents/design/web-version.md (A storage server) over files kept in
 // memory, with storage.json beside the app. It is just enough to drive the
 // apps' library (src/ui/libraryStorage.ts) through every answer the API
-// gives; a host's real server is not part of this repository.
+// gives, with the rule that a pattern names its measurement file in its own
+// folder; a host's real server is not part of this repository.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const API = '/api/storage/';
@@ -18,6 +19,8 @@ export class FakeLibrary {
   signedIn = true;
   // The paths whose reads fail, as when the server is in trouble
   readonly broken = new Set<string>();
+  // Whether a pattern naming a file outside its folder is refused
+  sameFolder = true;
   // Every request, as METHOD path?query, for the tests to look over
   readonly requests: string[] = [];
   private readonly files = new Map<string, Version[]>();
@@ -109,10 +112,16 @@ export class FakeLibrary {
       send(response, 409, { error: 'changed', message: 'Changed', current: { version: latest?.version } });
       return;
     }
+    let data: unknown;
     try {
-      JSON.parse(body.text);
+      data = JSON.parse(body.text);
     } catch {
       send(response, 422, { error: 'invalid', message: 'Not an OpenSloper file', problems: [] });
+      return;
+    }
+    const outside = this.sameFolder ? referencesOutside(body.path, data) : undefined;
+    if (outside !== undefined) {
+      send(response, 422, { error: 'invalid', message: `${outside} is not in the same folder`, problems: [] });
       return;
     }
     const version = this.write(body.path, body.text);
@@ -138,6 +147,17 @@ export class FakeLibrary {
     // oxlint-disable-next-line unicorn/no-array-sort
     return { folders: [...folders].sort(), files };
   }
+}
+
+// The first file a pattern names outside its own folder, by a path with a
+// folder in it or from the top of a disk, as a storage server may refuse
+// (documents/design/web-version.md, A storage server); undefined when there is none
+function referencesOutside(path: string, data: unknown): string | undefined {
+  if (!path.endsWith('.sloper') || typeof data !== 'object' || data === null) {
+    return undefined;
+  }
+  const reference: unknown = Reflect.get(data, 'measurementFile');
+  return typeof reference === 'string' && /[/\\:]/u.test(reference) ? reference : undefined;
 }
 
 function putBody(body: string): { path: string; text: string; baseVersion: string | null } | undefined {

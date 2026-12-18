@@ -551,7 +551,8 @@ resourcestring
   rsEditorMeasurementsRevert = 'Drops the Measurements tab''s unsaved edits.';
   rsEditorMeasurementsRevertReturns = '`done`, true';
   rsEditorMeasurementsMove = 'Records the measurement set given as text at another place, once its file has been put ' +
-    'there. The size in use and unsaved edits stay; refused with no such set.';
+    'there. The size in use and unsaved edits stay. A set the pattern names but was not given is recorded there too; ' +
+    'refused with no set named.';
   rsEditorMeasurementsMoveFile = 'Where the pattern records the set, relative to the pattern''s folder with /';
   rsEditorMeasurementsMoveReturns = '`file`, as the pattern records it';
   rsEditorMeasurementSize = 'Uses another size of a size table; refused while edits are unsaved.';

@@ -38,6 +38,8 @@ const ASK_PATTERN = 'The layout needs circle-skirt.sloper, which cloud storage d
 const MISSING = 'The layout needs circle-skirt.sloper, which cloud storage does not have';
 
 const library = new FakeLibrary();
+// Until Publish keeps a layout's files in its folder (issue #464)
+library.sameFolder = false;
 const pattern = await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.sloper'), 'utf8');
 const sizes = await readFile(join(EXAMPLES, 'measurements/size-table.slm'), 'utf8');
 const publish = await serveApp({ root: 'out/publish', handle: library.handle });

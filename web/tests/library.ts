@@ -3,8 +3,9 @@
 // each app. In the design app: Open asks to sign in, then opens a pattern
 // from the library and finds its measurement file beside it; Save writes a
 // new version; a change made elsewhere is not overwritten; Save as names a
-// new file and replaces one the user agrees to; the Measurements tab saves
-// the set to the library and says when it changed elsewhere; a save while
+// new file, taking the set along, and replaces one the user agrees to; the
+// Measurements tab saves the set to the library and says when it changed
+// elsewhere; a save while
 // signed out says so; On this computer… opens a file on the machine; work in
 // progress comes back with its library file. In Publish, a layout opens with
 // the pattern and set it names found in the library, and in Measurements a
@@ -140,10 +141,19 @@ try {
     }
   });
   await page.type('#library-name', 'copies/copy');
+  // The set goes along, as cloud storage keeps it in the pattern's folder
+  page.once('dialog', (dialog) => {
+    assert.equal(
+      dialog.message(),
+      'In cloud storage the pattern needs its measurement file skirt-small.slm in its own folder. Save a copy there?',
+    );
+    void dialog.accept();
+  });
   await page.keyboard.press('Enter');
   await waitForStatus(page, 'Saved copy.sloper');
   assert.equal(await page.title(), 'copy.sloper — OpenSloper', 'the new name');
   assert.equal(library.versions('skirt/copies/copy.sloper'), 1, 'beside the pattern it came from');
+  assert.equal(library.versions('skirt/copies/skirt-small.slm'), 1, 'with its set');
   await addPoint(page);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'Saved copy.sloper');

@@ -90,10 +90,14 @@ resourcestring
   rsLibraryThisComputerHint = 'Use a file on this computer instead';
   rsLibraryReplace = '%s is already there. Replace it?';
   rsLibraryBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
-  // A pattern's measurement file, when cloud storage does not have it
+  // A pattern's measurement file, which cloud storage keeps in the pattern's folder
   rsLibrarySaveSet =
-    'The pattern needs its measurement file %s, which is not in cloud storage. Save it there too?';
-  rsLibraryOtherSet = 'Cloud storage already has a different %s beside the pattern, which was left as it is';
+    'In cloud storage the pattern needs its measurement file %s in its own folder. Save a copy there?';
+  rsLibraryUseOtherSet = 'The pattern''s folder already has a different %s. Use that one for the pattern?';
+  rsLibrarySaveSetAs = 'Save the pattern''s measurement file beside it as %s instead?';
+  rsLibrarySetNotSaved = '%s was not saved: in cloud storage a pattern''s measurement file must be in its folder';
+  rsLibrarySetNotBeside = '%s is not in the pattern''s folder, so the pattern cannot be saved to cloud storage ' +
+    'with it until it is';
   rsLibraryFindSet =
     'The pattern uses the measurement file %s, which is not in cloud storage: find it there or on this computer';
   rsLibrarySetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
@@ -406,7 +410,9 @@ begin
     Sloper.API.WebText.rsLibraryUpHint, Sloper.API.WebText.rsLibraryEmpty, Sloper.API.WebText.rsLibraryName, Sloper.API.WebText.rsLibraryOpen,
     Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
     Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName,
-    Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryOtherSet, Sloper.API.WebText.rsLibraryFindSet,
+    Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryUseOtherSet,
+    Sloper.API.WebText.rsLibrarySaveSetAs, Sloper.API.WebText.rsLibrarySetNotSaved,
+    Sloper.API.WebText.rsLibrarySetNotBeside, Sloper.API.WebText.rsLibraryFindSet,
     Sloper.API.WebText.rsLibrarySetSignedOut, Sloper.API.WebText.rsLibrarySetUnreachable,
     Sloper.API.WebText.rsLibrarySaveSources, Sloper.API.WebText.rsLibraryOtherSources,
     Sloper.API.WebText.rsLibraryFindSources, Sloper.API.WebText.rsPatternFiles,

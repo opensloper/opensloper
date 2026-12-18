@@ -55,12 +55,20 @@ import {
 } from '../ui/toursDialog.ts';
 
 // What keeping a pattern's measurement set with it did: whether the pattern
-// may be saved, and what to say, if anything. The file and path the set had
-// are put back when the pattern is not saved after all.
+// may be saved, whether the user declined to copy the set, and what to say,
+// if anything. The file and path the set had are put back when the pattern is
+// not saved after all.
 interface SetKept {
   ok: boolean;
+  declined?: boolean;
   note: string;
   before?: { handle: StoredFile | undefined; path: string };
+}
+
+// A file name's stem and extension, with its dot: bodice.slm is bodice and .slm
+function splitExtension(name: string): [string, string] {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 }
 
 // The names of the texts and files kept as work in progress
@@ -347,9 +355,6 @@ class DesignApp {
   private readonly files: Storage | undefined;
   private patternHandle: StoredFile | undefined;
   private measurementsHandle: StoredFile | undefined;
-  // Where the set was not saved with the pattern, as the user chose or as
-  // another file is there, so each save does not ask again
-  private setLeftOut: StoredFile | undefined;
   // The link the set was last handed to the Measurements app with, so its
   // save is taken again here even without file handles
   private editLink = '';
@@ -1225,67 +1230,91 @@ class DesignApp {
     this.measurementsHandle = handle;
     if (this.patternHandle !== undefined) {
       const kept = await this.keepSetWith(files, this.patternHandle);
-      if (kept.note !== '') {
+      if (kept.declined === true) {
+        showMessage(STRINGS.librarySetNotBeside(files.nameOf(handle)));
+      } else if (kept.note !== '') {
         showMessage(kept.note);
       }
     }
   }
 
-  // Where the storage finds the set by the path the pattern records, as a
-  // library does, makes sure it will: a set already in the storage is
-  // recorded by its path from the pattern, and one that is not, as an
-  // example's or one from the machine, is saved there if the user agrees. A
-  // different file already there is left alone.
+  // Where the storage finds the set by the path the pattern records, as
+  // cloud storage does, it must be a file of the pattern's folder, named
+  // plainly (issue #464). One there already, as the file in use or of the same
+  // text, is used; another is copied there if the user agrees, before the
+  // pattern is written. When the folder has a different file of that name, the
+  // user chooses that one or a copy under the next free name. Declined, the
+  // pattern is not saved there. A set the pattern names but has not got is
+  // named plainly, to be put beside it later.
   private async keepSetWith(files: Storage, pattern: StoredFile): Promise<SetKept> {
     const nothing: SetKept = { ok: true, note: '' };
     const generation = this.document.state.generation;
     const snapshot = await this.document.read('editor_snapshot');
     const text = stringField(snapshot, 'measurementsText') ?? '';
     const recorded = stringField(snapshot, 'measurementsFile') ?? '';
-    const place = recorded === '' ? undefined : files.placeFor(pattern, recorded);
-    if (text === '' || place === undefined) {
+    const name = recorded.split(/[\\/]/u).at(-1) ?? '';
+    const place = name === '' ? undefined : files.placeFor(pattern, name);
+    if (place === undefined) {
       return nothing;
     }
     const before = { handle: this.measurementsHandle, path: recorded };
-    const use = async (handle: StoredFile, path: string): Promise<SetKept> => {
+    const use = async (handle: StoredFile | undefined, path: string): Promise<SetKept> => {
       if (this.document.state.generation === generation) {
         this.measurementsHandle = handle;
         await this.recordSetAt(path, recorded);
       }
       return { ok: true, note: '', before };
     };
-    const known =
-      before.handle === undefined
-        ? undefined
-        : { handle: before.handle, path: await files.pathBetween(pattern, before.handle) };
-    if (known?.path !== undefined) {
-      return use(known.handle, known.path);
+    if (text === '') {
+      return use(undefined, name);
     }
-    if (this.setLeftOut !== undefined && (await files.same(this.setLeftOut, place))) {
-      return nothing;
+    if (before.handle !== undefined && (await files.same(before.handle, place))) {
+      return use(before.handle, name);
     }
-    const path = (await files.pathBetween(pattern, place)) ?? recorded;
-    const name = files.nameOf(place);
-    const found = await files.findBeside(pattern, path, false);
+    const notSaved: SetKept = { ok: false, declined: true, note: STRINGS.librarySetNotSaved(files.nameOf(pattern)) };
+    let copy = name;
+    let found = await files.findBeside(pattern, copy, false);
     if (found.problem !== undefined) {
-      return { ok: true, note: found.problem };
+      return { ok: false, note: found.problem };
     }
     if (found.file !== undefined) {
-      if ((await (await files.read(found.file)).text()) === text) {
-        return use(found.file, path);
+      const there = await files.read(found.file);
+      if ((await there.text()) === text) {
+        return use(found.file, name);
       }
-      this.setLeftOut = place;
-      return { ok: true, note: STRINGS.libraryOtherSet(name) };
+      if (
+        this.document.state.generation === generation &&
+        window.confirm(STRINGS.libraryUseOtherSet(name)) &&
+        this.mayDropMeasurementEdits()
+      ) {
+        await this.useMeasurements(new File([await there.text()], name), name);
+        this.measurementsHandle = found.file;
+        return { ok: true, note: '' };
+      }
+      // The next free name, unless one of them already holds the set
+      const [stem, extension] = splitExtension(name);
+      for (let number = 2; found.file !== undefined; number++) {
+        copy = `${stem}${String(number)}${extension}`;
+        // One after another: each name is looked for until one is free
+        // oxlint-disable-next-line no-await-in-loop
+        found = await files.findBeside(pattern, copy, false);
+        if (found.problem !== undefined) {
+          return { ok: false, note: found.problem };
+        }
+        // oxlint-disable-next-line no-await-in-loop
+        if (found.file !== undefined && (await (await files.read(found.file)).text()) === text) {
+          return use(found.file, copy);
+        }
+      }
+      if (this.document.state.generation !== generation || !window.confirm(STRINGS.librarySaveSetAs(copy))) {
+        return notSaved;
+      }
+    } else if (this.document.state.generation !== generation || !window.confirm(STRINGS.librarySaveSet(name))) {
+      return notSaved;
     }
-    if (this.document.state.generation !== generation) {
-      return nothing;
-    }
-    if (!window.confirm(STRINGS.librarySaveSet(name))) {
-      this.setLeftOut = place;
-      return nothing;
-    }
-    const result = await files.write(place, text);
-    return result.written ? use(result.file, path) : { ok: false, note: writeFailed(result, name) };
+    const target = files.placeFor(pattern, copy) ?? place;
+    const result = await files.write(target, text);
+    return result.written ? use(result.file, copy) : { ok: false, note: writeFailed(result, copy) };
   }
 
   private async recordSetAt(path: string, recorded: string): Promise<void> {
@@ -1949,7 +1978,6 @@ class DesignApp {
     this.editLink = '';
     this.patternHandle = handle;
     this.measurementsHandle = undefined;
-    this.setLeftOut = undefined;
     this.document.fileName = pattern.name;
     this.updateState();
     showMessage(STRINGS.opened(pattern.name, numberField(answer, 'objects') ?? 0));
@@ -1967,7 +1995,6 @@ class DesignApp {
     }
     await this.document.call('use_measurements', params);
     this.wantedMeasurements = '';
-    this.setLeftOut = undefined;
     this.editLink = '';
     showMessage(STRINGS.measurementsUsed(file.name));
   }
