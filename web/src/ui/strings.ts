@@ -142,7 +142,10 @@ export const STRINGS = {
   libraryBadName: 'Sloper.API.WebText.rsLibraryBadName',
   // A pattern's measurement file, when cloud storage does not have it
   librarySaveSet: (file: string): string => fill('Sloper.API.WebText.rsLibrarySaveSet', file),
-  libraryOtherSet: (file: string): string => fill('Sloper.API.WebText.rsLibraryOtherSet', file),
+  libraryUseOtherSet: (file: string): string => fill('Sloper.API.WebText.rsLibraryUseOtherSet', file),
+  librarySaveSetAs: (file: string): string => fill('Sloper.API.WebText.rsLibrarySaveSetAs', file),
+  librarySetNotSaved: (pattern: string): string => fill('Sloper.API.WebText.rsLibrarySetNotSaved', pattern),
+  librarySetNotBeside: (file: string): string => fill('Sloper.API.WebText.rsLibrarySetNotBeside', file),
   libraryFindSet: (file: string): string => fill('Sloper.API.WebText.rsLibraryFindSet', file),
   librarySetSignedOut: (file: string): string => fill('Sloper.API.WebText.rsLibrarySetSignedOut', file),
   librarySetUnreachable: (file: string): string => fill('Sloper.API.WebText.rsLibrarySetUnreachable', file),

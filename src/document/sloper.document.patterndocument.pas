@@ -182,7 +182,9 @@ type
     function UseMeasurementsText(const Text, Reference: string; out ErrorMessage: string): boolean;
     // Records the set given as text at another place, as Reference above, once
     // whoever supplied it has put its file there; the size in use and any edits
-    // waiting stay. False with no such set.
+    // waiting stay. A set the pattern names but was not given is recorded at
+    // the new place too, as when the pattern is saved where it must name it
+    // anew. False with no such set.
     function MoveMeasurementsText(const Reference: string): boolean;
     // A small edit to the current measurement file: it is re-read, this key
     // changed or added, and written, then the set is loaded again and the
@@ -839,7 +841,7 @@ var
   OldStored: string;
 begin
   RequireNoChange;
-  if not Assigned(FMeasurements) or not FMeasurementsInMemory or (Reference = '') then
+  if not FMeasurementsInMemory or (Reference = '') or (not Assigned(FMeasurements) and (FMeasurementPath = '')) then
     Exit(False);
   OldStored := FPattern.MeasurementFile;
   FMeasurementPath := MeasurementPathOf(Reference);

@@ -3727,6 +3727,16 @@ begin
   Call('editor_list_measurements');
   AssertEquals('the size kept', '38', Answer.Strings['size']);
   AssertEquals('the edit still waits', 1, Answer.Integers['pendingCount']);
+  // A set the pattern names, missing, is recorded at the new place too
+  Call('editor_snapshot');
+  Call('open', '{"text": "' + StringToJSONString(StringReplace(Answer.Strings['text'], '"block.slm"',
+    '"../sets/block.slm"', [])) + '"}');
+  Answer;
+  Call('editor_measurements_move', '{"file": "block.slm"}');
+  AssertEquals('the missing set renamed', 'block.slm', Answer.Strings['file']);
+  Call('editor_snapshot');
+  AssertEquals('in the pattern', 'block.slm', Answer.Strings['measurementsFile']);
+  AssertEquals('still no set', '', Answer.Strings['measurementsText']);
 end;
 
 procedure TTestEditorServer.TestMeasurementSizeAndScale;

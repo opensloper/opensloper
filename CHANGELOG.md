@@ -13,7 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
-- In the web Design app, saving a pattern to cloud storage offers to save its measurement file there too, so the pattern opens again with its measurements instead of as a single point. Save as to another folder keeps the pattern's link to its measurement file. When a pattern in cloud storage lacks its measurement file, **Find it…** chooses one there or on the computer (#456).
+- In the web Design app, saving a pattern to cloud storage offers to save a copy of its measurement file in the same folder, so the pattern opens again with its measurements instead of as a single point, and the folder can be moved or copied with nothing left behind. Save as into another folder takes the measurement file along. If the folder already has a different file of that name, you choose that one or a copy under the next free name. Declined, the pattern is not saved there. When a pattern in cloud storage lacks its measurement file, **Find it…** chooses one there or on the computer and copies it beside the pattern (#456, #464).
 - In the web Publish app, saving a layout to cloud storage offers to save its patterns and measurement files there too, so the layout opens again with them. Save as to another folder keeps the layout's links to them. When a layout in cloud storage lacks a file, **Find them…** chooses one there or on the computer (#456).
 - The web apps say cloud storage where they said library.
 

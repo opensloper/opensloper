@@ -232,6 +232,7 @@ File watching is dropped on the web. File formats do not change.
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
 - **Files are checked.** The server accepts only the OpenSloper files their extension names (`.sloper`, `.slm`, `.slayout`) and stores them as they are.
+- **One folder.** A file and the files it names are kept in one folder, so a folder can be copied, moved or exported with no link broken (issue #464). A server may refuse a file whose references have a folder in them or are absolute, with 422 `invalid`. The apps show its message. Files on the computer may still name files anywhere, and the file formats do not change.
 
 The storage API, at the address `api` gives. Bodies are JSON; an error is a status with `{"error": code, "message": text}`.
 
@@ -257,20 +258,22 @@ A file in cloud storage is a `StoredFile` of its path, name and the version it w
 - A pattern opened from cloud storage finds its measurement file by its path, and a layout its sources, with no folder to grant.
 - A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
 
-**A pattern's measurement file in cloud storage** goes with the pattern (issue #456; `keepSetWith` in `design/main.ts`). When a pattern is saved there, or a set is chosen for one there:
+**A pattern's measurement file in cloud storage** is a file of the pattern's folder, which the pattern names plainly, as `bodice.slm` (issues #456 and #464; `keepSetWith` in `design/main.ts`). When a pattern is saved there, or a set is chosen for one there:
 
 | The set | What happens |
 | --- | --- |
-| Already in cloud storage | The pattern records its path from where the pattern is now. It is not copied |
-| Not there, as an example's or one from the machine | The app asks to save it, at the path the pattern records. It is written before the pattern |
-| Its path leads out of cloud storage | It goes beside the pattern, which records the new path (`placeFor`) |
-| The same file is already there | It is used |
-| A different file is already there | It is left alone, and the status bar says so |
+| Already in the pattern's folder | It is used |
+| A file of the same text is there | It is used |
+| Not there, as an example's, one from the machine or one in another folder | The app asks to save a copy there, which the pattern names. It is written before the pattern |
+| A different file of that name is there | The app asks whether to use that one. If not, it asks to save the set under the next free name (`bodice2.slm`), or uses that name's file when it holds the same text |
+| The pattern names a set it has not got | The pattern names it plainly, to be put beside it later |
 
-- A set the user leaves out is not asked about again until another pattern or set is opened, or the pattern is saved elsewhere.
-- `editor_measurements_move` records the new path. The size in use and the edits waiting stay.
-- A pattern opened without its set says so. Find it… opens the cloud storage dialog, and a set chosen on the computer is offered to be saved there.
-- Signed out or unreachable is said as such, with Try again: the file is not taken as missing.
+- Declined, the pattern is not saved there, and the status bar says why. Each save asks again.
+- A set chosen and declined is still used, and the status bar says the pattern cannot be saved there until it is beside it.
+- `editor_measurements_move` records the new name, also for a set the pattern names but has not got. The size in use and the edits waiting stay.
+- Save as into another folder takes the set along in the same way.
+- A pattern opened without its set says so. Find it… opens the cloud storage dialog, and a set chosen there or on the computer is offered to be copied beside the pattern.
+- Signed out or unreachable is said as such, with Try again: the file is not taken as missing, and the pattern is not saved.
 
 **A layout's files in cloud storage** go with the layout in the same way (issue #456; `keepSourcesWith` in `publish/main.ts`). When a layout is saved there, each pattern and measurement file its sources read (`used` in `publish_snapshot`) is treated as the table above treats a set:
 
