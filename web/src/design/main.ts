@@ -19,7 +19,7 @@ import { parseTables, type Tables, type Scene } from '../editor/scene.ts';
 import { GO_TO_SOURCE, LABEL_MODES, PatternCanvas, SELECT_TOOL, ZOOM_TOOL, type LabelMode } from '../ui/canvas.ts';
 import { showContextMenu, type ContextItem } from '../ui/contextMenu.ts';
 import type { ListPanelEvents } from '../ui/listPanel.ts';
-import { baseName, downloadText } from '../ui/download.ts';
+import { baseName, downloadText, splitExtension } from '../ui/download.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { FeaturesPanel } from '../ui/featuresPanel.ts';
@@ -63,12 +63,6 @@ interface SetKept {
   declined?: boolean;
   note: string;
   before?: { handle: StoredFile | undefined; path: string };
-}
-
-// A file name's stem and extension, with its dot: bodice.slm is bodice and .slm
-function splitExtension(name: string): [string, string] {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 }
 
 // The names of the texts and files kept as work in progress
