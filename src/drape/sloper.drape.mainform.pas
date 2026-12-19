@@ -350,7 +350,8 @@ uses
   LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
-  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView;
+  Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
+  Sloper.UI.SpinFields;
 
 const
   SIDE_WIDTH = 320;
@@ -1085,7 +1086,7 @@ begin
     for Axis := 0 to 2 do
     begin
       FPositionEdits[Axis].Value := Values[Axis];
-      FPositionEdits[Axis].Enabled := Has;
+      SetSpinEnabled(FPositionEdits[Axis], Has);
     end;
     Values[0] := Placement.Rotation.X;
     Values[1] := Placement.Rotation.Y;
@@ -1093,7 +1094,7 @@ begin
     for Axis := 0 to 2 do
     begin
       FRotationEdits[Axis].Value := Values[Axis];
-      FRotationEdits[Axis].Enabled := Has;
+      SetSpinEnabled(FRotationEdits[Axis], Has);
     end;
     FSeams := nil;
     if Has then
@@ -1172,20 +1173,20 @@ begin
   FGapBox.Checked := InZone and not Item.Zone.HasClearance;
   FWrapBox.Checked := InZone and Item.Zone.Wrap;
   FLevelEdit.Enabled := InZone;
-  FAroundEdit.Enabled := InZone;
-  FSpinEdit.Enabled := InZone;
+  SetSpinEnabled(FAroundEdit, InZone);
+  SetSpinEnabled(FSpinEdit, InZone);
   FGapBox.Enabled := InZone;
-  FClearanceEdit.Enabled := InZone and Item.Zone.HasClearance;
+  SetSpinEnabled(FClearanceEdit, InZone and Item.Zone.HasClearance);
   FWrapBox.Enabled := InZone;
   FLayerEdit.Value := Item.Layer;
-  FLayerEdit.Enabled := InZone;
+  SetSpinEnabled(FLayerEdit, InZone);
   FFrozenBox.Checked := Has and Item.Frozen;
   FFrozenBox.Enabled := Has;
   if Has then
     FStrengthenEdit.Value := Item.Strengthen
   else
     FStrengthenEdit.Value := DEFAULT_STRENGTHEN;
-  FStrengthenEdit.Enabled := Has;
+  SetSpinEnabled(FStrengthenEdit, Has);
 end;
 
 procedure TDrapeForm.RefreshProblems;

@@ -282,7 +282,7 @@ implementation
 uses
   Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
   Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
-  Sloper.Core.Settings, Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.FontBox,
+  Sloper.Core.Settings, Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.SpinFields, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,
   Sloper.Publish.PrintDialog, Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.Output.MaterialNeeded;
@@ -657,7 +657,7 @@ begin
   end;
   NoteChosen := FPreview.SelectedNote >= 0;
   FNoteMemo.Enabled := NoteChosen;
-  FNoteSizeEdit.Enabled := NoteChosen;
+  SetSpinEnabled(FNoteSizeEdit, NoteChosen);
   FNoteAlignBox.Enabled := NoteChosen;
   FNoteBoxCheck.Enabled := NoteChosen;
   FNoteFontBox.Enabled := NoteChosen;
@@ -1341,17 +1341,17 @@ begin
     Layout := FDocument.Layout;
     FKindBox.ItemIndex := Ord(Layout.Output.Kind);
     FRollEdit.Value := Layout.Output.RollWidth;
-    FRollEdit.Enabled := OutputSettingUsed(Layout.Output, osRollWidth);
+    SetSpinEnabled(FRollEdit, OutputSettingUsed(Layout.Output, osRollWidth));
     FPaperBox.Enabled := OutputSettingUsed(Layout.Output, osPaper);
-    FOverlapEdit.Enabled := OutputSettingUsed(Layout.Output, osOverlap);
+    SetSpinEnabled(FOverlapEdit, OutputSettingUsed(Layout.Output, osOverlap));
     FPaperBox.ItemIndex := FPaperBox.Items.Count - 1;
     for Index := 0 to High(PAPER_NAMES) do
       if PAPER_NAMES[Index] = Layout.Output.Paper then
         FPaperBox.ItemIndex := Index;
     FPaperWidthEdit.Value := Layout.Output.Tiles.PaperWidth;
     FPaperHeightEdit.Value := Layout.Output.Tiles.PaperHeight;
-    FPaperWidthEdit.Enabled := OutputSettingUsed(Layout.Output, osPaperSize);
-    FPaperHeightEdit.Enabled := FPaperWidthEdit.Enabled;
+    SetSpinEnabled(FPaperWidthEdit, OutputSettingUsed(Layout.Output, osPaperSize));
+    SetSpinEnabled(FPaperHeightEdit, FPaperWidthEdit.Enabled);
     FMarksBox.ItemIndex := Ord(Layout.Output.Marks);
     FMarksBox.Enabled := OutputSettingUsed(Layout.Output, osMarks);
     FFillBox.ItemIndex := Ord(Layout.Output.Fill);
@@ -1359,9 +1359,9 @@ begin
     RefreshProfiles;
     RefreshMaterials;
     FMaterialWidthEdit.Value := Layout.Output.MaterialWidth;
-    FMaterialWidthEdit.Enabled := OutputSettingUsed(Layout.Output, osMaterialSize);
+    SetSpinEnabled(FMaterialWidthEdit, OutputSettingUsed(Layout.Output, osMaterialSize));
     FMaterialLengthEdit.Value := Layout.Output.MaterialLength;
-    FMaterialLengthEdit.Enabled := OutputSettingUsed(Layout.Output, osMaterialSize);
+    SetSpinEnabled(FMaterialLengthEdit, OutputSettingUsed(Layout.Output, osMaterialSize));
     FAllowTurnsBox.Checked := Layout.Output.AllowTurns;
     FAllowTurnsBox.Enabled := OutputSettingUsed(Layout.Output, osAllowTurns);
     RefreshPatternsTab;
