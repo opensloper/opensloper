@@ -45,7 +45,7 @@ export async function readAddressed(files: Storage | undefined, path: string, re
     return {
       problem: STRINGS.openAddressSignedOut(path),
       action: [
-        STRINGS.librarySignIn,
+        STRINGS.cloudSignIn,
         () => {
           window.location.assign(signIn);
         },
@@ -53,7 +53,7 @@ export async function readAddressed(files: Storage | undefined, path: string, re
     };
   }
   if (at.problem === 'unreachable') {
-    return { problem: STRINGS.openAddressUnreachable(path), action: [STRINGS.libraryTryAgain, retry] };
+    return { problem: STRINGS.openAddressUnreachable(path), action: [STRINGS.cloudTryAgain, retry] };
   }
   return { problem: at.problem === 'missing' ? STRINGS.openAddressMissing(path) : STRINGS.openAddressNoCloud(path) };
 }

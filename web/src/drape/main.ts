@@ -19,7 +19,7 @@ import { stringsField } from '../engine/replies.ts';
 import { baseName } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
-import { LibraryStorage } from '../ui/libraryStorage.ts';
+import { CloudStorage } from '../ui/cloudStorage.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
 import { createStorage, type Storage, type StoredFile } from '../ui/storage.ts';
@@ -521,7 +521,7 @@ async function main(): Promise<void> {
   document.title = STRINGS.drapeViewApp;
   // Only cloud storage changes Open…: on the computer alone the viewer keeps its file chooser
   const files = await createStorage();
-  const viewer = new DrapeViewer(engine, files instanceof LibraryStorage ? files : undefined);
+  const viewer = new DrapeViewer(engine, files instanceof CloudStorage ? files : undefined);
   viewer.start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {

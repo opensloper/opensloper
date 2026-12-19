@@ -1,8 +1,8 @@
 // Files on the user's machine where the browser has no File System Access,
-// as the storage LibraryStorage turns to for "On this computer": a file is
+// as the storage CloudStorage turns to for "On this computer": a file is
 // uploaded through the browser's file chooser, and saving downloads it, so
 // the browser asks where or puts it in Downloads. Nothing leaves the machine.
-// Where there is no library the apps upload and download files themselves.
+// Where there is no cloud storage the apps upload and download files themselves.
 import { downloadText } from './download.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from './fileAccess.ts';
 import type { BrowserFile, FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';

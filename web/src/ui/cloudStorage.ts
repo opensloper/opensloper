@@ -1,10 +1,10 @@
-// A library on a storage server the host offers, as the storage the apps
+// Cloud storage on a storage server the host offers, as the storage the apps
 // open and save through (storage.ts). The host turns it on with storage.json
 // beside the app's page, which names the storage API's address on the same
 // origin, so the site's own sign-in and cookies serve it and the page's
 // connect-src 'self' allows it. The API is in documents/design/web-version.md
 // (A storage server). Files on the user's machine stay a click away, in the
-// library dialog, through the machine's own storage. The apps name no
+// cloud storage dialog, through the machine's own storage. The apps name no
 // particular service.
 import { baseName } from './download.ts';
 import {
@@ -15,13 +15,13 @@ import {
   relativePath,
   walkPath,
 } from './fileAccess.ts';
-import { LibraryDialog, managePage, pathFor } from './libraryDialog.ts';
+import { CloudDialog, managePage, pathFor } from './cloudDialog.ts';
 import {
-  isLibraryFile,
+  isCloudFile,
   type FileAt,
   type FileKind,
   type Found,
-  type LibraryFile,
+  type CloudFile,
   type Storage,
   type StoredFile,
   type WriteResult,
@@ -36,7 +36,7 @@ const EXTENSIONS: Record<FileKind, string> = {
 };
 
 // A path from the top of a disk, as a pattern records its measurement file
-// before it has a file of its own, or one Windows wrote: it names nothing in the library
+// before it has a file of its own, or one Windows wrote: it names nothing in cloud storage
 const DISK_PATH = /^\/|[\\:]/u;
 
 // A request the server refused, with its status
@@ -49,10 +49,10 @@ class RequestError extends Error {
   }
 }
 
-export interface LibraryConfig {
+export interface CloudConfig {
   // The storage API's address, ending in /
   api: URL;
-  // What the apps call the library
+  // What the apps call cloud storage
   name: string;
   // The page that signs the user in
   signIn: URL;
@@ -81,10 +81,10 @@ function sameOrigin(address: unknown): URL | undefined {
   }
 }
 
-// The host's storage.json, or undefined when it offers no library: the
+// The host's storage.json, or undefined when it offers no cloud storage: the
 // build's own, {}, or none, or one that cannot be read (as offline) or names
 // another origin
-export async function readLibraryConfig(): Promise<LibraryConfig | undefined> {
+export async function readCloudConfig(): Promise<CloudConfig | undefined> {
   let data: unknown;
   try {
     const response = await fetch(CONFIG_FILE, { cache: 'no-store', credentials: 'same-origin' });
@@ -150,7 +150,7 @@ function currentVersion(data: unknown): string | null | undefined {
 }
 
 // The storage API's requests (documents/design/web-version.md)
-export class LibraryClient {
+export class CloudClient {
   private readonly api: URL;
   private csrfToken: string | undefined;
 
@@ -274,14 +274,14 @@ function folderOf(path: string): string {
   return path.split('/').slice(0, -1).join('/');
 }
 
-function libraryFile(path: string, version: string | null): LibraryFile {
-  return { storage: 'library', path, name: baseName(path), version };
+function cloudFile(path: string, version: string | null): CloudFile {
+  return { storage: 'cloud', path, name: baseName(path), version };
 }
 
-export class LibraryStorage implements Storage {
-  private readonly client: LibraryClient;
+export class CloudStorage implements Storage {
+  private readonly client: CloudClient;
   private readonly local: Storage;
-  private readonly dialog: LibraryDialog;
+  private readonly dialog: CloudDialog;
   // The folder last opened from or saved to, where the dialog starts next
   private folder = '';
   // Texts read or written, by path and version, so a file just picked is not fetched twice
@@ -291,20 +291,20 @@ export class LibraryStorage implements Storage {
   // The host's page for the user's files, when it has one
   private readonly manage: URL | undefined;
 
-  constructor(config: LibraryConfig, local: Storage) {
+  constructor(config: CloudConfig, local: Storage) {
     this.signIn = config.signIn;
     this.manage = config.manage;
-    this.client = new LibraryClient(config.api);
+    this.client = new CloudClient(config.api);
     this.local = local;
-    this.dialog = new LibraryDialog(this.client, config.name, config.signIn, config.manage);
+    this.dialog = new CloudDialog(this.client, config.name, config.signIn, config.manage);
   }
 
   nameOf(file: StoredFile): string {
-    return isLibraryFile(file) ? file.name : this.local.nameOf(file);
+    return isCloudFile(file) ? file.name : this.local.nameOf(file);
   }
 
   async read(file: StoredFile): Promise<File> {
-    if (!isLibraryFile(file)) {
+    if (!isCloudFile(file)) {
       return this.local.read(file);
     }
     const key = `${file.path}\n${file.version ?? ''}`;
@@ -312,7 +312,7 @@ export class LibraryStorage implements Storage {
     if (body === undefined) {
       const got = await this.client.get(file.path, file.version ?? undefined);
       if (got === undefined) {
-        throw new Error(STRINGS.libraryMissing(file.name));
+        throw new Error(STRINGS.cloudMissing(file.name));
       }
       body = got.text;
     }
@@ -320,8 +320,8 @@ export class LibraryStorage implements Storage {
   }
 
   async same(a: StoredFile, b: StoredFile): Promise<boolean> {
-    if (isLibraryFile(a) || isLibraryFile(b)) {
-      return isLibraryFile(a) && isLibraryFile(b) && a.path === b.path;
+    if (isCloudFile(a) || isCloudFile(b)) {
+      return isCloudFile(a) && isCloudFile(b) && a.path === b.path;
     }
     return this.local.same(a, b);
   }
@@ -369,28 +369,28 @@ export class LibraryStorage implements Storage {
   ): Promise<StoredFile | undefined> {
     const choice = await this.dialog.save(suggestedName, EXTENSIONS[kind], this.startFolder(startIn));
     if (choice === 'local') {
-      return this.local.chooseSave(suggestedName, kind, isLibraryFile(startIn) ? undefined : startIn);
+      return this.local.chooseSave(suggestedName, kind, isCloudFile(startIn) ? undefined : startIn);
     }
     if (choice === undefined) {
       return undefined;
     }
     this.folder = folderOf(choice.path);
-    return libraryFile(choice.path, choice.version);
+    return cloudFile(choice.path, choice.version);
   }
 
   // The server says whether it takes the file when it is written
   async mayWrite(file: StoredFile): Promise<boolean> {
-    return isLibraryFile(file) ? true : this.local.mayWrite(file);
+    return isCloudFile(file) ? true : this.local.mayWrite(file);
   }
 
   async write(file: StoredFile, body: string): Promise<WriteResult> {
-    if (!isLibraryFile(file)) {
+    if (!isCloudFile(file)) {
       return this.local.write(file, body);
     }
     const answer = await this.client.put(file.path, body, file.version);
     if (answer.ok) {
       this.texts.set(`${file.path}\n${answer.version}`, body);
-      return { written: true, file: libraryFile(file.path, answer.version) };
+      return { written: true, file: cloudFile(file.path, answer.version) };
     }
     // Changed or restored on the host's pages, or moved, renamed or deleted there
     if (answer.status === 409) {
@@ -399,17 +399,17 @@ export class LibraryStorage implements Storage {
       }
       return answer.current === undefined
         ? { written: false, reason: 'changed' }
-        : { written: false, reason: 'changed', current: libraryFile(file.path, answer.current) };
+        : { written: false, reason: 'changed', current: cloudFile(file.path, answer.current) };
     }
     if (answer.status === 401) {
-      return { written: false, reason: 'refused', message: STRINGS.librarySignedOut(file.name) };
+      return { written: false, reason: 'refused', message: STRINGS.cloudSignedOut(file.name) };
     }
     return { written: false, reason: 'refused', ...(answer.message === undefined ? {} : { message: answer.message }) };
   }
 
-  // In the library the file is at its path from the one that names it, as on disk
+  // In cloud storage the file is at its path from the one that names it, as on disk
   async findBeside(from: StoredFile, path: string, ask: boolean): Promise<Found> {
-    if (!isLibraryFile(from)) {
+    if (!isCloudFile(from)) {
       return this.local.findBeside(from, path, ask);
     }
     const parts = walkPath(from.path.split('/').slice(0, -1), path);
@@ -422,38 +422,36 @@ export class LibraryStorage implements Storage {
         return { file: undefined, needsLeave: false };
       }
       this.texts.set(`${got.path}\n${got.version}`, got.text);
-      return { file: libraryFile(got.path, got.version), needsLeave: false };
+      return { file: cloudFile(got.path, got.version), needsLeave: false };
     } catch (error: unknown) {
       const name = baseName(path);
       const signedOut = error instanceof RequestError && error.status === 401;
       return {
         file: undefined,
         needsLeave: false,
-        problem: signedOut ? STRINGS.librarySetSignedOut(name) : STRINGS.librarySetUnreachable(name),
+        problem: signedOut ? STRINGS.cloudSetSignedOut(name) : STRINGS.cloudSetUnreachable(name),
       };
     }
   }
 
   placeFor(from: StoredFile, path: string): StoredFile | undefined {
-    if (!isLibraryFile(from)) {
+    if (!isCloudFile(from)) {
       return undefined;
     }
     const folder = from.path.split('/').slice(0, -1);
     const parts = DISK_PATH.test(path) ? undefined : walkPath(folder, path);
-    return libraryFile((parts ?? [...folder, path.split(/[\\/]/u).at(-1) ?? path]).join('/'), null);
+    return cloudFile((parts ?? [...folder, path.split(/[\\/]/u).at(-1) ?? path]).join('/'), null);
   }
 
   async pathBetween(from: StoredFile, to: StoredFile): Promise<string | undefined> {
-    if (isLibraryFile(from) || isLibraryFile(to)) {
-      return isLibraryFile(from) && isLibraryFile(to)
-        ? relativePath(from.path.split('/'), to.path.split('/'))
-        : undefined;
+    if (isCloudFile(from) || isCloudFile(to)) {
+      return isCloudFile(from) && isCloudFile(to) ? relativePath(from.path.split('/'), to.path.split('/')) : undefined;
     }
     return this.local.pathBetween(from, to);
   }
 
   manageAddress(file: StoredFile | undefined): URL | undefined {
-    return this.manage !== undefined && isLibraryFile(file) ? managePage(this.manage, file.path) : undefined;
+    return this.manage !== undefined && isCloudFile(file) ? managePage(this.manage, file.path) : undefined;
   }
 
   // The path comes from a link, so one that breaks the rules of paths is
@@ -468,7 +466,7 @@ export class LibraryStorage implements Storage {
         return { problem: 'missing' };
       }
       this.texts.set(`${got.path}\n${got.version}`, got.text);
-      return { file: libraryFile(got.path, got.version) };
+      return { file: cloudFile(got.path, got.version) };
     } catch (error: unknown) {
       return error instanceof RequestError && error.status === 401
         ? { problem: 'signedOut', signIn: this.signIn }
@@ -476,16 +474,16 @@ export class LibraryStorage implements Storage {
     }
   }
 
-  // The library needs no folder granted: what a file names is found by its path
+  // Cloud storage needs no folder granted: what a file names is found by its path
   async grantFolder(startIn: StoredFile | undefined): Promise<boolean> {
-    return isLibraryFile(startIn) ? true : this.local.grantFolder(startIn);
+    return isCloudFile(startIn) ? true : this.local.grantFolder(startIn);
   }
 
   private startFolder(startIn: StoredFile | undefined): string {
-    return isLibraryFile(startIn) ? folderOf(startIn.path) : this.folder;
+    return isCloudFile(startIn) ? folderOf(startIn.path) : this.folder;
   }
 
-  // The dialog, for one file in the library or files on this computer
+  // The dialog, for one file in cloud storage or files on this computer
   private async openOne(
     extensions: string[],
     startIn: StoredFile | undefined,
@@ -493,12 +491,12 @@ export class LibraryStorage implements Storage {
   ): Promise<StoredFile[]> {
     const choice = await this.dialog.open(extensions, this.startFolder(startIn));
     if (choice === 'local') {
-      return local(isLibraryFile(startIn) ? undefined : startIn);
+      return local(isCloudFile(startIn) ? undefined : startIn);
     }
     if (choice === undefined) {
       return [];
     }
     this.folder = folderOf(choice.path);
-    return [libraryFile(choice.path, choice.version)];
+    return [cloudFile(choice.path, choice.version)];
   }
 }

@@ -4,20 +4,20 @@
 // documents/design/web-version.md):
 // - the user's machine, through File System Access (FileAccess in
 //   fileAccess.ts), where the browser has it;
-// - a library on a storage server the host offers with storage.json beside
-//   the app (LibraryStorage in libraryStorage.ts), with the user's machine
+// - cloud storage on a storage server the host offers with storage.json beside
+//   the app (CloudStorage in cloudStorage.ts), with the user's machine
 //   still a click away; where the browser has no File System Access, that is
 //   uploading and downloading (BrowserFiles in browserFiles.ts);
 // - neither: no storage, and the apps upload and download files themselves.
 import { BrowserFiles } from './browserFiles.ts';
 import { FileAccess } from './fileAccess.ts';
-import { LibraryStorage, readLibraryConfig } from './libraryStorage.ts';
+import { CloudStorage, readCloudConfig } from './cloudStorage.ts';
 import { STRINGS } from './strings.ts';
 
-// A file in the library: its path from the library's top, with /, its name,
+// A file in cloud storage: its path from the top of cloud storage, with /, its name,
 // and the version it was read or written at (null for one not yet written)
-export interface LibraryFile {
-  storage: 'library';
+export interface CloudFile {
+  storage: 'cloud';
   path: string;
   name: string;
   version: string | null;
@@ -35,10 +35,10 @@ export interface BrowserFile {
 // into IndexedDB with the work in progress and handed between the apps'
 // tabs, so it must survive structured cloning. The apps never look inside:
 // they ask the storage for its name and contents.
-export type StoredFile = FileSystemFileHandle | LibraryFile | BrowserFile;
+export type StoredFile = FileSystemFileHandle | CloudFile | BrowserFile;
 
-export function isLibraryFile(file: StoredFile | undefined): file is LibraryFile {
-  return file !== undefined && 'storage' in file && file.storage === 'library';
+export function isCloudFile(file: StoredFile | undefined): file is CloudFile {
+  return file !== undefined && 'storage' in file && file.storage === 'cloud';
 }
 
 export function isBrowserFile(file: StoredFile | undefined): file is BrowserFile {
@@ -127,16 +127,16 @@ export interface Storage {
   manageAddress(file: StoredFile | undefined): URL | undefined;
 }
 
-// The storage for this page: the host's library when it offers one, with the
+// The storage for this page: the host's cloud storage when it offers one, with the
 // machine beside it, else the machine where the browser has File System
 // Access, else undefined, when files are uploaded and downloaded
 export async function createStorage(): Promise<Storage | undefined> {
   const local = FileAccess.create();
-  const config = await readLibraryConfig();
+  const config = await readCloudConfig();
   if (config === undefined) {
     return local;
   }
-  return new LibraryStorage(config, local ?? new BrowserFiles());
+  return new CloudStorage(config, local ?? new BrowserFiles());
 }
 
 // What the status bar says when a write was not done

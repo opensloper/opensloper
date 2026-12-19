@@ -1,5 +1,5 @@
 // The host's pages for the user's files (issue #466), against the stand-in
-// server (fakeLibrary.ts): with `manage` in storage.json, the cloud storage
+// server (fakeCloud.ts): with `manage` in storage.json, the cloud storage
 // dialog's Manage files… opens them at the folder shown, and coming back to
 // the tab lists the folder again; each app's Manage file… opens them at the
 // file open from cloud storage, and is not there for another file. Without
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { FakeLibrary } from './fakeLibrary.ts';
+import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
   openInDialog,
@@ -25,19 +25,19 @@ const EXAMPLES = '../docs/examples';
 const MANAGE = '/files/';
 const MANAGE_FILE = '#toolbar button[title^="Open this file\'s page in cloud storage"]';
 
-const library = new FakeLibrary();
-library.write(
+const cloud = new FakeCloud();
+cloud.write(
   'mine/circle-skirt.sloper',
   (await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.sloper'), 'utf8')).replace(
     '"../measurements/size-table.slm"',
     '"size-table.slm"',
   ),
 );
-library.write('mine/size-table.slm', await readFile(join(EXAMPLES, 'measurements/size-table.slm'), 'utf8'));
-library.write('mine/skirt.slayout', await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.slayout'), 'utf8'));
-const design = await serveApp({ handle: library.handle });
-const publish = await serveApp({ root: 'out/publish', handle: library.handle });
-const measurements = await serveApp({ root: 'out/measurements', handle: library.handle });
+cloud.write('mine/size-table.slm', await readFile(join(EXAMPLES, 'measurements/size-table.slm'), 'utf8'));
+cloud.write('mine/skirt.slayout', await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.slayout'), 'utf8'));
+const design = await serveApp({ handle: cloud.handle });
+const publish = await serveApp({ root: 'out/publish', handle: cloud.handle });
+const measurements = await serveApp({ root: 'out/measurements', handle: cloud.handle });
 const browser = await launchBrowser();
 // The problems of every page opened
 const watched: string[][] = [];
@@ -75,37 +75,37 @@ async function shown(page: Page, selector: string): Promise<boolean> {
 }
 
 async function checkWithout(manage: string | undefined): Promise<void> {
-  library.manage = manage;
+  cloud.manage = manage;
   const without = await visit(design.port, 'mine/circle-skirt.sloper');
   await waitForStatus(without, 'Measurements from size-table.slm');
   assert.equal(await shown(without, MANAGE_FILE), false, `no Manage file… with ${String(manage)}`);
   await pressWithMod(without, 'o');
   await waitForDialog(without);
-  assert.equal(await shown(without, '.library-manage'), false, `no Manage files… with ${String(manage)}`);
+  assert.equal(await shown(without, '.cloud-manage'), false, `no Manage files… with ${String(manage)}`);
   await without.close();
 }
 
 try {
-  library.manage = MANAGE;
+  cloud.manage = MANAGE;
 
   // The dialog's Manage files… opens the host's pages at the folder shown
   const page = await visit(design.port);
   assert.equal(await shown(page, MANAGE_FILE), false, 'no file open yet');
   await pressWithMod(page, 'o');
   await waitForDialog(page);
-  await page.waitForSelector('.library-list li[data-folder="mine"]', { timeout: TIMEOUT_MS });
-  await page.click('.library-manage');
-  await page.click('.library-list li[data-folder="mine"]');
-  await page.waitForSelector('.library-list li[data-path="mine/circle-skirt.sloper"]', { timeout: TIMEOUT_MS });
-  await page.click('.library-manage');
+  await page.waitForSelector('.cloud-list li[data-folder="mine"]', { timeout: TIMEOUT_MS });
+  await page.click('.cloud-manage');
+  await page.click('.cloud-list li[data-folder="mine"]');
+  await page.waitForSelector('.cloud-list li[data-path="mine/circle-skirt.sloper"]', { timeout: TIMEOUT_MS });
+  await page.click('.cloud-manage');
   assert.deepEqual(await opened(page), ['/files/?path=', '/files/?path=mine'], 'at the folder shown');
 
   // Back in the tab, the folder is listed again
-  library.write('mine/new.sloper', library.read('mine/circle-skirt.sloper') ?? '');
+  cloud.write('mine/new.sloper', cloud.read('mine/circle-skirt.sloper') ?? '');
   await page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.waitForSelector('.library-list li[data-path="mine/new.sloper"]', { timeout: TIMEOUT_MS });
+  await page.waitForSelector('.cloud-list li[data-path="mine/new.sloper"]', { timeout: TIMEOUT_MS });
 
   // Design's Manage file… opens them at the pattern open
   await openInDialog(page, [], 'mine/circle-skirt.sloper');
@@ -142,7 +142,7 @@ try {
     'no unexpected errors on the page',
   );
   console.log(
-    'Library manage: Manage files… opened the host pages at the folder shown, and the folder was listed again on ' +
+    'Cloud manage: Manage files… opened the host pages at the folder shown, and the folder was listed again on ' +
       'coming back; Manage file… opened them at the pattern, layout and set open, and not for an example; neither ' +
       'was shown without manage or with one on another origin.',
   );

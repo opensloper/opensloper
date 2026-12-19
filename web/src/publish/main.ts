@@ -804,7 +804,7 @@ class PublishApp {
           return { ok: false, note: placed.problem, moves };
         }
         if (placed.name === undefined) {
-          return { ok: false, declined: true, note: STRINGS.librarySourcesNotSaved(files.nameOf(layout)), moves };
+          return { ok: false, declined: true, note: STRINGS.cloudSourcesNotSaved(files.nameOf(layout)), moves };
         }
         if (placed.there !== undefined) {
           // oxlint-disable-next-line no-await-in-loop
@@ -820,8 +820,8 @@ class PublishApp {
     if (this.document.generation !== generation) {
       return { ok: false, note: '', moves };
     }
-    if (toWrite.length > 0 && !window.confirm(STRINGS.librarySaveSources(toWrite))) {
-      return { ok: false, declined: true, note: STRINGS.librarySourcesNotSaved(files.nameOf(layout)), moves };
+    if (toWrite.length > 0 && !window.confirm(STRINGS.cloudSaveSources(toWrite))) {
+      return { ok: false, declined: true, note: STRINGS.cloudSourcesNotSaved(files.nameOf(layout)), moves };
     }
     // Read again, as a pattern whose measurement file moved names it anew
     const texts = await this.sourceTexts();
@@ -876,7 +876,7 @@ class PublishApp {
     if (this.document.generation !== generation) {
       return {};
     }
-    if (window.confirm(STRINGS.libraryUseOtherSource(name))) {
+    if (window.confirm(STRINGS.cloudUseOtherSource(name))) {
       return { name, there };
     }
     const tried = new Set([...taken, name]);
@@ -895,7 +895,7 @@ class PublishApp {
         return { name: copy };
       }
     }
-    if (this.document.generation !== generation || !window.confirm(STRINGS.librarySaveSourceAs(name, copy))) {
+    if (this.document.generation !== generation || !window.confirm(STRINGS.cloudSaveSourceAs(name, copy))) {
       return {};
     }
     return { name: copy, write: true };
@@ -933,7 +933,7 @@ class PublishApp {
         await this.putBack(kept.moves, generation);
       }
       if (kept.declined === true) {
-        showMessage(STRINGS.librarySourceNotBeside(files.nameOf(chosen)));
+        showMessage(STRINGS.cloudSourceNotBeside(files.nameOf(chosen)));
       } else if (kept.note !== '') {
         showMessage(kept.note);
       }
@@ -1057,9 +1057,9 @@ class PublishApp {
     const byPath =
       from !== undefined && missing[0] !== undefined && this.files?.placeFor(from, missing[0]) !== undefined;
     const names = missing.map((path) => baseName(path));
-    showActions(problem ?? (byPath ? STRINGS.libraryFindSources(names) : STRINGS.layoutFindFiles(missing)), [
+    showActions(problem ?? (byPath ? STRINGS.cloudFindSources(names) : STRINGS.layoutFindFiles(missing)), [
       [
-        problem === undefined ? STRINGS.layoutFindFilesButton : STRINGS.libraryTryAgain,
+        problem === undefined ? STRINGS.layoutFindFilesButton : STRINGS.cloudTryAgain,
         () => {
           this.run(this.findSources(true));
         },

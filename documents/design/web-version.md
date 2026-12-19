@@ -229,7 +229,7 @@ File watching is dropped on the web. File formats do not change.
 - A set chosen with Measurements… is recorded by its path from the pattern when a granted folder holds both, else by its name.
 - The Measurements tab's Save writes to the set's file, found the same way, else chosen. The file is chosen before the edits are made, so cancelling keeps them waiting.
 
-**A storage server** (issue #331) lets a host keep users' files in cloud storage of its own (`LibraryStorage` in `ui/libraryStorage.ts`: the code calls it the library, and the text users read calls it cloud storage). The apps name no particular service; a host turns it on, and other hosts are unaffected.
+**A storage server** (issue #331) lets a host keep users' files in cloud storage of its own (`CloudStorage` in `ui/cloudStorage.ts`). The apps name no particular service; a host turns it on, and other hosts are unaffected.
 
 - **Turning it on.** The host replaces the `storage.json` beside each app's `index.html`. The build's own holds `{}`, no cloud storage, and the apps work as above. The service worker never keeps it: it comes from the network, and offline the answer is `{}`, so the apps work on the machine. It holds `api`, the storage API's address on the same origin, ending in `/`; `name`, what the apps call the storage; and `signIn`, the page that signs the user in, to which the app adds `?next=` and its own address.
 - **The host's pages.** Managing files (folders, moving, deleting, earlier versions) is the host's job, on pages of its own, so the dialog stays Open and Save (issue #466). An optional `manage` in `storage.json` gives the address of the host's page for the user's files. It must be on the same origin, as `signIn` must; without it, or on another origin, the apps show no link to it. The apps add `?path=` and a folder's or file's path, and open it in a new tab.
@@ -258,7 +258,7 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 
 A file in cloud storage is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
 
-**The cloud storage dialog** (`ui/libraryDialog.ts`) is Open and Save as for cloud storage:
+**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage:
 
 - It says who is signed in. Signed out, it links to the host's sign-in page in a new tab, coming back to the app, and has Try again.
 - It lists a folder's folders and the files of the kinds asked for, with Up. Open takes the file chosen; it is read at the version it was listed at, so a later save conflicts only with a real change.

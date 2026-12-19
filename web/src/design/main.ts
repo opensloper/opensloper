@@ -1286,7 +1286,7 @@ class DesignApp {
     if (this.patternHandle !== undefined) {
       const kept = await this.keepSetWith(files, this.patternHandle);
       if (kept.declined === true) {
-        showMessage(STRINGS.librarySetNotBeside(files.nameOf(handle)));
+        showMessage(STRINGS.cloudSetNotBeside(files.nameOf(handle)));
       } else if (kept.note !== '') {
         showMessage(kept.note);
       }
@@ -1326,7 +1326,7 @@ class DesignApp {
     if (before.handle !== undefined && (await files.same(before.handle, place))) {
       return use(before.handle, name);
     }
-    const notSaved: SetKept = { ok: false, declined: true, note: STRINGS.librarySetNotSaved(files.nameOf(pattern)) };
+    const notSaved: SetKept = { ok: false, declined: true, note: STRINGS.cloudSetNotSaved(files.nameOf(pattern)) };
     let copy = name;
     let found = await files.findBeside(pattern, copy, false);
     if (found.problem !== undefined) {
@@ -1339,7 +1339,7 @@ class DesignApp {
       }
       if (
         this.document.state.generation === generation &&
-        window.confirm(STRINGS.libraryUseOtherSet(name)) &&
+        window.confirm(STRINGS.cloudUseOtherSet(name)) &&
         this.mayDropMeasurementEdits()
       ) {
         await this.useMeasurements(new File([await there.text()], name), name);
@@ -1361,10 +1361,10 @@ class DesignApp {
           return use(found.file, copy);
         }
       }
-      if (this.document.state.generation !== generation || !window.confirm(STRINGS.librarySaveSetAs(copy))) {
+      if (this.document.state.generation !== generation || !window.confirm(STRINGS.cloudSaveSetAs(copy))) {
         return notSaved;
       }
-    } else if (this.document.state.generation !== generation || !window.confirm(STRINGS.librarySaveSet(name))) {
+    } else if (this.document.state.generation !== generation || !window.confirm(STRINGS.cloudSaveSet(name))) {
       return notSaved;
     }
     const target = files.placeFor(pattern, copy) ?? place;
@@ -1395,7 +1395,7 @@ class DesignApp {
 
   // Looks in the granted folders, asking leave to read them, then has the
   // user choose the folder that holds the pattern and its measurements, or,
-  // where no folder is granted, as in a library, the measurement file itself
+  // where no folder is granted, as in cloud storage, the measurement file itself
   private async findMeasurements(): Promise<void> {
     const files = this.files;
     const pattern = this.patternHandle;
@@ -1437,9 +1437,9 @@ class DesignApp {
   // Problem is why the storage could not look, when it could not
   private offerFind(wanted: string, problem?: string): void {
     const byPath = this.patternHandle !== undefined && this.files?.placeFor(this.patternHandle, wanted) !== undefined;
-    showActions(problem ?? (byPath ? STRINGS.libraryFindSet(baseName(wanted)) : STRINGS.findMeasurements(wanted)), [
+    showActions(problem ?? (byPath ? STRINGS.cloudFindSet(baseName(wanted)) : STRINGS.findMeasurements(wanted)), [
       [
-        problem === undefined ? STRINGS.findMeasurementsButton : STRINGS.libraryTryAgain,
+        problem === undefined ? STRINGS.findMeasurementsButton : STRINGS.cloudTryAgain,
         () => {
           this.run(this.findMeasurements());
         },
