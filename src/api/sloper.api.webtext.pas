@@ -76,57 +76,57 @@ resourcestring
     'or Save as to keep your work.';
   rsOpenThatVersion = 'Open that version';
   // The cloud storage dialog, for a storage server the host offers
-  rsLibraryOpenTitle = 'Open from %s';
-  rsLibrarySaveTitle = 'Save to %s';
-  rsLibrarySignedInAs = 'Signed in as %s';
-  rsLibrarySignInAbout = 'Sign in to open and save files in %s, then try again.';
-  rsLibrarySignIn = 'Sign in';
-  rsLibraryTryAgain = 'Try again';
-  rsLibraryUnreachable = '%s cannot be reached. Try again, or use a file on this computer.';
-  rsLibrarySignedOut = '%s was not saved: you are no longer signed in to cloud storage. Sign in, then save again.';
-  rsLibraryMissing = '%s is no longer in cloud storage';
-  rsLibraryUp = 'Up';
-  rsLibraryUpHint = 'The folder this one is in';
-  rsLibraryEmpty = 'Nothing here yet';
-  rsLibraryName = 'Name';
-  rsLibraryOpen = 'Open';
-  rsLibrarySave = 'Save';
-  rsLibraryCancel = 'Cancel';
-  rsLibraryThisComputer = 'On this computer…';
-  rsLibraryThisComputerHint = 'Use a file on this computer instead';
-  rsLibraryReplace = '%s is already there. Replace it?';
-  rsLibraryManage = 'Manage files…';
-  rsLibraryManageHint = 'Open the cloud storage pages in a new tab, for folders, moving, deleting and earlier versions';
+  rsCloudOpenTitle = 'Open from %s';
+  rsCloudSaveTitle = 'Save to %s';
+  rsCloudSignedInAs = 'Signed in as %s';
+  rsCloudSignInAbout = 'Sign in to open and save files in %s, then try again.';
+  rsCloudSignIn = 'Sign in';
+  rsCloudTryAgain = 'Try again';
+  rsCloudUnreachable = '%s cannot be reached. Try again, or use a file on this computer.';
+  rsCloudSignedOut = '%s was not saved: you are no longer signed in to cloud storage. Sign in, then save again.';
+  rsCloudMissing = '%s is no longer in cloud storage';
+  rsCloudUp = 'Up';
+  rsCloudUpHint = 'The folder this one is in';
+  rsCloudEmpty = 'Nothing here yet';
+  rsCloudName = 'Name';
+  rsCloudOpen = 'Open';
+  rsCloudSave = 'Save';
+  rsCloudCancel = 'Cancel';
+  rsCloudThisComputer = 'On this computer…';
+  rsCloudThisComputerHint = 'Use a file on this computer instead';
+  rsCloudReplace = '%s is already there. Replace it?';
+  rsCloudManage = 'Manage files…';
+  rsCloudManageHint = 'Open the cloud storage pages in a new tab, for folders, moving, deleting and earlier versions';
   rsManageFile = 'Manage file…';
   rsManageFileHint = 'Open this file''s page in cloud storage in a new tab, for its earlier versions, moving and ' +
     'deleting';
-  rsLibraryBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
+  rsCloudBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
   // A cloud storage file a link to the app names (?open=)
   rsOpenAddressMissing = '%s was not opened: it is not in cloud storage';
   rsOpenAddressNoCloud = '%s was not opened: this site has no cloud storage';
   rsOpenAddressSignedOut = 'Sign in to cloud storage to open %s';
   rsOpenAddressUnreachable = '%s was not opened: cloud storage cannot be reached';
   // A pattern's measurement file, which cloud storage keeps in the pattern's folder
-  rsLibrarySaveSet =
+  rsCloudSaveSet =
     'In cloud storage the pattern needs its measurement file %s in its own folder. Save a copy there?';
-  rsLibraryUseOtherSet = 'The pattern''s folder already has a different %s. Use that one for the pattern?';
-  rsLibrarySaveSetAs = 'Save the pattern''s measurement file beside it as %s instead?';
-  rsLibrarySetNotSaved = '%s was not saved: in cloud storage a pattern''s measurement file must be in its folder';
-  rsLibrarySetNotBeside = '%s is not in the pattern''s folder, so the pattern cannot be saved to cloud storage ' +
+  rsCloudUseOtherSet = 'The pattern''s folder already has a different %s. Use that one for the pattern?';
+  rsCloudSaveSetAs = 'Save the pattern''s measurement file beside it as %s instead?';
+  rsCloudSetNotSaved = '%s was not saved: in cloud storage a pattern''s measurement file must be in its folder';
+  rsCloudSetNotBeside = '%s is not in the pattern''s folder, so the pattern cannot be saved to cloud storage ' +
     'with it until it is';
-  rsLibraryFindSet =
+  rsCloudFindSet =
     'The pattern uses the measurement file %s, which is not in cloud storage: find it there or on this computer';
-  rsLibrarySetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
-  rsLibrarySetUnreachable = '%s was not read: cloud storage cannot be reached';
+  rsCloudSetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
+  rsCloudSetUnreachable = '%s was not read: cloud storage cannot be reached';
   // A layout's patterns and measurement files, which cloud storage keeps in the layout's folder
-  rsLibrarySaveSources = 'In cloud storage the layout needs %s in its own folder. Save copies there?';
-  rsLibraryUseOtherSource = 'The layout''s folder already has a different %s. Use that one for the layout?';
-  rsLibrarySaveSourceAs = 'Save the layout''s %s beside it as %s instead?';
-  rsLibrarySourcesNotSaved = '%s was not saved: in cloud storage a layout''s patterns and measurement files must be ' +
+  rsCloudSaveSources = 'In cloud storage the layout needs %s in its own folder. Save copies there?';
+  rsCloudUseOtherSource = 'The layout''s folder already has a different %s. Use that one for the layout?';
+  rsCloudSaveSourceAs = 'Save the layout''s %s beside it as %s instead?';
+  rsCloudSourcesNotSaved = '%s was not saved: in cloud storage a layout''s patterns and measurement files must be ' +
     'in its folder';
-  rsLibrarySourceNotBeside = '%s is not in the layout''s folder, so the layout cannot be saved to cloud storage with ' +
+  rsCloudSourceNotBeside = '%s is not in the layout''s folder, so the layout cannot be saved to cloud storage with ' +
     'it until it is';
-  rsLibraryFindSources = 'The layout needs %s, which cloud storage does not have: find them there or on this computer';
+  rsCloudFindSources = 'The layout needs %s, which cloud storage does not have: find them there or on this computer';
   // The kinds of file the pickers offer
   rsPatternFiles = 'OpenSloper pattern';
   rsMeasurementFiles = 'OpenSloper measurements';
@@ -425,25 +425,25 @@ begin
     Sloper.API.WebText.rsPrintDownload, Sloper.API.WebText.rsPrintDownloadHint, Sloper.API.WebText.rsPrintClose,
     Sloper.API.WebText.rsPrintMaking, Sloper.API.WebText.rsPrintOpened, Sloper.API.WebText.rsPrintDownloaded,
     Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsFileGone,
-    Sloper.API.WebText.rsFileChangedThere, Sloper.API.WebText.rsOpenThatVersion, Sloper.API.WebText.rsLibraryOpenTitle,
-    Sloper.API.WebText.rsLibrarySaveTitle, Sloper.API.WebText.rsLibrarySignedInAs, Sloper.API.WebText.rsLibrarySignInAbout,
-    Sloper.API.WebText.rsLibrarySignIn, Sloper.API.WebText.rsLibraryTryAgain, Sloper.API.WebText.rsLibraryUnreachable,
-    Sloper.API.WebText.rsLibrarySignedOut, Sloper.API.WebText.rsLibraryMissing, Sloper.API.WebText.rsLibraryUp,
-    Sloper.API.WebText.rsLibraryUpHint, Sloper.API.WebText.rsLibraryEmpty, Sloper.API.WebText.rsLibraryName, Sloper.API.WebText.rsLibraryOpen,
-    Sloper.API.WebText.rsLibrarySave, Sloper.API.WebText.rsLibraryCancel, Sloper.API.WebText.rsLibraryThisComputer,
-    Sloper.API.WebText.rsLibraryThisComputerHint, Sloper.API.WebText.rsLibraryReplace, Sloper.API.WebText.rsLibraryBadName,
-    Sloper.API.WebText.rsLibraryManage, Sloper.API.WebText.rsLibraryManageHint, Sloper.API.WebText.rsManageFile,
+    Sloper.API.WebText.rsFileChangedThere, Sloper.API.WebText.rsOpenThatVersion, Sloper.API.WebText.rsCloudOpenTitle,
+    Sloper.API.WebText.rsCloudSaveTitle, Sloper.API.WebText.rsCloudSignedInAs, Sloper.API.WebText.rsCloudSignInAbout,
+    Sloper.API.WebText.rsCloudSignIn, Sloper.API.WebText.rsCloudTryAgain, Sloper.API.WebText.rsCloudUnreachable,
+    Sloper.API.WebText.rsCloudSignedOut, Sloper.API.WebText.rsCloudMissing, Sloper.API.WebText.rsCloudUp,
+    Sloper.API.WebText.rsCloudUpHint, Sloper.API.WebText.rsCloudEmpty, Sloper.API.WebText.rsCloudName, Sloper.API.WebText.rsCloudOpen,
+    Sloper.API.WebText.rsCloudSave, Sloper.API.WebText.rsCloudCancel, Sloper.API.WebText.rsCloudThisComputer,
+    Sloper.API.WebText.rsCloudThisComputerHint, Sloper.API.WebText.rsCloudReplace, Sloper.API.WebText.rsCloudBadName,
+    Sloper.API.WebText.rsCloudManage, Sloper.API.WebText.rsCloudManageHint, Sloper.API.WebText.rsManageFile,
     Sloper.API.WebText.rsManageFileHint,
     Sloper.API.WebText.rsOpenAddressMissing, Sloper.API.WebText.rsOpenAddressNoCloud,
     Sloper.API.WebText.rsOpenAddressSignedOut, Sloper.API.WebText.rsOpenAddressUnreachable,
-    Sloper.API.WebText.rsLibrarySaveSet, Sloper.API.WebText.rsLibraryUseOtherSet,
-    Sloper.API.WebText.rsLibrarySaveSetAs, Sloper.API.WebText.rsLibrarySetNotSaved,
-    Sloper.API.WebText.rsLibrarySetNotBeside, Sloper.API.WebText.rsLibraryFindSet,
-    Sloper.API.WebText.rsLibrarySetSignedOut, Sloper.API.WebText.rsLibrarySetUnreachable,
-    Sloper.API.WebText.rsLibrarySaveSources, Sloper.API.WebText.rsLibraryUseOtherSource,
-    Sloper.API.WebText.rsLibrarySaveSourceAs, Sloper.API.WebText.rsLibrarySourcesNotSaved,
-    Sloper.API.WebText.rsLibrarySourceNotBeside,
-    Sloper.API.WebText.rsLibraryFindSources, Sloper.API.WebText.rsPatternFiles,
+    Sloper.API.WebText.rsCloudSaveSet, Sloper.API.WebText.rsCloudUseOtherSet,
+    Sloper.API.WebText.rsCloudSaveSetAs, Sloper.API.WebText.rsCloudSetNotSaved,
+    Sloper.API.WebText.rsCloudSetNotBeside, Sloper.API.WebText.rsCloudFindSet,
+    Sloper.API.WebText.rsCloudSetSignedOut, Sloper.API.WebText.rsCloudSetUnreachable,
+    Sloper.API.WebText.rsCloudSaveSources, Sloper.API.WebText.rsCloudUseOtherSource,
+    Sloper.API.WebText.rsCloudSaveSourceAs, Sloper.API.WebText.rsCloudSourcesNotSaved,
+    Sloper.API.WebText.rsCloudSourceNotBeside,
+    Sloper.API.WebText.rsCloudFindSources, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
     Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
     Sloper.API.WebText.rsWorkLeftOver, Sloper.API.WebText.rsWorkOpen, Sloper.API.WebText.rsWorkDiscard,

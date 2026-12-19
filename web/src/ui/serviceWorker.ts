@@ -7,7 +7,7 @@
 // and waits; the page offers to reload into it, and the old cache goes once
 // it takes over. Users' files never pass through it. The bundler (bundle.ts)
 // fills in the app, the files and the version. The host's storage.json, which
-// says whether it offers a library (libraryStorage.ts), is not kept: it comes
+// says whether it offers cloud storage (cloudStorage.ts), is not kept: it comes
 // from the network, and offline the answer is that there is none.
 
 declare const SW_APP: string;

@@ -1,21 +1,21 @@
-// The apps with a library on a storage server the host offers (issue #331),
-// against a stand-in server (fakeLibrary.ts) that serves storage.json beside
+// The apps with cloud storage on a storage server the host offers (issue #331),
+// against a stand-in server (fakeCloud.ts) that serves storage.json beside
 // each app. In the design app: Open asks to sign in, then opens a pattern
-// from the library and finds its measurement file beside it; Save writes a
+// from cloud storage and finds its measurement file beside it; Save writes a
 // new version; a change made elsewhere is not overwritten; Save as names a
 // new file, taking the set along, and replaces one the user agrees to; the
-// Measurements tab saves the set to the library and says when it changed
+// Measurements tab saves the set to cloud storage and says when it changed
 // elsewhere; a save while
 // signed out says so; On this computer… opens a file on the machine; work in
-// progress comes back with its library file. In Publish, a layout opens with
-// the pattern and set it names found in the library, and in Measurements a
+// progress comes back with its cloud storage file. In Publish, a layout opens with
+// the pattern and set it names found in cloud storage, and in Measurements a
 // set opens and saves. Where the browser has no File System Access, On this
 // computer… uploads.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { FakeLibrary } from './fakeLibrary.ts';
+import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
   openInDialog,
@@ -59,27 +59,27 @@ async function addPoint(page: Page): Promise<void> {
   await waitForData(page, 'modified', 'true');
 }
 
-const library = new FakeLibrary();
+const cloud = new FakeCloud();
 const pattern = await readFile(join(PATTERNS, 'skirt-pieces.sloper'), 'utf8');
-library.write(PATTERN, pattern);
-library.write(SET, await readFile(join(PATTERNS, 'skirt-small.slm'), 'utf8'));
-library.write(
+cloud.write(PATTERN, pattern);
+cloud.write(SET, await readFile(join(PATTERNS, 'skirt-small.slm'), 'utf8'));
+cloud.write(
   'examples/circle-skirt/circle-skirt.slayout',
   await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.slayout'), 'utf8'),
 );
-library.write(
+cloud.write(
   'examples/circle-skirt/circle-skirt.sloper',
   await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.sloper'), 'utf8'),
 );
-library.write(
+cloud.write(
   'examples/measurements/size-table.slm',
   await readFile(join(EXAMPLES, 'measurements/size-table.slm'), 'utf8'),
 );
-library.signedIn = false;
+cloud.signedIn = false;
 
-const design = await serveApp({ handle: library.handle });
-const publish = await serveApp({ root: 'out/publish', handle: library.handle });
-const measurements = await serveApp({ root: 'out/measurements', handle: library.handle });
+const design = await serveApp({ handle: cloud.handle });
+const publish = await serveApp({ root: 'out/publish', handle: cloud.handle });
+const measurements = await serveApp({ root: 'out/measurements', handle: cloud.handle });
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
@@ -90,25 +90,23 @@ try {
   await page.goto(address);
   await waitForData(page, 'ready', 'true');
 
-  // Signed out, Open says how to sign in; signed in, it lists the library
+  // Signed out, Open says how to sign in; signed in, it lists cloud storage
   await clickToolbar(page, 'Open a pattern, with its measurement file if you have it');
   await waitForDialog(page);
   await page.waitForFunction(
     () =>
-      document
-        .querySelector('.library-status')
-        ?.textContent.startsWith('Sign in to open and save files in Test Library'),
+      document.querySelector('.cloud-status')?.textContent.startsWith('Sign in to open and save files in Test Cloud'),
     { timeout: TIMEOUT_MS },
   );
   assert.equal(
-    await page.$eval('.library-sign-in', (link) => link.getAttribute('href')),
+    await page.$eval('.cloud-sign-in', (link) => link.getAttribute('href')),
     `http://127.0.0.1:${String(design.port)}/sign-in/?next=%2F`,
     'sign in comes back to the app',
   );
-  library.signedIn = true;
-  await page.click('.library-retry');
+  cloud.signedIn = true;
+  await page.click('.cloud-retry');
   await page.waitForFunction(
-    () => document.querySelector('.library-status')?.textContent === 'Signed in as tester@example.com',
+    () => document.querySelector('.cloud-status')?.textContent === 'Signed in as tester@example.com',
     { timeout: TIMEOUT_MS },
   );
   // Only patterns are offered, in their folders
@@ -120,27 +118,27 @@ try {
   await addPoint(page);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'Saved skirt-pieces.sloper');
-  assert.equal(library.versions(PATTERN), 2, 'a new version');
-  assert.notEqual(library.read(PATTERN), pattern, 'with the change');
+  assert.equal(cloud.versions(PATTERN), 2, 'a new version');
+  assert.notEqual(cloud.read(PATTERN), pattern, 'with the change');
 
   // A change made elsewhere is not overwritten
-  const elsewhere = library.read(PATTERN) ?? '';
-  library.write(PATTERN, elsewhere);
+  const elsewhere = cloud.read(PATTERN) ?? '';
+  cloud.write(PATTERN, elsewhere);
   await addPoint(page);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'skirt-pieces.sloper was not saved: it was changed in cloud storage since it was opened');
-  assert.equal(library.versions(PATTERN), 3, 'nothing written over it');
+  assert.equal(cloud.versions(PATTERN), 3, 'nothing written over it');
 
   // Save as names a new file, in a new folder, and saves to it after
   await clickToolbar(page, 'Save the pattern to another file');
   await waitForDialog(page);
-  await page.waitForSelector('#library-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.$eval('#library-name', (box) => {
+  await page.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
+  await page.$eval('#cloud-name', (box) => {
     if (box instanceof HTMLInputElement) {
       box.value = '';
     }
   });
-  await page.type('#library-name', 'copies/copy');
+  await page.type('#cloud-name', 'copies/copy');
   // The set goes along, as cloud storage keeps it in the pattern's folder
   page.once('dialog', (dialog) => {
     assert.equal(
@@ -152,29 +150,29 @@ try {
   await page.keyboard.press('Enter');
   await waitForStatus(page, 'Saved copy.sloper');
   assert.equal(await page.title(), 'copy.sloper — OpenSloper', 'the new name');
-  assert.equal(library.versions('skirt/copies/copy.sloper'), 1, 'beside the pattern it came from');
-  assert.equal(library.versions('skirt/copies/skirt-small.slm'), 1, 'with its set');
+  assert.equal(cloud.versions('skirt/copies/copy.sloper'), 1, 'beside the pattern it came from');
+  assert.equal(cloud.versions('skirt/copies/skirt-small.slm'), 1, 'with its set');
   await addPoint(page);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'Saved copy.sloper');
-  assert.equal(library.versions('skirt/copies/copy.sloper'), 2, 'saved to the new file');
+  assert.equal(cloud.versions('skirt/copies/copy.sloper'), 2, 'saved to the new file');
 
   // Save as onto a file there replaces it once the user agrees, from its latest version
   await clickToolbar(page, 'Save the pattern to another file');
   await waitForDialog(page);
-  await page.waitForSelector('.library-up:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.click('.library-up');
-  await page.waitForSelector(`.library-list li[data-path="${PATTERN}"]`, { timeout: TIMEOUT_MS });
-  await page.click(`.library-list li[data-path="${PATTERN}"]`);
+  await page.waitForSelector('.cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
+  await page.click('.cloud-up');
+  await page.waitForSelector(`.cloud-list li[data-path="${PATTERN}"]`, { timeout: TIMEOUT_MS });
+  await page.click(`.cloud-list li[data-path="${PATTERN}"]`);
   page.once('dialog', (dialog) => {
     assert.equal(dialog.message(), 'skirt-pieces.sloper is already there. Replace it?');
     void dialog.accept();
   });
-  await page.click('.library-confirm');
+  await page.click('.cloud-confirm');
   await waitForStatus(page, 'Saved skirt-pieces.sloper');
-  assert.equal(library.versions(PATTERN), 4, 'replaced');
+  assert.equal(cloud.versions(PATTERN), 4, 'replaced');
 
-  // The Measurements tab saves the set to the library, and says when it changed elsewhere
+  // The Measurements tab saves the set to cloud storage, and says when it changed elsewhere
   await page.click('.side-column [data-tab="measurements"]');
   await page.waitForFunction(() => document.querySelectorAll('.list-panel:not([hidden]) tbody tr').length > 0);
   const editMeasurement = async (value: string): Promise<void> => {
@@ -185,20 +183,20 @@ try {
     await page.click('.list-panel:not([hidden]) .list-buttons button:nth-child(2)');
   };
   await editMeasurement('777.5');
-  await waitFor(() => library.read(SET)?.includes('777.5') === true, 'the set saved to the library');
-  library.write(SET, library.read(SET) ?? '');
+  await waitFor(() => cloud.read(SET)?.includes('777.5') === true, 'the set saved to cloud storage');
+  cloud.write(SET, cloud.read(SET) ?? '');
   await editMeasurement('778.5');
   await waitForStatus(page, 'skirt-small.slm has changed since it was opened');
-  assert.ok(library.read(SET)?.includes('778.5') !== true, 'the change elsewhere kept');
+  assert.ok(cloud.read(SET)?.includes('778.5') !== true, 'the change elsewhere kept');
 
   // Signed out meanwhile, a save says so
-  library.signedIn = false;
+  cloud.signedIn = false;
   await addPoint(page);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'skirt-pieces.sloper was not saved: you are no longer signed in');
-  library.signedIn = true;
+  cloud.signedIn = true;
 
-  // Work in progress comes back with its library file, and saves to it
+  // Work in progress comes back with its cloud storage file, and saves to it
   await waitForData(page, 'workKept', 'true');
   const other = await browser.newPage();
   await other.setViewport({ width: 1200, height: 800 });
@@ -212,7 +210,7 @@ try {
   await waitForStatus(other, 'Opened the unsaved work on skirt-pieces.sloper');
   await pressWithMod(other, 's');
   await waitForStatus(other, 'Saved skirt-pieces.sloper');
-  assert.equal(library.versions(PATTERN), 5, 'saved to the library');
+  assert.equal(cloud.versions(PATTERN), 5, 'saved to cloud storage');
   await waitForData(other, 'workKept', 'false');
 
   // On this computer… opens a file on the machine instead
@@ -220,12 +218,12 @@ try {
   await queuePicks(other, 'mine/skirt-block.sloper');
   await clickToolbar(other, 'Open a pattern, with its measurement file if you have it');
   await waitForDialog(other);
-  await other.click('.library-local');
+  await other.click('.cloud-local');
   await other.waitForFunction(() => document.title === 'skirt-block.sloper — OpenSloper', { timeout: TIMEOUT_MS });
   await new Promise((resolve) => setTimeout(resolve, IDLE_MS));
   await other.close();
 
-  // Publish: a layout opens with the pattern and set it names, found in the library
+  // Publish: a layout opens with the pattern and set it names, found in cloud storage
   const layoutPage = await browser.newPage();
   await layoutPage.setViewport({ width: 1200, height: 800 });
   const layoutProblems = watchProblems(layoutPage);
@@ -238,7 +236,7 @@ try {
   await waitForDialog(layoutPage);
   await openInDialog(layoutPage, ['examples', 'examples/circle-skirt'], 'examples/circle-skirt/circle-skirt.slayout');
   await waitFor(
-    () => library.requests.includes('GET file?path=examples%2Fmeasurements%2Fsize-table.slm'),
+    () => cloud.requests.includes('GET file?path=examples%2Fmeasurements%2Fsize-table.slm'),
     'the set the pattern names looked for',
   );
   await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt — '), { timeout: TIMEOUT_MS });
@@ -247,7 +245,7 @@ try {
   assert.ok(!layoutStatus.startsWith('The layout needs'), `nothing missing: ${layoutStatus}`);
   await layoutPage.close();
 
-  // Measurements: a set opens from the library and saves to it
+  // Measurements: a set opens from cloud storage and saves to it
   const setPage = await browser.newPage();
   await setPage.setViewport({ width: 1200, height: 800 });
   const setProblems = watchProblems(setPage);
@@ -257,19 +255,19 @@ try {
   await waitForDialog(setPage);
   await openInDialog(setPage, ['examples', 'examples/measurements'], 'examples/measurements/size-table.slm');
   await waitForStatus(setPage, 'Opened size-table.slm');
-  const before = library.versions('examples/measurements/size-table.slm');
+  const before = cloud.versions('examples/measurements/size-table.slm');
   await clickToolbar(setPage, 'Save the measurement set to another file');
   await waitForDialog(setPage);
-  await setPage.waitForSelector('#library-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await setPage.$eval('#library-name', (box) => {
+  await setPage.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
+  await setPage.$eval('#cloud-name', (box) => {
     if (box instanceof HTMLInputElement) {
       box.value = 'mine';
     }
   });
   await setPage.keyboard.press('Enter');
   await waitForStatus(setPage, 'Saved mine.slm');
-  assert.equal(library.versions('examples/measurements/mine.slm'), 1, 'saved beside the set');
-  assert.equal(library.versions('examples/measurements/size-table.slm'), before, 'the set opened left alone');
+  assert.equal(cloud.versions('examples/measurements/mine.slm'), 1, 'saved beside the set');
+  assert.equal(cloud.versions('examples/measurements/size-table.slm'), before, 'the set opened left alone');
 
   // Without File System Access, On this computer… uploads
   await setPage.evaluateOnNewDocument(() => {
@@ -283,7 +281,7 @@ try {
   await waitForDialog(setPage);
   const [chooser] = await Promise.all([
     setPage.waitForFileChooser({ timeout: TIMEOUT_MS }),
-    setPage.click('.library-local'),
+    setPage.click('.cloud-local'),
   ]);
   await chooser.accept([join(PATTERNS, 'skirt-large.slm')]);
   await waitForStatus(setPage, 'Opened skirt-large.slm');
@@ -296,9 +294,9 @@ try {
     'no unexpected errors on the page',
   );
   console.log(
-    'Library: signed in from Open; opened a pattern with its set found beside it; saved new versions; kept a change ' +
+    'Cloud: signed in from Open; opened a pattern with its set found beside it; saved new versions; kept a change ' +
       'made elsewhere; saved as and replaced; saved the set from the Measurements tab and kept its change made ' +
-      'elsewhere; said a save was refused when signed out; opened work in progress that saved to its library file; ' +
+      'elsewhere; said a save was refused when signed out; opened work in progress that saved to its cloud storage file; ' +
       'opened a file on this computer; opened a layout with its sources in Publish; opened and saved a set in ' +
       'Measurements; uploaded without File System Access.',
   );

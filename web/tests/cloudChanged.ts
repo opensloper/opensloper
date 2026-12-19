@@ -1,5 +1,5 @@
 // A file in cloud storage changed or gone on the host's pages while an app
-// has it open (issue #466), against the stand-in server (fakeLibrary.ts).
+// has it open (issue #466), against the stand-in server (fakeCloud.ts).
 // Saving a file deleted or moved there says it is no longer there and offers
 // Save as, which keeps the work; saving one changed there offers to open that
 // version, asking before the changes here are dropped, or Save as. In
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { FakeLibrary } from './fakeLibrary.ts';
+import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
   pressWithMod,
@@ -24,21 +24,21 @@ const EXAMPLES = '../docs/examples';
 const GONE = 'was not saved: it is no longer in cloud storage';
 const CHANGED = 'was not saved: it was changed in cloud storage since it was opened';
 
-const library = new FakeLibrary();
+const cloud = new FakeCloud();
 const skirt = (await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.sloper'), 'utf8')).replace(
   '"../measurements/size-table.slm"',
   '"size-table.slm"',
 );
 const sizes = await readFile(join(EXAMPLES, 'measurements/size-table.slm'), 'utf8');
-library.write('mine/size-table.slm', sizes);
-library.write('mine/gone.sloper', skirt);
-library.write('mine/changed.sloper', skirt);
-library.write('mine/circle-skirt.sloper', skirt);
-library.write('mine/skirt.slayout', await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.slayout'), 'utf8'));
-library.write('mine/set.slm', sizes);
-const design = await serveApp({ handle: library.handle });
-const publish = await serveApp({ root: 'out/publish', handle: library.handle });
-const measurements = await serveApp({ root: 'out/measurements', handle: library.handle });
+cloud.write('mine/size-table.slm', sizes);
+cloud.write('mine/gone.sloper', skirt);
+cloud.write('mine/changed.sloper', skirt);
+cloud.write('mine/circle-skirt.sloper', skirt);
+cloud.write('mine/skirt.slayout', await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.slayout'), 'utf8'));
+cloud.write('mine/set.slm', sizes);
+const design = await serveApp({ handle: cloud.handle });
+const publish = await serveApp({ root: 'out/publish', handle: cloud.handle });
+const measurements = await serveApp({ root: 'out/measurements', handle: cloud.handle });
 const browser = await launchBrowser();
 // The problems of every page opened
 const watched: string[][] = [];
@@ -91,9 +91,9 @@ async function statusButton(page: Page, caption: string): Promise<void> {
 // Save as, under the name, in the dialog's folder
 async function saveAsNamed(page: Page, name: string): Promise<void> {
   await waitForDialog(page);
-  await page.waitForSelector('#library-name:not([disabled])', { timeout: TIMEOUT_MS });
+  await page.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
   await page.$eval(
-    '#library-name',
+    '#cloud-name',
     (box, value) => {
       if (box instanceof HTMLInputElement) {
         box.value = value;
@@ -109,17 +109,17 @@ try {
   const deleted = await visit(design.port, 'mine/gone.sloper');
   await waitForStatus(deleted.page, 'Measurements from size-table.slm');
   await addPoint(deleted.page);
-  library.remove('mine/gone.sloper');
+  cloud.remove('mine/gone.sloper');
   await pressWithMod(deleted.page, 's');
   await waitForStatus(deleted.page, `gone.sloper ${GONE}`);
   await statusButton(deleted.page, 'Save as…');
   await saveAsNamed(deleted.page, 'kept');
   await waitForStatus(deleted.page, 'Saved kept.sloper');
-  const kept = library.read('mine/kept.sloper');
+  const kept = cloud.read('mine/kept.sloper');
   assert.ok(kept !== undefined && kept !== skirt, 'the work kept');
 
   // Moved there: the same
-  library.move('mine/kept.sloper', 'other/kept.sloper');
+  cloud.move('mine/kept.sloper', 'other/kept.sloper');
   await addPoint(deleted.page);
   await pressWithMod(deleted.page, 's');
   await waitForStatus(deleted.page, `kept.sloper ${GONE}`);
@@ -130,7 +130,7 @@ try {
   const changed = await visit(design.port, 'mine/changed.sloper');
   await waitForStatus(changed.page, 'Measurements from size-table.slm');
   await addPoint(changed.page);
-  library.write('mine/changed.sloper', `${skirt}\n`);
+  cloud.write('mine/changed.sloper', `${skirt}\n`);
   await pressWithMod(changed.page, 's');
   await waitForStatus(changed.page, `changed.sloper ${CHANGED}`);
   await statusButton(changed.page, 'Open that version');
@@ -140,7 +140,7 @@ try {
   await addPoint(changed.page);
   await pressWithMod(changed.page, 's');
   await waitForStatus(changed.page, 'Saved changed.sloper');
-  assert.equal(library.versions('mine/changed.sloper'), 3, 'saved over the version there');
+  assert.equal(cloud.versions('mine/changed.sloper'), 3, 'saved over the version there');
   await changed.page.close();
 
   // Publish: a layout changed there
@@ -150,7 +150,7 @@ try {
   await layout.page.waitForSelector('.output select[name="paper"] option[value="A3"]', { timeout: TIMEOUT_MS });
   await layout.page.select('.output select[name="paper"]', 'A3');
   await layout.page.waitForFunction(() => document.title.startsWith('•'), { timeout: TIMEOUT_MS });
-  library.write('mine/skirt.slayout', `${library.read('mine/skirt.slayout') ?? ''}\n`);
+  cloud.write('mine/skirt.slayout', `${cloud.read('mine/skirt.slayout') ?? ''}\n`);
   await pressWithMod(layout.page, 's');
   await waitForStatus(layout.page, `skirt.slayout ${CHANGED}`);
   await statusButton(layout.page, 'Open that version');
@@ -165,13 +165,13 @@ try {
   await set.page.keyboard.type('Anna');
   await set.page.keyboard.press('Enter');
   await waitForData(set.page, 'undo', 'Change name');
-  library.remove('mine/set.slm');
+  cloud.remove('mine/set.slm');
   await pressWithMod(set.page, 's');
   await waitForStatus(set.page, `set.slm ${GONE}`);
   await statusButton(set.page, 'Save as…');
   await saveAsNamed(set.page, 'anna');
   await waitForStatus(set.page, 'Saved anna.slm');
-  assert.ok(library.read('mine/anna.slm')?.includes('Anna') === true, 'the work kept');
+  assert.ok(cloud.read('mine/anna.slm')?.includes('Anna') === true, 'the work kept');
   await set.page.close();
 
   // A file saved that is not there (409) and names looked up (404) are answers the test asks for
@@ -181,7 +181,7 @@ try {
     'no unexpected errors on the page',
   );
   console.log(
-    'Library changed: said a file deleted or moved in cloud storage was no longer there and kept the work with ' +
+    'Cloud changed: said a file deleted or moved in cloud storage was no longer there and kept the work with ' +
       'Save as; opened the version changed there after asking, then saved over it; in Design, Publish and ' +
       'Measurements.',
   );

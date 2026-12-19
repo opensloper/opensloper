@@ -1,7 +1,7 @@
 // A stand-in for a storage server, for the browser tests: the storage API of
 // documents/design/web-version.md (A storage server) over files kept in
 // memory, with storage.json beside the app. It is just enough to drive the
-// apps' library (src/ui/libraryStorage.ts) through every answer the API
+// apps' cloud storage (src/ui/cloudStorage.ts) through every answer the API
 // gives, with the rule that a pattern or layout names only files in its own
 // folder; a host's real server is not part of this repository.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -15,7 +15,7 @@ interface Version {
   text: string;
 }
 
-export class FakeLibrary {
+export class FakeCloud {
   signedIn = true;
   // The host's page for the user's files, which storage.json names when given
   manage: string | undefined;
@@ -26,7 +26,7 @@ export class FakeLibrary {
   private readonly files = new Map<string, Version[]>();
   private next = 1;
 
-  // Puts a file in the library as another client would, as a new version
+  // Puts a file in cloud storage as another client would, as a new version
   write(path: string, text: string): string {
     const version = `v${String(this.next++)}`;
     this.files.set(path, [...(this.files.get(path) ?? []), { version, text }]);
@@ -61,7 +61,7 @@ export class FakeLibrary {
     if (url.pathname.endsWith('/storage.json')) {
       send(response, 200, {
         api: API,
-        name: 'Test Library',
+        name: 'Test Cloud',
         signIn: SIGN_IN,
         ...(this.manage === undefined ? {} : { manage: this.manage }),
       });

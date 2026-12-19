@@ -1,6 +1,6 @@
 // A cloud storage file named in an app's address (?open=PATH, issue #465),
 // as a host's own pages link to one, against the stand-in server
-// (fakeLibrary.ts). Each app opens a file of its kind, with the files it
+// (fakeCloud.ts). Each app opens a file of its kind, with the files it
 // names found beside it, and the address loses the parameter; a path with
 // spaces and accents opens; a file not there, a path that breaks the rules
 // and a file of another kind are said, and the app starts as usual; signed
@@ -11,28 +11,28 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { FakeLibrary } from './fakeLibrary.ts';
+import { FakeCloud } from './fakeCloud.ts';
 import { launchBrowser, serveApp, waitForData, waitForStatus, watchProblems } from './browser.ts';
 
 const EXAMPLES = '../docs/examples';
 // A folder and file with spaces and accents
 const ACCENTED = 'Kunden/Zoë Müller/bodice buttons.sloper';
 
-const library = new FakeLibrary();
+const cloud = new FakeCloud();
 const bodice = await readFile(join(EXAMPLES, 'bodice-block/bodice-buttons.sloper'), 'utf8');
 const bodiceSet = await readFile(join(EXAMPLES, 'bodice-block/bodice.slm'), 'utf8');
 const skirt = await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.sloper'), 'utf8');
 const sizes = await readFile(join(EXAMPLES, 'measurements/size-table.slm'), 'utf8');
 const layout = await readFile(join(EXAMPLES, 'circle-skirt/circle-skirt.slayout'), 'utf8');
-library.write(ACCENTED, bodice);
-library.write('Kunden/Zoë Müller/bodice.slm', bodiceSet);
-library.write('mine/circle-skirt.sloper', skirt.replace('"../measurements/size-table.slm"', '"size-table.slm"'));
-library.write('mine/size-table.slm', sizes);
-library.write('mine/skirt.slayout', layout);
+cloud.write(ACCENTED, bodice);
+cloud.write('Kunden/Zoë Müller/bodice.slm', bodiceSet);
+cloud.write('mine/circle-skirt.sloper', skirt.replace('"../measurements/size-table.slm"', '"size-table.slm"'));
+cloud.write('mine/size-table.slm', sizes);
+cloud.write('mine/skirt.slayout', layout);
 
-const design = await serveApp({ handle: library.handle });
-const publish = await serveApp({ root: 'out/publish', handle: library.handle });
-const measurements = await serveApp({ root: 'out/measurements', handle: library.handle });
+const design = await serveApp({ handle: cloud.handle });
+const publish = await serveApp({ root: 'out/publish', handle: cloud.handle });
+const measurements = await serveApp({ root: 'out/measurements', handle: cloud.handle });
 // The build's own storage.json, {}: no cloud storage
 const plain = await serveApp();
 const browser = await launchBrowser();
@@ -86,11 +86,11 @@ try {
   await waitForStatus(missing, 'mine/gone.sloper was not opened: it is not in cloud storage');
   assertForgotten(missing);
   await missing.close();
-  const before = library.requests.length;
+  const before = cloud.requests.length;
   const outside = await visit(address(design.port, '../mine/circle-skirt.sloper'));
   await waitForStatus(outside, '../mine/circle-skirt.sloper was not opened: it is not in cloud storage');
   assert.ok(
-    library.requests.slice(before).every((request) => !request.startsWith('GET file')),
+    cloud.requests.slice(before).every((request) => !request.startsWith('GET file')),
     'such a path never asked for',
   );
   await outside.close();
@@ -105,7 +105,7 @@ try {
   await wrongSet.close();
 
   // Signed out: Sign in comes back to the app with the path, and the file opens
-  library.signedIn = false;
+  cloud.signedIn = false;
   const signedOut = await visit(address(design.port, ACCENTED));
   await waitForStatus(signedOut, `Sign in to cloud storage to open ${ACCENTED}`);
   assertForgotten(signedOut);
@@ -117,7 +117,7 @@ try {
   assert.equal(signIn.pathname, '/sign-in/', 'the host sign-in page');
   const next = signIn.searchParams.get('next') ?? '';
   assert.equal(new URL(next, signIn).searchParams.get('open'), ACCENTED, 'next keeps the path');
-  library.signedIn = true;
+  cloud.signedIn = true;
   // As the host's sign-in page sends the user back
   await signedOut.goto(new URL(next, `http://127.0.0.1:${String(design.port)}`).href);
   await waitForData(signedOut, 'ready', 'true');
@@ -125,10 +125,10 @@ try {
   await signedOut.close();
 
   // A server in trouble offers Try again
-  library.broken.add('mine/circle-skirt.sloper');
+  cloud.broken.add('mine/circle-skirt.sloper');
   const broken = await visit(address(design.port, 'mine/circle-skirt.sloper'));
   await waitForStatus(broken, 'mine/circle-skirt.sloper was not opened: cloud storage cannot be reached');
-  library.broken.clear();
+  cloud.broken.clear();
   await broken.click('#status button');
   await waitForStatus(broken, 'Measurements from size-table.slm');
 
@@ -163,7 +163,7 @@ try {
     'no unexpected errors on the page',
   );
   console.log(
-    'Library open: opened a pattern, a layout, a pattern to start a layout and a set from the address; opened a ' +
+    'Cloud open: opened a pattern, a layout, a pattern to start a layout and a set from the address; opened a ' +
       'path with spaces and accents; said a file was missing, a path broke the rules and a file was of another ' +
       'kind; signed in and came back to the file; tried again when the server was in trouble; still offered work ' +
       'left over; said the host had no cloud storage.',

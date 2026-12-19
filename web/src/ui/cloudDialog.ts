@@ -1,18 +1,18 @@
-// The library dialog: Open and Save for a library on a storage server
-// (libraryStorage.ts). It shows who is signed in, or how to sign in, and the
+// The cloud storage dialog: Open and Save for cloud storage on a storage server
+// (cloudStorage.ts). It shows who is signed in, or how to sign in, and the
 // folders and files of a folder, with Up, so the user opens a file or names
 // one to save. "On this computer…" turns to the user's machine instead.
-import type { LibraryClient, Listing } from './libraryStorage.ts';
+import type { CloudClient, Listing } from './cloudStorage.ts';
 import { STRINGS } from './strings.ts';
 
 // A file chosen: its path and the version it is at, or null for a new one
-export interface LibraryChoice {
+export interface CloudChoice {
   path: string;
   version: string | null;
 }
 
 // The user's machine chosen instead, or undefined when the dialog is cancelled
-export type DialogResult = LibraryChoice | 'local' | undefined;
+export type DialogResult = CloudChoice | 'local' | undefined;
 
 // Characters a name may not hold, as no file system on the desktop takes them
 // oxlint-disable-next-line no-control-regex
@@ -34,9 +34,9 @@ export function managePage(manage: URL, path: string): URL {
   return page;
 }
 
-export class LibraryDialog {
-  private readonly client: LibraryClient;
-  private readonly libraryName: string;
+export class CloudDialog {
+  private readonly client: CloudClient;
+  private readonly cloudName: string;
   private readonly signInAddress: URL;
   private readonly dialog: HTMLDialogElement;
   private readonly title: HTMLElement;
@@ -54,46 +54,46 @@ export class LibraryDialog {
   private extensions: string[] = [];
   private folder = '';
   private listing: Listing | undefined;
-  private selected: LibraryChoice | undefined;
+  private selected: CloudChoice | undefined;
   private finish: ((result: DialogResult) => void) | undefined;
 
   // Manage is the host's page for the user's files, when it has one
-  constructor(client: LibraryClient, libraryName: string, signIn: URL, manage: URL | undefined) {
+  constructor(client: CloudClient, cloudName: string, signIn: URL, manage: URL | undefined) {
     this.client = client;
-    this.libraryName = libraryName;
+    this.cloudName = cloudName;
     this.signInAddress = signIn;
     const make = document.createElement.bind(document);
     this.dialog = make('dialog');
-    this.dialog.className = 'library-dialog';
+    this.dialog.className = 'cloud-dialog';
     this.title = make('h2');
     const whoRow = make('div');
-    whoRow.className = 'library-who';
+    whoRow.className = 'cloud-who';
     this.who = make('span');
-    this.who.className = 'library-status';
+    this.who.className = 'cloud-status';
     this.signInLink = make('a');
-    this.signInLink.className = 'library-sign-in';
-    this.signInLink.textContent = STRINGS.librarySignIn;
+    this.signInLink.className = 'cloud-sign-in';
+    this.signInLink.textContent = STRINGS.cloudSignIn;
     this.signInLink.target = '_blank';
     this.signInLink.rel = 'noopener';
-    this.retryButton = this.button(STRINGS.libraryTryAgain, 'library-retry', () => {
+    this.retryButton = this.button(STRINGS.cloudTryAgain, 'cloud-retry', () => {
       this.run(this.refresh());
     });
     whoRow.append(this.who, this.signInLink, this.retryButton);
     const pathRow = make('div');
-    pathRow.className = 'library-path';
-    this.upButton = this.button(STRINGS.libraryUp, 'library-up', () => {
+    pathRow.className = 'cloud-path';
+    this.upButton = this.button(STRINGS.cloudUp, 'cloud-up', () => {
       this.run(this.show(this.folder.split('/').slice(0, -1).join('/')));
     });
-    this.upButton.title = STRINGS.libraryUpHint;
+    this.upButton.title = STRINGS.cloudUpHint;
     this.here = make('span');
     pathRow.append(this.upButton, this.here);
     this.list = make('ul');
-    this.list.className = 'library-list';
+    this.list.className = 'cloud-list';
     this.list.setAttribute('role', 'listbox');
     this.nameRow = make('label');
-    this.nameRow.className = 'library-name';
+    this.nameRow.className = 'cloud-name';
     this.nameBox = make('input');
-    this.nameBox.id = 'library-name';
+    this.nameBox.id = 'cloud-name';
     this.nameBox.type = 'text';
     this.nameBox.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
@@ -101,31 +101,31 @@ export class LibraryDialog {
         this.run(this.confirm());
       }
     });
-    this.nameRow.append(STRINGS.libraryName, this.nameBox);
+    this.nameRow.append(STRINGS.cloudName, this.nameBox);
     this.notes = make('p');
-    this.notes.className = 'library-notes';
-    const local = this.button(STRINGS.libraryThisComputer, 'library-local', () => {
+    this.notes.className = 'cloud-notes';
+    const local = this.button(STRINGS.cloudThisComputer, 'cloud-local', () => {
       this.end('local');
     });
-    local.title = STRINGS.libraryThisComputerHint;
+    local.title = STRINGS.cloudThisComputerHint;
     // Folders, moving, deleting and earlier versions are the host's pages' job
-    const manageButton = this.button(STRINGS.libraryManage, 'library-manage', () => {
+    const manageButton = this.button(STRINGS.cloudManage, 'cloud-manage', () => {
       if (manage !== undefined) {
         window.open(managePage(manage, this.folder), '_blank', 'noopener');
       }
     });
-    manageButton.title = STRINGS.libraryManageHint;
+    manageButton.title = STRINGS.cloudManageHint;
     manageButton.hidden = manage === undefined;
-    const cancel = this.button(STRINGS.libraryCancel, 'library-cancel', () => {
+    const cancel = this.button(STRINGS.cloudCancel, 'cloud-cancel', () => {
       this.end(undefined);
     });
-    this.confirmButton = this.button('', 'library-confirm default', () => {
+    this.confirmButton = this.button('', 'cloud-confirm default', () => {
       this.run(this.confirm());
     });
     const buttons = make('div');
-    buttons.className = 'library-buttons';
+    buttons.className = 'cloud-buttons';
     const spacer = make('span');
-    spacer.className = 'library-spacer';
+    spacer.className = 'cloud-spacer';
     buttons.append(local, manageButton, spacer, cancel, this.confirmButton);
     this.dialog.append(this.title, whoRow, pathRow, this.list, this.nameRow, this.notes, buttons);
     // Escape, or closed by the browser; a close of our own may arrive after
@@ -165,8 +165,8 @@ export class LibraryDialog {
     this.extensions = extensions;
     this.folder = folder;
     this.title.textContent =
-      mode === 'open' ? STRINGS.libraryOpenTitle(this.libraryName) : STRINGS.librarySaveTitle(this.libraryName);
-    this.confirmButton.textContent = mode === 'open' ? STRINGS.libraryOpen : STRINGS.librarySave;
+      mode === 'open' ? STRINGS.cloudOpenTitle(this.cloudName) : STRINGS.cloudSaveTitle(this.cloudName);
+    this.confirmButton.textContent = mode === 'open' ? STRINGS.cloudOpen : STRINGS.cloudSave;
     this.nameRow.hidden = mode === 'open';
     this.nameBox.value = name;
     const next = new URL(this.signInAddress);
@@ -201,17 +201,17 @@ export class LibraryDialog {
     this.setSignedIn(false);
     const session = await this.client.session();
     if (session.state === 'out') {
-      this.who.textContent = STRINGS.librarySignInAbout(this.libraryName);
+      this.who.textContent = STRINGS.cloudSignInAbout(this.cloudName);
       this.signInLink.hidden = false;
       this.retryButton.hidden = false;
       return;
     }
     if (session.state === 'unreachable') {
-      this.who.textContent = STRINGS.libraryUnreachable(this.libraryName);
+      this.who.textContent = STRINGS.cloudUnreachable(this.cloudName);
       this.retryButton.hidden = false;
       return;
     }
-    this.who.textContent = STRINGS.librarySignedInAs(session.user);
+    this.who.textContent = STRINGS.cloudSignedInAs(session.user);
     this.setSignedIn(true);
     await this.show(this.folder);
   }
@@ -237,17 +237,17 @@ export class LibraryDialog {
         await this.show('');
         return;
       }
-      this.setNotes(STRINGS.libraryUnreachable(this.libraryName));
+      this.setNotes(STRINGS.cloudUnreachable(this.cloudName));
       return;
     }
     this.folder = folder;
     this.listing = listing;
     this.selected = undefined;
-    this.here.textContent = folder === '' ? this.libraryName : `${this.libraryName} / ${folder.split('/').join(' / ')}`;
+    this.here.textContent = folder === '' ? this.cloudName : `${this.cloudName} / ${folder.split('/').join(' / ')}`;
     this.upButton.disabled = folder === '';
     const items: HTMLLIElement[] = [];
     for (const name of listing.folders) {
-      const item = this.item(`${name}/`, 'library-folder');
+      const item = this.item(`${name}/`, 'cloud-folder');
       item.dataset.folder = folder === '' ? name : `${folder}/${name}`;
       item.addEventListener('click', () => {
         this.run(this.show(item.dataset.folder ?? ''));
@@ -258,7 +258,7 @@ export class LibraryDialog {
       if (!this.extensions.some((extension) => file.name.toLowerCase().endsWith(extension))) {
         continue;
       }
-      const item = this.item(file.name, 'library-file');
+      const item = this.item(file.name, 'cloud-file');
       item.dataset.path = file.path;
       item.addEventListener('click', () => {
         this.select(item, { path: file.path, version: file.version });
@@ -273,7 +273,7 @@ export class LibraryDialog {
       items.push(item);
     }
     if (items.length === 0) {
-      items.push(this.item(STRINGS.libraryEmpty, 'library-empty'));
+      items.push(this.item(STRINGS.cloudEmpty, 'cloud-empty'));
     }
     this.list.replaceChildren(...items);
   }
@@ -286,7 +286,7 @@ export class LibraryDialog {
     return item;
   }
 
-  private select(item: HTMLLIElement, choice: LibraryChoice): void {
+  private select(item: HTMLLIElement, choice: CloudChoice): void {
     for (const each of this.list.querySelectorAll('[aria-selected="true"]')) {
       each.setAttribute('aria-selected', 'false');
     }
@@ -303,12 +303,12 @@ export class LibraryDialog {
     }
     const path = pathFor(this.folder, this.nameBox.value, this.extensions[0] ?? '');
     if (path === undefined) {
-      this.setNotes(STRINGS.libraryBadName);
+      this.setNotes(STRINGS.cloudBadName);
       return;
     }
     // A file already there is replaced only when the user agrees, from the version it is at
     const existing = await this.client.get(path);
-    if (existing !== undefined && !window.confirm(STRINGS.libraryReplace(path.split('/').at(-1) ?? path))) {
+    if (existing !== undefined && !window.confirm(STRINGS.cloudReplace(path.split('/').at(-1) ?? path))) {
       return;
     }
     this.end({ path, version: existing?.version ?? null });
