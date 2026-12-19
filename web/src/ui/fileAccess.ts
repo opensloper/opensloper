@@ -37,6 +37,8 @@ interface PermissionMethods {
 export const PATTERN_EXTENSION = '.sloper';
 export const MEASUREMENTS_EXTENSION = '.slm';
 export const LAYOUT_EXTENSION = '.slayout';
+// A fit view's extension has two parts, so a name is matched on its end, not split at its last dot
+export const FIT_VIEW_EXTENSION = '.fitview.json';
 const PATTERN_TYPE = (): PickerType => ({
   description: STRINGS.patternFiles,
   accept: { 'application/json': [PATTERN_EXTENSION] },
@@ -49,9 +51,15 @@ const LAYOUT_TYPE = (): PickerType => ({
   description: STRINGS.layoutFileType,
   accept: { 'application/json': [LAYOUT_EXTENSION] },
 });
+// Any JSON, as the viewer's own file input takes, since a fit view renamed is still one
+const FIT_VIEW_TYPE = (): PickerType => ({
+  description: STRINGS.drapeViewFileType,
+  accept: { 'application/json': ['.json'] },
+});
 // The pickers remember the folder last used under these
 const PATTERNS_ID = 'patterns';
 const MEASUREMENTS_ID = 'measurements';
+const FIT_VIEWS_ID = 'fit-views';
 
 function isFilePickers(value: object): value is FilePickers {
   return ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].every(
@@ -262,6 +270,23 @@ export class FileAccess implements Storage {
       const [handle] = await this.pickers.showOpenFilePicker({
         id: MEASUREMENTS_ID,
         types: [MEASUREMENTS_TYPE()],
+        ...startAt(startIn),
+      });
+      return handle;
+    } catch (error: unknown) {
+      if (cancelled(error)) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  // A fit view; undefined when cancelled
+  async openFitView(startIn: StoredFile | undefined): Promise<FileSystemFileHandle | undefined> {
+    try {
+      const [handle] = await this.pickers.showOpenFilePicker({
+        id: FIT_VIEWS_ID,
+        types: [FIT_VIEW_TYPE()],
         ...startAt(startIn),
       });
       return handle;

@@ -31,6 +31,10 @@ The editor runs in the browser, since sending every drag to the server would mak
   - To work out the maps itself, the browser would need the drape file, every pattern and its measurements, the scene, the pieces OBJ, the result and the mesher.
   - A fit view holds what is needed to look, already worked out, and no pattern. So a fit can be shared without the pattern.
 - **Opening.** Open… or a file dropped on the page. Nothing is uploaded.
+  - Where the host offers cloud storage (A storage server, below), Open… is the cloud storage dialog, which lists only fit views, with On this computer… beside it (issue #467). Without it, Open… is the browser's file chooser.
+  - `?open=PATH` opens a fit view in cloud storage, as in the other apps (Opening from an address, below).
+  - It only reads: it has no Save and no Manage file….
+  - A name's extension is matched on its end, as `.fitview.json` has two parts.
   - The engine checks the file's schema and limits with the Automation API's `validate`, which takes a file's `text` and answers as `opensloper-cli validate --json` does.
   - The page then reads the JSON itself, as it holds only meshes, numbers and text.
 - **The 3D view** draws the draped copies and the body with WebGL: one shader with a colour for each vertex, and a depth buffer.
@@ -232,7 +236,12 @@ File watching is dropped on the web. File formats do not change.
 - **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
-- **Files are checked.** The server accepts only the OpenSloper files their extension names (`.sloper`, `.slm`, `.slayout`) and stores them as they are.
+- **Files are checked.** The server accepts only the OpenSloper files their extension names (`.sloper`, `.slm`, `.slayout`, `.sdrape`, `.fitview.json`) and stores them as they are.
+- **A garment's whole folder** (issue #467). Drape files (`.sdrape`) and fit views (`.fitview.json`) are kept, so a folder holds the drape and its fit too.
+  - Nothing on the web opens a `.sdrape`. It is kept so the folder is complete, and opened in the desktop drape app.
+  - The drape viewer opens fit views from cloud storage.
+  - A server may keep only a fit view's newest version, as it can be exported again.
+  - A fit view can be large (the viewer takes up to 256 MB), so a server's size limit for them may need to be higher than for patterns.
 - **One folder.** A file and the files it names are kept in one folder, so a folder can be copied, moved or exported with no link broken (issue #464). A server may refuse a file whose references have a folder in them or are absolute, with 422 `invalid`. The apps show its message. Files on the computer may still name files anywhere, and the file formats do not change.
 
 The storage API, at the address `api` gives. Bodies are JSON; an error is a status with `{"error": code, "message": text}`.

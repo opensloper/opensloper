@@ -7,7 +7,14 @@
 // library dialog, through the machine's own storage. The apps name no
 // particular service.
 import { baseName } from './download.ts';
-import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION, relativePath, walkPath } from './fileAccess.ts';
+import {
+  FIT_VIEW_EXTENSION,
+  LAYOUT_EXTENSION,
+  MEASUREMENTS_EXTENSION,
+  PATTERN_EXTENSION,
+  relativePath,
+  walkPath,
+} from './fileAccess.ts';
 import { LibraryDialog, managePage, pathFor } from './libraryDialog.ts';
 import {
   isLibraryFile,
@@ -342,6 +349,14 @@ export class LibraryStorage implements Storage {
   async openMeasurements(startIn: StoredFile | undefined): Promise<StoredFile | undefined> {
     const [file] = await this.openOne([MEASUREMENTS_EXTENSION], startIn, async (local) => {
       const chosen = await this.local.openMeasurements(local);
+      return chosen === undefined ? [] : [chosen];
+    });
+    return file;
+  }
+
+  async openFitView(startIn: StoredFile | undefined): Promise<StoredFile | undefined> {
+    const [file] = await this.openOne([FIT_VIEW_EXTENSION], startIn, async (local) => {
+      const chosen = await this.local.openFitView(local);
       return chosen === undefined ? [] : [chosen];
     });
     return file;

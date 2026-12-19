@@ -9,13 +9,20 @@
 // piece's flat map, its mesh as drafted, shows under the list (flatMap.ts).
 // Examples… opens the user guide's fit view. Once loaded, the viewer works
 // offline, as the other web apps do.
+// Where the host offers cloud storage (storage.json), Open… is its dialog,
+// with On this computer… beside it, and ?open=PATH opens a fit view kept
+// there, as in the other apps (issue #467). The viewer only reads: it has no
+// Save. Without cloud storage, Open… is the browser's file chooser.
 // Nothing leaves the machine: the file is read in the browser.
 import { Engine } from '../engine/engine.ts';
 import { stringsField } from '../engine/replies.ts';
 import { baseName } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
+import { LibraryStorage } from '../ui/libraryStorage.ts';
 import { keepOffline } from '../ui/offline.ts';
+import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
+import { createStorage, type Storage, type StoredFile } from '../ui/storage.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { DRAPE_VIEWS, type DrapeView, ZOOM_STEP } from '../editor/drapeCamera.ts';
 import {
@@ -68,6 +75,18 @@ const legendLabels = element('legend-labels', HTMLElement);
 
 function showMessage(text: string): void {
   message.textContent = text;
+}
+
+// A message with buttons after it, as the other apps' status bars
+function showActions(text: string, actions: [caption: string, action: () => void][]): void {
+  message.replaceChildren(text);
+  for (const [caption, action] of actions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = caption;
+    button.addEventListener('click', action);
+    message.append(' ', button);
+  }
 }
 
 function showFailure(error: unknown): void {
@@ -157,6 +176,11 @@ const VIEW_CAPTIONS: Record<DrapeView, () => string> = {
 
 class DrapeViewer {
   private readonly engine: Engine;
+  // The host's cloud storage, with the computer beside it; undefined without
+  // one, when Open… is the browser's file chooser
+  private readonly cloud: Storage | undefined;
+  // Where the fit view open came from, where Open… starts next
+  private openedFrom: StoredFile | undefined;
   private view: FitView | undefined;
   private scene: FitScene | undefined;
   // Undefined when the browser cannot draw in WebGL
@@ -173,14 +197,19 @@ class DrapeViewer {
   // A file is being read and checked
   private busy = false;
 
-  constructor(engine: Engine) {
+  constructor(engine: Engine, cloud: Storage | undefined) {
     this.engine = engine;
+    this.cloud = cloud;
   }
 
   start(): void {
     toolbar.append(
       iconButton('folder-open', STRINGS.open, STRINGS.drapeViewOpenHint, () => {
-        openInput.click();
+        if (this.cloud === undefined) {
+          openInput.click();
+        } else {
+          this.openStored(this.cloud).catch(showFailure);
+        }
       }),
     );
     toolbar.append(this.exampleBox());
@@ -231,9 +260,29 @@ class DrapeViewer {
     this.showView();
   }
 
-  // Reads File, has the engine check it, and shows it; a file that is not a
-  // fit view leaves the one open as it was
-  async open(file: File): Promise<void> {
+  // The cloud storage dialog, or On this computer…
+  private async openStored(cloud: Storage): Promise<void> {
+    const chosen = await cloud.openFitView(this.openedFrom);
+    if (chosen !== undefined) {
+      await this.open(await cloud.read(chosen), chosen);
+    }
+  }
+
+  // The fit view in cloud storage that the address names (?open=PATH)
+  async openAddressed(path: string): Promise<void> {
+    const got = await readAddressed(this.cloud, path, () => {
+      this.openAddressed(path).catch(showFailure);
+    });
+    if ('file' in got) {
+      await this.open(got.file, got.handle);
+    } else {
+      showActions(got.problem, got.action === undefined ? [] : [got.action]);
+    }
+  }
+
+  // Reads File, from Handle where a storage gave it, has the engine check it,
+  // and shows it; a file that is not a fit view leaves the one open as it was
+  async open(file: File, handle?: StoredFile): Promise<void> {
     if (this.busy) {
       return;
     }
@@ -256,6 +305,7 @@ class DrapeViewer {
         return;
       }
       this.view = parseFitView(text);
+      this.openedFrom = handle;
       this.chosen = -1;
       this.scene = buildFitScene(this.view);
       if (!hasEase(this.view) && this.colourBy === 'ease') {
@@ -469,7 +519,10 @@ async function main(): Promise<void> {
   // Before anything shows its text
   await loadStrings(engine);
   document.title = STRINGS.drapeViewApp;
-  new DrapeViewer(engine).start();
+  // Only cloud storage changes Open…: on the computer alone the viewer keeps its file chooser
+  const files = await createStorage();
+  const viewer = new DrapeViewer(engine, files instanceof LibraryStorage ? files : undefined);
+  viewer.start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {
       title: STRINGS.drapeViewApp,
@@ -485,6 +538,11 @@ async function main(): Promise<void> {
   });
   showMessage('');
   document.body.dataset.ready = 'true';
+  const path = pathFromAddress();
+  if (path !== undefined) {
+    // Undefined without cloud storage, which readAddressed says
+    await viewer.openAddressed(path);
+  }
 }
 
 main().catch(showFailure);
