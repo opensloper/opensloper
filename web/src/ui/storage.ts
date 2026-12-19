@@ -95,6 +95,8 @@ export interface Storage {
   openOtherPattern(startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
   // A measurement file
   openMeasurements(startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
+  // A fit view, for the drape viewer
+  openFitView(startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
   // Where to save a new file
   chooseSave(suggestedName: string, kind: FileKind, startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
 

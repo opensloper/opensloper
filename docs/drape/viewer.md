@@ -21,9 +21,13 @@ app writes one with File → Export Fit View… once a drape has been draped in
 Blender (see [Sharing the fit](blender.md#sharing-the-fit)).
 
 - **Open…** takes a fit view, or drop one anywhere on the page.
+- On a site with cloud storage, **Open…** opens a fit view kept there, or
+  one from your computer with **On this computer…**. A link with `?open=`
+  and the fit view's path opens it straight away.
 - **Examples** opens the skirt block tutorial's drape. It is also here to
   download: [skirt-block.fitview.json](../examples/skirt-block/skirt-block.fitview.json).
 - The file is read in the browser. Nothing is uploaded.
+- The viewer only shows a fit view. It cannot change or save one.
 - A fit view holds no pattern, formulas or measurements. It may hold the
   body, if it was exported with one.
 

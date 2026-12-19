@@ -9,21 +9,32 @@
 // view, or whose name is not JSON, is refused with the open one kept, and
 // a file dropped on the page opens as Open… does. SCREENSHOT, as in
 // design.ts, keeps the page at the end.
+// With cloud storage, on the stand-in server (fakeLibrary.ts, issue #467),
+// Open… is its dialog, which lists fit views only, and On this computer…
+// opens one from the machine; ?open=PATH opens one kept there, says a file
+// of another kind, and signed out, Sign in comes back with the path. With
+// none, ?open= says the site has no cloud storage.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Page } from 'puppeteer-core';
+import type { Browser, Page } from 'puppeteer-core';
+import { FakeLibrary } from './fakeLibrary.ts';
 import {
   assertUpdateHidden,
   assertExamplesAfterOpen,
   checkHelp,
   launchBrowser,
+  openInDialog,
+  queuePicks,
   serveApp,
+  standInPickers,
   status,
   waitForData,
+  waitForDialog,
   waitForStatus,
   watchProblems,
+  writeOpfs,
 } from './browser.ts';
 
 // A copy of the format's example (Sloper.Core.FileInfo)
@@ -106,6 +117,100 @@ async function pieceList(page: Page): Promise<{ name: string; color: string; sum
 
 async function pressed(page: Page): Promise<string[]> {
   return page.$$eval('#pieces button', (buttons) => buttons.map((button) => button.getAttribute('aria-pressed') ?? ''));
+}
+
+const OPEN_HINT = 'Open a fit view (.fitview.json), which the drape app exports';
+const CLOUD_VIEW = 'mine/skirt.fitview.json';
+
+function address(port: number, path: string): string {
+  return `http://127.0.0.1:${String(port)}/?open=${encodeURIComponent(path)}`;
+}
+
+// Fit views in cloud storage: opened through its dialog and by address
+async function cloudStorage(browser: Browser): Promise<void> {
+  const library = new FakeLibrary();
+  library.write(CLOUD_VIEW, fitView('Skirt'));
+  library.write('mine/skirt.sloper', '{}');
+  const cloud = await serveApp({ root: 'out/drape', handle: library.handle });
+  // The build's own storage.json, {}: no cloud storage
+  const plain = await serveApp({ root: 'out/drape' });
+  const watched: string[][] = [];
+  const visit = async (at: string): Promise<Page> => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1200, height: 800 });
+    watched.push(watchProblems(page));
+    await page.evaluateOnNewDocument(standInPickers);
+    await page.goto(at);
+    await waitForData(page, 'ready', 'true');
+    return page;
+  };
+  try {
+    // Open… is the dialog, listing fit views and not other files
+    const page = await visit(`http://127.0.0.1:${String(cloud.port)}/`);
+    await page.click(`#toolbar button[title="${OPEN_HINT}"]`);
+    await waitForDialog(page);
+    await page.waitForSelector('.library-list li[data-folder="mine"]');
+    await page.click('.library-list li[data-folder="mine"]');
+    await page.waitForSelector(`.library-list li[data-path="${CLOUD_VIEW}"]`);
+    assert.deepEqual(
+      await page.$$eval('.library-list li.library-file', (items) => items.map((item) => item.textContent)),
+      ['skirt.fitview.json'],
+      'only fit views listed',
+    );
+    await openInDialog(page, [], CLOUD_VIEW);
+    await waitForStatus(page, 'Opened skirt.fitview.json: 2 pieces at frame 120');
+    await waitForData(page, 'pieces', '2');
+    assert.equal(await page.title(), 'skirt.fitview.json — OpenSloper Drape Viewer');
+    // On this computer… opens one from the machine
+    await writeOpfs(page, 'here/bare.fitview.json', bareFitView());
+    await queuePicks(page, 'here/bare.fitview.json');
+    await page.click(`#toolbar button[title="${OPEN_HINT}"]`);
+    await waitForDialog(page);
+    await page.click('.library-local');
+    await waitForStatus(page, 'Opened bare.fitview.json: 1 pieces at frame 80');
+    assert.equal(await page.$('#toolbar button[title="Save"]'), null, 'no Save');
+    await page.close();
+
+    // By address, which loses the parameter
+    const addressed = await visit(address(cloud.port, CLOUD_VIEW));
+    await waitForStatus(addressed, 'Opened skirt.fitview.json: 2 pieces at frame 120');
+    assert.equal(new URL(addressed.url()).searchParams.has('open'), false, 'open taken from the address');
+    await addressed.close();
+    const wrongKind = await visit(address(cloud.port, 'mine/skirt.sloper'));
+    await waitForStatus(wrongKind, 'skirt.sloper is not a fit view (.fitview.json)');
+    await wrongKind.close();
+
+    // Signed out: Sign in comes back with the path, and the fit view opens
+    library.signedIn = false;
+    const signedOut = await visit(address(cloud.port, CLOUD_VIEW));
+    await waitForStatus(signedOut, `Sign in to cloud storage to open ${CLOUD_VIEW}`);
+    const [request] = await Promise.all([
+      signedOut.waitForRequest((each) => new URL(each.url()).pathname === '/sign-in/'),
+      signedOut.click('#status button'),
+    ]);
+    const next = new URL(request.url()).searchParams.get('next') ?? '';
+    assert.equal(new URL(next, request.url()).searchParams.get('open'), CLOUD_VIEW, 'next keeps the path');
+    library.signedIn = true;
+    await signedOut.goto(new URL(next, `http://127.0.0.1:${String(cloud.port)}`).href);
+    await waitForData(signedOut, 'ready', 'true');
+    await waitForStatus(signedOut, 'Opened skirt.fitview.json: 2 pieces at frame 120');
+    await signedOut.close();
+
+    // No cloud storage on this host: said
+    const none = await visit(address(plain.port, CLOUD_VIEW));
+    await waitForStatus(none, `${CLOUD_VIEW} was not opened: this site has no cloud storage`);
+    await none.close();
+
+    // Signed out (401) and the stand-in's missing sign-in page (404) are answers the test asks for
+    assert.deepEqual(
+      watched.flat().filter((problem) => !/the server responded with a status of (401|404)/u.test(problem)),
+      [],
+      'no unexpected errors on the cloud storage pages',
+    );
+  } finally {
+    cloud.close();
+    plain.close();
+  }
 }
 
 const folder = await mkdtemp(join(tmpdir(), 'opensloper-drape-'));
@@ -244,7 +349,8 @@ try {
     await page.screenshot({ path: `${process.env.SCREENSHOT ?? ''}.png` });
   }
   assert.deepEqual(problems, [], `no page errors; status ${await status(page)}`);
-  console.log('Drape viewer passed');
+  await cloudStorage(browser);
+  console.log('Drape viewer passed, with cloud storage');
 } finally {
   await browser.close();
   app.close();

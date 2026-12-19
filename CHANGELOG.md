@@ -18,6 +18,7 @@ Changed, Fixed and Removed under each version.
 - The web apps say cloud storage where they said library.
 - On a site with cloud storage, a link to a web app with `?open=` and a file's path in cloud storage opens that file, so the site's own pages can link to your files. Signed out, the app offers to sign in and then opens it (#465).
 - On a site with cloud storage and pages of its own for your files, the web apps link to those pages: **Manage files…** in the cloud storage dialog, at the folder shown, and **Manage file…** in each app's toolbar, at the file open, for its earlier versions, moving and deleting (#466).
+- On a site with cloud storage, the web drape viewer opens fit views kept there, from **Open…** or a link with `?open=`, and cloud storage can keep a garment's drape files and fit views beside its patterns (#467).
 - When a file open in a web app was moved, renamed, deleted or changed in cloud storage meanwhile, saving it says so and offers **Save as…** to keep your work, and, for a file changed there, **Open that version** (#466).
 
 ## 0.14.0 — 2026-12-17

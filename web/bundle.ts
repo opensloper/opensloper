@@ -199,6 +199,7 @@ await mkdir(DRAPE, { recursive: true });
 await bundle(['src/drape/main.ts', 'src/engine/worker.ts'], DRAPE);
 await copyFile('src/drape/index.html', join(DRAPE, 'index.html'));
 await copyFile('src/ui/help.css', join(DRAPE, 'help.css'));
+await copyFile('src/ui/libraryDialog.css', join(DRAPE, 'libraryDialog.css'));
 await copyFile(ENGINE, join(DRAPE, 'engine_lib.wasm'));
 await cp('../data/icons', join(DRAPE, 'icons'), { recursive: true });
 await copyExamples(

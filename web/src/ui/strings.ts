@@ -723,6 +723,7 @@ export const STRINGS = {
   drapeViewOpenHint: 'Sloper.API.WebText.rsDrapeViewOpenHint',
   drapeViewEmpty: 'Sloper.API.WebText.rsDrapeViewEmpty',
   drapeViewNotAView: (name: string): string => fill('Sloper.API.WebText.rsDrapeViewNotAView', name),
+  drapeViewFileType: 'Sloper.API.WebText.rsDrapeViewFileType',
   drapeViewTooLarge: (name: string, megabytes: number): string =>
     fill('Sloper.API.WebText.rsDrapeViewTooLarge', name, megabytes),
   drapeViewOpened: (name: string, pieces: number, frame: number): string =>
