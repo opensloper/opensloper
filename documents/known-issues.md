@@ -74,3 +74,19 @@ Found 2026-11-07, with Lazarus 4.8, FPC 3.2.2 and Qt 5.15 on Linux (Qt5 widgetse
 ```
 
 It was built into a private copy of Lazarus 4.8 and tried on Xvfb: after Escape, Ctrl+Q, Ctrl+Z and tool keys worked from the File and Edit menus, keys still reached the canvas as before, and Down still opened the menu from keyboard mode. The `qt6` widgetset's `qtwidgets.pas` drops non-spontaneous key events the same way (also around line 2754), so it probably needs the same change; that was not tried. Until Lazarus has a fix, the workaround is a second Escape or a click on the canvas.
+
+## Qt: a number field turned off and on again keeps grey text
+
+Found 2026-12-16 in the drape app's Properties tab (issue #439), with Lazarus 4.8, FPC 3.2.2 and Qt 5.15 on Linux (Qt5 widgetset), on Xvfb. Not tried with Qt6 or on other platforms.
+
+A `TFloatSpinEdit` (or `TSpinEdit`) turned off and then on again can keep the grey text of a field turned off. It works as normal, and its background is white. In the drape app it happened every time when choosing Torso front in the Zone box: Round, Spin and Layer turned on with grey numbers.
+
+**Cause, as far as it was traced.**
+- When a widget with an LCL palette is turned off, `TQtWidget.EventFilter` (`QEventEnabledChange`, issue #25922 in its comments) writes the disabled grey into the spin box's palette, Active group included. Turning it on puts the text colour back (`setInitialFontColor`).
+- The spin box's own palette was right after it was turned on again: black Active text.
+- Its `QLineEdit` child still had grey Active text. Its palette's resolve mask said Text and PlaceholderText were its own, so it no longer followed the spin box.
+- What gave the line edit those roles was not found. The LCL sets palettes only through `TQtWidgetPalette`, on the spin box itself.
+- It depends on timing: debug code that read the line edit (`TQtAbstractSpinBox.LineEdit`) and its palette in each refresh made it go away. Reading `SelStart` instead did not.
+- A small LCL program did not show it. It turned spin edits off and on directly, after a font colour change, on a `clWindow` panel, with a parent colour change while off, and off before their panel was first shown. So there is no report upstream yet.
+
+**Workaround.** `SetSpinEnabled` in `Sloper.UI.SpinFields` turns a field on or off. On Qt, turning one on gives its line edit an empty palette, so it takes the spin box's again. The drape and publish apps use it wherever a number field is turned on and off. There is no automated test: the test program has no LCL. It was checked on Xvfb, where the drape steps went from grey numbers every time to black every time.
