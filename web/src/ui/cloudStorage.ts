@@ -29,6 +29,8 @@ import {
 import { STRINGS } from './strings.ts';
 
 const CONFIG_FILE = 'storage.json';
+// How long the app waits for it as it opens before starting without cloud storage
+const CONFIG_TIMEOUT_MS = 5000;
 const EXTENSIONS: Record<FileKind, string> = {
   pattern: PATTERN_EXTENSION,
   measurements: MEASUREMENTS_EXTENSION,
@@ -88,7 +90,9 @@ let cloudConfig: Promise<CloudConfig | undefined> | undefined;
 
 // The host's storage.json, or undefined when it offers no cloud storage: the
 // build's own, {}, or none, or one that cannot be read (as offline) or names
-// another origin. Read once, as the storage and the settings both need it.
+// another origin, or one not all there within CONFIG_TIMEOUT_MS, so a stalled
+// host never keeps the app from opening. Read once, as the storage and the
+// settings both need it.
 export async function readCloudConfig(): Promise<CloudConfig | undefined> {
   cloudConfig ??= fetchCloudConfig();
   return cloudConfig;
@@ -97,7 +101,12 @@ export async function readCloudConfig(): Promise<CloudConfig | undefined> {
 async function fetchCloudConfig(): Promise<CloudConfig | undefined> {
   let data: unknown;
   try {
-    const response = await fetch(CONFIG_FILE, { cache: 'no-store', credentials: 'same-origin' });
+    const response = await fetch(CONFIG_FILE, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      // Covers reading the body too
+      signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),
+    });
     if (!response.ok) {
       return undefined;
     }
