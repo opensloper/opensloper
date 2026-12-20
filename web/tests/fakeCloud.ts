@@ -7,6 +7,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const API = '/api/storage/';
+// Where the host gives the user's settings, when storage.json names it
+export const SETTINGS = '/api/settings/';
 const SIGN_IN = '/sign-in/';
 const CSRF_TOKEN = 'test-csrf-token';
 
@@ -19,6 +21,10 @@ export class FakeCloud {
   signedIn = true;
   // The host's page for the user's files, which storage.json names when given
   manage: string | undefined;
+  // The user's settings as the host gives them, by SETTINGS when storage.json
+  // names it: the text and the status, 401 when signed out
+  settings: string | undefined;
+  settingsStatus = 200;
   // The paths whose reads fail, as when the server is in trouble
   readonly broken = new Set<string>();
   // Every request, as METHOD path?query, for the tests to look over
@@ -64,7 +70,15 @@ export class FakeCloud {
         name: 'Test Cloud',
         signIn: SIGN_IN,
         ...(this.manage === undefined ? {} : { manage: this.manage }),
+        ...(this.settings === undefined ? {} : { settings: SETTINGS }),
       });
+      return true;
+    }
+    if (url.pathname === SETTINGS) {
+      this.requests.push(`${request.method ?? ''} settings`);
+      const status = this.signedIn ? this.settingsStatus : 401;
+      response.writeHead(status, { 'Content-Type': 'application/json' });
+      response.end(status === 200 ? (this.settings ?? '') : JSON.stringify({ error: 'refused', message: 'Refused' }));
       return true;
     }
     if (!url.pathname.startsWith(API)) {

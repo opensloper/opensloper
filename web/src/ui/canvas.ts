@@ -73,6 +73,7 @@ import {
   type SuggestPreview,
 } from './patternPainter.ts';
 import { isMac } from './shortcuts.ts';
+import type { Preferences } from '../editor/preferences.ts';
 
 // A press that moves further than this, in pixels, is a drag, not a click
 const DRAG_THRESHOLD = 4;
@@ -291,7 +292,13 @@ export class PatternCanvas implements CanvasToolHost {
     this.documentChanged(changes);
   };
 
-  constructor(element: HTMLCanvasElement, document: PatternDocument, tables: Tables, events: CanvasEvents) {
+  constructor(
+    element: HTMLCanvasElement,
+    document: PatternDocument,
+    tables: Tables,
+    preferences: Preferences,
+    events: CanvasEvents,
+  ) {
     this.element = element;
     this.document = document;
     this.generation = document.state.generation;
@@ -301,7 +308,7 @@ export class PatternCanvas implements CanvasToolHost {
     if (context === null) {
       throw new Error('the browser cannot draw on a canvas');
     }
-    this.painter = new PatternPainter(context);
+    this.painter = new PatternPainter(context, preferences);
     for (const name of SNAP_TOOLS) {
       this.tools.set(name, new SnapTool(this, name));
     }

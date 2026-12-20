@@ -21,7 +21,8 @@ import type {
   ScenePiece,
   Tables,
 } from '../editor/scene.ts';
-import { DEFAULT_GRID_STEPS, gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
+import { gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
+import { styleDashes, type Preferences } from '../editor/preferences.ts';
 import type { EndGrip } from '../editor/endGrips.ts';
 import type { Rect2, Vec2, ViewTransform } from '../editor/view.ts';
 import { SNAP_RING_RADIUS, snapRingHandle } from '../editor/snapRing.ts';
@@ -275,8 +276,12 @@ export class PatternPainter {
   private noteFrames: Rect2[] = [];
   private state: PaintState | undefined;
 
-  constructor(context: CanvasRenderingContext2D) {
+  // The user's grid steps and role styles
+  private readonly preferences: Preferences;
+
+  constructor(context: CanvasRenderingContext2D, preferences: Preferences) {
     this.context = context;
+    this.preferences = preferences;
   }
 
   // Starts a frame of width by height CSS pixels on blank paper
@@ -289,12 +294,12 @@ export class PatternPainter {
     this.context.fillRect(0, 0, width, height);
   }
 
-  // The grid in the pattern's unit, at the desktop's default step, its lines
+  // The grid in the pattern's unit, at the user's step for it, its lines
   // counted in whole steps from the origin so major lines stay put, as
   // TPatternPainter.DrawGrid
   drawGrid(unit: MeasureUnit): void {
     const view = this.paintState().view;
-    const spacing = gridSpacing(view.scale * MILLIMETRES_PER_UNIT[unit], DEFAULT_GRID_STEPS[unit], unit);
+    const spacing = gridSpacing(view.scale * MILLIMETRES_PER_UNIT[unit], this.preferences.gridSteps[unit], unit);
     const step = spacing.minor * MILLIMETRES_PER_UNIT[unit];
     const perMajor = Math.max(1, Math.round(spacing.labelled / spacing.minor));
     const first = view.toModel({ x: 0, y: 0 });
@@ -1116,6 +1121,14 @@ export class PatternPainter {
         color = hexColor(role.color);
         width = MARKING_LINE_WIDTH;
       }
+      // The user's style for the role, as TPatternPainter draws it
+      const style = this.preferences.roleStyles.get(edge.role);
+      if (style !== undefined && style.color !== '') {
+        color = hexColor(style.color);
+      }
+      if (style !== undefined && style.width > 0) {
+        width = style.width;
+      }
       color = inkFor(edge, color);
       const gap = edge.slot * COINCIDENT_GAP;
       this.tracePolyline(edge.line, { x: edge.normal.x * gap, y: edge.normal.y * gap });
@@ -1131,7 +1144,10 @@ export class PatternPainter {
       }
       context.strokeStyle = css(color);
       context.lineWidth = width;
-      if (edge.role === 'construction') {
+      const chosen = styleDashes(style?.dash ?? 'default', width);
+      if (chosen !== undefined) {
+        context.setLineDash(chosen);
+      } else if (edge.role === 'construction') {
         context.setLineDash(CONSTRUCTION_DASH.map((length) => length * width));
       } else {
         context.setLineDash((role?.dashes ?? []).map((length) => length * DASH_PIXELS_PER_MILLIMETRE));

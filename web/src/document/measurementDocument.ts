@@ -150,13 +150,15 @@ export class MeasurementDocument {
   private readonly listeners: MeasurementListener[] = [];
   private current: MeasurementState = EMPTY;
   private opened = 0;
-  private shownIn: MeasureUnit = 'mm';
+  private shownIn: MeasureUnit;
 
   // The file's name as the user chose it; '' before anything is open
   fileName = '';
 
-  constructor(engine: Engine) {
+  // Values show in Unit until showIn changes it
+  constructor(engine: Engine, unit: MeasureUnit = 'mm') {
     this.engine = engine;
+    this.shownIn = unit;
   }
 
   get state(): Readonly<MeasurementState> {

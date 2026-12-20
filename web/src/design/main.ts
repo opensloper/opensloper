@@ -39,6 +39,8 @@ import {
   type WriteFailure,
   writeFailed,
 } from '../ui/storage.ts';
+import { loadPreferences } from '../ui/userSettings.ts';
+import { DEFAULT_PREFERENCES, type Preferences } from '../editor/preferences.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MeasurementsPanel } from '../ui/measurementsPanel.ts';
 import { ObjectsPanel } from '../ui/objectsPanel.ts';
@@ -398,9 +400,18 @@ class DesignApp {
   private readonly about: AboutInfo;
   // The guided tour running, if any
   private readonly tour: TourController;
+  // The user's, from the host, when it keeps them (userSettings.ts)
+  private readonly preferences: Preferences | undefined;
 
-  constructor(engine: Engine, tables: Tables, about: AboutInfo, storage: Storage | undefined) {
+  constructor(
+    engine: Engine,
+    tables: Tables,
+    about: AboutInfo,
+    storage: Storage | undefined,
+    preferences: Preferences | undefined,
+  ) {
     this.files = storage;
+    this.preferences = preferences;
     this.document = new PatternDocument(engine);
     this.tables = tables;
     this.about = about;
@@ -435,7 +446,7 @@ class DesignApp {
     const annotations = toggleButton(ICONS.annotations, STRINGS.annotations, STRINGS.annotationsHint, true, (show) => {
       this.run(this.canvas.setAnnotations(show));
     });
-    this.canvas = new PatternCanvas(canvasElement, this.document, tables, {
+    this.canvas = new PatternCanvas(canvasElement, this.document, tables, preferences ?? DEFAULT_PREFERENCES, {
       message: showMessage,
       selectionChanged: (ids) => {
         document.body.dataset.selection = ids.join(' ');
@@ -862,6 +873,11 @@ class DesignApp {
   }
 
   async start(): Promise<void> {
+    // The empty pattern is in the user's unit, as the desktop's first is
+    const unit = this.preferences?.measureUnit ?? 'mm';
+    if (unit !== 'mm') {
+      await this.document.call('editor_new', { units: unit });
+    }
     await this.document.refresh();
     this.updateState();
     this.autosave.start();
@@ -1026,13 +1042,17 @@ class DesignApp {
     });
   }
 
-  // File > New, in the unit asked for, the open pattern's at first; the file,
-  // measurement file and folder of the pattern open are forgotten
+  // File > New, in the unit asked for: at first the user's when the host
+  // gives it, else the open pattern's. The file, measurement file and folder
+  // of the pattern open are forgotten
   private async newPattern(): Promise<void> {
     if (!this.mayDropChanges()) {
       return;
     }
-    const units = await chooseNewUnit(this.tables.newPattern, this.shownScene?.unit ?? 'mm');
+    const units = await chooseNewUnit(
+      this.tables.newPattern,
+      this.preferences?.measureUnit ?? this.shownScene?.unit ?? 'mm',
+    );
     if (units === undefined) {
       return;
     }
@@ -2300,7 +2320,8 @@ async function main(): Promise<void> {
   const about = parseAbout(await engine.call('editor_about'));
   const tables = await engine.call('editor_tables');
   readTextLimits(tables);
-  const app = new DesignApp(engine, parseTables(tables), about, await createStorage());
+  const preferences = await loadPreferences(engine);
+  const app = new DesignApp(engine, parseTables(tables), about, await createStorage(), preferences);
   await app.start();
   toolbar.append(
     helpBox(

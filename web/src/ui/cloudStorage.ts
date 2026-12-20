@@ -58,6 +58,8 @@ export interface CloudConfig {
   signIn: URL;
   // The host's page for the user's files, when it has one
   manage: URL | undefined;
+  // Where the host gives the user's settings, when it keeps them (userSettings.ts)
+  settings: URL | undefined;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -81,10 +83,18 @@ function sameOrigin(address: unknown): URL | undefined {
   }
 }
 
+// The host's storage.json, read once for the page
+let cloudConfig: Promise<CloudConfig | undefined> | undefined;
+
 // The host's storage.json, or undefined when it offers no cloud storage: the
 // build's own, {}, or none, or one that cannot be read (as offline) or names
-// another origin
+// another origin. Read once, as the storage and the settings both need it.
 export async function readCloudConfig(): Promise<CloudConfig | undefined> {
+  cloudConfig ??= fetchCloudConfig();
+  return cloudConfig;
+}
+
+async function fetchCloudConfig(): Promise<CloudConfig | undefined> {
   let data: unknown;
   try {
     const response = await fetch(CONFIG_FILE, { cache: 'no-store', credentials: 'same-origin' });
@@ -104,9 +114,10 @@ export async function readCloudConfig(): Promise<CloudConfig | undefined> {
   if (api === undefined || signIn === undefined || name === undefined || !api.pathname.endsWith('/')) {
     return undefined;
   }
-  // Optional, and left out when it names another origin
+  // Optional, and left out when they name another origin
   const manage = sameOrigin(data.manage);
-  return { api, name, signIn, manage };
+  const settings = sameOrigin(data.settings);
+  return { api, name, signIn, manage, settings };
 }
 
 export type Session = { state: 'in'; user: string } | { state: 'out' } | { state: 'unreachable' };
