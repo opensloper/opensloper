@@ -57,6 +57,10 @@ A square that measures 98.5 mm across, printed with no correction, needs
 100 / 98.5 = 1.015 across. The factors belong to your printer, so every layout
 uses them.
 
+The web app prints with your factors where the site you use keeps your
+settings in your account (see [Preferences](../getting-started/index.md#preferences)),
+else with none.
+
 ## Information block and notes
 
 Two tabs set what prints besides the pieces.

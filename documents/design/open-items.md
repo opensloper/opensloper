@@ -33,8 +33,9 @@ Agreed, but not built.
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
   - Each CAD item ships in both apps in the same PR, or the PR says what the web still lacks.
 
-- **Preferences in the web editor**: the grid's step per unit, whether the rulers show (for now they show at each start) and printer calibration.
-  - They wait for web accounts (see Roadmap), as they are saved in the user's account. Until then the web apps have no preferences.
+- **More web settings.** A host that keeps the user's settings gives the web apps the desktop's preferences (issue #485), read only. Still left:
+  - Whether the rulers and the other canvas buttons show. They last for the session.
+  - Changing the settings in the apps themselves. For now the host's own page changes them.
 
 **Publish app**
 
