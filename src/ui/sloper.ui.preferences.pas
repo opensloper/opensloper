@@ -438,7 +438,7 @@ begin
   Rows := AddRows(Group);
   for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
   begin
-    FGridEdits[AUnit] := NewSpin(IntPower(10, -GRID_DECIMALS[AUnit]), MAX_GRID_STEP / MILLIMETRES_PER_UNIT[AUnit], GRID_INCREMENTS[AUnit],
+    FGridEdits[AUnit] := NewSpin(MIN_GRID_STEPS[AUnit], MAX_GRID_STEP / MILLIMETRES_PER_UNIT[AUnit], GRID_INCREMENTS[AUnit],
       GRID_DECIMALS[AUnit]);
     AddRow(Rows, UNIT_CAPTIONS[AUnit], FGridEdits[AUnit]);
   end;
