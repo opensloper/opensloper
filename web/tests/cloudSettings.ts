@@ -2,7 +2,8 @@
 // server (fakeCloud.ts): with `settings` in storage.json, a signed-in user's
 // unit, grid step and role colour show in Design and the unit in
 // Measurements, and Publish reads them for its calibration. Without it, or
-// signed out, refused or malformed, the defaults, with no error. The Drape
+// signed out, refused, malformed, too long, never answered or endless, the
+// defaults, with no error, so a stalled host never keeps an app from opening. The Drape
 // viewer never asks, and no app sends settings back.
 import assert from 'node:assert/strict';
 import type { Page } from 'puppeteer-core';
@@ -14,6 +15,8 @@ const USER_SETTINGS = JSON.stringify({
   measureUnit: 'in',
   roleStyles: { construction: { color: RED, width: 3 } },
 });
+// The user's settings with more after them than the app reads
+const TOO_LONG = JSON.stringify({ measureUnit: 'in', notes: 'x'.repeat(300 * 1024) });
 // A grid step far wider than the default, in the default unit
 const WIDE_GRID = JSON.stringify({ gridSteps: { mm: 50 } });
 // The canvas's paper, as PAPER in patternPainter.ts
@@ -167,9 +170,13 @@ try {
     ['refused', (): void => void (cloud.settingsStatus = 500)],
     ['malformed', (): void => void (cloud.settings = '{"measureUnit": "in", ')],
     ['out of range', (): void => void (cloud.settings = '{"measureUnit": "furlong", "gridSteps": {"mm": -5}}')],
+    ['too long', (): void => void (cloud.settings = TOO_LONG)],
+    ['never answered', (): void => void (cloud.settingsAnswer = 'never')],
+    ['endless', (): void => void (cloud.settingsAnswer = 'endless')],
   ] as const) {
     cloud.signedIn = true;
     cloud.settingsStatus = 200;
+    cloud.settingsAnswer = 'once';
     cloud.settings = USER_SETTINGS;
     change();
     // Each in turn, as they share the stand-in
@@ -183,6 +190,7 @@ try {
   }
   cloud.signedIn = true;
   cloud.settingsStatus = 200;
+  cloud.settingsAnswer = 'once';
   cloud.settings = USER_SETTINGS;
 
   // The Drape viewer never asks

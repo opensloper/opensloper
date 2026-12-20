@@ -25,6 +25,8 @@ export class FakeCloud {
   // names it: the text and the status, 401 when signed out
   settings: string | undefined;
   settingsStatus = 200;
+  // How the settings are answered: at once, never, or as an endless stream
+  settingsAnswer: 'once' | 'never' | 'endless' = 'once';
   // The paths whose reads fail, as when the server is in trouble
   readonly broken = new Set<string>();
   // Every request, as METHOD path?query, for the tests to look over
@@ -76,6 +78,23 @@ export class FakeCloud {
     }
     if (url.pathname === SETTINGS) {
       this.requests.push(`${request.method ?? ''} settings`);
+      if (this.settingsAnswer === 'never') {
+        // Held open until the page gives up on it
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        return true;
+      }
+      if (this.settingsAnswer === 'endless') {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        const chunk = ' '.repeat(64 * 1024);
+        const more = (): void => {
+          if (!response.destroyed && response.write(chunk)) {
+            setImmediate(more);
+          }
+        };
+        response.on('drain', more);
+        more();
+        return true;
+      }
       const status = this.signedIn ? this.settingsStatus : 401;
       response.writeHead(status, { 'Content-Type': 'application/json' });
       response.end(status === 200 ? (this.settings ?? '') : JSON.stringify({ error: 'refused', message: 'Refused' }));

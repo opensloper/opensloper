@@ -237,7 +237,7 @@ File watching is dropped on the web. File formats do not change.
 - **The user's settings** (issue #485). An optional `settings` in `storage.json` gives the address where the host serves the user's settings, so Design, Publish and Measurements start the same on any machine the user signs in on. The Drape viewer leaves them out.
   - It must be on the same origin, as `signIn` must. Without it, or on another origin, the apps use their own defaults and ask nothing.
   - Each app reads them once as it opens (`ui/userSettings.ts`), with the site's cookies, and hands them to the engine (`editor_preferences`). A change on the host's page applies at the app's next open.
-  - Signed out, offline, or a refused, malformed or over-long answer (over 256 KB): the apps work as without settings, with no error shown.
+  - Signed out, offline, or a refused, malformed or over-long answer (over 256 KB, which stops the reading), or none within 5 seconds: the apps work as without settings, with no error shown. So a stalled host never keeps an app from opening.
   - Read only: the apps never send settings back. A change made in an app, such as Show in or the Rulers button, lasts for the session, and the next open starts from the host's settings again.
   - Settings are changed only on the host's own page. Keeping changes made in the web apps would mean storing them in the browser (cookies or the like), which needs the user's agreement before the apps are used.
   - The service worker answers only for the app's own files, so it never keeps the answer.
