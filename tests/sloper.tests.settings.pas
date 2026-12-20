@@ -52,6 +52,7 @@ type
     procedure TestPreferenceDefaults;
     procedure TestPreferencesRoundTrip;
     procedure TestUnusablePreferencesAreIgnored;
+    procedure TestPreferencesFromText;
     procedure TestSavingPreferencesKeepsTheRest;
     procedure TestSavingPreferencesLeavesUnreadableFile;
     procedure TestCorrectedCalibration;
@@ -452,6 +453,33 @@ begin
   finally
     FreeAndNil(Other);
   end;
+end;
+
+// The web's preferences, from a host: the file's names, without its format
+procedure TTestSettings.TestPreferencesFromText;
+var
+  Preferences: TPreferences;
+begin
+  Preferences := PreferencesFromText('{"measureUnit": "cm", "gridSteps": {"cm": 1, "in": -1}, "calibrationX": 1.02,' +
+    ' "calibrationY": 0.98, "roleStyles": {"stitch": {"color": "#112233", "dash": "dot", "width": 3}},' +
+    ' "garmentShading": false, "garmentShadeStrength": 7, "unknown": 1}');
+  AssertTrue('unit', Preferences.MeasureUnit = muCentimetre);
+  AssertNear('grid step', 1, Preferences.GridSteps[muCentimetre]);
+  AssertNear('out of range: the default', DEFAULT_GRID_STEPS[muInch], Preferences.GridSteps[muInch]);
+  AssertNear('across', 1.02, Preferences.Calibration.X);
+  AssertNear('down', 0.98, Preferences.Calibration.Y);
+  AssertEquals('colour', '#112233', Preferences.RoleStyles[erStitch].Color);
+  AssertTrue('dash', Preferences.RoleStyles[erStitch].Dash = rdsDot);
+  AssertNear('width', 3, Preferences.RoleStyles[erStitch].Width);
+  AssertFalse('shading', Preferences.GarmentShading);
+  AssertNear('strength out of range', DEFAULT_GARMENT_SHADE_STRENGTH, Preferences.GarmentShadeStrength);
+  Preferences := PreferencesFromText('not JSON');
+  AssertTrue('broken: the defaults', Preferences.MeasureUnit = muMillimetre);
+  AssertNear('not calibrated', 1, Preferences.Calibration.X);
+  Preferences := PreferencesFromText('[1, 2]');
+  AssertTrue('not an object: the defaults', Preferences.GarmentShading);
+  Preferences := PreferencesFromText('');
+  AssertNear('nothing: the defaults', DEFAULT_GRID_STEPS[muMillimetre], Preferences.GridSteps[muMillimetre]);
 end;
 
 procedure TTestSettings.TestUnusablePreferencesAreIgnored;

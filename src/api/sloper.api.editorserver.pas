@@ -33,7 +33,7 @@ uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
-  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert, Sloper.API.TourSession;
+  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert, Sloper.API.TourSession, Sloper.Core.Settings;
 
 type
   TEditorApiServer = class(TApiServer)
@@ -80,6 +80,9 @@ type
     FPublish: TPublishApiServer;
     FTour: TTourSession;
     FMeasurements: TMeasurementsApiServer;
+    // The user's preferences, as editor_preferences last gave them, else the defaults
+    FPreferences: TPreferences;
+    function DoPreferences(Params: TJSONObject): TJSONData;
     // The Garment tab's scene: as the canvas shows the pieces, of the call's material
     function GarmentScene(Params: TJSONObject): TGarmentScene;
     function DoGarment(Params: TJSONObject): TJSONData;
@@ -540,6 +543,16 @@ resourcestring
   rsEditorMeasurementsEmpty = 'File > Measurements > New Set: the text of an empty measurement file, to write and use; ' +
     'changes nothing.';
   rsEditorMeasurementsEmptyReturns = '`text`';
+  rsEditorPreferences = 'Takes the user''s preferences, which a web host keeps, for this session: the Garment tab''s ' +
+    'lighting, the calibration printing uses, and the rest for the app to use. They are checked as the desktop''s ' +
+    'settings file is: an unknown key is left, and a value out of range, or text that is not a JSON object, keeps ' +
+    'its default. Without text, the defaults.';
+  rsEditorPreferencesText = 'A JSON object with the settings file''s names: `measureUnit`, `gridSteps`, `roleStyles`, ' +
+    '`calibrationX` and `calibrationY`, `garmentShading`, `garmentLightAngle` and `garmentShadeStrength`';
+  rsEditorPreferencesReturns = 'The preferences as checked: `measureUnit` (mm, cm or in); `gridSteps`, the grid''s step ' +
+    'in each unit''s own numbers, by unit; `roleStyles`, by role, each with `color` (#RRGGBB, empty for the role''s own), ' +
+    '`dash` (default, solid, dash, dot or dashDot) and `width` (pixels, 0 for the role''s own); `calibrationX`, ' +
+    '`calibrationY`; `garmentShading`, `garmentLightAngle` (degrees) and `garmentShadeStrength` (0 to 1)';
   rsEditorAbout = 'Help > About and User Guide: the version, and where the user guide and the source code are';
   rsEditorAboutReturns = '`version`, `guide` (the user guide''s address) and `source` (the source code''s)';
   rsEditorMeasurementsSave = 'Makes the unsaved edits to the measurement set and gives the file''s new contents back ' +
@@ -749,7 +762,7 @@ uses
   Sloper.Editor.Completion, Sloper.Editor.ObjectList,
   Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
   Sloper.Editor.ContextMenu,
-  Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.Seam, Sloper.Core.Settings, Sloper.Core.Measurements, Sloper.Editor.PropertyRows,
+  Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.Seam, Sloper.Core.Measurements, Sloper.Editor.PropertyRows,
   Sloper.Editor.FeatureForms, Sloper.Editor.MaterialList, Sloper.Core.Units, base64, Sloper.Core.PatternSources, Sloper.Core.Fragment,
   Sloper.Core.VariableImport, Sloper.API.Shapes,
   Sloper.Output.DraftSVG, Sloper.Output.Layout, Sloper.Output.LayoutPDF, Sloper.Core.TypeChange, Sloper.Output.GarmentSVG,
@@ -989,6 +1002,8 @@ begin
     AddApiMethod(Built, 'editor_strings', rsEditorStrings, rsEditorStringsReturns, True);
     AddApiMethod(Built, 'editor_measurements_empty', rsEditorMeasurementsEmpty, rsEditorMeasurementsEmptyReturns, True);
     AddApiMethod(Built, 'editor_about', rsEditorAbout, rsEditorAboutReturns, True);
+    AddApiMethod(Built, 'editor_preferences', rsEditorPreferences, rsEditorPreferencesReturns);
+    AddApiParam(Built, 'text', apText, False, rsEditorPreferencesText);
     AddApiMethod(Built, 'editor_measurements_save', rsEditorMeasurementsSave, rsEditorMeasurementsSaveReturns);
     AddApiParam(Built, 'file', apText, False, rsEditorMeasurementsFile);
     AddApiMethod(Built, 'editor_measurements_revert', rsEditorMeasurementsRevert, rsEditorMeasurementsRevertReturns);
@@ -2568,6 +2583,7 @@ begin
     Layout.Output.Paper := Paper;
     Layout.PlaceNewPieces;
     Layout.UseDefaultTitle;
+    Layout.Calibration := FPreferences.Calibration;
     Refusal := Layout.Refusal;
     if Refusal <> '' then
       Exit(TJSONObject.Create(['done', False, 'reason', Refusal]));
@@ -2648,7 +2664,7 @@ begin
   Shown := '';
   if Index >= 0 then
     Shown := Document.Pattern.Materials[Index].Name;
-  Result := TJSONObject.Create(['svg', GarmentToSVG(Scene, DefaultGarmentLight), 'bounds', Bounds, 'pieces', Pieces,
+  Result := TJSONObject.Create(['svg', GarmentToSVG(Scene, GarmentLightOf(FPreferences)), 'bounds', Bounds, 'pieces', Pieces,
     'notes', TextsToJSON(Scene.Notes), 'materials', Materials, 'material', Shown]);
 end;
 
@@ -2923,7 +2939,39 @@ end;
 procedure TEditorApiServer.AfterConstruction;
 begin
   inherited AfterConstruction;
+  FPreferences := DefaultPreferences;
   Document.AddListener(@DocumentChanged);
+end;
+
+function PreferencesToJSON(const Preferences: TPreferences): TJSONObject;
+var
+  AUnit: TMeasureUnit;
+  Role: TEdgeRole;
+  Steps, Styles: TJSONObject;
+  Style: TRoleDisplayStyle;
+begin
+  Steps := TJSONObject.Create;
+  for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
+    Steps.Add(MEASURE_UNIT_NAMES[AUnit], ReportFloat(Preferences.GridSteps[AUnit]));
+  Styles := TJSONObject.Create;
+  for Role := Low(TEdgeRole) to High(TEdgeRole) do
+  begin
+    Style := Preferences.RoleStyles[Role];
+    Styles.Add(EDGE_ROLE_NAMES[Role], TJSONObject.Create(['color', Style.Color, 'dash', DASH_STYLE_NAMES[Style.Dash], 'width',
+      ReportFloat(Style.Width)]));
+  end;
+  Result := TJSONObject.Create(['measureUnit', MEASURE_UNIT_NAMES[Preferences.MeasureUnit], 'gridSteps', Steps, 'roleStyles',
+    Styles, 'calibrationX', ReportFloat(Preferences.Calibration.X), 'calibrationY', ReportFloat(Preferences.Calibration.Y),
+    'garmentShading', Preferences.GarmentShading, 'garmentLightAngle', ReportFloat(Preferences.GarmentLightAngle),
+    'garmentShadeStrength', ReportFloat(Preferences.GarmentShadeStrength)]);
+end;
+
+function TEditorApiServer.DoPreferences(Params: TJSONObject): TJSONData;
+begin
+  FPreferences := PreferencesFromText(Params.Get('text', ''));
+  if Assigned(FPublish) then
+    FPublish.Calibration := FPreferences.Calibration;
+  Result := PreferencesToJSON(FPreferences);
 end;
 
 destructor TEditorApiServer.Destroy;
@@ -4048,6 +4096,7 @@ begin
     'editor_measurement_set': Result := DoMeasurementSet(Params);
     'editor_measurements_save': Result := DoMeasurementsSave(Params);
     'editor_measurements_empty': Result := EmptySetToJSON;
+    'editor_preferences': Result := DoPreferences(Params);
     'editor_about': Result := TJSONObject.Create(['version', APP_VERSION, 'guide', USER_GUIDE_URL, 'source', SOURCE_URL]);
     'editor_strings': Result := TJSONObject.Create(['strings', ProjectStringsToJSON]);
     'editor_measurements_revert': Result := DoMeasurementsRevert;
@@ -4092,7 +4141,10 @@ begin
       else if StartsStr(PUBLISH_PREFIX, Method) then
       begin
         if not Assigned(FPublish) then
+        begin
           FPublish := TPublishApiServer.Create;
+          FPublish.Calibration := FPreferences.Calibration;
+        end;
         Result := FPublish.CallMethod(Method, Params);
       end
       else if StartsStr(MEASUREMENTS_PREFIX, Method) then
