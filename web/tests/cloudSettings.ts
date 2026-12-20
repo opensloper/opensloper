@@ -1,9 +1,9 @@
 // The user's settings from the host (issue #485), against the stand-in
 // server (fakeCloud.ts): with `settings` in storage.json, a signed-in user's
 // unit, grid step and role colour show in Design and the unit in
-// Measurements; without it, or signed out, refused or malformed, the
-// defaults, with no error. The Drape viewer never asks, and no app sends
-// settings back.
+// Measurements, and Publish reads them for its calibration. Without it, or
+// signed out, refused or malformed, the defaults, with no error. The Drape
+// viewer never asks, and no app sends settings back.
 import assert from 'node:assert/strict';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
@@ -26,6 +26,7 @@ const cloud = new FakeCloud();
 const design = await serveApp({ handle: cloud.handle });
 const measurements = await serveApp({ root: 'out/measurements', handle: cloud.handle });
 const drape = await serveApp({ root: 'out/drape', handle: cloud.handle });
+const publish = await serveApp({ root: 'out/publish', handle: cloud.handle });
 const browser = await launchBrowser();
 const watched: string[][] = [];
 
@@ -144,6 +145,17 @@ try {
   assert.equal(mine.showIn, 'in', 'Show in at the unit chosen');
   assert.ok(mine.red > 0, 'construction lines in the colour chosen');
 
+  // Publish asks too, as it prints with the calibration (the engine's tests
+  // check the print)
+  const before = cloud.requests.length;
+  const layouts = await visit(publish.port);
+  await layouts.close();
+  assert.deepEqual(
+    cloud.requests.slice(before).filter((request) => request.endsWith(' settings')),
+    ['GET settings'],
+    'Publish',
+  );
+
   // The user's grid step
   cloud.settings = WIDE_GRID;
   const wide = await look();
@@ -196,4 +208,5 @@ try {
   design.close();
   measurements.close();
   drape.close();
+  publish.close();
 }

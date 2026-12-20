@@ -22,6 +22,7 @@ Changed, Fixed and Removed under each version.
 - On Linux, a number field in the drape and publish apps that was turned off and on again, such as Round the body when a zone is chosen, could keep the grey text of a field turned off (#439).
 - On a site with cloud storage, the web drape viewer opens fit views kept there, from **Open…** or a link with `?open=`, and cloud storage can keep a garment's drape files and fit views beside its patterns (#467).
 - When a file open in a web app was moved, renamed, deleted or changed in cloud storage meanwhile, saving it says so and offers **Save as…** to keep your work, and, for a file changed there, **Open that version** (#466).
+- On a site that keeps your settings in your account, the web Design, Publish and Measurements apps start with them when you are signed in: the unit for new patterns and measurement tables, the grid spacing, the line styles, the printer calibration and the Garment tab's shading. They are changed on the site's own page (#485).
 
 ## 0.14.0 — 2026-12-17
 

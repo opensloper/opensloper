@@ -19,6 +19,7 @@ import {
   type WriteFailure,
   writeFailed,
 } from '../ui/storage.ts';
+import { loadPreferences } from '../ui/userSettings.ts';
 import { keepOffline } from '../ui/offline.ts';
 import type { Vec2 } from '../editor/view.ts';
 import { Engine } from '../engine/engine.ts';
@@ -1318,6 +1319,8 @@ async function main(): Promise<void> {
       stringField(record, 'keys') ?? '',
     ]),
   );
+  // The engine prints with the user's calibration; the app needs nothing else of them
+  await loadPreferences(engine);
   new PublishApp(engine, shortcuts, await createStorage()).start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {

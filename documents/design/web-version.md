@@ -109,6 +109,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | --- | --- |
 | `editor_tool_snap`, `editor_tool_click` | A tool's snap and click (`ToolEdits`) |
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
+| `editor_preferences` | The user's settings from the host, checked as the desktop's settings file is (`PreferencesFromText`), kept for the session and given back. The engine lights the Garment tab and prints with them itself |
 | `editor_new` | File > New: an empty pattern in the unit given, with no file, measurements or history. Its button and box are `editor_tables`' `newPattern` |
 | `editor_convert_plan`, `editor_convert_units` | Tools > Convert Pattern Units (`Sloper.Editor.UnitChoice`, which the desktop's box uses too): the units to convert to, the box's texts, and a row for each number the formulas leave open, its role as the user's `marks` settle it, asked again after each mark; then the conversion, one undo step. The item's caption is `editor_tables`' `convertUnits` |
 | `editor_seam_suggestions`, `editor_add_seams` | Tools > Suggest Seams: the pairs `SuggestSeams` finds, worded as the desktop's list (`SuggestionCaption`), then those ticked added as one undo step and selected (`AddSuggestedSeams` in `Sloper.Editor.ToolEdits`, which the desktop runs too). The button's caption, hint and icon are `editor_tables`' `suggestSeams` |
@@ -233,6 +234,12 @@ File watching is dropped on the web. File formats do not change.
 
 - **Turning it on.** The host replaces the `storage.json` beside each app's `index.html`. The build's own holds `{}`, no cloud storage, and the apps work as above. The service worker never keeps it: it comes from the network, and offline the answer is `{}`, so the apps work on the machine. It holds `api`, the storage API's address on the same origin, ending in `/`; `name`, what the apps call the storage; and `signIn`, the page that signs the user in, to which the app adds `?next=` and its own address.
 - **The host's pages.** Managing files (folders, moving, deleting, earlier versions) is the host's job, on pages of its own, so the dialog stays Open and Save (issue #466). An optional `manage` in `storage.json` gives the address of the host's page for the user's files. It must be on the same origin, as `signIn` must; without it, or on another origin, the apps show no link to it. The apps add `?path=` and a folder's or file's path, and open it in a new tab.
+- **The user's settings** (issue #485). An optional `settings` in `storage.json` gives the address where the host serves the user's settings, so Design, Publish and Measurements start the same on any machine the user signs in on. The Drape viewer leaves them out.
+  - It must be on the same origin, as `signIn` must. Without it, or on another origin, the apps use their own defaults and ask nothing.
+  - Each app reads them once as it opens (`ui/userSettings.ts`), with the site's cookies, and hands them to the engine (`editor_preferences`). A change on the host's page applies at the app's next open.
+  - Signed out, offline, or a refused, malformed or over-long answer (over 256 KB): the apps work as without settings, with no error shown.
+  - Read only: the apps never send settings back. A change made in an app, such as Show in, lasts for the session.
+  - The service worker answers only for the app's own files, so it never keeps the answer.
 - **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
@@ -257,6 +264,18 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 | `GET history?path=PATH` | `{"versions"}`, newest first, each `{"version", "modified", "size"}` |
 
 A file in cloud storage is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
+
+The user's settings, at the address `settings` gives: `GET` answers a JSON object, 401 when not signed in. Its names, ranges and defaults are the desktop's settings file's (`Sloper.Core.Settings`), so a host can keep the desktop's file as it is. An unknown key is left alone, and a value out of range takes its default. The web uses:
+
+| Key | Value | Used for |
+| --- | --- | --- |
+| `measureUnit` | `mm`, `cm` or `in`; default `mm` | New patterns, and Measurements' Show in. The rulers count in the pattern's unit, as on the desktop |
+| `gridSteps` | `{"mm", "cm", "in"}`, each unit's step in its own numbers, over 0 and at most 1000 mm; default 5, 0.5 and 0.125 | The Design canvas's grid in a pattern of that unit |
+| `roleStyles` | By edge role (`construction`, `outline`, `placement`, `stitch`, `fold`, `cut`, `skive`, `edgeFinish`), each `{"color", "dash", "width"}`: `#RRGGBB`; `default`, `solid`, `dash`, `dot` or `dashDot`; pixels over 0 and at most 8. Each is optional, and one left out keeps the role's own | Edges on the Design canvas |
+| `calibrationX`, `calibrationY` | Both or neither, each 0.5 to 2; default 1 | Printing at true size, in Design and Publish |
+| `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` | `true` or `false`; degrees, 135 the upper left; 0 to 1. Defaults `true`, 135 and 0.5 | The Garment tab's lighting |
+
+The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the rest of the desktop's file are left alone.
 
 **The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage:
 
@@ -349,7 +368,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 
 - Wheel zoom and middle-button pan.
 - Rulers along the top and left, as on the desktop (`CanvasRulers` in `ui/ruler.ts`): ticks and numbers in the pattern's unit, the unit named in the corner, the pointer marked on both. They show at first, and the Rulers button or key hides and shows them, for the session until the web has preferences.
-- A grid in the pattern's unit, at the desktop's default steps.
+- A grid in the pattern's unit, at the user's step for that unit when the host gives their settings (The user's settings, below), else the desktop's default steps.
 - Click and box selection.
 - Drags of points and of the selection, through the drag methods, and the arrow keys (`editor_nudge`). A press on the canvas takes the focus from the side panel's lists and tabs, so the keys are the canvas's.
 - The Point, Line, Curve (Shift+click carries it on), Circle, Rectangle, Piece, Notch, Seam, Text and Callout tools. The role their edges get is chosen in the *Draw as* box.
@@ -380,7 +399,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Select Next and Previous, by button, or by the desktop's Ctrl+Tab where the browser passes it on: a browser tab keeps it, an installed app's window may not. They commit the field being typed in, stay on the object when it is refused, and put the cursor in the same row of the next object.
 - The toolbar's Edit buttons, zooms, View toggles and these two show only their icons, so it keeps to two rows.
 - Cut, Copy and Paste, by key and button. The fragment goes on the clipboard as text, so another tab or the desktop app (which takes a fragment from plain text) can paste it. The app keeps it too, for a browser that refuses the write. The paste key reads the clipboard from its paste event, the Paste button through the clipboard API, which the browser may ask about. In a text field they work on the text.
-- New starts an empty pattern (`editor_new`, `TPatternDocument.NewPattern`). It asks before dropping changes not saved, then for the unit in a small box (`ui/newPatternDialog.ts`), preset to the open pattern's, while the web has no Preferences. It forgets the pattern's file, measurement file and folder. Browsers keep Ctrl+N, so it is the button only.
+- New starts an empty pattern (`editor_new`, `TPatternDocument.NewPattern`). It asks before dropping changes not saved, then for the unit in a small box (`ui/newPatternDialog.ts`), preset to the user's unit when the host gives their settings, else to the open pattern's. It forgets the pattern's file, measurement file and folder. Browsers keep Ctrl+N, so it is the button only.
 - Publish… opens the Publish app in a new tab, given the pattern as it stands, unsaved edits and all, and its measurement file, so Publish starts a layout for them (issue #222). They are handed over by `ui/appHandoff.ts`:
   - The Design page opens `../publish/?handoff=1` while the click counts; a blocked tab is said in the status bar.
   - The new page says it is ready (`postMessage`, same origin only), and is sent each file's name, text and, with File System Access, its handle. So Publish saves the layout beside the pattern and finds its files, as when it opens them itself.
@@ -392,7 +411,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Open takes the pattern and measurement file together, matched by the name the pattern records. Then Save (in place or a download, as Files and storage says), Save as, Undo, Redo and Fit.
 - Examples opens the user guide's example patterns. They are copied from `docs/examples` into the site at build time and fetched with the measurement file each names beside it. They are our files, not users', so the site may hold them.
 - Export SVG downloads the draft as the canvas shows it, as the desktop's Export Draft SVG.
-- Print… (`PrintDialog`) asks for the paper: A4, A3 or Letter, starting at Letter where that is the usual paper. It makes the publish app's tiled print of a new layout of the pattern as it is open, unsaved edits included: the pages with their captions, overlaps and marks, and the cover with the test square, the reminder to print at 100% and the page map. Open to print shows it in the browser's PDF viewer, in a tab opened while the click counts (a blocked tab downloads it instead). Download PDF saves it. Placing pieces by hand, leaving pages out and other kinds of output are the publish app's. Printer calibration waits for preferences on the web, so it prints at exactly 100%.
+- Print… (`PrintDialog`) asks for the paper: A4, A3 or Letter, starting at Letter where that is the usual paper. It makes the publish app's tiled print of a new layout of the pattern as it is open, unsaved edits included: the pages with their captions, overlaps and marks, and the cover with the test square, the reminder to print at 100% and the page map. Open to print shows it in the browser's PDF viewer, in a tab opened while the click counts (a blocked tab downloads it instead). Download PDF saves it. Placing pieces by hand, leaving pages out and other kinds of output are the publish app's. It prints with the user's calibration when the host gives their settings, else at exactly 100%.
 - The *Help…* box ends the toolbar of each web app, Design, Publish and Measurements, as the desktop's Help menu (`ui/help.ts`, issue #222):
   - User Guide opens the app's section of the guide in a new tab: `design/`, `publish/` or `measure/` under the guide's address.
   - Tours… (Design only) opens the Tours dialog, as the desktop's Help → Tours… will. So far it lists the tours with Start; progress, Continue and Start from step… are to come. See [Tours](tours.md).
@@ -432,7 +451,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
   - Over the drawing it marks the selection as the desktop does: selected pieces outlined in blue, selected seams in orange, at a fixed width in pixels. The piece under the pointer gets a light tint, and the canvas highlights it too (`showOutsideHover`).
   - A click selects the piece on the canvas. Pieces are found by transparent copies of their outlines over the drawing.
   - Export… downloads the SVG at true size, or a PNG of the width asked for. The browser draws the PNG from the SVG, so its shading is the SVG's gradients rather than the desktop PNG's.
-  - Light and shading strength are the defaults until the web has preferences.
+  - Light and shading strength are the user's when the host gives their settings, else the defaults.
 - **Problems** (`ProblemsPanel` in `ui/problemsPanel.ts`) is at the foot of the column, as in every desktop app. Its title and icon count the problems, and it follows every change while hidden, for the count.
   - As `Sloper.UI.ProblemsPanel`, it knows nothing of documents and is shared by every app's page. Each app fills it with problems keyed by what they are about, and is told which key is chosen, pointed at or double-clicked. Those that stop printing are red.
   - The design page fills it from `editor_problems`, keying each by its object, variable or measurement.
@@ -441,7 +460,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
   - For a variable or measurement it opens that tab at its row (`chooseKeys`, which scrolls the row into view once it is listed).
   - Pointing at a problem highlights its object on the canvas. A double-click zooms to it.
 
-**Talking to the engine.** Tools, shortcuts, and edge role colours and dashes come from `editor_tables`. `PatternDocument` asks `editor_changes` after every call, and reloads the scene when the pattern changed. Mouse moves go through a latest-only queue, so a slow answer never piles up requests.
+**Talking to the engine.** Tools, shortcuts, and edge role colours and dashes come from `editor_tables`. The user's role styles, from the host, are drawn over them as the desktop's are. `PatternDocument` asks `editor_changes` after every call, and reloads the scene when the pattern changed. Mouse moves go through a latest-only queue, so a slow answer never piles up requests.
 
 **The browser test** drives the built app in headless Chromium. It:
 
@@ -516,7 +535,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
   - Not yet as the desktop: a pattern or measurement file added in the Patterns tab is recorded by its name, beside the layout, where the desktop records its path from the layout; Save As into another folder keeps the paths the sources had.
   - Undo names the step it would take, as the desktop's menu does.
   - Print… (`publish/printDialog.ts`, as `Sloper.Publish.PrintDialog`) opens the PDF Export PDF writes in the browser's viewer, in a tab opened while the click counts, or downloads it, as the design page's Print… does (`deliverPdf`). The browser's print dialog chooses the printer, copies and pages, so this one says which to print first: the cover with the test square, then the rest. It is refused while a problem stops printing.
-  - Printer calibration waits for preferences on the web, so it prints at exactly 100%.
+  - It prints with the user's calibration when the host gives their settings, else at exactly 100%.
   - Exports are downloads, refused while a problem stops printing.
   - Machine DXF, for cutting machines, is the desktop's only, with the machine profiles it needs. The web stops at PDF, SVG and DXF-AAMA.
 - **The side panel** (`SideTabs`) has the desktop's tabs in its order. The Patterns tab (`publish/patternsTab.ts`) comes first:
@@ -636,7 +655,7 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
   - `ListPanel` takes any document that reads (`ListDocument`). It follows a `PatternDocument`'s changes itself; the measurements page tells its table when to build the rows again. `setColumns` gives it a column a size. When a rename changes the chosen row's key, its owner hears of the new selection.
   - The current cell keeps its column when the columns change, while that column can still be edited. Its owner hears when it moves to another column (`columnChanged`).
   - The grid's styles are in `ui/listPanel.css`, which the design page links too.
-- **Show in**, over the table at its end as on the desktop, chooses mm, cm or inches. The engine formats the values in it (`FormatMeasure`), so they read as the desktop shows them. It starts at mm and is not kept yet.
+- **Show in**, over the table at its end as on the desktop, chooses mm, cm or inches. The engine formats the values in it (`FormatMeasure`), so they read as the desktop shows them. It starts at the user's unit when the host gives their settings, else at mm. A change lasts for the session.
 - **The side panel** is on the right, as on the desktop, beside Name and Notes, the bar and the table. The body figure fills it over **Add From the Catalogue**, which is at its foot (`CatalogueBrowser` in `measurements/catalogueBrowser.ts`).
   - The button at the bar's end hides or shows it, as the Design page's button over its tabs. The desktop has no such button.
   - It is 430 px wide on a wide screen, and narrows to 280 px with the window, so a tablet keeps it beside the table.
