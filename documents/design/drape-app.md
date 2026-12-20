@@ -36,6 +36,43 @@ The 3D frame has Blender's axes, so the export needs only a scale from mm to m: 
   - no height puts every zone origin on the torso, as on a dress.
 - The guess puts nothing in the arm or leg zones yet.
 
+## Zones
+
+The generated body gives named zones, computed from the measurements like the body itself (`Sloper.Core.BodyForm`, #202). Zones are computed, so a placement still fits after a measurement change, or for every size in a table. Free placements stay for anything zones do not cover: bags, hats, a body with no arms.
+
+- **The zones**: `torso_front`, `torso_back`, `torso_left`, `torso_right`, `arm_left_front`, `arm_left_back`, `arm_right_front`, `arm_right_back`, `leg_left_front`, `leg_left_back`, `leg_right_front`, `leg_right_back`.
+  - A torso or leg zone is part of the lofted ellipse rings. An arm zone is the same around the arm's axis, which hangs at `ARM_ANGLE`.
+- **A zone placement** names a zone instead of a free `position`, with:
+  - `level`: a height on the body, as a formula in mm. The zone's named levels are its variables (`#waist - 50`), and the body's measurements its measurements (`@height_waist`). For an arm or leg, it is a distance along the limb's axis from the armhole or the crotch.
+    - The named levels are the body's own rings, so they are always there (a missing measurement is estimated) and sit exactly on the body. Each zone offers only its own:
+      - torso: `crotch`, `hip`, `high_hip`, `waist`, `bust`, `armpit`, `shoulder`, `neck`;
+      - legs: `knee`, `calf`, `ankle`;
+      - arms: `elbow`, `wrist`.
+    - A level past the zone's ends is kept at the end: the torso runs from the crotch to the top of the neck, a leg from the crotch to the ankle, an arm from the armhole to the wrist.
+  - `around`: the angle around the body from the zone's centre, in degrees, default 0, anticlockwise seen from above (from the shoulder for an arm). From the front, 90 reaches the body's left side.
+  - `clearance`: the distance outside the body surface, default the drape's gap (20 mm).
+  - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
+  - `wrap`: true by default. The piece is curved around the body.
+- **The anchor** goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `ZonePoint` gives it, with the ring there for the wrap.
+  - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
+  - The point of the piece on the zone point is its anchor, except on a fold: there it is the fold line level with the anchor, so the piece opened out is centred on the zone.
+  - Without `wrap` the piece lies flat: that point on the zone point, the right side facing out, the top up the part, then turned by `spin`.
+  - A level that fails puts the piece halfway along its zone, and the problems list says why. So do a zone with no body, an arm zone on a body without arms, and a level past the zone's ends.
+  - Moving, turning or aligning a piece places it freely again.
+- **The wrap.** `Sloper.Core.DrapeWrap` measures the ring at the anchor's level, grown out by the clearance, at 2048 points.
+  - A point of the piece goes as far round it as it is across the piece, after `spin`; drafted y stays vertical, or follows the limb's axis. This is a cylinder bend, so lengths along and across the piece stay the same, and seam lengths do not change.
+  - Past a quarter of the ring either way it goes on along the tangent, so a piece wider than half the ring is bent only over the half facing the zone, and a full skirt does not overlap itself.
+- **A wrapped copy in the export** is written in world coordinates with zero `location` and `rotation_euler`, and marked `"wrapped": true` in `NAME.blender.json`. UVs stay the flat piece's frame.
+  - The flat mesh goes in as a shape key named `Flat`, and the cloth's rest shape key is set to it (Curved copies, under The Blender script). Blender then treats the flat piece as the rest state and the curve only as the starting state.
+    - The script makes it from the copy's UVs, as (u, 0, v). The copy's other vertices keep their places in it.
+    - Blender 5.2 gives a new shape key a value of 1, so the script sets it to 0. Otherwise the cloth starts flat at the origin and falls.
+    - The script's fit maps measure a wrapped copy against its `Flat` key, so they match `Sloper.Core.DrapeFit`'s. The Blender maps test wraps one bodice piece to check this.
+  - The rest shape key gives the bending rest angles as well as the spring lengths, as Blender works out both from each vertex's rest position. So a wrapped piece does not try to stay curved.
+    - On a strip 400 by 100 mm bent round a 150 mm radius, with no gravity, a stiff strip (bending 150) opens out flat within 120 frames. A cotton one (0.5) straightens only slowly, so a soft fabric keeps the curve it starts with unless something pulls it.
+  - Blender bug #115321: the cloth ignores the rest shape key unless another modifier comes before it. The script puts a geometry nodes modifier that passes the mesh through unchanged before the cloth. A test where Blender is installed checks that a strip given a smaller rest key shrinks, so a fix or a new break shows.
+- **The 3D view** draws a wrapped piece curved, as bands in painter's order.
+- **Sewing frames.** Pieces start close to their seam partners and already curved, which could let the gravity-off sewing phase be shorter; `--sewing-frames` stays so this can be tried. The bodice in `torso_front` and `torso_back`, wrapped, drapes as well with 20 sewing frames as with 40, but with 10 its seams are not closed when gravity comes on, and it slides to the waist. The skirt block's free placements with 20 slide below the waist, and a side seam opens. The default is the same for every drape, so it stays 40.
+
 ## The drape file
 
 `.sdrape`, format `drape` (`Sloper.Core.DrapeFile`): the sources (as a layout's, `Sloper.Core.PatternSources`), the body (`measurements`, defaulting to the first source's set and size, or `none`; `arms: false` leaves the arms out), the gap (20 mm, how far pieces sit off the body and apart across a seam), the layer gap (`layerGap`, 5 mm, written only when it differs), and placements: source, piece ID, copy, `position`, `rotation`, `layer` (written only when above 0) and `attached` edge IDs. A copy with no placement is left out of the export, with a problem; a placement whose piece has gone is a problem, never dropped silently. As in the publish app, the even copies of a piece cut mirrored are the mirrored ones.
@@ -61,7 +98,7 @@ A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, g
   - A copy keeps its layer when placed freely or in a zone again. Guess Placements gives a new copy layer 0.
 - **Frozen.** Any placed copy, free or in a zone, can be `frozen`: it keeps its starting shape in Blender, as placed, flat or wrapped.
   - The file writes `frozen: true` only when set, and so does the Blender scene's object.
-  - The starting shape is the placement until re-draping from the last result (open-items) lets a draped shirt be frozen as draped.
+  - The starting shape is the placement, or where the last drape left it when draping again from the result, so a draped shirt can be frozen as draped.
   - Frozen copies stay in the result and the fit maps.
   - `set_placement` takes `frozen`. It, `layer` and `strengthen`, given alone, never move the piece. `list_pieces` reports all three.
 - **Strengthen.** Any placed copy has a stiffness factor, `strengthen`, from 1 (as its fabric) to 10 (`DRAPE_MAX_STRENGTHEN`), for interfacing or a stiff collar.

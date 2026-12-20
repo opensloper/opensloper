@@ -12,7 +12,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md). A web version
 
 The editor runs in the browser, since sending every drag to the server would make dragging lag. The server never takes part in drafting.
 
-**Nothing leaves the browser.** The apps open and save files on the user's machine and send nothing anywhere. Everything the engine does (evaluation, checks, exports) happens in the browser. A storage service could later sit behind Open and Save (see [Open items](open-items.md)). Any such service is not part of this repository and has its own privacy notice.
+**Nothing leaves the browser** unless the host offers cloud storage. The apps open and save files on the user's machine and send nothing anywhere. Everything the engine does (evaluation, checks, exports) happens in the browser. A host may offer cloud storage behind Open and Save, and keep the user's settings (A storage server, below). Any such service is not part of this repository and has its own privacy notice.
 
 **The drape app stays desktop-only**, as Machine DXF does.
 
@@ -238,7 +238,8 @@ File watching is dropped on the web. File formats do not change.
   - It must be on the same origin, as `signIn` must. Without it, or on another origin, the apps use their own defaults and ask nothing.
   - Each app reads them once as it opens (`ui/userSettings.ts`), with the site's cookies, and hands them to the engine (`editor_preferences`). A change on the host's page applies at the app's next open.
   - Signed out, offline, or a refused, malformed or over-long answer (over 256 KB): the apps work as without settings, with no error shown.
-  - Read only: the apps never send settings back. A change made in an app, such as Show in, lasts for the session.
+  - Read only: the apps never send settings back. A change made in an app, such as Show in or the Rulers button, lasts for the session, and the next open starts from the host's settings again.
+  - Settings are changed only on the host's own page. Keeping changes made in the web apps would mean storing them in the browser (cookies or the like), which needs the user's agreement before the apps are used.
   - The service worker answers only for the app's own files, so it never keeps the answer.
 - **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
@@ -367,7 +368,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 **The canvas** is drawn with Canvas2D from `editor_scene`.
 
 - Wheel zoom and middle-button pan.
-- Rulers along the top and left, as on the desktop (`CanvasRulers` in `ui/ruler.ts`): ticks and numbers in the pattern's unit, the unit named in the corner, the pointer marked on both. They show at first, and the Rulers button or key hides and shows them, for the session until the web has preferences.
+- Rulers along the top and left, as on the desktop (`CanvasRulers` in `ui/ruler.ts`): ticks and numbers in the pattern's unit, the unit named in the corner, the pointer marked on both. They show at first, and the Rulers button or key hides and shows them, for the session.
 - A grid in the pattern's unit, at the user's step for that unit when the host gives their settings (The user's settings, below), else the desktop's default steps.
 - Click and box selection.
 - Drags of points and of the selection, through the drag methods, and the arrow keys (`editor_nudge`). A press on the canvas takes the focus from the side panel's lists and tabs, so the keys are the canvas's.
@@ -381,7 +382,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - A click again in the same place goes on to the next edge there, and Alt+click to the next of everything there. The status bar says which it is of how many.
 - The right-click menu, as the desktop's (`ui/contextMenu.ts`, from `editor_context_menu`), with the Select tool: the commands that fit, Change Point To, Select Here and Connected. Its submenus open on hover or a click. With a drawing tool, a right-click stops it, as on the desktop.
 - Problem halos: a faint red halo under each object the Problems tab lists, as the desktop's, under the hover and selection paint. The Problem Marks button hides and shows them.
-- The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other two buttons last for the session until the web has preferences.
+- The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other two buttons last for the session.
 - Notes are drawn in the browser's sans-serif, as the desktop canvas uses the system's font. Their boxes come from the engine, which in Wasm has no font files and estimates text widths, so a box may be a little wider or narrower than its text.
 
 **Commands:**
