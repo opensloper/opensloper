@@ -1,6 +1,6 @@
 # Data standards
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349): the limits, the member tables, the File formats page, the schemas, loading and editing a pattern are built; the rest is planned, as each part says.
+Part of the [OpenSloper design](../opensloper-design-document.md). The standards every file the apps read and write must meet, beside the rules in Files in the overview. Limits in the file formats (#349) are built.
 
 ## Limits in the file formats
 
@@ -32,7 +32,7 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
 - Every number in a drape file, its export and its result, in mm or degrees, is at most 1,000,000 either way (`DRAPE_MAX_NUMBER`). Larger ones are refused, as the placement and fit maths would overflow. The Automation API refuses them in a drape edit too.
 - A formula is counted in ID form, as stored. Note text counts with its `{= }` fields in ID form too.
 
-**Editing.** The apps never save a file they would refuse. Built, apart from what each line says is planned.
+**Editing.** The apps never save a file they would refuse. Built.
 
 - A pattern change that would make a file over a limit is refused when it ends. `TPatternDocument.EndChange` checks the change's text with `CheckFileTextLimits`, as it checks locked objects. The pattern goes back to before the change, `ChangeRefused` is set and `LastError` gives the loader's message, which the Automation API returns as its error. So undo, redo and saving always give a file that opens. This covers every text and list, whatever made the change.
 - Names and formulas are refused as they are set, with the field, so the message comes at the box: `CheckName` refuses a name over the limit (`The name has 65 characters; the most is 64`), and the pattern refuses a formula whose stored form is over it (`CheckFormulaLength`). `TFormula` itself has no limit, as the code builds formulas of its own.

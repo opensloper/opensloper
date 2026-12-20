@@ -15,16 +15,9 @@ Agreed, but not built.
 **General**
 
 - **Translation**, for the community release (see Translation in the overview).
-- **Limits in the file formats** (#349): fixed limits on every text member, every list and the whole file, and a check of one file on its own. Designed in [Data standards](data-standards.md).
-
-**Web Measurements app**
-
-- **Show in** kept between visits; it starts at mm each time.
 
 **Design app**
 
-- **Guided tours** (#292), desktop and web: a Tour panel and bubble that walk a new user through a tutorial, with Show me. Designed in [Tours](tours.md).
-  - Steps: the tour file and its schema; the runner in `src/editor`; the tote bag and wallet tours (done); the skirt and bodice block tours, with the measurement set a tour starts with (done); the web bubble, chip and a first Tours dialog (done); the desktop bubble, chip and Tours dialog (done); progress, Continue and Start from step… in both dialogs (done); the first-use hint and the site's link (done); the Tour panel and the Tours dialog as a list, desktop and web (done); Show me's speed slider, desktop and web (done); the tutorial page as the tour's one source, with each step's Read more and other guide pages (done); a step's `picture` and making the pictures from the web app, for the tote bag and the card wallet only (done; see Tours).
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
@@ -62,56 +55,11 @@ Agreed, but not built.
   - It is for a crowd of characters, or a character creator's body types.
   - Placements carry over because anchors are computed.
   - A size where a seam is left open or a copy has failed is reported and skipped.
-- **Arrangement zones** (#202). The generated body gives named zones, computed from the measurements like the body itself.
-  - The zones: `torso_front`, `torso_back`, `torso_left`, `torso_right`, `arm_left_front`, `arm_left_back`, `arm_right_front`, `arm_right_back`, `leg_left_front`, `leg_left_back`, `leg_right_front`, `leg_right_back`.
-  - A torso or leg zone is part of the lofted ellipse rings. An arm zone is the same around the arm's axis, which hangs at `ARM_ANGLE`.
-  - A placement can name a zone instead of a free `position`, with:
-    - `level`: a height on the body, as a formula in mm. The zone's named levels are its variables (`#waist - 50`), and the body's measurements its measurements (`@height_waist`). For an arm or leg, it is a distance along the limb's axis from the armhole or the crotch.
-    - The named levels are the body's own rings, so they are always there (a missing measurement is estimated) and sit exactly on the body. Each zone offers only its own:
-      - torso: `crotch`, `hip`, `high_hip`, `waist`, `bust`, `armpit`, `shoulder`, `neck`;
-      - legs: `knee`, `calf`, `ankle`;
-      - arms: `elbow`, `wrist`.
-    - A level past the zone's ends is kept at the end: the torso runs from the crotch to the top of the neck, a leg from the crotch to the ankle, an arm from the armhole to the wrist.
-    - `around`: the angle around the body from the zone's centre, in degrees, default 0, anticlockwise seen from above (from the shoulder for an arm). From the front, 90 reaches the body's left side.
-    - `clearance`: the distance outside the body surface, default the drape's gap (20 mm).
-    - `spin`: the piece's rotation in its own plane, in degrees, default 0, so a bias-cut piece can be placed on the bias.
-    - `wrap`: true by default. The piece is curved around the body.
-  - The anchor goes to the zone point at `level` and `around`, pushed out by `clearance` square to the ring. `Sloper.Core.BodyForm`'s `ZonePoint` gives it, with the ring there for the wrap.
-  - Built so far (C1 to C7): the zones and their points, placements with a zone in the drape file and `set_placement`, the wrap in the export, the flat rest shape in Blender, the drape app's Properties tab and 3D view, which draws a wrapped piece curved, Guess Placements choosing torso zones (drape-app.md), and the user guide's Place a piece in a zone of the body, with a drape step in the skirt block tutorial.
-    - A zone placement saves no `position` or `rotation`. The item's placement is worked out again whenever the body, its size or the gap changes.
-    - The point of the piece on the zone point is its anchor, except on a fold: there it is the fold line level with the anchor, so the piece opened out is centred on the zone.
-    - Without `wrap` the piece lies flat: that point on the zone point, the right side facing out, the top up the part, then turned by `spin`.
-    - With `wrap`, `Sloper.Core.DrapeWrap` measures the ring grown out by the clearance at 2048 points. A point of the piece goes as far round it as it is across the piece, after `spin`. Past a quarter of the ring either way it goes on along the tangent.
-    - A level that fails puts the piece halfway along its zone, and the problems list says why. So do a zone with no body, an arm zone on a body without arms, and a level past the zone's ends.
-    - Moving, turning or aligning a piece places it freely again.
-  - With `wrap`, the exporter bends the piece mesh around the ring at the anchor's level, grown outward by `clearance`.
-    - Each vertex's drafted x becomes an arc length around that ellipse (found numerically). Drafted y stays vertical, or follows the limb's axis.
-    - This is a cylinder bend, so lengths along and across the piece stay the same, and seam lengths do not change.
-    - A piece wider than half the ring is bent only over the half facing the zone. The rest stays flat and tangent, so a full skirt does not overlap itself.
-  - A wrapped copy is written in world coordinates with zero `location` and `rotation_euler`, and marked `"wrapped": true` in `NAME.blender.json`.
-    - The flat mesh goes in as a shape key named `Flat`, and the cloth's rest shape key is set to it. Blender then treats the flat piece as the rest state and the curve only as the starting state.
-      - The script makes it from the copy's UVs, which are the flat piece's frame in metres, as (u, 0, v). The copy's other vertices keep their places in it.
-      - Blender 5.2 gives a new shape key a value of 1, so the script sets it to 0. Otherwise the cloth starts flat at the origin and falls.
-      - The script's fit maps measure a wrapped copy against its `Flat` key, so they match `Sloper.Core.DrapeFit`'s. The Blender maps test wraps one bodice piece to check this.
-    - The rest shape key gives the bending rest angles as well as the spring lengths: Blender works out both from each vertex's rest position, which the key sets. So a wrapped piece does not try to stay curved.
-    - Tried in Blender 5.2 on a strip 400 by 100 mm bent round a 150 mm radius, with no gravity. With the flat shape as its rest key, a stiff strip (bending 150) opened out flat within 120 frames. A cotton one (0.5) straightened only slowly, so a soft fabric keeps the curve it starts with unless something pulls it. A flat strip given a bent rest key curled up.
-    - Blender bug #115321 (open, since 3.6): the cloth ignores the rest shape key unless another modifier comes before it. The script puts a geometry nodes modifier that passes the mesh through unchanged before the cloth. A test where Blender is installed checks that a strip given a smaller rest key shrinks, so a fix or a new break shows.
-    - UVs are still the flat piece frame.
-  - Zones are computed, so a placement still fits after a measurement change, or for every size in a table.
-  - Free placements stay for anything zones do not cover: bags, hats, a body with no arms.
-  - **Guess Placements** chooses torso zones. Still to do:
-    - Sleeves and trousers in the arm and leg zones.
-    - The height fit is tried on the skirt and bodice blocks. A source whose zone origin would be past the torso's ends, such as a dress, stays a flat strip.
-    - A flared source, such as a circle skirt, stays a flat strip: the wrap bends round a ring, and a flared piece hangs as a cone.
-  - The 3D view draws a wrapped piece as bands in painter's order. From an oblique camera, a body triangle can be drawn over a band near a wrapped piece's edge: a band turned sideways round the body has a plane the body's far side can be in front of. Front, back and side views look right.
-  - Pieces start close to their seam partners and already curved, so the gravity-off sewing phase should be able to get shorter. `--sewing-frames` stays so this can be tested.
-    - Tried with Blender 5.2, at the 10 mm spacing. The bodice in `torso_front` and `torso_back`, wrapped, drapes as well with 20 sewing frames as with 40. With 10 its seams are not closed when gravity comes on, and it slides to the waist.
-    - The skirt block's free placements with 20 slide below the waist, and a side seam opens. The default is the same for every drape, so it stays 40.
-    - Look again now that Guess Placements chooses zones, as most drapes are wrapped.
-- **Fit maps** (#202). The drape result comes back to OpenSloper as two maps for each copy.
-  - Built so far: `drape.py --result` writes the draped vertices and stores the maps on the cloth, `Sloper.Core.DrapeFit` reads them, works out stretch and ease and sums up each copy, and `opensloper-cli drape --fit`, the drape app's Fit tab and the drape server's `fit_summary` give the summary, and the design app's View → Fit Map lays the maps over the pieces (The Blender script and Reading the result in drape-app.md).
-  - **Stretch** is shown as strain in percent: the largest principal stretch. Along and across the grain tell "tight across the back" from "dragging down the front". Compression shows where fabric bunches.
-  - **Ease** below 0 means the cloth sits inside the body: a bad drape rather than a tight fit.
+- **More of zones and Guess Placements** (zones are in [Drape app](drape-app.md)).
+  - Guess Placements putting sleeves and trousers in the arm and leg zones.
+  - A source whose zone origin would be past the torso's ends, such as a dress, stays a flat strip; so does a flared source, such as a circle skirt, which hangs as a cone rather than round a ring.
+  - From an oblique camera, the 3D view can draw a body triangle over a band near a wrapped piece's edge: a band turned sideways round the body has a plane the body's far side can be in front of. Front, back and side views look right.
+  - Shorter sewing frames for wrapped drapes, tried again now that Guess Placements chooses zones and most drapes are wrapped.
 
 **To try on real hardware**
 

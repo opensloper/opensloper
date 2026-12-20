@@ -12,7 +12,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md). A web version
 
 The editor runs in the browser, since sending every drag to the server would make dragging lag. The server never takes part in drafting.
 
-**Nothing leaves the browser.** The apps open and save files on the user's machine and send nothing anywhere. Everything the engine does (evaluation, checks, exports) happens in the browser. A storage service could later sit behind Open and Save (see [Open items](open-items.md)). Any such service is not part of this repository and has its own privacy notice.
+**Nothing leaves the browser** unless the host offers cloud storage. The apps open and save files on the user's machine and send nothing anywhere. Everything the engine does (evaluation, checks, exports) happens in the browser. A host may offer cloud storage behind Open and Save, and keep the user's settings (A storage server, below). Any such service is not part of this repository and has its own privacy notice.
 
 **The drape app stays desktop-only**, as Machine DXF does.
 
