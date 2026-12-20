@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
   Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.SavePrompt,
-  Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel;
+  Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.Core.Settings;
 
 type
   TPublishForm = class(TForm)
@@ -123,6 +123,7 @@ type
     procedure RefreshControls;
     procedure RefreshCommands;
     procedure PreferencesClick(Sender: TObject);
+    procedure PreferencesApplied(const Preferences: TPreferences);
     procedure ProfilesClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
     procedure UserGuideClick(Sender: TObject);
@@ -282,7 +283,7 @@ implementation
 uses
   Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
   Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
-  Sloper.Core.Settings, Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.SpinFields, Sloper.UI.FontBox,
+  Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.SpinFields, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,
   Sloper.Publish.PrintDialog, Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.Output.MaterialNeeded;
@@ -1753,11 +1754,12 @@ begin
 end;
 
 procedure TPublishForm.PreferencesClick(Sender: TObject);
-var
-  Preferences: TPreferences;
 begin
-  if not EditPreferences(Self, ptPublish, Preferences) then
-    Exit;
+  EditPreferences(Self, ptPublish, @PreferencesApplied);
+end;
+
+procedure TPublishForm.PreferencesApplied(const Preferences: TPreferences);
+begin
   // Only printing reads it, so nothing on screen changes
   FDocument.Layout.Calibration := Preferences.Calibration;
   FAssistant.KeyChanged;

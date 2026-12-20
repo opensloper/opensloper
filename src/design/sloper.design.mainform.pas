@@ -182,6 +182,7 @@ type
     procedure SaveSettings;
     procedure ApplyPreferences;
     procedure EditPreferencesOn(Tab: TPreferencesTab);
+    procedure PreferencesApplied(const Preferences: TPreferences);
     procedure PreferencesClick(Sender: TObject);
     procedure AssistantKeyClick(Sender: TObject);
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
@@ -646,11 +647,12 @@ begin
 end;
 
 procedure TMainForm.EditPreferencesOn(Tab: TPreferencesTab);
-var
-  Preferences: TPreferences;
 begin
-  if not EditPreferences(Self, Tab, Preferences) then
-    Exit;
+  EditPreferences(Self, Tab, @PreferencesApplied);
+end;
+
+procedure TMainForm.PreferencesApplied(const Preferences: TPreferences);
+begin
   FPreferences := Preferences;
   ApplyPreferences;
   // The key is saved with them
