@@ -21,7 +21,8 @@
 // every app's Claude tab uses, Design the grid, line styles and garment view,
 // Publish the printer calibration and Drape Blender and draping. What it
 // saves goes straight to settings.json, read again first so the other apps'
-// settings stay.
+// settings stay. Apply saves without closing, and OK saves and closes;
+// Cancel drops only what changed since the last Apply.
 unit Sloper.UI.Preferences;
 
 {$mode ObjFPC}{$H+}
@@ -33,13 +34,18 @@ uses
 
 type
   TPreferencesTab = (ptGeneral, ptDesign, ptPublish, ptDrape);
+  // Takes up preferences just saved, in the app that opened the dialog, and
+  // tells the other apps
+  TPreferencesApplied = procedure(const Preferences: TPreferences) of object;
 
-// Opens on FirstTab's first page. True when the user saved changes, which Preferences
-// then holds; a file that cannot be written is reported and gives False.
-function EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; out Preferences: TPreferences): boolean;
+// Opens on FirstTab's first page. Apply and OK save the preferences and pass
+// them to Applied. A file that cannot be written is reported, and the dialog
+// stays open.
+procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
 
 resourcestring
   rsPreferencesTitle = 'Preferences';
+  rsPreferencesApply = '&Apply';
   rsPreferencesGeneral = 'General';
   rsPreferencesDesign = 'Design';
   rsPreferencesPublish = 'Publish';
@@ -111,7 +117,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Math, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Spin, ButtonPanel, Dialogs, Sloper.Core.Measurements,
+  SysUtils, Math, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Spin, ButtonPanel, Buttons, Dialogs, Sloper.Core.Measurements,
   Sloper.Core.Units, Sloper.Core.Draft, Sloper.Editor.PropertyText, Sloper.UI.Spacing, Sloper.UI.MaterialGrid,
   Sloper.Assistant.Key, Sloper.Output.BlenderRun, Types;
 
@@ -159,6 +165,7 @@ type
     FBlenderFound: TLabel;
     FSpacingEdit, FFramesEdit: TFloatSpinEdit;
     FKeyShown: string;
+    FApplied: TPreferencesApplied;
     // The unit the measured sizes are typed in, which follows the Units box
     FMeasuredUnit: TMeasureUnit;
     // Each page, and the caption and control rows, which the dialog is sized
@@ -196,18 +203,24 @@ type
     procedure UnitChange(Sender: TObject);
     procedure SquareChange(Sender: TObject);
     procedure WorkOutClick(Sender: TObject);
+    procedure ApplyClick(Sender: TObject);
     function WorkArea: TRect;
     // Sizes the dialog to its contents, within the screen
     procedure FitContents;
   protected
     procedure DoShow; override;
   public
+    // OK applies before the dialog closes, and keeps it open when that fails
+    function CloseQuery: boolean; override;
     constructor CreateDialog(AOwner: TComponent);
     procedure ShowPreferences(const Preferences: TPreferences);
     procedure SelectApp(Tab: TPreferencesTab);
     function ReadPreferences: TPreferences;
     // Writes the key file when the key was changed; False with a message
     function SaveKey(out ErrorMessage: string): boolean;
+    // Saves the preferences and passes them to the app; False when the
+    // settings file could not be written, which is reported
+    function Apply: boolean;
   end;
 
 constructor TPreferencesDialog.CreateDialog(AOwner: TComponent);
@@ -221,7 +234,16 @@ begin
   Height := Scale96ToForm(DIALOG_HEIGHT);
   Buttons := TButtonPanel.Create(Self);
   Buttons.Parent := Self;
-  Buttons.ShowButtons := [pbOK, pbCancel];
+  // The Close button is Apply, between Cancel and OK on Linux and after them
+  // on Windows
+  Buttons.ShowButtons := [pbOK, pbCancel, pbClose];
+  Buttons.ShowGlyphs := [pbOK, pbCancel];
+  // A close button would close the dialog
+  Buttons.CloseButton.Kind := bkCustom;
+  Buttons.CloseButton.DefaultCaption := False;
+  Buttons.CloseButton.Caption := rsPreferencesApply;
+  Buttons.CloseButton.ModalResult := mrNone;
+  Buttons.CloseButton.OnClick := @ApplyClick;
   SpaceButtons(Buttons);
   FTree := TTreeView.Create(Self);
   FTree.Align := alLeft;
@@ -541,10 +563,41 @@ begin
   AddNote(Group, rsPreferencesClaudeMeasurementsNote);
 end;
 
+// A key saved is not written again at the next Apply
 function TPreferencesDialog.SaveKey(out ErrorMessage: string): boolean;
 begin
   ErrorMessage := '';
   Result := not FKeyEdit.Enabled or (FKeyEdit.Text = FKeyShown) or SaveAssistantKey(FKeyEdit.Text, ErrorMessage);
+  if Result then
+    FKeyShown := FKeyEdit.Text;
+end;
+
+// A key that cannot be saved is reported, but the other preferences still are
+function TPreferencesDialog.Apply: boolean;
+var
+  Preferences: TPreferences;
+  Reason: string;
+begin
+  Preferences := ReadPreferences;
+  if not SaveKey(Reason) then
+    MessageDlg(Format(rsPreferencesKeyNotSaved, [Reason]), mtError, [mbOK], 0);
+  Result := SaveUserPreferences(Preferences, Reason);
+  if Result then
+    FApplied(Preferences)
+  else
+    MessageDlg(Format(rsPreferencesNotSaved, [Reason]), mtError, [mbOK], 0);
+end;
+
+procedure TPreferencesDialog.ApplyClick(Sender: TObject);
+begin
+  Apply;
+end;
+
+function TPreferencesDialog.CloseQuery: boolean;
+begin
+  Result := inherited CloseQuery;
+  if Result and (ModalResult = mrOk) then
+    Result := Apply;
 end;
 
 // The test print shares the calibration's page, since it fills in the factors
@@ -818,27 +871,19 @@ begin
   SquareChange(nil);
 end;
 
-function EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; out Preferences: TPreferences): boolean;
+procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
 var
   Dialog: TPreferencesDialog;
-  Reason: string;
 begin
-  Preferences := UserPreferences;
   Dialog := TPreferencesDialog.CreateDialog(AOwner);
   try
-    Dialog.ShowPreferences(Preferences);
+    Dialog.FApplied := Applied;
+    Dialog.ShowPreferences(UserPreferences);
     Dialog.SelectApp(FirstTab);
-    if Dialog.ShowModal <> mrOk then
-      Exit(False);
-    Preferences := Dialog.ReadPreferences;
-    if not Dialog.SaveKey(Reason) then
-      MessageDlg(Format(rsPreferencesKeyNotSaved, [Reason]), mtError, [mbOK], 0);
+    Dialog.ShowModal;
   finally
     FreeAndNil(Dialog);
   end;
-  Result := SaveUserPreferences(Preferences, Reason);
-  if not Result then
-    MessageDlg(Format(rsPreferencesNotSaved, [Reason]), mtError, [mbOK], 0);
 end;
 
 end.

@@ -118,7 +118,9 @@ Limits on text, lists and file size, and checking one file on its own, are in [D
 
 ## Preferences
 
-Edit → Preferences… opens the same dialog in every app (`Sloper.UI.Preferences`), on the app's own item; OK saves `settings.json` (`TPreferences` in `Sloper.Core.Settings`). The apps already open pick the change up at once: the app that saved sends a `preferences` notification over the apps' link (see [Finding an open window](design/publish-app.md#finding-an-open-window)) and each reads the file again. The file stays the one source; a window that misses the message reads it at its next start.
+Edit → Preferences… opens the same dialog in every app (`Sloper.UI.Preferences`), on the app's own item. Apply saves `settings.json` (`TPreferences` in `Sloper.Core.Settings`) and keeps the dialog open; OK saves and closes; Cancel closes, dropping only what changed since the last Apply. A file that cannot be written is reported, and the dialog stays open.
+
+The app that opened the dialog passes `EditPreferences` a callback, which takes up the preferences after each save. The apps already open pick the change up at once: the app that saved sends a `preferences` notification over the apps' link (see [Finding an open window](design/publish-app.md#finding-an-open-window)) and each reads the file again. The file stays the one source; a window that misses the message reads it at its next start.
 
 The dialog has a tree on the left and one page on the right:
 

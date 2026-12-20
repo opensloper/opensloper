@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Dialogs, Grids, ActnList, Sloper.Core.Catalogue,
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
-  Sloper.API.AppLink, fpjson;
+  Sloper.API.AppLink, Sloper.Core.Settings, fpjson;
 
 type
   TMeasurementsForm = class(TForm)
@@ -112,6 +112,7 @@ type
     function CellPending: boolean;
     procedure HeaderChange(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
+    procedure PreferencesApplied(const Preferences: TPreferences);
     procedure AboutClick(Sender: TObject);
     procedure UserGuideClick(Sender: TObject);
     procedure RefreshGrid;
@@ -237,7 +238,7 @@ implementation
 
 uses
   Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.FileLimits, Sloper.Core.AppPaths, Sloper.Core.RecentFiles,
-  Sloper.Core.SeamlyFormat, Sloper.Core.Settings,
+  Sloper.Core.SeamlyFormat,
   Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.UI.Spacing, Sloper.API.Endpoint;
 
 const
@@ -1649,11 +1650,12 @@ begin
 end;
 
 procedure TMeasurementsForm.PreferencesClick(Sender: TObject);
-var
-  Preferences: TPreferences;
 begin
-  if not EditPreferences(Self, ptGeneral, Preferences) then
-    Exit;
+  EditPreferences(Self, ptGeneral, @PreferencesApplied);
+end;
+
+procedure TMeasurementsForm.PreferencesApplied(const Preferences: TPreferences);
+begin
   FUnit := Preferences.MeasureUnit;
   FUnitBox.ItemIndex := Ord(FUnit);
   RefreshAll;

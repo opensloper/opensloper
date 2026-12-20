@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
-  Sloper.UI.AssistantPanel;
+  Sloper.UI.AssistantPanel, Sloper.Core.Settings;
 
 type
   TDrapeForm = class(TForm)
@@ -130,6 +130,7 @@ type
     procedure UndoClick(Sender: TObject);
     procedure RedoClick(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
+    procedure PreferencesApplied(const Preferences: TPreferences);
     procedure BlenderClick(Sender: TObject);
     procedure AgainClick(Sender: TObject);
     procedure FitViewClick(Sender: TObject);
@@ -347,7 +348,7 @@ resourcestring
 implementation
 
 uses
-  LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles, Sloper.Core.Settings,
+  LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
@@ -1386,14 +1387,14 @@ begin
 end;
 
 procedure TDrapeForm.PreferencesClick(Sender: TObject);
-var
-  Preferences: TPreferences;
 begin
-  if EditPreferences(Self, ptDrape, Preferences) then
-  begin
-    FAssistant.KeyChanged;
-    TellApps(APP_LINK_PREFERENCES, FAppLink);
-  end;
+  EditPreferences(Self, ptDrape, @PreferencesApplied);
+end;
+
+procedure TDrapeForm.PreferencesApplied(const Preferences: TPreferences);
+begin
+  FAssistant.KeyChanged;
+  TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
 procedure TDrapeForm.BlenderClick(Sender: TObject);
