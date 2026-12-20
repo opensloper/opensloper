@@ -118,16 +118,24 @@ Limits on text, lists and file size, and checking one file on its own, are in [D
 
 ## Preferences
 
-Edit → Preferences… opens the same dialog in every app (`Sloper.UI.Preferences`), on the app's own tab; OK saves `settings.json` (`TPreferences` in `Sloper.Core.Settings`). The apps already open pick the change up at once: the app that saved sends a `preferences` notification over the apps' link (see [Finding an open window](design/publish-app.md#finding-an-open-window)) and each reads the file again. The file stays the one source; a window that misses the message reads it at its next start.
+Edit → Preferences… opens the same dialog in every app (`Sloper.UI.Preferences`), on the app's own item; OK saves `settings.json` (`TPreferences` in `Sloper.Core.Settings`). The apps already open pick the change up at once: the app that saved sends a `preferences` notification over the apps' link (see [Finding an open window](design/publish-app.md#finding-an-open-window)) and each reads the file again. The file stays the one source; a window that misses the message reads it at its next start.
 
-| Tab | Setting | Stored as |
+The dialog has a tree on the left and one page on the right:
+
+- The tree's first level is the apps: General, Design, Publish and Drape. Under Design and Drape are their groups.
+- Choosing an app's item shows its first group.
+- Small groups share a page: Units with Claude on General's, and Work Out From a Test Print with Printer Calibration on Publish's.
+- The dialog is sized to its largest page when shown, then kept that size.
+
+| Item | Setting | Stored as |
 | --- | --- | --- |
 | General | Unit (mm, cm, in) for new patterns and the measurements app's display; never changes an existing pattern | `measureUnit` |
 | General | Anthropic API key (kept in its own file) and whether assistants may read measurements | `assistantMeasurements` |
-| Design | Grid spacing per unit, in that unit's own numbers (5 mm, 0.5 cm, ⅛ in) | `gridSteps` |
-| Design | Garment tab shading, light direction and strength | `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` |
+| Design → Grid Spacing | Grid spacing per unit, in that unit's own numbers (5 mm, 0.5 cm, ⅛ in) | `gridSteps` |
+| Design → Line Styles | Colour, line pattern and width of each role on the Design canvas | `roleStyles` |
+| Design → Garment View | Garment tab shading, light direction and strength | `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` |
 | Publish | Printer calibration across and down (0.5 to 2), with Work Out Factors from a measured test square | `calibrationX`, `calibrationY` |
-| Drape | Blender program, mesh spacing (2–100 mm), frames (1–10000) | `blenderProgram`, `drapeSpacing`, `drapeFrames` |
+| Drape → Blender, Draping | Blender program; mesh spacing (2–100 mm), frames (1–10000) | `blenderProgram`, `drapeSpacing`, `drapeFrames` |
 
 Calibration belongs to the printer, not the layout, so layouts do not carry it.
 

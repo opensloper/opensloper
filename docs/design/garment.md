@@ -60,7 +60,7 @@ The tab follows every change you make. While it is closed it does no work.
 
 ## Shading
 
-Edit → Preferences…, Design tab, Garment View:
+Edit → Preferences… → Design → Garment View:
 
 | Setting | Meaning |
 | --- | --- |
