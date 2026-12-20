@@ -25,6 +25,8 @@ export class FakeCloud {
   // names it: the text and the status, 401 when signed out
   settings: string | undefined;
   settingsStatus = 200;
+  // Whether storage.json is answered, or held open as by a stalled host
+  configAnswered = true;
   // How the settings are answered: at once, never, or as an endless stream
   settingsAnswer: 'once' | 'never' | 'endless' = 'once';
   // The paths whose reads fail, as when the server is in trouble
@@ -67,6 +69,11 @@ export class FakeCloud {
   readonly handle = (request: IncomingMessage, response: ServerResponse): boolean => {
     const url = new URL(request.url ?? '/', 'http://x');
     if (url.pathname.endsWith('/storage.json')) {
+      if (!this.configAnswered) {
+        // Held open until the page gives up on it
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        return true;
+      }
       send(response, 200, {
         api: API,
         name: 'Test Cloud',
