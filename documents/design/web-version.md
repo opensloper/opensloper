@@ -266,13 +266,13 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 
 A file in cloud storage is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
 
-The user's settings, at the address `settings` gives: `GET` answers a JSON object, 401 when not signed in. Its names, ranges and defaults are the desktop's settings file's (`Sloper.Core.Settings`), so a host can keep the desktop's file as it is. An unknown key is left alone, and a value out of range takes its default. The web uses:
+The user's settings, at the address `settings` gives: `GET` answers a JSON object, 401 when not signed in. The answer is the signed-in user's own, so the host sends it with `Cache-Control: private, no-store`, keeping it out of shared caches, and never to another user or origin. Its names, ranges and defaults are the desktop's settings file's (`Sloper.Core.Settings`), so a host can keep the desktop's file as it is. An unknown key is left alone, and a value out of range takes its default. The web uses:
 
 | Key | Value | Used for |
 | --- | --- | --- |
 | `measureUnit` | `mm`, `cm` or `in`; default `mm` | New patterns, and Measurements' Show in. The rulers count in the pattern's unit, as on the desktop |
-| `gridSteps` | `{"mm", "cm", "in"}`, each unit's step in its own numbers, over 0 and at most 1000 mm; default 5, 0.5 and 0.125 | The Design canvas's grid in a pattern of that unit |
-| `roleStyles` | By edge role (`construction`, `outline`, `placement`, `stitch`, `fold`, `cut`, `skive`, `edgeFinish`), each `{"color", "dash", "width"}`: `#RRGGBB`; `default`, `solid`, `dash`, `dot` or `dashDot`; pixels over 0 and at most 8. Each is optional, and one left out keeps the role's own | Edges on the Design canvas |
+| `gridSteps` | `{"mm", "cm", "in"}`, each unit's step in its own numbers, at least 0.1 mm, 0.01 cm and 0.0001 in, as Preferences offers, and at most 1000 mm; default 5, 0.5 and 0.125 | The Design canvas's grid in a pattern of that unit |
+| `roleStyles` | By edge role (`construction`, `outline`, `placement`, `stitch`, `fold`, `cut`, `skive`, `edgeFinish`), each `{"color", "dash", "width"}`: `#RRGGBB`; `default`, `solid`, `dash`, `dot` or `dashDot`; pixels from 0.1 to 8. Each is optional, and one left out keeps the role's own | Edges on the Design canvas |
 | `calibrationX`, `calibrationY` | Both or neither, each 0.5 to 2; default 1 | Printing at true size, in Design and Publish |
 | `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` | `true` or `false`; degrees, 135 the upper left; 0 to 1. Defaults `true`, 135 and 0.5 | The Garment tab's lighting |
 

@@ -99,6 +99,12 @@ const
   DEFAULT_GRID_STEPS: TGridSteps = (5, 0.5, 0.125);
   // The largest grid spacing, in mm, so a mistyped one can't hide the grid
   MAX_GRID_STEP = 1000;
+  // The smallest in each unit, as Preferences offers them, so the grid never
+  // has more lines than it can draw
+  MIN_GRID_STEPS: TGridSteps = (0.1, 0.01, 0.0001);
+  // The thinnest line a role can be set to, in pixels, so its dashes stay
+  // drawable; 0 keeps the role's own
+  MIN_ROLE_WIDTH = 0.1;
   MAX_ROLE_WIDTH = 8;
   // Calibration factors further off than this are typing mistakes
   MIN_CALIBRATION = 0.5;
@@ -304,7 +310,7 @@ end;
 
 function GridStepIsUsable(Step: double; AUnit: TMeasureUnit): boolean;
 begin
-  Result := (Step > 0) and (Step * MILLIMETRES_PER_UNIT[AUnit] <= MAX_GRID_STEP);
+  Result := (Step >= MIN_GRID_STEPS[AUnit]) and (Step * MILLIMETRES_PER_UNIT[AUnit] <= MAX_GRID_STEP);
 end;
 
 function CorrectedCalibration(Current, Expected, Measured: double): double;
@@ -527,7 +533,7 @@ begin
       for Dash := Low(TRoleDashStyle) to High(TRoleDashStyle) do
         if Value = DASH_STYLE_NAMES[Dash] then
           Result[Role].Dash := Dash;
-    if GetJSONNumber(TJSONObject(Item), 'width', Width) and (Width > 0) and (Width <= MAX_ROLE_WIDTH) then
+    if GetJSONNumber(TJSONObject(Item), 'width', Width) and (Width >= MIN_ROLE_WIDTH) and (Width <= MAX_ROLE_WIDTH) then
       Result[Role].Width := Width;
   end;
 end;

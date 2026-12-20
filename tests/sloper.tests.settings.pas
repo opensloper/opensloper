@@ -473,6 +473,15 @@ begin
   AssertNear('width', 3, Preferences.RoleStyles[erStitch].Width);
   AssertFalse('shading', Preferences.GarmentShading);
   AssertNear('strength out of range', DEFAULT_GARMENT_SHADE_STRENGTH, Preferences.GarmentShadeStrength);
+  // Below what Preferences offers: the default, so a host or a hand-edited
+  // file cannot give a grid of more lines than can be drawn
+  Preferences := PreferencesFromText('{"gridSteps": {"mm": 0.01, "cm": 0.01, "in": 1e-30},' +
+    ' "roleStyles": {"stitch": {"dash": "dot", "width": 0.05}, "fold": {"width": 0.1}}}');
+  AssertNear('mm step below the least', DEFAULT_GRID_STEPS[muMillimetre], Preferences.GridSteps[muMillimetre]);
+  AssertNear('cm step at the least', 0.01, Preferences.GridSteps[muCentimetre]);
+  AssertNear('inch step far below', DEFAULT_GRID_STEPS[muInch], Preferences.GridSteps[muInch]);
+  AssertNear('width below the least: the role''s own', 0, Preferences.RoleStyles[erStitch].Width);
+  AssertNear('width at the least', 0.1, Preferences.RoleStyles[erFold].Width);
   Preferences := PreferencesFromText('not JSON');
   AssertTrue('broken: the defaults', Preferences.MeasureUnit = muMillimetre);
   AssertNear('not calibrated', 1, Preferences.Calibration.X);
