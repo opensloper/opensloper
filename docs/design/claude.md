@@ -24,8 +24,8 @@ Claude needs an Anthropic API key, which you get from the
 [Claude Console](https://platform.claude.com). Requests are billed to that key's
 account.
 
-1. Choose **Assistance → Anthropic API Key…** (the General tab of
-   **Edit → Preferences**) and paste the key into **Anthropic API key**. It is
+1. Choose **Assistance → Anthropic API Key…** (**Edit → Preferences →
+   General**) and paste the key into **Anthropic API key**. It is
    kept in a file of its own that only you can read, not in the settings file.
    The publish and drape apps' Claude tabs use the same key, so you set it
    once, in any of the apps.
@@ -89,8 +89,8 @@ Nothing that could put a name to the measurements is sent:
 
 The measurement values themselves are sent when Claude asks for them, so it
 can say which measurement a problem comes from or add a missing one. To keep
-them back, turn off **Let AI assistants read the measurements** in the General tab of
-**Edit → Preferences**. Claude then cannot read or change them, though it still
+them back, turn off **Let AI assistants read the measurements** in
+**Edit → Preferences → General**. Claude then cannot read or change them, though it still
 sees the pattern's points and lengths, which are worked out from them. The
 setting applies to any AI assistant connected to the window too (see
 [Privacy](../scripting/index.md#privacy) under Scripting). The Claude tab says

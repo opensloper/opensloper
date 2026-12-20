@@ -54,8 +54,8 @@ click the count to open the tab.
 
 The **Claude** tab lets you ask Claude to arrange the layout, or why something
 is wrong, in your own words: "pack the pieces on 150 cm material", "why does
-the front overlap the facing?". It uses the Anthropic API key set in the
-General tab of **Edit → Preferences**, the same key as the design app's Claude
+the front overlap the facing?". It uses the Anthropic API key set in
+**Edit → Preferences → General**, the same key as the design app's Claude
 tab (see [Asking Claude](../design/claude.md#setting-it-up)).
 
 Claude places, turns, flips and packs pieces, changes what the layout prints

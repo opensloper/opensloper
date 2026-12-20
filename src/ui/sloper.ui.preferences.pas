@@ -16,11 +16,12 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The Preferences dialog, the same in every app: a General tab with the
-// unit and Claude, which every app's Claude tab uses, a Design tab with the
-// grid, a Publish tab with the printer calibration and a Drape tab with
-// Blender. What it saves goes straight to settings.json, read again first
-// so the other apps' settings stay.
+// The Preferences dialog, the same in every app: a tree on the left and the
+// page chosen in it on the right. General holds the unit and Claude, which
+// every app's Claude tab uses, Design the grid, line styles and garment view,
+// Publish the printer calibration and Drape Blender and draping. What it
+// saves goes straight to settings.json, read again first so the other apps'
+// settings stay.
 unit Sloper.UI.Preferences;
 
 {$mode ObjFPC}{$H+}
@@ -33,7 +34,7 @@ uses
 type
   TPreferencesTab = (ptGeneral, ptDesign, ptPublish, ptDrape);
 
-// Opens on FirstTab. True when the user saved changes, which Preferences
+// Opens on FirstTab's first page. True when the user saved changes, which Preferences
 // then holds; a file that cannot be written is reported and gives False.
 function EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; out Preferences: TPreferences): boolean;
 
@@ -115,8 +116,11 @@ uses
   Sloper.Assistant.Key, Sloper.Output.BlenderRun, Types;
 
 const
+  // The page's width; the tree's is added
   DIALOG_WIDTH = 560;
   DIALOG_HEIGHT = 700;
+  // Room in the tree beside the longest caption, for its frame and margins
+  TREE_MARGIN = 24;
   // Room left round the dialog for its title bar and frame
   FRAME_MARGIN = 48;
   CALIBRATION_DECIMALS = 4;
@@ -135,7 +139,10 @@ type
   // Holds the controls while the dialog is open
   TPreferencesDialog = class(TForm)
   private
-    FPages: TPageControl;
+    FTree: TTreeView;
+    FPageArea: TPanel;
+    // Each app's item in the tree
+    FAppNodes: array[TPreferencesTab] of TTreeNode;
     FUnitBox, FSquareBox: TComboBox;
     FGridEdits: array[TMeasureUnit] of TFloatSpinEdit;
     FRoleBox, FRoleDashBox: TComboBox;
@@ -154,18 +161,24 @@ type
     FKeyShown: string;
     // The unit the measured sizes are typed in, which follows the Units box
     FMeasuredUnit: TMeasureUnit;
-    // Each tab's contents, and the caption and control rows, which the
-    // dialog is sized to show in full
+    // Each page, and the caption and control rows, which the dialog is sized
+    // to show in full
     FHosts: array of TScrollBox;
     FRowPanels: array of TPanel;
-    function AddTab(const ACaption: string): TScrollBox;
+    function AddApp(Tab: TPreferencesTab; const ACaption: string): TTreeNode;
+    function AddPage(Node: TTreeNode): TScrollBox;
+    function AddChildPage(AppNode: TTreeNode; const ACaption: string): TScrollBox;
+    function PageOf(Node: TTreeNode): TScrollBox;
+    procedure ShowPage(Host: TScrollBox);
+    procedure TreeSelectionChanged(Sender: TObject);
+    function TreeWidth: integer;
     function AddGroup(Host: TScrollBox; const ACaption: string): TGroupBox;
     function AddRows(Host: TWinControl): TPanel;
     function AddNote(Host: TWinControl; const AText: string): TLabel;
     function AddRow(Rows: TPanel; const ACaption: string; Control: TControl): TLabel;
     function NewSpin(MinValue, MaxValue, Increment: double; Decimals: integer): TFloatSpinEdit;
-    procedure BuildGeneralTab;
-    procedure BuildDesignTab;
+    procedure BuildGeneralPage;
+    procedure BuildDesignPages;
     procedure BuildRoleStylesGroup(Host: TScrollBox);
     procedure ShowRoleStyle;
     procedure StoreRoleStyle;
@@ -174,8 +187,8 @@ type
     procedure RoleResetClick(Sender: TObject);
     procedure BuildGarmentGroup(Host: TScrollBox);
     procedure BuildClaudeGroup(Host: TScrollBox);
-    procedure BuildPublishTab;
-    procedure BuildDrapeTab;
+    procedure BuildPublishPage;
+    procedure BuildDrapePages;
     procedure BlenderChange(Sender: TObject);
     procedure BlenderBrowseClick(Sender: TObject);
     function ExpectedSide: double;
@@ -191,6 +204,7 @@ type
   public
     constructor CreateDialog(AOwner: TComponent);
     procedure ShowPreferences(const Preferences: TPreferences);
+    procedure SelectApp(Tab: TPreferencesTab);
     function ReadPreferences: TPreferences;
     // Writes the key file when the key was changed; False with a message
     function SaveKey(out ErrorMessage: string): boolean;
@@ -204,35 +218,102 @@ begin
   Caption := rsPreferencesTitle;
   Position := poOwnerFormCenter;
   BorderStyle := bsDialog;
-  Width := Scale96ToForm(DIALOG_WIDTH);
   Height := Scale96ToForm(DIALOG_HEIGHT);
   Buttons := TButtonPanel.Create(Self);
   Buttons.Parent := Self;
   Buttons.ShowButtons := [pbOK, pbCancel];
   SpaceButtons(Buttons);
-  FPages := TPageControl.Create(Self);
-  FPages.Parent := Self;
-  FPages.Align := alClient;
-  FPages.BorderSpacing.Around := ControlGap;
-  BuildGeneralTab;
-  BuildDesignTab;
-  BuildPublishTab;
-  BuildDrapeTab;
+  FTree := TTreeView.Create(Self);
+  FTree.Align := alLeft;
+  FTree.BorderSpacing.Around := ControlGap;
+  FTree.ReadOnly := True;
+  FTree.ShowRoot := False;
+  FTree.ShowButtons := False;
+  FTree.RowSelect := True;
+  FTree.HideSelection := False;
+  FTree.ScrollBars := ssAutoBoth;
+  FTree.Parent := Self;
+  FPageArea := TPanel.Create(Self);
+  FPageArea.BevelOuter := bvNone;
+  FPageArea.Align := alClient;
+  FPageArea.BorderSpacing.Around := ControlGap;
+  FPageArea.Parent := Self;
+  BuildGeneralPage;
+  BuildDesignPages;
+  BuildPublishPage;
+  BuildDrapePages;
+  FTree.FullExpand;
+  FTree.Width := TreeWidth;
+  Width := Scale96ToForm(DIALOG_WIDTH) + FTree.Width + 3 * ControlGap;
+  FTree.OnSelectionChanged := @TreeSelectionChanged;
+  ActiveControl := FTree;
 end;
 
-// A sheet scrolls only when the screen is too small for the whole dialog
-function TPreferencesDialog.AddTab(const ACaption: string): TScrollBox;
-var
-  Sheet: TTabSheet;
+function TPreferencesDialog.AddApp(Tab: TPreferencesTab; const ACaption: string): TTreeNode;
 begin
-  Sheet := FPages.AddTabSheet;
-  Sheet.Caption := ACaption;
+  Result := FTree.Items.Add(nil, ACaption);
+  FAppNodes[Tab] := Result;
+end;
+
+// A page scrolls only when the screen is too small for the whole dialog. It
+// is hidden until its item in the tree is chosen.
+function TPreferencesDialog.AddPage(Node: TTreeNode): TScrollBox;
+begin
   Result := TScrollBox.Create(Self);
   Result.BorderStyle := bsNone;
   Result.Align := alClient;
   Result.HorzScrollBar.Visible := False;
-  Result.Parent := Sheet;
+  Result.Visible := False;
+  Result.Parent := FPageArea;
+  Node.Data := Result;
   Insert(Result, FHosts, Length(FHosts));
+end;
+
+function TPreferencesDialog.AddChildPage(AppNode: TTreeNode; const ACaption: string): TScrollBox;
+begin
+  Result := AddPage(FTree.Items.AddChild(AppNode, ACaption));
+end;
+
+// An app's item without a page of its own shows its first group's
+function TPreferencesDialog.PageOf(Node: TTreeNode): TScrollBox;
+begin
+  while not Assigned(Node.Data) and Node.HasChildren do
+    Node := Node.GetFirstChild;
+  Result := TScrollBox(Node.Data);
+end;
+
+// The new page is shown before the old is hidden, so the area never empties
+procedure TPreferencesDialog.ShowPage(Host: TScrollBox);
+var
+  Other: TScrollBox;
+begin
+  Host.Visible := True;
+  for Other in FHosts do
+    if Other <> Host then
+      Other.Visible := False;
+end;
+
+procedure TPreferencesDialog.TreeSelectionChanged(Sender: TObject);
+begin
+  if Assigned(FTree.Selected) then
+    ShowPage(PageOf(FTree.Selected));
+end;
+
+procedure TPreferencesDialog.SelectApp(Tab: TPreferencesTab);
+begin
+  FTree.Selected := FAppNodes[Tab];
+  ShowPage(PageOf(FAppNodes[Tab]));
+end;
+
+// Wide enough for the longest caption at its indent
+function TPreferencesDialog.TreeWidth: integer;
+var
+  Node: TTreeNode;
+begin
+  Result := 0;
+  for Node in FTree.Items do
+    Result := Max(Result, Node.Level * FTree.Indent + FTree.Canvas.TextWidth(Node.Text));
+  Result := Result + FTree.Indent + Scale96ToForm(TREE_MARGIN);
 end;
 
 // Below everything already in Host, since top-aligned controls are stacked
@@ -303,12 +384,13 @@ begin
   Result.Increment := Increment;
 end;
 
-procedure TPreferencesDialog.BuildGeneralTab;
+// Units and Claude share a page, Units being a single box
+procedure TPreferencesDialog.BuildGeneralPage;
 var
   Group: TGroupBox;
   Host: TScrollBox;
 begin
-  Host := AddTab(rsPreferencesGeneral);
+  Host := AddPage(AddApp(ptGeneral, rsPreferencesGeneral));
   Group := AddGroup(Host, rsPreferencesUnitGroup);
   FUnitBox := TComboBox.Create(Self);
   FUnitBox.Style := csDropDownList;
@@ -322,15 +404,15 @@ begin
   BuildClaudeGroup(Host);
 end;
 
-procedure TPreferencesDialog.BuildDesignTab;
+procedure TPreferencesDialog.BuildDesignPages;
 var
   Group: TGroupBox;
   Rows: TPanel;
   AUnit: TMeasureUnit;
-  Host: TScrollBox;
+  AppNode: TTreeNode;
 begin
-  Host := AddTab(rsPreferencesDesign);
-  Group := AddGroup(Host, rsPreferencesGrid);
+  AppNode := AddApp(ptDesign, rsPreferencesDesign);
+  Group := AddGroup(AddChildPage(AppNode, rsPreferencesGrid), rsPreferencesGrid);
   Rows := AddRows(Group);
   for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
   begin
@@ -339,8 +421,8 @@ begin
     AddRow(Rows, UNIT_CAPTIONS[AUnit], FGridEdits[AUnit]);
   end;
   AddNote(Group, rsPreferencesGridNote);
-  BuildRoleStylesGroup(Host);
-  BuildGarmentGroup(Host);
+  BuildRoleStylesGroup(AddChildPage(AppNode, rsPreferencesRoleStyles));
+  BuildGarmentGroup(AddChildPage(AppNode, rsPreferencesGarment));
 end;
 
 procedure TPreferencesDialog.BuildRoleStylesGroup(Host: TScrollBox);
@@ -465,14 +547,15 @@ begin
   Result := not FKeyEdit.Enabled or (FKeyEdit.Text = FKeyShown) or SaveAssistantKey(FKeyEdit.Text, ErrorMessage);
 end;
 
-procedure TPreferencesDialog.BuildPublishTab;
+// The test print shares the calibration's page, since it fills in the factors
+procedure TPreferencesDialog.BuildPublishPage;
 var
   Host: TScrollBox;
   Group: TGroupBox;
   Rows: TPanel;
   WorkOut: TButton;
 begin
-  Host := AddTab(rsPreferencesPublish);
+  Host := AddPage(AddApp(ptPublish, rsPreferencesPublish));
   Group := AddGroup(Host, rsPreferencesCalibration);
   Rows := AddRows(Group);
   FCalibrationXEdit := NewSpin(MIN_CALIBRATION, MAX_CALIBRATION, CALIBRATION_INCREMENT, CALIBRATION_DECIMALS);
@@ -501,15 +584,15 @@ begin
   AddRow(Rows, '', WorkOut);
 end;
 
-procedure TPreferencesDialog.BuildDrapeTab;
+procedure TPreferencesDialog.BuildDrapePages;
 var
-  Host: TScrollBox;
+  AppNode: TTreeNode;
   Group: TGroupBox;
   Rows: TPanel;
   Browse: TButton;
 begin
-  Host := AddTab(rsPreferencesDrape);
-  Group := AddGroup(Host, rsPreferencesBlender);
+  AppNode := AddApp(ptDrape, rsPreferencesDrape);
+  Group := AddGroup(AddChildPage(AppNode, rsPreferencesBlender), rsPreferencesBlender);
   Rows := AddRows(Group);
   FBlenderEdit := TEdit.Create(Self);
   FBlenderEdit.OnChange := @BlenderChange;
@@ -521,7 +604,7 @@ begin
   AddRow(Rows, '', Browse);
   FBlenderFound := AddNote(Group, '');
   AddNote(Group, Format(rsPreferencesBlenderNote, [BLENDER_SCRIPT_VERSION]));
-  Group := AddGroup(Host, rsPreferencesDraping);
+  Group := AddGroup(AddChildPage(AppNode, rsPreferencesDraping), rsPreferencesDraping);
   Rows := AddRows(Group);
   FSpacingEdit := NewSpin(MIN_DRAPE_SPACING, MAX_DRAPE_SPACING, DRAPE_SPACING_INCREMENT, DRAPE_SPACING_DECIMALS);
   AddRow(Rows, rsPreferencesDrapeSpacing, FSpacingEdit);
@@ -572,36 +655,52 @@ begin
 end;
 
 // The sizes are only known once the controls are laid out with the real font,
-// which can be larger than the screen resolution alone gives. The width
-// comes first, since wrapped notes are taller in a narrower dialog.
+// which can be larger than the screen resolution alone gives. Only the page
+// shown is laid out, so each is shown in turn to be measured, and the one
+// chosen is shown again at the end. The width comes first, since wrapped
+// notes are taller in a narrower dialog.
 procedure TPreferencesDialog.FitContents;
 var
   Index, Content, Extra, PreferredWidth, PreferredHeight: integer;
   Limit: TRect;
   Control: TControl;
+  Host, Chosen: TScrollBox;
 begin
   Limit := WorkArea;
+  Chosen := PageOf(FTree.Selected);
+  Extra := TreeWidth - FTree.Width;
+  FTree.Width := FTree.Width + Extra;
+  Width := Width + Extra;
   Extra := 0;
-  for Index := 0 to High(FRowPanels) do
+  for Host in FHosts do
   begin
-    PreferredWidth := 0;
-    PreferredHeight := 0;
-    FRowPanels[Index].GetPreferredSize(PreferredWidth, PreferredHeight, True);
-    Extra := Max(Extra, PreferredWidth - FRowPanels[Index].Width);
+    ShowPage(Host);
+    DisableAutoSizing;
+    EnableAutoSizing;
+    for Index := 0 to High(FRowPanels) do
+      if FRowPanels[Index].IsVisible then
+      begin
+        PreferredWidth := 0;
+        PreferredHeight := 0;
+        FRowPanels[Index].GetPreferredSize(PreferredWidth, PreferredHeight, True);
+        Extra := Max(Extra, PreferredWidth - FRowPanels[Index].Width);
+      end;
   end;
   Width := Min(Width + Extra, Limit.Width);
-  // Laid out again at the new width before the notes are measured
-  DisableAutoSizing;
-  EnableAutoSizing;
   Extra := Low(integer);
-  for Index := 0 to High(FHosts) do
+  for Host in FHosts do
   begin
+    // Laid out again at the new width before the notes are measured
+    ShowPage(Host);
+    DisableAutoSizing;
+    EnableAutoSizing;
     Content := 0;
-    for Control in FHosts[Index].GetEnumeratorControls do
+    for Control in Host.GetEnumeratorControls do
       Content := Max(Content, Control.Top + Control.Height + Control.BorderSpacing.Around + Control.BorderSpacing.Bottom);
-    Extra := Max(Extra, Content - FHosts[Index].ClientHeight);
+    Extra := Max(Extra, Content - Host.ClientHeight);
   end;
   Height := Min(Height + Extra, Limit.Height);
+  ShowPage(Chosen);
 end;
 
 // Only a shown dialog is laid out, so it is fitted here and centred again
@@ -728,7 +827,7 @@ begin
   Dialog := TPreferencesDialog.CreateDialog(AOwner);
   try
     Dialog.ShowPreferences(Preferences);
-    Dialog.FPages.PageIndex := Ord(FirstTab);
+    Dialog.SelectApp(FirstTab);
     if Dialog.ShowModal <> mrOk then
       Exit(False);
     Preferences := Dialog.ReadPreferences;

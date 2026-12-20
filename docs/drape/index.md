@@ -100,8 +100,8 @@ Problems. Nothing is ever written back to a pattern.
 
 The **Claude** tab lets you ask Claude to place the pieces in your own words:
 "wrap the back round to the back of the body", "which seams are left open?".
-It uses the Anthropic API key set in the General tab of
-**Edit → Preferences**, the same key as the design app's Claude tab (see
+It uses the Anthropic API key set in
+**Edit → Preferences → General**, the same key as the design app's Claude tab (see
 [Asking Claude](../design/claude.md#setting-it-up)).
 
 Claude places, turns, flips, aligns, freezes and strengthens pieces, guesses
