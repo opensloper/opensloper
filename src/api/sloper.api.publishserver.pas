@@ -28,7 +28,8 @@ unit Sloper.API.PublishServer;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Core.PatternSources, Sloper.API.Methods, Sloper.API.LayoutServer, Sloper.Output.LayoutDocument, Sloper.Output.Preview;
+  SysUtils, fpjson, Sloper.Core.PatternSources, Sloper.API.Methods, Sloper.API.LayoutServer, Sloper.Output.LayoutDocument, Sloper.Output.Preview,
+  Sloper.Core.Settings;
 
 const
   PUBLISH_PREFIX = 'publish_';
@@ -40,6 +41,7 @@ type
     FLayoutServer: TLayoutApiServer;
     // What a press on the pages holds, to drag
     FDrag: TPreviewDrag;
+    FCalibration: TCalibration;
     procedure AddFiles(Params: TJSONObject);
     function DoOpen(Params: TJSONObject): TJSONData;
     function DoAddFiles(Params: TJSONObject): TJSONData;
@@ -76,6 +78,8 @@ type
     // The reply is the caller's.
     function CallMethod(const Method: string; Params: TJSONObject): TJSONData;
     property Document: TLayoutDocument read FDocument;
+    // The user's printer calibration, which exports print with; none until given
+    property Calibration: TCalibration read FCalibration write FCalibration;
   end;
 
 // The Publish app's methods, documented as the API's are
@@ -379,6 +383,7 @@ begin
   FDocument := TLayoutDocument.Create;
   FLayoutServer := TLayoutApiServer.Create(FDocument);
   FDrag := TPreviewDrag.Create(FDocument);
+  FCalibration := NoCalibration;
 end;
 
 destructor TPublishApiServer.Destroy;
@@ -1112,6 +1117,7 @@ var
   Bytes: rawbytestring;
   Reason: string;
 begin
+  FDocument.Layout.Calibration := FCalibration;
   if not LayoutBytes(FDocument.Layout, WEB_EXPORTS[ChoiceParam(Params, 'format', WEB_EXPORT_NAMES)], Bytes, Reason) then
     raise EApiError.Create(RPC_REFUSED, Reason);
   Result := TJSONObject.Create(['base64', EncodeStringBase64(Bytes)]);

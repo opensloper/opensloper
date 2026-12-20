@@ -69,10 +69,10 @@ type
 
   // What the user sets in Preferences
   TPreferences = record
-    // For new patterns, the measurements app and the drafting app's rulers,
-    // grid and status bar
+    // For new patterns and the measurements app. The drafting app's rulers,
+    // grid and status bar count in the pattern's own unit
     MeasureUnit: TMeasureUnit;
-    // The drafting canvas grid's spacing for each unit
+    // The drafting canvas grid's spacing for each unit, used in a pattern of that unit
     GridSteps: TGridSteps;
     RoleStyles: TRoleDisplayStyles;
     Calibration: TCalibration;
@@ -93,6 +93,7 @@ type
   end;
 
 const
+  DASH_STYLE_NAMES: array[TRoleDashStyle] of string = ('default', 'solid', 'dash', 'dot', 'dashDot');
   DEFAULT_NAME_COLUMN_SHARE = 0.45;
   DEFAULT_LABEL_MODE = lmContextual;
   DEFAULT_GRID_STEPS: TGridSteps = (5, 0.5, 0.125);
@@ -170,6 +171,11 @@ type
   end;
 
 function DefaultPreferences: TPreferences;
+// The preferences a JSON object's text holds, with the settings file's names,
+// checked as the file is: an unknown key is left, and a value out of range or
+// text that is not an object keeps the default. For the web apps, whose host
+// keeps the user's settings
+function PreferencesFromText(const Text: string): TPreferences;
 function RoleDisplayColor(Role: TEdgeRole; const Style: TRoleDisplayStyle): string;
 function RoleDisplayWidth(Role: TEdgeRole; const Style: TRoleDisplayStyle): double;
 function NoCalibration: TCalibration;
@@ -244,7 +250,6 @@ uses
 const
   SETTINGS_FORMAT = 'opensloper-settings';
   SETTINGS_VERSION = 1;
-  DASH_STYLE_NAMES: array[TRoleDashStyle] of string = ('default', 'solid', 'dash', 'dot', 'dashDot');
 
 function DefaultPreferences: TPreferences;
 begin
@@ -527,6 +532,54 @@ begin
   end;
 end;
 
+// The preferences Obj holds over those given: an unknown key is left, and a
+// value out of range keeps what was given
+procedure ReadPreferences(Obj: TJSONObject; var Preferences: TPreferences);
+var
+  TextValue: string;
+  Number: double;
+  Whole: integer;
+  AUnit: TMeasureUnit;
+  Flag: boolean;
+begin
+  if GetJSONString(Obj, 'measureUnit', TextValue) then
+    for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
+      if TextValue = MEASURE_UNIT_NAMES[AUnit] then
+        Preferences.MeasureUnit := AUnit;
+  ReadGridSteps(Obj, Preferences.GridSteps);
+  Preferences.RoleStyles := RoleStylesFromJSON(Obj.Find('roleStyles'));
+  ReadCalibration(Obj, Preferences.Calibration);
+  if GetJSONBoolean(Obj, 'garmentShading', Flag) then
+    Preferences.GarmentShading := Flag;
+  if GetJSONNumber(Obj, 'garmentLightAngle', Number) then
+    Preferences.GarmentLightAngle := NormalizeAngle(Number);
+  if GetJSONNumber(Obj, 'garmentShadeStrength', Number) and (Number >= 0) and (Number <= 1) then
+    Preferences.GarmentShadeStrength := Number;
+  if GetJSONBoolean(Obj, 'assistantMeasurements', Flag) then
+    Preferences.AssistantMeasurements := Flag;
+  if GetJSONString(Obj, 'blenderProgram', TextValue) then
+    Preferences.BlenderProgram := TextValue;
+  if GetJSONNumber(Obj, 'drapeSpacing', Number) and (Number >= MIN_DRAPE_SPACING) and (Number <= MAX_DRAPE_SPACING) then
+    Preferences.DrapeSpacing := Number;
+  if GetJSONInteger(Obj, 'drapeFrames', Whole) and (Whole >= MIN_DRAPE_FRAMES) and (Whole <= MAX_DRAPE_FRAMES) then
+    Preferences.DrapeFrames := Whole;
+end;
+
+function PreferencesFromText(const Text: string): TPreferences;
+var
+  Obj: TJSONObject;
+  Reason: string;
+begin
+  Result := DefaultPreferences;
+  if not ParseJSONObject(Text, Obj, Reason) then
+    Exit;
+  try
+    ReadPreferences(Obj, Result);
+  finally
+    FreeAndNil(Obj);
+  end;
+end;
+
 function TAppSettings.SaveToText: string;
 var
   Obj, Styles: TJSONObject;
@@ -590,10 +643,9 @@ var
   Obj: TJSONObject;
   TextValue: string;
   Version: integer;
-  Share, Number: double;
+  Share: double;
   Split: integer;
   Mode: TLabelMode;
-  AUnit: TMeasureUnit;
   Shown: boolean;
 begin
   Reset;
@@ -638,27 +690,7 @@ begin
       ShowDependents := Shown;
     if GetJSONInteger(Obj, 'materialDialogSplit', Split) and (Split > 0) then
       MaterialDialogSplit := Split;
-    if GetJSONString(Obj, 'measureUnit', TextValue) then
-      for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
-        if TextValue = MEASURE_UNIT_NAMES[AUnit] then
-          Preferences.MeasureUnit := AUnit;
-    ReadGridSteps(Obj, Preferences.GridSteps);
-    Preferences.RoleStyles := RoleStylesFromJSON(Obj.Find('roleStyles'));
-    ReadCalibration(Obj, Preferences.Calibration);
-    if GetJSONBoolean(Obj, 'garmentShading', Shown) then
-      Preferences.GarmentShading := Shown;
-    if GetJSONNumber(Obj, 'garmentLightAngle', Number) then
-      Preferences.GarmentLightAngle := NormalizeAngle(Number);
-    if GetJSONNumber(Obj, 'garmentShadeStrength', Number) and (Number >= 0) and (Number <= 1) then
-      Preferences.GarmentShadeStrength := Number;
-    if GetJSONBoolean(Obj, 'assistantMeasurements', Shown) then
-      Preferences.AssistantMeasurements := Shown;
-    if GetJSONString(Obj, 'blenderProgram', TextValue) then
-      Preferences.BlenderProgram := TextValue;
-    if GetJSONNumber(Obj, 'drapeSpacing', Number) and (Number >= MIN_DRAPE_SPACING) and (Number <= MAX_DRAPE_SPACING) then
-      Preferences.DrapeSpacing := Number;
-    if GetJSONInteger(Obj, 'drapeFrames', Split) and (Split >= MIN_DRAPE_FRAMES) and (Split <= MAX_DRAPE_FRAMES) then
-      Preferences.DrapeFrames := Split;
+    ReadPreferences(Obj, Preferences);
     MachineProfiles := MachineProfilesFromJSON(Obj.Find('machineProfiles'));
     OutputProfiles := OutputProfilesFromJSON(Obj.Find('outputProfiles'));
     RolePresets := RolePresetsFromJSON(Obj.Find('rolePresets'));

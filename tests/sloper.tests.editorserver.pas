@@ -112,6 +112,7 @@ type
     procedure TestShowAnnotations;
     procedure TestPieceViews;
     procedure TestGarment;
+    procedure TestPreferences;
     procedure TestProblems;
     // Copy gives the fragment's text, paste makes copies of it; cut is copy and delete
     procedure TestCopyAndPaste;
@@ -4012,6 +4013,68 @@ begin
   Call('editor_export_draft', '{"labels": []}');
   Unlabelled := Answer.Strings['text'];
   AssertTrue('the label written', Length(Labelled) > Length(Unlabelled));
+end;
+
+// The user's preferences from a web host: checked, given back, and used by the
+// Garment tab and printing
+procedure TTestEditorServer.TestPreferences;
+
+  function TextParams(const Text: string): string;
+  var
+    Params: TJSONObject;
+  begin
+    Params := TJSONObject.Create(['text', Text]);
+    try
+      Result := Params.AsJSON;
+    finally
+      FreeAndNil(Params);
+    end;
+  end;
+
+var
+  Shaded, Plain, Pdf: string;
+  Stitch: TJSONObject;
+begin
+  Call('editor_preferences');
+  AssertEquals('defaults', 'mm', Answer.Strings['measureUnit']);
+  AssertNear('grid step', 5, Answer.Objects['gridSteps'].Floats['mm'], TOLERANCE);
+  AssertNear('not calibrated', 1, Answer.Floats['calibrationX'], TOLERANCE);
+  AssertTrue('shaded', Answer.Booleans['garmentShading']);
+  Stitch := Answer.Objects['roleStyles'].Objects['stitch'];
+  AssertEquals('the role''s own colour', '', Stitch.Strings['color']);
+  AssertEquals('default', Stitch.Strings['dash']);
+  AssertNear('the role''s own width', 0, Stitch.Floats['width'], TOLERANCE);
+
+  AddSquare;
+  Call('editor_garment');
+  Shaded := Answer.Strings['svg'];
+  Call('editor_print', '{"paper": "A4", "fileName": "flap.sloper"}');
+  Pdf := Answer.Strings['pdf'];
+
+  Call('editor_preferences', TextParams('{"measureUnit": "in", "gridSteps": {"in": 0.25, "cm": 5000},' +
+    ' "roleStyles": {"stitch": {"color": "#112233", "dash": "dashDot", "width": 3}}, "calibrationX": 1.02,' +
+    ' "calibrationY": 0.98, "garmentShading": false, "garmentLightAngle": 400}'));
+  AssertEquals('in', Answer.Strings['measureUnit']);
+  AssertNear('grid step', 0.25, Answer.Objects['gridSteps'].Floats['in'], TOLERANCE);
+  AssertNear('out of range: the default', 0.5, Answer.Objects['gridSteps'].Floats['cm'], TOLERANCE);
+  Stitch := Answer.Objects['roleStyles'].Objects['stitch'];
+  AssertEquals('#112233', Stitch.Strings['color']);
+  AssertEquals('dashDot', Stitch.Strings['dash']);
+  AssertNear('width', 3, Stitch.Floats['width'], TOLERANCE);
+  AssertNear('across', 1.02, Answer.Floats['calibrationX'], TOLERANCE);
+  AssertNear('down', 0.98, Answer.Floats['calibrationY'], TOLERANCE);
+  AssertFalse('unshaded', Answer.Booleans['garmentShading']);
+  AssertNear('taken round', 40, Answer.Floats['garmentLightAngle'], TOLERANCE);
+  Call('editor_garment');
+  Plain := Answer.Strings['svg'];
+  AssertTrue('the garment unshaded', Plain <> Shaded);
+  Call('editor_print', '{"paper": "A4", "fileName": "flap.sloper"}');
+  AssertTrue('printed calibrated', Answer.Strings['pdf'] <> Pdf);
+
+  Call('editor_preferences', TextParams('not JSON'));
+  AssertEquals('broken: the defaults', 'mm', Answer.Strings['measureUnit']);
+  Call('editor_garment');
+  AssertEquals('shaded again', Shaded, Answer.Strings['svg']);
 end;
 
 procedure TTestEditorServer.TestPrint;

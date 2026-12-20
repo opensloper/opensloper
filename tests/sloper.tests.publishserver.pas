@@ -957,10 +957,20 @@ begin
 end;
 
 procedure TTestPublishServer.TestExport;
+var
+  Pdf: string;
 begin
   Call('publish_open', TJSONObject.Create(['files', Files([PATTERN_FILE, SET_FILE]), 'pattern', PATTERN_FILE]));
   Call('publish_export', TJSONObject.Create(['format', 'pdf']));
-  AssertEquals('a PDF', '%PDF-', Copy(DecodeStringBase64(Answer.Strings['base64']), 1, 5));
+  Pdf := DecodeStringBase64(Answer.Strings['base64']);
+  AssertEquals('a PDF', '%PDF-', Copy(Pdf, 1, 5));
+  // The user's calibration, from a web host, prints with it
+  Call('editor_preferences', TJSONObject.Create(['text', '{"calibrationX": 1.02, "calibrationY": 0.98}']));
+  Call('publish_export', TJSONObject.Create(['format', 'pdf']));
+  AssertTrue('calibrated', DecodeStringBase64(Answer.Strings['base64']) <> Pdf);
+  Call('editor_preferences', TJSONObject.Create);
+  Call('publish_export', TJSONObject.Create(['format', 'pdf']));
+  AssertEquals('as before', Pdf, DecodeStringBase64(Answer.Strings['base64']));
   Call('publish_export', TJSONObject.Create(['format', 'svg']));
   AssertTrue('an SVG', Pos('<svg', DecodeStringBase64(Answer.Strings['base64'])) > 0);
   Call('publish_export', TJSONObject.Create(['format', 'dxf']));
