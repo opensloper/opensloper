@@ -77,7 +77,7 @@ It was built into a private copy of Lazarus 4.8 and tried on Xvfb: after Escape,
 
 ## Qt: a number field turned off and on again keeps grey text
 
-Found 2026-12-16 in the drape app's Properties tab (issue #439), with Lazarus 4.8, FPC 3.2.2 and Qt 5.15 on Linux (Qt5 widgetset), on Xvfb. Not tried with Qt6 or on other platforms.
+Found 2026-12-16 in the drape app's Properties tab (issue #439), with Lazarus 4.8, FPC 3.2.2 and Qt 5.15 on Linux (Qt5 widgetset), on Xvfb. Not seen with the Qt6 widgetset (checked 2026-12-20 with Qt 6.12.1 and libQt6Pas 6.2.10, the apps built with FPC trunk): with the workaround turned off, the drape steps below gave numbers in the normal text colour every time, in a dark theme and in Qt's Fusion style. Not tried on other platforms.
 
 A `TFloatSpinEdit` (or `TSpinEdit`) turned off and then on again can keep the grey text of a field turned off. It works as normal, and its background is white. In the drape app it happened every time when choosing Torso front in the Zone box: Round, Spin and Layer turned on with grey numbers.
 
@@ -89,4 +89,4 @@ A `TFloatSpinEdit` (or `TSpinEdit`) turned off and then on again can keep the gr
 - It depends on timing: debug code that read the line edit (`TQtAbstractSpinBox.LineEdit`) and its palette in each refresh made it go away. Reading `SelStart` instead did not.
 - A small LCL program did not show it. It turned spin edits off and on directly, after a font colour change, on a `clWindow` panel, with a parent colour change while off, and off before their panel was first shown. So there is no report upstream yet.
 
-**Workaround.** `SetSpinEnabled` in `Sloper.UI.SpinFields` turns a field on or off. On Qt, turning one on gives its line edit an empty palette, so it takes the spin box's again. The drape and publish apps use it wherever a number field is turned on and off. There is no automated test: the test program has no LCL. It was checked on Xvfb, where the drape steps went from grey numbers every time to black every time.
+**Workaround.** `SetSpinEnabled` in `Sloper.UI.SpinFields` turns a field on or off. On Qt, turning one on gives its line edit an empty palette, so it takes the spin box's again. The drape and publish apps use it wherever a number field is turned on and off. There is no automated test: the test program has no LCL. It was checked on Xvfb, where the drape steps went from grey numbers every time to black every time. On Qt6 it changes nothing that shows, so it stays for both Qt widgetsets.
