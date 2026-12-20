@@ -32,6 +32,7 @@ import { baseName, downloadText } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
 import { createStorage, saveFailed, type Storage, type StoredFile, type WriteFailure } from '../ui/storage.ts';
+import { loadPreferences } from '../ui/userSettings.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
@@ -182,9 +183,10 @@ class MeasurementsApp {
     engine: Engine,
     private readonly shortcuts: ReadonlyMap<string, string>,
     storage: Storage | undefined,
+    unit: MeasureUnit,
   ) {
     this.files = storage;
-    this.document = new MeasurementDocument(engine);
+    this.document = new MeasurementDocument(engine, unit);
     // The file name, handle and on-disk baseline travel with the same snapshot.
     let snapshotFiles: WorkFiles = { fileName: '', handles: {} };
     this.autosave = new Autosave(
@@ -1111,7 +1113,9 @@ async function main(): Promise<void> {
       stringField(row, 'keys') ?? '',
     ]),
   );
-  new MeasurementsApp(engine, shortcuts, await createStorage()).start();
+  // Show in starts at the user's unit; a change there lasts for the session
+  const preferences = await loadPreferences(engine);
+  new MeasurementsApp(engine, shortcuts, await createStorage(), preferences?.measureUnit ?? 'mm').start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {
       title: STRINGS.measureApp,
