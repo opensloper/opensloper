@@ -150,16 +150,13 @@ begin
 end;
 
 // A button in the row along the bottom, after the ones before it
-function NewButton(Row: TPanel; const ACaption, AHint: string; AAlign: TAlign): TButton;
+function NewButton(Row: TButtonRow; const ACaption, AHint: string): TButton;
 begin
   Result := TButton.Create(Row.Owner);
   Result.Caption := ACaption;
   Result.Hint := AHint;
   Result.ShowHint := AHint <> '';
   Result.AutoSize := True;
-  Result.Left := Row.ControlCount * 1000;
-  Result.Align := AAlign;
-  Result.BorderSpacing.Right := ControlGap div 2;
   Result.Parent := Row;
 end;
 
@@ -270,7 +267,8 @@ var
   Chooser: TToursChooser;
   Dialog: TForm;
   Index, TextWidth, TextHeight: integer;
-  Row, Info: TPanel;
+  Info: TPanel;
+  Row: TButtonRow;
   Close: TButton;
   BoldFont: TFont;
 begin
@@ -285,21 +283,21 @@ begin
     Dialog.BorderStyle := bsDialog;
     Dialog.Position := poOwnerFormCenter;
     SpaceChildren(Dialog);
-    Row := TPanel.Create(Dialog);
-    Row.BevelOuter := bvNone;
-    Row.AutoSize := True;
+    Row := TButtonRow.Create(Dialog);
     Row.Align := alBottom;
     Row.BorderSpacing.Top := ControlGap;
     Row.Parent := Dialog;
-    Chooser.StartButton := NewButton(Row, rsTourStart, '', alLeft);
+    Chooser.StartButton := NewButton(Row, rsTourStart, '');
     Chooser.StartButton.OnClick := @Chooser.StartClick;
     Chooser.StartButton.Default := True;
-    Chooser.ContinueButton := NewButton(Row, rsTourContinue, rsTourContinueHint, alLeft);
+    Chooser.ContinueButton := NewButton(Row, rsTourContinue, rsTourContinueHint);
     Chooser.ContinueButton.OnClick := @Chooser.ContinueClick;
-    Chooser.StartFromButton := NewButton(Row, rsTourStartFrom, rsTourStartFromHint, alLeft);
+    Chooser.StartFromButton := NewButton(Row, rsTourStartFrom, rsTourStartFromHint);
     Chooser.StartFromButton.OnClick := @Chooser.StartFromClick;
-    Close := NewButton(Row, rsClose, '', alRight);
-    Close.BorderSpacing.Right := 0;
+    // Apart from the tour's own buttons, as a dialog's Cancel
+    Close := NewButton(Row, rsClose, '');
+    Close.Align := alRight;
+    Close.Constraints.MinWidth := CommonButtonWidth;
     Close.ModalResult := mrCancel;
     Close.Cancel := True;
     Chooser.List := TListBox.Create(Dialog);

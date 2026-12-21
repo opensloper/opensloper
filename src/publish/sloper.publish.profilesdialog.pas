@@ -33,7 +33,7 @@ implementation
 
 uses
   SysUtils, Math, Forms, Controls, StdCtrls, ExtCtrls, ButtonPanel, Dialogs, Grids, CheckLst, Types,
-  Sloper.Core.Settings, Sloper.Core.AppPaths, Sloper.Core.Draft, Sloper.Editor.PropertyText;
+  Sloper.Core.Settings, Sloper.Core.AppPaths, Sloper.Core.Draft, Sloper.Editor.PropertyText, Sloper.UI.Spacing;
 
 resourcestring
   rsProfilesTitle = 'Output and Machine Profiles';
@@ -88,6 +88,7 @@ type
   private
     FKindBox, FProfileBox: TComboBox;
     FRemove, FAdd, FRename: TButton;
+    FProfileButtons: TButtonRow;
     FEmpty: TLabel;
     FTopBar, FMarksPanel, FBody: TPanel;
     FGrid: TStringGrid;
@@ -169,13 +170,15 @@ begin
   Buttons.ShowButtons := [pbOK, pbCancel];
   Buttons.OKButton.ModalResult := mrNone;
   Buttons.OKButton.OnClick := @SaveProfiles;
+  SpaceButtons(Buttons);
 
   FTopBar := TPanel.Create(Self);
   FTopBar.Parent := Self;
   FTopBar.Align := alTop;
-  FTopBar.Height := Scale96ToForm(36);
+  FTopBar.AutoSize := True;
   FTopBar.BevelOuter := bvNone;
-  FTopBar.BorderSpacing.Around := Scale96ToForm(8);
+  FTopBar.BorderSpacing.Around := ControlGap;
+  SpaceBetween(FTopBar);
   FKindBox := TComboBox.Create(Self);
   FKindBox.Parent := FTopBar;
   FKindBox.Align := alLeft;
@@ -185,20 +188,23 @@ begin
   FKindBox.Items.Add(rsProfilesMachine);
   FKindBox.ItemIndex := Ord(FKind);
 
-  // Aligned right, the last made is rightmost: Add..., Rename... and Remove
+  // On the right: Add..., Rename... and Remove
+  FProfileButtons := TButtonRow.Create(Self);
+  FProfileButtons.Parent := FTopBar;
+  FProfileButtons.Align := alRight;
   FAdd := TButton.Create(Self);
-  FAdd.Parent := FTopBar;
-  FAdd.Align := alRight;
+  FAdd.Parent := FProfileButtons;
+  FAdd.AutoSize := True;
   FAdd.Caption := rsProfilesAdd;
   FAdd.OnClick := @AddProfile;
   FRename := TButton.Create(Self);
-  FRename.Parent := FTopBar;
-  FRename.Align := alRight;
+  FRename.Parent := FProfileButtons;
+  FRename.AutoSize := True;
   FRename.Caption := rsProfilesRename;
   FRename.OnClick := @RenameProfile;
   FRemove := TButton.Create(Self);
-  FRemove.Parent := FTopBar;
-  FRemove.Align := alRight;
+  FRemove.Parent := FProfileButtons;
+  FRemove.AutoSize := True;
   FRemove.Caption := rsProfilesRemove;
   FRemove.OnClick := @RemoveProfile;
 
@@ -212,7 +218,7 @@ begin
   HintLabel := TLabel.Create(Self);
   HintLabel.Parent := Self;
   HintLabel.Align := alTop;
-  HintLabel.BorderSpacing.Around := Scale96ToForm(8);
+  HintLabel.BorderSpacing.Around := ControlGap;
   HintLabel.WordWrap := True;
   HintLabel.Caption := rsProfilesHelp;
 
@@ -221,7 +227,7 @@ begin
   FMarksPanel.Align := alRight;
   FMarksPanel.Width := Scale96ToForm(145);
   FMarksPanel.BevelOuter := bvNone;
-  FMarksPanel.BorderSpacing.Around := Scale96ToForm(8);
+  FMarksPanel.BorderSpacing.Around := ControlGap;
   MarkLabel := TLabel.Create(Self);
   MarkLabel.Parent := FMarksPanel;
   MarkLabel.Align := alTop;
@@ -241,7 +247,7 @@ begin
   FBody.Parent := Self;
   FBody.Align := alClient;
   FBody.BevelOuter := bvNone;
-  FBody.BorderSpacing.Around := Scale96ToForm(8);
+  FBody.BorderSpacing.Around := ControlGap;
   FEmpty := TLabel.Create(Self);
   FEmpty.Parent := FBody;
   FEmpty.Align := alTop;
@@ -314,13 +320,9 @@ begin
   for Index := 0 to FKindBox.Items.Count - 1 do
     ColumnWidth := Max(ColumnWidth, Canvas.TextWidth(FKindBox.Items[Index]));
   FKindBox.Width := Max(FKindBox.Width, ColumnWidth + Scale96ToForm(40));
-  for Index := 0 to FTopBar.ControlCount - 1 do
-    if FTopBar.Controls[Index] is TButton then
-    begin
-      FTopBar.Controls[Index].GetPreferredSize(PreferredWidth, PreferredHeight, True);
-      FTopBar.Controls[Index].Width := Max(FTopBar.Controls[Index].Width, PreferredWidth);
-    end;
-  Needed := Max(Needed, FKindBox.Width + FAdd.Width + FRename.Width + FRemove.Width + Scale96ToForm(176));
+  // The three buttons share the widest's width
+  FProfileButtons.MatchWidths;
+  Needed := Max(Needed, FKindBox.Width + 3 * FAdd.Constraints.MinWidth + Scale96ToForm(176));
   Width := Min(Limit.Width, Width + Needed - ClientWidth);
   // Laid out again at the new width before the heights are measured
   DisableAutoSizing;

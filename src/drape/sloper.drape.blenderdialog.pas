@@ -92,6 +92,7 @@ type
     FProgress: TProgressBar;
     FTail: TMemo;
     FCancelButton, FOpenButton: TButton;
+    FButtons: TButtonRow;
     FThread: TBlenderThread;
     FBlender, FBlend, FScript, FScene: string;
     // Closing: the thread's last call must not touch the window
@@ -200,22 +201,23 @@ begin
   Buttons.Top := FTail.Top + FTail.Height;
   Buttons.BorderSpacing.Around := ControlGap;
   Buttons.Parent := Self;
-  FCancelButton := TButton.Create(Self);
-  FCancelButton.Caption := rsBlenderCancel;
-  FCancelButton.AutoSize := True;
-  FCancelButton.Align := alRight;
-  FCancelButton.BorderSpacing.Left := ControlGap;
-  FCancelButton.Cancel := True;
-  FCancelButton.OnClick := @CancelClick;
-  FCancelButton.Parent := Buttons;
+  // On the right, as a dialog's OK and Cancel
+  FButtons := TButtonRow.Create(Self);
+  FButtons.Align := alRight;
+  FButtons.Parent := Buttons;
   FOpenButton := TButton.Create(Self);
   FOpenButton.Caption := rsBlenderOpen;
   FOpenButton.AutoSize := True;
-  FOpenButton.Align := alRight;
   FOpenButton.Visible := False;
   FOpenButton.Default := True;
   FOpenButton.OnClick := @OpenClick;
-  FOpenButton.Parent := Buttons;
+  FOpenButton.Parent := FButtons;
+  FCancelButton := TButton.Create(Self);
+  FCancelButton.Caption := rsBlenderCancel;
+  FCancelButton.AutoSize := True;
+  FCancelButton.Cancel := True;
+  FCancelButton.OnClick := @CancelClick;
+  FCancelButton.Parent := FButtons;
 end;
 
 destructor TBlenderDialog.Destroy;
@@ -281,6 +283,8 @@ begin
     FProgress.Position := FProgress.Max;
     FStatus.Caption := Format(rsBlenderDone, [ElapsedText(GetTickCount64 - FStartTick), ExtractFileName(FBlend)]);
     FOpenButton.Visible := True;
+    // Measured now it has a widget, Close takes its width
+    FButtons.MatchWidths;
     FOpenButton.SetFocus;
   end;
 end;

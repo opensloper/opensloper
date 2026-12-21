@@ -142,6 +142,7 @@ begin
   CloseButton.Parent := Bottom;
   CloseButton.Align := alRight;
   CloseButton.AutoSize := True;
+  CloseButton.Constraints.MinWidth := CommonButtonWidth;
   CloseButton.Caption := rsMaterialsClose;
   CloseButton.ModalResult := mrClose;
   CloseButton.Cancel := True;
@@ -170,15 +171,12 @@ end;
 
 procedure TMaterialsDialog.BuildLeft;
 var
-  Buttons: TPanel;
+  Buttons: TButtonRow;
 
   function AddButton(const ACaption, AHint: string; Click: TNotifyEvent): TButton;
   begin
     Result := TButton.Create(Self);
     Result.Parent := Buttons;
-    Result.Align := alLeft;
-    // Docked left to right in the order of their positions
-    Result.Left := Buttons.ControlCount * 100;
     Result.AutoSize := True;
     Result.Caption := ACaption;
     Result.Hint := AHint;
@@ -194,13 +192,10 @@ begin
   FLeft.BevelOuter := bvNone;
   FLeft.BorderSpacing.Left := ControlGap;
   FLeft.BorderSpacing.Top := ControlGap;
-  Buttons := TPanel.Create(Self);
+  Buttons := TButtonRow.Create(Self);
   Buttons.Parent := FLeft;
   Buttons.Align := alBottom;
-  Buttons.BevelOuter := bvNone;
-  Buttons.AutoSize := True;
   Buttons.BorderSpacing.Top := ControlGap;
-  SpaceBetween(Buttons);
   AddButton(rsMaterialsNew, rsMaterialsNewHint, @NewClick);
   FDeleteButton := AddButton(rsMaterialsDelete, rsMaterialsDeleteHint, @DeleteClick);
   FGrid := TMaterialGrid.Create(Self);
@@ -283,6 +278,7 @@ begin
   FColourButton.Parent := Row;
   FColourButton.Align := alRight;
   FColourButton.AutoSize := True;
+  FColourButton.Constraints.MinWidth := CommonButtonWidth;
   FColourButton.BorderSpacing.Left := ControlGap;
   FColourButton.Caption := rsMaterialsChoose;
   FColourButton.OnClick := @ColourClick;
