@@ -27,10 +27,28 @@ unit Sloper.UI.Spacing;
 interface
 
 uses
-  Controls, ButtonPanel;
+  Classes, LMessages, Controls, ExtCtrls, ButtonPanel;
+
+type
+  // A group of buttons in a row from the left, the gap between them. Each is
+  // as wide as the widest and at least as wide as a dialog's OK and Cancel,
+  // so a group reads as one. Their widths are only known once they have
+  // widgets, so they are matched when the row is shown; call MatchWidths
+  // again after a caption changes. Buttons go in the order they are added;
+  // one given an Align of its own, such as alRight, is outside the group.
+  TButtonRow = class(TPanel)
+  protected
+    procedure CMShowingChanged(var Message: TLMessage); message CM_SHOWINGCHANGED;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure MatchWidths;
+  end;
 
 // The gap at the screen's resolution
 function ControlGap: integer;
+// The width of a dialog's OK and Cancel, the least a button with a short
+// caption is given, so buttons on their own match those in a group
+function CommonButtonWidth: integer;
 // Puts the gap between a container's children and round its edges. The
 // parent's spacing is the least a child gets, so a child's own BorderSpacing
 // can only add to it, and two neighbours do not add up to twice the gap.
@@ -40,14 +58,11 @@ procedure SpaceChildren(Container: TWinControl);
 procedure SpaceBetween(Container: TWinControl);
 // A dialog's row of OK and Cancel, which keeps its own spacing otherwise
 procedure SpaceButtons(Buttons: TButtonPanel);
-// Gives each button of a group the width of the widest. Their widths are only
-// known once they have widgets, so call it when the group is shown.
-procedure MatchWidths(const Group: array of TControl);
 
 implementation
 
 uses
-  Math, Forms;
+  Math, Forms, StdCtrls, Themes;
 
 const
   CONTROL_GAP96 = 8;
@@ -55,6 +70,11 @@ const
 function ControlGap: integer;
 begin
   Result := Round(CONTROL_GAP96 * Screen.PixelsPerInch / 96);
+end;
+
+function CommonButtonWidth: integer;
+begin
+  Result := ThemeServices.GetDetailSizeForPPI(ThemeServices.GetElementDetails(tbPushButtonNormal), Screen.PixelsPerInch).cx;
 end;
 
 procedure SpaceChildren(Container: TWinControl);
@@ -76,23 +96,45 @@ begin
   Buttons.BorderSpacing.Around := ControlGap;
 end;
 
-procedure MatchWidths(const Group: array of TControl);
-var
-  Control: TControl;
-  Widest, PreferredWidth, PreferredHeight: integer;
+constructor TButtonRow.Create(AOwner: TComponent);
 begin
-  Widest := 0;
-  for Control in Group do
+  inherited Create(AOwner);
+  BevelOuter := bvNone;
+  AutoSize := True;
+  SpaceBetween(Self);
+  ChildSizing.Layout := cclLeftToRightThenTopToBottom;
+  // All in one line, however many
+  ChildSizing.ControlsPerLine := High(integer);
+end;
+
+procedure TButtonRow.CMShowingChanged(var Message: TLMessage);
+begin
+  inherited;
+  if Showing then
+    MatchWidths;
+end;
+
+procedure TButtonRow.MatchWidths;
+var
+  Index, Widest, PreferredWidth, PreferredHeight: integer;
+  Button: TControl;
+begin
+  Widest := CommonButtonWidth;
+  for Index := 0 to ControlCount - 1 do
   begin
-    Control.Constraints.MinWidth := 0;
-    Control.InvalidatePreferredSize;
+    Button := Controls[Index];
+    if not (Button is TCustomButton) or (Button.Align <> alNone) then
+      Continue;
+    Button.Constraints.MinWidth := 0;
+    Button.InvalidatePreferredSize;
     PreferredWidth := 0;
     PreferredHeight := 0;
-    Control.GetPreferredSize(PreferredWidth, PreferredHeight, True);
+    Button.GetPreferredSize(PreferredWidth, PreferredHeight, True);
     Widest := Max(Widest, PreferredWidth);
   end;
-  for Control in Group do
-    Control.Constraints.MinWidth := Widest;
+  for Index := 0 to ControlCount - 1 do
+    if (Controls[Index] is TCustomButton) and (Controls[Index].Align = alNone) then
+      Controls[Index].Constraints.MinWidth := Widest;
 end;
 
 end.

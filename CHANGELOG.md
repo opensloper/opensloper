@@ -23,6 +23,7 @@ Changed, Fixed and Removed under each version.
 - On a site with cloud storage, the web drape viewer opens fit views kept there, from **Open…** or a link with `?open=`, and cloud storage can keep a garment's drape files and fit views beside its patterns (#467).
 - When a file open in a web app was moved, renamed, deleted or changed in cloud storage meanwhile, saving it says so and offers **Save as…** to keep your work, and, for a file changed there, **Open that version** (#466).
 - In the design app's Lines tab, Show All and Hide All share one width, as do Save As… and Delete under Presets, each pair from the left with the standard gap, and both groups keep the standard spacing (#174).
+- In the design app's Variables, Measurements, Materials, Features, Garment and Claude tabs, the buttons of a row share one width, at least that of OK and Cancel, from the left with the standard gap. In the Claude tab, New Conversation stands apart on the right (#174).
 - On a site that keeps your settings in your account, the web Design, Publish and Measurements apps start with them when you are signed in: the unit for new patterns and measurement tables, the grid spacing, the line styles, the printer calibration and the Garment tab's shading. They are changed on the site's own page (#485).
 
 ## 0.14.0 — 2026-12-17

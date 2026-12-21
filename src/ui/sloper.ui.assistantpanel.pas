@@ -377,7 +377,7 @@ end;
 
 procedure TAssistantPanel.Build;
 var
-  Buttons: TPanel;
+  Buttons: TButtonRow;
 
   function NewButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
   begin
@@ -385,7 +385,6 @@ var
     Result.Parent := Buttons;
     Result.Caption := ACaption;
     Result.AutoSize := True;
-    Result.Align := alLeft;
     Result.OnClick := AHandler;
   end;
 
@@ -398,15 +397,15 @@ begin
   FInput.WordWrap := True;
   FInput.ScrollBars := ssAutoVertical;
   FInput.OnKeyDown := @InputKeyDown;
-  Buttons := TPanel.Create(Self);
+  Buttons := TButtonRow.Create(Self);
   Buttons.Parent := Self;
   Buttons.Align := alBottom;
-  Buttons.AutoSize := True;
-  Buttons.BevelOuter := bvNone;
-  SpaceBetween(Buttons);
-  FNewButton := NewButton(rsAssistantNew, @NewClick);
-  FStopButton := NewButton(rsAssistantStop, @StopClick);
   FSendButton := NewButton(rsAssistantSend, @SendClick);
+  FStopButton := NewButton(rsAssistantStop, @StopClick);
+  // A fresh start is apart from the conversation's own buttons
+  FNewButton := NewButton(rsAssistantNew, @NewClick);
+  FNewButton.Align := alRight;
+  FNewButton.Constraints.MinWidth := CommonButtonWidth;
   // The buttons below the input: bottom-aligned controls stack by their Top
   Buttons.Top := FInput.Top + FInput.Height + 1;
   FTranscript := TMemo.Create(Self);

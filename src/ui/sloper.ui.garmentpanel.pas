@@ -152,7 +152,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Math, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Output.GarmentSVG;
+  Sloper.Editor.Captions, Math, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Output.GarmentSVG, Sloper.UI.Spacing;
 
 const
   // At 96 pixels per inch
@@ -253,11 +253,13 @@ begin
   FToolbar.Align := alTop;
   FToolbar.BevelOuter := bvNone;
   FToolbar.AutoSize := True;
-  FToolbar.BorderSpacing.Around := Scale96ToForm(4);
+  FToolbar.BorderSpacing.Around := ControlGap;
+  SpaceBetween(FToolbar);
   FExportButton := TButton.Create(Self);
   FExportButton.Parent := FToolbar;
   FExportButton.Align := alRight;
   FExportButton.AutoSize := True;
+  FExportButton.Constraints.MinWidth := CommonButtonWidth;
   FExportButton.Caption := rsGarmentExport;
   FExportButton.Hint := rsGarmentExportHint;
   FExportButton.ShowHint := True;
@@ -265,8 +267,6 @@ begin
   FFollowBox := TCheckBox.Create(Self);
   FFollowBox.Parent := FToolbar;
   FFollowBox.Align := alRight;
-  FFollowBox.BorderSpacing.Left := Scale96ToForm(6);
-  FFollowBox.BorderSpacing.Right := Scale96ToForm(6);
   FFollowBox.Caption := rsGarmentFollow;
   FFollowBox.Hint := rsGarmentFollowHint;
   FFollowBox.ShowHint := True;

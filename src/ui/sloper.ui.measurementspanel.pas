@@ -37,13 +37,13 @@ interface
 
 uses
   Classes, SysUtils, System.UITypes, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Dialogs, LCLType, Sloper.UI.ListPanel,
-  Sloper.Editor.PanelEdits;
+  Sloper.Editor.PanelEdits, Sloper.UI.Spacing;
 
 type
   TMeasurementsPanel = class(TListPanel)
   private
     FFileLabel: TLabel;
-    FButtons: TPanel;
+    FButtons: TButtonRow;
     FAddButton, FSaveButton, FRevertButton: TButton;
     FSizeBar: TPanel;
     FSizeBox: TComboBox;
@@ -112,7 +112,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Sloper.Core.EvalTypes, Sloper.Core.FileLimits, Sloper.Core.Measurements, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Sloper.Core.EvalTypes, Sloper.Core.FileLimits, Sloper.Core.Measurements;
 
 const
   // Test size steps, in percent either way
@@ -160,13 +160,10 @@ begin
   FSizeBox.OnChange := @SizeChange;
 
   // The buttons are the bottom row, under the test sizes
-  FButtons := TPanel.Create(Self);
+  FButtons := TButtonRow.Create(Self);
   FButtons.Parent := Self;
   FButtons.Align := alBottom;
   FButtons.Top := 200000;
-  FButtons.BevelOuter := bvNone;
-  FButtons.AutoSize := True;
-  SpaceBetween(FButtons);
   FAddButton := AddButton(FButtons, rsMeasurementsAdd, @AddClick);
   FSaveButton := AddButton(FButtons, rsMeasurementsSave, @SaveClick);
   FSaveButton.Hint := rsMeasurementsSaveHint;
@@ -194,9 +191,6 @@ begin
   Result.Parent := Host;
   Result.Caption := ACaption;
   Result.AutoSize := True;
-  // Docked left to right in the order of their positions
-  Result.Align := alLeft;
-  Result.Left := Host.ControlCount * 100;
   Result.OnClick := OnPress;
 end;
 
@@ -284,6 +278,7 @@ begin
   SpaceBetween(Row);
   FTestReset := AddButton(Row, rsMeasurementsTestReset, @TestResetClick);
   FTestReset.Align := alRight;
+  FTestReset.Constraints.MinWidth := CommonButtonWidth;
   FTestLabel := TLabel.Create(Self);
   FTestLabel.Parent := Row;
   FTestLabel.Align := alClient;

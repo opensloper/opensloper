@@ -27,7 +27,8 @@ unit Sloper.UI.MaterialPanel;
 interface
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Document.PatternDocument, Sloper.UI.MaterialGrid;
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Document.PatternDocument, Sloper.UI.MaterialGrid,
+  Sloper.UI.Spacing;
 
 type
   TMaterialsMessageEvent = procedure(Sender: TObject; const AText: string) of object;
@@ -36,7 +37,7 @@ type
   private
     FDocument: TPatternDocument;
     FGrid: TMaterialGrid;
-    FButtons: TPanel;
+    FButtons: TButtonRow;
     FCutList: TMemo;
     FCutGroup: TGroupBox;
     FOnMessage: TMaterialsMessageEvent;
@@ -64,7 +65,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Sloper.UI.Spacing;
+  Sloper.Editor.Captions;
 
 const
   CUT_LIST_HEIGHT96 = 90;
@@ -76,17 +77,13 @@ begin
   inherited Create(AOwner);
   BevelOuter := bvNone;
   SpaceChildren(Self);
-  FButtons := TPanel.Create(Self);
+  FButtons := TButtonRow.Create(Self);
   FButtons.Parent := Self;
   FButtons.Align := alBottom;
   // The bottom row, under the cut list
   FButtons.Top := 2000;
-  FButtons.BevelOuter := bvNone;
-  FButtons.AutoSize := True;
-  SpaceBetween(FButtons);
   Button := TButton.Create(Self);
   Button.Parent := FButtons;
-  Button.Align := alLeft;
   Button.AutoSize := True;
   Button.Caption := rsMaterialEdit;
   Button.Hint := rsMaterialEditHint;
