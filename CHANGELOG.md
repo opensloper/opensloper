@@ -11,6 +11,8 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
+## Unreleased
+
 ## 0.15.0 — 2026-12-21
 
 - The Preferences window lists General, Design, Publish and Drape in a tree on its left, with their groups under them, and shows the one chosen on its right, in place of tabs. Its new **Apply** button saves the changes and shows them in the apps without closing the window; Cancel then drops only what changed since (#480).
