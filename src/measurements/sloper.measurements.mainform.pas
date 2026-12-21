@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Dialogs, Grids, ActnList, Sloper.Core.Catalogue,
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
-  Sloper.API.AppLink, Sloper.Core.Settings, fpjson;
+  Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing, fpjson;
 
 type
   TMeasurementsForm = class(TForm)
@@ -64,6 +64,7 @@ type
     FDeleteButton, FUpButton, FDownButton, FRenameSizeButton, FDeleteSizeButton, FSizeLeftButton, FSizeRightButton: TButton;
     FRecent: TRecentMenu;
     FBar: TPanel;
+    FMeasureButtons, FSizeButtons: TButtonRow;
     FWatch: TTimer;
     FUnit: TMeasureUnit;
     FRefreshing, FAnswering: boolean;
@@ -100,7 +101,8 @@ type
     procedure FilterChange(Sender: TObject);
     procedure EntryClick(Sender: TObject);
     procedure AddKnownClick(Sender: TObject);
-    function AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+    function AddButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
+    function AddButtonRow(Flow: TFlowPanel): TButtonRow;
     procedure DocumentChanged(Sender: TObject);
     // A change over a file's limits, which the document has taken back
     procedure DocumentRefused(Sender: TObject);
@@ -131,6 +133,7 @@ type
     procedure ShowHeader;
     procedure HeaderDone(Sender: TObject);
     procedure UnitChange(Sender: TObject);
+    procedure BarFlowResize(Sender: TObject);
     procedure WatchTick(Sender: TObject);
     procedure AnswerConflicts;
     procedure NewClick(Sender: TObject);
@@ -239,7 +242,7 @@ implementation
 uses
   Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.FileLimits, Sloper.Core.AppPaths, Sloper.Core.RecentFiles,
   Sloper.Core.SeamlyFormat,
-  Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.UI.Spacing, Sloper.API.Endpoint;
+  Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.API.Endpoint;
 
 const
   SIDE_WIDTH = 430;
@@ -424,21 +427,28 @@ begin
   FNotesEdit.MaxLength := NOTES_MAX_LENGTH;
 end;
 
-function TMeasurementsForm.AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+function TMeasurementsForm.AddButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
 begin
   Result := TButton.Create(Self);
-  Result.Parent := FBar;
-  Result.Align := alLeft;
-  Result.Left := FBar.ControlCount * 1000;
+  Result.Parent := Row;
   Result.AutoSize := True;
   Result.Caption := ACaption;
   Result.OnClick := AHandler;
+end;
+
+// A group of the bar's buttons, after the ones before it
+function TMeasurementsForm.AddButtonRow(Flow: TFlowPanel): TButtonRow;
+begin
+  Result := TButtonRow.Create(Self);
+  Result.Parent := Flow;
 end;
 
 procedure TMeasurementsForm.BuildBar;
 var
   Title: TLabel;
   AUnit: TMeasureUnit;
+  Flow: TFlowPanel;
+  UnitPanel: TPanel;
 begin
   FBar := TPanel.Create(Self);
   FBar.Parent := Self;
@@ -449,31 +459,57 @@ begin
   // Under the name row, whose spacing already parts them
   SpaceBetween(FBar);
   FBar.ChildSizing.LeftRightSpacing := ControlGap;
-  AddButton(rsAdd, @AddClick);
-  FDeleteButton := AddButton(rsDelete, @DeleteClick);
-  FUpButton := AddButton(rsUp, @UpClick);
-  FDownButton := AddButton(rsDown, @DownClick);
+  // The groups go on a second line when the window is too narrow for both
+  Flow := TFlowPanel.Create(Self);
+  Flow.Parent := FBar;
+  Flow.Align := alClient;
+  Flow.AutoSize := True;
+  Flow.AutoWrap := True;
+  Flow.BevelOuter := bvNone;
+  Flow.OnResize := @BarFlowResize;
+  FMeasureButtons := AddButtonRow(Flow);
   // Three gaps part the measurement buttons from the size buttons
-  FDownButton.BorderSpacing.Right := ControlGap * 3;
-  AddButton(rsAddSize, @AddSizeClick);
-  FRenameSizeButton := AddButton(rsRenameSize, @RenameSizeClick);
-  FDeleteSizeButton := AddButton(rsDeleteSize, @DeleteSizeClick);
-  FSizeLeftButton := AddButton(rsSizeLeft, @SizeLeftClick);
-  FSizeRightButton := AddButton(rsSizeRight, @SizeRightClick);
+  FMeasureButtons.BorderSpacing.Right := ControlGap * 3;
+  AddButton(FMeasureButtons, rsAdd, @AddClick);
+  FDeleteButton := AddButton(FMeasureButtons, rsDelete, @DeleteClick);
+  FUpButton := AddButton(FMeasureButtons, rsUp, @UpClick);
+  FDownButton := AddButton(FMeasureButtons, rsDown, @DownClick);
+  FSizeButtons := AddButtonRow(Flow);
+  AddButton(FSizeButtons, rsAddSize, @AddSizeClick);
+  FRenameSizeButton := AddButton(FSizeButtons, rsRenameSize, @RenameSizeClick);
+  FDeleteSizeButton := AddButton(FSizeButtons, rsDeleteSize, @DeleteSizeClick);
+  FSizeLeftButton := AddButton(FSizeButtons, rsSizeLeft, @SizeLeftClick);
+  FSizeRightButton := AddButton(FSizeButtons, rsSizeRight, @SizeRightClick);
+  // The unit at the top right, its box only as high as a box
+  UnitPanel := TPanel.Create(Self);
+  UnitPanel.Parent := FBar;
+  UnitPanel.Align := alRight;
+  UnitPanel.AutoSize := True;
+  UnitPanel.BevelOuter := bvNone;
+  SpaceBetween(UnitPanel);
+  UnitPanel.ChildSizing.Layout := cclLeftToRightThenTopToBottom;
+  UnitPanel.ChildSizing.ControlsPerLine := 2;
+  Title := TLabel.Create(Self);
+  Title.Parent := UnitPanel;
+  Title.Caption := rsShowIn;
+  Title.Layout := tlCenter;
   FUnitBox := TComboBox.Create(Self);
-  FUnitBox.Parent := FBar;
-  FUnitBox.Align := alRight;
+  FUnitBox.Parent := UnitPanel;
   FUnitBox.Style := csDropDownList;
   FUnitBox.Width := 70;
   for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
     FUnitBox.Items.Add(MEASURE_UNIT_NAMES[AUnit]);
   FUnitBox.ItemIndex := Ord(FUnit);
   FUnitBox.OnChange := @UnitChange;
-  Title := TLabel.Create(Self);
-  Title.Parent := FBar;
-  Title.Caption := rsShowIn;
-  Title.Align := alRight;
-  Title.Layout := tlCenter;
+end;
+
+// The size buttons gone onto a second line are a gap below the others
+procedure TMeasurementsForm.BarFlowResize(Sender: TObject);
+begin
+  if FSizeButtons.Top > FMeasureButtons.Top then
+    FSizeButtons.BorderSpacing.Top := ControlGap
+  else
+    FSizeButtons.BorderSpacing.Top := 0;
 end;
 
 procedure TMeasurementsForm.BuildGrid;
@@ -541,6 +577,7 @@ begin
   FAddKnownButton.Parent := Buttons;
   FAddKnownButton.Align := alLeft;
   FAddKnownButton.AutoSize := True;
+  FAddKnownButton.Constraints.MinWidth := CommonButtonWidth;
   FAddKnownButton.Caption := rsAddKnown;
   FAddKnownButton.OnClick := @AddKnownClick;
   FEntryInfo := TMemo.Create(Self);
@@ -584,6 +621,7 @@ begin
   FMissingButton.Parent := Buttons;
   FMissingButton.Align := alTop;
   FMissingButton.AutoSize := True;
+  FMissingButton.Constraints.MinWidth := CommonButtonWidth;
   FMissingButton.Caption := rsMissingFix;
   FMissingButton.OnClick := @MissingFix;
   FMissingLabel := TLabel.Create(Self);
@@ -1390,6 +1428,7 @@ procedure TMeasurementsForm.ShowReport(const ATitle: string; const Lines: TStrin
 var
   Window: TForm;
   Body: TMemo;
+  Buttons: TPanel;
   Button: TButton;
 begin
   Window := TForm.CreateNew(Self);
@@ -1399,9 +1438,17 @@ begin
     Window.Height := REPORT_HEIGHT;
     Window.Position := poOwnerFormCenter;
     SpaceChildren(Window);
+    // Close on the right, as a dialog's OK
+    Buttons := TPanel.Create(Window);
+    Buttons.Parent := Window;
+    Buttons.Align := alBottom;
+    Buttons.AutoSize := True;
+    Buttons.BevelOuter := bvNone;
     Button := TButton.Create(Window);
-    Button.Parent := Window;
-    Button.Align := alBottom;
+    Button.Parent := Buttons;
+    Button.Align := alRight;
+    Button.AutoSize := True;
+    Button.Constraints.MinWidth := CommonButtonWidth;
     Button.Caption := rsClose;
     Button.ModalResult := mrClose;
     Body := TMemo.Create(Window);
