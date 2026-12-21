@@ -1,9 +1,11 @@
 # Runs the test suite on macOS on Apple silicon, with heaptrc's leaks only a
 # warning (see the test step): FPC makes different code for aarch64 than for
-# x86_64, and a bug can show on one only. A macOS run is slow, so it is not part of every pull request's CI:
-# it runs on every push to the release branch, on a pull request that changes
-# this workflow, and by hand (Actions -> macOS tests -> Run workflow) on any
-# branch. It does not hold up the release.
+# x86_64, and a bug can show on one only. A macOS run is slow, so it is not
+# part of every pull request's CI. It runs:
+# - on every push to the staging branch: a release candidate must pass it
+#   before it goes to release (see Releases in coding-standards.md);
+# - on a pull request that changes this workflow;
+# - by hand (Actions -> macOS tests -> Run workflow) on any branch.
 #
 # The toolchain is the one the release's macOS job installs (release.yml):
 # Lazarus 4.8 with FPC 3.2.4rc1, from the same downloads and cache. Update the
@@ -13,7 +15,7 @@ name: macOS tests
 
 on:
   push:
-    branches: [release]
+    branches: [staging]
   pull_request:
     paths: [.github/workflows/macos-tests.yml]
   workflow_dispatch:

@@ -1,9 +1,11 @@
 # Runs the test suite, with the heaptrc leak check, on Windows: FPC 3.2.2
 # makes different code for Win64 than for Linux, and a bug can show on one only
-# (#299). A Windows run is slow, so it is not part of every pull request's CI:
-# it runs on every push to the release branch, on a pull request that changes
-# this workflow, and by hand (Actions -> Windows tests -> Run workflow) on any
-# branch. It does not hold up the release.
+# (#299). A Windows run is slow, so it is not part of every pull request's CI.
+# It runs:
+# - on every push to the staging branch: a release candidate must pass it
+#   before it goes to release (see Releases in coding-standards.md);
+# - on a pull request that changes this workflow;
+# - by hand (Actions -> Windows tests -> Run workflow) on any branch.
 #
 # The toolchain is the one the release's Windows job installs (release.yml):
 # the Lazarus 4.8 installer with FPC 3.2.2. Update the two together.
@@ -11,7 +13,7 @@ name: Windows tests
 
 on:
   push:
-    branches: [release]
+    branches: [staging]
   pull_request:
     paths: [.github/workflows/windows-tests.yml]
   workflow_dispatch:

@@ -1,6 +1,9 @@
-# Builds OpenSloper for Linux, macOS and Windows on every push to the release
-# branch, each as an archive and an installer (.deb, .dmg, setup.exe) with the
-# offline user guide, and publishes the downloads as the GitHub release of the version in
+# Builds OpenSloper for Linux, macOS and Windows on every push to the staging
+# and release branches, each as an archive and an installer (.deb, .dmg,
+# setup.exe) with the offline user guide, and tries each download. A push to
+# staging stops there, so a release candidate is built and tried on every
+# platform before it is released. A push to release then publishes the
+# downloads as the GitHub release of the version in
 # Sloper.Core.Version (tag vVERSION), which must be a release version, not
 # VERSION+dev. Until the version changes, each push
 # replaces that release's downloads and moves its tag to the new commit; a
@@ -19,7 +22,7 @@ name: Release
 
 on:
   push:
-    branches: [release]
+    branches: [staging, release]
   workflow_dispatch:
 
 permissions:
