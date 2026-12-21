@@ -26,8 +26,8 @@ unit Sloper.UI.RolesPanel;
 interface
 
 uses
-  Classes, SysUtils, LMessages, Controls, StdCtrls, ExtCtrls, Graphics, Dialogs, Sloper.Core.Draft, Sloper.Core.Settings,
-  Sloper.Document.PatternDocument;
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, Dialogs, Sloper.Core.Draft, Sloper.Core.Settings,
+  Sloper.Document.PatternDocument, Sloper.UI.Spacing;
 
 type
   TRolesMessageEvent = procedure(Sender: TObject; const AText: string) of object;
@@ -43,7 +43,6 @@ type
     FPresets: TRolePresetArray;
     FRefreshing: boolean;
     FViewGroup: TGroupBox;
-    FShowAll, FHideAll, FSavePreset, FDeletePreset: TButton;
     FOnMessage: TRolesMessageEvent;
     procedure SetDocument(ADocument: TPatternDocument);
     procedure DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
@@ -60,12 +59,11 @@ type
     procedure SwatchPaint(Sender: TObject);
     procedure StorePresets;
     function AddButton(AParent: TWinControl; const ACaption, AHint: string; AHandler: TNotifyEvent): TButton;
-    function AddButtonRow(AParent: TWinControl; ATop, Count: integer): TPanel;
+    function AddButtonRow(AParent: TWinControl; ATop: integer): TButtonRow;
     procedure Say(const AText: string);
     procedure Build;
   protected
     procedure SetParent(NewParent: TWinControl); override;
-    procedure CMShowingChanged(var Message: TLMessage); message CM_SHOWINGCHANGED;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -99,7 +97,7 @@ resourcestring
 implementation
 
 uses
-  Math, Sloper.Editor.PropertyText, Sloper.UI.MaterialGrid, Sloper.UI.Spacing;
+  Math, Sloper.Editor.PropertyText, Sloper.UI.MaterialGrid;
 
 const
   SWATCH_WIDTH = 68;
@@ -123,7 +121,8 @@ end;
 procedure TRolesPanel.Build;
 var
   Role: TEdgeRole;
-  Rows, Row, Buttons: TPanel;
+  Rows, Row: TPanel;
+  Buttons: TButtonRow;
   Swatch: TPaintBox;
   Solo: TButton;
   Note: TLabel;
@@ -170,9 +169,9 @@ begin
     FChecks[Role].Tag := Ord(Role);
     FChecks[Role].OnClick := @CheckClick;
   end;
-  Buttons := AddButtonRow(FViewGroup, 10000, 2);
-  FShowAll := AddButton(Buttons, rsRolesShowAll, rsRolesShowAllHint, @ShowAllClick);
-  FHideAll := AddButton(Buttons, rsRolesHideAll, rsRolesHideAllHint, @HideAllClick);
+  Buttons := AddButtonRow(FViewGroup, 10000);
+  AddButton(Buttons, rsRolesShowAll, rsRolesShowAllHint, @ShowAllClick);
+  AddButton(Buttons, rsRolesHideAll, rsRolesHideAllHint, @HideAllClick);
   Note := TLabel.Create(FViewGroup);
   Note.Parent := FViewGroup;
   Note.Align := alTop;
@@ -193,23 +192,11 @@ begin
   FPresetBox.Top := 10003;
   FPresetBox.Style := csDropDownList;
   FPresetBox.OnChange := @PresetChange;
-  Buttons := AddButtonRow(FPresetGroup, 10004, 2);
-  FSavePreset := AddButton(Buttons, rsRolesSavePreset, rsRolesSavePresetHint, @SavePresetClick);
-  FDeletePreset := AddButton(Buttons, rsRolesDeletePreset, rsRolesDeletePresetHint, @DeletePresetClick);
+  Buttons := AddButtonRow(FPresetGroup, 10004);
+  AddButton(Buttons, rsRolesSavePreset, rsRolesSavePresetHint, @SavePresetClick);
+  AddButton(Buttons, rsRolesDeletePreset, rsRolesDeletePresetHint, @DeletePresetClick);
   RefreshPresets;
   Refresh;
-end;
-
-// A group's buttons share the width of the widest, measured once they are
-// shown with the real font, as dialogs fit their contents
-procedure TRolesPanel.CMShowingChanged(var Message: TLMessage);
-begin
-  inherited;
-  if Showing and Assigned(FShowAll) then
-  begin
-    MatchWidths([FShowAll, FHideAll]);
-    MatchWidths([FSavePreset, FDeletePreset]);
-  end;
 end;
 
 destructor TRolesPanel.Destroy;
@@ -229,18 +216,12 @@ begin
   Result.OnClick := AHandler;
 end;
 
-// A row of Count buttons from the left, the gap between them
-function TRolesPanel.AddButtonRow(AParent: TWinControl; ATop, Count: integer): TPanel;
+function TRolesPanel.AddButtonRow(AParent: TWinControl; ATop: integer): TButtonRow;
 begin
-  Result := TPanel.Create(Self);
+  Result := TButtonRow.Create(Self);
   Result.Parent := AParent;
   Result.Align := alTop;
   Result.Top := ATop;
-  Result.BevelOuter := bvNone;
-  Result.AutoSize := True;
-  SpaceBetween(Result);
-  Result.ChildSizing.Layout := cclLeftToRightThenTopToBottom;
-  Result.ChildSizing.ControlsPerLine := Count;
 end;
 
 procedure TRolesPanel.SetDocument(ADocument: TPatternDocument);

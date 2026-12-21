@@ -212,6 +212,7 @@ begin
   FGroups[Kind].Apply := TButton.Create(Self);
   FGroups[Kind].Apply.Caption := rsFeaturesApply;
   FGroups[Kind].Apply.AutoSize := True;
+  FGroups[Kind].Apply.Constraints.MinWidth := CommonButtonWidth;
   FGroups[Kind].Apply.Tag := Ord(Kind) * TAG_KIND;
   FGroups[Kind].Apply.OnClick := @ApplyClick;
   Place(FGroups[Kind].Apply);

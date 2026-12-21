@@ -27,12 +27,12 @@ unit Sloper.UI.VariablesPanel;
 interface
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.UI.ListPanel;
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.UI.ListPanel, Sloper.UI.Spacing;
 
 type
   TVariablesPanel = class(TListPanel)
   private
-    FButtons: TPanel;
+    FButtons: TButtonRow;
     FOnImport: TNotifyEvent;
     procedure AddClick(Sender: TObject);
     procedure ImportClick(Sender: TObject);
@@ -60,7 +60,7 @@ implementation
 uses
   Sloper.Editor.Captions, Forms, Sloper.Core.FileLimits, Sloper.Core.DeleteInUse, Sloper.Core.Evaluator, Sloper.Core.Variables,
   Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits,
-  Sloper.UI.DeleteDialog, Sloper.UI.Spacing;
+  Sloper.UI.DeleteDialog;
 
 constructor TVariablesPanel.Create(AOwner: TComponent);
 
@@ -72,9 +72,6 @@ constructor TVariablesPanel.Create(AOwner: TComponent);
     Button.Parent := FButtons;
     Button.Caption := ACaption;
     Button.AutoSize := True;
-    Button.Align := alLeft;
-    // Docked left to right in the order of their positions
-    Button.Left := FButtons.ControlCount * 100;
     Button.OnClick := Click;
     Button.ShowHint := True;
     Result := Button;
@@ -83,12 +80,9 @@ constructor TVariablesPanel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   MultiSelect := False;
-  FButtons := TPanel.Create(Self);
+  FButtons := TButtonRow.Create(Self);
   FButtons.Parent := Self;
   FButtons.Align := alBottom;
-  FButtons.BevelOuter := bvNone;
-  FButtons.AutoSize := True;
-  SpaceBetween(FButtons);
   AddButton(rsVariablesAdd, @AddClick);
   AddButton(rsVariablesDelete, @DeleteClick);
   AddButton(rsVariablesImport, @ImportClick).Hint := rsVariablesImportHint;
