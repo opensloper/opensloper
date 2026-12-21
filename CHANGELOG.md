@@ -25,6 +25,7 @@ Changed, Fixed and Removed under each version.
 - In the design app's Lines tab, Show All and Hide All share one width, as do Save As… and Delete under Presets, each pair from the left with the standard gap, and both groups keep the standard spacing (#174).
 - In the design app's Variables, Measurements, Materials, Features, Garment and Claude tabs, the buttons of a row share one width, at least that of OK and Cancel, from the left with the standard gap. In the Claude tab, New Conversation stands apart on the right (#174).
 - The buttons of the Tours, Materials, Delete, Output and Machine Profiles and Drape in Blender windows share one width in each group, at least that of OK and Cancel, with the standard gap; About's OK and Materials' Close and Choose… take that width too. The Delete window's buttons stay a button high beside long text (#174).
+- In the measurements app, the measurement buttons and the size buttons each share one width, and the size buttons go onto a second line when the window is too narrow for both. Add to the file and Add or go to it take the width of OK and Cancel, and the import and export reports' Close sits on the right (#174).
 - On a site that keeps your settings in your account, the web Design, Publish and Measurements apps start with them when you are signed in: the unit for new patterns and measurement tables, the grid spacing, the line styles, the printer calibration and the Garment tab's shading. They are changed on the site's own page (#485).
 
 ## 0.14.0 — 2026-12-17
