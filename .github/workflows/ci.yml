@@ -1,24 +1,27 @@
-# Checks every pull request and every push to development: coding standards,
-# formatting, the test suite (with the heaptrc leak check) and a build of every
-# app. Uses release toolchains only: FPC 3.2.2 and Lazarus 4.8, from the
-# Lazarus project's official .deb packages, checked against known SHA-256 sums.
-# To move to a new Lazarus release, update LAZARUS_DEBS and the sums together.
+# Checks every pull request and every push to development and staging (the
+# Linux tests of a release candidate, see Releases in coding-standards.md):
+# coding standards, formatting, the test suite (with the heaptrc leak check)
+# and a build of every app. Uses release toolchains only: FPC 3.2.2 and
+# Lazarus 4.8, from the Lazarus project's official .deb packages, checked
+# against known SHA-256 sums. To move to a new Lazarus release, update
+# LAZARUS_DEBS and the sums together.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [development]
+    branches: [development, staging]
 
 permissions:
   contents: read
 
-# A newer push to a pull request replaces its running build. Each push to
-# development is a group of its own, by its commit, so none is cancelled or
-# left waiting: every commit there, a release's version bump too, gets its own
-# result. (One group per branch would still cancel a run waiting behind it.)
+# A newer push to a pull request replaces its running build. Each push is a
+# group of its own, by its branch and commit, so none is cancelled or left
+# waiting: every commit, a release's version bump too, gets its own result,
+# and staging taking development's commit does not cancel development's run.
+# (One group per branch would still cancel a run waiting behind it.)
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.ref, github.sha) }}
   cancel-in-progress: true
 
 env:

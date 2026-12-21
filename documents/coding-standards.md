@@ -128,11 +128,11 @@ The version number is chosen at release time, from what actually changed, not de
   - Before 1.0, a breaking change bumps the minor (`0.10.0` → `0.11.0`). Breaking means the pattern or measurement file format, Automation API method or field names, or CLI output that scripts read.
   - Before 1.0, features and fixes bump the patch (`0.10.0` → `0.10.1`).
   - From 1.0: breaking → major, features → minor, fixes → patch.
-- **Releasing.** A release goes through the `staging` branch, where it is built and tested on every platform first.
+- **Releasing.** A release goes through the `staging` branch, where it is tested on every platform first.
   1. `./opensloper-make.sh bump minor` (or `patch`, `major`, `X.Y.Z`) sets `APP_VERSION` and renames `Unreleased` to `## 0.11.0 — YYYY-MM-DD`. Commit it on `development` and push.
-  2. Merge `development` into `staging` and push. That runs:
-     - the release workflow: builds, packages and tries the downloads on Linux, macOS and Windows, with the Linux tests, but publishes nothing;
-     - the Windows tests and the macOS tests: the whole test suite on each.
+  2. Merge `development` into `staging` and push. That runs the whole test suite on each platform, and nothing is packaged or published:
+     - CI: the coding standards, formatting, the tests and a build, on Linux;
+     - the Windows tests and the macOS tests.
   3. If any run fails, fix it on `development` with a pull request as usual, merge `development` into `staging` again and push. Repeat until all three runs pass. A fix found here goes in the release's changelog section, not under `Unreleased`.
   4. Merge `staging` into `release` and push. The release workflow builds the downloads again, tags `v0.11.0` and publishes the release with that section as its notes. It refuses a `+dev` version.
   5. `./opensloper-make.sh bump dev` sets `0.11.0+dev` and starts an empty `Unreleased`. Commit it on `development`. Do this only after the release, as `staging` would otherwise take the `+dev` version with the next fix.
