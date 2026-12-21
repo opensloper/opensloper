@@ -34,7 +34,7 @@ type
   // as wide as the widest and at least as wide as a dialog's OK and Cancel,
   // so a group reads as one. Their widths are only known once they have
   // widgets, so they are matched when the row is shown; call MatchWidths
-  // again after a caption changes. Buttons go in the order they are added;
+  // again after a caption changes or a hidden button is shown. Buttons go in the order they are added;
   // one given an Align of its own, such as alRight, is outside the group.
   TButtonRow = class(TPanel)
   protected

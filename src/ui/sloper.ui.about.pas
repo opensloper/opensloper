@@ -122,6 +122,7 @@ begin
     OKButton.Default := True;
     OKButton.Cancel := True;
     OKButton.AutoSize := True;
+    OKButton.Constraints.MinWidth := CommonButtonWidth;
     OKButton.Anchors := [akTop, akRight];
     OKButton.AnchorSide[akTop].Control := LicenceLabel;
     OKButton.AnchorSide[akTop].Side := asrBottom;

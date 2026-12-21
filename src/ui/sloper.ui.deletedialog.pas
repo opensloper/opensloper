@@ -34,7 +34,7 @@ function AskDelete(Owner: TCustomForm; Pattern: TPattern; const Keys: TStringArr
 implementation
 
 uses
-  Controls, StdCtrls, Sloper.Editor.DeleteChoice, Sloper.UI.Spacing;
+  Controls, StdCtrls, ExtCtrls, Sloper.Editor.DeleteChoice, Sloper.UI.Spacing;
 
 const
   // At 96 dots to the inch
@@ -53,10 +53,19 @@ begin
   Result.Constraints.MaxWidth := Dialog.Scale96ToScreen(TEXT_WIDTH);
 end;
 
+// A button at the top of its cell, as wide as the column but only as high as
+// a button, however many lines the text beside it takes
 function NewButton(Dialog: TForm; const ACaption: string; AResult: TModalResult): TButton;
+var
+  Cell: TPanel;
 begin
+  Cell := TPanel.Create(Dialog);
+  Cell.Parent := Dialog;
+  Cell.BevelOuter := bvNone;
+  Cell.AutoSize := True;
   Result := TButton.Create(Dialog);
-  Result.Parent := Dialog;
+  Result.Parent := Cell;
+  Result.Align := alTop;
   Result.Caption := ACaption;
   Result.AutoSize := True;
   Result.ModalResult := AResult;
