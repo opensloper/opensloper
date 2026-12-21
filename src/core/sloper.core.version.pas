@@ -25,7 +25,7 @@ interface
 
 const
   APP_NAME = 'OpenSloper';
-  APP_VERSION = '0.14.0+dev';
+  APP_VERSION = '0.15.0';
   // Lower-case name used for folders on Linux and for the executable
   APP_NAME_LOWER = 'opensloper';
 

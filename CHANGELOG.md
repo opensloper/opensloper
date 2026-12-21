@@ -11,7 +11,7 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
-## Unreleased
+## 0.15.0 — 2026-12-21
 
 - The Preferences window lists General, Design, Publish and Drape in a tree on its left, with their groups under them, and shows the one chosen on its right, in place of tabs. Its new **Apply** button saves the changes and shows them in the apps without closing the window; Cancel then drops only what changed since (#480).
 - In the web Design app, saving a pattern to cloud storage offers to save a copy of its measurement file in the same folder, so the pattern opens again with its measurements instead of as a single point, and the folder can be moved or copied with nothing left behind. Save as into another folder takes the measurement file along. If the folder already has a different file of that name, you choose that one or a copy under the next free name. Declined, the pattern is not saved there. When a pattern in cloud storage lacks its measurement file, **Find it…** chooses one there or on the computer and copies it beside the pattern (#456, #464).
