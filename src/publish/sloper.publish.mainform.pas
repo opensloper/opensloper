@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
   Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.SavePrompt,
-  Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.Core.Settings;
+  Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
   TPublishForm = class(TForm)
@@ -114,7 +114,8 @@ type
     procedure TabsCollapsedChange(Sender: TObject);
     function AddSpin(const ACaption: string; AMax, AIncrement: double; Decimals: integer): TFloatSpinEdit;
     function AddLabel(const ACaption: string): TLabel;
-    function AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+    function AddButtonRow: TButtonRow;
+    function AddButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
     procedure DocumentChanged(Sender: TObject);
     // A change over a file's limits, which the document has taken back
     procedure DocumentRefused(Sender: TObject);
@@ -283,13 +284,13 @@ implementation
 uses
   Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
   Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
-  Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.SpinFields, Sloper.UI.FontBox,
+  Sloper.Core.IconSet, Sloper.UI.SpinFields, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,
   Sloper.Publish.PrintDialog, Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.Output.MaterialNeeded;
 
 const
-  SIDE_WIDTH = 340;
+  SIDE_WIDTH96 = 490;
   MAX_NOTE_SIZE = 200;
   NOTE_MEMO_HEIGHT = 110;
   SIDE_ROW_STEP = 100;
@@ -353,7 +354,7 @@ begin
   FTabs := TSideTabs.Create(Self);
   FTabs.Parent := Self;
   FTabs.Align := alRight;
-  FTabs.Width := SIDE_WIDTH;
+  FTabs.Width := Scale96ToForm(SIDE_WIDTH96);
   // Both dock on the right, so the splitter goes just before the column,
   // between it and the preview, as in the design app
   FColumnSplitter := TSplitter.Create(Self);
@@ -602,7 +603,7 @@ end;
 // The selected note's details; a note is chosen on the pages
 procedure TPublishForm.BuildNotesTab;
 begin
-  AddButton(rsAddNote, @AddNoteClick);
+  AddButton(AddButtonRow, rsAddNote, @AddNoteClick);
   AddLabel(rsChooseNote).WordWrap := True;
   AddLabel(rsSheetNote);
   FNoteMemo := TMemo.Create(Self);
@@ -632,7 +633,7 @@ begin
   FNoteBoldCheck.OnChange := @NoteChange;
   FNoteItalicCheck := AddCheck(rsNoteItalic);
   FNoteItalicCheck.OnChange := @NoteChange;
-  FDeleteNoteButton := AddButton(rsDeleteNote, @DeleteNoteClick);
+  FDeleteNoteButton := AddButton(AddButtonRow, rsDeleteNote, @DeleteNoteClick);
 end;
 
 procedure TPublishForm.RefreshNotesTab;
@@ -756,13 +757,20 @@ begin
   Result.OnChange := @SettingChange;
 end;
 
-function TPublishForm.AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+// A group of buttons from the left, the next row of the tab
+function TPublishForm.AddButtonRow: TButtonRow;
+begin
+  Result := TButtonRow.Create(Self);
+  PlaceRow(Result);
+end;
+
+function TPublishForm.AddButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
 begin
   Result := TButton.Create(Self);
   Result.Caption := ACaption;
-  Result.BorderSpacing.Top := ControlGap;
+  Result.AutoSize := True;
   Result.OnClick := AHandler;
-  PlaceRow(Result);
+  Result.Parent := Row;
 end;
 
 // Folded down to its icons, the panel cannot be dragged wider; opened out
@@ -776,6 +784,7 @@ end;
 procedure TPublishForm.BuildSide;
 var
   Index: integer;
+  Row: TButtonRow;
 
   function AddChoice(const ACaption: string): TComboBox;
   begin
@@ -833,27 +842,32 @@ begin
   FProfileBox := AddChoice(rsProfile);
   FMaterialBox := AddChoice(rsMaterialLimit);
   BeginGroup(rsExportGroup);
-  FPrintButton := AddButton(rsPrint, @PrintClick);
-  AddButton(rsExportPDF, @ExportClick).Tag := Ord(efPDF);
-  AddButton(rsExportSVG, @ExportClick).Tag := Ord(efSVG);
-  AddButton(rsExportDXF, @ExportClick).Tag := Ord(efDXF);
-  AddButton(rsExportMachineDXF, @ExportClick).Tag := Ord(efMachineDXF);
+  Row := AddButtonRow;
+  FPrintButton := AddButton(Row, rsPrint, @PrintClick);
+  AddButton(Row, rsExportPDF, @ExportClick).Tag := Ord(efPDF);
+  AddButton(Row, rsExportSVG, @ExportClick).Tag := Ord(efSVG);
+  AddButton(Row, rsExportDXF, @ExportClick).Tag := Ord(efDXF);
+  AddButton(Row, rsExportMachineDXF, @ExportClick).Tag := Ord(efMachineDXF);
   EndGroup;
 end;
 
 procedure TPublishForm.BuildPatternsTab;
+var
+  Row: TButtonRow;
 begin
   BeginGroup(rsPatternsLabel);
   FSourceBox := TListBox.Create(Self);
   PlaceRow(FSourceBox);
   FSourceBox.Height := PATTERN_LIST_HEIGHT;
   FSourceBox.OnClick := @SourceSelected;
-  AddButton(rsAddPattern, @AddSourceClick);
-  FRemoveSourceButton := AddButton(rsRemovePattern, @RemoveSourceClick);
+  Row := AddButtonRow;
+  AddButton(Row, rsAddPattern, @AddSourceClick);
+  FRemoveSourceButton := AddButton(Row, rsRemovePattern, @RemoveSourceClick);
   BeginGroup(rsSourceSet);
   FSourceSetLabel := AddLabel('');
-  FChooseSetButton := AddButton(rsChooseSet, @ChooseSetClick);
-  FPatternSetButton := AddButton(rsPatternSet, @PatternSetClick);
+  Row := AddButtonRow;
+  FChooseSetButton := AddButton(Row, rsChooseSet, @ChooseSetClick);
+  FPatternSetButton := AddButton(Row, rsPatternSet, @PatternSetClick);
   AddLabel(rsSourceSize);
   FSizeBox := TComboBox.Create(Self);
   PlaceRow(FSizeBox);
@@ -1099,14 +1113,17 @@ end;
 procedure TPublishForm.BuildPiecesTab;
 var
   TrayGroup: TGroupBox;
+  Row: TButtonRow;
 begin
   BeginGroup(rsSelectedPiece);
-  FTurnButton := AddButton(rsTurn, @TurnClick);
-  FFlipButton := AddButton(rsFlip, @FlipClick);
-  FRemoveButton := AddButton(rsRemove, @RemoveClick);
+  Row := AddButtonRow;
+  FTurnButton := AddButton(Row, rsTurn, @TurnClick);
+  FFlipButton := AddButton(Row, rsFlip, @FlipClick);
+  FRemoveButton := AddButton(Row, rsRemove, @RemoveClick);
   BeginGroup(rsArrange);
-  AddButton(rsPlaceNew, @PlaceClick);
-  FPackButton := AddButton(rsPackPieces, @PackClick);
+  Row := AddButtonRow;
+  AddButton(Row, rsPlaceNew, @PlaceClick);
+  FPackButton := AddButton(Row, rsPackPieces, @PackClick);
   EndGroup;
   // The rest of the tab, under the other groups
   TrayGroup := TGroupBox.Create(Self);

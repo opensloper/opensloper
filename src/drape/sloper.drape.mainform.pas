@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
-  Sloper.UI.AssistantPanel, Sloper.Core.Settings;
+  Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
   TDrapeForm = class(TForm)
@@ -106,7 +106,8 @@ type
     procedure BeginGroup(const ACaption: string);
     procedure EndGroup;
     function AddLabel(const ACaption: string): TLabel;
-    function AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+    function AddButtonRow: TButtonRow;
+    function AddButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
     function AddSpin(const ACaption: string; AMin, AMax, AIncrement: double): TFloatSpinEdit;
     function ScrollingRows(Side: TWinControl): TScrollBox;
     procedure DocumentChanged(Sender: TObject);
@@ -349,13 +350,13 @@ implementation
 
 uses
   LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles,
-  Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.Spacing, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
+  Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
   Sloper.UI.SpinFields;
 
 const
-  SIDE_WIDTH = 320;
+  SIDE_WIDTH96 = 490;
   SIDE_ROW_STEP = 100;
   LIST_HEIGHT = 110;
   PANEL_PROBLEMS = 0;
@@ -417,7 +418,7 @@ begin
   FTabs := TSideTabs.Create(Self);
   FTabs.Parent := Self;
   FTabs.Align := alRight;
-  FTabs.Width := SIDE_WIDTH;
+  FTabs.Width := Scale96ToForm(SIDE_WIDTH96);
   FColumnSplitter := TSplitter.Create(Self);
   FColumnSplitter.Parent := Self;
   FColumnSplitter.Align := alRight;
@@ -630,13 +631,20 @@ begin
   PlaceRow(Result);
 end;
 
-function TDrapeForm.AddButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+// A group of buttons from the left, the next row of the tab
+function TDrapeForm.AddButtonRow: TButtonRow;
+begin
+  Result := TButtonRow.Create(Self);
+  PlaceRow(Result);
+end;
+
+function TDrapeForm.AddButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
 begin
   Result := TButton.Create(Self);
   Result.Caption := ACaption;
-  Result.BorderSpacing.Top := ControlGap;
+  Result.AutoSize := True;
   Result.OnClick := AHandler;
-  PlaceRow(Result);
+  Result.Parent := Row;
 end;
 
 function TDrapeForm.AddSpin(const ACaption: string; AMin, AMax, AIncrement: double): TFloatSpinEdit;
@@ -653,13 +661,15 @@ end;
 procedure TDrapeForm.BuildPatternsTab;
 var
   Kind: TDrapeBodyKind;
+  Row: TButtonRow;
 begin
   BeginGroup(rsPatternsLabel);
   FSourceBox := TListBox.Create(Self);
   PlaceRow(FSourceBox);
   FSourceBox.Height := LIST_HEIGHT;
-  AddButton(rsAddPattern, @AddSourceClick);
-  FRemoveSourceButton := AddButton(rsRemovePattern, @RemoveSourceClick);
+  Row := AddButtonRow;
+  AddButton(Row, rsAddPattern, @AddSourceClick);
+  FRemoveSourceButton := AddButton(Row, rsRemovePattern, @RemoveSourceClick);
   BeginGroup(rsBodyGroup);
   FBodyKindBox := TComboBox.Create(Self);
   PlaceRow(FBodyKindBox);
@@ -669,8 +679,9 @@ begin
   FBodyKindBox.OnChange := @BodyKindChange;
   AddLabel(rsBodySet);
   FBodySetLabel := AddLabel('');
-  FBodySetButton := AddButton(rsBodyChooseSet, @BodySetClick);
-  FBodyPatternSetButton := AddButton(rsBodyPatternSet, @BodyPatternSetClick);
+  Row := AddButtonRow;
+  FBodySetButton := AddButton(Row, rsBodyChooseSet, @BodySetClick);
+  FBodyPatternSetButton := AddButton(Row, rsBodyPatternSet, @BodyPatternSetClick);
   AddLabel(rsBodySize);
   FBodySizeBox := TComboBox.Create(Self);
   PlaceRow(FBodySizeBox);
@@ -712,6 +723,7 @@ const
   TURN_CAPTIONS: array[0..2] of string = (rsTurnX, rsTurnY, rsTurnZ);
 var
   Axis: integer;
+  Row: TButtonRow;
   Zone: TBodyZone;
 begin
   FSelectionLabel := AddLabel(rsNothingSelected);
@@ -777,8 +789,9 @@ begin
   FSeamBox.Height := LIST_HEIGHT;
   FSeamBox.OnClick := @SeamBoxClick;
   FSeamBox.OnDblClick := @AlignClick;
-  FAlignButton := AddButton(rsAlignToSeam, @AlignClick);
-  FFoldButton := AddButton(rsFoldOverSeam, @AlignClick);
+  Row := AddButtonRow;
+  FAlignButton := AddButton(Row, rsAlignToSeam, @AlignClick);
+  FFoldButton := AddButton(Row, rsFoldOverSeam, @AlignClick);
   FFoldButton.Tag := 1;
   BeginGroup(rsAttachGroup);
   AddLabel(rsAttachHint);

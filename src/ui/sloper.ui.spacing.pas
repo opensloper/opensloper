@@ -36,9 +36,15 @@ type
   // widgets, so they are matched when the row is shown; call MatchWidths
   // again after a caption changes or a hidden button is shown. Buttons go in the order they are added;
   // one given an Align of its own, such as alRight, is outside the group.
+  // A row as wide as its panel (aligned alTop, alBottom or alClient) puts
+  // as many on a line as fit and goes on below, as a grid.
   TButtonRow = class(TPanel)
+  private
+    FButtonWidth: integer;
+    procedure FitLines;
   protected
     procedure CMShowingChanged(var Message: TLMessage); message CM_SHOWINGCHANGED;
+    procedure Resize; override;
   public
     constructor Create(AOwner: TComponent); override;
     procedure MatchWidths;
@@ -135,6 +141,34 @@ begin
   for Index := 0 to ControlCount - 1 do
     if (Controls[Index] is TCustomButton) and (Controls[Index].Align = alNone) then
       Controls[Index].Constraints.MinWidth := Widest;
+  FButtonWidth := Widest;
+  FitLines;
+end;
+
+procedure TButtonRow.Resize;
+begin
+  inherited Resize;
+  FitLines;
+end;
+
+// A row of its own width keeps to it; one as wide as its panel wraps, in
+// the room a button aligned beside the group leaves
+procedure TButtonRow.FitLines;
+var
+  Index, Room, PerLine: integer;
+begin
+  if (FButtonWidth > 0) and (Align in [alTop, alBottom, alClient]) then
+  begin
+    Room := ClientWidth;
+    for Index := 0 to ControlCount - 1 do
+      if Controls[Index].Visible and (Controls[Index].Align in [alLeft, alRight]) then
+        Dec(Room, Controls[Index].Width + ControlGap);
+    PerLine := Max(1, (Room + ControlGap) div (FButtonWidth + ControlGap));
+  end
+  else
+    PerLine := High(integer);
+  if ChildSizing.ControlsPerLine <> PerLine then
+    ChildSizing.ControlsPerLine := PerLine;
 end;
 
 end.
