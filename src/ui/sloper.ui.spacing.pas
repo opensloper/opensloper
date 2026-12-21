@@ -18,8 +18,8 @@
 
 // The one spacing the three apps lay controls out with: 8 pixels at 96 per
 // inch between neighbouring controls and between a control and the edge of
-// its panel or dialog (see Spacing in the design). The Lines tab keeps its
-// own, tighter list.
+// its panel or dialog (see Spacing in the design). The rows of the Lines
+// tab's list stay tighter.
 unit Sloper.UI.Spacing;
 
 {$mode ObjFPC}{$H+}
@@ -40,11 +40,14 @@ procedure SpaceChildren(Container: TWinControl);
 procedure SpaceBetween(Container: TWinControl);
 // A dialog's row of OK and Cancel, which keeps its own spacing otherwise
 procedure SpaceButtons(Buttons: TButtonPanel);
+// Gives each button of a group the width of the widest. Their widths are only
+// known once they have widgets, so call it when the group is shown.
+procedure MatchWidths(const Group: array of TControl);
 
 implementation
 
 uses
-  Forms;
+  Math, Forms;
 
 const
   CONTROL_GAP96 = 8;
@@ -71,6 +74,25 @@ procedure SpaceButtons(Buttons: TButtonPanel);
 begin
   Buttons.Spacing := ControlGap;
   Buttons.BorderSpacing.Around := ControlGap;
+end;
+
+procedure MatchWidths(const Group: array of TControl);
+var
+  Control: TControl;
+  Widest, PreferredWidth, PreferredHeight: integer;
+begin
+  Widest := 0;
+  for Control in Group do
+  begin
+    Control.Constraints.MinWidth := 0;
+    Control.InvalidatePreferredSize;
+    PreferredWidth := 0;
+    PreferredHeight := 0;
+    Control.GetPreferredSize(PreferredWidth, PreferredHeight, True);
+    Widest := Max(Widest, PreferredWidth);
+  end;
+  for Control in Group do
+    Control.Constraints.MinWidth := Widest;
 end;
 
 end.
