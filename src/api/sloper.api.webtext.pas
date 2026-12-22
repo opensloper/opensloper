@@ -32,6 +32,7 @@ uses
 
 resourcestring
   rsOpenHint = 'Open a pattern, with its measurement file if you have it';
+  rsOpenFileHint = 'Open a pattern on this computer, with its measurement file if you have it';
   rsMeasurements = 'Measurements…';
   rsMeasurementsHint = 'Choose the measurement file for the pattern';
   rsMeasurementsBoxHint = 'Open, start or edit the pattern''s measurement set';
@@ -42,9 +43,9 @@ resourcestring
   rsSetSavedElsewhere = '%s was saved in the Measurements app. Drop the measurement edits in bold here and use it?';
   rsSetReloaded = 'Measurements from %s, as the Measurements app saved it';
   rsSaveHint = 'Download the pattern file';
-  rsSaveToFileHint = 'Save the pattern to its file';
+  rsSaveToFileHint = 'Save the pattern on this computer';
   rsSaveAs = 'Save as…';
-  rsSaveAsHint = 'Save the pattern to another file';
+  rsSaveAsHint = 'Save the pattern to another file on this computer';
   rsSaved = 'Saved %s';
   rsImportStamp = 'Import SVG Stamp…';
   rsStampAdded = 'Added the stamp %s';
@@ -184,6 +185,21 @@ resourcestring
   rsNeedsMeasurements = 'The pattern uses the measurement file %s: choose it with Measurements…';
   rsMeasurementsUsed = 'Measurements from %s';
   rsNotAPattern = '%s is not a pattern file (.sloper)';
+  // The Files tab: cloud storage, where the host offers it, and the examples.
+  // The host's name for its storage is filled in.
+  rsTabFiles = 'Files';
+  rsFilesExamples = 'Examples';
+  rsFilesOpenNow = 'Open now: %s';
+  rsFilesNoneOpen = 'No file from %s is open';
+  rsFilesSaveHint = 'Save to %s';
+  rsFilesSaveAsHint = 'Save to another file in %s, in the folder shown';
+  rsFileInCloud = '%s (%s)';
+  rsSavedInCloud = 'Saved %s in %s, where %s now saves it';
+  rsSavedOnComputer = 'Saved %s on this computer, where %s now saves it';
+  // A pattern saved on this computer whose measurement file is in cloud storage
+  rsCloudSetLeft = 'Its measurement file %s is still in %s';
+  rsSaveSetCopy = 'Save a copy…';
+  rsMeasurementsSaveCloudHint = 'Save the edits to %s in %s';
   rsExamples = 'Examples…';
   rsExamplesHint = 'Open an example pattern from the user guide, with its measurements';
   rsExampleMissing = 'The example %s could not be fetched';
@@ -411,6 +427,7 @@ function WebText: TStringArray;
 begin
   Result := [
     Sloper.Editor.Captions.rsUntitled, Sloper.Core.IconSet.rsIconOpen, Sloper.API.WebText.rsOpenHint,
+    Sloper.API.WebText.rsOpenFileHint,
     Sloper.API.WebText.rsMeasurements, Sloper.API.WebText.rsMeasurementsHint,
     Sloper.API.WebText.rsMeasurementsBoxHint, Sloper.Core.IconSet.rsIconOpenSet, Sloper.Core.IconSet.rsIconNewSet,
     Sloper.API.WebText.rsNewSetHint, Sloper.Core.IconSet.rsIconEditSet, Sloper.API.WebText.rsEditSetHint,
@@ -471,7 +488,11 @@ begin
     Sloper.Editor.ContextMenu.rsContextChangeTo,
     Sloper.API.WebText.rsLabelsContextual, Sloper.API.WebText.rsLabelsAll, Sloper.API.WebText.rsLabelsNone,
     Sloper.API.WebText.rsOpened, Sloper.API.WebText.rsNeedsMeasurements, Sloper.API.WebText.rsMeasurementsUsed,
-    Sloper.API.WebText.rsNotAPattern, Sloper.API.WebText.rsExamples, Sloper.API.WebText.rsExamplesHint,
+    Sloper.API.WebText.rsNotAPattern, Sloper.API.WebText.rsTabFiles, Sloper.API.WebText.rsFilesExamples,
+    Sloper.API.WebText.rsFilesOpenNow, Sloper.API.WebText.rsFilesNoneOpen, Sloper.API.WebText.rsFilesSaveHint,
+    Sloper.API.WebText.rsFilesSaveAsHint, Sloper.API.WebText.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
+    Sloper.API.WebText.rsSavedOnComputer, Sloper.API.WebText.rsCloudSetLeft, Sloper.API.WebText.rsSaveSetCopy,
+    Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.API.WebText.rsExamples, Sloper.API.WebText.rsExamplesHint,
     Sloper.API.WebText.rsExampleSkirtBlock, Sloper.API.WebText.rsExampleSkirtDarts,
     Sloper.API.WebText.rsExampleSkirtZip, Sloper.API.WebText.rsExampleSkirtHem,
     Sloper.API.WebText.rsExampleBodiceBlock, Sloper.API.WebText.rsExampleBodiceFacing,

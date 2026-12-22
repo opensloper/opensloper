@@ -61,7 +61,7 @@ try {
   // Design: a pattern with spaces and accents in its path, with its measurement file beside it
   const opened = await visit(address(design.port, ACCENTED));
   await waitForStatus(opened, 'Measurements from bodice.slm');
-  assert.equal(await opened.title(), 'bodice buttons.sloper — OpenSloper', 'the pattern open');
+  assert.equal(await opened.title(), 'bodice buttons.sloper (Test Cloud) — OpenSloper', 'the pattern open');
   assertForgotten(opened);
   await opened.close();
 
@@ -146,7 +146,7 @@ try {
   await broken.close();
   const leftOver = await visit(address(design.port, ACCENTED));
   await waitForStatus(leftOver, 'Unsaved work on circle-skirt.sloper');
-  assert.equal(await leftOver.title(), 'bodice buttons.sloper — OpenSloper', 'the file opened first');
+  assert.equal(await leftOver.title(), 'bodice buttons.sloper (Test Cloud) — OpenSloper', 'the file opened first');
   await leftOver.close();
 
   // No cloud storage on this host: said, and the app starts as usual

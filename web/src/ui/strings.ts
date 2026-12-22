@@ -79,6 +79,7 @@ export const STRINGS = {
   untitled: 'Sloper.Editor.Captions.rsUntitled',
   open: 'Sloper.Core.IconSet.rsIconOpen',
   openHint: 'Sloper.API.WebText.rsOpenHint',
+  openFileHint: 'Sloper.API.WebText.rsOpenFileHint',
   measurements: 'Sloper.API.WebText.rsMeasurements',
   measurementsHint: 'Sloper.API.WebText.rsMeasurementsHint',
   measurementsBoxHint: 'Sloper.API.WebText.rsMeasurementsBoxHint',
@@ -251,6 +252,21 @@ export const STRINGS = {
   measurementsUsed: (name: string): string => fill('Sloper.API.WebText.rsMeasurementsUsed', name),
   notAPattern: (name: string): string => fill('Sloper.API.WebText.rsNotAPattern', name),
   failed: (reason: string): string => `Something went wrong: ${reason}`,
+  // The Files tab
+  tabFiles: 'Sloper.API.WebText.rsTabFiles',
+  filesExamples: 'Sloper.API.WebText.rsFilesExamples',
+  filesOpenNow: (path: string): string => fill('Sloper.API.WebText.rsFilesOpenNow', path),
+  filesNoneOpen: (cloud: string): string => fill('Sloper.API.WebText.rsFilesNoneOpen', cloud),
+  filesSaveHint: (cloud: string): string => fill('Sloper.API.WebText.rsFilesSaveHint', cloud),
+  filesSaveAsHint: (cloud: string): string => fill('Sloper.API.WebText.rsFilesSaveAsHint', cloud),
+  fileInCloud: (name: string, cloud: string): string => fill('Sloper.API.WebText.rsFileInCloud', name, cloud),
+  savedInCloud: (name: string, cloud: string, keys: string): string =>
+    fill('Sloper.API.WebText.rsSavedInCloud', name, cloud, keys),
+  savedOnComputer: (name: string, keys: string): string => fill('Sloper.API.WebText.rsSavedOnComputer', name, keys),
+  cloudSetLeft: (file: string, cloud: string): string => fill('Sloper.API.WebText.rsCloudSetLeft', file, cloud),
+  saveSetCopy: 'Sloper.API.WebText.rsSaveSetCopy',
+  measurementsSaveCloudHint: (file: string, cloud: string): string =>
+    fill('Sloper.API.WebText.rsMeasurementsSaveCloudHint', file, cloud),
   examples: 'Sloper.API.WebText.rsExamples',
   examplesHint: 'Sloper.API.WebText.rsExamplesHint',
   // The example patterns, by their place in examples/, as the user guide names them

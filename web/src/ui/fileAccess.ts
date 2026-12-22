@@ -180,6 +180,16 @@ export class FileAccess implements Storage {
     return found === undefined ? undefined : new FileAccess(found);
   }
 
+  get computer(): Storage {
+    return this;
+  }
+
+  readonly cloud = undefined;
+
+  cloudFile(): undefined {
+    return undefined;
+  }
+
   nameOf(file: StoredFile): string {
     return 'name' in file ? file.name : '';
   }

@@ -15,10 +15,10 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import {
   bodyData,
-  assertExamplesAfterOpen,
   checkHelp,
   clickReplaced,
   launchBrowser,
+  openExample,
   pressWithMod,
   serveApp,
   status,
@@ -219,8 +219,9 @@ try {
   await phone.tap(toggle);
   assert.equal(await phone.$eval(toggle, (button) => button.getAttribute('aria-expanded')), 'true');
   assert.equal(
-    await phone.$eval('.side-column [data-tab="properties"]', (tab) => tab.getAttribute('aria-selected')),
+    await phone.$eval('.side-column [data-tab="files"]', (tab) => tab.getAttribute('aria-selected')),
     'true',
+    'the Files tab first, with the examples',
   );
   const openWidth = await canvasWidth();
   assert.ok(openWidth > 0 && openWidth < foldedWidth, 'the open panel still leaves room for the canvas');
@@ -282,7 +283,15 @@ try {
   await page.goto(`http://127.0.0.1:${String(port)}/`);
   await waitForData(page, 'ready', 'true');
   await checkHelp(page, 'OpenSloper', 'design/');
-  await assertExamplesAfterOpen(page);
+  // Started with nothing to open, the app shows the Files tab with the
+  // examples alone, as this host has no cloud storage; a tool gives it up
+  // for Properties
+  assert.equal(await page.$('#examples'), null, 'no Examples box on the toolbar');
+  assert.ok(await page.$eval('.files-examples', (part) => part.checkVisibility()), 'the examples at the start');
+  assert.equal(await page.$('.files-cloud'), null, 'and nothing of cloud storage');
+  await page.keyboard.press('p');
+  assert.equal(await page.$eval('.side-title span', (title) => title.textContent), 'Properties', 'then Properties');
+  await page.keyboard.press('Escape');
 
   await page.click('.side-column [data-tab="measurements"]');
   assert.ok(await isDisabled(page, '#measurement-test'), 'no test sizes on a new pattern without measurements');
@@ -1537,16 +1546,17 @@ try {
   await waitForData(page, 'undo', undoBefore);
 
   // Every example listed is on the site, and one opens with the measurement file it names beside it
-  const examples = await page.$$eval('#examples option', (options) =>
-    options.map((option) => option.value).filter((value) => value !== ''),
+  const examples = await page.$$eval('.files-example', (buttons) =>
+    buttons.map((button) => (button instanceof HTMLElement ? (button.dataset.example ?? '') : '')),
   );
+  assert.ok(examples.length > 0, 'examples in the Files tab');
   for (const example of examples) {
     // oxlint-disable-next-line no-await-in-loop
     const found = await page.evaluate(async (path) => (await fetch(`examples/${path}`)).ok, example);
     assert.ok(found, `the example ${example} is on the site`);
   }
   const dialogsBefore = dialogs.length;
-  await page.select('#examples', 'circle-skirt/circle-skirt.sloper');
+  await openExample(page, 'circle-skirt/circle-skirt.sloper');
   await page.waitForFunction(
     () => document.querySelector('#status')?.textContent === 'Measurements from size-table.slm',
     {

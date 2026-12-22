@@ -1,6 +1,6 @@
 // The host's pages for the user's files (issue #466), against the stand-in
-// server (fakeCloud.ts): with `manage` in storage.json, the cloud storage
-// dialog's Manage files… opens them at the folder shown, and coming back to
+// server (fakeCloud.ts): with `manage` in storage.json, the Files tab's
+// Manage files… opens them at the folder shown, and coming back to
 // the tab lists the folder again; each app's Manage file… opens them at the
 // file open from cloud storage, and is not there for another file. Without
 // `manage`, or with one on another origin, neither is shown.
@@ -10,19 +10,22 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
+  goToTop,
   launchBrowser,
-  openInDialog,
-  pressWithMod,
+  openExample,
+  openInFilesTab,
   serveApp,
+  showFilesTab,
   TIMEOUT_MS,
   waitForData,
-  waitForDialog,
   waitForStatus,
   watchProblems,
 } from './browser.ts';
 
 const EXAMPLES = '../docs/examples';
 const MANAGE = '/files/';
+// Design has it in the Files tab, the others still in the toolbar
+const MANAGE_FILE_TAB = '.files-manage-file';
 const MANAGE_FILE = '#toolbar button[title^="Open this file\'s page in cloud storage"]';
 
 const cloud = new FakeCloud();
@@ -78,26 +81,26 @@ async function checkWithout(manage: string | undefined): Promise<void> {
   cloud.manage = manage;
   const without = await visit(design.port, 'mine/circle-skirt.sloper');
   await waitForStatus(without, 'Measurements from size-table.slm');
-  assert.equal(await shown(without, MANAGE_FILE), false, `no Manage file… with ${String(manage)}`);
-  await pressWithMod(without, 'o');
-  await waitForDialog(without);
-  assert.equal(await shown(without, '.cloud-manage'), false, `no Manage files… with ${String(manage)}`);
+  await showFilesTab(without);
+  await goToTop(without);
+  assert.equal(await shown(without, MANAGE_FILE_TAB), false, `no Manage file… with ${String(manage)}`);
+  assert.equal(await shown(without, '.files-panel .cloud-manage'), false, `no Manage files… with ${String(manage)}`);
   await without.close();
 }
 
 try {
   cloud.manage = MANAGE;
 
-  // The dialog's Manage files… opens the host's pages at the folder shown
+  // The Files tab's Manage files… opens the host's pages at the folder shown
   const page = await visit(design.port);
-  assert.equal(await shown(page, MANAGE_FILE), false, 'no file open yet');
-  await pressWithMod(page, 'o');
-  await waitForDialog(page);
-  await page.waitForSelector('.cloud-list li[data-folder="mine"]', { timeout: TIMEOUT_MS });
-  await page.click('.cloud-manage');
-  await page.click('.cloud-list li[data-folder="mine"]');
-  await page.waitForSelector('.cloud-list li[data-path="mine/circle-skirt.sloper"]', { timeout: TIMEOUT_MS });
-  await page.click('.cloud-manage');
+  assert.equal(await shown(page, MANAGE_FILE_TAB), false, 'no file open yet');
+  await page.waitForSelector('.files-panel .cloud-list li[data-folder="mine"]', { timeout: TIMEOUT_MS });
+  await page.click('.files-panel .cloud-manage');
+  await page.click('.files-panel .cloud-list li[data-folder="mine"]');
+  await page.waitForSelector('.files-panel .cloud-list li[data-path="mine/circle-skirt.sloper"]', {
+    timeout: TIMEOUT_MS,
+  });
+  await page.click('.files-panel .cloud-manage');
   assert.deepEqual(await opened(page), ['/files/?path=', '/files/?path=mine'], 'at the folder shown');
 
   // Back in the tab, the folder is listed again
@@ -105,18 +108,20 @@ try {
   await page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.waitForSelector('.cloud-list li[data-path="mine/new.sloper"]', { timeout: TIMEOUT_MS });
+  await page.waitForSelector('.files-panel .cloud-list li[data-path="mine/new.sloper"]', { timeout: TIMEOUT_MS });
 
   // Design's Manage file… opens them at the pattern open
-  await openInDialog(page, [], 'mine/circle-skirt.sloper');
+  await openInFilesTab(page, ['mine'], 'mine/circle-skirt.sloper');
   await waitForStatus(page, 'Measurements from size-table.slm');
-  assert.equal(await shown(page, MANAGE_FILE), true, 'shown for a file in cloud storage');
-  await page.click(MANAGE_FILE);
+  await showFilesTab(page);
+  assert.equal(await shown(page, MANAGE_FILE_TAB), true, 'shown for a file in cloud storage');
+  await page.click(MANAGE_FILE_TAB);
   assert.equal((await opened(page)).at(-1), '/files/?path=mine%2Fcircle-skirt.sloper', 'at the pattern');
   // Not for an example, which is in no storage
-  await page.select('#examples', 'bodice-block/bodice-buttons.sloper');
+  await openExample(page, 'bodice-block/bodice-buttons.sloper');
   await waitForStatus(page, 'Measurements from bodice.slm');
-  assert.equal(await shown(page, MANAGE_FILE), false, 'not for an example');
+  await showFilesTab(page);
+  assert.equal(await shown(page, MANAGE_FILE_TAB), false, 'not for an example');
   await page.close();
 
   // Publish and Measurements, at the file open

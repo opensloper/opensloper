@@ -1,12 +1,12 @@
 // The apps with cloud storage on a storage server the host offers (issue #331),
 // against a stand-in server (fakeCloud.ts) that serves storage.json beside
-// each app. In the design app: Open asks to sign in, then opens a pattern
+// each app. In the design app: the Files tab asks to sign in, then opens a pattern
 // from cloud storage and finds its measurement file beside it; Save writes a
 // new version; a change made elsewhere is not overwritten; Save as names a
 // new file, taking the set along, and replaces one the user agrees to; the
 // Measurements tab saves the set to cloud storage and says when it changed
 // elsewhere; a save while
-// signed out says so; On this computer… opens a file on the machine; work in
+// signed out says so; the toolbar's Open opens a file on the machine; work in
 // progress comes back with its cloud storage file. In Publish, a layout opens with
 // the pattern and set it names found in cloud storage, and in Measurements a
 // set opens and saves. Where the browser has no File System Access, On this
@@ -18,10 +18,13 @@ import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
+  nameInFilesTab,
   openInDialog,
+  openInFilesTab,
   pressWithMod,
   queuePicks,
   serveApp,
+  showFilesTab,
   standInPickers,
   TIMEOUT_MS,
   waitFor,
@@ -90,29 +93,29 @@ try {
   await page.goto(address);
   await waitForData(page, 'ready', 'true');
 
-  // Signed out, Open says how to sign in; signed in, it lists cloud storage
-  await clickToolbar(page, 'Open a pattern, with its measurement file if you have it');
-  await waitForDialog(page);
+  // Signed out, the Files tab says how to sign in; signed in, it lists cloud storage
   await page.waitForFunction(
     () =>
-      document.querySelector('.cloud-status')?.textContent.startsWith('Sign in to open and save files in Test Cloud'),
+      document
+        .querySelector('.files-panel .cloud-status')
+        ?.textContent.startsWith('Sign in to open and save files in Test Cloud'),
     { timeout: TIMEOUT_MS },
   );
   assert.equal(
-    await page.$eval('.cloud-sign-in', (link) => link.getAttribute('href')),
+    await page.$eval('.files-panel .cloud-sign-in', (link) => link.getAttribute('href')),
     `http://127.0.0.1:${String(design.port)}/sign-in/?next=%2F`,
     'sign in comes back to the app',
   );
   cloud.signedIn = true;
-  await page.click('.cloud-retry');
+  await page.click('.files-panel .cloud-retry');
   await page.waitForFunction(
-    () => document.querySelector('.cloud-status')?.textContent === 'Signed in as tester@example.com',
+    () => document.querySelector('.files-panel .cloud-status')?.textContent === 'Signed in as tester@example.com',
     { timeout: TIMEOUT_MS },
   );
   // Only patterns are offered, in their folders
-  await openInDialog(page, ['skirt'], PATTERN);
+  await openInFilesTab(page, ['skirt'], PATTERN);
   await waitForStatus(page, 'Measurements from skirt-small.slm');
-  assert.equal(await page.title(), 'skirt-pieces.sloper — OpenSloper', 'the title');
+  assert.equal(await page.title(), 'skirt-pieces.sloper (Test Cloud) — OpenSloper', 'the title says where');
 
   // Save writes a new version from the one opened
   await addPoint(page);
@@ -130,15 +133,6 @@ try {
   assert.equal(cloud.versions(PATTERN), 3, 'nothing written over it');
 
   // Save as names a new file, in a new folder, and saves to it after
-  await clickToolbar(page, 'Save the pattern to another file');
-  await waitForDialog(page);
-  await page.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.$eval('#cloud-name', (box) => {
-    if (box instanceof HTMLInputElement) {
-      box.value = '';
-    }
-  });
-  await page.type('#cloud-name', 'copies/copy');
   // The set goes along, as cloud storage keeps it in the pattern's folder
   page.once('dialog', (dialog) => {
     assert.equal(
@@ -147,9 +141,10 @@ try {
     );
     void dialog.accept();
   });
-  await page.keyboard.press('Enter');
+  await pressWithMod(page, 's', true);
+  await nameInFilesTab(page, 'copies/copy');
   await waitForStatus(page, 'Saved copy.sloper');
-  assert.equal(await page.title(), 'copy.sloper — OpenSloper', 'the new name');
+  assert.equal(await page.title(), 'copy.sloper (Test Cloud) — OpenSloper', 'the new name');
   assert.equal(cloud.versions('skirt/copies/copy.sloper'), 1, 'beside the pattern it came from');
   assert.equal(cloud.versions('skirt/copies/skirt-small.slm'), 1, 'with its set');
   await addPoint(page);
@@ -158,17 +153,17 @@ try {
   assert.equal(cloud.versions('skirt/copies/copy.sloper'), 2, 'saved to the new file');
 
   // Save as onto a file there replaces it once the user agrees, from its latest version
-  await clickToolbar(page, 'Save the pattern to another file');
-  await waitForDialog(page);
-  await page.waitForSelector('.cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.click('.cloud-up');
-  await page.waitForSelector(`.cloud-list li[data-path="${PATTERN}"]`, { timeout: TIMEOUT_MS });
-  await page.click(`.cloud-list li[data-path="${PATTERN}"]`);
+  await showFilesTab(page);
+  await page.waitForSelector('.files-panel .cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
+  await page.click('.files-save-as');
+  await page.click('.files-panel .cloud-up');
+  await page.waitForSelector(`.files-panel .cloud-list li[data-path="${PATTERN}"]`, { timeout: TIMEOUT_MS });
+  await page.click(`.files-panel .cloud-list li[data-path="${PATTERN}"]`);
   page.once('dialog', (dialog) => {
     assert.equal(dialog.message(), 'skirt-pieces.sloper is already there. Replace it?');
     void dialog.accept();
   });
-  await page.click('.cloud-confirm');
+  await page.click('.files-name-save');
   await waitForStatus(page, 'Saved skirt-pieces.sloper');
   assert.equal(cloud.versions(PATTERN), 4, 'replaced');
 
@@ -184,6 +179,10 @@ try {
   };
   await editMeasurement('777.5');
   await waitFor(() => cloud.read(SET)?.includes('777.5') === true, 'the set saved to cloud storage');
+  // The table is made again once it has saved
+  await page.waitForFunction(() => document.querySelector('.list-panel:not([hidden]) tr.marked') === null, {
+    timeout: TIMEOUT_MS,
+  });
   cloud.write(SET, cloud.read(SET) ?? '');
   await editMeasurement('778.5');
   await waitForStatus(page, 'skirt-small.slm has changed since it was opened');
@@ -213,12 +212,10 @@ try {
   assert.equal(cloud.versions(PATTERN), 5, 'saved to cloud storage');
   await waitForData(other, 'workKept', 'false');
 
-  // On this computer… opens a file on the machine instead
+  // The toolbar's Open opens a file on this computer, without the dialog
   await writeOpfs(other, 'mine/skirt-block.sloper', await readFile(join(PATTERNS, 'skirt-block.sloper'), 'utf8'));
   await queuePicks(other, 'mine/skirt-block.sloper');
-  await clickToolbar(other, 'Open a pattern, with its measurement file if you have it');
-  await waitForDialog(other);
-  await other.click('.cloud-local');
+  await clickToolbar(other, 'Open a pattern on this computer');
   await other.waitForFunction(() => document.title === 'skirt-block.sloper — OpenSloper', { timeout: TIMEOUT_MS });
   await new Promise((resolve) => setTimeout(resolve, IDLE_MS));
   await other.close();
@@ -294,7 +291,7 @@ try {
     'no unexpected errors on the page',
   );
   console.log(
-    'Cloud: signed in from Open; opened a pattern with its set found beside it; saved new versions; kept a change ' +
+    'Cloud: signed in from the Files tab; opened a pattern with its set found beside it; saved new versions; kept a change ' +
       'made elsewhere; saved as and replaced; saved the set from the Measurements tab and kept its change made ' +
       'elsewhere; said a save was refused when signed out; opened work in progress that saved to its cloud storage file; ' +
       'opened a file on this computer; opened a layout with its sources in Publish; opened and saved a set in ' +

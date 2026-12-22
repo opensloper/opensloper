@@ -317,15 +317,81 @@ export async function waitForDialog(page: Page): Promise<void> {
 
 // Opens a file in the dialog by the folders to it, then its path
 export async function openInDialog(page: Page, folders: string[], path: string): Promise<void> {
+  await openIn(page, '.cloud-dialog', folders, path);
+}
+
+async function openIn(page: Page, within: string, folders: string[], path: string): Promise<void> {
   for (const folder of folders) {
     // oxlint-disable-next-line no-await-in-loop
-    await page.waitForSelector(`.cloud-list li[data-folder="${folder}"]`, { timeout: TIMEOUT_MS });
+    await page.waitForSelector(`${within} .cloud-list li[data-folder="${folder}"]`, { timeout: TIMEOUT_MS });
     // oxlint-disable-next-line no-await-in-loop
-    await page.click(`.cloud-list li[data-folder="${folder}"]`);
+    await page.click(`${within} .cloud-list li[data-folder="${folder}"]`);
   }
-  const item = `.cloud-list li[data-path="${path}"]`;
+  const item = `${within} .cloud-list li[data-path="${path}"]`;
   await page.waitForSelector(item, { timeout: TIMEOUT_MS });
   await page.click(item, { count: 2 });
+}
+
+// The Files tab, shown whether or not it is already
+export async function showFilesTab(page: Page): Promise<void> {
+  if (!(await page.$eval('.files-panel', (panel) => panel.checkVisibility()))) {
+    await page.click('.side-column [data-tab="files"]');
+  }
+}
+
+// Opens an example from the Files tab
+export async function openExample(page: Page, path: string): Promise<void> {
+  await showFilesTab(page);
+  await page.click(`.files-example[data-example="${path}"]`);
+}
+
+// Opens a file in the Files tab, from the top of cloud storage, by the folders to it, then its path
+export async function openInFilesTab(page: Page, folders: string[], path: string): Promise<void> {
+  await showFilesTab(page);
+  await goToTop(page);
+  await openIn(page, '.files-panel', folders, path);
+}
+
+// The Files tab's list at the top of cloud storage
+export async function goToTop(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const up = document.querySelector('.files-panel .cloud-up');
+      if (!(up instanceof HTMLButtonElement) || !up.checkVisibility()) {
+        return false;
+      }
+      if (up.disabled) {
+        return document.querySelector('.files-panel .cloud-list li') !== null;
+      }
+      up.click();
+      return false;
+    },
+    { timeout: TIMEOUT_MS, polling: 200 },
+  );
+}
+
+// Types a name in the Files tab's Save as and saves
+export async function nameInFilesTab(page: Page, name: string): Promise<void> {
+  await page.waitForSelector('#files-name:not([disabled])', { visible: true, timeout: TIMEOUT_MS });
+  await page.$eval(
+    '#files-name',
+    (box, value) => {
+      if (box instanceof HTMLInputElement) {
+        box.value = value;
+        box.focus();
+      }
+    },
+    name,
+  );
+  await page.keyboard.press('Enter');
+}
+
+// Saves the file open under a name in the folder the Files tab shows, whether or not its home is there
+export async function saveAsInFilesTab(page: Page, name: string): Promise<void> {
+  await showFilesTab(page);
+  await page.waitForSelector('.files-save-as:not([disabled])', { timeout: TIMEOUT_MS });
+  await page.click('.files-save-as');
+  await nameInFilesTab(page, name);
 }
 
 // Waits for something outside the page, as a file written to the server

@@ -15,7 +15,8 @@ import {
   relativePath,
   walkPath,
 } from './fileAccess.ts';
-import { CloudDialog, managePage, pathFor } from './cloudDialog.ts';
+import { managePage, pathFor, type CloudChoice, type CloudHost } from './cloudBrowser.ts';
+import { CloudDialog } from './cloudDialog.ts';
 import {
   isCloudFile,
   type FileAt,
@@ -300,6 +301,7 @@ function cloudFile(path: string, version: string | null): CloudFile {
 
 export class CloudStorage implements Storage {
   private readonly client: CloudClient;
+  readonly cloud: CloudHost;
   private readonly local: Storage;
   private readonly dialog: CloudDialog;
   // The folder last opened from or saved to, where the dialog starts next
@@ -316,7 +318,17 @@ export class CloudStorage implements Storage {
     this.manage = config.manage;
     this.client = new CloudClient(config.api);
     this.local = local;
-    this.dialog = new CloudDialog(this.client, config.name, config.signIn, config.manage);
+    this.cloud = { client: this.client, name: config.name, signIn: config.signIn, manage: config.manage };
+    this.dialog = new CloudDialog(this.cloud);
+  }
+
+  get computer(): Storage {
+    return this.local;
+  }
+
+  cloudFile(choice: CloudChoice): StoredFile {
+    this.folder = folderOf(choice.path);
+    return cloudFile(choice.path, choice.version);
   }
 
   nameOf(file: StoredFile): string {

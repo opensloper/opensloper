@@ -133,6 +133,14 @@ export class SideTabs {
     this.choose(section, false);
   }
 
+  // As open, but a folded panel stays folded
+  turnTo(key: string): void {
+    const section = this.sections.find((each) => each.key === key);
+    if (section !== undefined) {
+      this.choose(section, this.folded);
+    }
+  }
+
   private choose(section: Section, folded: boolean): void {
     const changed = this.openKey !== section.key;
     this.openKey = section.key;

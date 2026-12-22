@@ -19,6 +19,16 @@ function browserFile(file: StoredFile): BrowserFile | undefined {
 }
 
 export class BrowserFiles implements Storage {
+  get computer(): Storage {
+    return this;
+  }
+
+  readonly cloud = undefined;
+
+  cloudFile(): undefined {
+    return undefined;
+  }
+
   nameOf(file: StoredFile): string {
     return browserFile(file)?.name ?? '';
   }
