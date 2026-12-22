@@ -344,6 +344,74 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 - The Measurements tab's edits waiting in bold are not kept, as they live in the editor server, not the document.
 - Open and Examples ask before replacing a pattern with changes not saved, which the tab's work in progress would otherwise lose.
 
+### The Files tab
+
+Agreed, and being built in steps (issue #504). Until an app has it, that app works as described above: Open and Save as go to the cloud storage dialog where the host offers cloud storage.
+
+**The toolbar is this computer; the Files tab is the cloud.** So a button always goes to the same place, and an app connected to cloud storage can use both without more buttons in the toolbar.
+
+| Command | Where it goes |
+| --- | --- |
+| Open, Save and Save as in the toolbar | This computer: File System Access where the browser has it, else uploading and downloading |
+| Open, Save, Save as… and Manage file… in the Files tab | Cloud storage |
+| Ctrl+S, Ctrl+Shift+S | The file's home, below |
+| Ctrl+O | This computer |
+| Examples in the Files tab | The user guide's examples, which come with the app |
+
+Examples and Manage file… leave the toolbar.
+
+**The tab** (`FilesPanel` in `ui/filesPanel.ts`) comes first in the side panel, with two parts:
+
+- **Cloud**, headed with the host's name for it, only where the host offers cloud storage:
+  - Who is signed in. Signed out, it has Sign in and Try again, as the dialog does.
+  - The file open, by its path, with the modified mark, when its home is there. Under it are Save, Save as… and Manage file….
+  - The folder shown, with Up and Manage files…, and its folders and files of the kinds the app opens. Open, or a double-click, opens the file chosen.
+  - Save as… shows a name box in the tab and saves to the folder shown. The dialog's rules for names and for replacing a file hold.
+  - It asks the server nothing until the tab first shows. It lists the folder again after a save, and on coming back to the page.
+- **Examples**, always: the app's examples, one a row. With no cloud storage, this is all the tab has.
+
+Opening from either part asks before changes not saved are dropped.
+
+**When it is open.**
+
+- An app that starts with nothing to open (no `?open=`, handed files, tour or work left over) starts with the tab open, so a new user finds the examples. The web apps keep no settings in the browser, so they cannot tell a first start from a later one.
+- Opened so, it gives way to the app's main tab (Properties, Patterns, Body or Pieces) once a file opens. Opened by the user, it stays.
+- On a narrow screen the panel still starts folded.
+
+**A file's home** is the place it was opened from or last saved to.
+
+- It is the `StoredFile` the app already keeps, whose kind says whether it is in cloud storage. So work in progress and files handed to another app keep it with nothing new to store.
+- The title and the tab show it: `shirt.sloper (Cloud)`, with the host's name for its storage. A file on this computer shows only its name.
+- Ctrl+S saves to the home, and Ctrl+Shift+S is Save as there. A file with no home yet, as a new pattern or an example, is saved to this computer.
+- Each Save button goes to its own place. When the home is the other place, or there is none, it asks where, as Save as does.
+- Saving to the other place moves the home there, and the status bar says so. The file at the old home stays as it was last saved.
+- A button's hint names Ctrl+S or Ctrl+Shift+S only while the keys do what it does.
+
+One home, not one in each place: with two, a Save would leave the other copy behind without saying so.
+
+**The files that go with it.**
+
+- Saved to cloud storage, a pattern's measurement file and a layout's sources are kept beside it, as above.
+- Saved from cloud storage to this computer, they cannot be written beside it unasked, as a page may write only where the user has chosen. The status bar says which are still in cloud storage, with **Save copies…**. This asks for a folder where the browser has File System Access, and else downloads them.
+- Until then the app goes on using the cloud's files, and the Measurements tab's Save still writes to the set there. Its hint says so.
+
+**Choosing a second file** keeps the cloud storage dialog, with On this computer… in it: Measurements…, a layout's added patterns and measurement files, importing variables, Find it… and Find them…. These are asked for by what the user is doing, not by place.
+
+**In the code.**
+
+- The list of folders and files, the sign-in row and Up move from `CloudDialog` to `CloudBrowser` (`ui/cloudBrowser.ts`), which the dialog and the tab both hold.
+- `CloudStorage` gives its storage for the machine as `computer`, which the toolbar's commands call. Reading, writing and `same` go on by the file's kind, so the rest of an app does not ask where a file is.
+- Each app gives `FilesPanel` its examples, the kinds it opens, and what to do for Open, Save, Save as and an example. The panel knows no document.
+
+**By app.**
+
+| App | The tab |
+| --- | --- |
+| Design, Publish | The first of the side tabs |
+| Measurements | The side panel becomes side tabs: Body, with the figure and Add From the Catalogue, and Files. On a narrow screen the panel stays under the table, shown and hidden as now |
+| Drape viewer | The side becomes side tabs: Pieces, with the list and the flat map, and Files. It only reads, so it has no Save, Save as… or Manage file… |
+| Desktop apps | Examples only; see [Design app](design-app.md). Cloud storage there needs signing in from the desktop first |
+
 ## Editor
 
 A TypeScript single-page app per job, as on the desktop, sharing one engine module. Each is its own page, built into `web/out/design`, `web/out/measurements` and `web/out/publish`, and the drape viewer into `web/out/drape`. opensloper.com serves them at `/design/`, `/measurements/`, `/publish/` and `/drape/`. Drafting comes first, opening measurement files the user supplies. The measurements editor follows on the same structure, then publish. There are no measurement forms on the server.
