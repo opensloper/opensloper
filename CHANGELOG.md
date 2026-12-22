@@ -13,6 +13,8 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+- In the web Design app, **Open**, **Save** and **Save as…** in the toolbar are always for this computer. A new **Files** tab, first in the side panel, has the examples and, on a site with cloud storage, the cloud's own Open, Save, Save as… and Manage file…, with its folders. The title says when the pattern open is in the cloud. Ctrl+S saves a pattern to where it was opened from or last saved to. A pattern from the cloud saved on this computer offers a copy of its measurement file too (#504).
+
 ## 0.15.0 — 2026-12-21
 
 - The Preferences window lists General, Design, Publish and Drape in a tree on its left, with their groups under them, and shows the one chosen on its right, in place of tabs. Its new **Apply** button saves the changes and shows them in the apps without closing the window; Cancel then drops only what changed since (#480).

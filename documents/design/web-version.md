@@ -278,7 +278,7 @@ The user's settings, at the address `settings` gives: `GET` answers a JSON objec
 
 The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the rest of the desktop's file are left alone.
 
-**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage:
+**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage. In Design, whose Files tab (below) has its own, it is for a second file, such as a measurement set:
 
 - It says who is signed in. Signed out, it links to the host's sign-in page in a new tab, coming back to the app, and has Try again.
 - It lists a folder's folders and the files of the kinds asked for, with Up. Open takes the file chosen; it is read at the version it was listed at, so a later save conflicts only with a real change.
@@ -293,7 +293,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
   - `current` has a version: changed or restored. The status bar has Open that version and Save as. Opening it asks first when there are changes not saved.
   - This is for each app's own Save: the pattern, the layout and the set. Copies saved with them, and the Design Measurements tab, say why in the status bar only.
 
-**Manage file…** in each app's toolbar, after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
+**Manage file…**, in Design's Files tab and in the other apps' toolbars after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
 
 **Opening from an address** (issue #465; `ui/openFromAddress.ts`). A host's own pages link to a file in cloud storage with `?open=PATH` on an app's page, as `/design/?open=mine/shirt.sloper`:
 
@@ -346,7 +346,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 
 ### The Files tab
 
-Agreed, and being built in steps (issue #504). Until an app has it, that app works as described above: Open and Save as go to the cloud storage dialog where the host offers cloud storage.
+Built in steps (issue #504). Design has it. Publish, Measurements and the drape viewer do not yet: there Open and Save as go to the cloud storage dialog where the host offers cloud storage, and Examples and Manage file… are in the toolbar.
 
 **The toolbar is this computer; the Files tab is the cloud.** So a button always goes to the same place, and an app connected to cloud storage can use both without more buttons in the toolbar.
 
@@ -374,8 +374,8 @@ Opening from either part asks before changes not saved are dropped.
 
 **When it is open.**
 
-- An app that starts with nothing to open (no `?open=`, handed files, tour or work left over) starts with the tab open, so a new user finds the examples. The web apps keep no settings in the browser, so they cannot tell a first start from a later one.
-- Opened so, it gives way to the app's main tab (Properties, Patterns, Body or Pieces) once a file opens. Opened by the user, it stays.
+- An app that starts with nothing to open (no `?open=`, handed files, tour in the address or work left over) starts with the tab open, so a new user finds the examples. The web apps keep no settings in the browser, so they cannot tell a first start from a later one.
+- Opened so, it gives way to the app's main tab (Properties, Patterns, Body or Pieces) once a file opens or the user starts to work, as by choosing a drawing tool or an object. Opened by the user, it stays.
 - On a narrow screen the panel still starts folded.
 
 **A file's home** is the place it was opened from or last saved to.
@@ -392,7 +392,9 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 **The files that go with it.**
 
 - Saved to cloud storage, a pattern's measurement file and a layout's sources are kept beside it, as above.
-- Saved from cloud storage to this computer, they cannot be written beside it unasked, as a page may write only where the user has chosen. The status bar says which are still in cloud storage, with **Save copies…**. This asks for a folder where the browser has File System Access, and else downloads them.
+- Saved from cloud storage to this computer, they cannot be written beside it unasked, as a page may write only where the user has chosen. The status bar says which are still in cloud storage, when the save has moved or named the file:
+  - Design has one, the measurement file. **Save a copy…** asks where, starting beside the pattern, which then uses the copy. If the copy is given another name, the pattern records it, and has a change to save.
+  - Publish may have several. **Save copies…** asks for a folder where the browser has File System Access, and else downloads them.
 - Until then the app goes on using the cloud's files, and the Measurements tab's Save still writes to the set there. Its hint says so.
 
 **Choosing a second file** keeps the cloud storage dialog, with On this computer… in it: Measurements…, a layout's added patterns and measurement files, importing variables, Find it… and Find them…. These are asked for by what the user is doing, not by place.
@@ -400,7 +402,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 **In the code.**
 
 - The list of folders and files, the sign-in row and Up move from `CloudDialog` to `CloudBrowser` (`ui/cloudBrowser.ts`), which the dialog and the tab both hold.
-- `CloudStorage` gives its storage for the machine as `computer`, which the toolbar's commands call. Reading, writing and `same` go on by the file's kind, so the rest of an app does not ask where a file is.
+- `CloudStorage` gives its storage for the machine as `computer`, which the toolbar's commands call, and the host's cloud storage as `cloud`, for the tab. Reading, writing and `same` go on by the file's kind, so the rest of an app does not ask where a file is.
 - Each app gives `FilesPanel` its examples, the kinds it opens, and what to do for Open, Save, Save as and an example. The panel knows no document.
 
 **By app.**
@@ -477,8 +479,8 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
   - New Set… is the desktop's: an empty set (`editor_measurements_empty`) the pattern uses at once, filled in the Measurements tab, which opens. With File System Access it is written where the user chooses; else it is kept in memory, named after the pattern, until the tab's Save downloads it.
   - Edit in Measurements App… hands the set and the pattern to the Measurements app in a new tab, as Publish… does, with a link id. It opens the set and checks the pattern against it. It is refused while the Measurements tab has edits not saved.
   - When a page saves a set it says so to the site's other pages (`announceSaved`, a `BroadcastChannel`), with the set's name, text, handle and link. The Design page takes the set again when it is the pattern's: the same file by handle, or, without handles, the set it handed over by link. Edits not saved in its Measurements tab are dropped only when the user agrees, as the desktop's file watch asks.
-- Open takes the pattern and measurement file together, matched by the name the pattern records. Then Save (in place or a download, as Files and storage says), Save as, Undo, Redo and Fit.
-- Examples opens the user guide's example patterns. They are copied from `docs/examples` into the site at build time and fetched with the measurement file each names beside it. They are our files, not users', so the site may hold them.
+- Open takes the pattern and measurement file together from this computer, matched by the name the pattern records. Then Save (in place or a download, as Files and storage says), Save as, Undo, Redo and Fit.
+- Examples, in the Files tab, opens the user guide's example patterns. They are copied from `docs/examples` into the site at build time and fetched with the measurement file each names beside it. They are our files, not users', so the site may hold them.
 - Export SVG downloads the draft as the canvas shows it, as the desktop's Export Draft SVG.
 - Print… (`PrintDialog`) asks for the paper: A4, A3 or Letter, starting at Letter where that is the usual paper. It makes the publish app's tiled print of a new layout of the pattern as it is open, unsaved edits included: the pages with their captions, overlaps and marks, and the cover with the test square, the reminder to print at 100% and the page map. Open to print shows it in the browser's PDF viewer, in a tab opened while the click counts (a blocked tab downloads it instead). Download PDF saves it. Placing pieces by hand, leaving pages out and other kinds of output are the publish app's. It prints with the user's calibration when the host gives their settings, else at exactly 100%.
 - The *Help…* box ends the toolbar of each web app, Design, Publish and Measurements, as the desktop's Help menu (`ui/help.ts`, issue #222):

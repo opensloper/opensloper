@@ -8,7 +8,15 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
-import { launchBrowser, serveApp, TIMEOUT_MS, waitForData, waitForStatus, watchProblems } from './browser.ts';
+import {
+  launchBrowser,
+  openExample,
+  serveApp,
+  TIMEOUT_MS,
+  waitForData,
+  waitForStatus,
+  watchProblems,
+} from './browser.ts';
 
 const RED = '#ff0000';
 const USER_SETTINGS = JSON.stringify({
@@ -124,7 +132,7 @@ async function look(): Promise<{ unit: string; showIn: string; red: number; grid
   await nextFrames(page);
   const unit = await rulerUnit(page);
   const grid = (await canvasPixels(page)).marked;
-  await page.select('#examples', EXAMPLE);
+  await openExample(page, EXAMPLE);
   await waitForStatus(page, 'Measurements from bodice.slm');
   await waitForDrawn(page);
   const { red } = await canvasPixels(page);

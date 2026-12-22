@@ -35,7 +35,7 @@ const IDLE_MS = 1000;
 const WRITE_FAILURE = 'Simulated pattern write failure';
 
 async function clickToolbar(page: Page, hint: string): Promise<void> {
-  await page.click(`#toolbar button[title="${hint}"]`);
+  await page.click(`#toolbar button[title^="${hint}"]`);
 }
 
 // Adds a point near the canvas's top left with the Point tool
@@ -66,7 +66,7 @@ try {
   // Opened alone, its measurement file is not yet in a folder the page may read: the
   // button offered asks for the folder, which holds both
   await queuePicks(page, PATTERN);
-  await clickToolbar(page, 'Open a pattern, with its measurement file if you have it');
+  await clickToolbar(page, 'Open a pattern on this computer');
   await waitForStatus(page, 'The pattern uses the measurement file skirt-small.slm');
   assert.equal(await page.title(), 'skirt-pieces.sloper — OpenSloper', 'the title');
   await queuePicks(page, '');

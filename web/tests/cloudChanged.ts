@@ -11,6 +11,7 @@ import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
+  nameInFilesTab,
   pressWithMod,
   serveApp,
   TIMEOUT_MS,
@@ -113,7 +114,7 @@ try {
   await pressWithMod(deleted.page, 's');
   await waitForStatus(deleted.page, `gone.sloper ${GONE}`);
   await statusButton(deleted.page, 'Save as…');
-  await saveAsNamed(deleted.page, 'kept');
+  await nameInFilesTab(deleted.page, 'kept');
   await waitForStatus(deleted.page, 'Saved kept.sloper');
   const kept = cloud.read('mine/kept.sloper');
   assert.ok(kept !== undefined && kept !== skirt, 'the work kept');

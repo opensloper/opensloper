@@ -9,6 +9,7 @@
 //   still a click away; where the browser has no File System Access, that is
 //   uploading and downloading (BrowserFiles in browserFiles.ts);
 // - neither: no storage, and the apps upload and download files themselves.
+import type { CloudChoice, CloudHost } from './cloudBrowser.ts';
 import { BrowserFiles } from './browserFiles.ts';
 import { FileAccess } from './fileAccess.ts';
 import { CloudStorage, readCloudConfig } from './cloudStorage.ts';
@@ -76,6 +77,13 @@ export type FileAt =
   { file: StoredFile } | { problem: 'none' | 'missing' | 'unreachable' } | { problem: 'signedOut'; signIn: URL };
 
 export interface Storage {
+  // The storage for this computer alone, which the toolbar's Open and Save
+  // use: itself, or the one cloud storage has beside it
+  readonly computer: Storage;
+  // Cloud storage as the host offers it, for the Files tab
+  readonly cloud: CloudHost | undefined;
+  // The file in cloud storage the user chose there
+  cloudFile(choice: CloudChoice): StoredFile | undefined;
   // The file's name, with its extension, as the title and messages show it
   nameOf(file: StoredFile): string;
   // The file's contents, named

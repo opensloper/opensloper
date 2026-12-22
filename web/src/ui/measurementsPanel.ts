@@ -44,6 +44,10 @@ export class MeasurementsPanel extends ListPanel {
   // The pattern's file name, from which a new set's is made
   patternFileName: () => string = () => '';
   saver: MeasurementsSaver = DOWNLOAD_SAVER;
+  // What the Save button says of itself, as where the set is saved
+  set saveHint(hint: string) {
+    this.saveButton.title = hint;
+  }
   // The set's file as the pattern records it, or '' with none
   private setFile = '';
   private readonly fileLabel: HTMLElement;

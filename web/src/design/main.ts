@@ -31,9 +31,14 @@ import { MaterialsDialog } from '../ui/materialDialog.ts';
 import { PrintDialog } from '../ui/printDialog.ts';
 import { MaterialsPanel } from '../ui/materialPanel.ts';
 import { MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import type { CloudChoice } from '../ui/cloudBrowser.ts';
+import { FilesPanel } from '../ui/filesPanel.ts';
 import {
   createStorage,
+  isBrowserFile,
+  isCloudFile,
   saveFailed,
+  type CloudFile,
   type Storage,
   type StoredFile,
   type WriteFailure,
@@ -85,8 +90,6 @@ const ICONS = {
   publish: 'printer',
   save: 'device-floppy',
   saveAs: 'file-pencil',
-  // Web only: the file's page in cloud storage
-  manage: 'cloud-cog',
   exportDraft: 'file-type-svg',
   importStamp: 'file-import',
   print: 'printer',
@@ -107,6 +110,7 @@ const ICONS = {
   selectNext: 'arrow-narrow-right',
   selectPrevious: 'arrow-narrow-left',
   // The side panel's tabs
+  filesTab: 'folders',
   propertiesTab: 'adjustments-horizontal',
   objectsTab: 'list-tree',
   variablesTab: 'variable',
@@ -359,38 +363,29 @@ class DesignApp {
   private wantedMeasurements = '';
   // Files in place, where the browser can; the pattern's file and its set's when opened so
   private readonly files: Storage | undefined;
-  private patternFile: StoredFile | undefined;
-  // The Manage file… button, there only with cloud storage
-  private manageButton: HTMLButtonElement | undefined;
+  private patternHandle: StoredFile | undefined;
+  // The Files tab: cloud storage, where the host offers it, and the examples
+  private readonly filesPanel: FilesPanel;
+  // The Files tab opened with the app, not by the user: it gives way to
+  // Properties once there is something to work on
+  private filesTabWaits = true;
+  private readonly saveButton: HTMLButtonElement;
+  // Not there where files are only downloaded
+  private readonly saveAsButton: HTMLButtonElement | undefined;
+  private measurementsFile: StoredFile | undefined;
 
-  private get patternHandle(): StoredFile | undefined {
-    return this.patternFile;
+  private get measurementsHandle(): StoredFile | undefined {
+    return this.measurementsFile;
   }
 
-  // The Manage file… button shows for a file in cloud storage when the host has pages for it
-  private set patternHandle(handle: StoredFile | undefined) {
-    this.patternFile = handle;
-    if (this.manageButton !== undefined) {
-      this.manageButton.hidden = this.files?.manageAddress(handle) === undefined;
-    }
+  // The Measurements tab's Save says when the set is in cloud storage
+  private set measurementsHandle(handle: StoredFile | undefined) {
+    this.measurementsFile = handle;
+    this.measurements.saveHint = isCloudFile(handle)
+      ? STRINGS.measurementsSaveCloudHint(handle.name, this.files?.cloud?.name ?? '')
+      : STRINGS.measurementsSaveHint;
   }
 
-  private makeManageButton(): HTMLButtonElement {
-    this.manageButton = iconButton(ICONS.manage, STRINGS.manageFile, STRINGS.manageFileHint, () => {
-      this.manageFile();
-    });
-    this.manageButton.hidden = true;
-    return this.manageButton;
-  }
-
-  // Opens the file's page in cloud storage in a new tab
-  private manageFile(): void {
-    const page = this.files?.manageAddress(this.patternHandle);
-    if (page !== undefined) {
-      window.open(page, '_blank', 'noopener');
-    }
-  }
-  private measurementsHandle: StoredFile | undefined;
   // The link the set was last handed to the Measurements app with, so its
   // save is taken again here even without file handles
   private editLink = '';
@@ -455,6 +450,9 @@ class DesignApp {
         }
         showToolsBox(toolsSelect, ids.length > 0);
         this.selected = [...ids];
+        if (ids.length > 0) {
+          this.leaveFilesTab();
+        }
         this.showBoxes();
         this.tourChanged();
         this.objects.showSelection(ids);
@@ -529,6 +527,32 @@ class DesignApp {
     this.roleRow = propertyBoxRow(STRINGS.drawAs, STRINGS.drawRoleHint, this.roleBox());
     this.properties.boxes.append(this.roleRow, this.piecesRow, this.pointTypeRow);
     this.showBoxes();
+    this.filesPanel = new FilesPanel(
+      {
+        cloud: storage?.cloud,
+        extensions: [PATTERN_EXTENSION],
+        examples: STRINGS.exampleCaptions.map(([path = '', caption = '']) => [path, caption]),
+        examplesHint: STRINGS.examplesHint,
+      },
+      {
+        open: (choice) => {
+          this.openChosen(choice);
+        },
+        save: () => {
+          this.saveHome(false);
+        },
+        saveAs: (choice) => {
+          this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+        },
+        example: (path) => {
+          if (this.mayDropChanges()) {
+            this.run(this.openExample(path));
+          }
+        },
+      },
+    );
+    // First, so an app started with nothing to open shows the examples
+    side.addSection('files', STRINGS.tabFiles, ICONS.filesTab, this.filesPanel);
     side.addSection('properties', STRINGS.tabProperties, ICONS.propertiesTab, this.properties);
     side.addSection('objects', STRINGS.tabObjects, ICONS.objectsTab, this.objects);
     this.garment = new GarmentPanel(this.document, {
@@ -624,6 +648,17 @@ class DesignApp {
     this.redoButton = iconButton(ICONS.redo, STRINGS.redo, STRINGS.redo, () => {
       this.run(this.document.redo());
     });
+    // Their hints name the keys while those save to this computer (updateState)
+    this.saveButton = iconButton(ICONS.save, STRINGS.save, '', () => {
+      this.saveToComputer(false);
+    });
+    // A download asks where to put it anyway
+    this.saveAsButton =
+      this.files === undefined
+        ? undefined
+        : iconButton(ICONS.saveAs, STRINGS.saveAs, '', () => {
+            this.saveToComputer(true);
+          });
     this.rulersButton = iconButton(ICONS.rulers, STRINGS.rulers, STRINGS.rulersHint(shortcutOf('rulers')), () => {
       this.toggleRulers();
     });
@@ -719,24 +754,17 @@ class DesignApp {
     }
     toolbar.append(
       this.newPatternButton(),
-      iconButton(ICONS.open, STRINGS.open, STRINGS.openHint, () => {
-        this.open();
-      }),
-      // Straight after Open…, as in the other web apps
-      this.exampleBox(),
+      iconButton(
+        ICONS.open,
+        STRINGS.open,
+        STRINGS.withShortcut(this.files === undefined ? STRINGS.openHint : STRINGS.openFileHint, shortcutOf('open')),
+        () => {
+          this.open();
+        },
+      ),
       this.measurementsBox(),
-      iconButton(ICONS.save, STRINGS.save, this.files === undefined ? STRINGS.saveHint : STRINGS.saveToFileHint, () => {
-        this.run(this.save(false));
-      }),
-      // A download asks where to put it anyway
-      ...(this.files === undefined
-        ? []
-        : [
-            iconButton(ICONS.saveAs, STRINGS.saveAs, STRINGS.saveAsHint, () => {
-              this.run(this.save(true));
-            }),
-            this.makeManageButton(),
-          ]),
+      this.saveButton,
+      ...(this.saveAsButton === undefined ? [] : [this.saveAsButton]),
       this.undoButton,
       this.redoButton,
       ...this.selectionButtons.slice(0, 2),
@@ -866,6 +894,7 @@ class DesignApp {
       element('canvas-area', HTMLElement),
     );
     side.opened = () => {
+      this.filesTabWaits = false;
       this.tourChanged();
     };
     this.useTool(SELECT_TOOL);
@@ -886,7 +915,20 @@ class DesignApp {
       console.warn('not kept for offline use', error);
     });
     const path = pathFromAddress();
+    if (path !== undefined) {
+      this.leaveFilesTab();
+    }
+    this.filesPanel.start();
     await (path === undefined ? this.offerLeftOver() : this.openAddressed(path));
+  }
+
+  // The Files tab the app opened with gives way to Properties; one the user
+  // opened stays, and a folded panel stays folded
+  private leaveFilesTab(): void {
+    if (this.filesTabWaits) {
+      this.filesTabWaits = false;
+      this.side.turnTo('properties');
+    }
   }
 
   // The cloud storage file the address names, then the work a closed tab
@@ -914,6 +956,7 @@ class DesignApp {
     if (work === undefined) {
       return;
     }
+    this.leaveFilesTab();
     const name = work.fileName === '' ? STRINGS.untitled : work.fileName;
     showActions(STRINGS.workLeftOver(name, new Date(work.time).toLocaleString()), [
       [
@@ -1057,6 +1100,7 @@ class DesignApp {
       return;
     }
     await this.tour.end();
+    this.leaveFilesTab();
     await this.document.call('editor_new', { units });
     this.editLink = '';
     this.patternHandle = undefined;
@@ -1205,6 +1249,16 @@ class DesignApp {
     showMessage(STRINGS.setReloaded(saved.name));
   }
 
+  // The Files tab's Open: a pattern in cloud storage
+  private openChosen(choice: CloudChoice): void {
+    const files = this.files;
+    const handle = files?.cloudFile(choice);
+    if (files !== undefined && handle !== undefined && this.mayDropChanges()) {
+      this.run(files.read(handle).then(async (file) => this.openFiles([{ file, handle }])));
+    }
+  }
+
+  // The toolbar's Open and Ctrl+O: a pattern on this computer
   private open(): void {
     if (!this.mayDropChanges()) {
       return;
@@ -1215,7 +1269,7 @@ class DesignApp {
       return;
     }
     this.run(
-      files
+      files.computer
         .openPattern(this.patternHandle)
         .then(async (handles) =>
           this.openFiles(
@@ -1530,25 +1584,6 @@ class DesignApp {
     };
   }
 
-  // The user guide's example patterns, fetched from the site as any page is
-  private exampleBox(): HTMLSelectElement {
-    const box = document.createElement('select');
-    box.id = 'examples';
-    box.title = STRINGS.examplesHint;
-    box.add(new Option(STRINGS.examples, '', true, true));
-    for (const [path, caption] of STRINGS.exampleCaptions) {
-      box.add(new Option(caption, path));
-    }
-    box.addEventListener('change', () => {
-      const path = box.value;
-      box.value = '';
-      if (path !== '' && this.mayDropChanges()) {
-        this.run(this.openExample(path));
-      }
-    });
-    return box;
-  }
-
   // The example and the measurement file it names, from beside it on the site
   private async openExample(path: string): Promise<void> {
     const address = new URL(`examples/${path}`, window.location.href);
@@ -1819,6 +1854,7 @@ class DesignApp {
   offerTours(): void {
     const named = tourFromAddress();
     if (named !== undefined) {
+      this.leaveFilesTab();
       this.showTours(named);
     } else if (tourHintWanted()) {
       this.tour.showFirstHint(() => {
@@ -1850,6 +1886,7 @@ class DesignApp {
     if (!this.mayDropChanges()) {
       return;
     }
+    this.leaveFilesTab();
     await this.tour.start(tour.text, tour.name, step);
     this.editLink = '';
     this.patternHandle = undefined;
@@ -1979,7 +2016,7 @@ class DesignApp {
       guideAddress: (link) => new URL(link, this.about.guide).href,
       undo: async () => this.document.undo(),
       save: () => {
-        this.run(this.save(false));
+        this.saveHome(false);
       },
       message: showMessage,
       failed: showFailure,
@@ -1989,6 +2026,9 @@ class DesignApp {
   private useTool(name: string): void {
     this.canvas.setTool(name);
     this.tool = name;
+    if (name !== SELECT_TOOL && name !== ZOOM_TOOL) {
+      this.leaveFilesTab();
+    }
     this.showBoxes();
     this.tourChanged();
     element('canvas', HTMLCanvasElement).classList.toggle('zoom-area', name === ZOOM_TOOL);
@@ -2004,7 +2044,17 @@ class DesignApp {
     this.redoButton.disabled = !state.canRedo;
     this.redoButton.title = state.canRedo ? STRINGS.redoStep(state.redo) : STRINGS.redo;
     const name = this.document.fileName === '' ? STRINGS.untitled : this.document.fileName;
-    document.title = `${state.modified ? `${STRINGS.modifiedMark} ` : ''}${name} — ${STRINGS.appName}`;
+    // A file in cloud storage says so, as Ctrl+S then saves it there
+    const inCloud = this.cloudHome !== undefined;
+    const shown = inCloud ? STRINGS.fileInCloud(name, this.files?.cloud?.name ?? '') : name;
+    document.title = `${state.modified ? `${STRINGS.modifiedMark} ` : ''}${shown} — ${STRINGS.appName}`;
+    const hint = (text: string, command: string): string =>
+      inCloud ? text : STRINGS.withShortcut(text, shortcutText(this.tables.shortcuts.get(command) ?? ''));
+    this.saveButton.title = hint(this.files === undefined ? STRINGS.saveHint : STRINGS.saveToFileHint, 'save');
+    if (this.saveAsButton !== undefined) {
+      this.saveAsButton.title = hint(STRINGS.saveAsHint, 'saveAs');
+    }
+    this.filesPanel.showFile(this.cloudHome, name, state.modified);
     // For the tests, which drive the page as a user would
     document.body.dataset.undo = state.undo;
     document.body.dataset.modified = String(state.modified);
@@ -2049,6 +2099,7 @@ class DesignApp {
   // came from when the browser gives it
   private async openPattern(pattern: File, handle: StoredFile | undefined): Promise<void> {
     await this.tour.end();
+    this.leaveFilesTab();
     const answer = await this.document.call('open', { text: await pattern.text() });
     this.editLink = '';
     this.patternHandle = handle;
@@ -2086,31 +2137,68 @@ class DesignApp {
     showMessage(STRINGS.exportedDraft(name));
   }
 
-  // Writes the pattern to its file, or one the user chooses for a new one or
-  // with Save as; without File System Access it is downloaded, and the
-  // browser asks where or puts it in Downloads
-  private async save(saveAs: boolean): Promise<void> {
+  // The pattern's file when its home is in cloud storage. One the work in
+  // progress kept is none while the host has no cloud storage to give, as
+  // offline: it is then saved to this computer.
+  private get cloudHome(): CloudFile | undefined {
+    return this.files?.cloud !== undefined && isCloudFile(this.patternHandle) ? this.patternHandle : undefined;
+  }
+
+  // Ctrl+S and Ctrl+Shift+S: the pattern to its home, the place it was opened
+  // from or last saved to; one with none yet is saved to this computer
+  private saveHome(saveAs: boolean): void {
+    const home = this.cloudHome;
+    if (home === undefined) {
+      this.saveToComputer(saveAs);
+    } else if (saveAs) {
+      this.side.open('files');
+      this.filesPanel.askName();
+    } else {
+      this.run(this.saveTo(async () => Promise.resolve(home)));
+    }
+  }
+
+  // The toolbar's Save and Save as, always to this computer: to the
+  // pattern's file when it is here, else to one the user chooses. Without
+  // File System Access it is downloaded, and the browser asks where or puts
+  // it in Downloads.
+  private saveToComputer(saveAs: boolean): void {
     const name = this.document.fileName === '' ? DEFAULT_FILE_NAME : this.document.fileName;
-    const files = this.files;
-    if (files === undefined) {
-      const answer = await this.document.call('save', { text: true });
-      downloadText(name, stringField(answer, 'text') ?? '');
+    if (this.files === undefined) {
+      this.run(
+        this.document.call('save', { text: true }).then((answer) => {
+          downloadText(name, stringField(answer, 'text') ?? '');
+          return undefined;
+        }),
+      );
       return;
     }
-    if (this.saving) {
+    const home = saveAs || isCloudFile(this.patternHandle) ? undefined : this.patternHandle;
+    this.run(
+      this.saveTo(
+        async ({ computer }) =>
+          home ?? computer.chooseSave(name, 'pattern', this.patternHandle ?? this.measurementsHandle),
+      ),
+    );
+  }
+
+  // Writes the pattern to the file chosen, which becomes its home
+  private async saveTo(choose: (files: Storage) => Promise<StoredFile | undefined>): Promise<void> {
+    const files = this.files;
+    if (files === undefined || this.saving) {
       return;
     }
     this.saving = true;
     const generation = this.document.state.generation;
+    const home = this.patternHandle;
     try {
-      // Leave to write is asked while the click still counts, before the engine is
-      let handle = saveAs ? undefined : this.patternHandle;
-      if (handle !== undefined && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
+      const handle = await choose(files);
+      if (handle === undefined || this.document.state.generation !== generation) {
         return;
       }
-      handle ??= await files.chooseSave(name, 'pattern', this.patternHandle ?? this.measurementsHandle);
-      if (handle === undefined || this.document.state.generation !== generation) {
+      // Leave to write is asked while the click still counts, before the engine is
+      if (handle === home && !(await files.mayWrite(handle))) {
+        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       // The set first, so a pattern is not left without it when it cannot be saved
@@ -2145,12 +2233,69 @@ class DesignApp {
         if (this.document.state.modified) {
           void this.autosave.flush();
         }
-        const saved = STRINGS.saved(files.nameOf(result.file));
-        showMessage(kept.note === '' ? saved : `${saved}. ${kept.note}`);
+        this.filesPanel.refresh();
+        this.showSaved(files, home, result.file, kept.note);
       }
     } finally {
       this.saving = false;
     }
+  }
+
+  // What a save did: where the pattern now saves to, when that is the other
+  // place, and its measurement file when that stayed behind in cloud storage
+  private showSaved(files: Storage, before: StoredFile | undefined, home: StoredFile, note: string): void {
+    const name = files.nameOf(home);
+    const keys = shortcutText(this.tables.shortcuts.get('save') ?? '');
+    const cloudName = files.cloud?.name;
+    let saved = STRINGS.saved(name);
+    if (cloudName !== undefined && before !== undefined && isCloudFile(before) !== isCloudFile(home)) {
+      saved = isCloudFile(home) ? STRINGS.savedInCloud(name, cloudName, keys) : STRINGS.savedOnComputer(name, keys);
+    }
+    const text = note === '' ? saved : `${saved}. ${note}`;
+    const set = this.measurementsHandle;
+    // A file downloaded is a new one each time, though saved again
+    const again = home === before || (isBrowserFile(before) && isBrowserFile(home) && before.name === home.name);
+    if (cloudName === undefined || again || isCloudFile(home) || !isCloudFile(set)) {
+      showMessage(text);
+      return;
+    }
+    showActions(`${text}. ${STRINGS.cloudSetLeft(set.name, cloudName)}`, [
+      [
+        STRINGS.saveSetCopy,
+        () => {
+          this.run(this.copySetToComputer(files, home, set));
+        },
+      ],
+    ]);
+  }
+
+  // The pattern's measurement file copied from cloud storage to this
+  // computer, where the user chooses, starting beside the pattern, which uses
+  // the copy from then on
+  private async copySetToComputer(files: Storage, pattern: StoredFile, set: CloudFile): Promise<void> {
+    const generation = this.document.state.generation;
+    const isCurrent = (): boolean =>
+      this.document.state.generation === generation &&
+      this.measurementsHandle === set &&
+      this.patternHandle === pattern;
+    const target = await files.computer.chooseSave(set.name, 'measurements', pattern);
+    if (target === undefined || !isCurrent()) {
+      return;
+    }
+    const snapshot = await this.document.read('editor_snapshot');
+    const result = await files.write(target, stringField(snapshot, 'measurementsText') ?? '');
+    if (!result.written) {
+      showMessage(writeFailed(result, files.nameOf(target)));
+      return;
+    }
+    if (!isCurrent()) {
+      return;
+    }
+    const recorded = stringField(snapshot, 'measurementsFile') ?? '';
+    await this.recordSetAt((await files.pathBetween(pattern, result.file)) ?? files.nameOf(result.file), recorded);
+    this.measurementsHandle = result.file;
+    this.updateState();
+    showMessage(STRINGS.saved(files.nameOf(result.file)));
   }
 
   // A save of the file open not done, with Save as, and Open that version
@@ -2160,7 +2305,7 @@ class DesignApp {
       result,
       name,
       () => {
-        this.run(this.save(true));
+        this.saveHome(true);
       },
       (current) => {
         this.run(this.openCurrent(files, current));
@@ -2197,7 +2342,7 @@ class DesignApp {
         this.openMeasurements();
         break;
       default:
-        this.run(this.save(command === 'saveAs'));
+        this.saveHome(command === 'saveAs');
     }
     return true;
   }

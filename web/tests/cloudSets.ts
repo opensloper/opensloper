@@ -17,9 +17,12 @@ import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
+  openExample,
   openInDialog,
+  openInFilesTab,
   pressWithMod,
   queuePicks,
+  saveAsInFilesTab,
   serveApp,
   standInPickers,
   TIMEOUT_MS,
@@ -69,26 +72,9 @@ async function start(answers: boolean[] = []): Promise<{ page: Page; asked: stri
   return { page, asked };
 }
 
-async function openExample(page: Page, path: string, set: string): Promise<void> {
-  await page.select('#examples', path);
+async function openWithSet(page: Page, path: string, set: string): Promise<void> {
+  await openExample(page, path);
   await waitForStatus(page, `Measurements from ${set}`);
-}
-
-// Save as, under the name, from the dialog's folder
-async function saveAs(page: Page, name: string): Promise<void> {
-  await pressWithMod(page, 's', true);
-  await waitForDialog(page);
-  await page.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.$eval(
-    '#cloud-name',
-    (box, value) => {
-      if (box instanceof HTMLInputElement) {
-        box.value = value;
-      }
-    },
-    name,
-  );
-  await page.keyboard.press('Enter');
 }
 
 // Save, waited for by its message, which the save before gave too
@@ -100,17 +86,11 @@ async function saveAgain(page: Page, name: string): Promise<void> {
   await waitForStatus(page, `Saved ${name}`);
 }
 
-async function openFromCloud(page: Page, folders: string[], path: string): Promise<void> {
-  await pressWithMod(page, 'o');
-  await waitForDialog(page);
-  await openInDialog(page, folders, path);
-}
-
 try {
   // An example goes to cloud storage with a copy of its measurement file, and opens with it
   const first = await start();
-  await openExample(first.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
-  await saveAs(first.page, 'mine/shirt');
+  await openWithSet(first.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
+  await saveAsInFilesTab(first.page, 'mine/shirt');
   await waitForStatus(first.page, 'Saved shirt.sloper');
   assert.deepEqual(first.asked, [ASK], 'asked once');
   assert.equal(cloud.read('mine/bodice.slm'), bodice, 'the set beside the pattern');
@@ -119,7 +99,7 @@ try {
   assert.equal(cloud.versions('mine/bodice.slm'), 1, 'the set written once');
 
   // Save as into another folder takes the set along
-  await saveAs(first.page, 'copies/copy');
+  await saveAsInFilesTab(first.page, 'copies/copy');
   await waitForStatus(first.page, 'Saved copy.sloper');
   assert.deepEqual(first.asked, [ASK, ASK], 'asked for the new folder');
   assert.equal(recorded('mine/copies/copy.sloper'), 'bodice.slm', 'the copy named plainly');
@@ -127,14 +107,14 @@ try {
   await first.page.close();
 
   const again = await start();
-  await openFromCloud(again.page, ['mine', 'mine/copies'], 'mine/copies/copy.sloper');
+  await openInFilesTab(again.page, ['mine', 'mine/copies'], 'mine/copies/copy.sloper');
   await waitForStatus(again.page, 'Measurements from bodice.slm');
   await again.page.close();
 
   // A path that leads out of the folder: the set goes beside the pattern
   const top = await start();
-  await openExample(top.page, 'circle-skirt/circle-skirt.sloper', 'size-table.slm');
-  await saveAs(top.page, 'top');
+  await openWithSet(top.page, 'circle-skirt/circle-skirt.sloper', 'size-table.slm');
+  await saveAsInFilesTab(top.page, 'top');
   await waitForStatus(top.page, 'Saved top.sloper');
   assert.equal(recorded('top.sloper'), 'size-table.slm', 'recorded beside it');
   assert.equal(cloud.read('size-table.slm'), sizes, 'and put there');
@@ -143,15 +123,14 @@ try {
 
   // Declined, nothing is saved, and each save asks again
   const declined = await start([false, false]);
-  await openExample(declined.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
+  await openWithSet(declined.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
   const putsBefore = cloud.requests.filter((request) => request.startsWith('PUT')).length;
-  await saveAs(declined.page, 'bare/shirt');
+  await saveAsInFilesTab(declined.page, 'bare/shirt');
   await waitForStatus(declined.page, NOT_SAVED);
   await declined.page.$eval('#status', (element) => {
     element.textContent = '';
   });
-  // The dialog starts in the folder last used
-  await saveAs(declined.page, 'shirt');
+  await saveAsInFilesTab(declined.page, 'bare/shirt');
   await waitForStatus(declined.page, NOT_SAVED);
   assert.deepEqual(declined.asked, [ASK, ASK], 'asked each time');
   assert.equal(cloud.requests.filter((request) => request.startsWith('PUT')).length, putsBefore, 'nothing written');
@@ -163,7 +142,7 @@ try {
   cloud.write('bare/shirt.sloper', cloud.read('mine/shirt.sloper') ?? '');
   const find = await start();
   const missing = 'The pattern uses the measurement file bodice.slm, which is not in cloud storage';
-  await openFromCloud(find.page, ['bare'], 'bare/shirt.sloper');
+  await openInFilesTab(find.page, ['bare'], 'bare/shirt.sloper');
   await waitForStatus(find.page, missing);
   // Cancelled, it is still offered
   await find.page.click('#status button');
@@ -185,12 +164,12 @@ try {
   // One in another folder of cloud storage is copied beside the pattern too
   cloud.write('other/shirt.sloper', cloud.read('mine/shirt.sloper') ?? '');
   const elsewhere = await start();
-  await openFromCloud(elsewhere.page, ['other'], 'other/shirt.sloper');
+  await openInFilesTab(elsewhere.page, ['other'], 'other/shirt.sloper');
   await waitForStatus(elsewhere.page, missing);
   await elsewhere.page.click('#status button');
   await waitForDialog(elsewhere.page);
-  await elsewhere.page.waitForSelector('.cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
-  await elsewhere.page.click('.cloud-up');
+  await elsewhere.page.waitForSelector('.cloud-dialog .cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
+  await elsewhere.page.click('.cloud-dialog .cloud-up');
   await openInDialog(elsewhere.page, ['mine'], 'mine/bodice.slm');
   await waitFor(() => cloud.read('other/bodice.slm') !== undefined, 'the set copied beside the pattern');
   await pressWithMod(elsewhere.page, 's');
@@ -202,8 +181,8 @@ try {
   // A different file of that name: the one there is used
   cloud.write('taken/bodice.slm', sizes);
   const useThere = await start();
-  await openExample(useThere.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
-  await saveAs(useThere.page, 'taken/shirt');
+  await openWithSet(useThere.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
+  await saveAsInFilesTab(useThere.page, 'taken/shirt');
   await waitForStatus(useThere.page, 'Saved shirt.sloper');
   assert.deepEqual(useThere.asked, [USE_OTHER], 'asked which');
   assert.equal(cloud.versions('taken/bodice.slm'), 1, 'not written over');
@@ -213,8 +192,8 @@ try {
   // Or the set is saved under the next free name
   cloud.write('named/bodice.slm', sizes);
   const another = await start([false]);
-  await openExample(another.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
-  await saveAs(another.page, 'named/shirt');
+  await openWithSet(another.page, 'bodice-block/bodice-buttons.sloper', 'bodice.slm');
+  await saveAsInFilesTab(another.page, 'named/shirt');
   await waitForStatus(another.page, 'Saved shirt.sloper');
   assert.deepEqual(another.asked, [USE_OTHER, SAVE_AS], 'asked which, then the name');
   assert.equal(cloud.versions('named/bodice.slm'), 1, 'not written over');
@@ -228,7 +207,7 @@ try {
     (cloud.read('mine/shirt.sloper') ?? '').replace('"bodice.slm"', '"../gone/bodice.slm"'),
   );
   const plain = await start();
-  await openFromCloud(plain.page, ['lost'], 'lost/shirt.sloper');
+  await openInFilesTab(plain.page, ['lost'], 'lost/shirt.sloper');
   await waitForStatus(plain.page, missing);
   await pressWithMod(plain.page, 's');
   await waitForStatus(plain.page, 'Saved shirt.sloper');
@@ -239,7 +218,7 @@ try {
   // A server in trouble is said, not taken for a file missing
   cloud.broken.add('mine/bodice.slm');
   const broken = await start();
-  await openFromCloud(broken.page, ['mine'], 'mine/shirt.sloper');
+  await openInFilesTab(broken.page, ['mine'], 'mine/shirt.sloper');
   await waitForStatus(broken.page, 'bodice.slm was not read: cloud storage cannot be reached');
   cloud.broken.clear();
   await broken.page.click('#status button');

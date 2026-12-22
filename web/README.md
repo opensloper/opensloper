@@ -29,7 +29,7 @@ Built into `out/design`.
   - The Zoom tool zooms to a box. Zoom In, Zoom Out and True Size are on the toolbar.
   - Click or box to select; Alt+click goes through what lies in one place. A drag of a point, note, curve handle, callout tip or the selection is one undo step. The arrow keys move the selection.
 - **Every drawing tool** of the desktop's: Point, Line, Curve, Circle, Rectangle, Piece, Notch, Seam, Text and Callout.
-- **The toolbar** has New, Open, the Measurements box (Open Set, New Set, Edit in Measurements App), Save, Save as, Undo, Redo, Fit, Examples, Print, Export SVG, Import SVG Stamp, Publish… (which opens the Publish app in a new tab with the pattern), the labels mode and rulers. The role box, the _Pieces_ box and _Change to_ sit in the Properties tab, each while it applies.
+- **The toolbar** has New, Open, the Measurements box (Open Set, New Set, Edit in Measurements App), Save, Save as, Undo, Redo, Fit, Print, Export SVG, Import SVG Stamp, Publish… (which opens the Publish app in a new tab with the pattern), the labels mode and rulers. The role box, the _Pieces_ box and _Change to_ sit in the Properties tab, each while it applies.
 - **Editing** has cut, copy, paste and Delete.
 - **The side panel**, as the desktop's:
 
@@ -78,7 +78,7 @@ Built into `out/drape`, step by step (issue #451).
 ## The Design and Publish apps
 
 - **File System Access**, in Chrome and Edge, saves files in place. It also finds a pattern's measurement file, or a layout's patterns, in a folder granted once. Other browsers upload and download files.
-- **Cloud storage** on a storage server, where the host offers one with `storage.json` beside each app, is where Open and Save as go, with the user's machine a click away (`documents/design/web-version.md`, Files and storage). The build's `storage.json` offers none.
+- **Cloud storage** on a storage server, where the host offers one with `storage.json` beside each app, is in Design's Files tab, beside the toolbar's Open and Save for the user's machine. In the other apps it is where Open and Save as go, with the user's machine a click away (`documents/design/web-version.md`, Files and storage). The build's `storage.json` offers none.
 - **Work not yet saved** is kept in the browser (OPFS). It is offered back after the tab that had it closes.
 - **A service worker** keeps each app for offline use and installing. An Update button shows when a new build is ready.
 
@@ -122,7 +122,7 @@ python3 -m http.server 8769 --bind 127.0.0.1 --directory web/out/drape   # http:
 (cd web && npm run test:browser)   # the apps in headless Chromium; SCREENSHOT=name keeps name.png
 ```
 
-- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts`, `appLinks.ts`, which serves the apps side by side to hand files between them and take a saved set back, `cloud.ts`, which opens and saves in cloud storage on a stand-in storage server (`fakeCloud.ts`), `cloudSets.ts`, which checks that a pattern's measurement file goes there with it, `cloudSources.ts`, which checks the same for a layout's patterns and measurement files, `cloudOpen.ts`, which opens a file each app's address names (`?open=`), `cloudManage.ts`, which checks the links to the host's pages for the user's files (`manage`), `cloudChanged.ts`, which saves a file changed, moved or deleted there while it is open, `drape.ts`, which also opens fit views from cloud storage, and `tour.ts`, which runs the tote bag and card wallet tours with Show me.
+- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts`, `appLinks.ts`, which serves the apps side by side to hand files between them and take a saved set back, `cloud.ts`, which opens and saves in cloud storage on a stand-in storage server (`fakeCloud.ts`), `cloudFiles.ts`, which checks that Design's toolbar saves to the machine and its Files tab to cloud storage, `cloudSets.ts`, which checks that a pattern's measurement file goes there with it, `cloudSources.ts`, which checks the same for a layout's patterns and measurement files, `cloudOpen.ts`, which opens a file each app's address names (`?open=`), `cloudManage.ts`, which checks the links to the host's pages for the user's files (`manage`), `cloudChanged.ts`, which saves a file changed, moved or deleted there while it is open, `drape.ts`, which also opens fit views from cloud storage, and `tour.ts`, which runs the tote bag and card wallet tours with Show me.
 - They use `/usr/bin/chromium` on Linux and Google Chrome in `/Applications` on macOS. Set `CHROMIUM` to use another browser.
 - If `npm` is not found, put the `venv` on the path first: `export PATH=$PWD/../venv/bin:$PATH`.
 

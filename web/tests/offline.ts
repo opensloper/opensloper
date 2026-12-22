@@ -8,6 +8,7 @@ import { type Page, TargetType } from 'puppeteer-core';
 import {
   assertUpdateHidden,
   launchBrowser,
+  openExample,
   serveApp,
   status,
   TIMEOUT_MS,
@@ -59,7 +60,7 @@ try {
   first.close();
   await page.reload();
   await waitForData(page, 'ready', 'true');
-  await page.select('#examples', 'tote-bag/tote-bag.sloper');
+  await openExample(page, 'tote-bag/tote-bag.sloper');
   await waitForStatus(page, 'Opened tote-bag.sloper');
 
   // A change not yet saved, then a new build: it waits, and Update reloads into it
