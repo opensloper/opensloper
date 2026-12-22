@@ -263,6 +263,17 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 
 **Side panel tabs** (`Sloper.UI.SideTabs`). A column of tab icons down the panel's left, as in Blender, with one tab open beside it under its title. Clicking the open tab's icon folds the panel to the column; any icon, or anything that opens a tab, opens it again. Layout is in the LCL-free `Sloper.UI.SideTabsLayout`. The publish and drape apps use the same control. Each app keeps its open tab in the settings by key (`sideTab`, `publishTab`, `drapeTab`), not position, so reordering tabs never opens the wrong one. Every app's panel ends with a **Problems** tab (`Sloper.UI.ProblemsPanel`, which knows no document), its icon at the foot showing the count.
 
+**The Files tab** (issue #504; agreed, not built yet) comes first in the side panel of each desktop app, as on the web (see The Files tab in [Web version](web-version.md)). The toolbar and the File menu are always this computer. The tab holds the examples, and later cloud storage, once the desktop can sign in to a host.
+
+- **The examples are bundled**, so they work offline. `docs/examples` stays the one source: the downloads ship a copy in `data/examples`, and the source tree reads `docs/examples` (`TAppPaths.ExampleDir`). Fit views are left out, as only the web viewer opens them.
+- Which examples each app lists is in the LCL-free `Sloper.Editor.Examples`, with the captions the web shows. A test checks that every file listed is there and opens.
+- **The bundled files are never written to**, and an installed app's folder may not be writable. So an example is not opened in place:
+  - Design and Measurements open it from its text, as a new file with no name, so Save asks where. A pattern's set is given as text too, and the first save puts it beside the pattern, as a tour's is (see [Tours](tours.md)).
+  - Publish and Drape need the files a layout or drape names. They ask for a folder, copy the example's files into it at the same places under `docs/examples`, and open the copy. A file already there is kept, and the user is told.
+- Opening one asks before changes not saved are dropped.
+- With no settings file yet, an app starts with this tab open. After that the settings keep the open tab, as for the others.
+- The desktop Measurements app gets side tabs for it: Body, with the figure and the catalogue, and Files. Its open tab is kept as `measurementsTab`.
+
 **Editable lists** (`Sloper.UI.ListPanel`): a search box over a list, with the selection held by key. Values are edited in the grid where they fit a cell (F2, Enter or typing; Escape reverts); a refused value keeps its text with the cell red. Commits go by the row's key after the cell closes, in the LCL-free `Sloper.Editor.PanelEdits`. Materials is the exception, edited in a dialog, since colour and fill do not fit a cell.
 
 - **Variables** are edited in the grid, one undo step per cell.

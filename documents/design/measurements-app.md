@@ -41,6 +41,10 @@ Measurement files are edited in their own application, `opensloper-measurements`
 
 Front, back and side outlines drawn by us (no third-party images, so no licence questions). The file's measurements are drawn faintly and the current one highlighted; clicking a line selects its row. Each measurement's line comes from its catalogue `overlay`, so a new measurement is a catalogue entry, not a new picture.
 
+## Side tabs
+
+Agreed, not built yet (issue #504): the panel beside the table becomes side tabs, Body (the figure and the catalogue) and Files (see The Files tab in the [Design app](design-app.md)).
+
 ## Editing
 
 Measurements are added from the catalogue by group, with search, leaving out those already in the file; an added one takes the catalogue's description and starts at 0 (which the range warning points out) or, in a size table, empty. Values are entered in the display unit and stored in mm. Given a pattern, the app lists what the pattern uses that the file cannot give (missing keys, sizes with no value), with a button to add or go to each.
