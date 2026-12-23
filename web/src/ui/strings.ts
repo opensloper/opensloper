@@ -267,7 +267,6 @@ export const STRINGS = {
   saveSetCopy: 'Sloper.API.WebText.rsSaveSetCopy',
   measurementsSaveCloudHint: (file: string, cloud: string): string =>
     fill('Sloper.API.WebText.rsMeasurementsSaveCloudHint', file, cloud),
-  examples: 'Sloper.API.WebText.rsExamples',
   examplesHint: 'Sloper.API.WebText.rsExamplesHint',
   // The example patterns, by their place in examples/, as the user guide names them
   exampleCaptions: [
@@ -561,6 +560,7 @@ export const STRINGS = {
     fill('Sloper.API.WebText.rsProblemCountBlocking', count, blocking),
   // The Measurements app, as Sloper.Measurements.MainForm
   measureApp: 'Sloper.Editor.Captions.rsMeasurementsTitle',
+  tabBody: 'Sloper.API.WebText.rsTabBody',
   measureOpenHint: 'Sloper.API.WebText.rsMeasureOpenHint',
   measureExamplesHint: 'Sloper.API.WebText.rsMeasureExamplesHint',
   measureExamplePerson: 'Sloper.API.WebText.rsMeasureExamplePerson',
@@ -748,14 +748,12 @@ export const STRINGS = {
   drapeViewOpenHint: 'Sloper.API.WebText.rsDrapeViewOpenHint',
   drapeViewEmpty: 'Sloper.API.WebText.rsDrapeViewEmpty',
   drapeViewNotAView: (name: string): string => fill('Sloper.API.WebText.rsDrapeViewNotAView', name),
-  drapeViewFileType: 'Sloper.API.WebText.rsDrapeViewFileType',
   drapeViewTooLarge: (name: string, megabytes: number): string =>
     fill('Sloper.API.WebText.rsDrapeViewTooLarge', name, megabytes),
   drapeViewOpened: (name: string, pieces: number, frame: number): string =>
     fill('Sloper.API.WebText.rsDrapeViewOpened', name, pieces, frame),
   drapeViewOpenFailed: (name: string, reason: string): string =>
     fill('Sloper.API.WebText.rsDrapeViewOpenFailed', name, reason),
-  drapeViewPieces: 'Sloper.API.WebText.rsDrapeViewPieces',
   drapeViewPieceHint: 'Sloper.API.WebText.rsDrapeViewPieceHint',
   drapeViewFront: 'Sloper.API.WebText.rsDrapeViewFront',
   drapeViewBack: 'Sloper.API.WebText.rsDrapeViewBack',

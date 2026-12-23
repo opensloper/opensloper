@@ -23,6 +23,7 @@ import {
   serveApp,
   standInPickers,
   status,
+  tabShown,
   TIMEOUT_MS,
   waitFor,
   waitForData,
@@ -88,12 +89,6 @@ async function changePaper(page: Page, paper: string): Promise<void> {
   await page.waitForSelector(`.output select[name="paper"] option[value="${paper}"]`, { timeout: TIMEOUT_MS });
   await page.select('.output select[name="paper"]', paper);
   await page.waitForFunction(() => document.title.startsWith('•'), { timeout: TIMEOUT_MS });
-}
-
-async function tabShown(page: Page): Promise<string> {
-  return page.$eval('.side-column [aria-selected="true"]', (tab) =>
-    tab instanceof HTMLElement ? (tab.dataset.tab ?? '') : '',
-  );
 }
 
 async function saveTitle(page: Page): Promise<string> {

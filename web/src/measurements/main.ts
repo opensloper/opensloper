@@ -5,11 +5,12 @@
 // toolbar; each change is one undo step. Name and Notes are above the
 // table, each committed when Enter is pressed or the field is left, Show in
 // chooses the unit of its values, and the status bar has a message. Beside
-// the table, the body figure shows where the set's measurements are taken,
+// the table are side tabs. In Body, the figure shows where the set's measurements are taken,
 // and Add From the Catalogue lists the measurements the set lacks, with the
 // details of the one chosen or of the table's row. Check Against Pattern
 // lists, under the table, what a pattern needs that the set cannot give it.
-// Examples… opens one of the user guide's measurement files. Import… reads
+// The Files tab has the user guide's examples and, where the host offers it,
+// cloud storage; the toolbar's Open and Save are this computer's. Import… reads
 // a Seamly2D or Valentina file as a new set, and Export… downloads the set
 // as one.
 // On a narrow screen, as a phone's, the toolbar's buttons show only their
@@ -31,7 +32,18 @@ import { Autosave, type Work, type WorkFiles } from '../ui/autosave.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
-import { createStorage, saveFailed, type Storage, type StoredFile, type WriteFailure } from '../ui/storage.ts';
+import type { CloudChoice } from '../ui/cloudBrowser.ts';
+import { FilesPanel } from '../ui/filesPanel.ts';
+import { SideTabs } from '../ui/sideTabs.ts';
+import {
+  createStorage,
+  isCloudFile,
+  saveFailed,
+  type CloudFile,
+  type Storage,
+  type StoredFile,
+  type WriteFailure,
+} from '../ui/storage.ts';
 import { loadPreferences } from '../ui/userSettings.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
@@ -73,7 +85,7 @@ const showIn = element('show-in', HTMLSelectElement);
 const table = element('table', HTMLElement);
 const empty = element('empty', HTMLElement);
 const tableButtons = element('table-buttons', HTMLElement);
-const side = element('side', HTMLElement);
+const sideElement = element('side', HTMLElement);
 const mainArea = element('main', HTMLElement);
 const tableBar = element('table-bar', HTMLElement);
 // As the design and publish pages, where the side panel starts folded
@@ -113,33 +125,39 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
   return button;
 }
 
+// Presses a toolbar button, which does nothing while it is disabled
+function pressing(button: HTMLButtonElement): () => void {
+  return () => {
+    button.click();
+  };
+}
+
 class MeasurementsApp {
   private readonly document: MeasurementDocument;
   private readonly files: Storage | undefined;
   private readonly autosave: Autosave;
   private setFile: StoredFile | undefined;
-  // The Manage file… button, there only with cloud storage
-  private manageButton: HTMLButtonElement | undefined;
+  private readonly side: SideTabs;
+  private readonly filesPanel: FilesPanel;
+  // The Files tab the app opened with gives way to Body once a set opens
+  private filesTabWaits = true;
 
   private get fileHandle(): StoredFile | undefined {
     return this.setFile;
   }
 
-  // The Manage file… button shows for a file in cloud storage when the host has pages for it
   private set fileHandle(handle: StoredFile | undefined) {
     this.setFile = handle;
-    if (this.manageButton !== undefined) {
-      this.manageButton.hidden = this.files?.manageAddress(handle) === undefined;
-    }
+    this.showFile();
   }
 
-  // Opens the file's page in cloud storage in a new tab
-  private manageFile(): void {
-    const page = this.files?.manageAddress(this.fileHandle);
-    if (page !== undefined) {
-      window.open(page, '_blank', 'noopener');
-    }
+  // The set's file when its home is in cloud storage. One the work in
+  // progress kept is none while the host has no cloud storage to give, as
+  // offline: it is then saved to this computer.
+  private get cloudHome(): CloudFile | undefined {
+    return this.files?.cloud !== undefined && isCloudFile(this.setFile) ? this.setFile : undefined;
   }
+
   private diskText: string | undefined;
   // The link the design app handed the open set over with, passed back when
   // it is saved so the design app takes it again; '' for a set opened here
@@ -257,6 +275,41 @@ class MeasurementsApp {
         this.run(this.fixMissing(item));
       },
     });
+    this.side = new SideTabs(sideElement, window.matchMedia(NARROW_SCREEN).matches);
+    this.filesPanel = new FilesPanel(
+      {
+        cloud: storage?.cloud,
+        extensions: [MEASUREMENTS_EXTENSION],
+        examples: MEASUREMENT_EXAMPLES().map(({ path, caption }) => [path, caption]),
+        examplesHint: STRINGS.measureExamplesHint,
+      },
+      {
+        open: (choice) => {
+          this.run(this.openChosen(choice));
+        },
+        example: (path) => {
+          this.run(this.openExample(path));
+        },
+        saving: {
+          save: () => {
+            this.saveHome(false);
+          },
+          saveAs: (choice) => {
+            this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+          },
+        },
+      },
+    );
+    // First, so an app started with nothing to open shows the examples
+    this.side.addSection('files', STRINGS.tabFiles, 'folders', this.filesPanel);
+    const body = document.createElement('div');
+    body.className = 'body-tab';
+    body.append(this.figure.element, this.catalogue.element);
+    // The figure draws itself again when it gets its size back
+    this.side.addSection('body', STRINGS.tabBody, 'man', { element: body, setShown: () => undefined });
+    this.side.opened = () => {
+      this.filesTabWaits = false;
+    };
     this.checkButton = iconButton('file-search', STRINGS.checkPattern, STRINGS.checkPatternHint, () => {
       patternInput.click();
     });
@@ -269,18 +322,13 @@ class MeasurementsApp {
     this.redoButton = iconButton('arrow-forward-up', STRINGS.redo, STRINGS.redoHint, () => {
       this.run(this.document.redo());
     });
-    const saveHint = this.files === undefined ? STRINGS.measureSaveHint : STRINGS.measureSaveToFileHint;
-    this.saveButton = iconButton('device-floppy', STRINGS.save, this.shortcutHint('save', saveHint), () => {
-      this.run(this.save(false));
+    // Their hints name the keys while those save to this computer (showFile)
+    this.saveButton = iconButton('device-floppy', STRINGS.save, '', () => {
+      this.saveToComputer(false);
     });
-    this.saveAsButton = iconButton(
-      'file-pencil',
-      STRINGS.saveAs,
-      this.shortcutHint('saveAs', STRINGS.measureSaveAsHint),
-      () => {
-        this.run(this.save(true));
-      },
-    );
+    this.saveAsButton = iconButton('file-pencil', STRINGS.saveAs, '', () => {
+      this.saveToComputer(true);
+    });
     this.importButton = iconButton(
       'file-import',
       STRINGS.seamlyImport,
@@ -353,13 +401,10 @@ class MeasurementsApp {
         this.run(this.chooseOpen());
       },
     );
-    toolbar.append(openButton, this.exampleBox(), this.saveButton);
+    toolbar.append(openButton, this.saveButton);
+    // A download asks where to put it anyway
     if (this.files !== undefined) {
-      this.manageButton = iconButton('cloud-cog', STRINGS.manageFile, STRINGS.manageFileHint, () => {
-        this.manageFile();
-      });
-      this.manageButton.hidden = true;
-      toolbar.append(this.saveAsButton, this.manageButton);
+      toolbar.append(this.saveAsButton);
     }
     const secondDivider = document.createElement('span');
     secondDivider.className = 'divider';
@@ -378,16 +423,20 @@ class MeasurementsApp {
       this.stopCheckButton,
     );
     // Capture file shortcuts before the editable grid handles its own keys.
-    const buttons = {
-      open: openButton,
-      save: this.saveButton,
-      saveAs: this.saveAsButton,
-      import: this.importButton,
-      exportMeasurements: this.exportButton,
-      undo: this.undoButton,
-      redo: this.redoButton,
+    const commands = {
+      open: pressing(openButton),
+      save: (): void => {
+        this.saveHome(false);
+      },
+      saveAs: (): void => {
+        this.saveHome(true);
+      },
+      import: pressing(this.importButton),
+      exportMeasurements: pressing(this.exportButton),
+      undo: pressing(this.undoButton),
+      redo: pressing(this.redoButton),
     };
-    window.addEventListener('keydown', (event) => this.keyDown(event, buttons), true);
+    window.addEventListener('keydown', (event) => this.keyDown(event, commands), true);
     left.append(this.patternCheck.element);
     patternInput.addEventListener('change', () => {
       const file = patternInput.files?.[0];
@@ -431,8 +480,7 @@ class MeasurementsApp {
         this.run(this.showIn(unit));
       }
     });
-    side.append(this.figure.element, this.catalogue.element);
-    tableBar.append(this.sidePanelToggle(window.matchMedia(NARROW_SCREEN).matches));
+    tableBar.append(this.sidePanelToggle());
     this.grid.element.addEventListener('mouseover', (event) => {
       const row = event.target instanceof Element ? event.target.closest('tr') : null;
       this.gridHover = row?.dataset.key ?? '';
@@ -475,8 +523,12 @@ class MeasurementsApp {
   private async openHanded(): Promise<void> {
     const handoff = await receiveHandedFiles();
     const set = handoff?.files.find((each) => each.name.toLowerCase().endsWith(MEASUREMENTS_EXTENSION));
+    const path = handoff === undefined || set === undefined ? pathFromAddress() : undefined;
+    if (set !== undefined || path !== undefined) {
+      this.leaveFilesTab();
+    }
+    this.filesPanel.start();
     if (handoff === undefined || set === undefined) {
-      const path = pathFromAddress();
       await (path === undefined ? this.offerLeftOver() : this.openAddressed(path));
       return;
     }
@@ -547,14 +599,14 @@ class MeasurementsApp {
     return keys === '' ? hint : `${hint} (${shortcutText(keys)})`;
   }
 
-  private keyDown(event: KeyboardEvent, buttons: Record<string, HTMLButtonElement>): void {
+  private keyDown(event: KeyboardEvent, commands: Record<string, () => void>): void {
     const target = event.target;
     const editing =
       target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement ||
       target instanceof HTMLSelectElement ||
       (target instanceof HTMLElement && target.isContentEditable);
-    for (const [command, button] of Object.entries(buttons)) {
+    for (const [command, action] of Object.entries(commands)) {
       if (editing && (command === 'undo' || command === 'redo')) {
         continue;
       }
@@ -562,12 +614,13 @@ class MeasurementsApp {
       if (shortcut !== undefined && matchesShortcut(event, shortcut)) {
         event.preventDefault();
         event.stopPropagation();
-        button.click();
+        action();
         return;
       }
     }
   }
 
+  // The toolbar's Open and Ctrl+O: a file on this computer
   private async chooseOpen(): Promise<void> {
     if (this.fileBusy) {
       return;
@@ -576,70 +629,67 @@ class MeasurementsApp {
       openInput.click();
       return;
     }
-    const handle = await this.files.openMeasurements(this.fileHandle);
+    const handle = await this.files.computer.openMeasurements(this.fileHandle);
     if (handle !== undefined) {
       await this.openFile(await this.files.read(handle), handle);
     }
   }
 
-  // Shows or hides the side panel, as the design page's button over its tabs.
-  // On a narrow screen, where the panel is under the table, a button at its
-  // foot hides it too, and brings the table back into view.
-  private sidePanelToggle(hidden: boolean): HTMLButtonElement {
+  // The Files tab's Open: a set in cloud storage
+  private async openChosen(choice: CloudChoice): Promise<void> {
+    const files = this.files;
+    const handle = files?.cloudFile(choice);
+    if (files !== undefined && handle !== undefined) {
+      await this.openFile(await files.read(handle), handle);
+    }
+  }
+
+  // The Files tab the app opened with gives way to Body; one the user opened
+  // stays, and a folded panel stays folded
+  private leaveFilesTab(): void {
+    if (this.filesTabWaits) {
+      this.filesTabWaits = false;
+      this.side.turnTo('body');
+    }
+  }
+
+  // On a narrow screen the side panel is under the table, and folds away
+  // whole: a button over the table shows and hides it, and one at its foot
+  // hides it too, and brings the table back into view. Beside the table it
+  // folds down to its icons, as in the other apps.
+  private sidePanelToggle(): HTMLButtonElement {
     const button = document.createElement('button');
     button.type = 'button';
     button.id = 'side-toggle';
-    button.setAttribute('aria-controls', side.id);
+    button.setAttribute('aria-controls', sideElement.id);
     const image = document.createElement('img');
     image.src = 'icons/layout-sidebar-right.svg';
     image.alt = '';
     button.append(image);
-    let shown = !hidden;
-    const show = (hide: boolean): void => {
-      shown = !hide;
-      side.hidden = hide;
-      mainArea.classList.toggle('side-hidden', hide);
-      button.title = hide ? STRINGS.showSidePanel : STRINGS.hideSidePanel;
+    const show = (folded: boolean): void => {
+      mainArea.classList.toggle('side-hidden', folded);
+      button.title = folded ? STRINGS.showSidePanel : STRINGS.hideSidePanel;
       button.setAttribute('aria-label', button.title);
-      button.setAttribute('aria-expanded', String(!hide));
+      button.setAttribute('aria-expanded', String(!folded));
     };
+    this.side.foldChanged = show;
     button.addEventListener('click', () => {
-      show(shown);
-      if (shown) {
-        // Under the table on a narrow screen, so brought into view
-        side.scrollIntoView({ block: 'start' });
+      this.side.setFolded(!this.side.isFolded);
+      if (!this.side.isFolded) {
+        // Under the table, so brought into view
+        sideElement.scrollIntoView({ block: 'start' });
       }
     });
     const footButton = iconButton('layout-sidebar-right', STRINGS.hideSidePanel, STRINGS.hideSidePanel, () => {
-      show(true);
+      this.side.setFolded(true);
       mainArea.scrollTop = 0;
       button.focus();
     });
     footButton.id = 'side-hide';
-    footButton.setAttribute('aria-controls', side.id);
-    side.append(footButton);
-    show(hidden);
+    footButton.setAttribute('aria-controls', sideElement.id);
+    sideElement.append(footButton);
+    show(this.side.isFolded);
     return button;
-  }
-
-  // The user guide's measurement files, fetched from the site as Publish's examples
-  private exampleBox(): HTMLSelectElement {
-    const box = document.createElement('select');
-    box.id = 'examples';
-    box.title = STRINGS.measureExamplesHint;
-    box.setAttribute('aria-label', STRINGS.measureExamplesHint);
-    box.add(new Option(STRINGS.examples, '', true, true));
-    for (const example of MEASUREMENT_EXAMPLES()) {
-      box.add(new Option(example.caption, example.path));
-    }
-    box.addEventListener('change', () => {
-      const path = box.value;
-      box.value = '';
-      if (path !== '') {
-        this.run(this.openExample(path));
-      }
-    });
-    return box;
   }
 
   // Opened as any file without a handle, so Save asks where to put it
@@ -675,6 +725,7 @@ class MeasurementsApp {
       }
       const text = await file.text();
       await this.document.open(text, file.name);
+      this.leaveFilesTab();
       this.link = '';
       this.fileHandle = handle;
       this.diskText = handle === undefined ? undefined : text;
@@ -714,6 +765,7 @@ class MeasurementsApp {
         file.name,
         `${file.name.slice(0, dot)}${MEASUREMENTS_EXTENSION}`,
       );
+      this.leaveFilesTab();
       this.fileHandle = undefined;
       this.diskText = undefined;
     } catch (error: unknown) {
@@ -775,59 +827,125 @@ class MeasurementsApp {
     });
   }
 
-  private async save(saveAs: boolean): Promise<void> {
+  // Ctrl+S and Ctrl+Shift+S: the set to its home, the place it was opened
+  // from or last saved to; one with none yet is saved to this computer
+  private saveHome(saveAs: boolean): void {
+    const home = this.cloudHome;
+    if (home === undefined) {
+      this.saveToComputer(saveAs);
+    } else if (saveAs) {
+      this.side.open('files');
+      this.filesPanel.askName();
+    } else {
+      this.run(this.saveTo(async () => Promise.resolve(home)));
+    }
+  }
+
+  // The toolbar's Save and Save as, always to this computer: to the set's
+  // file when it is here, else to one the user chooses. Without File System
+  // Access it is downloaded, and the browser asks where or puts it in
+  // Downloads.
+  private saveToComputer(saveAs: boolean): void {
+    if (this.files === undefined) {
+      this.run(this.download());
+      return;
+    }
+    const home = saveAs || isCloudFile(this.fileHandle) ? undefined : this.fileHandle;
+    this.run(
+      this.saveTo(
+        async ({ computer }) => home ?? computer.chooseSave(this.document.fileName, 'measurements', this.fileHandle),
+      ),
+    );
+  }
+
+  private async download(): Promise<void> {
     const name = this.document.fileName;
     if (name === '' || this.fileBusy) {
       return;
     }
     this.fileBusy = true;
-    const files = this.files;
     try {
-      // The picker or permission request needs the button's user activation.
-      let handle = saveAs ? undefined : this.fileHandle;
-      if (files !== undefined) {
-        if (handle !== undefined && !(await files.mayWrite(handle))) {
-          showMessage(STRINGS.writeRefused(files.nameOf(handle)));
-          return;
-        }
-        handle ??= await files.chooseSave(name, 'measurements', this.fileHandle);
-        if (handle === undefined) {
-          return;
-        }
-      }
-      if (!(await this.grid.finishCell())) {
-        showMessage(STRINGS.measureSaveRefused);
-        return;
-      }
-      await this.commitHeader();
-      const text = await this.document.text();
-      if (files === undefined || handle === undefined) {
+      const text = await this.textToSave();
+      if (text !== undefined) {
         downloadText(name, text);
         await this.document.saved(text, name);
         announceSaved({ name, text, handle: undefined, link: this.link });
         showMessage(STRINGS.downloaded(name));
+      }
+    } finally {
+      this.fileBusy = false;
+    }
+  }
+
+  // The set's text, with what is being typed; undefined when that is refused
+  private async textToSave(): Promise<string | undefined> {
+    if (!(await this.grid.finishCell())) {
+      showMessage(STRINGS.measureSaveRefused);
+      return undefined;
+    }
+    await this.commitHeader();
+    return this.document.text();
+  }
+
+  // Writes the set to the file chosen, which becomes its home
+  private async saveTo(choose: (files: Storage) => Promise<StoredFile | undefined>): Promise<void> {
+    const files = this.files;
+    if (files === undefined || this.document.fileName === '' || this.fileBusy) {
+      return;
+    }
+    this.fileBusy = true;
+    const home = this.fileHandle;
+    try {
+      // The picker or permission request needs the button's user activation
+      const handle = await choose(files);
+      if (handle === undefined) {
         return;
       }
-      if (this.fileHandle !== undefined && (await files.same(handle, this.fileHandle))) {
-        if ((await (await files.read(handle)).text()) !== this.diskText) {
-          showMessage(STRINGS.measureFileChanged(files.nameOf(handle)));
-          return;
-        }
+      if (handle === home && !(await files.mayWrite(handle))) {
+        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
+        return;
+      }
+      const text = await this.textToSave();
+      if (text === undefined) {
+        return;
+      }
+      // Changed by another program; cloud storage checks the version itself
+      if (
+        home !== undefined &&
+        !isCloudFile(handle) &&
+        (await files.same(handle, home)) &&
+        (await (await files.read(handle)).text()) !== this.diskText
+      ) {
+        showMessage(STRINGS.measureFileChanged(files.nameOf(handle)));
+        return;
       }
       const result = await files.write(handle, text);
       if (!result.written) {
         this.showSaveFailed(files, result, files.nameOf(handle));
         return;
       }
-      const savedName = files.nameOf(result.file);
+      const name = files.nameOf(result.file);
       this.fileHandle = result.file;
       this.diskText = text;
-      await this.document.saved(text, savedName);
-      announceSaved({ name: savedName, text, handle: result.file, link: this.link });
-      showMessage(STRINGS.saved(savedName));
+      await this.document.saved(text, name);
+      announceSaved({ name, text, handle: result.file, link: this.link });
+      this.filesPanel.refresh();
+      this.showSaved(files, home, result.file);
     } finally {
       this.fileBusy = false;
     }
+  }
+
+  // What a save did: where Ctrl+S now saves the set, when that is the other place
+  private showSaved(files: Storage, before: StoredFile | undefined, home: StoredFile): void {
+    const name = files.nameOf(home);
+    const cloudName = files.cloud?.name;
+    if (cloudName === undefined || before === undefined || isCloudFile(before) === isCloudFile(home)) {
+      showMessage(STRINGS.saved(name));
+      return;
+    }
+    const keys = shortcutText(this.shortcuts.get('save') ?? '');
+    showMessage(isCloudFile(home) ? STRINGS.savedInCloud(name, cloudName, keys) : STRINGS.savedOnComputer(name, keys));
   }
 
   // A save of the file open not done, with Save as, and Open that version
@@ -837,7 +955,7 @@ class MeasurementsApp {
       result,
       name,
       () => {
-        this.run(this.save(true));
+        this.saveHome(true);
       },
       (current) => {
         this.run(this.openCurrent(files, current));
@@ -886,6 +1004,7 @@ class MeasurementsApp {
       }
       const texts = await this.autosave.texts(work);
       await this.document.open(texts.get(WORK_SET) ?? '', work.fileName);
+      this.leaveFilesTab();
       this.fileHandle = work.handles[WORK_SET];
       this.diskText = texts.get(WORK_DISK_TEXT);
       this.workKept = false;
@@ -1061,11 +1180,26 @@ class MeasurementsApp {
     document.body.dataset.undo = state.canUndo ? state.undo : '';
   }
 
+  // The title, the Files tab and the Save buttons' hints: the file open, and where its home is
+  private showFile(): void {
+    const modified = this.document.state.modified;
+    const fileName = this.document.fileName;
+    const home = this.cloudHome;
+    const name = home === undefined ? fileName : STRINGS.fileInCloud(fileName, this.files?.cloud?.name ?? '');
+    const shown = modified ? `${STRINGS.modifiedMark} ${name}` : name;
+    document.title = fileName === '' ? STRINGS.measureApp : `${shown} — ${STRINGS.measureApp}`;
+    this.filesPanel.showFile(home, fileName, modified);
+    const saveHint = this.files === undefined ? STRINGS.measureSaveHint : STRINGS.measureSaveToFileHint;
+    // The keys save to the set's home, so the buttons name them only when that is here
+    this.saveButton.title = home === undefined ? this.shortcutHint('save', saveHint) : saveHint;
+    this.saveAsButton.title =
+      home === undefined ? this.shortcutHint('saveAs', STRINGS.measureSaveAsHint) : STRINGS.measureSaveAsHint;
+  }
+
   private showState(): void {
     const state = this.document.state;
     const fileName = this.document.fileName;
-    const shown = state.modified ? `${STRINGS.modifiedMark} ${fileName}` : fileName;
-    document.title = fileName === '' ? STRINGS.measureApp : `${shown} — ${STRINGS.measureApp}`;
+    this.showFile();
     // A field with text not yet committed keeps it, as the desktop's field
     // being typed in, unless another set was opened
     const opened = this.document.generation !== this.shownGeneration;

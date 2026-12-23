@@ -7,7 +7,9 @@
     <link rel="icon" href="opensloper-measure.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="listPanel.css" />
+    <link rel="stylesheet" href="sidePanel.css" />
     <link rel="stylesheet" href="cloudDialog.css" />
+    <link rel="stylesheet" href="filesPanel.css" />
     <link rel="stylesheet" href="help.css" />
     <meta name="theme-color" content="#f2f1ed" />
     <style>
@@ -137,6 +139,10 @@
       #table-bar select {
         font: inherit;
       }
+      /* Only on a narrow screen, where the side panel folds away whole */
+      #side-toggle {
+        display: none;
+      }
       #side-toggle[aria-expanded='true'] {
         border-color: #c8c5bc;
         background: #e4e2db;
@@ -146,15 +152,12 @@
       }
       #main {
         display: grid;
-        /* Narrower on a smaller screen, as a tablet's */
-        grid-template-columns: minmax(0, 1fr) clamp(280px, 36vw, 430px);
+        grid-template-columns: minmax(0, 1fr) auto;
         min-height: 0;
       }
-      #main.side-hidden {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      #side[hidden] {
-        display: none;
+      /* Narrower on a smaller screen, as a tablet's */
+      #side .side-page {
+        width: clamp(240px, 32vw, 390px);
       }
       /* At the panel's foot only on a narrow screen, where it is under the table */
       #side-hide {
@@ -200,14 +203,17 @@
         border-color: #c8c5bc;
         background: #fbfaf7;
       }
-      /* The side panel, as the desktop's: the body figure over Add From the
-         Catalogue */
-      #side {
+      /* The Body tab: the body figure over Add From the Catalogue */
+      .body-tab {
+        flex: 1;
         display: flex;
         flex-direction: column;
         gap: 6px;
         min-height: 0;
-        padding: 6px 8px 6px 0;
+        padding: 6px 8px;
+      }
+      .body-tab[hidden] {
+        display: none;
       }
       .body-figure {
         flex: 1;
@@ -296,8 +302,28 @@
           grid-template-rows: 100% max-content;
           overflow-y: auto;
         }
+        #side-toggle {
+          display: flex;
+        }
+        /* The tabs' icons in a row over the open tab; folded, nothing shows */
         #side {
-          padding: 6px 8px;
+          flex-direction: column;
+          border-left: none;
+          border-top: 1px solid #d8d6cf;
+        }
+        #side.folded,
+        #side .side-rail > button {
+          display: none;
+        }
+        #side .side-rail {
+          border-right: none;
+          border-bottom: 1px solid #d8d6cf;
+        }
+        #side .side-column {
+          flex-direction: row;
+        }
+        #side .side-page {
+          width: auto;
         }
         .body-figure {
           flex: none;

@@ -16,7 +16,6 @@ import {
   serveApp,
   TIMEOUT_MS,
   waitForData,
-  waitForDialog,
   waitForStatus,
   watchProblems,
 } from './browser.ts';
@@ -89,22 +88,6 @@ async function statusButton(page: Page, caption: string): Promise<void> {
   assert.ok(clicked, `the status bar offers ${caption}`);
 }
 
-// Save as, under the name, in the dialog's folder
-async function saveAsNamed(page: Page, name: string): Promise<void> {
-  await waitForDialog(page);
-  await page.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.$eval(
-    '#cloud-name',
-    (box, value) => {
-      if (box instanceof HTMLInputElement) {
-        box.value = value;
-      }
-    },
-    name,
-  );
-  await page.keyboard.press('Enter');
-}
-
 try {
   // Design: deleted there, Save as keeps the work
   const deleted = await visit(design.port, 'mine/gone.sloper');
@@ -172,7 +155,7 @@ try {
   await pressWithMod(set.page, 's');
   await waitForStatus(set.page, `set.slm ${GONE}`);
   await statusButton(set.page, 'Save as…');
-  await saveAsNamed(set.page, 'anna');
+  await nameInFilesTab(set.page, 'anna');
   await waitForStatus(set.page, 'Saved anna.slm');
   assert.ok(cloud.read('mine/anna.slm')?.includes('Anna') === true, 'the work kept');
   await set.page.close();

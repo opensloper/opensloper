@@ -7,18 +7,12 @@
 // cloud storage dialog, through the machine's own storage. The apps name no
 // particular service.
 import { baseName } from './download.ts';
-import {
-  FIT_VIEW_EXTENSION,
-  LAYOUT_EXTENSION,
-  MEASUREMENTS_EXTENSION,
-  PATTERN_EXTENSION,
-  relativePath,
-  walkPath,
-} from './fileAccess.ts';
-import { managePage, pathFor, type CloudChoice, type CloudHost } from './cloudBrowser.ts';
+import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION, relativePath, walkPath } from './fileAccess.ts';
+import { pathFor, type CloudChoice, type CloudHost } from './cloudBrowser.ts';
 import { CloudDialog } from './cloudDialog.ts';
 import {
   isCloudFile,
+  type ComputerStorage,
   type CopiesResult,
   type FileAt,
   type FileKind,
@@ -303,7 +297,7 @@ function cloudFile(path: string, version: string | null): CloudFile {
 export class CloudStorage implements Storage {
   private readonly client: CloudClient;
   readonly cloud: CloudHost;
-  private readonly local: Storage;
+  private readonly local: ComputerStorage;
   private readonly dialog: CloudDialog;
   // The folder last opened from or saved to, where the dialog starts next
   private folder = '';
@@ -311,19 +305,16 @@ export class CloudStorage implements Storage {
   private readonly texts = new Map<string, string>();
   // The host's page that signs the user in
   private readonly signIn: URL;
-  // The host's page for the user's files, when it has one
-  private readonly manage: URL | undefined;
 
-  constructor(config: CloudConfig, local: Storage) {
+  constructor(config: CloudConfig, local: ComputerStorage) {
     this.signIn = config.signIn;
-    this.manage = config.manage;
     this.client = new CloudClient(config.api);
     this.local = local;
     this.cloud = { client: this.client, name: config.name, signIn: config.signIn, manage: config.manage };
     this.dialog = new CloudDialog(this.cloud);
   }
 
-  get computer(): Storage {
+  get computer(): ComputerStorage {
     return this.local;
   }
 
@@ -359,14 +350,6 @@ export class CloudStorage implements Storage {
     return this.local.same(a, b);
   }
 
-  async openPattern(startIn: StoredFile | undefined): Promise<StoredFile[]> {
-    return this.openOne([PATTERN_EXTENSION], startIn, async (local) => this.local.openPattern(local));
-  }
-
-  async openLayout(startIn: StoredFile | undefined): Promise<StoredFile[]> {
-    return this.openOne([LAYOUT_EXTENSION, PATTERN_EXTENSION], startIn, async (local) => this.local.openLayout(local));
-  }
-
   async openSources(kind: 'pattern' | 'measurements', startIn: StoredFile | undefined): Promise<StoredFile[]> {
     return this.openOne([EXTENSIONS[kind]], startIn, async (local) => this.local.openSources(kind, local));
   }
@@ -382,14 +365,6 @@ export class CloudStorage implements Storage {
   async openMeasurements(startIn: StoredFile | undefined): Promise<StoredFile | undefined> {
     const [file] = await this.openOne([MEASUREMENTS_EXTENSION], startIn, async (local) => {
       const chosen = await this.local.openMeasurements(local);
-      return chosen === undefined ? [] : [chosen];
-    });
-    return file;
-  }
-
-  async openFitView(startIn: StoredFile | undefined): Promise<StoredFile | undefined> {
-    const [file] = await this.openOne([FIT_VIEW_EXTENSION], startIn, async (local) => {
-      const chosen = await this.local.openFitView(local);
       return chosen === undefined ? [] : [chosen];
     });
     return file;
@@ -481,10 +456,6 @@ export class CloudStorage implements Storage {
       return isCloudFile(from) && isCloudFile(to) ? relativePath(from.path.split('/'), to.path.split('/')) : undefined;
     }
     return this.local.pathBetween(from, to);
-  }
-
-  manageAddress(file: StoredFile | undefined): URL | undefined {
-    return this.manage !== undefined && isCloudFile(file) ? managePage(this.manage, file.path) : undefined;
   }
 
   // The path comes from a link, so one that breaks the rules of paths is

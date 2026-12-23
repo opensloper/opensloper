@@ -200,7 +200,6 @@ resourcestring
   rsCloudSetLeft = 'Its measurement file %s is still in %s';
   rsSaveSetCopy = 'Save a copy…';
   rsMeasurementsSaveCloudHint = 'Save the edits to %s in %s';
-  rsExamples = 'Examples…';
   rsExamplesHint = 'Open an example pattern from the user guide, with its measurements';
   rsExampleMissing = 'The example %s could not be fetched';
   // The side panel's tabs
@@ -316,11 +315,9 @@ resourcestring
   rsDrapeViewOpenHint = 'Open a fit view (.fitview.json), which the drape app exports';
   rsDrapeViewEmpty = 'Open a fit view, or drop one here. The drape app exports one from File, Export Fit View.';
   rsDrapeViewNotAView = '%s is not a fit view (.fitview.json)';
-  rsDrapeViewFileType = 'OpenSloper fit view';
   rsDrapeViewTooLarge = '%s is larger than %d MB, the most a fit view may be';
   rsDrapeViewOpened = 'Opened %s: %d pieces at frame %d';
   rsDrapeViewOpenFailed = 'Could not open %s: %s';
-  rsDrapeViewPieces = 'Pieces';
   rsDrapeViewPieceHint = 'Highlight this piece and show it as drafted';
   rsDrapeViewFront = 'Front';
   rsDrapeViewBack = 'Back';
@@ -341,6 +338,7 @@ resourcestring
   rsDrapeViewExampleSkirt = 'Skirt block tutorial';
   rsDrapeViewFlatMap = 'As drafted: %s';
   rsDrapeViewNoWebGL = 'This browser cannot draw in 3D (WebGL is off or missing), so only the pieces list shows';
+  rsTabBody = 'Body';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
   rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
   rsMeasureExamplePerson = 'One person (Sam)';
@@ -502,7 +500,7 @@ begin
     Sloper.API.WebText.rsFilesOpenNow, Sloper.API.WebText.rsFilesNoneOpen, Sloper.API.WebText.rsFilesSaveHint,
     Sloper.API.WebText.rsFilesSaveAsHint, Sloper.API.WebText.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
     Sloper.API.WebText.rsSavedOnComputer, Sloper.API.WebText.rsCloudSetLeft, Sloper.API.WebText.rsSaveSetCopy,
-    Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.API.WebText.rsExamples, Sloper.API.WebText.rsExamplesHint,
+    Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.API.WebText.rsExamplesHint,
     Sloper.API.WebText.rsExampleSkirtBlock, Sloper.API.WebText.rsExampleSkirtDarts,
     Sloper.API.WebText.rsExampleSkirtZip, Sloper.API.WebText.rsExampleSkirtHem,
     Sloper.API.WebText.rsExampleBodiceBlock, Sloper.API.WebText.rsExampleBodiceFacing,
@@ -607,7 +605,7 @@ begin
     Sloper.API.WebText.rsPackPiecesHint, Sloper.API.WebText.rsPackedPages, Sloper.API.WebText.rsPacked,
     Sloper.API.WebText.rsPackLeftOut, Sloper.API.WebText.rsProblemCount, Sloper.API.WebText.rsProblemCountBlocking,
     Sloper.Editor.Captions.rsMeasurementsTitle, Sloper.API.WebText.rsMeasureOpenHint,
-    Sloper.API.WebText.rsMeasureExamplesHint, Sloper.API.WebText.rsMeasureExamplePerson,
+    Sloper.API.WebText.rsTabBody, Sloper.API.WebText.rsMeasureExamplesHint, Sloper.API.WebText.rsMeasureExamplePerson,
     Sloper.API.WebText.rsMeasureExampleSizeTable, Sloper.API.WebText.rsMeasureExampleSkirt,
     Sloper.API.WebText.rsMeasureExampleBodice, Sloper.API.WebText.rsMeasureSaveHint,
     Sloper.API.WebText.rsMeasureSaveToFileHint, Sloper.API.WebText.rsMeasureSaveAsHint,
@@ -665,9 +663,9 @@ begin
     Sloper.Editor.Captions.rsTourFinished, Sloper.Editor.Captions.rsTourRebuild, Sloper.Editor.Captions.rsTourWayTool,
     Sloper.Editor.Captions.rsTourWayToolNoKey, Sloper.Editor.Captions.rsTourWayCommand, Sloper.Editor.Captions.rsTourWayMenu, Sloper.Editor.Captions.rsClose,
     Sloper.API.WebText.rsDrapeViewTitle, Sloper.API.WebText.rsDrapeViewSummary, Sloper.API.WebText.rsDrapeViewOpenHint,
-    Sloper.API.WebText.rsDrapeViewEmpty, Sloper.API.WebText.rsDrapeViewNotAView, Sloper.API.WebText.rsDrapeViewFileType,
+    Sloper.API.WebText.rsDrapeViewEmpty, Sloper.API.WebText.rsDrapeViewNotAView,
     Sloper.API.WebText.rsDrapeViewTooLarge,
-    Sloper.API.WebText.rsDrapeViewOpened, Sloper.API.WebText.rsDrapeViewOpenFailed, Sloper.API.WebText.rsDrapeViewPieces,
+    Sloper.API.WebText.rsDrapeViewOpened, Sloper.API.WebText.rsDrapeViewOpenFailed,
     Sloper.API.WebText.rsDrapeViewPieceHint, Sloper.API.WebText.rsDrapeViewFront, Sloper.API.WebText.rsDrapeViewBack,
     Sloper.API.WebText.rsDrapeViewLeft, Sloper.API.WebText.rsDrapeViewRight, Sloper.API.WebText.rsDrapeViewTop,
     Sloper.API.WebText.rsDrapeViewThreeQuarter, Sloper.API.WebText.rsDrapeViewTurnHint, Sloper.API.WebText.rsDrapeViewColourBy,
