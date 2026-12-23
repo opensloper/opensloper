@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
+  failNextWrite,
   launchBrowser,
   nameInFilesTab,
   openInFilesTab,
@@ -133,6 +134,12 @@ try {
   const bar = await (await page.$('#message'))?.boundingBox();
   assert.ok(button && bar && button.x + button.width <= bar.x + bar.width, 'Save copies… is in sight');
 
+  // A change takes the offer's place, and the next save makes it again
+  await changePaper(page, 'A3');
+  await page.waitForFunction(() => document.querySelector('#message button') === null, { timeout: TIMEOUT_MS });
+  await pressWithMod(page, 's');
+  await waitForStatus(page, `Saved skirt.slayout. ${LEFT}`);
+
   // Closing the picker leaves the offer; a folder that does not hold the layout is refused
   await page.click('#message button');
   assert.ok((await status(page)).includes(LEFT), 'still offered');
@@ -140,9 +147,15 @@ try {
   await page.click('#message button');
   await waitForStatus(page, 'No copies were saved: the folder chosen does not hold skirt.slayout');
 
-  // A folder over it will do; a different file there is kept until the user agrees
-  await writeOpfs(page, 'home/cut/circle-skirt.sloper', 'another');
+  // A folder over it will do; a copy that fails is offered again
+  await failNextWrite(page);
   await queuePicks(page, 'home');
+  await page.click('#message button');
+  await waitForStatus(page, 'Something went wrong: the disk is full');
+  assert.ok(await page.$('#message button'), 'offered again after a failure');
+
+  // The folder is not asked for again; a different file there is kept until the user agrees
+  await writeOpfs(page, 'home/cut/circle-skirt.sloper', 'another');
   const before = asked.length;
   await page.click('#message button');
   await waitFor(() => asked.length > before, 'the question');
@@ -251,7 +264,7 @@ try {
 
   // Names looked up that are not there (404) are answers the test asks for
   assert.deepEqual(
-    watched.flat().filter((problem) => !/the server responded with a status of 404/u.test(problem)),
+    watched.flat().filter((problem) => !/the server responded with a status of 404|the disk is full/u.test(problem)),
     [],
     'no unexpected errors on the page',
   );

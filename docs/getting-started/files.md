@@ -69,6 +69,7 @@ and **Save as…** use files on your computer. On a site that keeps files for yo
   measurement files in the cloud. Choose **Save copies…** in the status bar,
   then the layout's folder, to put them beside it. Browsers other than Chrome
   and Edge download them.
+- Each save offers these copies again until you have made them.
 
 The tab also has the [examples](examples.md), with or without the cloud. The web
 [drape viewer](../drape/viewer.md) has the tab too, but only opens files.

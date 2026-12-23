@@ -299,7 +299,7 @@ class DrapeViewer {
 
   // The Files tab's Open: a fit view in cloud storage
   private async openChosen(choice: CloudChoice): Promise<void> {
-    const handle = this.files?.cloudFile(choice);
+    const handle = await this.files?.latest(choice);
     if (this.files !== undefined && handle !== undefined) {
       await this.open(await this.files.read(handle), handle);
     }

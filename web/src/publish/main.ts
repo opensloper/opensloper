@@ -16,7 +16,6 @@ import type { CloudChoice } from '../ui/cloudBrowser.ts';
 import { FilesPanel } from '../ui/filesPanel.ts';
 import {
   createStorage,
-  isBrowserFile,
   isCloudFile,
   saveFailed,
   type CloudFile,
@@ -328,7 +327,7 @@ class PublishApp {
       },
       {
         open: (choice) => {
-          this.openChosen(choice);
+          this.run(this.openChosen(choice));
         },
         saving: {
           save: () => {
@@ -672,11 +671,14 @@ class PublishApp {
   }
 
   // The Files tab's Open: a layout in cloud storage, or a pattern to start one for
-  private openChosen(choice: CloudChoice): void {
+  private async openChosen(choice: CloudChoice): Promise<void> {
     const files = this.files;
-    const handle = files?.cloudFile(choice);
-    if (files !== undefined && handle !== undefined && this.mayOpen()) {
-      this.run(files.read(handle).then(async (file) => this.openFiles([{ file, handle }])));
+    if (files === undefined || !this.mayOpen()) {
+      return;
+    }
+    const handle = await files.latest(choice);
+    if (handle !== undefined) {
+      await this.openFiles([{ file: await files.read(handle), handle }]);
     }
   }
 
@@ -812,7 +814,7 @@ class PublishApp {
       this.document.fileName = files.nameOf(result.file);
       this.showState();
       this.filesPanel.refresh();
-      this.showSaved(files, home, result.file, toCloud, kept);
+      this.showSaved(files, result.file, toCloud, kept);
     } finally {
       this.saving = false;
     }
@@ -820,14 +822,9 @@ class PublishApp {
 
   // What a save did: where Ctrl+S now saves the layout, when that has
   // changed (toCloud says where it did), and the files that stayed behind in
-  // cloud storage, with a button to copy them
-  private showSaved(
-    files: Storage,
-    before: StoredFile | undefined,
-    home: StoredFile,
-    toCloud: boolean,
-    kept: SourcesKept,
-  ): void {
+  // cloud storage, with a button to copy them, at every save until they are:
+  // any message after it takes the button away
+  private showSaved(files: Storage, home: StoredFile, toCloud: boolean, kept: SourcesKept): void {
     const name = files.nameOf(home);
     const keys = shortcutText(this.shortcuts.get('save') ?? '');
     const cloudName = files.cloud?.name;
@@ -837,9 +834,7 @@ class PublishApp {
     }
     const text = kept.note === '' ? saved : `${saved}. ${kept.note}`;
     const left = kept.left ?? [];
-    // A file downloaded is a new one each time, though saved again
-    const again = home === before || (isBrowserFile(before) && isBrowserFile(home) && before.name === home.name);
-    if (cloudName === undefined || again || left.length === 0) {
+    if (cloudName === undefined || left.length === 0) {
       showMessage(text);
       return;
     }
@@ -851,7 +846,14 @@ class PublishApp {
       [
         STRINGS.saveSourceCopies,
         () => {
-          this.run(this.copySources(files, layout, cloudName));
+          this.run(
+            this.copySources(files, layout, cloudName).catch((error: unknown) => {
+              showFailure(error);
+              if (this.layoutHandle === layout) {
+                this.offerCopies(message.textContent, files, layout, cloudName);
+              }
+            }),
+          );
         },
       ],
     ]);

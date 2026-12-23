@@ -323,6 +323,16 @@ export class CloudStorage implements Storage {
     return cloudFile(choice.path, choice.version);
   }
 
+  async latest(choice: CloudChoice): Promise<StoredFile> {
+    const got = await this.client.get(choice.path);
+    if (got === undefined) {
+      throw new Error(STRINGS.cloudMissing(baseName(choice.path)));
+    }
+    this.folder = folderOf(got.path);
+    this.texts.set(`${got.path}\n${got.version}`, got.text);
+    return cloudFile(got.path, got.version);
+  }
+
   nameOf(file: StoredFile): string {
     return isCloudFile(file) ? file.name : this.local.nameOf(file);
   }

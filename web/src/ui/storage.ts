@@ -87,8 +87,11 @@ export interface Storage {
   readonly computer: ComputerStorage;
   // Cloud storage as the host offers it, for the Files tab
   readonly cloud: CloudHost | undefined;
-  // The file in cloud storage the user chose there
+  // The file in cloud storage the user chose to save to there
   cloudFile(choice: CloudChoice): StoredFile | undefined;
+  // The file in cloud storage the user chose to open there, at the version it
+  // is now at, which may be later than when its folder was listed
+  latest(choice: CloudChoice): Promise<StoredFile | undefined>;
   // The file's name, with its extension, as the title and messages show it
   nameOf(file: StoredFile): string;
   // The file's contents, named

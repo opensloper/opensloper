@@ -268,6 +268,10 @@ class CloudPart {
 
   showFile(file: CloudFile | undefined, name: string, modified: boolean): void {
     const moved = file !== undefined && file.path !== this.file?.path;
+    // Save as… was asked of the file shown before, whose name the box still has
+    if (this.naming && (file?.path !== this.file?.path || name !== this.name)) {
+      this.endName();
+    }
     this.file = file;
     this.name = name;
     this.openNow.textContent =

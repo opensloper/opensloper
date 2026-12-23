@@ -35,7 +35,6 @@ import type { CloudChoice } from '../ui/cloudBrowser.ts';
 import { FilesPanel } from '../ui/filesPanel.ts';
 import {
   createStorage,
-  isBrowserFile,
   isCloudFile,
   saveFailed,
   type CloudFile,
@@ -536,7 +535,7 @@ class DesignApp {
       },
       {
         open: (choice) => {
-          this.openChosen(choice);
+          this.run(this.openChosen(choice));
         },
         saving: {
           save: () => {
@@ -1252,11 +1251,14 @@ class DesignApp {
   }
 
   // The Files tab's Open: a pattern in cloud storage
-  private openChosen(choice: CloudChoice): void {
+  private async openChosen(choice: CloudChoice): Promise<void> {
     const files = this.files;
-    const handle = files?.cloudFile(choice);
-    if (files !== undefined && handle !== undefined && this.mayDropChanges()) {
-      this.run(files.read(handle).then(async (file) => this.openFiles([{ file, handle }])));
+    if (files === undefined || !this.mayDropChanges()) {
+      return;
+    }
+    const handle = await files.latest(choice);
+    if (handle !== undefined) {
+      await this.openFiles([{ file: await files.read(handle), handle }]);
     }
   }
 
@@ -2244,7 +2246,9 @@ class DesignApp {
   }
 
   // What a save did: where the pattern now saves to, when that is the other
-  // place, and its measurement file when that stayed behind in cloud storage
+  // place, and its measurement file when that stayed behind in cloud storage,
+  // with a button to copy it, at every save until it is: any message after it
+  // takes the button away
   private showSaved(files: Storage, before: StoredFile | undefined, home: StoredFile, note: string): void {
     const name = files.nameOf(home);
     const keys = shortcutText(this.tables.shortcuts.get('save') ?? '');
@@ -2255,17 +2259,26 @@ class DesignApp {
     }
     const text = note === '' ? saved : `${saved}. ${note}`;
     const set = this.measurementsHandle;
-    // A file downloaded is a new one each time, though saved again
-    const again = home === before || (isBrowserFile(before) && isBrowserFile(home) && before.name === home.name);
-    if (cloudName === undefined || again || isCloudFile(home) || !isCloudFile(set)) {
+    if (cloudName === undefined || isCloudFile(home) || !isCloudFile(set)) {
       showMessage(text);
       return;
     }
-    showActions(`${text}. ${STRINGS.cloudSetLeft(set.name, cloudName)}`, [
+    this.offerSetCopy(`${text}. ${STRINGS.cloudSetLeft(set.name, cloudName)}`, files, home, set);
+  }
+
+  private offerSetCopy(text: string, files: Storage, pattern: StoredFile, set: CloudFile): void {
+    showActions(text, [
       [
         STRINGS.saveSetCopy,
         () => {
-          this.run(this.copySetToComputer(files, home, set));
+          this.run(
+            this.copySetToComputer(files, pattern, set).catch((error: unknown) => {
+              showFailure(error);
+              if (this.patternHandle === pattern && this.measurementsHandle === set) {
+                this.offerSetCopy(status.textContent, files, pattern, set);
+              }
+            }),
+          );
         },
       ],
     ]);
@@ -2286,11 +2299,11 @@ class DesignApp {
     }
     const snapshot = await this.document.read('editor_snapshot');
     const result = await files.write(target, stringField(snapshot, 'measurementsText') ?? '');
-    if (!result.written) {
-      showMessage(writeFailed(result, files.nameOf(target)));
+    if (!isCurrent()) {
       return;
     }
-    if (!isCurrent()) {
+    if (!result.written) {
+      this.offerSetCopy(writeFailed(result, files.nameOf(target)), files, pattern, set);
       return;
     }
     const recorded = stringField(snapshot, 'measurementsFile') ?? '';
