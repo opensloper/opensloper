@@ -215,10 +215,16 @@ export class LayoutDocument {
   }
 
   // Opens the layout or starts one, with the files chosen, by name. Files the
-  // sources name from other folders are found among them by name too.
+  // sources name from other folders are found among them by name too. The
+  // engine places the pieces of a layout it starts with the files it has, so
+  // when more are found it starts again with those at the paths it named.
   async open(files: ReadonlyMap<string, string>, start: LayoutStart): Promise<void> {
     this.current = parseState(await this.engine.call('publish_open', { ...start, files: fileList(files) }));
-    await this.giveMissing(files);
+    const found = await this.giveMissing(files);
+    if ('pattern' in start && found.size > 0) {
+      const all = fileList([...files, ...found]);
+      this.current = parseState(await this.engine.call('publish_open', { ...start, files: all }));
+    }
     this.opened += 1;
     this.changed();
   }
@@ -241,19 +247,19 @@ export class LayoutDocument {
   }
 
   // A pattern found may name a measurement file, needed in turn. Each path
-  // is given once, so a round always gives something new.
-  private async giveMissing(files: ReadonlyMap<string, string>): Promise<void> {
-    const given = new Set<string>();
+  // is given once, so a round always gives something new. The files given, by path.
+  private async giveMissing(files: ReadonlyMap<string, string>): Promise<Map<string, string>> {
+    const given = new Map<string, string>();
     for (;;) {
       const found = this.current.missing.flatMap((path): [string, string][] => {
         const text = files.get(baseName(path));
         return text === undefined || given.has(path) ? [] : [[path, text]];
       });
       if (found.length === 0) {
-        return;
+        return given;
       }
-      for (const [path] of found) {
-        given.add(path);
+      for (const [path, text] of found) {
+        given.set(path, text);
       }
       // Each round needs the files the one before found
       // oxlint-disable-next-line no-await-in-loop

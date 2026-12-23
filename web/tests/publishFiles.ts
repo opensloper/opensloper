@@ -16,6 +16,7 @@ import {
   serveApp,
   standInPickers,
   waitForData,
+  waitForNoProblems,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -23,6 +24,8 @@ import {
 
 const PATTERN = 'patterns/skirt-darts.sloper';
 const MEASUREMENTS = 'patterns/skirt.slm';
+const SKIRT = 'patterns/circle-skirt.sloper';
+const SIZE_TABLE = 'measurements/size-table.slm';
 const LAYOUT = 'cut/skirt.slayout';
 const WRITE_FAILURE = 'Simulated layout write failure';
 // A layout beside a folder of patterns, as the desktop saves one
@@ -131,6 +134,17 @@ try {
   const started = await readOpfs(page, 'patterns/skirt-darts.slayout');
   assert.match(started, /"skirt-darts\.sloper"/u);
   assert.match(started, /"placements": \[\s*\{/u, 'every piece placed, as once its files were found');
+
+  // One whose measurement file is in another folder is read in time for
+  // every piece to be placed (issue #508)
+  await writeOpfs(page, SKIRT, await readFile('../docs/examples/circle-skirt/circle-skirt.sloper', 'utf8'));
+  await writeOpfs(page, SIZE_TABLE, await readFile('../docs/examples/measurements/size-table.slm', 'utf8'));
+  await queuePicks(page, SKIRT);
+  await toolbarButton(page, 'Open…');
+  await page.waitForFunction(
+    () => document.querySelector('.patterns-list li')?.textContent === 'circle-skirt.sloper, size 8',
+  );
+  await waitForNoProblems(page);
 
   // The failed write was asked for
   assert.deepEqual(

@@ -26,6 +26,7 @@ import {
   TIMEOUT_MS,
   waitFor,
   waitForData,
+  waitForNoProblems,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -76,17 +77,6 @@ async function waitForTitle(page: Page, title: string): Promise<void> {
     });
 }
 
-// Every file the layout needs read
-async function waitForAll(page: Page): Promise<void> {
-  await page
-    .waitForFunction(() => document.querySelector('#problem-count')?.textContent === 'No problems', {
-      timeout: TIMEOUT_MS,
-    })
-    .catch(async () => {
-      assert.fail(`waiting for every file: "${await status(page)}"`);
-    });
-}
-
 // A change to the layout: its paper
 async function changePaper(page: Page, paper: string): Promise<void> {
   await page.evaluate(() => {
@@ -122,7 +112,7 @@ try {
   // From the cloud: its home is there, and Ctrl+S saves there
   await openInFilesTab(page, ['mine'], LAYOUT);
   await waitForTitle(page, CLOUD_TITLE);
-  await waitForAll(page);
+  await waitForNoProblems(page);
   assert.equal(await tabShown(page), 'patterns', 'it gives way once a layout is open');
   assert.doesNotMatch(await saveTitle(page), /\)$/u, 'Ctrl+S is not the toolbar’s Save');
   await changePaper(page, 'A3');
@@ -187,7 +177,7 @@ try {
   await page.waitForFunction(() => /^\d+ pages/u.test(document.querySelector('#message')?.textContent ?? ''), {
     timeout: TIMEOUT_MS,
   });
-  await waitForAll(page);
+  await waitForNoProblems(page);
   assert.ok(
     cloud.requests.slice(requests).every((request) => !request.startsWith('GET file?')),
     'found on this computer',
@@ -201,6 +191,8 @@ try {
     () => document.querySelector('.patterns-list li')?.textContent === 'circle-skirt.sloper, size 8',
     { timeout: TIMEOUT_MS },
   );
+  // Read in time for every piece to be placed (issue #508)
+  await waitForNoProblems(page);
   assert.doesNotMatch(await saveTitle(page), /\)$/u, 'Ctrl+S goes to the cloud');
   await changePaper(page, 'A3');
   await pressWithMod(page, 's');
@@ -228,7 +220,7 @@ try {
   const started = await visit(standInPickers);
   await openInFilesTab(started.page, ['mine'], 'mine/circle-skirt.sloper');
   await waitForStatus(started.page, 'Started a layout for circle-skirt.sloper');
-  await waitForAll(started.page);
+  await waitForNoProblems(started.page);
   await pressWithMod(started.page, 's');
   await nameInFilesTab(started.page, 'new');
   await waitForStatus(started.page, 'Saved new.slayout');
@@ -254,7 +246,7 @@ try {
     };
   });
   await openInFilesTab(plain.page, ['mine'], LAYOUT);
-  await waitForAll(plain.page);
+  await waitForNoProblems(plain.page);
   await plain.page.click(SAVE);
   await waitForStatus(plain.page, 'Saved skirt.slayout on this computer');
   await plain.page.click('#message button');

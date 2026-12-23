@@ -31,6 +31,7 @@ import {
   serveApp,
   status,
   waitForData,
+  waitForNoProblems,
   waitForStatus,
   watchProblems,
 } from './browser.ts';
@@ -38,6 +39,7 @@ import {
 const PATTERN = '../docs/examples/skirt-block/skirt-darts.sloper';
 const MEASUREMENTS = '../docs/examples/skirt-block/skirt.slm';
 const OTHER_PATTERN = '../docs/examples/skirt-block/skirt-hem.sloper';
+const SKIRT = '../docs/examples/circle-skirt/circle-skirt.sloper';
 const SIZE_TABLE = '../docs/examples/measurements/size-table.slm';
 
 // A layout of the skirt as saved beside a folder of patterns, whose
@@ -289,6 +291,11 @@ try {
   await input.uploadFile(PATTERN);
   await waitForStatus(page, 'The layout needs skirt.slm');
   assert.match(await page.$eval('#problem-count', (count) => count.textContent), /stop printing/u);
+
+  // Chosen with a measurement file it names in another folder, every piece is placed (issue #508)
+  await input.uploadFile(SKIRT, SIZE_TABLE);
+  await waitForStatus(page, 'Started a layout for circle-skirt.sloper');
+  await waitForNoProblems(page);
 
   await input.uploadFile(PATTERN, MEASUREMENTS);
   await waitForStatus(page, 'Started a layout for skirt-darts.sloper');
