@@ -76,6 +76,7 @@ uses
   Sloper.Tests.Stamps,
   Sloper.Tests.PatternView,
   Sloper.Tests.IconSet,
+  Sloper.Tests.Examples,
   Sloper.Tests.ConvertEdge,
   Sloper.Tests.ConvertPoint,
   Sloper.Tests.MergePoints,

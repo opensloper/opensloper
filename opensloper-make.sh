@@ -1430,6 +1430,15 @@ copy_user_guide() {
   fi
 }
 
+# The user guide's examples, into a download's data folder with their licence,
+# without the fit views, which only the web's drape viewer opens
+copy_examples() {
+  local data=$1
+  cp -R docs/examples "$data/examples"
+  find "$data/examples" -name '*.fitview.json' -delete
+  cp docs/LICENSE "$data/examples/LICENSE"
+}
+
 # The .deb: the programs and data in /usr/lib/opensloper, linked from
 # /usr/bin (the programs find their data from their real path), with the menu
 # entries, icons and file types under /usr/share, which dpkg's triggers
@@ -1554,6 +1563,7 @@ cmd_package() {
       fi
       cp -R data "$root/data"
       copy_user_guide "$root/data"
+      copy_examples "$root/data"
       cp resources/linux/*.desktop "$root/share/applications/"
       cp resources/linux/opensloper.xml "$root/share/mime/packages/"
       # Named as the desktop entries' Icon lines name them
@@ -1576,6 +1586,7 @@ cmd_package() {
       # Code signing takes only programs in MacOS, so the data is a resource
       cp -R data "$bundle/Contents/Resources/data"
       copy_user_guide "$bundle/Contents/Resources/data"
+      copy_examples "$bundle/Contents/Resources/data"
       fetch_ca_bundle "$bundle/Contents/Resources/data"
       copy_openssl_macos "$bundle"
       if command -v rsvg-convert >/dev/null && command -v iconutil >/dev/null; then
@@ -1645,6 +1656,7 @@ EOF
       strip_programs "${programs[@]}"
       cp -R data "$root/data"
       copy_user_guide "$root/data"
+      copy_examples "$root/data"
       fetch_ca_bundle "$root/data"
       copy_openssl_windows "$root"
       write_third_party "$root" "libssl-3-x64.dll and libcrypto-3-x64.dll"

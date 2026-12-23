@@ -51,8 +51,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
-; The user guide of the version before
+; The user guide and examples of the version before
 Type: filesandordirs; Name: "{app}\data\help"
+Type: filesandordirs; Name: "{app}\data\examples"
 
 [Icons]
 Name: "{autoprograms}\OpenSloper"; Filename: "{app}\opensloper-design.exe"

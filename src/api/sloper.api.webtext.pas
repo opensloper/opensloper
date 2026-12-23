@@ -244,7 +244,6 @@ resourcestring
   rsNotALayout = '%s is not a layout (.slayout) or pattern file (.sloper)';
   rsLayoutOpened = 'Opened %s';
   rsPublishExamplesHint = 'Open an example layout';
-  rsPublishExampleCircleSkirt = 'Circle skirt';
   rsLayoutStarted = 'Started a layout for %s';
   rsLayoutNeedsFiles = 'The layout needs %s: open them with the layout or pattern';
   rsFitPagesHint = 'Show every page';
@@ -341,10 +340,6 @@ resourcestring
   rsTabBody = 'Body';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
   rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
-  rsMeasureExamplePerson = 'One person (Sam)';
-  rsMeasureExampleSizeTable = 'Size table: women''s 8 to 16';
-  rsMeasureExampleSkirt = 'Skirt block tutorial';
-  rsMeasureExampleBodice = 'Bodice block tutorial';
   rsMeasureSaveHint = 'Download the measurement file';
   rsMeasureSaveToFileHint = 'Save the measurement set to its file';
   rsMeasureSaveAsHint = 'Save the measurement set to another file';
@@ -391,18 +386,6 @@ resourcestring
   rsSeamlyExport = 'Export';
   rsSeamlyExportFailed = 'Could not export %s: %s';
   rsSeamlyExported = 'Exported %s';
-  // The user guide's example patterns, in the Examples box
-  rsExampleSkirtBlock = 'Skirt block (tutorial)';
-  rsExampleSkirtDarts = 'Skirt block: darts';
-  rsExampleSkirtZip = 'Skirt block: zip';
-  rsExampleSkirtHem = 'Skirt block: hem';
-  rsExampleBodiceBlock = 'Bodice block (tutorial)';
-  rsExampleBodiceFacing = 'Bodice block: facing';
-  rsExampleBodiceButtons = 'Bodice block: buttons';
-  rsExampleBodiceCurvePaths = 'Bodice block with curve paths';
-  rsExampleCircleSkirt = 'Circle skirt';
-  rsExampleToteBag = 'Tote bag';
-  rsExampleCardWallet = 'Card wallet';
   // The Pieces… box's hint while pieces are hidden: one, or more
   rsPiecesBoxHiddenOne = '1 piece hidden';
   rsPiecesBoxHiddenMany = '%d pieces hidden';
@@ -428,6 +411,7 @@ implementation
 uses
   Sloper.API.LayoutServer, Sloper.Core.IconSet, Sloper.Core.OutputProfiles, Sloper.Core.Shortcuts,
   Sloper.Core.SvgImport, Sloper.Document.MeasurementDocument, Sloper.Editor.Captions, Sloper.Editor.ContextMenu, Sloper.Editor.DeleteChoice,
+  Sloper.Editor.Examples,
   Sloper.Editor.MaterialList, Sloper.Editor.ObjectList, Sloper.Editor.PropertyRows, Sloper.Editor.SelectionEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Editor.ToolEdits, Sloper.Output.DraftPNG, Sloper.Output.LayoutDocument;
 
@@ -501,12 +485,12 @@ begin
     Sloper.API.WebText.rsFilesSaveAsHint, Sloper.API.WebText.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
     Sloper.API.WebText.rsSavedOnComputer, Sloper.API.WebText.rsCloudSetLeft, Sloper.API.WebText.rsSaveSetCopy,
     Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.API.WebText.rsExamplesHint,
-    Sloper.API.WebText.rsExampleSkirtBlock, Sloper.API.WebText.rsExampleSkirtDarts,
-    Sloper.API.WebText.rsExampleSkirtZip, Sloper.API.WebText.rsExampleSkirtHem,
-    Sloper.API.WebText.rsExampleBodiceBlock, Sloper.API.WebText.rsExampleBodiceFacing,
-    Sloper.API.WebText.rsExampleBodiceButtons, Sloper.API.WebText.rsExampleBodiceCurvePaths,
-    Sloper.API.WebText.rsExampleCircleSkirt, Sloper.API.WebText.rsExampleToteBag,
-    Sloper.API.WebText.rsExampleCardWallet, Sloper.API.WebText.rsExampleMissing, Sloper.API.WebText.rsShowSidePanel,
+    Sloper.Editor.Examples.rsExampleSkirtBlock, Sloper.Editor.Examples.rsExampleSkirtDarts,
+    Sloper.Editor.Examples.rsExampleSkirtZip, Sloper.Editor.Examples.rsExampleSkirtHem,
+    Sloper.Editor.Examples.rsExampleBodiceBlock, Sloper.Editor.Examples.rsExampleBodiceFacing,
+    Sloper.Editor.Examples.rsExampleBodiceButtons, Sloper.Editor.Examples.rsExampleBodiceCurvePaths,
+    Sloper.Editor.Examples.rsExampleCircleSkirt, Sloper.Editor.Examples.rsExampleToteBag,
+    Sloper.Editor.Examples.rsExampleCardWallet, Sloper.API.WebText.rsExampleMissing, Sloper.API.WebText.rsShowSidePanel,
     Sloper.API.WebText.rsHideSidePanel, Sloper.Core.IconSet.rsIconTabProperties, Sloper.Core.IconSet.rsIconTabObjects,
     Sloper.Core.IconSet.rsIconTabVariables, Sloper.Core.IconSet.rsIconTabMeasurements,
     Sloper.Core.IconSet.rsIconTabFeatures, Sloper.Core.IconSet.rsIconTabMaterials,
@@ -551,7 +535,7 @@ begin
     Sloper.Editor.Captions.rsPublishTitle, Sloper.API.WebText.rsPublishOpenHint,
     Sloper.API.WebText.rsPublishOpenFileHint, Sloper.API.WebText.rsLayoutFiles,
     Sloper.API.WebText.rsNotALayout, Sloper.API.WebText.rsLayoutOpened, Sloper.API.WebText.rsPublishExamplesHint,
-    Sloper.API.WebText.rsPublishExampleCircleSkirt, Sloper.API.WebText.rsLayoutStarted,
+    Sloper.API.WebText.rsLayoutStarted,
     Sloper.API.WebText.rsLayoutNeedsFiles, Sloper.Editor.Captions.rsNoProblems, Sloper.Editor.Captions.rsProblemsHint,
     Sloper.Editor.Captions.rsPreviewCover, Sloper.Core.IconSet.rsIconFitPages, Sloper.API.WebText.rsFitPagesHint,
     Sloper.Core.IconSet.rsIconZoomIn, Sloper.API.WebText.rsZoomInHint, Sloper.Core.IconSet.rsIconZoomOut,
@@ -605,9 +589,9 @@ begin
     Sloper.API.WebText.rsPackPiecesHint, Sloper.API.WebText.rsPackedPages, Sloper.API.WebText.rsPacked,
     Sloper.API.WebText.rsPackLeftOut, Sloper.API.WebText.rsProblemCount, Sloper.API.WebText.rsProblemCountBlocking,
     Sloper.Editor.Captions.rsMeasurementsTitle, Sloper.API.WebText.rsMeasureOpenHint,
-    Sloper.API.WebText.rsTabBody, Sloper.API.WebText.rsMeasureExamplesHint, Sloper.API.WebText.rsMeasureExamplePerson,
-    Sloper.API.WebText.rsMeasureExampleSizeTable, Sloper.API.WebText.rsMeasureExampleSkirt,
-    Sloper.API.WebText.rsMeasureExampleBodice, Sloper.API.WebText.rsMeasureSaveHint,
+    Sloper.API.WebText.rsTabBody, Sloper.API.WebText.rsMeasureExamplesHint, Sloper.Editor.Examples.rsMeasureExamplePerson,
+    Sloper.Editor.Examples.rsMeasureExampleSizeTable, Sloper.Editor.Examples.rsMeasureExampleSkirt,
+    Sloper.Editor.Examples.rsMeasureExampleBodice, Sloper.API.WebText.rsMeasureSaveHint,
     Sloper.API.WebText.rsMeasureSaveToFileHint, Sloper.API.WebText.rsMeasureSaveAsHint,
     Sloper.API.WebText.rsMeasureFileChanged, Sloper.API.WebText.rsMeasureSaveRefused,
     Sloper.API.WebText.rsMeasureFiles, Sloper.API.WebText.rsMeasureNotASet, Sloper.API.WebText.rsMeasureOpened,
