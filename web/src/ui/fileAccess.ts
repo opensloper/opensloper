@@ -6,7 +6,7 @@
 // uploading and downloading. Nothing leaves the machine. It is the storage
 // the apps use where the browser has the API (storage.ts).
 import { allRecords, FOLDERS_STORE, putRecord } from './browserStore.ts';
-import type { CopiesResult, FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
+import type { ComputerStorage, CopiesResult, FileAt, FileKind, Found, StoredFile, WriteResult } from './storage.ts';
 import { STRINGS } from './strings.ts';
 
 // The pickers and permissions, which the DOM library does not declare yet
@@ -51,15 +51,9 @@ const LAYOUT_TYPE = (): PickerType => ({
   description: STRINGS.layoutFileType,
   accept: { 'application/json': [LAYOUT_EXTENSION] },
 });
-// Any JSON, as the viewer's own file input takes, since a fit view renamed is still one
-const FIT_VIEW_TYPE = (): PickerType => ({
-  description: STRINGS.drapeViewFileType,
-  accept: { 'application/json': ['.json'] },
-});
 // The pickers remember the folder last used under these
 const PATTERNS_ID = 'patterns';
 const MEASUREMENTS_ID = 'measurements';
-const FIT_VIEWS_ID = 'fit-views';
 
 function isFilePickers(value: object): value is FilePickers {
   return ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker'].every(
@@ -164,7 +158,7 @@ async function storedFolders(): Promise<FileSystemDirectoryHandle[]> {
   return (await allRecords(FOLDERS_STORE)).filter((item) => item instanceof FileSystemDirectoryHandle);
 }
 
-export class FileAccess implements Storage {
+export class FileAccess implements ComputerStorage {
   private readonly pickers: FilePickers;
   // Kept here too, should the browser's storage be closed to the page
   private folders: FileSystemDirectoryHandle[] = [];
@@ -180,7 +174,7 @@ export class FileAccess implements Storage {
     return found === undefined ? undefined : new FileAccess(found);
   }
 
-  get computer(): Storage {
+  get computer(): ComputerStorage {
     return this;
   }
 
@@ -291,23 +285,6 @@ export class FileAccess implements Storage {
     }
   }
 
-  // A fit view; undefined when cancelled
-  async openFitView(startIn: StoredFile | undefined): Promise<FileSystemFileHandle | undefined> {
-    try {
-      const [handle] = await this.pickers.showOpenFilePicker({
-        id: FIT_VIEWS_ID,
-        types: [FIT_VIEW_TYPE()],
-        ...startAt(startIn),
-      });
-      return handle;
-    } catch (error: unknown) {
-      if (cancelled(error)) {
-        return undefined;
-      }
-      throw error;
-    }
-  }
-
   // Where to save a new file; undefined when cancelled
   async chooseSave(
     suggestedName: string,
@@ -356,11 +333,6 @@ export class FileAccess implements Storage {
       }
     }
     return true;
-  }
-
-  // Only cloud storage has the host's pages
-  manageAddress(): undefined {
-    return undefined;
   }
 
   // Only cloud storage holds files by path

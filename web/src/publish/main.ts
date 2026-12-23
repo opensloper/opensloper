@@ -330,11 +330,13 @@ class PublishApp {
         open: (choice) => {
           this.openChosen(choice);
         },
-        save: () => {
-          this.saveHome(false);
-        },
-        saveAs: (choice) => {
-          this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+        saving: {
+          save: () => {
+            this.saveHome(false);
+          },
+          saveAs: (choice) => {
+            this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+          },
         },
         example: (path) => {
           const example = PUBLISH_EXAMPLES().find((entry) => entry.layout === path);

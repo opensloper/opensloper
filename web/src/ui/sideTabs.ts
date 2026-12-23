@@ -40,6 +40,11 @@ export class SideTabs {
     // Nothing to tell until the app listens
   };
 
+  // Hears when the panel folds or unfolds, for a page with a button of its own for it
+  foldChanged: (folded: boolean) => void = () => {
+    // Nothing to tell until the app listens
+  };
+
   constructor(element: HTMLElement, folded: boolean) {
     this.element = element;
     this.folded = folded;
@@ -179,7 +184,8 @@ export class SideTabs {
     return this.openKey;
   }
 
-  private setFolded(folded: boolean): void {
+  setFolded(folded: boolean): void {
+    const changed = this.folded !== folded;
     this.folded = folded;
     this.page.hidden = folded;
     this.element.classList.toggle('folded', folded);
@@ -192,6 +198,9 @@ export class SideTabs {
       section.button.setAttribute('aria-selected', String(shown));
       section.content.element.hidden = !shown;
       section.content.setShown(shown);
+    }
+    if (changed) {
+      this.foldChanged(folded);
     }
   }
 

@@ -7,16 +7,15 @@ import { downloadText } from './download.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from './fileAccess.ts';
 import type {
   BrowserFile,
+  ComputerStorage,
   CopiesResult,
   FileAt,
   FileKind,
   Found,
-  Storage,
   StoredFile,
   WriteResult,
 } from './storage.ts';
 
-const JSON_EXTENSION = '.json';
 const EXTENSIONS: Record<FileKind, string> = {
   pattern: PATTERN_EXTENSION,
   measurements: MEASUREMENTS_EXTENSION,
@@ -27,8 +26,8 @@ function browserFile(file: StoredFile): BrowserFile | undefined {
   return 'storage' in file && file.storage === 'browser' ? file : undefined;
 }
 
-export class BrowserFiles implements Storage {
-  get computer(): Storage {
+export class BrowserFiles implements ComputerStorage {
+  get computer(): ComputerStorage {
     return this;
   }
 
@@ -75,11 +74,6 @@ export class BrowserFiles implements Storage {
     return (await this.upload([MEASUREMENTS_EXTENSION], false))[0];
   }
 
-  // Any JSON, as the viewer's own file input takes
-  async openFitView(): Promise<StoredFile | undefined> {
-    return (await this.upload([JSON_EXTENSION], false))[0];
-  }
-
   // The file is named now and downloaded when written
   async chooseSave(suggestedName: string, kind: FileKind): Promise<StoredFile | undefined> {
     const extension = EXTENSIONS[kind];
@@ -120,11 +114,6 @@ export class BrowserFiles implements Storage {
       downloadText(name, text);
     }
     return 'done';
-  }
-
-  // Only cloud storage has the host's pages
-  manageAddress(): undefined {
-    return undefined;
   }
 
   // Only cloud storage holds files by path

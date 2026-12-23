@@ -26,7 +26,6 @@ const EXAMPLES = '../docs/examples';
 const MANAGE = '/files/';
 // Design and Publish have it in the Files tab, Measurements still in the toolbar
 const MANAGE_FILE_TAB = '.files-manage-file';
-const MANAGE_FILE = '#toolbar button[title^="Open this file\'s page in cloud storage"]';
 
 const cloud = new FakeCloud();
 cloud.write(
@@ -135,7 +134,8 @@ try {
   await layoutPage.close();
   const setPage = await visit(measurements.port, 'mine/size-table.slm');
   await waitForStatus(setPage, 'Opened size-table.slm');
-  await setPage.click(MANAGE_FILE);
+  await showFilesTab(setPage);
+  await setPage.click(MANAGE_FILE_TAB);
   assert.deepEqual(await opened(setPage), ['/files/?path=mine%2Fsize-table.slm'], 'at the set');
   await setPage.close();
 

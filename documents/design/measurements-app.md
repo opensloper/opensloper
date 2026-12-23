@@ -43,7 +43,7 @@ Front, back and side outlines drawn by us (no third-party images, so no licence 
 
 ## Side tabs
 
-Agreed, not built yet (issue #504): the panel beside the table becomes side tabs, Body (the figure and the catalogue) and Files (see The Files tab in the [Design app](design-app.md)).
+The web app's panel beside the table is side tabs, Body (the figure and the catalogue) and Files. The desktop's is agreed, not built yet (issue #504; see The Files tab in the [Design app](design-app.md)).
 
 ## Editing
 

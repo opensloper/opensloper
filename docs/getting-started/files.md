@@ -49,12 +49,12 @@ window](../drape/index.md). Like a layout, it reads the patterns when it opens.
 
 ## Saving in the web app
 
-In the web Design and Publish apps the toolbar's **Open…**, **Save** and **Save as…** use
-files on your computer. On a site that keeps files for you in the cloud, the
+In the web Design, Publish and Measurements apps the toolbar's **Open…**, **Save**
+and **Save as…** use files on your computer. On a site that keeps files for you in the cloud, the
 **Files** tab, first in the side panel, has its own **Open**, **Save** and
 **Save as…** for those, with your folders there.
 
-- The title shows where the pattern or layout is kept: `shirt.sloper` is on your
+- The title shows where the file is kept: `shirt.sloper` is on your
   computer, and `shirt.sloper (…)`, with the site's name for its storage, is in
   the cloud.
 - **Ctrl+S** (**Cmd+S** on a Mac) saves it there. A new pattern or an example is
@@ -70,7 +70,8 @@ files on your computer. On a site that keeps files for you in the cloud, the
   then the layout's folder, to put them beside it. Browsers other than Chrome
   and Edge download them.
 
-The tab also has the [examples](examples.md), with or without the cloud.
+The tab also has the [examples](examples.md), with or without the cloud. The web
+[drape viewer](../drape/viewer.md) has the tab too, but only opens files.
 
 ## Inside the files
 

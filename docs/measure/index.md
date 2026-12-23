@@ -77,7 +77,12 @@ The measurements app also runs in the browser, as a beta, at
 with nothing to install. It uses the same engine as the desktop app, so files
 open in both.
 
-- **Open** takes a measurement file (`.slm`).
+- **Open** takes a measurement file (`.slm`) from your computer.
+- The side panel has two tabs. **Body** has the body figure and Add From the
+  Catalogue.
+- **Files** has example measurement files. On a site that keeps files for you
+  in the cloud, it opens and saves those too; see
+  [Saving in the web app](../getting-started/files.md#saving-in-the-web-app).
 - The table, the size buttons, Name and Notes, Show in, the body figure and
   Add From the Catalogue work as on the desktop. The keys are the desktop's.
 - **Import…** and **Export…** read and write Seamly2D and Valentina files
@@ -85,10 +90,11 @@ open in both.
   the file.
 - **Check Against Pattern…** reads a pattern once. It is not read again
   when the pattern is saved, as it is on the desktop.
-- The button at the end of the bar over the table hides or shows the side
-  panel, the body figure and Add From the Catalogue.
+- The button over the tabs folds the side panel down to its icons, and opens
+  it again.
 - On a phone, the toolbar shows only its buttons' icons. The side panel
-  starts hidden, and when shown it is under the table: scroll down to it.
+  starts hidden. The button at the end of the bar over the table shows it, under
+  the table.
   **Hide side panel** at its foot hides it again.
 - There is no Preferences window: Show in starts at millimetres.
 - In Chrome and Edge, Save writes back to the file. Other browsers save as a

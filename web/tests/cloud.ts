@@ -19,17 +19,16 @@ import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
   nameInFilesTab,
-  openInDialog,
   openInFilesTab,
   pressWithMod,
   queuePicks,
+  saveAsInFilesTab,
   serveApp,
   showFilesTab,
   standInPickers,
   TIMEOUT_MS,
   waitFor,
   waitForData,
-  waitForDialog,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -245,25 +244,15 @@ try {
   const setProblems = watchProblems(setPage);
   await setPage.goto(`http://127.0.0.1:${String(measurements.port)}/`);
   await waitForData(setPage, 'ready', 'true');
-  await clickToolbar(setPage, 'Open a measurement set or size table (.slm)');
-  await waitForDialog(setPage);
-  await openInDialog(setPage, ['examples', 'examples/measurements'], 'examples/measurements/size-table.slm');
+  await openInFilesTab(setPage, ['examples', 'examples/measurements'], 'examples/measurements/size-table.slm');
   await waitForStatus(setPage, 'Opened size-table.slm');
   const before = cloud.versions('examples/measurements/size-table.slm');
-  await clickToolbar(setPage, 'Save the measurement set to another file');
-  await waitForDialog(setPage);
-  await setPage.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await setPage.$eval('#cloud-name', (box) => {
-    if (box instanceof HTMLInputElement) {
-      box.value = 'mine';
-    }
-  });
-  await setPage.keyboard.press('Enter');
+  await saveAsInFilesTab(setPage, 'mine');
   await waitForStatus(setPage, 'Saved mine.slm');
   assert.equal(cloud.versions('examples/measurements/mine.slm'), 1, 'saved beside the set');
   assert.equal(cloud.versions('examples/measurements/size-table.slm'), before, 'the set opened left alone');
 
-  // Without File System Access, On this computer… uploads
+  // Without File System Access, the toolbar's Open uploads
   await setPage.evaluateOnNewDocument(() => {
     for (const name of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) {
       Object.defineProperty(window, name, { value: undefined });
@@ -271,11 +260,9 @@ try {
   });
   await setPage.reload();
   await waitForData(setPage, 'ready', 'true');
-  await clickToolbar(setPage, 'Open a measurement set or size table (.slm)');
-  await waitForDialog(setPage);
   const [chooser] = await Promise.all([
     setPage.waitForFileChooser({ timeout: TIMEOUT_MS }),
-    setPage.click('.cloud-local'),
+    clickToolbar(setPage, 'Open a measurement set or size table (.slm)'),
   ]);
   await chooser.accept([join(PATTERNS, 'skirt-large.slm')]);
   await waitForStatus(setPage, 'Opened skirt-large.slm');

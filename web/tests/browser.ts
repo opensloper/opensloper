@@ -280,10 +280,19 @@ export async function assertUpdateHidden(page: Page): Promise<void> {
   assert.equal(shown, false, 'no Update button while nothing waits');
 }
 
-// The Examples box comes straight after Open… on the toolbar, in every web app (#459)
-export async function assertExamplesAfterOpen(page: Page): Promise<void> {
-  const before = await page.$eval('#examples', (box) => box.previousElementSibling?.textContent.trim() ?? '');
-  assert.match(before, /^Open/u, `Examples comes straight after Open…, not after "${before}"`);
+// An app opened with nothing to open starts at the Files tab, with its examples there and not in the toolbar
+export async function assertStartsWithExamples(page: Page): Promise<void> {
+  assert.equal(await tabShown(page), 'files', 'the Files tab at the start');
+  assert.ok(await page.$eval('.files-example', (example) => example.checkVisibility()), 'the examples show');
+  assert.equal(await page.$('#examples'), null, 'no Examples box in the toolbar');
+}
+
+// The key of the side panel's open tab, '' while the panel is folded
+export async function tabShown(page: Page): Promise<string> {
+  const tab = await page.$('.side-column [aria-selected="true"]');
+  return tab === null
+    ? ''
+    : tab.evaluate((button) => (button instanceof HTMLElement ? (button.dataset.tab ?? '') : ''));
 }
 
 // Help… at the toolbar's end: About shows the app's name and the version and

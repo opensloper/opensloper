@@ -31,6 +31,11 @@
 .side-column button {
   position: relative;
 }
+/* The open tab's */
+.side-column button.chosen {
+  border-color: #2574d6;
+  background: #e3edf9;
+}
 /* A count on a tab's icon, at its top right */
 .side-badge {
   position: absolute;

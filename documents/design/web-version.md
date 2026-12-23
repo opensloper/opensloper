@@ -31,7 +31,7 @@ The editor runs in the browser, since sending every drag to the server would mak
   - To work out the maps itself, the browser would need the drape file, every pattern and its measurements, the scene, the pieces OBJ, the result and the mesher.
   - A fit view holds what is needed to look, already worked out, and no pattern. So a fit can be shared without the pattern.
 - **Opening.** Open… or a file dropped on the page. Nothing is uploaded.
-  - Where the host offers cloud storage (A storage server, below), Open… is the cloud storage dialog, which lists only fit views, with On this computer… beside it (issue #467). Without it, Open… is the browser's file chooser.
+  - Open… is this computer: the browser's file chooser, as the viewer never writes. The Files tab (below) has the example and, where the host offers cloud storage, the fit views kept there (issues #467 and #504).
   - `?open=PATH` opens a fit view in cloud storage, as in the other apps (Opening from an address, below).
   - It only reads: it has no Save and no Manage file….
   - A name's extension is matched on its end, as `.fitview.json` has two parts.
@@ -278,7 +278,7 @@ The user's settings, at the address `settings` gives: `GET` answers a JSON objec
 
 The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the rest of the desktop's file are left alone.
 
-**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage. In Design and Publish, whose Files tab (below) has its own, it is for a second file, such as a measurement set:
+**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for a second file, such as a pattern's measurement set. The file an app has open is opened and saved in its Files tab (below):
 
 - It says who is signed in. Signed out, it links to the host's sign-in page in a new tab, coming back to the app, and has Try again.
 - It lists a folder's folders and the files of the kinds asked for, with Up. Open takes the file chosen; it is read at the version it was listed at, so a later save conflicts only with a real change.
@@ -293,7 +293,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
   - `current` has a version: changed or restored. The status bar has Open that version and Save as. Opening it asks first when there are changes not saved.
   - This is for each app's own Save: the pattern, the layout and the set. Copies saved with them, and the Design Measurements tab, say why in the status bar only.
 
-**Manage file…**, in the Files tab of Design and Publish and in the other apps' toolbars after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
+**Manage file…**, in the Files tab, opens the host's pages at the file open (`managePage`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
 
 **Opening from an address** (issue #465; `ui/openFromAddress.ts`). A host's own pages link to a file in cloud storage with `?open=PATH` on an app's page, as `/design/?open=mine/shirt.sloper`:
 
@@ -346,7 +346,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 
 ### The Files tab
 
-Built in steps (issue #504). Design and Publish have it. Measurements and the drape viewer do not yet: there Open and Save as go to the cloud storage dialog where the host offers cloud storage, and Examples and Manage file… are in the toolbar.
+Every web app has it (issue #504). The desktop apps do not yet.
 
 **The toolbar is this computer; the Files tab is the cloud.** So a button always goes to the same place, and an app connected to cloud storage can use both without more buttons in the toolbar.
 
@@ -376,7 +376,7 @@ Opening from either part asks before changes not saved are dropped.
 
 - An app that starts with nothing to open (no `?open=`, handed files, tour in the address or work left over) starts with the tab open, so a new user finds the examples. The web apps keep no settings in the browser, so they cannot tell a first start from a later one.
 - Opened so, it gives way to the app's main tab (Properties, Patterns, Body or Pieces) once a file opens or the user starts to work, as by choosing a drawing tool or an object. Opened by the user, it stays.
-- On a narrow screen the panel still starts folded.
+- On a narrow screen the panel still starts folded. The drape viewer's starts open, as it is under the view.
 
 **A file's home** is the place it was opened from or last saved to.
 
@@ -407,7 +407,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 **In the code.**
 
 - The list of folders and files, the sign-in row and Up move from `CloudDialog` to `CloudBrowser` (`ui/cloudBrowser.ts`), which the dialog and the tab both hold.
-- `CloudStorage` gives its storage for the machine as `computer`, which the toolbar's commands call, and the host's cloud storage as `cloud`, for the tab. Reading, writing and `same` go on by the file's kind, so the rest of an app does not ask where a file is.
+- `CloudStorage` gives its storage for the machine as `computer` (`ComputerStorage`, which alone opens a first pattern or layout), which the toolbar's commands call, and the host's cloud storage as `cloud`, for the tab. Reading, writing and `same` go on by the file's kind, so the rest of an app does not ask where a file is.
 - Each app gives `FilesPanel` its examples, the kinds it opens, and what to do for Open, Save, Save as and an example. The panel knows no document.
 
 **By app.**
@@ -415,8 +415,8 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 | App | The tab |
 | --- | --- |
 | Design, Publish | The first of the side tabs |
-| Measurements | The side panel becomes side tabs: Body, with the figure and Add From the Catalogue, and Files. On a narrow screen the panel stays under the table, shown and hidden as now |
-| Drape viewer | The side becomes side tabs: Pieces, with the list and the flat map, and Files. It only reads, so it has no Save, Save as… or Manage file… |
+| Measurements | Side tabs: Body, with the figure and Add From the Catalogue, and Files. On a narrow screen the panel is under the table, its icons in a row, and folds away whole |
+| Drape viewer | Side tabs: Pieces, with the list and the flat map, and Files. On a narrow screen they are under the view. It only reads, so it has no Save, Save as… or Manage file… |
 | Desktop apps | Examples only; see [Design app](design-app.md). Cloud storage there needs signing in from the desktop first |
 
 ## Editor
@@ -706,14 +706,14 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
   - Choosing one shows its details beside the table. **Add or go to it**, a double-click or Enter adds a key the set lacks, with the catalogue's description, or goes to the empty value at its first size.
   - The pattern is not read again when it changes, as the desktop's is, since the page has only the text it was given.
   - It stays while another set is opened, as on the desktop.
-- **Saving** writes the set to its file in browsers with File System Access. Save As picks another file, and Save downloads where the browser has no file picker. The page refuses to overwrite a set that changed on disk since it was read or written.
+- **Saving** writes the set to its file in browsers with File System Access. Save As picks another file, and Save downloads where the browser has no file picker. A set in cloud storage is saved there from the Files tab or with Ctrl+S (The Files tab, above). The page refuses to overwrite a set that changed on disk since it was read or written.
 - **Work in progress and offline use** use the same browser storage and service worker as Design and Publish. A closed tab's unsaved set can be recovered and saved to the file it came from.
 - **The title** names the file, with the modified mark while it has changes. **The status bar** has a message.
 - **Narrow screens** (640 px or less, as a phone's; issue #385). Measurements are most likely typed on a phone, so this page must work there:
   - The page never scrolls sideways. The toolbar, Name and Notes and the bar over the table wrap; a table wider than the screen scrolls in its own box.
   - The toolbar's buttons show only their icons. Their captions stay their names (`aria-label`), and their hints their tooltips.
-  - The side panel starts hidden. Shown, it is under the table, which keeps the screen's height, and the page scrolls down to it.
-  - **Hide side panel** at the panel's foot hides it again and scrolls back to the table, so the button over the table need not be scrolled back to. Wider screens do not show it.
+  - The side panel starts hidden, folded whole. The button at the end of the bar over the table shows it under the table, which keeps the screen's height, and the page scrolls down to it.
+  - **Hide side panel** at the panel's foot hides it again and scrolls back to the table, so the button over the table need not be scrolled back to. Wider screens show neither button.
 - **Name and Notes** are above the table, as on the desktop.
   - Enter, or leaving the field, commits it, as the desktop's `EditingDone`. Each change is one undo step; unchanged text makes none.
   - Escape puts back the set's text.
@@ -732,9 +732,8 @@ The Measurements app's page is at `/measurements/` (`src/measurements/`, as `Slo
   - The current cell keeps its column when the columns change, while that column can still be edited. Its owner hears when it moves to another column (`columnChanged`).
   - The grid's styles are in `ui/listPanel.css`, which the design page links too.
 - **Show in**, over the table at its end as on the desktop, chooses mm, cm or inches. The engine formats the values in it (`FormatMeasure`), so they read as the desktop shows them. It starts at the user's unit when the host gives their settings, else at mm. A change lasts for the session.
-- **The side panel** is on the right, as on the desktop, beside Name and Notes, the bar and the table. The body figure fills it over **Add From the Catalogue**, which is at its foot (`CatalogueBrowser` in `measurements/catalogueBrowser.ts`).
-  - The button at the bar's end hides or shows it, as the Design page's button over its tabs. The desktop has no such button.
-  - It is 430 px wide on a wide screen, and narrows to 280 px with the window, so a tablet keeps it beside the table.
+- **The side panel** is on the right, as on the desktop, beside Name and Notes, the bar and the table. It is side tabs (`SideTabs`), Files and Body. In Body the figure fills the tab over **Add From the Catalogue**, which is at its foot (`CatalogueBrowser` in `measurements/catalogueBrowser.ts`).
+  - It folds to its icons, as in the other apps. Its tab is 390 px wide on a wide screen, and narrows to 240 px with the window, so a tablet keeps it beside the table.
   - A group, a search, and the catalogue's measurements the set does not have yet, as the desktop lists them.
   - Under the list, the details of the measurement chosen in it, else of the table's row: its name, description, how to take it, and its typical range in the unit shown.
   - **Add to the file**, a double-click or Enter adds the one chosen at the end, with its key and description. Its row is chosen at its value, ready to type, and the list's choice is cleared.

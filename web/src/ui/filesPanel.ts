@@ -22,11 +22,16 @@ export interface FilesPanelOptions {
 export interface FilesPanelEvents {
   // Open a file in cloud storage
   open(choice: CloudChoice): void;
+  example(path: string): void;
+  // Undefined for an app that only reads: then there is no Save, Save as… or Manage file…
+  saving: FilesPanelSaving | undefined;
+}
+
+export interface FilesPanelSaving {
   // Save the file open to where it is in cloud storage
   save(): void;
   // Save the file open to another place in cloud storage
   saveAs(choice: CloudChoice): void;
-  example(path: string): void;
 }
 
 function folderOf(path: string): string {
@@ -141,7 +146,7 @@ class CloudPart {
       if (this.file === undefined) {
         this.askName();
       } else {
-        events.save();
+        events.saving?.save();
       }
     });
     this.saveButton.title = STRINGS.filesSaveHint(host.name);
@@ -216,6 +221,7 @@ class CloudPart {
     const fileButtons = make('div');
     fileButtons.className = 'files-buttons';
     fileButtons.append(this.saveButton, this.saveAsButton, this.manageFileButton);
+    fileButtons.hidden = events.saving === undefined;
     const folderButtons = make('div');
     folderButtons.className = 'files-buttons';
     folderButtons.append(this.openButton, this.browser.manageButton);
@@ -313,7 +319,7 @@ class CloudPart {
       this.browser.whereToSave(this.nameBox.value).then((choice) => {
         if (choice !== undefined) {
           this.endName();
-          this.events.saveAs(choice);
+          this.events.saving?.saveAs(choice);
         }
         return undefined;
       }),

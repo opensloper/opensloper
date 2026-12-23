@@ -7,22 +7,23 @@
 // one highlights it. The 3D view (drapeView.ts) draws the copies and the body,
 // coloured by stretch, by ease or by material, with a legend. The chosen
 // piece's flat map, its mesh as drafted, shows under the list (flatMap.ts).
-// Examples… opens the user guide's fit view. Once loaded, the viewer works
-// offline, as the other web apps do.
-// Where the host offers cloud storage (storage.json), Open… is its dialog,
-// with On this computer… beside it, and ?open=PATH opens a fit view kept
-// there, as in the other apps (issue #467). The viewer only reads: it has no
-// Save. Without cloud storage, Open… is the browser's file chooser.
+// The Files tab opens the user guide's fit view and, where the host offers
+// cloud storage (storage.json), those kept there, as ?open=PATH does (issues
+// #467 and #504). Open… is this computer: the browser's file chooser, as the
+// viewer only reads. Once loaded, it works offline, as the other web apps do.
 // Nothing leaves the machine: the file is read in the browser.
 import { Engine } from '../engine/engine.ts';
 import { stringsField } from '../engine/replies.ts';
 import { baseName } from '../ui/download.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
-import { CloudStorage } from '../ui/cloudStorage.ts';
+import type { CloudChoice } from '../ui/cloudBrowser.ts';
+import { FIT_VIEW_EXTENSION } from '../ui/fileAccess.ts';
+import { FilesPanel } from '../ui/filesPanel.ts';
+import { SideTabs } from '../ui/sideTabs.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
-import { createStorage, type Storage, type StoredFile } from '../ui/storage.ts';
+import { createStorage, isCloudFile, type Storage, type StoredFile } from '../ui/storage.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { DRAPE_VIEWS, type DrapeView, ZOOM_STEP } from '../editor/drapeCamera.ts';
 import {
@@ -62,7 +63,8 @@ const toolbar = element('toolbar', HTMLElement);
 const message = element('message', HTMLElement);
 const openInput = element('open-input', HTMLInputElement);
 const empty = element('empty', HTMLElement);
-const piecesTitle = element('pieces-title', HTMLElement);
+const sideElement = element('side', HTMLElement);
+const piecesTab = element('pieces-tab', HTMLElement);
 const pieces = element('pieces', HTMLUListElement);
 const canvas = element('canvas', HTMLCanvasElement);
 const flat = element('flat', HTMLElement);
@@ -176,11 +178,11 @@ const VIEW_CAPTIONS: Record<DrapeView, () => string> = {
 
 class DrapeViewer {
   private readonly engine: Engine;
-  // The host's cloud storage, with the computer beside it; undefined without
-  // one, when Open… is the browser's file chooser
-  private readonly cloud: Storage | undefined;
-  // Where the fit view open came from, where Open… starts next
-  private openedFrom: StoredFile | undefined;
+  private readonly files: Storage | undefined;
+  private readonly side: SideTabs;
+  private readonly filesPanel: FilesPanel;
+  // The Files tab the viewer opened with gives way to Pieces once a fit view opens
+  private filesTabWaits = true;
   private view: FitView | undefined;
   private scene: FitScene | undefined;
   // Undefined when the browser cannot draw in WebGL
@@ -197,22 +199,41 @@ class DrapeViewer {
   // A file is being read and checked
   private busy = false;
 
-  constructor(engine: Engine, cloud: Storage | undefined) {
+  constructor(engine: Engine, files: Storage | undefined) {
     this.engine = engine;
-    this.cloud = cloud;
+    this.files = files;
+    this.side = new SideTabs(sideElement, false);
+    this.filesPanel = new FilesPanel(
+      {
+        cloud: files?.cloud,
+        extensions: [FIT_VIEW_EXTENSION],
+        examples: DRAPE_EXAMPLES().map(({ path, caption }) => [path, caption]),
+        examplesHint: STRINGS.drapeViewExamplesHint,
+      },
+      {
+        open: (choice) => {
+          this.openChosen(choice).catch(showFailure);
+        },
+        example: (path) => {
+          this.openExample(path).catch(showFailure);
+        },
+        saving: undefined,
+      },
+    );
+    // First, so a viewer started with nothing to open shows the example
+    this.side.addSection('files', STRINGS.tabFiles, 'folders', this.filesPanel);
+    this.side.addSection('pieces', STRINGS.tabPieces, 'puzzle', { element: piecesTab, setShown: () => undefined });
+    this.side.opened = () => {
+      this.filesTabWaits = false;
+    };
   }
 
   start(): void {
     toolbar.append(
       iconButton('folder-open', STRINGS.open, STRINGS.drapeViewOpenHint, () => {
-        if (this.cloud === undefined) {
-          openInput.click();
-        } else {
-          this.openStored(this.cloud).catch(showFailure);
-        }
+        openInput.click();
       }),
     );
-    toolbar.append(this.exampleBox());
     try {
       this.view3D = DrapeView3D.create(canvas);
       this.flatMap = FlatMapView.create(flatCanvas);
@@ -256,21 +277,37 @@ class DrapeViewer {
       }
     });
     empty.textContent = STRINGS.drapeViewEmpty;
-    piecesTitle.textContent = STRINGS.drapeViewPieces;
     this.showView();
   }
 
-  // The cloud storage dialog, or On this computer…
-  private async openStored(cloud: Storage): Promise<void> {
-    const chosen = await cloud.openFitView(this.openedFrom);
-    if (chosen !== undefined) {
-      await this.open(await cloud.read(chosen), chosen);
+  // From here on the Files tab asks the storage server, when it shows
+  startFiles(addressed: boolean): void {
+    if (addressed) {
+      this.leaveFilesTab();
+    }
+    this.filesPanel.start();
+  }
+
+  // The Files tab the viewer opened with gives way to Pieces; one the user
+  // opened stays, and a folded panel stays folded
+  private leaveFilesTab(): void {
+    if (this.filesTabWaits) {
+      this.filesTabWaits = false;
+      this.side.turnTo('pieces');
+    }
+  }
+
+  // The Files tab's Open: a fit view in cloud storage
+  private async openChosen(choice: CloudChoice): Promise<void> {
+    const handle = this.files?.cloudFile(choice);
+    if (this.files !== undefined && handle !== undefined) {
+      await this.open(await this.files.read(handle), handle);
     }
   }
 
   // The fit view in cloud storage that the address names (?open=PATH)
   async openAddressed(path: string): Promise<void> {
-    const got = await readAddressed(this.cloud, path, () => {
+    const got = await readAddressed(this.files, path, () => {
       this.openAddressed(path).catch(showFailure);
     });
     if ('file' in got) {
@@ -305,7 +342,6 @@ class DrapeViewer {
         return;
       }
       this.view = parseFitView(text);
-      this.openedFrom = handle;
       this.chosen = -1;
       this.scene = buildFitScene(this.view);
       if (!hasEase(this.view) && this.colourBy === 'ease') {
@@ -313,7 +349,12 @@ class DrapeViewer {
       }
       this.showView();
       this.view3D?.show(this.scene, fitSceneColours(this.view, this.scene, this.colourBy, this.chosen));
-      document.title = `${file.name} — ${STRINGS.drapeViewApp}`;
+      this.leaveFilesTab();
+      const home = isCloudFile(handle) ? handle : undefined;
+      const cloudName = this.files?.cloud?.name ?? '';
+      const name = home === undefined ? file.name : STRINGS.fileInCloud(file.name, cloudName);
+      document.title = `${name} — ${STRINGS.drapeViewApp}`;
+      this.filesPanel.showFile(home, file.name, false);
       showMessage(STRINGS.drapeViewOpened(file.name, this.view.copies.length, this.view.frame));
     } catch (error: unknown) {
       showMessage(STRINGS.drapeViewOpenFailed(file.name, error instanceof Error ? error.message : String(error)));
@@ -324,26 +365,7 @@ class DrapeViewer {
     }
   }
 
-  // The user guide's fit views, fetched from the site as the other apps' examples
-  private exampleBox(): HTMLSelectElement {
-    const box = document.createElement('select');
-    box.id = 'examples';
-    box.title = STRINGS.drapeViewExamplesHint;
-    box.setAttribute('aria-label', STRINGS.drapeViewExamplesHint);
-    box.add(new Option(STRINGS.examples, '', true, true));
-    for (const example of DRAPE_EXAMPLES()) {
-      box.add(new Option(example.caption, example.path));
-    }
-    box.addEventListener('change', () => {
-      const path = box.value;
-      box.value = '';
-      if (path !== '') {
-        this.openExample(path).catch(showFailure);
-      }
-    });
-    return box;
-  }
-
+  // The user guide's fit view, fetched from the site as the other apps' examples
   private async openExample(path: string): Promise<void> {
     const file = await fetchExampleFile(new URL(`examples/${path}`, window.location.href));
     if (file === undefined) {
@@ -519,9 +541,7 @@ async function main(): Promise<void> {
   // Before anything shows its text
   await loadStrings(engine);
   document.title = STRINGS.drapeViewApp;
-  // Only cloud storage changes Open…: on the computer alone the viewer keeps its file chooser
-  const files = await createStorage();
-  const viewer = new DrapeViewer(engine, files instanceof CloudStorage ? files : undefined);
+  const viewer = new DrapeViewer(engine, await createStorage());
   viewer.start();
   toolbar.append(
     helpBox(parseAbout(await engine.call('editor_about')), {
@@ -539,6 +559,7 @@ async function main(): Promise<void> {
   showMessage('');
   document.body.dataset.ready = 'true';
   const path = pathFromAddress();
+  viewer.startFiles(path !== undefined);
   if (path !== undefined) {
     // Undefined without cloud storage, which readAddressed says
     await viewer.openAddressed(path);

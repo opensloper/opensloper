@@ -7,7 +7,9 @@
     <link rel="icon" href="opensloper-drape.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="help.css" />
+    <link rel="stylesheet" href="sidePanel.css" />
     <link rel="stylesheet" href="cloudDialog.css" />
+    <link rel="stylesheet" href="filesPanel.css" />
     <meta name="theme-color" content="#f2f1ed" />
     <style>
       /* As the other web apps' pages */
@@ -68,7 +70,7 @@
       }
       #main {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) clamp(240px, 30vw, 360px);
+        grid-template-columns: minmax(0, 1fr) auto;
         min-height: 0;
       }
       /* Where the draped pieces are drawn; a line saying what to open until a fit view is */
@@ -155,18 +157,23 @@
         outline: 2px dashed #2574d6;
         outline-offset: -8px;
       }
-      #side {
-        overflow-y: auto;
-        border-left: 1px solid #d8d6cf;
+      #side .side-page {
+        width: clamp(200px, 26vw, 320px);
       }
-      #side h2 {
+      /* The Pieces tab: the list over the chosen piece's flat map */
+      #pieces-tab {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      #pieces-tab h2 {
         margin: 0;
         padding: 8px;
         font-size: 13px;
       }
       #pieces {
         margin: 0;
-        padding: 0 4px 8px;
+        padding: 8px 4px;
         list-style: none;
       }
       /* A piece: its colour, its name, and the Fit tab's lines for it */
@@ -219,18 +226,34 @@
         display: none;
       }
       /* A phone's screen: the toolbar's buttons show only their icons, and the
-         pieces list is under the view */
+         side tabs are under the view, their icons in a row */
       @media (max-width: 640px) {
-        button span {
+        #toolbar button img + span {
           display: none;
+        }
+        .group {
+          flex-wrap: wrap;
         }
         #main {
           grid-template-columns: minmax(0, 1fr);
           grid-template-rows: minmax(240px, 1fr) auto;
         }
         #side {
+          flex-direction: column;
           border-left: none;
           border-top: 1px solid #d8d6cf;
+        }
+        #side .side-rail {
+          flex-direction: row;
+          border-right: none;
+          border-bottom: 1px solid #d8d6cf;
+        }
+        #side .side-column {
+          flex-direction: row;
+        }
+        #side .side-page {
+          width: auto;
+          height: 40vh;
         }
       }
     </style>
@@ -248,12 +271,13 @@
         </div>
       </div>
       <div id="side">
-        <h2 id="pieces-title"></h2>
-        <ul id="pieces"></ul>
-        <section id="flat" hidden>
-          <h2 id="flat-title"></h2>
-          <canvas id="flat-canvas"></canvas>
-        </section>
+        <div id="pieces-tab" hidden>
+          <ul id="pieces"></ul>
+          <section id="flat" hidden>
+            <h2 id="flat-title"></h2>
+            <canvas id="flat-canvas"></canvas>
+          </section>
+        </div>
       </div>
     </div>
     <div id="status"><span id="message"></span></div>

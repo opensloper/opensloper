@@ -84,7 +84,7 @@ export type CopiesResult = 'done' | 'cancelled' | 'elsewhere' | 'kept';
 export interface Storage {
   // The storage for this computer alone, which the toolbar's Open and Save
   // use: itself, or the one cloud storage has beside it
-  readonly computer: Storage;
+  readonly computer: ComputerStorage;
   // Cloud storage as the host offers it, for the Files tab
   readonly cloud: CloudHost | undefined;
   // The file in cloud storage the user chose there
@@ -98,18 +98,12 @@ export interface Storage {
 
   // The pickers, each starting beside startIn where it can. Each gives what
   // the user chose, empty or undefined when cancelled.
-  // A pattern, with its measurement file if the user picks that too
-  openPattern(startIn: StoredFile | undefined): Promise<StoredFile[]>;
-  // A layout with its patterns and measurement files, or patterns to start one
-  openLayout(startIn: StoredFile | undefined): Promise<StoredFile[]>;
   // Patterns, or measurement files, to add to a layout
   openSources(kind: 'pattern' | 'measurements', startIn: StoredFile | undefined): Promise<StoredFile[]>;
   // Another pattern, to import its variables
   openOtherPattern(startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
   // A measurement file
   openMeasurements(startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
-  // A fit view, for the drape viewer
-  openFitView(startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
   // Where to save a new file
   chooseSave(suggestedName: string, kind: FileKind, startIn: StoredFile | undefined): Promise<StoredFile | undefined>;
 
@@ -145,9 +139,15 @@ export interface Storage {
   // The file at the path in cloud storage, at its latest version, as a link
   // to the app names it (?open=)
   fileAt(path: string): Promise<FileAt>;
-  // The host's page for the file in cloud storage, for its earlier versions,
-  // moving and deleting; undefined for another file, or a host with no such page
-  manageAddress(file: StoredFile | undefined): URL | undefined;
+}
+
+// This computer's files, where the toolbar's Open chooses what the app
+// opens; in cloud storage the Files tab does
+export interface ComputerStorage extends Storage {
+  // A pattern, with its measurement file if the user picks that too
+  openPattern(startIn: StoredFile | undefined): Promise<StoredFile[]>;
+  // A layout with its patterns and measurement files, or patterns to start one
+  openLayout(startIn: StoredFile | undefined): Promise<StoredFile[]>;
 }
 
 // The storage for this page: the host's cloud storage when it offers one, with the

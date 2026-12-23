@@ -21,11 +21,13 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { isRecord, recordsField, stringField } from '../src/engine/replies.ts';
 import {
-  assertExamplesAfterOpen,
+  assertStartsWithExamples,
   checkHelp,
   launchBrowser,
+  openExample,
   serveApp,
   status,
+  tabShown,
   waitForData,
   waitForStatus,
   watchProblems,
@@ -150,7 +152,8 @@ try {
   await waitForData(page, 'ready', 'true');
   assert.equal(await page.title(), 'OpenSloper Measurements');
   await checkHelp(page, 'OpenSloper Measurements', 'measure/');
-  await assertExamplesAfterOpen(page);
+  await assertStartsWithExamples(page);
+  assert.equal(await page.$('.files-cloud'), null, 'no cloud storage here');
   assert.equal(await page.$('#table input[type=search]'), null, 'no search box before a set is open');
   assert.ok(
     await page.$eval('#set-name', (box) => box instanceof HTMLInputElement && box.disabled),
@@ -499,10 +502,11 @@ try {
   assert.equal((await table(page)).head.length, 3, 'one size: a single Value column');
   assert.ok((await keys(page)).includes('waist_circumference'));
 
-  // Examples…: every example listed is on the site, and one opens over the
+  // The Files tab: every example listed is on the site, and one opens over the
   // imported set once the user agrees to drop it
-  const examples = await page.$$eval('#examples option', (options) =>
-    options.map((option) => option.value).filter((value) => value !== ''),
+  assert.equal(await tabShown(page), 'body', 'the Files tab gave way once a set was open');
+  const examples = await page.$$eval('.files-example', (buttons) =>
+    buttons.map((button) => (button instanceof HTMLElement ? (button.dataset.example ?? '') : '')),
   );
   assert.equal(examples.length, 4);
   for (const example of examples) {
@@ -513,29 +517,29 @@ try {
   page.once('dialog', (dialog) => {
     void dialog.accept();
   });
-  await page.select('#examples', 'measurements/person.slm');
+  await openExample(page, 'measurements/person.slm');
   await waitForStatus(page, 'Opened person.slm');
   assert.equal(await page.title(), 'person.slm — OpenSloper Measurements');
   assert.equal(await page.$eval('#set-name', (field) => (field instanceof HTMLInputElement ? field.value : '')), 'Sam');
-  assert.equal(
-    await page.$eval('#examples', (select) => (select instanceof HTMLSelectElement ? select.value : '')),
-    '',
-  );
+  assert.equal(await tabShown(page), 'files', 'the tab the user opened stays');
+  // Back in Body, the figure is drawn at its size, with the new set's measurements
+  await page.click('.side-column [data-tab="body"]');
+  await page.waitForFunction(() => {
+    const image = document.querySelector('.body-figure img');
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0 && image.offsetHeight > 0;
+  });
 
-  // Beside the table, the side panel hides and shows again
-  assert.equal(await page.$eval('#side-toggle', (button) => button.getAttribute('aria-expanded')), 'true');
-  assert.ok(
-    await page.$eval('#side-hide', (button) => button instanceof HTMLElement && button.offsetHeight === 0),
-    'the button at the foot of the panel is only for narrow screens',
-  );
+  // Beside the table, the side panel folds to its icons and opens again
+  for (const button of ['#side-toggle', '#side-hide']) {
+    // oxlint-disable-next-line no-await-in-loop
+    const visible = await page.$eval(button, (each) => each.checkVisibility());
+    assert.equal(visible, false, `${button} is only for narrow screens`);
+  }
   const besideWidth = await tableWidth(page);
-  await page.click('#side-toggle');
-  assert.ok(
-    await page.$eval('#side', (element) => element instanceof HTMLElement && element.offsetHeight === 0),
-    'the side panel is hidden',
-  );
+  await page.click('.side-rail > button');
+  assert.equal(await page.$eval('.side-page', (each) => each.checkVisibility()), false, 'the side panel is folded');
   assert.ok((await tableWidth(page)) > besideWidth, 'the table takes the width of the panel');
-  await page.click('#side-toggle');
+  await page.click('.side-rail > button');
   assert.equal(await tableWidth(page), besideWidth);
 
   // On a phone's screen (issue #385) the page fits its width, the toolbar's
@@ -546,8 +550,12 @@ try {
   await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await phone.goto(`http://127.0.0.1:${String(app.port)}/`);
   await waitForData(phone, 'ready', 'true');
-  await phone.select('#examples', 'measurements/size-table.slm');
+  assert.equal(await phone.$eval('#side', (each) => each.checkVisibility()), false, 'the side panel starts hidden');
+  await phone.click('#side-toggle');
+  await openExample(phone, 'measurements/size-table.slm');
   await waitForStatus(phone, 'Opened size-table.slm');
+  assert.equal(await tabShown(phone), 'body', 'Body under the table once a set is open');
+  await phone.click('#side-hide');
   const fitsWidth = async (): Promise<boolean> =>
     phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   assert.ok(await fitsWidth(), 'the page fits the width of a phone');
@@ -566,7 +574,7 @@ try {
   assert.equal(await phone.$eval('#side-toggle', (button) => button.getAttribute('aria-expanded')), 'false');
   assert.ok(
     await phone.$eval('#side', (element) => element instanceof HTMLElement && element.offsetHeight === 0),
-    'the side panel starts hidden',
+    'the side panel is hidden',
   );
   await phone.click('#side-toggle');
   assert.ok(await fitsWidth(), 'the shown panel fits the width');

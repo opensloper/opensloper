@@ -5,13 +5,13 @@
 // toolbar turns it, colours it by stretch, ease or material with a legend,
 // and hides the body, and a fit view with neither body nor ease offers
 // neither. A piece chosen shows its flat map, its mesh as drafted. The
-// guide's example opens from Examples…, and the viewer works offline. A file the engine finds is not a valid fit
+// guide's example opens from the Files tab, and the viewer works offline. A file the engine finds is not a valid fit
 // view, or whose name is not JSON, is refused with the open one kept, and
 // a file dropped on the page opens as Open… does. SCREENSHOT, as in
 // design.ts, keeps the page at the end.
 // With cloud storage, on the stand-in server (fakeCloud.ts, issue #467),
-// Open… is its dialog, which lists fit views only, and On this computer…
-// opens one from the machine; ?open=PATH opens one kept there, says a file
+// the Files tab lists its fit views only and opens one, with nothing to save
+// it with, and Open… is still the machine's; ?open=PATH opens one kept there, says a file
 // of another kind, and signed out, Sign in comes back with the path. With
 // none, ?open= says the site has no cloud storage.
 import assert from 'node:assert/strict';
@@ -22,19 +22,18 @@ import type { Browser, Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
   assertUpdateHidden,
-  assertExamplesAfterOpen,
+  assertStartsWithExamples,
   checkHelp,
   launchBrowser,
-  openInDialog,
-  queuePicks,
+  openExample,
+  openInFilesTab,
   serveApp,
-  standInPickers,
+  showFilesTab,
   status,
+  tabShown,
   waitForData,
-  waitForDialog,
   waitForStatus,
   watchProblems,
-  writeOpfs,
 } from './browser.ts';
 
 // A copy of the format's example (Sloper.Core.FileInfo)
@@ -119,15 +118,14 @@ async function pressed(page: Page): Promise<string[]> {
   return page.$$eval('#pieces button', (buttons) => buttons.map((button) => button.getAttribute('aria-pressed') ?? ''));
 }
 
-const OPEN_HINT = 'Open a fit view (.fitview.json), which the drape app exports';
 const CLOUD_VIEW = 'mine/skirt.fitview.json';
 
 function address(port: number, path: string): string {
   return `http://127.0.0.1:${String(port)}/?open=${encodeURIComponent(path)}`;
 }
 
-// Fit views in cloud storage: opened through its dialog and by address
-async function cloudFitViews(browser: Browser): Promise<void> {
+// Fit views in cloud storage: opened in the Files tab and by address
+async function cloudFitViews(browser: Browser, bare: string): Promise<void> {
   const cloud = new FakeCloud();
   cloud.write(CLOUD_VIEW, fitView('Skirt'));
   cloud.write('mine/skirt.sloper', '{}');
@@ -139,36 +137,46 @@ async function cloudFitViews(browser: Browser): Promise<void> {
     const page = await browser.newPage();
     await page.setViewport({ width: 1200, height: 800 });
     watched.push(watchProblems(page));
-    await page.evaluateOnNewDocument(standInPickers);
     await page.goto(at);
     await waitForData(page, 'ready', 'true');
     return page;
   };
   try {
-    // Open… is the dialog, listing fit views and not other files
+    // The Files tab lists fit views and not other files
     const page = await visit(`http://127.0.0.1:${String(cloudApp.port)}/`);
-    await page.click(`#toolbar button[title="${OPEN_HINT}"]`);
-    await waitForDialog(page);
-    await page.waitForSelector('.cloud-list li[data-folder="mine"]');
-    await page.click('.cloud-list li[data-folder="mine"]');
-    await page.waitForSelector(`.cloud-list li[data-path="${CLOUD_VIEW}"]`);
+    await page.waitForSelector('.files-panel .cloud-list li[data-folder="mine"]');
+    await page.click('.files-panel .cloud-list li[data-folder="mine"]');
+    await page.waitForSelector(`.files-panel .cloud-list li[data-path="${CLOUD_VIEW}"]`);
     assert.deepEqual(
-      await page.$$eval('.cloud-list li.cloud-file', (items) => items.map((item) => item.textContent)),
+      await page.$$eval('.files-panel .cloud-list li.cloud-file', (items) => items.map((item) => item.textContent)),
       ['skirt.fitview.json'],
       'only fit views listed',
     );
-    await openInDialog(page, [], CLOUD_VIEW);
+    await openInFilesTab(page, ['mine'], CLOUD_VIEW);
     await waitForStatus(page, 'Opened skirt.fitview.json: 2 pieces at frame 120');
     await waitForData(page, 'pieces', '2');
-    assert.equal(await page.title(), 'skirt.fitview.json — OpenSloper Drape Viewer');
-    // On this computer… opens one from the machine
-    await writeOpfs(page, 'here/bare.fitview.json', bareFitView());
-    await queuePicks(page, 'here/bare.fitview.json');
-    await page.click(`#toolbar button[title="${OPEN_HINT}"]`);
-    await waitForDialog(page);
-    await page.click('.cloud-local');
+    assert.equal(
+      await page.title(),
+      'skirt.fitview.json (Test Cloud) — OpenSloper Drape Viewer',
+      'the title says where',
+    );
+    assert.equal(await tabShown(page), 'pieces');
+    // It only reads: nothing to save with, or to manage the file
+    await showFilesTab(page);
+    assert.equal(await page.$eval('.files-open-now', (line) => line.textContent), `Open now: ${CLOUD_VIEW}`);
+    for (const button of ['.files-save', '.files-save-as', '.files-manage-file']) {
+      // oxlint-disable-next-line no-await-in-loop
+      assert.equal(await page.$eval(button, (each) => each.checkVisibility()), false, `no ${button}`);
+    }
+    // Open… is this computer's file chooser
+    const [chooser] = await Promise.all([
+      page.waitForFileChooser(),
+      page.click('#toolbar button[title^="Open a fit view"]'),
+    ]);
+    await chooser.accept([bare]);
     await waitForStatus(page, 'Opened bare.fitview.json: 1 pieces at frame 80');
-    assert.equal(await page.$('#toolbar button[title="Save"]'), null, 'no Save');
+    assert.equal(await page.title(), 'bare.fitview.json — OpenSloper Drape Viewer');
+    assert.match(await page.$eval('.files-open-now', (line) => line.textContent), /^No file from Test Cloud/u);
     await page.close();
 
     // By address, which loses the parameter
@@ -213,6 +221,37 @@ async function cloudFitViews(browser: Browser): Promise<void> {
   }
 }
 
+// On a phone's screen the side tabs are under the view, and a piece keeps its name
+async function phoneView(browser: Browser, port: number, bare: string): Promise<void> {
+  const phone = await browser.newPage();
+  const problems = watchProblems(phone);
+  await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await phone.goto(`http://127.0.0.1:${String(port)}/`);
+  await waitForData(phone, 'ready', 'true');
+  await assertStartsWithExamples(phone);
+  const input = await phone.$('input#open-input');
+  assert.ok(input);
+  await input.uploadFile(bare);
+  await waitForStatus(phone, 'Opened bare.fitview.json');
+  assert.ok(
+    await phone.evaluate(() => document.documentElement.scrollWidth <= 390 && window.innerWidth <= 390),
+    'the page fits the width of a phone',
+  );
+  assert.ok(
+    await phone.$eval('#side', (side) => {
+      const view = document.querySelector('#view')?.getBoundingClientRect();
+      return view !== undefined && view.height > 200 && side.getBoundingClientRect().top >= view.bottom;
+    }),
+    'the side tabs are under the view',
+  );
+  assert.ok(await phone.$eval('.piece-name', (name) => name.checkVisibility()), "the piece's name shows");
+  if ((process.env.SCREENSHOT ?? '') !== '') {
+    await phone.screenshot({ path: `${process.env.SCREENSHOT ?? ''}-phone.png` });
+  }
+  assert.deepEqual(problems, []);
+  await phone.close();
+}
+
 const folder = await mkdtemp(join(tmpdir(), 'opensloper-drape-'));
 const app = await serveApp({ root: 'out/drape' });
 const browser = await launchBrowser();
@@ -233,9 +272,8 @@ try {
   await waitForData(page, 'ready', 'true');
   assert.equal(await page.title(), 'OpenSloper Drape Viewer');
   await checkHelp(page, 'OpenSloper Drape Viewer', 'drape/viewer/');
-  await assertExamplesAfterOpen(page);
+  await assertStartsWithExamples(page);
   assert.match(await page.$eval('#view', (element) => element.textContent), /Open a fit view, or drop one here/u);
-  assert.equal(await page.$eval('#pieces-title', (element) => element.textContent), 'Pieces');
   const input = await page.$('input#open-input');
   assert.ok(input);
 
@@ -248,6 +286,8 @@ try {
     true,
     'the line saying what to open goes',
   );
+  assert.equal(await tabShown(page), 'pieces', 'the Files tab gives way to Pieces');
+  assert.equal(await page.$eval('.side-title', (element) => element.textContent), 'Pieces');
   assert.deepEqual(await pieceList(page), [
     {
       name: 'skirt Front 1',
@@ -330,10 +370,13 @@ try {
   assert.equal(await page.title(), 'dropped.fitview.json — OpenSloper Drape Viewer');
   assert.ok(!(await page.$eval('body', (body) => body.classList.contains('dropping'))), 'the drop outline goes');
 
-  // The guide's example opens from Examples…
-  await page.select('#examples', 'skirt-block/skirt-block.fitview.json');
+  // The guide's example opens from the Files tab, which the user opened, so it stays
+  await openExample(page, 'skirt-block/skirt-block.fitview.json');
   await waitForStatus(page, 'Opened skirt-block.fitview.json: 3 pieces at frame 120');
   assert.equal(await page.title(), 'skirt-block.fitview.json — OpenSloper Drape Viewer');
+  assert.equal(await tabShown(page), 'files');
+
+  await phoneView(browser, app.port, bare);
 
   // Kept for offline use: with the server gone it still comes, example and all
   await waitForData(page, 'offline', 'true');
@@ -341,7 +384,7 @@ try {
   app.close();
   await page.reload();
   await waitForData(page, 'ready', 'true');
-  await page.select('#examples', 'skirt-block/skirt-block.fitview.json');
+  await openExample(page, 'skirt-block/skirt-block.fitview.json');
   await waitForStatus(page, 'Opened skirt-block.fitview.json: 3 pieces at frame 120');
 
   // SCREENSHOT names a PNG file to keep what the page shows at the end
@@ -349,7 +392,7 @@ try {
     await page.screenshot({ path: `${process.env.SCREENSHOT ?? ''}.png` });
   }
   assert.deepEqual(problems, [], `no page errors; status ${await status(page)}`);
-  await cloudFitViews(browser);
+  await cloudFitViews(browser, bare);
   console.log('Drape viewer passed, with cloud storage');
 } finally {
   await browser.close();
