@@ -125,6 +125,17 @@ export async function bodyData(page: Page, name: string): Promise<string> {
   return page.$eval('body', (body, key) => body.dataset[key] ?? '', name);
 }
 
+// The publish app with every file its layout needs read, and every piece placed
+export async function waitForNoProblems(page: Page): Promise<void> {
+  await page
+    .waitForFunction(() => document.querySelector('#problem-count')?.textContent === 'No problems', {
+      timeout: TIMEOUT_MS,
+    })
+    .catch(async (error: unknown) => {
+      throw new Error(`waiting for no problems: "${await status(page)}"`, { cause: error });
+    });
+}
+
 // Waits for a body data value; on a timeout, says what the page showed instead
 export async function waitForData(page: Page, name: string, value: string): Promise<void> {
   try {
