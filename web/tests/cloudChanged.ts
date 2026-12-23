@@ -146,7 +146,9 @@ try {
 
   // Publish: a layout changed there
   const layout = await visit(publish.port, 'mine/skirt.slayout');
-  await layout.page.waitForFunction(() => document.title.startsWith('circle-skirt — '), { timeout: TIMEOUT_MS });
+  await layout.page.waitForFunction(() => document.title.startsWith('circle-skirt (Test Cloud) — '), {
+    timeout: TIMEOUT_MS,
+  });
   await layout.page.click('.side-column button[data-tab="output"]');
   await layout.page.waitForSelector('.output select[name="paper"] option[value="A3"]', { timeout: TIMEOUT_MS });
   await layout.page.select('.output select[name="paper"]', 'A3');

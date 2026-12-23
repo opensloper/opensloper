@@ -56,7 +56,8 @@ export class FilesPanel implements SideTabContent {
     this.cloud?.setShown(shown);
   }
 
-  // The file open, the name to suggest for it, and whether it has changes not saved
+  // The file open, the name to suggest for it ('' while nothing is open to
+  // save), and whether it has changes not saved
   showFile(file: StoredFile | undefined, name: string, modified: boolean): void {
     this.cloud?.showFile(isCloudFile(file) ? file : undefined, name, modified);
   }
@@ -64,6 +65,11 @@ export class FilesPanel implements SideTabContent {
   // The folder listed again, as after a save
   refresh(): void {
     this.cloud?.refresh();
+  }
+
+  // The folder of a file there, as of the pattern a new layout is for, which is saved beside it
+  showFolderOf(file: CloudFile): void {
+    this.cloud?.showFolder(folderOf(file.path));
   }
 
   // Asks for a name to save under, in the folder shown
@@ -263,11 +269,17 @@ class CloudPart {
         ? STRINGS.filesNoneOpen(this.host.name)
         : `${STRINGS.filesOpenNow(file.path)}${modified ? ` ${STRINGS.modifiedMark}` : ''}`;
     // The folder of a file newly opened or saved
-    if (moved && this.browser.folder !== folderOf(file.path)) {
-      this.browser.folder = folderOf(file.path);
-      this.refresh();
+    if (moved) {
+      this.showFolder(folderOf(file.path));
     }
     this.showButtons();
+  }
+
+  showFolder(folder: string): void {
+    if (this.browser.folder !== folder) {
+      this.browser.folder = folder;
+      this.refresh();
+    }
   }
 
   askName(): void {
@@ -317,8 +329,8 @@ class CloudPart {
   private showButtons(): void {
     this.nameRow.hidden = !this.naming;
     // A file from there can be saved while signed out, for the answer that says so
-    this.saveButton.disabled = this.naming || (!this.signedIn && this.file === undefined);
-    this.saveAsButton.disabled = this.naming || !this.signedIn;
+    this.saveButton.disabled = this.naming || this.name === '' || (!this.signedIn && this.file === undefined);
+    this.saveAsButton.disabled = this.naming || this.name === '' || !this.signedIn;
     this.manageFileButton.hidden = this.host.manage === undefined || this.file === undefined;
     this.nameBox.disabled = !this.signedIn;
     this.nameButton.disabled = !this.signedIn;

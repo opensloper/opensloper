@@ -5,15 +5,21 @@
 // exports, each file a download; Machine DXF stays a desktop export. The side
 // panel has the Pieces tab, which turns, flips and unplaces the selected
 // piece, places and packs, and holds the tray, and the Problems tab at its
-// foot. The title names the layout, and the status bar has a message and the
+// foot. Its first tab, Files, has cloud storage, where the host offers it, and
+// the examples; the toolbar's Open and Save are this computer's. The title names the layout, and the status bar has a message and the
 // count of problems, which opens the Problems tab. Files are opened and saved
 // through the storage (storage.ts) and given to the engine as text.
 import { LayoutDocument } from '../document/layoutDocument.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import type { CloudChoice } from '../ui/cloudBrowser.ts';
+import { FilesPanel } from '../ui/filesPanel.ts';
 import {
   createStorage,
+  isBrowserFile,
+  isCloudFile,
   saveFailed,
+  type CloudFile,
   type Storage,
   type StoredFile,
   type WriteFailure,
@@ -50,8 +56,6 @@ const ICONS = {
   open: 'folder-open',
   save: 'device-floppy',
   saveAs: 'file-pencil',
-  // Web only: the file's page in cloud storage
-  manage: 'cloud-cog',
   undo: 'arrow-back-up',
   redo: 'arrow-forward-up',
   zoomIn: 'zoom-in',
@@ -62,6 +66,7 @@ const ICONS = {
   exportPdf: 'file-type-pdf',
   exportSvg: 'file-type-svg',
   exportDxf: 'file-vector',
+  filesTab: 'folders',
   patternsTab: 'files',
   piecesTab: 'puzzle',
   materialsTab: 'texture',
@@ -96,6 +101,23 @@ function freeName(name: string, taken: ReadonlySet<string>): string {
   return `${stem}${String(number)}${extension}`;
 }
 
+// The names files are recorded by in the layout's folder, by their paths: their
+// file names, two of the same name kept apart by the next free name. Taken
+// has the names that may not be used, and gains these.
+function plainNames(paths: readonly string[], taken: Set<string>): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const path of paths) {
+    const name = freeName(baseName(path.replaceAll('\\', '/')), taken);
+    names.set(path, name);
+    taken.add(name);
+  }
+  return names;
+}
+
+function movesOf(names: ReadonlyMap<string, string>): Move[] {
+  return [...names].filter(([from, to]) => from !== to).map(([from, to]) => ({ from, to }));
+}
+
 // A file the layout's sources read, recorded at another path
 interface Move {
   from: string;
@@ -104,13 +126,15 @@ interface Move {
 
 // What keeping a layout's files with it did: whether the layout may be
 // saved, whether the user declined to copy its files, what to say, if
-// anything, and the files recorded at other paths, put back when the layout
-// is not saved after all
+// anything, the files recorded at other paths, put back when the layout is
+// not saved after all, and those left in cloud storage by a layout saved on
+// this computer
 interface SourcesKept {
   ok: boolean;
   declined?: boolean;
   note: string;
   moves: Move[];
+  left?: string[];
 }
 
 // The Problems tab's keys, as the desktop's: what a problem names
@@ -236,39 +260,16 @@ class PublishApp {
   // Where the browser lets files be opened and saved in place
   private readonly files: Storage | undefined;
   // The layout's file, once opened from one or saved to one; Save writes it
-  private layoutFile: StoredFile | undefined;
-  // The Manage file… button, there only with cloud storage
-  private manageButton: HTMLButtonElement | undefined;
-
-  private get layoutHandle(): StoredFile | undefined {
-    return this.layoutFile;
-  }
-
-  // The Manage file… button shows for a file in cloud storage when the host has pages for it
-  private set layoutHandle(handle: StoredFile | undefined) {
-    this.layoutFile = handle;
-    if (this.manageButton !== undefined) {
-      this.manageButton.hidden = this.files?.manageAddress(handle) === undefined;
-    }
-  }
-
-  private makeManageButton(): HTMLButtonElement {
-    this.manageButton = this.button('manage', STRINGS.manageFile, STRINGS.manageFileHint, () => {
-      this.manageFile();
-    });
-    this.manageButton.hidden = true;
-    return this.manageButton;
-  }
-
-  // Opens the file's page in cloud storage in a new tab
-  private manageFile(): void {
-    const page = this.files?.manageAddress(this.layoutHandle);
-    if (page !== undefined) {
-      window.open(page, '_blank', 'noopener');
-    }
-  }
+  private layoutHandle: StoredFile | undefined;
+  // The Files tab: cloud storage, where the host offers it, and the examples
+  private readonly filesPanel: FilesPanel;
+  // The Files tab opened with the app, not by the user: it gives way to
+  // Patterns once there is a layout
+  private filesTabWaits = true;
   // The file the paths the layout's sources record start from: the layout's,
-  // or the pattern a new layout was started for
+  // or the pattern a new layout was started for. A layout saved from cloud
+  // storage to this computer leaves them there, so it stays the file there
+  // until they are copied too.
   private sourcesHandle: StoredFile | undefined;
   private saving = false;
   private readonly autosave: Autosave;
@@ -318,7 +319,34 @@ class PublishApp {
       failed: showFailure,
     });
     this.side = new SideTabs(sideElement, window.matchMedia('(max-width: 640px)').matches);
-    // In the desktop's order: patterns in, pieces placed, then output
+    this.filesPanel = new FilesPanel(
+      {
+        cloud: storage?.cloud,
+        extensions: [LAYOUT_EXTENSION, PATTERN_EXTENSION],
+        examples: PUBLISH_EXAMPLES().map(({ layout, caption }) => [layout, caption]),
+        examplesHint: STRINGS.publishExamplesHint,
+      },
+      {
+        open: (choice) => {
+          this.openChosen(choice);
+        },
+        save: () => {
+          this.saveHome(false);
+        },
+        saveAs: (choice) => {
+          this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+        },
+        example: (path) => {
+          const example = PUBLISH_EXAMPLES().find((entry) => entry.layout === path);
+          if (example !== undefined) {
+            this.run(this.openExample(example));
+          }
+        },
+      },
+    );
+    // First, so an app started with nothing to open shows the examples
+    this.side.addSection('files', STRINGS.tabFiles, ICONS.filesTab, this.filesPanel);
+    // Then in the desktop's order: patterns in, pieces placed, then output
     this.patterns = new PatternsTab(this.document, { message: showMessage, failed: showFailure });
     this.side.addSection('patterns', STRINGS.tabPatterns, ICONS.patternsTab, this.patterns);
     this.pieces = new PiecesTab({
@@ -391,6 +419,18 @@ class PublishApp {
     });
     // At the foot of the column, as in every app
     this.side.addSection('problems', STRINGS.tabProblems, ICONS.problemsTab, this.problems, true);
+    this.side.opened = () => {
+      this.filesTabWaits = false;
+    };
+  }
+
+  // The Files tab the app opened with gives way to Patterns; one the user
+  // opened stays, and a folded panel stays folded
+  private leaveFilesTab(): void {
+    if (this.filesTabWaits) {
+      this.filesTabWaits = false;
+      this.side.turnTo('patterns');
+    }
   }
 
   // A command's hint with its keys, when it has some
@@ -424,6 +464,7 @@ class PublishApp {
     if (work === undefined) {
       return;
     }
+    this.leaveFilesTab();
     const name = work.fileName === '' ? STRINGS.untitled : work.fileName;
     showActions(STRINGS.workLeftOver(name, new Date(work.time).toLocaleString()), [
       [
@@ -473,28 +514,27 @@ class PublishApp {
   start(): void {
     // In the desktop's order
     toolbar.append(
-      this.button('open', STRINGS.open, STRINGS.publishOpenHint, () => {
-        if (this.mayOpen()) {
-          this.open();
-        }
-      }),
-      this.exampleBox(),
       this.button(
-        'save',
-        STRINGS.save,
-        this.files === undefined ? STRINGS.layoutSaveHint : STRINGS.layoutSaveToFileHint,
+        'open',
+        STRINGS.open,
+        this.files === undefined ? STRINGS.publishOpenHint : STRINGS.publishOpenFileHint,
         () => {
-          this.run(this.save(false));
+          if (this.mayOpen()) {
+            this.open();
+          }
         },
       ),
+      // Its hint, and Save as's, name the keys while those save to this computer (showState)
+      this.button('save', STRINGS.save, '', () => {
+        this.saveToComputer(false);
+      }),
       // A download asks where to put it anyway
       ...(this.files === undefined
         ? []
         : [
             this.button('saveAs', STRINGS.saveAs, STRINGS.layoutSaveAsHint, () => {
-              this.run(this.save(true));
+              this.saveToComputer(true);
             }),
-            this.makeManageButton(),
           ]),
       divider(),
       this.button('undo', STRINGS.undo, STRINGS.undoHint, () => {
@@ -572,8 +612,12 @@ class PublishApp {
   // left is offered
   private async openHanded(): Promise<void> {
     const handed = (await receiveHandedFiles())?.files ?? [];
+    const path = handed.length === 0 ? pathFromAddress() : undefined;
+    if (handed.length > 0 || path !== undefined) {
+      this.leaveFilesTab();
+    }
+    this.filesPanel.start();
     if (handed.length === 0) {
-      const path = pathFromAddress();
       await (path === undefined ? this.offerLeftOver() : this.openAddressed(path));
       return;
     }
@@ -609,25 +653,6 @@ class PublishApp {
     return !this.document.state.modified || window.confirm(STRINGS.layoutDiscardChanges);
   }
 
-  private exampleBox(): HTMLSelectElement {
-    const box = document.createElement('select');
-    box.id = 'examples';
-    box.title = STRINGS.publishExamplesHint;
-    box.setAttribute('aria-label', STRINGS.publishExamplesHint);
-    box.add(new Option(STRINGS.examples, '', true, true));
-    for (const example of PUBLISH_EXAMPLES()) {
-      box.add(new Option(example.caption, example.layout));
-    }
-    box.addEventListener('change', () => {
-      const example = PUBLISH_EXAMPLES().find((entry) => entry.layout === box.value);
-      box.value = '';
-      if (example !== undefined) {
-        this.run(this.openExample(example));
-      }
-    });
-    return box;
-  }
-
   private async openExample(example: ReturnType<typeof PUBLISH_EXAMPLES>[number]): Promise<void> {
     const generation = this.document.generation;
     const files = await Promise.all(
@@ -644,8 +669,23 @@ class PublishApp {
     }
   }
 
-  // With File System Access, the files are chosen in the browser's picker,
-  // starting where the layout is, so they can be saved back to
+  // The Files tab's Open: a layout in cloud storage, or a pattern to start one for
+  private openChosen(choice: CloudChoice): void {
+    const files = this.files;
+    const handle = files?.cloudFile(choice);
+    if (files !== undefined && handle !== undefined && this.mayOpen()) {
+      this.run(files.read(handle).then(async (file) => this.openFiles([{ file, handle }])));
+    }
+  }
+
+  // Where the pickers start: beside the sources, or the layout when those are in cloud storage
+  private get startIn(): StoredFile | undefined {
+    return isCloudFile(this.sourcesHandle) ? this.layoutHandle : this.sourcesHandle;
+  }
+
+  // The toolbar's Open and Ctrl+O: files on this computer. With File System
+  // Access they are chosen in the browser's picker, starting where the layout
+  // is, so they can be saved back to
   private open(): void {
     const files = this.files;
     if (files === undefined) {
@@ -653,8 +693,8 @@ class PublishApp {
       return;
     }
     this.run(
-      files
-        .openLayout(this.sourcesHandle)
+      files.computer
+        .openLayout(this.startIn)
         .then(async (handles) =>
           this.openFiles(
             await Promise.all(handles.map(async (handle) => ({ file: await files.read(handle), handle }))),
@@ -663,32 +703,85 @@ class PublishApp {
     );
   }
 
-  // Writes the layout to its file, or one the user chooses for a new one or
-  // with Save As; without File System Access it is downloaded, and the
-  // browser asks where or puts it in Downloads. Only the text written counts
-  // as saved, so a change made meanwhile keeps the layout modified.
-  private async save(saveAs: boolean): Promise<void> {
+  // The layout's file when its home is in cloud storage. One the work in
+  // progress kept is none while the host has no cloud storage to give, as
+  // offline: it is then saved to this computer.
+  private get cloudHome(): CloudFile | undefined {
+    return this.files?.cloud !== undefined && isCloudFile(this.layoutHandle) ? this.layoutHandle : undefined;
+  }
+
+  // The pattern in cloud storage a layout not saved yet was started for: it
+  // is saved beside it, so the two are not parted
+  private get cloudPattern(): CloudFile | undefined {
+    return this.files?.cloud !== undefined && this.layoutHandle === undefined && isCloudFile(this.sourcesHandle)
+      ? this.sourcesHandle
+      : undefined;
+  }
+
+  // Whether Ctrl+S saves to cloud storage
+  private get savesToCloud(): boolean {
+    return this.cloudHome !== undefined || this.cloudPattern !== undefined;
+  }
+
+  // Ctrl+S and Ctrl+Shift+S: the layout to its home, the place it was opened
+  // from or last saved to. One with none yet is saved to this computer, or,
+  // started for a pattern in cloud storage, beside that, under a name asked for.
+  private saveHome(saveAs: boolean): void {
+    const home = this.cloudHome;
+    const pattern = this.cloudPattern;
+    if (home !== undefined && !saveAs) {
+      this.run(this.saveTo(async () => Promise.resolve(home)));
+    } else if (home !== undefined || pattern !== undefined) {
+      this.side.open('files');
+      if (pattern !== undefined) {
+        this.filesPanel.showFolderOf(pattern);
+      }
+      this.filesPanel.askName();
+    } else {
+      this.saveToComputer(saveAs);
+    }
+  }
+
+  // The toolbar's Save and Save as, always to this computer: to the
+  // layout's file when it is here, else to one the user chooses. Without File
+  // System Access it is downloaded, and the browser asks where or puts it in
+  // Downloads.
+  private saveToComputer(saveAs: boolean): void {
     const name = `${this.baseName()}${LAYOUT_EXTENSION}`;
-    const files = this.files;
-    if (files === undefined) {
-      downloadText(name, await this.document.save());
-      showMessage(STRINGS.downloaded(name));
+    if (this.files === undefined) {
+      this.run(
+        this.document.save().then((text) => {
+          downloadText(name, text);
+          showMessage(STRINGS.downloaded(name));
+          return undefined;
+        }),
+      );
       return;
     }
-    if (this.saving) {
+    const home = saveAs || isCloudFile(this.layoutHandle) ? undefined : this.layoutHandle;
+    this.run(this.saveTo(async ({ computer }) => home ?? computer.chooseSave(name, 'layout', this.startIn)));
+  }
+
+  // Writes the layout to the file chosen, which becomes its home. Only the
+  // text written counts as saved, so a change made meanwhile keeps the layout
+  // modified.
+  private async saveTo(choose: (files: Storage) => Promise<StoredFile | undefined>): Promise<void> {
+    const files = this.files;
+    if (files === undefined || this.saving) {
       return;
     }
     this.saving = true;
     const generation = this.document.generation;
+    const home = this.layoutHandle;
+    const toCloud = this.savesToCloud;
     try {
-      // Leave to write is asked while the click still counts
-      let handle = saveAs ? undefined : this.layoutHandle;
-      if (handle !== undefined && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
+      const handle = await choose(files);
+      if (handle === undefined || this.document.generation !== generation) {
         return;
       }
-      handle ??= await files.chooseSave(name, 'layout', this.sourcesHandle);
-      if (handle === undefined || this.document.generation !== generation) {
+      // Leave to write is asked while the click still counts
+      if (handle === home && !(await files.mayWrite(handle))) {
+        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       // Its files first, so a layout is not left without them when they cannot be saved
@@ -705,16 +798,110 @@ class PublishApp {
         this.showSaveFailed(files, result, files.nameOf(handle));
         return;
       }
+      if (this.document.generation !== generation) {
+        // Another layout was opened meanwhile, which this is no longer the file of
+        return;
+      }
       await this.document.saved(text);
       this.layoutHandle = result.file;
-      this.sourcesHandle = result.file;
+      if (kept.left === undefined) {
+        this.sourcesHandle = result.file;
+      }
       this.document.fileName = files.nameOf(result.file);
       this.showState();
-      const saved = STRINGS.saved(files.nameOf(result.file));
-      showMessage(kept.note === '' ? saved : `${saved}. ${kept.note}`);
+      this.filesPanel.refresh();
+      this.showSaved(files, home, result.file, toCloud, kept);
     } finally {
       this.saving = false;
     }
+  }
+
+  // What a save did: where Ctrl+S now saves the layout, when that has
+  // changed (toCloud says where it did), and the files that stayed behind in
+  // cloud storage, with a button to copy them
+  private showSaved(
+    files: Storage,
+    before: StoredFile | undefined,
+    home: StoredFile,
+    toCloud: boolean,
+    kept: SourcesKept,
+  ): void {
+    const name = files.nameOf(home);
+    const keys = shortcutText(this.shortcuts.get('save') ?? '');
+    const cloudName = files.cloud?.name;
+    let saved = STRINGS.saved(name);
+    if (cloudName !== undefined && toCloud !== isCloudFile(home)) {
+      saved = isCloudFile(home) ? STRINGS.savedInCloud(name, cloudName, keys) : STRINGS.savedOnComputer(name, keys);
+    }
+    const text = kept.note === '' ? saved : `${saved}. ${kept.note}`;
+    const left = kept.left ?? [];
+    // A file downloaded is a new one each time, though saved again
+    const again = home === before || (isBrowserFile(before) && isBrowserFile(home) && before.name === home.name);
+    if (cloudName === undefined || again || left.length === 0) {
+      showMessage(text);
+      return;
+    }
+    this.offerCopies(`${text}. ${STRINGS.cloudSourcesLeft(cloudName, left)}`, files, home, cloudName);
+  }
+
+  private offerCopies(text: string, files: Storage, layout: StoredFile, cloudName: string): void {
+    showActions(text, [
+      [
+        STRINGS.saveSourceCopies,
+        () => {
+          this.run(this.copySources(files, layout, cloudName));
+        },
+      ],
+    ]);
+  }
+
+  // The files a layout on this computer left in cloud storage copied beside
+  // it, as the app has them. They are recorded by their names already, so the
+  // layout needs no change.
+  private async copySources(files: Storage, layout: StoredFile, cloudName: string): Promise<void> {
+    const generation = this.document.generation;
+    const isCurrent = (): boolean => this.document.generation === generation && this.layoutHandle === layout;
+    if (!isCurrent()) {
+      return;
+    }
+    let copied: string[] = [];
+    let others: string[] = [];
+    const result = await files.writeBeside(
+      layout,
+      async () => {
+        const [used, texts] = await Promise.all([this.usedPaths(), this.sourceTexts()]);
+        const copies = new Map<string, string>();
+        for (const path of used) {
+          const text = texts.get(path);
+          // A path that leads elsewhere, as one brought back by an undo, has no place beside the layout
+          if (text !== undefined && baseName(path) === path) {
+            copies.set(path, text);
+          }
+        }
+        copied = [...copies.keys()];
+        return isCurrent() ? copies : new Map<string, string>();
+      },
+      (names) => {
+        others = names;
+        return window.confirm(STRINGS.sourceCopiesReplace(names, cloudName));
+      },
+    );
+    if (!isCurrent() || result === 'cancelled') {
+      return;
+    }
+    if (result === 'done') {
+      if (this.document.state.missing.length === 0) {
+        this.sourcesHandle = layout;
+      }
+      showMessage(STRINGS.sourceCopiesSaved(copied));
+      return;
+    }
+    this.offerCopies(
+      result === 'kept' ? STRINGS.sourceCopiesKept(others) : STRINGS.sourceCopiesElsewhere(files.nameOf(layout)),
+      files,
+      layout,
+      cloudName,
+    );
   }
 
   // A save of the file open not done, with Save as, and Open that version
@@ -724,7 +911,7 @@ class PublishApp {
       result,
       name,
       () => {
-        this.run(this.save(true));
+        this.saveHome(true);
       },
       (current) => {
         this.run(this.openCurrent(files, current));
@@ -754,12 +941,12 @@ class PublishApp {
     const generation = this.document.generation;
     const moves: Move[] = [];
     if (files.placeFor(layout, LAYOUT_EXTENSION) === undefined) {
-      return { ok: true, note: '', moves };
+      return isCloudFile(this.sourcesHandle) ? this.leaveSources() : { ok: true, note: '', moves };
     }
-    const used = stringsField(await this.document.read('publish_snapshot'), 'used') ?? [];
+    const used = await this.usedPaths();
     // The name each file is recorded by now, by its first path, and the names taken
-    const names = new Map<string, string>();
     const taken = new Set<string>();
+    const names = plainNames(used, taken);
     const toWrite: string[] = [];
     // A file recorded at another path, kept as one move from its first path
     const move = async (from: string, to: string): Promise<void> => {
@@ -779,14 +966,7 @@ class PublishApp {
     };
     const groups = [used.filter(isSet), used.filter((path) => !isSet(path))];
     // All at once, so a pattern and its set move together and the pattern names it anew
-    for (const path of groups.flat()) {
-      const name = freeName(baseName(path.replaceAll('\\', '/')), taken);
-      names.set(path, name);
-      taken.add(name);
-      if (name !== path) {
-        moves.push({ from: path, to: name });
-      }
-    }
+    moves.push(...movesOf(names));
     await this.document.moveFiles(moves);
     for (const group of groups) {
       // oxlint-disable-next-line no-await-in-loop
@@ -838,6 +1018,28 @@ class PublishApp {
       }
     }
     return { ok: true, note: '', moves };
+  }
+
+  // A layout saved on this computer whose sources are in cloud storage:
+  // each file is recorded by its name, so copies can go beside the layout. One
+  // the app has not got keeps its path, to be found by in cloud storage.
+  private async leaveSources(): Promise<SourcesKept> {
+    const used = await this.usedPaths();
+    const texts = await this.sourceTexts();
+    const names = plainNames(
+      used.filter((path) => texts.has(path)),
+      new Set(used.filter((path) => !texts.has(path))),
+    );
+    const moves = movesOf(names);
+    await this.document.moveFiles(moves);
+    return { ok: true, note: '', moves, ...(used.length === 0 ? {} : { left: [...names.values()] }) };
+  }
+
+  // The files the layout's sources read, by their paths from it, the
+  // measurement files first
+  private async usedPaths(): Promise<string[]> {
+    const used = stringsField(await this.document.read('publish_snapshot'), 'used') ?? [];
+    return [...used.filter(isSet), ...used.filter((path) => !isSet(path))];
   }
 
   // Every file the sources were given, by its path from the layout
@@ -1147,6 +1349,7 @@ class PublishApp {
       }
       return;
     }
+    this.leaveFilesTab();
     const files = new Map<string, string>();
     for (const each of chosen) {
       if (each !== layout) {
@@ -1162,6 +1365,10 @@ class PublishApp {
       this.sourcesHandle = pattern?.handle;
       this.started = { pattern: name, files };
       this.document.fileName = name.replace(/\.[^.]*$/, LAYOUT_EXTENSION);
+      if (isCloudFile(pattern?.handle)) {
+        // Where the layout is saved, unless the user goes elsewhere
+        this.filesPanel.showFolderOf(pattern.handle);
+      }
       this.showState(STRINGS.layoutStarted(name));
     } else {
       await this.document.open(files, { layout: await layout.file.text() });
@@ -1182,7 +1389,16 @@ class PublishApp {
     const state = this.document.state;
     const name = state.name || this.document.fileName;
     const mark = state.modified ? `${STRINGS.modifiedMark} ` : '';
-    document.title = name === '' ? STRINGS.publishName : `${mark}${name} — ${STRINGS.publishName}`;
+    // A layout in cloud storage says so, as Ctrl+S then saves it there
+    const home = this.cloudHome;
+    const shown = home === undefined ? name : STRINGS.fileInCloud(name, this.files?.cloud?.name ?? '');
+    document.title = name === '' ? STRINGS.publishName : `${mark}${shown} — ${STRINGS.publishName}`;
+    this.showSaveHints();
+    this.filesPanel.showFile(
+      home,
+      this.document.fileName === '' ? '' : `${this.baseName()}${LAYOUT_EXTENSION}`,
+      state.modified,
+    );
     this.enableCommands();
     if (state.missing.length > 0) {
       showMessage(STRINGS.layoutNeedsFiles(state.missing));
@@ -1205,6 +1421,21 @@ class PublishApp {
     problemCount.title = state.problems.length > 0 ? STRINGS.problemsHint : '';
     this.showPieces();
     this.showProblems();
+  }
+
+  // The toolbar's Save and Save as name the keys only while those do the same
+  private showSaveHints(): void {
+    const inCloud = this.savesToCloud;
+    const saveHint = this.files === undefined ? STRINGS.layoutSaveHint : STRINGS.layoutSaveToFileHint;
+    for (const [name, text] of [
+      ['save', saveHint],
+      ['saveAs', STRINGS.layoutSaveAsHint],
+    ] as const) {
+      const button = this.buttons.get(name);
+      if (button !== undefined) {
+        button.title = inCloud ? text : this.hint(text, name);
+      }
+    }
   }
 
   private showPieces(): void {
@@ -1281,6 +1512,13 @@ class PublishApp {
     );
     if (found !== undefined) {
       event.preventDefault();
+      if (found[1] === 'save' || found[1] === 'saveAs') {
+        // To the layout's home, which the toolbar's buttons may not be
+        if (this.document.fileName !== '') {
+          this.saveHome(found[1] === 'saveAs');
+        }
+        return;
+      }
       const button = this.buttons.get(found[1]);
       if (button !== undefined && !button.disabled) {
         button.click();

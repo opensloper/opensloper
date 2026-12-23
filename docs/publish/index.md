@@ -82,14 +82,17 @@ both.
 - **Open** takes a layout together with its patterns and measurement files,
   or patterns alone to start a layout. The app asks for any file the layout
   still needs.
+- The **Files** tab has the example layout and, on a site that keeps files for
+  you, those in the cloud; see [Saving in the web
+  app](../getting-started/files.md#saving-in-the-web-app).
 - The keys are the desktop's.
-- The tabs are the desktop's, but there is no Claude tab.
+- The other tabs are the desktop's, but there is no Claude tab.
 - **Print…** opens the PDF in the browser's viewer, or downloads it. Print
   the cover first and check its test square.
 - Export writes PDF, SVG and DXF-AAMA. Machine DXF is on the desktop only.
 - In Chrome and Edge, Save writes back to the layout's file, and Open can
   find the layout's patterns in a folder you choose. Other browsers save as
   a download.
-- Your files stay on your computer. Work you have not saved is kept in the
+- Your files stay on your computer, unless you save them to the cloud. Work you have not saved is kept in the
   browser and offered back next time.
 - Once it has loaded, the app can be installed and works offline.

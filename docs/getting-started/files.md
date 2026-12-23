@@ -49,22 +49,28 @@ window](../drape/index.md). Like a layout, it reads the patterns when it opens.
 
 ## Saving in the web app
 
-In the web Design app the toolbar's **Open…**, **Save** and **Save as…** use
+In the web Design and Publish apps the toolbar's **Open…**, **Save** and **Save as…** use
 files on your computer. On a site that keeps files for you in the cloud, the
 **Files** tab, first in the side panel, has its own **Open**, **Save** and
 **Save as…** for those, with your folders there.
 
-- The title shows where the pattern is kept: `shirt.sloper` is on your
+- The title shows where the pattern or layout is kept: `shirt.sloper` is on your
   computer, and `shirt.sloper (…)`, with the site's name for its storage, is in
   the cloud.
 - **Ctrl+S** (**Cmd+S** on a Mac) saves it there. A new pattern or an example is
   saved on your computer.
+- A layout started for a pattern in the cloud is the exception: Ctrl+S asks for
+  a name and saves it beside the pattern.
 - Saving it to the other place keeps it there from then on. The file you had
   before stays as it was last saved.
 - A pattern from the cloud saved on your computer still uses its measurement
   file in the cloud, until you choose **Save a copy…** in the status bar.
+- A layout from the cloud saved on your computer leaves its patterns and
+  measurement files in the cloud. Choose **Save copies…** in the status bar,
+  then the layout's folder, to put them beside it. Browsers other than Chrome
+  and Edge download them.
 
-The tab also has the [example patterns](examples.md), with or without the cloud.
+The tab also has the [examples](examples.md), with or without the cloud.
 
 ## Inside the files
 

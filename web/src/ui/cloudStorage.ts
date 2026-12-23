@@ -19,6 +19,7 @@ import { managePage, pathFor, type CloudChoice, type CloudHost } from './cloudBr
 import { CloudDialog } from './cloudDialog.ts';
 import {
   isCloudFile,
+  type CopiesResult,
   type FileAt,
   type FileKind,
   type Found,
@@ -509,6 +510,15 @@ export class CloudStorage implements Storage {
   // Cloud storage needs no folder granted: what a file names is found by its path
   async grantFolder(startIn: StoredFile | undefined): Promise<boolean> {
     return isCloudFile(startIn) ? true : this.local.grantFolder(startIn);
+  }
+
+  // Only for a file on this computer: in cloud storage each copy is written where placeFor says
+  async writeBeside(
+    file: StoredFile,
+    texts: () => Promise<ReadonlyMap<string, string>>,
+    replace: (names: string[]) => boolean,
+  ): Promise<CopiesResult> {
+    return this.local.writeBeside(file, texts, replace);
   }
 
   private startFolder(startIn: StoredFile | undefined): string {

@@ -15,9 +15,8 @@ Agreed, but not built.
 **General**
 
 - **The Files tab** (#504): the toolbar's Open and Save for this computer, cloud storage and the examples in a side tab. See The Files tab in [Web version](web-version.md) and [Design app](design-app.md). The steps, one pull request each:
-  1. Web Publish. Web Design has the tab, with the panel the web apps share.
-  2. Web Measurements and the drape viewer.
-  3. The desktop apps, with the bundled examples.
+  1. Web Measurements and the drape viewer. Web Design and Publish have the tab, with the panel the web apps share.
+  2. The desktop apps, with the bundled examples.
 - **Cloud storage in the desktop apps**, in the Files tab. It needs signing in to a host from the desktop, as #503 does.
 - **Translation**, for the community release (see Translation in the overview).
 

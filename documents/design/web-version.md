@@ -278,7 +278,7 @@ The user's settings, at the address `settings` gives: `GET` answers a JSON objec
 
 The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the rest of the desktop's file are left alone.
 
-**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage. In Design, whose Files tab (below) has its own, it is for a second file, such as a measurement set:
+**The cloud storage dialog** (`ui/cloudDialog.ts`) is Open and Save as for cloud storage. In Design and Publish, whose Files tab (below) has its own, it is for a second file, such as a measurement set:
 
 - It says who is signed in. Signed out, it links to the host's sign-in page in a new tab, coming back to the app, and has Try again.
 - It lists a folder's folders and the files of the kinds asked for, with Up. Open takes the file chosen; it is read at the version it was listed at, so a later save conflicts only with a real change.
@@ -293,7 +293,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
   - `current` has a version: changed or restored. The status bar has Open that version and Save as. Opening it asks first when there are changes not saved.
   - This is for each app's own Save: the pattern, the layout and the set. Copies saved with them, and the Design Measurements tab, say why in the status bar only.
 
-**Manage file…**, in Design's Files tab and in the other apps' toolbars after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
+**Manage file…**, in the Files tab of Design and Publish and in the other apps' toolbars after Save as, opens the host's pages at the file open (`manageAddress`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
 
 **Opening from an address** (issue #465; `ui/openFromAddress.ts`). A host's own pages link to a file in cloud storage with `?open=PATH` on an app's page, as `/design/?open=mine/shirt.sloper`:
 
@@ -346,7 +346,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 
 ### The Files tab
 
-Built in steps (issue #504). Design has it. Publish, Measurements and the drape viewer do not yet: there Open and Save as go to the cloud storage dialog where the host offers cloud storage, and Examples and Manage file… are in the toolbar.
+Built in steps (issue #504). Design and Publish have it. Measurements and the drape viewer do not yet: there Open and Save as go to the cloud storage dialog where the host offers cloud storage, and Examples and Manage file… are in the toolbar.
 
 **The toolbar is this computer; the Files tab is the cloud.** So a button always goes to the same place, and an app connected to cloud storage can use both without more buttons in the toolbar.
 
@@ -383,6 +383,7 @@ Opening from either part asks before changes not saved are dropped.
 - It is the `StoredFile` the app already keeps, whose kind says whether it is in cloud storage. So work in progress and files handed to another app keep it with nothing new to store.
 - The title and the tab show it: `shirt.sloper (Cloud)`, with the host's name for its storage. A file on this computer shows only its name.
 - Ctrl+S saves to the home, and Ctrl+Shift+S is Save as there. A file with no home yet, as a new pattern or an example, is saved to this computer.
+- A layout started for a pattern in cloud storage has no file yet either, but Ctrl+S opens the tab's name box in the pattern's folder, so the first save does not part the two. The toolbar's Save is still this computer.
 - Each Save button goes to its own place. When the home is the other place, or there is none, it asks where, as Save as does.
 - Saving to the other place moves the home there, and the status bar says so. The file at the old home stays as it was last saved.
 - A button's hint names Ctrl+S or Ctrl+Shift+S only while the keys do what it does.
@@ -394,7 +395,11 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 - Saved to cloud storage, a pattern's measurement file and a layout's sources are kept beside it, as above.
 - Saved from cloud storage to this computer, they cannot be written beside it unasked, as a page may write only where the user has chosen. The status bar says which are still in cloud storage, when the save has moved or named the file:
   - Design has one, the measurement file. **Save a copy…** asks where, starting beside the pattern, which then uses the copy. If the copy is given another name, the pattern records it, and has a change to save.
-  - Publish may have several. **Save copies…** asks for a folder where the browser has File System Access, and else downloads them.
+  - Publish may have several. **Save copies…** puts them beside the layout (`writeBeside`), and else downloads them:
+    - The save itself records each by its file name, as in cloud storage, so the copies need no change to the layout.
+    - It uses a folder granted before that holds the layout, and else asks for one, which may be a folder over it. One that does not hold the layout is refused, and nothing is written.
+    - A file there of the same text is left. Different ones are replaced after one question; declined, nothing is written.
+    - Until then the sources' files are looked for in cloud storage (`sourcesHandle`), not beside the layout.
 - Until then the app goes on using the cloud's files, and the Measurements tab's Save still writes to the set there. Its hint says so.
 
 **Choosing a second file** keeps the cloud storage dialog, with On this computer… in it: Measurements…, a layout's added patterns and measurement files, importing variables, Find it… and Find them…. These are asked for by what the user is doing, not by place.
