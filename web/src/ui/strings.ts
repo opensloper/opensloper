@@ -398,6 +398,7 @@ export const STRINGS = {
   // The Publish app, as Sloper.Publish.MainForm
   publishName: 'Sloper.Editor.Captions.rsPublishTitle',
   publishOpenHint: 'Sloper.API.WebText.rsPublishOpenHint',
+  publishOpenFileHint: 'Sloper.API.WebText.rsPublishOpenFileHint',
   layoutFiles: 'Sloper.API.WebText.rsLayoutFiles',
   notALayout: (name: string): string => fill('Sloper.API.WebText.rsNotALayout', name),
   layoutOpened: (name: string): string => fill('Sloper.API.WebText.rsLayoutOpened', name),
@@ -417,6 +418,15 @@ export const STRINGS = {
   layoutSaveHint: 'Sloper.API.WebText.rsLayoutSaveHint',
   layoutSaveToFileHint: 'Sloper.API.WebText.rsLayoutSaveToFileHint',
   layoutSaveAsHint: 'Sloper.API.WebText.rsLayoutSaveAsHint',
+  // A layout saved on this computer whose patterns and measurement files are in cloud storage
+  cloudSourcesLeft: (cloud: string, files: string[]): string =>
+    fill('Sloper.API.WebText.rsCloudSourcesLeft', cloud, files.join(', ')),
+  saveSourceCopies: 'Sloper.API.WebText.rsSaveSourceCopies',
+  sourceCopiesSaved: (files: string[]): string => fill('Sloper.API.WebText.rsSourceCopiesSaved', files.join(', ')),
+  sourceCopiesReplace: (files: string[], cloud: string): string =>
+    fill('Sloper.API.WebText.rsSourceCopiesReplace', files.join(', '), cloud),
+  sourceCopiesKept: (files: string[]): string => fill('Sloper.API.WebText.rsSourceCopiesKept', files.join(', ')),
+  sourceCopiesElsewhere: (layout: string): string => fill('Sloper.API.WebText.rsSourceCopiesElsewhere', layout),
   // When files the layout names are not among those the browser lets the page read
   layoutFindFiles: (files: string[]): string => fill('Sloper.API.WebText.rsLayoutFindFiles', files.join(', ')),
   layoutFindFilesButton: 'Sloper.API.WebText.rsLayoutFindFilesButton',

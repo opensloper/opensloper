@@ -5,7 +5,16 @@
 // Where there is no cloud storage the apps upload and download files themselves.
 import { downloadText } from './download.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from './fileAccess.ts';
-import type { BrowserFile, FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
+import type {
+  BrowserFile,
+  CopiesResult,
+  FileAt,
+  FileKind,
+  Found,
+  Storage,
+  StoredFile,
+  WriteResult,
+} from './storage.ts';
 
 const JSON_EXTENSION = '.json';
 const EXTENSIONS: Record<FileKind, string> = {
@@ -103,6 +112,14 @@ export class BrowserFiles implements Storage {
 
   async grantFolder(): Promise<boolean> {
     return Promise.resolve(false);
+  }
+
+  // Each is downloaded, as the file was
+  async writeBeside(_file: StoredFile, texts: () => Promise<ReadonlyMap<string, string>>): Promise<CopiesResult> {
+    for (const [name, text] of await texts()) {
+      downloadText(name, text);
+    }
+    return 'done';
   }
 
   // Only cloud storage has the host's pages

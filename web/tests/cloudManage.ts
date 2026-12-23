@@ -24,7 +24,7 @@ import {
 
 const EXAMPLES = '../docs/examples';
 const MANAGE = '/files/';
-// Design has it in the Files tab, the others still in the toolbar
+// Design and Publish have it in the Files tab, Measurements still in the toolbar
 const MANAGE_FILE_TAB = '.files-manage-file';
 const MANAGE_FILE = '#toolbar button[title^="Open this file\'s page in cloud storage"]';
 
@@ -126,8 +126,11 @@ try {
 
   // Publish and Measurements, at the file open
   const layoutPage = await visit(publish.port, 'mine/skirt.slayout');
-  await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt — '), { timeout: TIMEOUT_MS });
-  await layoutPage.click(MANAGE_FILE);
+  await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt (Test Cloud) — '), {
+    timeout: TIMEOUT_MS,
+  });
+  await showFilesTab(layoutPage);
+  await layoutPage.click(MANAGE_FILE_TAB);
   assert.deepEqual(await opened(layoutPage), ['/files/?path=mine%2Fskirt.slayout'], 'at the layout');
   await layoutPage.close();
   const setPage = await visit(measurements.port, 'mine/size-table.slm');

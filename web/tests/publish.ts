@@ -25,7 +25,6 @@ import type { Page } from 'puppeteer-core';
 import { isMac } from '../src/ui/shortcuts.ts';
 import {
   bodyData,
-  assertExamplesAfterOpen,
   checkHelp,
   launchBrowser,
   pressWithMod,
@@ -272,7 +271,18 @@ try {
   await page.goto(`http://127.0.0.1:${String(app.port)}/`);
   await waitForData(page, 'ready', 'true');
   await checkHelp(page, 'OpenSloper Publish', 'publish/');
-  await assertExamplesAfterOpen(page);
+  // Started with nothing to open, the app shows the Files tab, with the
+  // examples alone where there is no cloud storage
+  assert.deepEqual(
+    await page.$$eval('.side-column [data-tab]', (tabs) =>
+      tabs.slice(0, 2).map((tab) => (tab instanceof HTMLElement ? tab.dataset.tab : '')),
+    ),
+    ['files', 'patterns'],
+    'the Files tab first',
+  );
+  assert.ok(await page.$eval('.files-example', (example) => example.checkVisibility()), 'the examples at the start');
+  assert.equal(await page.$('.files-cloud'), null, 'no cloud storage here');
+  assert.equal(await page.$('#examples'), null, 'no Examples box in the toolbar');
   const input = await page.$('input#open-input');
   assert.ok(input);
 

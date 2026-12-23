@@ -67,7 +67,7 @@ try {
 
   // Publish: a layout with its sources beside it, and a pattern to start a layout for
   const layoutPage = await visit(address(publish.port, 'mine/skirt.slayout'));
-  await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt — '));
+  await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt (Test Cloud) — '));
   await waitForStatus(layoutPage, '21 pages');
   assertForgotten(layoutPage);
   await layoutPage.close();

@@ -239,6 +239,8 @@ resourcestring
   rsSuggestSizeRange = '%s–%s: %s';
   rsDiscardMeasurementEdits = 'The measurement edits in bold are not saved. Drop them?';
   rsPublishOpenHint = 'Open a layout with its patterns and measurement files, or patterns to start a layout';
+  rsPublishOpenFileHint = 'Open a layout on this computer with its patterns and measurement files, or patterns ' +
+    'to start a layout';
   rsLayoutFiles = 'OpenSloper layouts and patterns';
   rsNotALayout = '%s is not a layout (.slayout) or pattern file (.sloper)';
   rsLayoutOpened = 'Opened %s';
@@ -250,8 +252,16 @@ resourcestring
   rsZoomInHint = 'Zoom in on the middle';
   rsZoomOutHint = 'Zoom out from the middle';
   rsLayoutSaveHint = 'Download the layout file';
-  rsLayoutSaveToFileHint = 'Save the layout to its file';
-  rsLayoutSaveAsHint = 'Save the layout to another file';
+  rsLayoutSaveToFileHint = 'Save the layout on this computer';
+  rsLayoutSaveAsHint = 'Save the layout to another file on this computer';
+  // A layout saved on this computer whose patterns and measurement files are in
+  // cloud storage: its name and theirs
+  rsCloudSourcesLeft = 'Still in %s: %s';
+  rsSaveSourceCopies = 'Save copies…';
+  rsSourceCopiesSaved = 'Saved copies of %s';
+  rsSourceCopiesReplace = 'The layout''s folder already has a different %s. Replace with the copies from %s?';
+  rsSourceCopiesKept = 'No copies were saved, as the layout''s folder has a different %s';
+  rsSourceCopiesElsewhere = 'No copies were saved: the folder chosen does not hold %s';
   // When files the layout names are not among those the browser lets the page read
   rsLayoutFindFiles = 'The layout needs %s: find them in the folder that holds them, or open them with the layout';
   rsLayoutFindFilesButton = 'Find them…';
@@ -540,13 +550,17 @@ begin
     Sloper.Editor.Captions.rsMeasurementsTestPaused, Sloper.API.WebText.rsMeasurementsTestReset,
     Sloper.Editor.Captions.rsPropSuggestHint, Sloper.API.WebText.rsSuggestNone, Sloper.API.WebText.rsSuggestSizeRange,
     Sloper.Editor.SuggestionGrade.rsGradeNoValue, Sloper.API.WebText.rsDiscardMeasurementEdits,
-    Sloper.Editor.Captions.rsPublishTitle, Sloper.API.WebText.rsPublishOpenHint, Sloper.API.WebText.rsLayoutFiles,
+    Sloper.Editor.Captions.rsPublishTitle, Sloper.API.WebText.rsPublishOpenHint,
+    Sloper.API.WebText.rsPublishOpenFileHint, Sloper.API.WebText.rsLayoutFiles,
     Sloper.API.WebText.rsNotALayout, Sloper.API.WebText.rsLayoutOpened, Sloper.API.WebText.rsPublishExamplesHint,
     Sloper.API.WebText.rsPublishExampleCircleSkirt, Sloper.API.WebText.rsLayoutStarted,
     Sloper.API.WebText.rsLayoutNeedsFiles, Sloper.Editor.Captions.rsNoProblems, Sloper.Editor.Captions.rsProblemsHint,
     Sloper.Editor.Captions.rsPreviewCover, Sloper.Core.IconSet.rsIconFitPages, Sloper.API.WebText.rsFitPagesHint,
     Sloper.Core.IconSet.rsIconZoomIn, Sloper.API.WebText.rsZoomInHint, Sloper.Core.IconSet.rsIconZoomOut,
     Sloper.API.WebText.rsZoomOutHint, Sloper.API.WebText.rsLayoutSaveHint, Sloper.API.WebText.rsLayoutSaveToFileHint,
+    Sloper.API.WebText.rsCloudSourcesLeft, Sloper.API.WebText.rsSaveSourceCopies,
+    Sloper.API.WebText.rsSourceCopiesSaved, Sloper.API.WebText.rsSourceCopiesReplace,
+    Sloper.API.WebText.rsSourceCopiesKept, Sloper.API.WebText.rsSourceCopiesElsewhere,
     Sloper.API.WebText.rsLayoutSaveAsHint, Sloper.API.WebText.rsLayoutFindFiles,
     Sloper.API.WebText.rsLayoutFindFilesButton, Sloper.API.WebText.rsLayoutDiscardChanges,
     Sloper.Core.IconSet.rsIconUndoText, Sloper.Core.IconSet.rsIconRedoText, Sloper.API.WebText.rsExportPdf,

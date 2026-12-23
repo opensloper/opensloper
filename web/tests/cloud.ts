@@ -226,17 +226,14 @@ try {
   const layoutProblems = watchProblems(layoutPage);
   await layoutPage.goto(`http://127.0.0.1:${String(publish.port)}/`);
   await waitForData(layoutPage, 'ready', 'true');
-  await clickToolbar(
-    layoutPage,
-    'Open a layout with its patterns and measurement files, or patterns to start a layout',
-  );
-  await waitForDialog(layoutPage);
-  await openInDialog(layoutPage, ['examples', 'examples/circle-skirt'], 'examples/circle-skirt/circle-skirt.slayout');
+  await openInFilesTab(layoutPage, ['examples', 'examples/circle-skirt'], 'examples/circle-skirt/circle-skirt.slayout');
   await waitFor(
     () => cloud.requests.includes('GET file?path=examples%2Fmeasurements%2Fsize-table.slm'),
     'the set the pattern names looked for',
   );
-  await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt — '), { timeout: TIMEOUT_MS });
+  await layoutPage.waitForFunction(() => document.title.startsWith('circle-skirt (Test Cloud) — '), {
+    timeout: TIMEOUT_MS,
+  });
   await new Promise((resolve) => setTimeout(resolve, IDLE_MS));
   const layoutStatus = await layoutPage.$eval('#status', (element) => element.textContent);
   assert.ok(!layoutStatus.startsWith('The layout needs'), `nothing missing: ${layoutStatus}`);

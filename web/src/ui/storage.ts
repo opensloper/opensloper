@@ -76,6 +76,11 @@ export interface Found {
 export type FileAt =
   { file: StoredFile } | { problem: 'none' | 'missing' | 'unreachable' } | { problem: 'signedOut'; signIn: URL };
 
+// What writing copies beside a file did: done, or not at all, as the user
+// closed the picker, chose a folder that does not hold the file
+// (elsewhere), or would not have the files there replaced (kept)
+export type CopiesResult = 'done' | 'cancelled' | 'elsewhere' | 'kept';
+
 export interface Storage {
   // The storage for this computer alone, which the toolbar's Open and Save
   // use: itself, or the one cloud storage has beside it
@@ -127,6 +132,16 @@ export interface Storage {
   // Asks the user for a place that holds the file and those it names, so
   // findBeside can look there; false when cancelled
   grantFolder(startIn: StoredFile | undefined): Promise<boolean>;
+  // Writes copies of files, by their names, in the folder of a file on this
+  // computer, which the user may be asked for, so call it while a click
+  // counts. The texts are asked for once there is a folder. Replace is asked,
+  // with their names, when other files of those names are there. Without File
+  // System Access they are downloaded.
+  writeBeside(
+    file: StoredFile,
+    texts: () => Promise<ReadonlyMap<string, string>>,
+    replace: (names: string[]) => boolean,
+  ): Promise<CopiesResult>;
   // The file at the path in cloud storage, at its latest version, as a link
   // to the app names it (?open=)
   fileAt(path: string): Promise<FileAt>;

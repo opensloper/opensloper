@@ -8,6 +8,7 @@ import type { Browser, Page } from 'puppeteer-core';
 import {
   assertUpdateHidden,
   launchBrowser,
+  openExample,
   serveApp,
   status,
   TIMEOUT_MS,
@@ -88,7 +89,6 @@ try {
 
   // The example's layout, pattern and size table are all available offline.
   const example = 'circle-skirt/circle-skirt.slayout';
-  const selection = '#examples';
   const rejected = new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('No confirmation before opening the example')), TIMEOUT_MS);
     other.once('dialog', (dialog) => {
@@ -96,13 +96,13 @@ try {
       dialog.dismiss().then(() => resolve(dialog.message()), reject);
     });
   });
-  await other.select(selection, example);
+  await openExample(other, example);
   assert.equal(await rejected, 'The layout has changes not saved. Drop them?');
   assert.equal(await other.title(), '• skirt-darts — OpenSloper Publish', 'cancelling keeps the open layout');
   other.once('dialog', (dialog) => {
     void dialog.accept();
   });
-  await other.select(selection, example);
+  await openExample(other, example);
   await waitForStatus(other, 'Opened circle-skirt.slayout');
   assert.equal(await other.title(), 'circle-skirt — OpenSloper Publish');
   await other.waitForSelector('#toolbar button[title^="Print"]:enabled');

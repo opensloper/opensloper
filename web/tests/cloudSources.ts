@@ -17,9 +17,12 @@ import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
   launchBrowser,
+  openExample as openExampleTab,
   openInDialog,
+  openInFilesTab,
   pressWithMod,
   queuePicks,
+  saveAsInFilesTab,
   serveApp,
   standInPickers,
   TIMEOUT_MS,
@@ -93,25 +96,13 @@ function writes(): number {
 }
 
 async function openExample(page: Page): Promise<void> {
-  await page.select('#examples', 'circle-skirt/circle-skirt.slayout');
+  await openExampleTab(page, 'circle-skirt/circle-skirt.slayout');
   await waitForStatus(page, 'Opened circle-skirt.slayout');
 }
 
-// Save as, under the name, from the dialog's folder
+// Save as, under the name, from the folder the Files tab shows
 async function saveAs(page: Page, name: string): Promise<void> {
-  await pressWithMod(page, 's', true);
-  await waitForDialog(page);
-  await page.waitForSelector('#cloud-name:not([disabled])', { timeout: TIMEOUT_MS });
-  await page.$eval(
-    '#cloud-name',
-    (box, value) => {
-      if (box instanceof HTMLInputElement) {
-        box.value = value;
-      }
-    },
-    name,
-  );
-  await page.keyboard.press('Enter');
+  await saveAsInFilesTab(page, name);
 }
 
 // Save, waited for by the new version of the layout at the path and its message
@@ -125,9 +116,7 @@ async function saveAgain(page: Page, path: string): Promise<void> {
 }
 
 async function openFromCloud(page: Page, folders: string[], path: string): Promise<void> {
-  await pressWithMod(page, 'o');
-  await waitForDialog(page);
-  await openInDialog(page, folders, path);
+  await openInFilesTab(page, folders, path);
 }
 
 // A layout open, with every file it needs
@@ -176,7 +165,6 @@ try {
   await declined.page.$eval('#message', (element) => {
     element.textContent = '';
   });
-  // The dialog starts in the folder last used
   await saveAs(declined.page, 'skirt');
   await waitForStatus(declined.page, NOT_SAVED);
   assert.deepEqual(declined.asked, [ASK, ASK], 'asked each time');
@@ -192,7 +180,7 @@ try {
   // Cancelled, it is still offered
   await find.page.click('#status button');
   await waitForDialog(find.page);
-  await find.page.click('.cloud-cancel');
+  await find.page.click('.cloud-dialog .cloud-cancel');
   await waitForStatus(find.page, MISSING);
   // One on this computer
   await writeOpfs(find.page, 'mine/circle-skirt.sloper', pattern);
@@ -214,8 +202,8 @@ try {
   await waitForStatus(elsewhere.page, MISSING);
   await elsewhere.page.click('#status button');
   await waitForDialog(elsewhere.page);
-  await elsewhere.page.waitForSelector('.cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
-  await elsewhere.page.click('.cloud-up');
+  await elsewhere.page.waitForSelector('.cloud-dialog .cloud-up:not([disabled])', { timeout: TIMEOUT_MS });
+  await elsewhere.page.click('.cloud-dialog .cloud-up');
   await openInDialog(elsewhere.page, ['mine'], 'mine/circle-skirt.sloper');
   await waitForAll(elsewhere.page);
   await waitFor(() => cloud.read('other/circle-skirt.sloper') !== undefined, 'the pattern copied beside the layout');

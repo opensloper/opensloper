@@ -6,7 +6,7 @@
 // uploading and downloading. Nothing leaves the machine. It is the storage
 // the apps use where the browser has the API (storage.ts).
 import { allRecords, FOLDERS_STORE, putRecord } from './browserStore.ts';
-import type { FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
+import type { CopiesResult, FileAt, FileKind, Found, Storage, StoredFile, WriteResult } from './storage.ts';
 import { STRINGS } from './strings.ts';
 
 // The pickers and permissions, which the DOM library does not declare yet
@@ -439,6 +439,78 @@ export class FileAccess implements Storage {
     await stream.write(text);
     await stream.close();
     return { written: true, file: handle };
+  }
+
+  // The folder is one granted before that holds the file, else one the user
+  // chooses, which may be a folder over it. Nothing is written until every
+  // name has been looked at.
+  async writeBeside(
+    file: StoredFile,
+    texts: () => Promise<ReadonlyMap<string, string>>,
+    replace: (names: string[]) => boolean,
+  ): Promise<CopiesResult> {
+    const handle = handleOf(file);
+    if (handle === undefined) {
+      throw notHere();
+    }
+    let folder = await this.folderOf(handle);
+    if (folder === undefined) {
+      if (!(await this.grantFolder(handle))) {
+        return 'cancelled';
+      }
+      folder = await this.folderOf(handle);
+      if (folder === undefined) {
+        return 'elsewhere';
+      }
+    }
+    const toWrite: [name: string, text: string][] = [];
+    const others: string[] = [];
+    for (const [name, text] of await texts()) {
+      // oxlint-disable-next-line no-await-in-loop
+      const there = await fileAt(folder, [name]);
+      // oxlint-disable-next-line no-await-in-loop
+      const textThere = there === undefined ? undefined : await (await there.getFile()).text();
+      if (textThere !== text) {
+        toWrite.push([name, text]);
+        if (textThere !== undefined) {
+          others.push(name);
+        }
+      }
+    }
+    if (others.length > 0 && !replace(others)) {
+      return 'kept';
+    }
+    for (const [name, text] of toWrite) {
+      // One after another, so a failure stops the rest
+      // oxlint-disable-next-line no-await-in-loop
+      const stream = await (await folder.getFileHandle(name, { create: true })).createWritable();
+      // oxlint-disable-next-line no-await-in-loop
+      await stream.write(text);
+      // oxlint-disable-next-line no-await-in-loop
+      await stream.close();
+    }
+    return 'done';
+  }
+
+  // The folder the file is in, when a granted folder holds it and may be
+  // written, asking for leave
+  private async folderOf(file: FileSystemFileHandle): Promise<FileSystemDirectoryHandle | undefined> {
+    await this.loadFolders();
+    for (const granted of this.folders) {
+      // One folder after another: each may ask the user
+      // oxlint-disable-next-line no-await-in-loop
+      const place = await this.placeIn(granted, file);
+      // oxlint-disable-next-line no-await-in-loop
+      if (place !== undefined && (await permission(granted, 'readwrite', true))) {
+        let folder = granted;
+        for (const part of place.slice(0, -1)) {
+          // oxlint-disable-next-line no-await-in-loop
+          folder = await folder.getDirectoryHandle(part);
+        }
+        return folder;
+      }
+    }
+    return undefined;
   }
 
   // Asks for leave to write the file while the user's click counts; false when refused
