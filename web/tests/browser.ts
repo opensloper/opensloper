@@ -240,6 +240,19 @@ export async function queuePicks(page: Page, ...picks: (string | string[])[]): P
   }, picks);
 }
 
+// The next file written fails, as when the disk is full
+export async function failNextWrite(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    // Put back by the call that fails
+    // oxlint-disable-next-line typescript/unbound-method
+    const original = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = async (): Promise<FileSystemWritableFileStream> => {
+      FileSystemFileHandle.prototype.createWritable = original;
+      return Promise.reject(new Error('the disk is full'));
+    };
+  });
+}
+
 export async function writeOpfs(page: Page, path: string, text: string): Promise<void> {
   await page.evaluate(
     async (where, contents) => {

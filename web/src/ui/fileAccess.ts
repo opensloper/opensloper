@@ -184,6 +184,10 @@ export class FileAccess implements ComputerStorage {
     return undefined;
   }
 
+  async latest(): Promise<undefined> {
+    return Promise.resolve(undefined);
+  }
+
   nameOf(file: StoredFile): string {
     return 'name' in file ? file.name : '';
   }
@@ -444,7 +448,8 @@ export class FileAccess implements ComputerStorage {
       const textThere = there === undefined ? undefined : await (await there.getFile()).text();
       if (textThere !== text) {
         toWrite.push([name, text]);
-        if (textThere !== undefined) {
+        // An empty one, as a copy that failed leaves, is nothing to ask about
+        if (textThere !== undefined && textThere !== '') {
           others.push(name);
         }
       }

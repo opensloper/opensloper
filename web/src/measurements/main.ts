@@ -638,7 +638,7 @@ class MeasurementsApp {
   // The Files tab's Open: a set in cloud storage
   private async openChosen(choice: CloudChoice): Promise<void> {
     const files = this.files;
-    const handle = files?.cloudFile(choice);
+    const handle = await files?.latest(choice);
     if (files !== undefined && handle !== undefined) {
       await this.openFile(await files.read(handle), handle);
     }

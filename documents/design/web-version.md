@@ -365,8 +365,8 @@ Examples and Manage file… leave the toolbar.
 - **Cloud**, headed with the host's name for it, only where the host offers cloud storage:
   - Who is signed in. Signed out, it has Sign in and Try again, as the dialog does.
   - The file open, by its path, with the modified mark, when its home is there. Under it are Save, Save as… and Manage file….
-  - The folder shown, with Up and Manage files…, and its folders and files of the kinds the app opens. Open, or a double-click, opens the file chosen.
-  - Save as… shows a name box in the tab and saves to the folder shown. The dialog's rules for names and for replacing a file hold.
+  - The folder shown, with Up and Manage files…, and its folders and files of the kinds the app opens. Open, or a double-click, opens the file chosen, as it now is: it may have been saved elsewhere since the folder was listed.
+  - Save as… shows a name box in the tab and saves to the folder shown. The dialog's rules for names and for replacing a file hold. Opening another file closes the box, so its name is never the last file's.
   - It asks the server nothing until the tab first shows. It lists the folder again after a save, and on coming back to the page.
 - **Examples**, always: the app's examples, one a row. With no cloud storage, this is all the tab has.
 
@@ -393,12 +393,12 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 **The files that go with it.**
 
 - Saved to cloud storage, a pattern's measurement file and a layout's sources are kept beside it, as above.
-- Saved from cloud storage to this computer, they cannot be written beside it unasked, as a page may write only where the user has chosen. The status bar says which are still in cloud storage, when the save has moved or named the file:
+- Saved from cloud storage to this computer, they cannot be written beside it unasked, as a page may write only where the user has chosen. The status bar says which are still in cloud storage, with a button to copy them. Any later message takes the button away, so every save offers again until they are copied, and so does a copy that fails:
   - Design has one, the measurement file. **Save a copy…** asks where, starting beside the pattern, which then uses the copy. If the copy is given another name, the pattern records it, and has a change to save.
   - Publish may have several. **Save copies…** puts them beside the layout (`writeBeside`), and else downloads them:
     - The save itself records each by its file name, as in cloud storage, so the copies need no change to the layout.
     - It uses a folder granted before that holds the layout, and else asks for one, which may be a folder over it. One that does not hold the layout is refused, and nothing is written.
-    - A file there of the same text is left. Different ones are replaced after one question; declined, nothing is written.
+    - A file there of the same text is left, and an empty one replaced. Different ones are replaced after one question; declined, nothing is written.
     - Until then the sources' files are looked for in cloud storage (`sourcesHandle`), not beside the layout.
 - Until then the app goes on using the cloud's files, and the Measurements tab's Save still writes to the set there. Its hint says so.
 

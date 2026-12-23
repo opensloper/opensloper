@@ -37,6 +37,10 @@ export class BrowserFiles implements ComputerStorage {
     return undefined;
   }
 
+  async latest(): Promise<undefined> {
+    return Promise.resolve(undefined);
+  }
+
   nameOf(file: StoredFile): string {
     return browserFile(file)?.name ?? '';
   }
