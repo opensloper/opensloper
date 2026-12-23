@@ -77,6 +77,10 @@ type
     // The guided tours bundled in data/tours, found as the icons are; '' when missing
     class function TourDir: string;
     class function TourDirIn(const Folder: string): string;
+    // The user guide's examples, only ever read: data/examples in the downloads,
+    // docs/examples in the source tree; '' when missing
+    class function ExampleDir: string;
+    class function ExampleDirIn(const Folder: string): string;
     // The fonts bundled for drawing text into images, data/fonts
     class function FontDir: string;
     class function FontDirIn(const Folder: string): string;
@@ -133,6 +137,8 @@ const
   ICON_FOLDER = 'icons';
   TOUR_FOLDER = 'tours';
   FONT_FOLDER = 'fonts';
+  EXAMPLE_FOLDER = 'examples';
+  SOURCE_DOCS_FOLDER = 'docs';
   BLENDER_FOLDER = 'blender';
   BLENDER_SCRIPT_NAME = 'drape.py';
   USER_GUIDE_FOLDER = 'help';
@@ -351,6 +357,27 @@ end;
 class function TAppPaths.TourDirIn(const Folder: string): string;
 begin
   Result := DataPathIn(Folder, TOUR_FOLDER, True);
+end;
+
+class function TAppPaths.ExampleDir: string;
+begin
+  Result := ExampleDirIn(ExeDir);
+end;
+
+class function TAppPaths.ExampleDirIn(const Folder: string): string;
+var
+  Up: string;
+begin
+  Result := DataPathIn(Folder, EXAMPLE_FOLDER, True);
+  if Result <> '' then
+    Exit;
+  for Up in DATA_UP_LEVELS do
+  begin
+    Result := ExpandFileName(ConcatPaths([Folder, Up, SOURCE_DOCS_FOLDER, EXAMPLE_FOLDER]));
+    if DirectoryExists(Result) then
+      Exit;
+  end;
+  Result := '';
 end;
 
 class function TAppPaths.IconDirIn(const Folder: string): string;

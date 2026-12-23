@@ -1,0 +1,238 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// The examples the desktop apps list: each is there, every file it reads is
+// named with it, and it opens with no problems from a copy of just those.
+unit Sloper.Tests.Examples;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Editor.Examples;
+
+type
+  TTestExamples = class(TOSTestCase)
+  private
+    FFolder: string;
+    // Copies the example and its sources to the test's folder, emptied first,
+    // at the same places; the example's path there
+    function CopyExample(const Example: TExample): string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestExampleDirInTheSourceTree;
+    procedure TestExampleDirInADownload;
+    procedure TestExampleDirMissing;
+    procedure TestEveryExampleIsListed;
+    procedure TestPatternsOpen;
+    procedure TestMeasurementsOpen;
+    procedure TestLayoutsOpen;
+    procedure TestDrapesOpen;
+  end;
+
+implementation
+
+uses
+  SysUtils, FileUtil, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.PatternCheck, Sloper.Core.PatternSources,
+  Sloper.Document.PatternDocument, Sloper.Document.MeasurementDocument, Sloper.Document.DrapeDocument,
+  Sloper.Output.Layout, Sloper.Output.LayoutDocument;
+
+procedure TTestExamples.SetUp;
+begin
+  FFolder := ConcatPaths([GetTempDir, 'opensloper-examples-test-' + IntToStr(GetProcessID)]);
+end;
+
+procedure TTestExamples.TearDown;
+begin
+  if DirectoryExists(FFolder) then
+    DeleteDirectory(FFolder, False);
+end;
+
+function TTestExamples.CopyExample(const Example: TExample): string;
+
+  function CopyOne(const Path: string): string;
+  var
+    Text, Reason: string;
+  begin
+    Result := ConcatPaths([FFolder, SetDirSeparators(Path)]);
+    ForceDirectories(ExtractFileDir(Result));
+    if not ReadTextFile(ExampleFile(Path), Text, Reason) or not WriteTextFile(Result, Text, Reason) then
+      Fail(Path + ': ' + Reason);
+  end;
+
+var
+  Source: string;
+begin
+  TearDown;
+  for Source in Example.Sources do
+    CopyOne(Source);
+  Result := CopyOne(Example.Path);
+end;
+
+procedure TTestExamples.TestExampleDirInTheSourceTree;
+var
+  Root: string;
+begin
+  Root := ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0))));
+  AssertEquals(ConcatPaths([Root, 'docs', 'examples']), TAppPaths.ExampleDir);
+  AssertEquals('from an app', TAppPaths.ExampleDir, TAppPaths.ExampleDirIn(ConcatPaths([Root, 'src', 'design'])));
+end;
+
+// data/examples beside the programs comes before any docs folder
+procedure TTestExamples.TestExampleDirInADownload;
+var
+  Shipped: string;
+begin
+  Shipped := ConcatPaths([FFolder, 'data', 'examples']);
+  AssertTrue('made', ForceDirectories(Shipped) and ForceDirectories(ConcatPaths([FFolder, 'docs', 'examples'])));
+  AssertEquals(ExpandFileName(Shipped), TAppPaths.ExampleDirIn(FFolder));
+end;
+
+procedure TTestExamples.TestExampleDirMissing;
+begin
+  AssertEquals('', TAppPaths.ExampleDirIn(ConcatPaths([FFolder, 'no-such-folder', 'bin'])));
+end;
+
+// An example added to docs/examples is listed in the app that opens it. Fit
+// views are left out, as only the web's viewer opens them.
+procedure TTestExamples.TestEveryExampleIsListed;
+var
+  Listed, Found: TStringList;
+  FileName: string;
+
+  procedure AddAll(const Examples: TExampleArray);
+  var
+    Example: TExample;
+  begin
+    for Example in Examples do
+    begin
+      AssertTrue(Example.Path + ' has a caption', Example.Caption <> '');
+      Listed.Add(ExampleFile(Example.Path));
+    end;
+  end;
+
+begin
+  Listed := TStringList.Create;
+  Found := nil;
+  try
+    AddAll(PatternExamples);
+    AddAll(MeasurementExamples);
+    AddAll(LayoutExamples);
+    AddAll(DrapeExamples);
+    Found := FindAllFiles(TAppPaths.ExampleDir, '*.sloper;*.slm;*.slayout;*.sdrape', True);
+    AssertTrue('there are examples', Found.Count > 0);
+    for FileName in Found do
+      AssertTrue(FileName + ' is listed', Listed.IndexOf(FileName) >= 0);
+    AssertEquals('each once, and no others', Found.Count, Listed.Count);
+  finally
+    FreeAndNil(Found);
+    FreeAndNil(Listed);
+  end;
+end;
+
+procedure TTestExamples.TestPatternsOpen;
+var
+  Example: TExample;
+  Document: TPatternDocument;
+  Reason: string;
+  Blocked: integer;
+begin
+  for Example in PatternExamples do
+  begin
+    Document := TPatternDocument.Create;
+    try
+      if not Document.LoadFromFile(CopyExample(Example), Reason) then
+        Fail(Example.Path + ': ' + Reason);
+      AssertEquals(Example.Path + ' has its set', '', Document.MeasurementError);
+      AssertEquals(Example.Path + ' names its set', Length(Example.Sources) > 0, Document.MeasurementPath <> '');
+      AssertEquals(Example.Path, '', string.Join('; ', PatternProblems(Document.Pattern, Blocked)));
+    finally
+      FreeAndNil(Document);
+    end;
+  end;
+end;
+
+procedure TTestExamples.TestMeasurementsOpen;
+var
+  Example: TExample;
+  Document: TMeasurementDocument;
+  Reason: string;
+begin
+  for Example in MeasurementExamples do
+  begin
+    Document := TMeasurementDocument.Create;
+    try
+      if not Document.Open(CopyExample(Example), Reason) then
+        Fail(Example.Path + ': ' + Reason);
+    finally
+      FreeAndNil(Document);
+    end;
+  end;
+end;
+
+procedure TTestExamples.TestLayoutsOpen;
+var
+  Example: TExample;
+  Document: TLayoutDocument;
+  Problem: TLayoutProblem;
+  Reason: string;
+begin
+  for Example in LayoutExamples do
+  begin
+    Document := TLayoutDocument.Create;
+    try
+      if not Document.Open(CopyExample(Example), Reason) then
+        Fail(Example.Path + ': ' + Reason);
+      for Problem in Document.Layout.Problems do
+        Fail(Example.Path + ': ' + Problem.Text);
+    finally
+      FreeAndNil(Document);
+    end;
+  end;
+end;
+
+// A drape may leave a piece out, as the circle skirt's does its waistband, so
+// only its files are checked
+procedure TTestExamples.TestDrapesOpen;
+var
+  Example: TExample;
+  Document: TDrapeDocument;
+  Source: TPatternSource;
+  Reason: string;
+begin
+  for Example in DrapeExamples do
+  begin
+    Document := TDrapeDocument.Create;
+    try
+      if not Document.Open(CopyExample(Example), Reason) then
+        Fail(Example.Path + ': ' + Reason);
+      for Source in Document.Drape.Sources do
+        AssertEquals(Example.Path + ' has its files', '', Source.LoadError);
+    finally
+      FreeAndNil(Document);
+    end;
+  end;
+end;
+
+initialization
+  RegisterTest(TTestExamples);
+
+end.

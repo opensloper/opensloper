@@ -81,6 +81,11 @@
         <UnitName Value="Sloper.Tests.IconSet"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.examples.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.Examples"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.convertedge.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.ConvertEdge"/>
