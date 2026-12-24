@@ -261,7 +261,7 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 | `GET file?path=PATH` | `{"path", "version", "modified", "text"}`; with `&version=V`, that version from its history; 404 when there is none |
 | `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`, with `"restored": true` when it put a file back (below). `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest, or `current` `null` when the file and its folder are no longer there; 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
 | `POST move` with `{"from", "to", "baseVersion"}` | `{"path", "version"}`: renamed or moved; 409 as for `PUT` |
-| `DELETE file?path=PATH&baseVersion=V` | 204; 409 `changed` when V is not the latest |
+| `DELETE file?path=PATH&baseVersion=V` | 204; 409 `changed` when V is not the latest; 404 when there is no file there |
 | `GET history?path=PATH` | `{"versions"}`, newest first, each `{"version", "modified", "size"}` |
 
 **Putting a file back** (issue #501). A `PUT` with a `baseVersion` may name a path where there is no longer a file, as it was moved, renamed or deleted:
@@ -272,7 +272,7 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 - The top of cloud storage is always there. A folder whose last file was moved or deleted is still there, until the folder itself is moved, renamed or deleted.
 - `restored` is optional: without it the app says only that the file was saved.
 - With `baseVersion` `null` nothing changes: a new file may name new folders, which are made.
-- `move` and `DELETE` put nothing back: for a file no longer there they answer 409 `changed` with `current` `null`, whether or not its folder is there.
+- `move` and `DELETE` put nothing back, whether or not the folder is there. For a file no longer there, `move` answers 409 `changed` with `current` `null`, and `DELETE` answers 404.
 
 A file in cloud storage is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
 
