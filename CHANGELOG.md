@@ -21,6 +21,7 @@ Changed, Fixed and Removed under each version.
 - The desktop design app has a **Files** tab, first in the side panel, with the user guide's example patterns. One opens as a new pattern with its measurements: Save asks where to keep it, and puts the measurement file beside it. The app starts on this tab the first time, and turns to Properties once there is a pattern to work on (#504).
 - The desktop measurements app's side panel has tabs: **Files**, with example measurement files, and **Body**, with the body figure and Add From the Catalogue. It folds down to its icons, as in the other apps (#504).
 - In the design app, **Edit in Measurements App…** on a pattern from a tour that was never saved asks to save it first, where the measurements app opened with no file (#504).
+- The desktop publish and drape apps have a **Files** tab too, with the example layout and the example drapes. Opening one asks for a folder, copies it there with its pattern and measurement file, and opens the copy. Files already in the folder are kept, and you are told which differ from the example's. Each app starts on this tab the first time, and turns to Patterns once a file is open (#504).
 
 ## 0.15.0 — 2026-12-21
 

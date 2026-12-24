@@ -346,7 +346,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 
 ### The Files tab
 
-Every web app has it (issue #504), and the desktop Design and Measurements apps, with the examples only.
+Every web app has it (issue #504), and every desktop app, with the examples only.
 
 **The toolbar is this computer; the Files tab is the cloud.** So a button always goes to the same place, and an app connected to cloud storage can use both without more buttons in the toolbar.
 

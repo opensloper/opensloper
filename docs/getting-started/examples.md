@@ -14,8 +14,9 @@ the side panel, and double-click an example:
 - Save asks where to keep it, and puts its measurement file in the same folder.
 - The tab has the patterns of the [tutorials](../tutorials/index.md) too.
 
-The measurements app's **Files** tab has the measurement files. You can also
-download the files here.
+The measurements app's **Files** tab has the measurement files. The publish and
+drape apps' have an example layout and drapes, which they copy to a folder you
+choose. You can also download the files here.
 
 | Pattern | What it shows |
 | --- | --- |

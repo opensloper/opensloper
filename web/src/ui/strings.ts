@@ -401,7 +401,7 @@ export const STRINGS = {
   layoutFiles: 'Sloper.API.WebText.rsLayoutFiles',
   notALayout: (name: string): string => fill('Sloper.API.WebText.rsNotALayout', name),
   layoutOpened: (name: string): string => fill('Sloper.API.WebText.rsLayoutOpened', name),
-  publishExamplesHint: 'Sloper.API.WebText.rsPublishExamplesHint',
+  publishExamplesHint: 'Sloper.Editor.Captions.rsPublishExamplesHint',
   publishExampleCircleSkirt: 'Sloper.Editor.Examples.rsExampleCircleSkirt',
   layoutStarted: (name: string): string => fill('Sloper.API.WebText.rsLayoutStarted', name),
   layoutNeedsFiles: (files: string[]): string => fill('Sloper.API.WebText.rsLayoutNeedsFiles', files.join(', ')),

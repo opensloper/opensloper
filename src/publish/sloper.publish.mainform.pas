@@ -28,7 +28,8 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
-  Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.SavePrompt,
+  Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs,
+  Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
   Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
@@ -38,6 +39,7 @@ type
     FPreview: TPreviewCanvas;
     // The side tabs; the rows being built go into FRowParent
     FTabs: TSideTabs;
+    FFiles: TFilesPanel;
     FPiecesSide, FOutputSide, FInfoSide, FNotesSide, FRowParent: TWinControl;
     FColumnSplitter: TSplitter;
     FTitleBox, FEveryPageBox: TCheckBox;
@@ -173,6 +175,7 @@ type
     procedure CloseAsked(Sender: TObject; var CanClose: boolean);
     function ConfirmDiscard: boolean;
     procedure OpenPath(const Path: string);
+    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     function SaveLayout(const FileName: string): boolean;
     // False when the save failed or the user cancelled the file dialog
@@ -316,6 +319,8 @@ const
   CLAUDE_SECTION = 'claude';
   NOTES_SECTION = 'notes';
   PROBLEMS_SECTION = 'problems';
+  FILES_SECTION = 'files';
+  PATTERNS_SECTION = 'patterns';
   // A problem's key in the Problems tab: the placement or note it is about,
   // by index, after one of these
   PLACEMENT_KEY = 'placement:';
@@ -364,7 +369,12 @@ begin
   FTabs.OnCollapsedChange := @TabsCollapsedChange;
   // In the order they are used: patterns in, pieces placed, what goes on
   // the sheets, then output last, just above Problems
-  FPatternsSide := FTabs.AddSection('patterns', rsTabPatterns, aiPatternsTab);
+  FFiles := TFilesPanel.Create(Self);
+  FFiles.Parent := FTabs.AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab);
+  FFiles.Align := alClient;
+  FFiles.SetExamples(LayoutExamples, rsPublishExamplesHint);
+  FFiles.OnOpenExample := @FilesOpenExample;
+  FPatternsSide := FTabs.AddSection(PATTERNS_SECTION, rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
   FMaterialsSide := FTabs.AddSection(MATERIALS_SECTION, rsTabMaterials, aiMaterialsTab);
   FInfoSide := FTabs.AddSection(INFO_SECTION, rsTabInfo, aiInfoTab);
@@ -414,7 +424,11 @@ begin
   BuildInfoTab;
   FRowParent := ScrollingRows(FNotesSide);
   BuildNotesTab;
-  FTabs.ActiveKey := UserPublishTab;
+  // A first run starts with the examples, until a file is opened
+  if UserPublishTab = '' then
+    FTabs.StartWith(FILES_SECTION, PATTERNS_SECTION)
+  else
+    FTabs.ActiveKey := UserPublishTab;
   RefreshControls;
   FWatch := TTimer.Create(Self);
   FWatch.Interval := WATCH_MILLISECONDS;
@@ -1483,6 +1497,7 @@ begin
   end;
   FPreview.Selected := -1;
   FPreview.ZoomToFit;
+  FTabs.GiveWay;
 end;
 
 function TPublishForm.AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
@@ -1508,6 +1523,16 @@ begin
   Application.Restore;
   ShowOnTop;
   Application.BringToFront;
+end;
+
+// A copy opens, as the example names its files by path and the bundled ones
+// are never written to
+procedure TPublishForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+var
+  Path: string;
+begin
+  if ConfirmDiscard and AskExampleCopy(Self, Example, Path) then
+    OpenPath(Path);
 end;
 
 procedure TPublishForm.RecentOpen(Sender: TObject; const FileName: string);
@@ -1570,7 +1595,7 @@ var
 begin
   CanClose := ConfirmDiscard;
   if CanClose then
-    SaveUserPublishTab(FTabs.ActiveKey, Err);
+    SaveUserPublishTab(FTabs.KeptKey, Err);
 end;
 
 procedure TPublishForm.OpenClick(Sender: TObject);

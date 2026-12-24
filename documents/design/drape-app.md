@@ -85,7 +85,7 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, Frozen and Strengthen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Files (the examples; see The Files tab in the [Design app](design-app.md)), Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, Frozen and Strengthen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
 - **The Properties tab's zone.** A Zone box, None first, then the level formula with its value in mm or why it fails, Around, Spin, Clearance with a tick for the drape's gap, and Wrap.

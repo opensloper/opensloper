@@ -243,7 +243,7 @@ With `--run`, it writes the file once Blender has finished.
 
 Each [example pattern](../getting-started/examples.md) and tutorial pattern
 in `docs/examples` has a drape file beside it, named like it, which File →
-Drape… in the design app opens:
+Drape… in the design app opens. The drape app's **Files** tab has them too:
 
 | Drape | How it is placed |
 | --- | --- |
