@@ -14,6 +14,7 @@ import { Autosave, type Work } from '../ui/autosave.ts';
 import { LAYOUT_EXTENSION, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
 import type { CloudChoice } from '../ui/cloudBrowser.ts';
 import { FilesPanel } from '../ui/filesPanel.ts';
+import { showSaveFailedDialog } from '../ui/saveFailedDialog.ts';
 import {
   createStorage,
   isCloudFile,
@@ -209,6 +210,13 @@ function showActions(text: string, actions: [caption: string, action: () => void
   }
 }
 
+// A save not done: in the status bar, with buttons that help, where it stays,
+// and in a dialog over it, as the status bar alone is easy to miss
+function showNotSaved(text: string, actions: [caption: string, action: () => void][] = []): void {
+  showActions(text, actions);
+  showSaveFailedDialog(text, actions);
+}
+
 function showFailure(error: unknown): void {
   showMessage(STRINGS.failed(error instanceof Error ? error.message : String(error)));
   console.error(error);
@@ -336,7 +344,7 @@ class PublishApp {
             this.saveHome(false);
           },
           saveAs: (choice) => {
-            this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+            this.runSave(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
           },
         },
         example: (path) => {
@@ -736,7 +744,7 @@ class PublishApp {
     const home = this.cloudHome;
     const pattern = this.cloudPattern;
     if (home !== undefined && !saveAs) {
-      this.run(this.saveTo(async () => Promise.resolve(home)));
+      this.runSave(this.saveTo(async () => Promise.resolve(home)));
     } else if (home !== undefined || pattern !== undefined) {
       this.side.open('files');
       if (pattern !== undefined) {
@@ -765,7 +773,7 @@ class PublishApp {
       return;
     }
     const home = saveAs || isCloudFile(this.layoutHandle) ? undefined : this.layoutHandle;
-    this.run(this.saveTo(async ({ computer }) => home ?? computer.chooseSave(name, 'layout', this.startIn)));
+    this.runSave(this.saveTo(async ({ computer }) => home ?? computer.chooseSave(name, 'layout', this.startIn)));
   }
 
   // Writes the layout to the file chosen, which becomes its home. Only the
@@ -787,14 +795,19 @@ class PublishApp {
       }
       // Leave to write is asked while the click still counts
       if (handle === home && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
+        showNotSaved(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       // Its files first, so a layout is not left without them when they cannot be saved
       const kept = await this.keepSourcesWith(files, handle);
       if (!kept.ok) {
         await this.putBack(kept.moves, generation);
-        showMessage(kept.note);
+        // One the user stopped, or whose file is no longer the one open, needs no dialog
+        if (kept.declined === true || kept.note === '') {
+          showMessage(kept.note);
+        } else {
+          showNotSaved(kept.note);
+        }
         return;
       }
       const text = await this.document.text();
@@ -924,7 +937,7 @@ class PublishApp {
         this.run(this.openCurrent(files, current));
       },
     );
-    showActions(failed.text, failed.actions);
+    showNotSaved(failed.text, failed.actions);
   }
 
   // The layout as it now is in the storage; the changes here are dropped only when the user agrees
@@ -1337,6 +1350,14 @@ class PublishApp {
     const name = `${this.baseName()}${kind.extension}`;
     downloadBlob(name, new Blob([bytesOf(stringField(answer, 'base64') ?? '')], { type: kind.type }));
     showMessage(STRINGS.downloaded(name));
+  }
+
+  // A save, one that goes wrong said as any not done
+  private runSave(pending: Promise<void>): void {
+    pending.catch((error: unknown) => {
+      console.error(error);
+      showNotSaved(STRINGS.failed(error instanceof Error ? error.message : String(error)));
+    });
   }
 
   private run(pending: Promise<void>): void {

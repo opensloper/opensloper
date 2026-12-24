@@ -33,6 +33,7 @@ import { MaterialsPanel } from '../ui/materialPanel.ts';
 import { MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
 import type { CloudChoice } from '../ui/cloudBrowser.ts';
 import { FilesPanel } from '../ui/filesPanel.ts';
+import { showSaveFailedDialog } from '../ui/saveFailedDialog.ts';
 import {
   createStorage,
   isCloudFile,
@@ -230,6 +231,13 @@ function showActions(text: string, actions: [caption: string, action: () => void
     button.addEventListener('click', action);
     status.append(' ', button);
   }
+}
+
+// A save not done: in the status bar, with buttons that help, where it stays,
+// and in a dialog over it, as the status bar alone is easy to miss
+function showNotSaved(text: string, actions: [caption: string, action: () => void][] = []): void {
+  showActions(text, actions);
+  showSaveFailedDialog(text, actions);
 }
 
 function showFailure(error: unknown): void {
@@ -544,7 +552,7 @@ class DesignApp {
             this.saveHome(false);
           },
           saveAs: (choice) => {
-            this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+            this.runSave(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
           },
         },
         example: (path) => {
@@ -1076,6 +1084,17 @@ class DesignApp {
         this.run(this.canvas.deleteSelection());
         break;
     }
+  }
+
+  // A save, one that goes wrong said as any not done
+  private runSave(pending: Promise<void>): void {
+    pending.catch((error: unknown) => {
+      const known = error instanceof EngineError;
+      if (!known) {
+        console.error(error);
+      }
+      showNotSaved(known ? error.message : STRINGS.failed(error instanceof Error ? error.message : String(error)));
+    });
   }
 
   private run(pending: Promise<void>): void {
@@ -2160,7 +2179,7 @@ class DesignApp {
       this.side.open('files');
       this.filesPanel.askName();
     } else {
-      this.run(this.saveTo(async () => Promise.resolve(home)));
+      this.runSave(this.saveTo(async () => Promise.resolve(home)));
     }
   }
 
@@ -2180,7 +2199,7 @@ class DesignApp {
       return;
     }
     const home = saveAs || isCloudFile(this.patternHandle) ? undefined : this.patternHandle;
-    this.run(
+    this.runSave(
       this.saveTo(
         async ({ computer }) =>
           home ?? computer.chooseSave(name, 'pattern', this.patternHandle ?? this.measurementsHandle),
@@ -2204,13 +2223,18 @@ class DesignApp {
       }
       // Leave to write is asked while the click still counts, before the engine is
       if (handle === home && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
+        showNotSaved(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       // The set first, so a pattern is not left without it when it cannot be saved
       const kept = await this.keepSetWith(files, handle);
       if (!kept.ok) {
-        showMessage(kept.note);
+        // One the user stopped, or whose file is no longer the one open, needs no dialog
+        if (kept.declined === true || kept.note === '') {
+          showMessage(kept.note);
+        } else {
+          showNotSaved(kept.note);
+        }
         return;
       }
       const snapshot = await this.document.read('editor_snapshot');
@@ -2329,7 +2353,7 @@ class DesignApp {
         this.run(this.openCurrent(files, current));
       },
     );
-    showActions(failed.text, failed.actions);
+    showNotSaved(failed.text, failed.actions);
   }
 
   // The pattern as it now is in the storage; the changes here are dropped only when the user agrees

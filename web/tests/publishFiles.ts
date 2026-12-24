@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import type { Page } from 'puppeteer-core';
 import {
+  answerSaveFailed,
   launchBrowser,
   pressWithMod,
   queuePicks,
@@ -17,6 +18,7 @@ import {
   standInPickers,
   waitForData,
   waitForNoProblems,
+  waitForSaveFailed,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -107,6 +109,8 @@ try {
   }, WRITE_FAILURE);
   await pressWithMod(page, 's');
   await waitForStatus(page, `Something went wrong: ${WRITE_FAILURE}`);
+  await waitForSaveFailed(page, `Something went wrong: ${WRITE_FAILURE}`, ['OK'], 'OK');
+  await answerSaveFailed(page, 'OK');
   assert.ok((await title(page)).startsWith('•'), 'still changed');
   assert.equal(await readOpfs(page, LAYOUT), LAYOUT_TEXT, 'the file left alone');
   await pressWithMod(page, 's');

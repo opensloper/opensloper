@@ -31,6 +31,10 @@ export class FakeCloud {
   settingsAnswer: 'once' | 'never' | 'endless' = 'once';
   // The paths whose reads fail, as when the server is in trouble
   readonly broken = new Set<string>();
+  // The paths whose writes the server refuses, with its message, as when a plan is full
+  readonly refused = new Map<string, string>();
+  // Whether a write is answered, or its connection dropped, as by a server gone
+  writesAnswered = true;
   // Every request, as METHOD path?query, for the tests to look over
   readonly requests: string[] = [];
   private readonly files = new Map<string, Version[]>();
@@ -129,6 +133,10 @@ export class FakeCloud {
       body += chunk.toString();
     });
     request.on('end', () => {
+      if (request.method === 'PUT' && !this.writesAnswered) {
+        request.socket.destroy();
+        return;
+      }
       this.answer(request.method ?? 'GET', url, request.headers['x-csrftoken'], body, response);
     });
     return true;
@@ -180,6 +188,11 @@ export class FakeCloud {
   }
 
   private put(body: { path: string; text: string; baseVersion: string | null }, response: ServerResponse): void {
+    const refusal = this.refused.get(body.path);
+    if (refusal !== undefined) {
+      send(response, 403, { error: 'quota', message: refusal });
+      return;
+    }
     const latest = this.files.get(body.path)?.at(-1);
     if (body.baseVersion === null && latest !== undefined) {
       send(response, 409, { error: 'exists', message: `${body.path} exists`, current: { version: latest.version } });

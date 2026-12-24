@@ -34,6 +34,7 @@ import { fetchExampleFile } from '../ui/examples.ts';
 import { MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
 import type { CloudChoice } from '../ui/cloudBrowser.ts';
 import { FilesPanel } from '../ui/filesPanel.ts';
+import { showSaveFailedDialog } from '../ui/saveFailedDialog.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
 import {
   createStorage,
@@ -95,6 +96,21 @@ const NARROW_SCREEN = '(max-width: 640px)';
 
 function showMessage(text: string): void {
   message.textContent = text;
+}
+
+// A message with buttons after it, as the design page's
+function showActions(text: string, actions: [caption: string, action: () => void][]): void {
+  message.replaceChildren(text);
+  for (const [caption, action] of actions) {
+    message.append(' ', plainButton(caption, caption, action));
+  }
+}
+
+// A save not done: in the status bar, with buttons that help, where it stays,
+// and in a dialog over it, as the status bar alone is easy to miss
+function showNotSaved(text: string, actions: [caption: string, action: () => void][] = []): void {
+  showActions(text, actions);
+  showSaveFailedDialog(text, actions);
 }
 
 function showFailure(error: unknown): void {
@@ -297,7 +313,7 @@ class MeasurementsApp {
             this.saveHome(false);
           },
           saveAs: (choice) => {
-            this.run(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
+            this.runSave(this.saveTo(async (files) => Promise.resolve(files.cloudFile(choice))));
           },
         },
       },
@@ -592,6 +608,14 @@ class MeasurementsApp {
     this.catalogue.showUnit();
   }
 
+  // A save, one that goes wrong said as any not done
+  private runSave(pending: Promise<void>): void {
+    pending.catch((error: unknown) => {
+      console.error(error);
+      showNotSaved(STRINGS.failed(error instanceof Error ? error.message : String(error)));
+    });
+  }
+
   private run(pending: Promise<void>): void {
     pending.catch(showFailure);
   }
@@ -602,6 +626,10 @@ class MeasurementsApp {
   }
 
   private keyDown(event: KeyboardEvent, commands: Record<string, () => void>): void {
+    // A modal dialog takes the keys it wants itself, and the window none
+    if (document.querySelector('dialog[open]') !== null) {
+      return;
+    }
     const target = event.target;
     const editing =
       target instanceof HTMLInputElement ||
@@ -839,7 +867,7 @@ class MeasurementsApp {
       this.side.open('files');
       this.filesPanel.askName();
     } else {
-      this.run(this.saveTo(async () => Promise.resolve(home)));
+      this.runSave(this.saveTo(async () => Promise.resolve(home)));
     }
   }
 
@@ -853,7 +881,7 @@ class MeasurementsApp {
       return;
     }
     const home = saveAs || isCloudFile(this.fileHandle) ? undefined : this.fileHandle;
-    this.run(
+    this.runSave(
       this.saveTo(
         async ({ computer }) => home ?? computer.chooseSave(this.document.fileName, 'measurements', this.fileHandle),
       ),
@@ -904,7 +932,7 @@ class MeasurementsApp {
         return;
       }
       if (handle === home && !(await files.mayWrite(handle))) {
-        showMessage(STRINGS.writeRefused(files.nameOf(handle)));
+        showNotSaved(STRINGS.writeRefused(files.nameOf(handle)));
         return;
       }
       const text = await this.textToSave();
@@ -918,7 +946,7 @@ class MeasurementsApp {
         (await files.same(handle, home)) &&
         (await (await files.read(handle)).text()) !== this.diskText
       ) {
-        showMessage(STRINGS.measureFileChanged(files.nameOf(handle)));
+        showNotSaved(STRINGS.measureFileChanged(files.nameOf(handle)));
         return;
       }
       const result = await files.write(handle, text);
@@ -964,10 +992,7 @@ class MeasurementsApp {
         this.run(this.openCurrent(files, current));
       },
     );
-    message.replaceChildren(failed.text);
-    for (const [caption, action] of failed.actions) {
-      message.append(' ', plainButton(caption, caption, action));
-    }
+    showNotSaved(failed.text, failed.actions);
   }
 
   // The set as it now is in the storage; openFile drops the changes here only when the user agrees

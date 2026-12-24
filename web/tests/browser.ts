@@ -427,6 +427,35 @@ export async function saveAsInFilesTab(page: Page, name: string): Promise<void> 
   await nameInFilesTab(page, name);
 }
 
+// The dialog that says a save was not done: what it says, its buttons, and
+// which has the focus, its default
+export async function waitForSaveFailed(page: Page, start: string, buttons: string[], chosen: string): Promise<void> {
+  await page.waitForSelector('.save-failed-dialog[open]', { timeout: TIMEOUT_MS });
+  const shown = await page.$eval('.save-failed-dialog', (dialog) => ({
+    count: document.querySelectorAll('.save-failed-dialog').length,
+    text: dialog.querySelector('p')?.textContent ?? '',
+    buttons: [...dialog.querySelectorAll('button')].map((button) => button.textContent),
+    focus: document.activeElement?.textContent ?? '',
+  }));
+  assert.ok(shown.text.startsWith(start), `the dialog says "${start}": "${shown.text}"`);
+  assert.deepEqual([shown.count, shown.buttons, shown.focus], [1, buttons, chosen], 'the dialog and its buttons');
+}
+
+// Clicks a button of that dialog, which closes it
+export async function answerSaveFailed(page: Page, caption: string): Promise<void> {
+  for (const button of await page.$$('.save-failed-dialog button')) {
+    // oxlint-disable-next-line no-await-in-loop
+    if ((await button.evaluate((each) => each.textContent)) === caption) {
+      // oxlint-disable-next-line no-await-in-loop
+      await button.click();
+      // oxlint-disable-next-line no-await-in-loop
+      await page.waitForFunction(() => document.querySelector('.save-failed-dialog') === null, { timeout: TIMEOUT_MS });
+      return;
+    }
+  }
+  assert.fail(`the dialog has no ${caption}`);
+}
+
 // Waits for something outside the page, as a file written to the server
 export async function waitFor(check: () => boolean, what: string): Promise<void> {
   for (let tries = 0; tries < 100; tries++) {

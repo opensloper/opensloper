@@ -132,6 +132,8 @@ export const STRINGS = {
   cloudTryAgain: 'Sloper.API.WebText.rsCloudTryAgain',
   cloudUnreachable: (value: string): string => fill('Sloper.API.WebText.rsCloudUnreachable', value),
   cloudSignedOut: (value: string): string => fill('Sloper.API.WebText.rsCloudSignedOut', value),
+  cloudNotReached: (name: string): string => fill('Sloper.API.WebText.rsCloudNotReached', name),
+  saveFailedTitle: 'Sloper.API.WebText.rsSaveFailedTitle',
   cloudMissing: (value: string): string => fill('Sloper.API.WebText.rsCloudMissing', value),
   cloudUp: 'Sloper.API.WebText.rsCloudUp',
   cloudUpHint: 'Sloper.API.WebText.rsCloudUpHint',

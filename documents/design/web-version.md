@@ -300,8 +300,18 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 - A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
 - **A file changed on the host's pages while it is open** (issue #466). A file moved, renamed or deleted is put back by its Save (issue #501), and the status bar says so (`savedText` in `ui/storage.ts`), as after a rename there are two files. Otherwise the server refuses the Save with 409 `changed`, and the app can tell only what `current` says (`saveFailed` in `ui/storage.ts`):
   - `current` is `null`: its folder is gone too. The status bar says so, with Save as.
+    A layout's Save asks first to copy its patterns and sets there again. Agreed, they make the folder, and the layout is put back in it.
   - `current` has a version: changed or restored. The status bar has Open that version and Save as. Opening it asks first when there are changes not saved.
+  - Nothing else is known: the app says why, as signed out, the server's own message, or cloud storage not reached.
   - This is for each app's own Save: the pattern, the layout and the set. Copies saved with them, and the Design Measurements tab, say why in the status bar only.
+
+**A save not done** opens a dialog (issue #502; `ui/saveFailedDialog.ts`) in Design, Publish and Measurements, as the status bar alone is easy to miss:
+
+- It says what the status bar says, and has the same buttons with Cancel, or OK when there are none. Save as is the default, as it never leads to dropping work.
+- The status bar keeps the message and its buttons, so they can be used after Cancel or Escape.
+- It opens for each app's own Save, wherever it was pressed: to cloud storage or this computer, and also when a file that goes with it could not be written or looked for.
+- A save that worked, and one the user stopped, as by declining to save the measurement file, are said in the status bar only. So are cell edits the Measurements table refused, which the table marks.
+- The window's own shortcuts do nothing while it is open.
 
 **Manage file…**, in the Files tab, opens the host's pages at the file open (`managePage`), for its earlier versions, moving and deleting. It is there only for a file open from cloud storage, where `manage` is given.
 

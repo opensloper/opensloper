@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from 'puppeteer-core';
 import {
   assertUpdateHidden,
+  answerSaveFailed,
   launchBrowser,
   pressWithMod,
   queuePicks,
@@ -12,6 +13,7 @@ import {
   serveApp,
   standInPickers,
   waitForData,
+  waitForSaveFailed,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -76,6 +78,8 @@ try {
   await writeOpfs(page, ORIGINAL, external);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'skirt.slm changed on disk');
+  await waitForSaveFailed(page, 'skirt.slm changed on disk', ['OK'], 'OK');
+  await answerSaveFailed(page, 'OK');
   assert.equal(await readOpfs(page, ORIGINAL), external);
   assert.match(await page.title(), /^•/u);
 
