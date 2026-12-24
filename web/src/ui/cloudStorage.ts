@@ -145,10 +145,11 @@ export interface FileText {
   text: string;
 }
 
-// A write refused gives, with a 409, the file's current version, or null
-// when it is no longer there (moved, renamed or deleted)
+// A write done says whether it put back a file no longer there (moved,
+// renamed or deleted). One refused gives, with a 409, the file's current
+// version, or null when its folder is gone too.
 type PutAnswer =
-  | { ok: true; version: string }
+  | { ok: true; version: string; restored: boolean }
   | {
       ok: false;
       status: number;
@@ -247,7 +248,7 @@ export class CloudClient {
     if (response.ok) {
       const version = isObject(data) ? text(data.version) : undefined;
       if (version !== undefined) {
-        return { ok: true, version };
+        return { ok: true, version, restored: isObject(data) && data.restored === true };
       }
     }
     return {
@@ -408,9 +409,9 @@ export class CloudStorage implements Storage {
     const answer = await this.client.put(file.path, body, file.version);
     if (answer.ok) {
       this.texts.set(`${file.path}\n${answer.version}`, body);
-      return { written: true, file: cloudFile(file.path, answer.version) };
+      return { written: true, file: cloudFile(file.path, answer.version), putBack: answer.restored };
     }
-    // Changed or restored on the host's pages, or moved, renamed or deleted there
+    // Changed or restored on the host's pages, or gone with its folder
     if (answer.status === 409) {
       if (answer.current === null) {
         return { written: false, reason: 'gone' };

@@ -34,18 +34,31 @@ export class FakeCloud {
   // Every request, as METHOD path?query, for the tests to look over
   readonly requests: string[] = [];
   private readonly files = new Map<string, Version[]>();
+  // The folders deleted: one a file was only moved or deleted from is still there
+  private readonly goneFolders = new Set<string>();
   private next = 1;
 
   // Puts a file in cloud storage as another client would, as a new version
   write(path: string, text: string): string {
     const version = `v${String(this.next++)}`;
     this.files.set(path, [...(this.files.get(path) ?? []), { version, text }]);
+    this.goneFolders.delete(folderOf(path));
     return version;
   }
 
   // Deletes the file, as the host's pages would
   remove(path: string): void {
     this.files.delete(path);
+  }
+
+  // Deletes the folder and the files in it, as the host's pages would
+  removeFolder(folder: string): void {
+    for (const path of this.files.keys()) {
+      if (folderOf(path) === folder) {
+        this.files.delete(path);
+      }
+    }
+    this.goneFolders.add(folder);
   }
 
   // Moves the file and its versions, as the host's pages would
@@ -135,7 +148,12 @@ export class FakeCloud {
     if (method === 'GET' && endpoint === 'session') {
       send(response, 200, { user: 'tester@example.com', csrfToken: CSRF_TOKEN });
     } else if (method === 'GET' && endpoint === 'files') {
-      send(response, 200, this.list(url.searchParams.get('folder') ?? ''));
+      const folder = url.searchParams.get('folder') ?? '';
+      if (this.goneFolders.has(folder)) {
+        send(response, 404, { error: 'not-found', message: `No ${folder}` });
+      } else {
+        send(response, 200, this.list(folder));
+      }
     } else if (method === 'GET' && endpoint === 'file') {
       if (this.broken.has(path)) {
         send(response, 500, { error: 'broken', message: 'In trouble' });
@@ -167,7 +185,9 @@ export class FakeCloud {
       send(response, 409, { error: 'exists', message: `${body.path} exists`, current: { version: latest.version } });
       return;
     }
-    if (body.baseVersion !== null && latest?.version !== body.baseVersion) {
+    // Gone, the file is put back while its folder is there
+    const restored = body.baseVersion !== null && latest === undefined && !this.goneFolders.has(folderOf(body.path));
+    if (body.baseVersion !== null && !restored && latest?.version !== body.baseVersion) {
       send(response, 409, {
         error: 'changed',
         message: 'Changed',
@@ -188,7 +208,12 @@ export class FakeCloud {
       return;
     }
     const version = this.write(body.path, body.text);
-    send(response, 200, { path: body.path, version, modified: '2026-12-08T00:00:00Z' });
+    send(response, 200, {
+      path: body.path,
+      version,
+      modified: '2026-12-08T00:00:00Z',
+      ...(restored ? { restored } : {}),
+    });
   }
 
   private list(folder: string): { folders: string[]; files: { name: string; path: string; version: string }[] } {
@@ -210,6 +235,10 @@ export class FakeCloud {
     // oxlint-disable-next-line unicorn/no-array-sort
     return { folders: [...folders].sort(), files };
   }
+}
+
+function folderOf(path: string): string {
+  return path.split('/').slice(0, -1).join('/');
 }
 
 // The first file a pattern or layout names outside its own folder, by a

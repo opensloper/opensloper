@@ -259,10 +259,20 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 | `GET session` | `{"user", "csrfToken"}`; 401 when not signed in |
 | `GET files?folder=PATH` | The folder's `folders` (names) and `files`, each `{"name", "path", "version", "modified", "size"}`; the top is `folder=` |
 | `GET file?path=PATH` | `{"path", "version", "modified", "text"}`; with `&version=V`, that version from its history; 404 when there is none |
-| `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`. `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest, or `current` `null` when the file is no longer there (moved, renamed or deleted); 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
+| `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`, with `"restored": true` when it put a file back (below). `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest, or `current` `null` when the file and its folder are no longer there; 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
 | `POST move` with `{"from", "to", "baseVersion"}` | `{"path", "version"}`: renamed or moved; 409 as for `PUT` |
 | `DELETE file?path=PATH&baseVersion=V` | 204; 409 `changed` when V is not the latest |
 | `GET history?path=PATH` | `{"versions"}`, newest first, each `{"version", "modified", "size"}` |
+
+**Putting a file back** (issue #501). A `PUT` with a `baseVersion` may name a path where there is no longer a file, as it was moved, renamed or deleted:
+
+- Its folder is still there: the file is made again at that path, as a new file, and the answer has `"restored": true`. The host's limits on new files apply. A file renamed or moved stays as it is under its new name.
+- Its folder is gone too: 409 `changed` with `current` `null`.
+- Another file is there by now, as one deleted and made again: 409 `changed` with its version.
+- The top of cloud storage is always there. A folder whose last file was moved or deleted is still there, until the folder itself is moved, renamed or deleted.
+- `restored` is optional: without it the app says only that the file was saved.
+- With `baseVersion` `null` nothing changes: a new file may name new folders, which are made.
+- `move` and `DELETE` put nothing back: for a file no longer there they answer 409 `changed` with `current` `null`, whether or not its folder is there.
 
 A file in cloud storage is a `StoredFile` of its path, name and the version it was read or written at, so the work in progress and other tabs keep it as they keep a file handle.
 
@@ -288,8 +298,8 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 - **On this computer…** turns to the user's machine: File System Access where the browser has it, else uploading and downloading (`BrowserFiles` in `ui/browserFiles.ts`), so the machine stays a click away.
 - A pattern opened from cloud storage finds its measurement file by its path, and a layout its sources, with no folder to grant.
 - A save refused says why: changed elsewhere, signed out, or the server's own message (a quota, a file it does not accept).
-- **A file changed on the host's pages while it is open** (issue #466). The server refuses its Save with 409 `changed`, and the app can tell only what `current` says (`saveFailed` in `ui/storage.ts`):
-  - `current` is `null`: moved, renamed or deleted. The status bar says the file is no longer in cloud storage, with Save as.
+- **A file changed on the host's pages while it is open** (issue #466). A file moved, renamed or deleted is put back by its Save (issue #501), and the status bar says so (`savedText` in `ui/storage.ts`), as after a rename there are two files. Otherwise the server refuses the Save with 409 `changed`, and the app can tell only what `current` says (`saveFailed` in `ui/storage.ts`):
+  - `current` is `null`: its folder is gone too. The status bar says so, with Save as.
   - `current` has a version: changed or restored. The status bar has Open that version and Save as. Opening it asks first when there are changes not saved.
   - This is for each app's own Save: the pattern, the layout and the set. Copies saved with them, and the Design Measurements tab, say why in the status bar only.
 

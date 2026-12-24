@@ -17,10 +17,12 @@ import { FilesPanel } from '../ui/filesPanel.ts';
 import {
   createStorage,
   isCloudFile,
+  savedText,
   saveFailed,
   type CloudFile,
   type Storage,
   type StoredFile,
+  type WriteDone,
   type WriteFailure,
   writeFailed,
 } from '../ui/storage.ts';
@@ -814,7 +816,7 @@ class PublishApp {
       this.document.fileName = files.nameOf(result.file);
       this.showState();
       this.filesPanel.refresh();
-      this.showSaved(files, result.file, toCloud, kept);
+      this.showSaved(files, result, toCloud, kept);
     } finally {
       this.saving = false;
     }
@@ -824,11 +826,12 @@ class PublishApp {
   // changed (toCloud says where it did), and the files that stayed behind in
   // cloud storage, with a button to copy them, at every save until they are:
   // any message after it takes the button away
-  private showSaved(files: Storage, home: StoredFile, toCloud: boolean, kept: SourcesKept): void {
+  private showSaved(files: Storage, result: WriteDone, toCloud: boolean, kept: SourcesKept): void {
+    const home = result.file;
     const name = files.nameOf(home);
     const keys = shortcutText(this.shortcuts.get('save') ?? '');
     const cloudName = files.cloud?.name;
-    let saved = STRINGS.saved(name);
+    let saved = savedText(result, name);
     if (cloudName !== undefined && toCloud !== isCloudFile(home)) {
       saved = isCloudFile(home) ? STRINGS.savedInCloud(name, cloudName, keys) : STRINGS.savedOnComputer(name, keys);
     }

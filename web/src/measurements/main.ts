@@ -38,10 +38,12 @@ import { SideTabs } from '../ui/sideTabs.ts';
 import {
   createStorage,
   isCloudFile,
+  savedText,
   saveFailed,
   type CloudFile,
   type Storage,
   type StoredFile,
+  type WriteDone,
   type WriteFailure,
 } from '../ui/storage.ts';
 import { loadPreferences } from '../ui/userSettings.ts';
@@ -930,18 +932,19 @@ class MeasurementsApp {
       await this.document.saved(text, name);
       announceSaved({ name, text, handle: result.file, link: this.link });
       this.filesPanel.refresh();
-      this.showSaved(files, home, result.file);
+      this.showSaved(files, home, result);
     } finally {
       this.fileBusy = false;
     }
   }
 
   // What a save did: where Ctrl+S now saves the set, when that is the other place
-  private showSaved(files: Storage, before: StoredFile | undefined, home: StoredFile): void {
+  private showSaved(files: Storage, before: StoredFile | undefined, result: WriteDone): void {
+    const home = result.file;
     const name = files.nameOf(home);
     const cloudName = files.cloud?.name;
     if (cloudName === undefined || before === undefined || isCloudFile(before) === isCloudFile(home)) {
-      showMessage(STRINGS.saved(name));
+      showMessage(savedText(result, name));
       return;
     }
     const keys = shortcutText(this.shortcuts.get('save') ?? '');

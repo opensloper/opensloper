@@ -262,6 +262,7 @@ export const STRINGS = {
   fileInCloud: (name: string, cloud: string): string => fill('Sloper.API.WebText.rsFileInCloud', name, cloud),
   savedInCloud: (name: string, cloud: string, keys: string): string =>
     fill('Sloper.API.WebText.rsSavedInCloud', name, cloud, keys),
+  savedPutBack: (name: string): string => fill('Sloper.API.WebText.rsSavedPutBack', name),
   savedOnComputer: (name: string, keys: string): string => fill('Sloper.API.WebText.rsSavedOnComputer', name, keys),
   cloudSetLeft: (file: string, cloud: string): string => fill('Sloper.API.WebText.rsCloudSetLeft', file, cloud),
   saveSetCopy: 'Sloper.API.WebText.rsSaveSetCopy',
