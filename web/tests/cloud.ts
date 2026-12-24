@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
+  answerSaveFailed,
   launchBrowser,
   nameInFilesTab,
   openInFilesTab,
@@ -29,6 +30,7 @@ import {
   TIMEOUT_MS,
   waitFor,
   waitForData,
+  waitForSaveFailed,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -130,6 +132,7 @@ try {
   await pressWithMod(page, 's');
   await waitForStatus(page, 'skirt-pieces.sloper was not saved: it was changed in cloud storage since it was opened');
   assert.equal(cloud.versions(PATTERN), 3, 'nothing written over it');
+  await answerSaveFailed(page, 'Cancel');
 
   // Save as names a new file, in a new folder, and saves to it after
   // The set goes along, as cloud storage keeps it in the pattern's folder
@@ -192,6 +195,8 @@ try {
   await addPoint(page);
   await pressWithMod(page, 's');
   await waitForStatus(page, 'skirt-pieces.sloper was not saved: you are no longer signed in');
+  await waitForSaveFailed(page, 'skirt-pieces.sloper was not saved: you are no longer signed in', ['OK'], 'OK');
+  await answerSaveFailed(page, 'OK');
   cloud.signedIn = true;
 
   // Work in progress comes back with its cloud storage file, and saves to it

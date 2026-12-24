@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import {
+  answerSaveFailed,
   bodyData,
   launchBrowser,
   pressWithMod,
@@ -22,6 +23,7 @@ import {
   status,
   TIMEOUT_MS,
   waitForData,
+  waitForSaveFailed,
   waitForStatus,
   watchProblems,
   writeOpfs,
@@ -92,6 +94,8 @@ try {
   }, WRITE_FAILURE);
   await pressWithMod(page, 's');
   await waitForStatus(page, `Something went wrong: ${WRITE_FAILURE}`);
+  await waitForSaveFailed(page, `Something went wrong: ${WRITE_FAILURE}`, ['OK'], 'OK');
+  await answerSaveFailed(page, 'OK');
   assert.equal(await bodyData(page, 'modified'), 'true', 'a failed write leaves the pattern dirty');
   assert.equal(await bodyData(page, 'workKept'), 'true', 'a failed write keeps the recovery copy');
   assert.equal(await readOpfs(page, PATTERN), pattern, 'a failed write leaves the original file alone');

@@ -85,6 +85,10 @@ resourcestring
   rsCloudTryAgain = 'Try again';
   rsCloudUnreachable = '%s cannot be reached. Try again, or use a file on this computer.';
   rsCloudSignedOut = '%s was not saved: you are no longer signed in to cloud storage. Sign in, then save again.';
+  rsCloudNotReached = '%s was not saved: cloud storage cannot be reached. Save again when it can be, or use Save as… ' +
+    'in the toolbar to keep your work on this computer.';
+  // The box that says a save was not done, over the reason
+  rsSaveFailedTitle = 'Not saved';
   rsCloudMissing = '%s is no longer in cloud storage';
   rsCloudUp = 'Up';
   rsCloudUpHint = 'The folder this one is in';
@@ -433,7 +437,8 @@ begin
     Sloper.API.WebText.rsFileChangedThere, Sloper.API.WebText.rsOpenThatVersion, Sloper.API.WebText.rsCloudOpenTitle,
     Sloper.API.WebText.rsCloudSaveTitle, Sloper.API.WebText.rsCloudSignedInAs, Sloper.API.WebText.rsCloudSignInAbout,
     Sloper.API.WebText.rsCloudSignIn, Sloper.API.WebText.rsCloudTryAgain, Sloper.API.WebText.rsCloudUnreachable,
-    Sloper.API.WebText.rsCloudSignedOut, Sloper.API.WebText.rsCloudMissing, Sloper.API.WebText.rsCloudUp,
+    Sloper.API.WebText.rsCloudSignedOut, Sloper.API.WebText.rsCloudMissing, Sloper.API.WebText.rsCloudNotReached,
+    Sloper.API.WebText.rsSaveFailedTitle, Sloper.API.WebText.rsCloudUp,
     Sloper.API.WebText.rsCloudUpHint, Sloper.API.WebText.rsCloudEmpty, Sloper.API.WebText.rsCloudName, Sloper.API.WebText.rsCloudOpen,
     Sloper.API.WebText.rsCloudSave, Sloper.API.WebText.rsCloudCancel, Sloper.API.WebText.rsCloudThisComputer,
     Sloper.API.WebText.rsCloudThisComputerHint, Sloper.API.WebText.rsCloudReplace, Sloper.API.WebText.rsCloudBadName,

@@ -406,7 +406,13 @@ export class CloudStorage implements Storage {
     if (!isCloudFile(file)) {
       return this.local.write(file, body);
     }
-    const answer = await this.client.put(file.path, body, file.version);
+    let answer: PutAnswer;
+    try {
+      answer = await this.client.put(file.path, body, file.version);
+    } catch (error: unknown) {
+      console.error(error);
+      return { written: false, reason: 'refused', message: STRINGS.cloudNotReached(file.name) };
+    }
     if (answer.ok) {
       this.texts.set(`${file.path}\n${answer.version}`, body);
       return { written: true, file: cloudFile(file.path, answer.version), putBack: answer.restored };
@@ -422,6 +428,10 @@ export class CloudStorage implements Storage {
     }
     if (answer.status === 401) {
       return { written: false, reason: 'refused', message: STRINGS.cloudSignedOut(file.name) };
+    }
+    // In trouble with nothing to say of it, as a proxy whose server is down
+    if (answer.status >= 500 && answer.message === undefined) {
+      return { written: false, reason: 'refused', message: STRINGS.cloudNotReached(file.name) };
     }
     return { written: false, reason: 'refused', ...(answer.message === undefined ? {} : { message: answer.message }) };
   }

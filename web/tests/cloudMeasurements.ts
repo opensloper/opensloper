@@ -11,6 +11,7 @@ import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
   assertStartsWithExamples,
+  answerSaveFailed,
   launchBrowser,
   nameInFilesTab,
   openExample,
@@ -116,6 +117,7 @@ try {
   await pressWithMod(page, 's');
   await waitForStatus(page, 'again.slm was not saved: it was changed in cloud storage');
   assert.equal(cloud.read('mine/again.slm'), elsewhere, 'the change there kept');
+  await answerSaveFailed(page, 'Cancel');
 
   // An example has no home, so Ctrl+S saves it to this computer
   await openExample(page, 'measurements/person.slm');
