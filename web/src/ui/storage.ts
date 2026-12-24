@@ -49,14 +49,17 @@ export function isBrowserFile(file: StoredFile | undefined): file is BrowserFile
 export type FileKind = 'pattern' | 'measurements' | 'layout';
 
 // What a write did: written gives the file as it now is, to save to next
-// time; refused, the storage did not take it, with the reason it gave where
-// there is one; changed, the file has changed since it was opened, so
-// writing would lose that change, with the file as it now is where the
-// storage knows it (current); gone, the file is no longer there, as when it
-// was moved, renamed or deleted on the host's pages
+// time, with putBack when it was no longer there, as when it was moved,
+// renamed or deleted on the host's pages, and was made again; refused, the
+// storage did not take it, with the reason it gave where there is one;
+// changed, the file has changed since it was opened, so writing would lose
+// that change, with the file as it now is where the storage knows it
+// (current); gone, neither the file nor its folder is there any more
 export type WriteResult =
-  | { written: true; file: StoredFile }
+  | { written: true; file: StoredFile; putBack?: boolean }
   | { written: false; reason: 'refused' | 'changed' | 'gone'; message?: string; current?: StoredFile };
+
+export type WriteDone = Extract<WriteResult, { written: true }>;
 
 export type WriteFailure = Extract<WriteResult, { written: false }>;
 
@@ -165,6 +168,11 @@ export async function createStorage(): Promise<Storage | undefined> {
   return new CloudStorage(config, local ?? new BrowserFiles());
 }
 
+// What the status bar says when the file open was saved where it was
+export function savedText(result: { putBack?: boolean }, name: string): string {
+  return result.putBack === true ? STRINGS.savedPutBack(name) : STRINGS.saved(name);
+}
+
 // What the status bar says when a write was not done
 export function writeFailed(
   result: { reason: 'refused' | 'changed' | 'gone'; message?: string },
@@ -180,8 +188,8 @@ export function writeFailed(
 }
 
 // What a save of the file open says when it was not done, with the buttons
-// that help: Save as for a file changed or gone on the host's pages, and Open
-// that version for one changed there, as it now is
+// that help: Save as for a file changed on the host's pages or gone with its
+// folder, and Open that version for one changed there, as it now is
 export function saveFailed(
   result: WriteFailure,
   name: string,

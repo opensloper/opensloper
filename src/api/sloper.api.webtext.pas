@@ -70,8 +70,8 @@ resourcestring
   rsWriteRefused = 'OpenSloper was not allowed to write %s';
   // Saving over a file that changed since it was opened
   rsFileChanged = '%s has changed since it was opened. Open it again, or save your edits as a different file.';
-  // A file in cloud storage changed or gone on the host's pages while it was open
-  rsFileGone = '%s was not saved: it is no longer in cloud storage, as it was moved, renamed or deleted there. ' +
+  // A file in cloud storage changed on the host's pages while it was open, or gone with its folder
+  rsFileGone = '%s was not saved: its folder is no longer in cloud storage, as it was moved, renamed or deleted there. ' +
     'Save as to keep your work.';
   rsFileChangedThere = '%s was not saved: it was changed in cloud storage since it was opened. Open that version, ' +
     'or Save as to keep your work.';
@@ -192,6 +192,8 @@ resourcestring
   rsFilesSaveHint = 'Save to %s';
   rsFilesSaveAsHint = 'Save to another file in %s, in the folder shown';
   rsFileInCloud = '%s (%s)';
+  // Saved over a file gone from cloud storage, which made it again under its old name; more may follow
+  rsSavedPutBack = 'Saved %s. It had been moved, renamed or deleted in cloud storage, so it was put back';
   rsSavedInCloud = 'Saved %s in %s, where %s now saves it';
   rsSavedOnComputer = 'Saved %s on this computer, where %s now saves it';
   // A pattern saved on this computer whose measurement file is in cloud storage
@@ -477,6 +479,7 @@ begin
     Sloper.API.WebText.rsNotAPattern, Sloper.Core.IconSet.rsIconTabFiles, Sloper.Editor.Captions.rsFilesExamples,
     Sloper.API.WebText.rsFilesOpenNow, Sloper.API.WebText.rsFilesNoneOpen, Sloper.API.WebText.rsFilesSaveHint,
     Sloper.API.WebText.rsFilesSaveAsHint, Sloper.API.WebText.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
+    Sloper.API.WebText.rsSavedPutBack,
     Sloper.API.WebText.rsSavedOnComputer, Sloper.API.WebText.rsCloudSetLeft, Sloper.API.WebText.rsSaveSetCopy,
     Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.Editor.Captions.rsExamplesHint,
     Sloper.Editor.Examples.rsExampleSkirtBlock, Sloper.Editor.Examples.rsExampleSkirtDarts,

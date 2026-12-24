@@ -36,10 +36,12 @@ import { FilesPanel } from '../ui/filesPanel.ts';
 import {
   createStorage,
   isCloudFile,
+  savedText,
   saveFailed,
   type CloudFile,
   type Storage,
   type StoredFile,
+  type WriteDone,
   type WriteFailure,
   writeFailed,
 } from '../ui/storage.ts';
@@ -2238,7 +2240,7 @@ class DesignApp {
           void this.autosave.flush();
         }
         this.filesPanel.refresh();
-        this.showSaved(files, home, result.file, kept.note);
+        this.showSaved(files, home, result, kept.note);
       }
     } finally {
       this.saving = false;
@@ -2249,11 +2251,12 @@ class DesignApp {
   // place, and its measurement file when that stayed behind in cloud storage,
   // with a button to copy it, at every save until it is: any message after it
   // takes the button away
-  private showSaved(files: Storage, before: StoredFile | undefined, home: StoredFile, note: string): void {
+  private showSaved(files: Storage, before: StoredFile | undefined, result: WriteDone, note: string): void {
+    const home = result.file;
     const name = files.nameOf(home);
     const keys = shortcutText(this.tables.shortcuts.get('save') ?? '');
     const cloudName = files.cloud?.name;
-    let saved = STRINGS.saved(name);
+    let saved = savedText(result, name);
     if (cloudName !== undefined && before !== undefined && isCloudFile(before) !== isCloudFile(home)) {
       saved = isCloudFile(home) ? STRINGS.savedInCloud(name, cloudName, keys) : STRINGS.savedOnComputer(name, keys);
     }
