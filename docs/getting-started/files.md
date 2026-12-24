@@ -72,7 +72,7 @@ and **Save as…** use files on your computer. On a site that keeps files for yo
 - Each save offers these copies again until you have made them.
 
 The tab also has the [examples](examples.md), with or without the cloud, as it
-does in the desktop design and measurements apps. The web
+does in the desktop apps. The web
 [drape viewer](../drape/viewer.md) has the tab too, but only opens files.
 
 ## Inside the files

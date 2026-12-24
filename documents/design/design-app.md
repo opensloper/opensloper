@@ -263,7 +263,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 
 **Side panel tabs** (`Sloper.UI.SideTabs`). A column of tab icons down the panel's left, as in Blender, with one tab open beside it under its title. Clicking the open tab's icon folds the panel to the column; any icon, or anything that opens a tab, opens it again. Layout is in the LCL-free `Sloper.UI.SideTabsLayout`. The other apps use the same control. Each app keeps its open tab in the settings by key (`sideTab`, `publishTab`, `drapeTab`, `measurementsTab`), not position, so reordering tabs never opens the wrong one. Every app's panel but the measurements app's ends with a **Problems** tab (`Sloper.UI.ProblemsPanel`, which knows no document), its icon at the foot showing the count.
 
-**The Files tab** (`Sloper.UI.FilesPanel`, issue #504; built in Design and Measurements, agreed for Publish and Drape) comes first in the side panel of each desktop app, as on the web (see The Files tab in [Web version](web-version.md)). The toolbar and the File menu are always this computer. The tab holds the examples, and later cloud storage, once the desktop can sign in to a host.
+**The Files tab** (`Sloper.UI.FilesPanel`, issue #504) comes first in the side panel of each desktop app, as on the web (see The Files tab in [Web version](web-version.md)). The toolbar and the File menu are always this computer. The tab holds the examples, and later cloud storage, once the desktop can sign in to a host.
 
 - **The examples are bundled**, so they work offline. `docs/examples` stays the one source: the downloads ship a copy in `data/examples`, and the source tree reads `docs/examples` (`TAppPaths.ExampleDir`). Fit views are left out, as only the web viewer opens them.
 - Which examples each app lists is in the LCL-free `Sloper.Editor.Examples`, with the captions the web shows and the files each example reads. A test checks that every file is listed, and that each opens with no problems from a copy of only the files listed with it.
@@ -271,11 +271,12 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - Design and Measurements open it from its text, as a new file with no name, so Save asks where (`OpenPatternExample`, `OpenMeasurementExample`). A pattern's set is given as text too, by its bare name, and the first save puts it beside the pattern, as a tour's is (see [Tours](tours.md)).
   - It has no changes to lose, so opening another or closing asks nothing. Save is on all the same, as it has no file of the user's yet. It is not a recent file.
   - Edit in Measurements App… saves such a pattern first, as Publish… does, since the set is not a file until then.
-  - Publish and Drape need the files a layout or drape names. They ask for a folder, copy the example's files into it at the same places under `docs/examples`, and open the copy. A file already there is kept, and the user is told.
+  - Publish and Drape need the files a layout or drape names. They ask for a folder, copy the example's files into it at the same places under `docs/examples`, and open the copy (`AskExampleCopy`, `CopyExampleFiles`). A file already there is kept, and the user is told of any that differs from the example's. The examples' own folder is refused.
 - Opening one asks before changes not saved are dropped.
 - With no open tab in the settings yet, an app starts with this tab open (`TSideTabs.StartWith`). It then gives way, as on the web (`GiveWay`):
   - In Design, to Properties, once a pattern opens or changes, a drawing tool is chosen or something is selected.
   - In Measurements, to Body, once a file is opened, imported or started with New.
+  - In Publish and Drape, to Patterns, once a file is opened.
   - A tab the user opens, this one included, stays. Closed before any of these, the app keeps no tab, so the next start is the same.
 - The desktop Measurements app has side tabs for it: Files, and Body, with the figure and the catalogue.
 

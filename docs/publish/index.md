@@ -26,6 +26,10 @@ site.
 You can also open the publish app on its own: File → Open… takes a layout, or
 a pattern to start a layout for.
 
+The **Files** tab has an example layout. Double-click it and choose a folder: the
+layout is copied there with its pattern and measurement file, and opens. Files
+already in the folder are kept as they are.
+
 ## Parts of the window
 
 - **The pages**, on the left: the pieces where they lie, over the sheets they
@@ -38,6 +42,7 @@ a pattern to start a layout for.
 
     | Tab | What it holds |
     | --- | --- |
+    | Files | The example layout, to copy to a folder and open |
     | Patterns | The patterns in the layout, each with its measurements and size |
     | Pieces | The selected piece (Turn 90°, Flip, Back to tray), Place new pieces, Pack pieces, and the tray of pieces not yet placed |
     | Materials | How much of each material the patterns need, and notes on it (see [Material needed](printing.md#material-needed)) |

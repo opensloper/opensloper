@@ -29,7 +29,8 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
-  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
+  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples,
+  Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
   Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
@@ -38,6 +39,7 @@ type
     FDocument: TDrapeDocument;
     FView: TDrapeCanvas;
     FTabs: TSideTabs;
+    FFiles: TFilesPanel;
     FColumnSplitter: TSplitter;
     FPatternsSide, FPiecesSide, FPropertiesSide, FFitSide, FProblemsSide, FRowParent, FGroupOuter: TWinControl;
     FNextRowTop: integer;
@@ -180,6 +182,7 @@ type
     procedure CloseAsked(Sender: TObject; var CanClose: boolean);
     function ConfirmDiscard: boolean;
     procedure OpenPath(const Path: string);
+    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     function SaveTo(const FileName: string): boolean;
     function Save: boolean;
@@ -349,7 +352,7 @@ resourcestring
 implementation
 
 uses
-  LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles,
+  Sloper.Editor.Captions, LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
@@ -368,6 +371,8 @@ const
   PATTERN_EXTENSION = '.sloper';
   MODIFIED_MARK: array[boolean] of string = ('', '*');
   PROBLEMS_SECTION = 'problems';
+  FILES_SECTION = 'files';
+  PATTERNS_SECTION = 'patterns';
   PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
   FIT_SECTION = 'fit';
@@ -424,7 +429,12 @@ begin
   FColumnSplitter.Align := alRight;
   FColumnSplitter.Left := FTabs.Left - FColumnSplitter.Width;
   FTabs.OnCollapsedChange := @TabsCollapsedChange;
-  FPatternsSide := FTabs.AddSection('patterns', rsTabPatterns, aiPatternsTab);
+  FFiles := TFilesPanel.Create(Self);
+  FFiles.Parent := FTabs.AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab);
+  FFiles.Align := alClient;
+  FFiles.SetExamples(DrapeExamples, rsDrapeExamplesHint);
+  FFiles.OnOpenExample := @FilesOpenExample;
+  FPatternsSide := FTabs.AddSection(PATTERNS_SECTION, rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
   FPropertiesSide := FTabs.AddSection(PROPERTIES_SECTION, rsTabProperties, aiPropertiesTab);
   FFitSide := FTabs.AddSection(FIT_SECTION, rsTabFit, aiFitMap);
@@ -450,7 +460,11 @@ begin
   FRowParent := ScrollingRows(FPropertiesSide);
   BuildPropertiesTab;
   BuildFitTab;
-  FTabs.ActiveKey := UserDrapeTab;
+  // A first run starts with the examples, until a file is opened
+  if UserDrapeTab = '' then
+    FTabs.StartWith(FILES_SECTION, PATTERNS_SECTION)
+  else
+    FTabs.ActiveKey := UserDrapeTab;
   FDocument.NewEmpty;
   ReadFit;
   FWatch := TTimer.Create(Self);
@@ -1330,6 +1344,17 @@ begin
   end;
   FView.FitAll;
   ReadFit;
+  FTabs.GiveWay;
+end;
+
+// A copy opens, as the example names its files by path and the bundled ones
+// are never written to
+procedure TDrapeForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+var
+  Path: string;
+begin
+  if ConfirmDiscard and AskExampleCopy(Self, Example, Path) then
+    OpenPath(Path);
 end;
 
 procedure TDrapeForm.RecentOpen(Sender: TObject; const FileName: string);
@@ -1977,7 +2002,7 @@ var
 begin
   CanClose := ConfirmDiscard;
   if CanClose then
-    SaveUserDrapeTab(FTabs.ActiveKey, Err);
+    SaveUserDrapeTab(FTabs.KeptKey, Err);
 end;
 
 function TDrapeForm.ConfirmDiscard: boolean;

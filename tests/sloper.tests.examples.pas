@@ -48,6 +48,10 @@ type
     procedure TestPatternSavedWithItsSet;
     procedure TestPatternMissingKeepsTheOpenOne;
     procedure TestMeasurementsOpenAsANewFile;
+    procedure TestCopyKeepsWhatIsThere;
+    procedure TestCopyRefusesTheExamplesFolder;
+    procedure TestCopyMissingSourceWritesNothing;
+    procedure TestCopyWhereItCannotWrite;
     procedure TestLayoutsOpen;
     procedure TestDrapesOpen;
   end;
@@ -71,24 +75,14 @@ begin
 end;
 
 function TTestExamples.CopyExample(const Example: TExample): string;
-
-  function CopyOne(const Path: string): string;
-  var
-    Text, Reason: string;
-  begin
-    Result := ConcatPaths([FFolder, SetDirSeparators(Path)]);
-    ForceDirectories(ExtractFileDir(Result));
-    if not ReadTextFile(ExampleFile(Path), Text, Reason) or not WriteTextFile(Result, Text, Reason) then
-      Fail(Path + ': ' + Reason);
-  end;
-
 var
-  Source: string;
+  Kept: TStringArray;
+  Reason: string;
 begin
   TearDown;
-  for Source in Example.Sources do
-    CopyOne(Source);
-  Result := CopyOne(Example.Path);
+  if not CopyExampleFiles(Example, FFolder, Result, Kept, Reason) then
+    Fail(Example.Path + ': ' + Reason);
+  AssertEquals(Example.Path + ' keeps nothing in an empty folder', 0, Length(Kept));
 end;
 
 procedure TTestExamples.TestExampleDirInTheSourceTree;
@@ -294,6 +288,65 @@ begin
     end;
   finally
     FreeAndNil(Document);
+  end;
+end;
+
+// A file the user changed is kept and named; the same text again is not news
+procedure TTestExamples.TestCopyKeepsWhatIsThere;
+var
+  Example: TExample;
+  Target, Changed, Text, Reason: string;
+  Kept: TStringArray;
+begin
+  Example := LayoutExamples[0];
+  Target := CopyExample(Example);
+  AssertTrue(Reason, CopyExampleFiles(Example, FFolder, Target, Kept, Reason));
+  AssertEquals('all the same', 0, Length(Kept));
+  Changed := ConcatPaths([FFolder, SetDirSeparators(Example.Sources[0])]);
+  AssertTrue(Reason, WriteTextFile(Changed, 'mine', Reason));
+  AssertTrue(DeleteFile(Target));
+  AssertTrue(Reason, CopyExampleFiles(Example, FFolder, Target, Kept, Reason));
+  AssertEquals('one kept', SetDirSeparators(Example.Sources[0]), string.Join('; ', Kept));
+  AssertTrue(Reason, ReadTextFile(Changed, Text, Reason));
+  AssertEquals('as it was', 'mine', Text);
+  AssertTrue('the missing one is copied', FileExists(Target));
+end;
+
+procedure TTestExamples.TestCopyRefusesTheExamplesFolder;
+var
+  Target, Reason: string;
+  Kept: TStringArray;
+begin
+  AssertFalse(CopyExampleFiles(LayoutExamples[0], TAppPaths.ExampleDir, Target, Kept, Reason));
+  AssertEquals(rsExampleOwnFolder, Reason);
+end;
+
+procedure TTestExamples.TestCopyMissingSourceWritesNothing;
+var
+  Example: TExample;
+  Target, Reason: string;
+  Kept: TStringArray;
+begin
+  Example := LayoutExamples[0];
+  Example.Sources := [Example.Sources[0], 'measurements/no-such.slm'];
+  AssertFalse(CopyExampleFiles(Example, FFolder, Target, Kept, Reason));
+  AssertTrue('says why', Reason <> '');
+  AssertFalse('nothing written', DirectoryExists(FFolder));
+end;
+
+// The folder is a file
+procedure TTestExamples.TestCopyWhereItCannotWrite;
+var
+  FileName, Target, Reason: string;
+  Kept: TStringArray;
+begin
+  FileName := GetTempFileName(GetTempDir, 'ose');
+  try
+    AssertTrue(Reason, WriteTextFile(FileName, 'a file', Reason));
+    AssertFalse(CopyExampleFiles(LayoutExamples[0], FileName, Target, Kept, Reason));
+    AssertTrue('says why', Reason <> '');
+  finally
+    DeleteFile(FileName);
   end;
 end;
 

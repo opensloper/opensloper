@@ -27,7 +27,7 @@ unit Sloper.Editor.Examples;
 interface
 
 uses
-  Sloper.Document.PatternDocument, Sloper.Document.MeasurementDocument;
+  SysUtils, Sloper.Document.PatternDocument, Sloper.Document.MeasurementDocument;
 
 resourcestring
   // The patterns, and the layouts and drapes of them
@@ -47,6 +47,7 @@ resourcestring
   rsMeasureExampleSizeTable = 'Size table: women''s 8 to 16';
   rsMeasureExampleSkirt = 'Skirt block tutorial';
   rsMeasureExampleBodice = 'Bodice block tutorial';
+  rsExampleOwnFolder = 'That is the folder the examples come from, which is never changed: choose another';
 
 type
   TExample = record
@@ -54,7 +55,7 @@ type
     // Its place in the examples folder, with / on every system
     Path: string;
     // The files it reads, and those they read, in the same form
-    Sources: array of string;
+    Sources: TStringArray;
   end;
 
   TExampleArray = array of TExample;
@@ -75,11 +76,19 @@ function ExampleFile(const Path: string): string;
 function OpenPatternExample(Document: TPatternDocument; const Example: TExample; out ErrorMessage: string): boolean;
 // The same for a measurement file
 function OpenMeasurementExample(Document: TMeasurementDocument; const Example: TExample; out ErrorMessage: string): boolean;
+// Copies an example and the files it reads into Folder, at their places in the
+// examples folder, for a layout or drape, which finds its files by path.
+// Target is the example's copy there. A file already there is never written
+// over; Kept names those that differ from the example's. False when a file
+// cannot be read, before any is written, or cannot be written, or when Folder
+// is the examples' own.
+function CopyExampleFiles(const Example: TExample; const Folder: string; out Target: string; out Kept: TStringArray;
+  out ErrorMessage: string): boolean;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Measurements;
+  Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Measurements;
 
 function Example(const Caption, Path: string; const Sources: array of string): TExample;
 var
@@ -175,6 +184,47 @@ var
   Text: string;
 begin
   Result := ReadTextFile(ExampleFile(Example.Path), Text, ErrorMessage) and Document.OpenText(Text, ErrorMessage);
+end;
+
+function CopyExampleFiles(const Example: TExample; const Folder: string; out Target: string; out Kept: TStringArray;
+  out ErrorMessage: string): boolean;
+var
+  Paths, Texts: TStringArray;
+  Index: integer;
+  Copied, ThereText, Reason: string;
+begin
+  Result := False;
+  ErrorMessage := '';
+  Kept := nil;
+  Target := ConcatPaths([ExpandFileName(Folder), SetDirSeparators(Example.Path)]);
+  if SameFileName(Target, ExpandFileName(ExampleFile(Example.Path))) then
+  begin
+    ErrorMessage := rsExampleOwnFolder;
+    Exit;
+  end;
+  Paths := Concat(Example.Sources, [Example.Path]);
+  Texts := nil;
+  SetLength(Texts, Length(Paths));
+  for Index := 0 to High(Paths) do
+    if not ReadTextFile(ExampleFile(Paths[Index]), Texts[Index], ErrorMessage) then
+      Exit;
+  for Index := 0 to High(Paths) do
+  begin
+    Copied := ConcatPaths([ExpandFileName(Folder), SetDirSeparators(Paths[Index])]);
+    if FileExists(Copied) then
+    begin
+      if not ReadTextFile(Copied, ThereText, Reason) or (ThereText <> Texts[Index]) then
+        Insert(SetDirSeparators(Paths[Index]), Kept, Length(Kept));
+    end
+    else
+    begin
+      // A folder that cannot be made is reported by the write
+      ForceDirectories(ExtractFileDir(Copied));
+      if not WriteTextFileAtomic(Copied, Texts[Index], ErrorMessage) then
+        Exit;
+    end;
+  end;
+  Result := True;
 end;
 
 end.

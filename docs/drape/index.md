@@ -28,6 +28,10 @@ You can also open the drape app on its own: File → New from Pattern…
 (++ctrl+n++) starts a drape from a pattern, and File → Open… (++ctrl+o++) takes
 a drape file or a pattern.
 
+The **Files** tab has the [example drapes](blender.md#examples). Double-click one
+and choose a folder: the drape is copied there with its pattern and measurement
+file, and opens. Files already in the folder are kept as they are.
+
 Then [place the pieces](placing.md) round the body and
 [drape them in Blender](blender.md).
 
@@ -40,6 +44,7 @@ Then [place the pieces](placing.md) round the body and
 
     | Tab | What it holds |
     | --- | --- |
+    | Files | The example drapes, to copy to a folder and open |
     | Patterns | The patterns placed, the body and its measurements, and the gap |
     | Pieces | Every piece, placed or not; double-click one not placed to place it by a guess |
     | Properties | The selected piece's zone of the body, where it is placed and how it is turned, and the seams that join it to placed pieces |

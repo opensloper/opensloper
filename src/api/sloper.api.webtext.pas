@@ -240,7 +240,6 @@ resourcestring
   rsLayoutFiles = 'OpenSloper layouts and patterns';
   rsNotALayout = '%s is not a layout (.slayout) or pattern file (.sloper)';
   rsLayoutOpened = 'Opened %s';
-  rsPublishExamplesHint = 'Open an example layout';
   rsLayoutStarted = 'Started a layout for %s';
   rsLayoutNeedsFiles = 'The layout needs %s: open them with the layout or pattern';
   rsFitPagesHint = 'Show every page';
@@ -529,7 +528,7 @@ begin
     Sloper.Editor.SuggestionGrade.rsGradeNoValue, Sloper.API.WebText.rsDiscardMeasurementEdits,
     Sloper.Editor.Captions.rsPublishTitle, Sloper.API.WebText.rsPublishOpenHint,
     Sloper.API.WebText.rsPublishOpenFileHint, Sloper.API.WebText.rsLayoutFiles,
-    Sloper.API.WebText.rsNotALayout, Sloper.API.WebText.rsLayoutOpened, Sloper.API.WebText.rsPublishExamplesHint,
+    Sloper.API.WebText.rsNotALayout, Sloper.API.WebText.rsLayoutOpened, Sloper.Editor.Captions.rsPublishExamplesHint,
     Sloper.API.WebText.rsLayoutStarted,
     Sloper.API.WebText.rsLayoutNeedsFiles, Sloper.Editor.Captions.rsNoProblems, Sloper.Editor.Captions.rsProblemsHint,
     Sloper.Editor.Captions.rsPreviewCover, Sloper.Core.IconSet.rsIconFitPages, Sloper.API.WebText.rsFitPagesHint,

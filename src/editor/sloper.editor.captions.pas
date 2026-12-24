@@ -77,6 +77,8 @@ resourcestring
   rsFilesExamples = 'Examples';
   rsExamplesHint = 'Open an example pattern from the user guide, with its measurements';
   rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
+  rsPublishExamplesHint = 'Open an example layout';
+  rsDrapeExamplesHint = 'Open an example drape from the user guide';
 
   // From the publish window
   rsPrintTitle = 'Print';

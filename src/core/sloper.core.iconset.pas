@@ -584,6 +584,7 @@ begin
   Add(aiExportMachineDXF, rsIconExportMachineDXF, rsIconExportMachineDXFText);
 
   Start(saPublish, ipSideTabs, '');
+  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
   Add(aiPatternsTab, rsIconTabPatterns, rsIconTabPatternsText);
   Add(aiPiecesTab, rsIconTabPieces, rsIconTabPiecesText);
   Add(aiMaterialsTab, rsIconTabMaterials, rsIconTabPublishMaterialsText);
@@ -620,6 +621,7 @@ begin
   AddKey(aiDelete, rsIconUnplace, kcUnplacePiece, rsIconUnplaceText);
 
   Start(saDrape, ipSideTabs, '');
+  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
   Add(aiPatternsTab, rsIconTabPatterns, rsIconTabDrapePatternsText);
   Add(aiPiecesTab, rsIconTabPieces, rsIconTabDrapePiecesText);
   Add(aiPropertiesTab, rsIconTabProperties, rsIconTabDrapePropertiesText);

@@ -54,11 +54,42 @@ type
 
 resourcestring
   rsFilesOpen = '&Open';
+  rsFilesChooseFolder = 'Choose a folder to copy the example and its files into';
+  rsFilesCopyFailed = 'Could not copy %s: %s';
+  rsFilesKept = 'These files were in the folder already and differ from the example''s, so they were kept as they are:';
+
+// Asks for a folder and copies the example there with the files it reads, for a
+// layout or drape, saying which files already there were kept. Path is the copy
+// to open; False when the user cancelled or it failed, which was said.
+function AskExampleCopy(AOwner: TComponent; const Example: TExample; out Path: string): boolean;
 
 implementation
 
 uses
-  LCLType, Sloper.Editor.Captions, Sloper.UI.Spacing;
+  LCLType, Dialogs, Sloper.Core.AppPaths, Sloper.Editor.Captions, Sloper.UI.Spacing;
+
+function AskExampleCopy(AOwner: TComponent; const Example: TExample; out Path: string): boolean;
+var
+  Dialog: TSelectDirectoryDialog;
+  Kept: TStringArray;
+  Reason: string;
+begin
+  Path := '';
+  Dialog := TSelectDirectoryDialog.Create(AOwner);
+  try
+    Dialog.Title := rsFilesChooseFolder;
+    Dialog.InitialDir := TAppPaths.DefaultDocumentsDir;
+    if not Dialog.Execute then
+      Exit(False);
+    Result := CopyExampleFiles(Example, Dialog.FileName, Path, Kept, Reason);
+  finally
+    FreeAndNil(Dialog);
+  end;
+  if not Result then
+    MessageDlg(Format(rsFilesCopyFailed, [Example.Caption, Reason]), mtError, [mbOK], 0)
+  else if Length(Kept) > 0 then
+    MessageDlg(rsFilesKept + LineEnding + LineEnding + string.Join(LineEnding, Kept), mtInformation, [mbOK], 0);
+end;
 
 constructor TFilesPanel.Create(AOwner: TComponent);
 var
