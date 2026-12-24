@@ -7,6 +7,16 @@ description: "Finished parametric sewing patterns to download and open: skirt an
 Finished patterns to download, open, try with other measurements, and take
 apart to see how they are drafted. Each works out with no problems.
 
+The apps come with them. In the design app, open the **Files** tab, first in
+the side panel, and double-click an example:
+
+- It opens as a new pattern with its measurements, so you can change it freely.
+- Save asks where to keep it, and puts its measurement file in the same folder.
+- The tab has the patterns of the [tutorials](../tutorials/index.md) too.
+
+The measurements app's **Files** tab has the measurement files. You can also
+download the files here.
+
 | Pattern | What it shows |
 | --- | --- |
 | [Bodice block with curve paths](../examples/bodice-curve-paths/bodice-curve-paths.sloper) | The [bodice block tutorial](../tutorials/bodice-block.md)'s block, with each armhole drafted as one curve path through the across-back or across-chest point instead of two curves. Curves square to the shoulder, darts, notches, and [seams](../design/pieces.md#seams) checked for length, with 1 cm of ease on the back shoulder |
@@ -21,7 +31,7 @@ The sizes are round figures for trying the patterns, not a published sizing
 standard, and the bodice is a starting point for learning rather than a tested
 fit.
 
-Save each pattern in a folder of its own, beside a folder named `measurements`
+Save each pattern you download in a folder of its own, beside a folder named `measurements`
 holding the two measurement files, so the pattern finds its measurement file:
 
 ```

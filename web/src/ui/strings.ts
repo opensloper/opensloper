@@ -253,8 +253,8 @@ export const STRINGS = {
   notAPattern: (name: string): string => fill('Sloper.API.WebText.rsNotAPattern', name),
   failed: (reason: string): string => `Something went wrong: ${reason}`,
   // The Files tab
-  tabFiles: 'Sloper.API.WebText.rsTabFiles',
-  filesExamples: 'Sloper.API.WebText.rsFilesExamples',
+  tabFiles: 'Sloper.Core.IconSet.rsIconTabFiles',
+  filesExamples: 'Sloper.Editor.Captions.rsFilesExamples',
   filesOpenNow: (path: string): string => fill('Sloper.API.WebText.rsFilesOpenNow', path),
   filesNoneOpen: (cloud: string): string => fill('Sloper.API.WebText.rsFilesNoneOpen', cloud),
   filesSaveHint: (cloud: string): string => fill('Sloper.API.WebText.rsFilesSaveHint', cloud),
@@ -267,7 +267,7 @@ export const STRINGS = {
   saveSetCopy: 'Sloper.API.WebText.rsSaveSetCopy',
   measurementsSaveCloudHint: (file: string, cloud: string): string =>
     fill('Sloper.API.WebText.rsMeasurementsSaveCloudHint', file, cloud),
-  examplesHint: 'Sloper.API.WebText.rsExamplesHint',
+  examplesHint: 'Sloper.Editor.Captions.rsExamplesHint',
   // The example patterns, by their place in examples/, as the user guide names them
   exampleCaptions: [
     ['skirt-block/skirt-block.sloper', 'Sloper.Editor.Examples.rsExampleSkirtBlock'],
@@ -560,9 +560,9 @@ export const STRINGS = {
     fill('Sloper.API.WebText.rsProblemCountBlocking', count, blocking),
   // The Measurements app, as Sloper.Measurements.MainForm
   measureApp: 'Sloper.Editor.Captions.rsMeasurementsTitle',
-  tabBody: 'Sloper.API.WebText.rsTabBody',
+  tabBody: 'Sloper.Core.IconSet.rsIconTabBody',
   measureOpenHint: 'Sloper.API.WebText.rsMeasureOpenHint',
-  measureExamplesHint: 'Sloper.API.WebText.rsMeasureExamplesHint',
+  measureExamplesHint: 'Sloper.Editor.Captions.rsMeasureExamplesHint',
   measureExamplePerson: 'Sloper.Editor.Examples.rsMeasureExamplePerson',
   measureExampleSizeTable: 'Sloper.Editor.Examples.rsMeasureExampleSizeTable',
   measureExampleSkirt: 'Sloper.Editor.Examples.rsMeasureExampleSkirt',

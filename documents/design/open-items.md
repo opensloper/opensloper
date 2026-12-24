@@ -14,9 +14,7 @@ Agreed, but not built.
 
 **General**
 
-- **The Files tab** (#504): the toolbar's Open and Save for this computer, cloud storage and the examples in a side tab. See The Files tab in [Web version](web-version.md) and [Design app](design-app.md). The steps, one pull request each:
-  1. The tab in the desktop Design and Measurements apps. The web apps have it, and the examples are bundled.
-  2. The tab in the desktop Publish and Drape apps, which copy an example's files into a folder.
+- **The Files tab** (#504): the toolbar's Open and Save for this computer, cloud storage and the examples in a side tab. See The Files tab in [Web version](web-version.md) and [Design app](design-app.md). The web apps and the desktop Design and Measurements apps have it. What is left is the tab in the desktop Publish and Drape apps, which copy an example's files into a folder.
 - **Cloud storage in the desktop apps**, in the Files tab. It needs signing in to a host from the desktop, as #503 does.
 - **Translation**, for the community release (see Translation in the overview).
 

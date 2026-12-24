@@ -73,6 +73,11 @@ resourcestring
   rsMeasurementsTestPaused = 'Save or revert the edits to try other sizes';
   rsPropSuggestHint = 'Suggest formulas that give this value (Alt+Down)';
 
+  // The Files tab's examples
+  rsFilesExamples = 'Examples';
+  rsExamplesHint = 'Open an example pattern from the user guide, with its measurements';
+  rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
+
   // From the publish window
   rsPrintTitle = 'Print';
   rsPaper = 'Paper';

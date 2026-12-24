@@ -26,6 +26,9 @@ unit Sloper.Editor.Examples;
 
 interface
 
+uses
+  Sloper.Document.PatternDocument, Sloper.Document.MeasurementDocument;
+
 resourcestring
   // The patterns, and the layouts and drapes of them
   rsExampleSkirtBlock = 'Skirt block (tutorial)';
@@ -66,11 +69,17 @@ function LayoutExamples: TExampleArray;
 function DrapeExamples: TExampleArray;
 // The file at Path in the examples folder; '' when the folder is not there
 function ExampleFile(const Path: string): string;
+// Opens a pattern as a new file with no name and nothing to save yet. Its
+// measurement file is given as text under its bare name, so the first save
+// puts it beside the pattern. On failure the open pattern is unchanged.
+function OpenPatternExample(Document: TPatternDocument; const Example: TExample; out ErrorMessage: string): boolean;
+// The same for a measurement file
+function OpenMeasurementExample(Document: TMeasurementDocument; const Example: TExample; out ErrorMessage: string): boolean;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.AppPaths;
+  SysUtils, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.Measurements;
 
 function Example(const Caption, Path: string; const Sources: array of string): TExample;
 var
@@ -131,6 +140,41 @@ begin
   Result := TAppPaths.ExampleDir;
   if Result <> '' then
     Result := ConcatPaths([Result, SetDirSeparators(Path)]);
+end;
+
+function OpenPatternExample(Document: TPatternDocument; const Example: TExample; out ErrorMessage: string): boolean;
+var
+  Text, SetText, SetPath: string;
+  Checked: TMeasurementSet;
+begin
+  if not ReadTextFile(ExampleFile(Example.Path), Text, ErrorMessage) then
+    Exit(False);
+  SetPath := '';
+  SetText := '';
+  if Length(Example.Sources) > 0 then
+  begin
+    SetPath := ExampleFile(Example.Sources[0]);
+    // Read before the pattern opens, so a bad file leaves the open one alone
+    Checked := TMeasurementSet.Create;
+    try
+      if not ReadTextFile(SetPath, SetText, ErrorMessage) or not Checked.LoadFromText(SetText, ErrorMessage) then
+        Exit(False);
+    finally
+      FreeAndNil(Checked);
+    end;
+  end;
+  if not Document.LoadFromText(Text, ErrorMessage) then
+    Exit(False);
+  Result := (SetPath = '') or Document.UseMeasurementsText(SetText, ExtractFileName(SetPath), ErrorMessage);
+  // The set's new place is no change of the user's
+  Document.MarkSaved;
+end;
+
+function OpenMeasurementExample(Document: TMeasurementDocument; const Example: TExample; out ErrorMessage: string): boolean;
+var
+  Text: string;
+begin
+  Result := ReadTextFile(ExampleFile(Example.Path), Text, ErrorMessage) and Document.OpenText(Text, ErrorMessage);
 end;
 
 end.

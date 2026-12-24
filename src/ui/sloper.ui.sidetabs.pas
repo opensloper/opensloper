@@ -106,6 +106,8 @@ type
     FBody: TPanel;
     FTitle: TSideTabTitle;
     FCollapsed: boolean;
+    // The tab the one started with gives way to; nil once the user chose one
+    FNext: TSideTabSection;
     // The width to open out to again after folding
     FOpenWidth: integer;
     FOnCollapsedChange: TNotifyEvent;
@@ -123,6 +125,8 @@ type
     procedure SetActiveContent(Content: TWinControl);
     function GetActiveKey: string;
     procedure SetActiveKey(const AKey: string);
+    function GetKeptKey: string;
+    function FindSection(const AKey: string): TSideTabSection;
   protected
     procedure Paint; override;
   public
@@ -142,6 +146,14 @@ type
     property ActiveContent: TWinControl read GetActiveContent write SetActiveContent;
     // The open tab by its key; a key no shown tab has changes nothing
     property ActiveKey: string read GetActiveKey write SetActiveKey;
+    // Opens the tab AKey for a start with nothing to work on yet, until
+    // GiveWay opens ANextKey. Any tab opened, or the panel folded, before
+    // then ends it, so a tab the user chose stays.
+    procedure StartWith(const AKey, ANextKey: string);
+    procedure GiveWay;
+    // The open tab's key for the settings; '' while it is only the one started
+    // with, so the next start is as this one was
+    property KeptKey: string read GetKeptKey;
     // Folded down to the column of icons
     property Collapsed: boolean read FCollapsed write SetCollapsed;
     // After folding or opening out, so the form can hide its splitter
@@ -566,16 +578,42 @@ begin
     Result := FActive.Key;
 end;
 
+// The shown tab with this key, or nil
+function TSideTabs.FindSection(const AKey: string): TSideTabSection;
+begin
+  for Result in FSections do
+    if (Result.Key = AKey) and Result.Shown then
+      Exit;
+  Result := nil;
+end;
+
 procedure TSideTabs.SetActiveKey(const AKey: string);
 var
   Section: TSideTabSection;
 begin
-  for Section in FSections do
-    if (Section.Key = AKey) and Section.Shown then
-    begin
-      Activate(Section);
-      Exit;
-    end;
+  Section := FindSection(AKey);
+  if Assigned(Section) then
+    Activate(Section);
+end;
+
+function TSideTabs.GetKeptKey: string;
+begin
+  if Assigned(FNext) then
+    Result := ''
+  else
+    Result := ActiveKey;
+end;
+
+procedure TSideTabs.StartWith(const AKey, ANextKey: string);
+begin
+  ActiveKey := AKey;
+  FNext := FindSection(ANextKey);
+end;
+
+procedure TSideTabs.GiveWay;
+begin
+  if Assigned(FNext) then
+    Activate(FNext);
 end;
 
 // The new tab is shown before the old one is hidden, so the panel never
@@ -586,6 +624,7 @@ var
   Other: TSideTabSection;
   Opened: boolean;
 begin
+  FNext := nil;
   Opened := FActive <> Section;
   FActive := Section;
   DisableAlign;
@@ -610,17 +649,20 @@ function TSideTabs.ButtonOf(const AKey: string): TControl;
 var
   Section: TSideTabSection;
 begin
-  for Section in FSections do
-    if (Section.Key = AKey) and Section.Shown then
-      Exit(Section.Button);
   Result := nil;
+  Section := FindSection(AKey);
+  if Assigned(Section) then
+    Result := Section.Button;
 end;
 
 // The open tab's icon folds the panel, or opens it out again
 procedure TSideTabs.ButtonClicked(Section: TSideTabSection);
 begin
   if Section = FActive then
-    SetCollapsed(not FCollapsed)
+  begin
+    FNext := nil;
+    SetCollapsed(not FCollapsed);
+  end
   else
     Activate(Section);
 end;

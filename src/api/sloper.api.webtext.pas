@@ -187,8 +187,6 @@ resourcestring
   rsNotAPattern = '%s is not a pattern file (.sloper)';
   // The Files tab: cloud storage, where the host offers it, and the examples.
   // The host's name for its storage is filled in.
-  rsTabFiles = 'Files';
-  rsFilesExamples = 'Examples';
   rsFilesOpenNow = 'Open now: %s';
   rsFilesNoneOpen = 'No file from %s is open';
   rsFilesSaveHint = 'Save to %s';
@@ -200,7 +198,6 @@ resourcestring
   rsCloudSetLeft = 'Its measurement file %s is still in %s';
   rsSaveSetCopy = 'Save a copy…';
   rsMeasurementsSaveCloudHint = 'Save the edits to %s in %s';
-  rsExamplesHint = 'Open an example pattern from the user guide, with its measurements';
   rsExampleMissing = 'The example %s could not be fetched';
   // The side panel's tabs
   rsShowSidePanel = 'Show side panel';
@@ -337,9 +334,7 @@ resourcestring
   rsDrapeViewExampleSkirt = 'Skirt block tutorial';
   rsDrapeViewFlatMap = 'As drafted: %s';
   rsDrapeViewNoWebGL = 'This browser cannot draw in 3D (WebGL is off or missing), so only the pieces list shows';
-  rsTabBody = 'Body';
   rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
-  rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
   rsMeasureSaveHint = 'Download the measurement file';
   rsMeasureSaveToFileHint = 'Save the measurement set to its file';
   rsMeasureSaveAsHint = 'Save the measurement set to another file';
@@ -480,11 +475,11 @@ begin
     Sloper.Editor.ContextMenu.rsContextChangeTo,
     Sloper.API.WebText.rsLabelsContextual, Sloper.API.WebText.rsLabelsAll, Sloper.API.WebText.rsLabelsNone,
     Sloper.API.WebText.rsOpened, Sloper.API.WebText.rsNeedsMeasurements, Sloper.API.WebText.rsMeasurementsUsed,
-    Sloper.API.WebText.rsNotAPattern, Sloper.API.WebText.rsTabFiles, Sloper.API.WebText.rsFilesExamples,
+    Sloper.API.WebText.rsNotAPattern, Sloper.Core.IconSet.rsIconTabFiles, Sloper.Editor.Captions.rsFilesExamples,
     Sloper.API.WebText.rsFilesOpenNow, Sloper.API.WebText.rsFilesNoneOpen, Sloper.API.WebText.rsFilesSaveHint,
     Sloper.API.WebText.rsFilesSaveAsHint, Sloper.API.WebText.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
     Sloper.API.WebText.rsSavedOnComputer, Sloper.API.WebText.rsCloudSetLeft, Sloper.API.WebText.rsSaveSetCopy,
-    Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.API.WebText.rsExamplesHint,
+    Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.Editor.Captions.rsExamplesHint,
     Sloper.Editor.Examples.rsExampleSkirtBlock, Sloper.Editor.Examples.rsExampleSkirtDarts,
     Sloper.Editor.Examples.rsExampleSkirtZip, Sloper.Editor.Examples.rsExampleSkirtHem,
     Sloper.Editor.Examples.rsExampleBodiceBlock, Sloper.Editor.Examples.rsExampleBodiceFacing,
@@ -589,7 +584,7 @@ begin
     Sloper.API.WebText.rsPackPiecesHint, Sloper.API.WebText.rsPackedPages, Sloper.API.WebText.rsPacked,
     Sloper.API.WebText.rsPackLeftOut, Sloper.API.WebText.rsProblemCount, Sloper.API.WebText.rsProblemCountBlocking,
     Sloper.Editor.Captions.rsMeasurementsTitle, Sloper.API.WebText.rsMeasureOpenHint,
-    Sloper.API.WebText.rsTabBody, Sloper.API.WebText.rsMeasureExamplesHint, Sloper.Editor.Examples.rsMeasureExamplePerson,
+    Sloper.Core.IconSet.rsIconTabBody, Sloper.Editor.Captions.rsMeasureExamplesHint, Sloper.Editor.Examples.rsMeasureExamplePerson,
     Sloper.Editor.Examples.rsMeasureExampleSizeTable, Sloper.Editor.Examples.rsMeasureExampleSkirt,
     Sloper.Editor.Examples.rsMeasureExampleBodice, Sloper.API.WebText.rsMeasureSaveHint,
     Sloper.API.WebText.rsMeasureSaveToFileHint, Sloper.API.WebText.rsMeasureSaveAsHint,

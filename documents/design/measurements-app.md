@@ -43,7 +43,7 @@ Front, back and side outlines drawn by us (no third-party images, so no licence 
 
 ## Side tabs
 
-The web app's panel beside the table is side tabs, Body (the figure and the catalogue) and Files. The desktop's is agreed, not built yet (issue #504; see The Files tab in the [Design app](design-app.md)).
+The panel beside the table is side tabs, on the desktop and the web: Files, with the examples, and Body, with the figure and the catalogue. See The Files tab in the [Design app](design-app.md) and in [Web version](web-version.md).
 
 ## Editing
 

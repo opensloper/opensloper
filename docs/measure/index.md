@@ -16,7 +16,12 @@ pattern draws for any file that has the keys it uses.
 - **The table**, on the left: one row for each measurement, with its key, its
   value (one column for each size in a size table) and a description. Add,
   Delete, Up and Down are under it.
-- **The body figure**, on the right: front, back and side outlines. The
+- **The side panel**, on the right, with two tabs. Click a tab's icon to open
+  it, and the open tab's icon to fold the panel down to its icons.
+    - **Files** has example measurement files. Double-click one, or choose it
+      and click **Open**. It opens as a new file, so Save asks where to keep it.
+    - **Body** has the body figure and Add From the Catalogue.
+- **The body figure**, in the Body tab: front, back and side outlines. The
   measurement you are on is drawn on the figure, with what it is and how to
   take it underneath; clicking a line on the figure goes to its row.
 - **Add From the Catalogue**, under the figure: the standard measurements, by

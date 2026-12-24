@@ -138,11 +138,12 @@ type
     NameColumnShare: double;
     LabelMode: TLabelMode;
     ShowSidePanel: boolean;
-    // The tab open in the design app's side panel, the publish app and the
-    // drape app, by key; '' for the first. The apps leave a key they do not know.
+    // The tab open in the design app's side panel, the publish app, the drape
+    // app and the measurements app, by key; '' for the first. The apps leave a key they do not know.
     SideTab: string;
     PublishTab: string;
     DrapeTab: string;
+    MeasurementsTab: string;
     // Rulers along the top and left of the drafting canvas
     ShowRulers: boolean;
     // Whether the drafting canvas fills pieces with their material
@@ -224,6 +225,10 @@ function UserPublishTab: string;
 // The drape app's, as the publish app's
 function SaveUserDrapeTab(const Key: string; out ErrorMessage: string): boolean;
 function UserDrapeTab: string;
+// The measurements app's, as the publish app's
+function SaveUserMeasurementsTab(const Key: string; out ErrorMessage: string): boolean;
+function SaveMeasurementsTabToFile(const FileName, Key: string; out ErrorMessage: string): boolean;
+function UserMeasurementsTab: string;
 // The progress kept for the bundled tours; none when the settings cannot be read
 function UserTourProgress: TTourProgressArray;
 // Notes that the tour named is at Step, as SetTourProgress, keeping the
@@ -334,6 +339,7 @@ begin
   SideTab := '';
   PublishTab := '';
   DrapeTab := '';
+  MeasurementsTab := '';
   ShowRulers := True;
   ShowPieceFills := True;
   ShowProblems := True;
@@ -603,6 +609,8 @@ begin
       Obj.Add('publishTab', PublishTab);
     if DrapeTab <> '' then
       Obj.Add('drapeTab', DrapeTab);
+    if MeasurementsTab <> '' then
+      Obj.Add('measurementsTab', MeasurementsTab);
     Obj.Add('showRulers', ShowRulers);
     Obj.Add('showPieceFills', ShowPieceFills);
     Obj.Add('showProblems', ShowProblems);
@@ -682,6 +690,8 @@ begin
       PublishTab := TextValue;
     if GetJSONString(Obj, 'drapeTab', TextValue) then
       DrapeTab := TextValue;
+    if GetJSONString(Obj, 'measurementsTab', TextValue) then
+      MeasurementsTab := TextValue;
     if GetJSONBoolean(Obj, 'showRulers', Shown) then
       ShowRulers := Shown;
     if GetJSONBoolean(Obj, 'showPieceFills', Shown) then
@@ -870,6 +880,41 @@ begin
   try
     Settings.LoadFromFile(TAppPaths.SettingsFile, Reason);
     Result := Settings.DrapeTab;
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function SaveUserMeasurementsTab(const Key: string; out ErrorMessage: string): boolean;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Result := SaveMeasurementsTabToFile(TAppPaths.SettingsFile, Key, ErrorMessage);
+end;
+
+function SaveMeasurementsTabToFile(const FileName, Key: string; out ErrorMessage: string): boolean;
+var
+  Settings: TAppSettings;
+begin
+  Settings := TAppSettings.Create;
+  try
+    if not Settings.LoadFromFile(FileName, ErrorMessage) then
+      Exit(False);
+    Settings.MeasurementsTab := Key;
+    Result := Settings.SaveToFile(FileName, ErrorMessage);
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function UserMeasurementsTab: string;
+var
+  Settings: TAppSettings;
+  Reason: string;
+begin
+  Settings := TAppSettings.Create;
+  try
+    Settings.LoadFromFile(TAppPaths.SettingsFile, Reason);
+    Result := Settings.MeasurementsTab;
   finally
     FreeAndNil(Settings);
   end;
