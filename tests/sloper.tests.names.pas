@@ -23,7 +23,7 @@ unit Sloper.Tests.Names;
 interface
 
 uses
-  Classes, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Names;
+  Classes, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Names, Sloper.Core.NameIndex;
 
 type
   TTestNames = class(TOSTestCase)
@@ -47,10 +47,32 @@ type
     procedure TestNextAutoNameSkipsReserved;
   end;
 
+  // The names of a pattern's objects, by who holds them
+  TTestNameIndex = class(TOSTestCase)
+  private
+    FNames: TNameIndex;
+    // Who holds each name, for NextFreeName to go through
+    FHeld: TStringList;
+    FOwn: TObject;
+    function TakenByAnother(const Name: string): boolean;
+    procedure CheckNextFree(const Name: string; Own: integer);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestFindIgnoresCase;
+    procedure TestNoNameIsNotKept;
+    procedure TestSharedName;
+    procedure TestOwnNameIsFree;
+    procedure TestFreedNumberIsUsedAgain;
+    procedure TestSameAsNextFreeName;
+    procedure TestManyOfOneName;
+  end;
+
 implementation
 
 uses
-  SysUtils;
+  SysUtils, Sloper.Core.FileLimits;
 
 procedure TTestNames.SetUp;
 begin
@@ -182,7 +204,139 @@ begin
   AssertEquals('ABT', NextAutoName(@Taken));
 end;
 
+procedure TTestNameIndex.SetUp;
+var
+  Index: integer;
+begin
+  FNames := TNameIndex.Create;
+  FHeld := TStringList.Create;
+  FHeld.OwnsObjects := True;
+  for Index := 1 to 60 do
+    FHeld.AddObject('', TObject.Create);
+end;
+
+procedure TTestNameIndex.TearDown;
+begin
+  FreeAndNil(FNames);
+  FreeAndNil(FHeld);
+end;
+
+function TTestNameIndex.TakenByAnother(const Name: string): boolean;
+var
+  Index: integer;
+begin
+  for Index := 0 to FHeld.Count - 1 do
+    if SameName(FHeld[Index], Name) and (FHeld.Objects[Index] <> FOwn) then
+      Exit(True);
+  Result := False;
+end;
+
+// The same name as going through every holder gives; Own is a holder, -1 for none
+procedure TTestNameIndex.CheckNextFree(const Name: string; Own: integer);
+var
+  OwnName: string;
+begin
+  FOwn := nil;
+  OwnName := '';
+  if Own >= 0 then
+  begin
+    FOwn := FHeld.Objects[Own];
+    OwnName := FHeld[Own];
+  end;
+  AssertEquals(Format('%s for "%s"', [Name, OwnName]), NextFreeName(Name, @TakenByAnother), FNames.NextFree(Name, FOwn, OwnName));
+end;
+
+procedure TTestNameIndex.TestFindIgnoresCase;
+begin
+  FNames.Add('Hip', Self);
+  AssertEquals('held', 1, Length(FNames.Find('hIP')));
+  AssertSame('by', Self, FNames.Find('HIP')[0]);
+  FNames.Remove('hip', Self);
+  AssertEquals('let go', 0, Length(FNames.Find('Hip')));
+end;
+
+procedure TTestNameIndex.TestNoNameIsNotKept;
+begin
+  FNames.Add('', Self);
+  AssertEquals(0, Length(FNames.Find('')));
+  FNames.Remove('', Self);
+end;
+
+// As while an object is replaced by another of its name
+procedure TTestNameIndex.TestSharedName;
+begin
+  FNames.Add('A', FHeld.Objects[0]);
+  FNames.Add('a', FHeld.Objects[1]);
+  AssertEquals('both', 2, Length(FNames.Find('A')));
+  FNames.Remove('A', FHeld.Objects[0]);
+  AssertEquals('one left', 1, Length(FNames.Find('A')));
+  AssertSame('the second', FHeld.Objects[1], FNames.Find('A')[0]);
+  AssertEquals('its own', 'A', FNames.NextFree('A', FHeld.Objects[1], 'a'));
+end;
+
+procedure TTestNameIndex.TestOwnNameIsFree;
+begin
+  FNames.Add('A', FHeld.Objects[0]);
+  FNames.Add('A2', FHeld.Objects[1]);
+  FNames.Add('A3', FHeld.Objects[2]);
+  AssertEquals('another', 'A4', FNames.NextFree('A', nil, ''));
+  AssertEquals('keeps A2', 'A2', FNames.NextFree('A', FHeld.Objects[1], 'A2'));
+  AssertEquals('keeps A3', 'A3', FNames.NextFree('A', FHeld.Objects[2], 'A3'));
+end;
+
+procedure TTestNameIndex.TestFreedNumberIsUsedAgain;
+var
+  Index: integer;
+begin
+  FNames.Add('A', Self);
+  for Index := 2 to 9 do
+    FNames.Add('A' + IntToStr(Index), FHeld.Objects[Index]);
+  AssertEquals('A10', FNames.NextFree('A', nil, ''));
+  FNames.Remove('A4', FHeld.Objects[4]);
+  AssertEquals('A4', FNames.NextFree('A', nil, ''));
+end;
+
+// Names taken, changed and let go in no order, some of the greatest length,
+// where a number shortens the name
+procedure TTestNameIndex.TestSameAsNextFreeName;
+var
+  Bases: array of string;
+  Step, Place: integer;
+  Name: string;
+begin
+  Bases := ['A', 'a2', 'A7', 'Line_A1_A2', 'Line_A1_A', StringOfChar('N', NAME_MAX_LENGTH), StringOfChar('N', NAME_MAX_LENGTH - 1),
+    StringOfChar('n', NAME_MAX_LENGTH - 2) + '1x', StringOfChar('N', NAME_MAX_LENGTH - 1) + '2'];
+  RandSeed := 476;
+  for Step := 1 to 4000 do
+  begin
+    Place := Random(FHeld.Count);
+    Name := Bases[Random(Length(Bases))];
+    CheckNextFree(Name, -1);
+    CheckNextFree(Name, Place);
+    Name := FNames.NextFree(Name, FHeld.Objects[Place], FHeld[Place]);
+    if Random(4) = 0 then
+      Name := '';
+    FNames.Remove(FHeld[Place], FHeld.Objects[Place]);
+    FNames.Add(Name, FHeld.Objects[Place]);
+    FHeld[Place] := Name;
+  end;
+end;
+
+// A number is not looked for from 2 each time (issue #476)
+procedure TTestNameIndex.TestManyOfOneName;
+const
+  MANY = 5000;
+var
+  Index: integer;
+begin
+  for Index := 1 to MANY do
+    FNames.Add(FNames.NextFree('Line_A_B', nil, ''), Self);
+  AssertEquals('the last', 'Line_A_B5001', FNames.NextFree('Line_A_B', nil, ''));
+  AssertTrue(Format('%d lookups', [FNames.Lookups]), FNames.Lookups < 4 * MANY);
+end;
+
 initialization
   RegisterTest(TTestNames);
+  RegisterTest(TTestNameIndex);
 
 end.

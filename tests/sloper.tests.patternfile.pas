@@ -46,6 +46,7 @@ type
     procedure TestRoundTripEveryType;
     procedure TestDerivedNamesFollowEnds;
     procedure TestDerivedNameAvoidsLaterName;
+    procedure TestManyEdgesOfOneName;
     procedure TestUserEdgeNameKept;
     procedure TestOptionalFields;
     procedure TestLoadKeepsBadFormula;
@@ -70,7 +71,7 @@ type
 implementation
 
 uses
-  SysUtils, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.PatternFile,
+  Classes, SysUtils, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.PatternFile,
   Sloper.Core.FileVersions;
 
 const
@@ -270,6 +271,36 @@ begin
     ' {"id": 4, "type": "line", "name": "Line_A_B", "start": 2, "end": 1}]');
   AssertEquals('user name kept', 'Line_A_B', FLoaded.FindNode('4').DisplayName);
   AssertEquals('derived name moves aside', 'Line_A_B2', FLoaded.FindNode('3').DisplayName);
+end;
+
+// Each gets a number of its own, in the pattern's order
+procedure TTestPatternFile.TestManyEdgesOfOneName;
+const
+  MANY = 3000;
+var
+  Items: TStringList;
+  Index: integer;
+begin
+  Items := TStringList.Create;
+  try
+    Items.Add('[{"id": 1, "type": "freePoint", "name": "A", "x": "0", "y": "0"},');
+    Items.Add('{"id": 2, "type": "freePoint", "name": "B", "x": "10", "y": "0"}');
+    for Index := 1 to MANY do
+      Items.Add(Format(', {"id": %d, "type": "line", "start": 1, "end": 2}', [Index + 2]));
+    Items.Add(']');
+    LoadObjects(Items.Text);
+  finally
+    FreeAndNil(Items);
+  end;
+  AssertEquals('the first', 'Line_A_B', FLoaded.FindNode('3').DisplayName);
+  AssertEquals('the last', 'Line_A_B3000', FLoaded.FindNode('3002').DisplayName);
+  // A number let go is the next given
+  AssertTrue(FLoaded.LastError, FLoaded.Delete(FLoaded.FindObject('Line_A_B7')));
+  AssertEquals('the number freed', 'Line_A_B7', FLoaded.AddLine('1', '2').Name);
+  AssertTrue(FLoaded.LastError, FLoaded.Rename(FLoaded.FindNode('1'), 'C'));
+  // Renamed with their end, they are numbered in the pattern's order again
+  AssertEquals('one number down', 'Line_C_B2999', FLoaded.FindNode('3002').DisplayName);
+  AssertEquals('the newest last', 'Line_C_B3000', FLoaded.Objects[FLoaded.ObjectCount - 1].Name);
 end;
 
 procedure TTestPatternFile.TestUserEdgeNameKept;

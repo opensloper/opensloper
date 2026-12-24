@@ -33,6 +33,8 @@ References are stored as IDs and shown as names, so renaming changes one field a
 
 **Name rules:** letters, digits and underscore, not starting with a digit (dashes and dots clash with formulas); function names and keywords reserved; case kept but compared case-insensitively; unique per namespace (draft objects, `#` variables, `@` measurements, materials). Automatic names count like spreadsheet columns (`A` … `Z`, `AA` …) and never contain digits, so a trailing number always means a copy. An edge is named after its ends (`Line_A_B`) unless named. Clashes from paste or import append the next free number (`A` → `A2`, a copy of `A2` is `A3`) and are reported. Undo and redo never fail or prompt.
 
+A pattern keeps its objects by name (`Sloper.Core.NameIndex`), so a name is found, and the next free number given, without going through every object. Each object keeps its own name there up to date (`TDraftObject.Name`), so code that sets a name has nothing else to do.
+
 ## Formula engine
 
 A small recursive-descent parser of our own (`Sloper.Core.Formula`, on `Sloper.Core.FormulaLexer`): our syntax is small enough that it is less code than wrapping TFPExpressionParser, whose error positions, accepted syntax and exceptions did not fit.

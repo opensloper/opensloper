@@ -29,7 +29,7 @@ interface
 
 uses
   Classes, SysUtils, Generics.Collections, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Formula,
-  Sloper.Core.Measurements, Sloper.Core.Variables, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Piece, Sloper.Core.Seam,
+  Sloper.Core.Measurements, Sloper.Core.Variables, Sloper.Core.NameIndex, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Transform, Sloper.Core.Note, Sloper.Core.Geometry, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Stamp;
 
 type
@@ -112,6 +112,8 @@ type
     FObjects: TDraftObjectList;
     // Every node by key, for FindNode; measurement keys in lower case
     FNodes: TEvalNodeMap;
+    // The listed objects by name, for FindObject; each keeps its own up to date
+    FNames: TNameIndex;
     // The next ID to hand out, shared by variables and objects; only ever goes up
     FNextId: integer;
     FEvaluator: TEvaluator;
@@ -188,6 +190,10 @@ type
     function AddEdgeObject(AEdge: TEdgeObject; const AName: string; ARole: TEdgeRole;
       const Names, Texts: array of string): boolean;
     function DerivedEdgeName(AEdge: TEdgeObject): string;
+    // The first listed object with this name; not a repeat's points
+    function FindListed(const AName: string): TDraftObject;
+    // Name, or the next free one after it; a name Own has counts as free
+    function FreeObjectName(const Name: string; Own: TDraftObject = nil): string;
     procedure RebuildMeasurementNodes;
   public
     constructor Create;
@@ -900,6 +906,7 @@ begin
   FVariables := TVariableList.Create;
   FObjects := TDraftObjectList.Create;
   FNodes := TEvalNodeMap.Create;
+  FNames := TNameIndex.Create;
   FEvaluator := TEvaluator.Create;
   FResolver := TPatternResolver.Create(Self, True);
   FVariableResolver := TPatternResolver.Create(Self, False);
@@ -923,6 +930,7 @@ begin
   FreeAndNil(FVariables);
   FreeAndNil(FObjects);
   FreeAndNil(FNodes);
+  FreeAndNil(FNames);
   FreeAndNil(FEvaluator);
   FreeAndNil(FResolver);
   FreeAndNil(FVariableResolver);
@@ -1166,7 +1174,7 @@ var
   Base: string;
 begin
   Base := StringReplace(StringReplace(SourceName, '[', '_', []), ']', '', []);
-  Result := NextFreeName(ShortenedName(Base, NAME_MAX_LENGTH - Length(Suffix)) + Suffix, @ObjectNameTaken);
+  Result := FreeObjectName(ShortenedName(Base, NAME_MAX_LENGTH - Length(Suffix)) + Suffix);
 end;
 
 function TPattern.BuildTransform(const Spec: TTransformSpec; const Sources: TStringArray): TTransformObject;
@@ -1193,7 +1201,7 @@ begin
   TransformName := Spec.Name;
   if TransformName = '' then
   begin
-    TransformName := NextFreeName(TRANSFORM_BASE_NAMES[Spec.Kind], @ObjectNameTaken);
+    TransformName := FreeObjectName(TRANSFORM_BASE_NAMES[Spec.Kind]);
   end
   else if not CheckObjectName(TransformName, nil, Msg) then
   begin
@@ -1411,23 +1419,40 @@ procedure TPattern.AddObjectNode(DraftObject: TDraftObject);
 begin
   FObjects.Add(DraftObject);
   FNodes.Add(DraftObject.Key, DraftObject);
+  DraftObject.NameIndex := FNames;
 end;
 
 function TPattern.FindObject(const AName: string): TDraftObject;
 var
-  Index, Bracket: integer;
+  Bracket: integer;
+  Owner: TDraftObject;
 begin
-  for Index := 0 to FObjects.Count - 1 do
-    if SameName(Objects[Index].Name, AName) then
-      Exit(Objects[Index]);
-  Result := nil;
+  Result := FindListed(AName);
+  if Assigned(Result) then
+    Exit;
   // Btn[3]: past the current count there is no such point
   Bracket := Pos('[', AName);
   if (Bracket < 2) or (AName[Length(AName)] <> ']') then
     Exit;
+  Owner := FindListed(Copy(AName, 1, Bracket - 1));
+  if Owner is TRepeatObject then
+    Result := TRepeatObject(Owner).Item(StrToIntDef(Copy(AName, Bracket + 1, Length(AName) - Bracket - 1), 0));
+end;
+
+function TPattern.FindListed(const AName: string): TDraftObject;
+var
+  Holders: THolderArray;
+  Index: integer;
+begin
+  Holders := FNames.Find(AName);
+  if Length(Holders) = 0 then
+    Exit(nil);
+  if Length(Holders) = 1 then
+    Exit(TDraftObject(Holders[0]));
   for Index := 0 to FObjects.Count - 1 do
-    if (Objects[Index] is TRepeatObject) and SameName(Objects[Index].Name, Copy(AName, 1, Bracket - 1)) then
-      Exit(TRepeatObject(Objects[Index]).Item(StrToIntDef(Copy(AName, Bracket + 1, Length(AName) - Bracket - 1), 0)));
+    if SameName(Objects[Index].Name, AName) then
+      Exit(Objects[Index]);
+  Result := nil;
 end;
 
 function TPattern.FindVariable(const AName: string): TVariable;
@@ -1445,31 +1470,12 @@ begin
   Result := Assigned(FindObject(AName));
 end;
 
-type
-  // Whether a name is taken by an object other than Own, so that an edge's
-  // derived name can stay its own
-  TOtherObjectName = class
-  private
-    FPattern: TPattern;
-    FOwn: TDraftObject;
-  public
-    constructor Create(APattern: TPattern; AOwn: TDraftObject);
-    function Taken(const AName: string): boolean;
-  end;
-
-constructor TOtherObjectName.Create(APattern: TPattern; AOwn: TDraftObject);
+function TPattern.FreeObjectName(const Name: string; Own: TDraftObject): string;
 begin
-  inherited Create;
-  FPattern := APattern;
-  FOwn := AOwn;
-end;
-
-function TOtherObjectName.Taken(const AName: string): boolean;
-var
-  Existing: TDraftObject;
-begin
-  Existing := FPattern.FindObject(AName);
-  Result := Assigned(Existing) and (Existing <> FOwn);
+  if Assigned(Own) then
+    Result := FNames.NextFree(Name, Own, Own.Name)
+  else
+    Result := FNames.NextFree(Name, nil, '');
 end;
 
 function TPattern.CheckObjectName(const AName: string; Exclude: TDraftObject;
@@ -1806,10 +1812,8 @@ begin
 end;
 
 function TPattern.DerivedEdgeName(AEdge: TEdgeObject): string;
-var
-  Others: TOtherObjectName;
 
-// A repeat's point has brackets, which a name cannot: Btn[2] gives Btn_2
+  // A repeat's point has brackets, which a name cannot: Btn[2] gives Btn_2
   function EndName(Node: TEvalNode): string;
   begin
     Result := StringReplace(StringReplace(Node.DisplayName, '[', '_', []), ']', '', []);
@@ -1820,12 +1824,7 @@ begin
     Result := AEdge.NamePrefix + '_' + EndName(FindNode(AEdge.StartKey))
   else
     Result := AEdge.NamePrefix + '_' + EndName(FindNode(AEdge.StartKey)) + '_' + EndName(FindNode(AEdge.EndKey));
-  Others := TOtherObjectName.Create(Self, AEdge);
-  try
-    Result := NextFreeName(Result, @Others.Taken);
-  finally
-    FreeAndNil(Others);
-  end;
+  Result := FreeObjectName(Result, AEdge);
 end;
 
 function TPattern.AddEdgeObject(AEdge: TEdgeObject; const AName: string; ARole: TEdgeRole;
@@ -2409,7 +2408,7 @@ begin
   PieceName := AName;
   if PieceName = '' then
   begin
-    PieceName := NextFreeName(NEW_PIECE_BASE_NAME, @ObjectNameTaken);
+    PieceName := FreeObjectName(NEW_PIECE_BASE_NAME);
   end
   else if not CheckObjectName(PieceName, nil, Msg) then
   begin
@@ -3270,7 +3269,7 @@ begin
   SeamName := AName;
   if SeamName = '' then
   begin
-    SeamName := NextFreeName(NEW_SEAM_BASE_NAME, @ObjectNameTaken);
+    SeamName := FreeObjectName(NEW_SEAM_BASE_NAME);
   end
   else if not CheckObjectName(SeamName, nil, Msg) then
   begin
@@ -3350,7 +3349,7 @@ begin
   NoteName := AName;
   if NoteName = '' then
   begin
-    NoteName := NextFreeName(NEW_NOTE_BASE_NAME, @ObjectNameTaken);
+    NoteName := FreeObjectName(NEW_NOTE_BASE_NAME);
   end
   else if not CheckObjectName(NoteName, nil, Msg) then
   begin
@@ -3726,6 +3725,7 @@ begin
     FNodes.AddOrSetValue(Point.Key, NewPoint);
     // The list owns its objects, so this frees the old one
     FObjects[Slot] := NewPoint;
+    NewPoint.NameIndex := FNames;
     NewPoint := nil;
     OrderObjectsByInputs;
     Result := True;
@@ -3761,6 +3761,7 @@ begin
     FNodes.AddOrSetValue(Edge.Key, NewEdge);
     // The list owns its objects, so this frees the old one
     FObjects[Slot] := NewEdge;
+    NewEdge.NameIndex := FNames;
     if NewEdge.NameIsDerived then
       NewEdge.Name := DerivedEdgeName(NewEdge);
     NewEdge := nil;
