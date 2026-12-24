@@ -26,7 +26,8 @@ unit Sloper.Core.Draft;
 interface
 
 uses
-  SysUtils, Generics.Collections, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Geometry, Sloper.Core.Bezier;
+  SysUtils, Generics.Collections, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Geometry, Sloper.Core.Bezier,
+  Sloper.Core.NameIndex;
 
 type
   // Construction lines are guides and outlines bound pieces. The rest are
@@ -120,12 +121,16 @@ type
   TDraftObject = class(TEvalNode)
   private
     FName: string;
+    FNameIndex: TNameIndex;
     FMarker: TPointMarker;
     FMarkerSize, FMarkerOffset: double;
     FLocked: boolean;
+    procedure SetName(const Value: string);
+    procedure SetNameIndex(Value: TNameIndex);
   protected
     FMarkerAngle: double;
   public
+    destructor Destroy; override;
     function DisplayName: string; override;
     // By the field's name, as points, edges and transforms use them
     function FieldUnitKind(const AName: string): TFieldUnitKind; override;
@@ -144,7 +149,11 @@ type
     // Reads the point NewKey wherever it read the point OldKey, as when points
     // are merged; formulas are changed separately
     procedure RedirectPoint(const OldKey, NewKey: string); virtual;
-    property Name: string read FName write FName;
+    property Name: string read FName write SetName;
+    // The names of the pattern the object is in, which its own is kept in
+    // until it is freed; nil for an object in no pattern's list, as a
+    // repeat's points are
+    property NameIndex: TNameIndex read FNameIndex write SetNameIndex;
     // Cannot be moved, edited or deleted, though its formulas still run (see
     // TPattern.SetLocked); a repeat's points follow the repeat
     property Locked: boolean read FLocked write FLocked;
@@ -729,6 +738,35 @@ end;
 function TDraftObject.DisplayName: string;
 begin
   Result := FName;
+end;
+
+destructor TDraftObject.Destroy;
+begin
+  NameIndex := nil;
+  inherited Destroy;
+end;
+
+procedure TDraftObject.SetName(const Value: string);
+begin
+  if Value = FName then
+    Exit;
+  if Assigned(FNameIndex) then
+  begin
+    FNameIndex.Remove(FName, Self);
+    FNameIndex.Add(Value, Self);
+  end;
+  FName := Value;
+end;
+
+procedure TDraftObject.SetNameIndex(Value: TNameIndex);
+begin
+  if Value = FNameIndex then
+    Exit;
+  if Assigned(FNameIndex) then
+    FNameIndex.Remove(FName, Self);
+  FNameIndex := Value;
+  if Assigned(FNameIndex) then
+    FNameIndex.Add(FName, Self);
 end;
 
 function TDraftObject.FieldUnitKind(const AName: string): TFieldUnitKind;

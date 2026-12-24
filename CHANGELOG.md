@@ -24,6 +24,7 @@ Changed, Fixed and Removed under each version.
 - The desktop publish and drape apps have a **Files** tab too, with the example layout and the example drapes. Opening one asks for a folder, copies it there with its pattern and measurement file, and opens the copy. Files already in the folder are kept, and you are told which differ from the example's. Each app starts on this tab the first time, and turns to Patterns once a file is open (#504).
 - When a file open in a web app was moved, renamed or deleted in cloud storage meanwhile, saving it puts it back under its old name and says so. Only when its folder is gone too is it not saved, with **Save as…** to keep your work (#501).
 - When a save is not done, the web Design, Publish and Measurements apps say so in a dialog, not only in the status bar, with **Save as…** and, for a file changed in cloud storage, **Open that version**. When cloud storage cannot be reached, the message says that, where it was a bare error (#502).
+- Large patterns open much faster, in every app and with `opensloper-cli`: one of 20,000 objects takes about 1 second to read, where it took from 6 to 12. Adding, renaming and pasting objects in them is quicker too (#476).
 
 ## 0.15.0 — 2026-12-21
 

@@ -47,6 +47,10 @@ function SameName(const First, Second: string): boolean;
 // Returns Name itself when it is free. The result stays within
 // NAME_MAX_LENGTH: the name is shortened to make room for the number.
 function NextFreeName(const Name: string; IsTaken: TNameTakenFunc): string;
+// Name without the digits at its end, though never empty (Hip2 -> Hip)
+function NameStem(const Name: string): string;
+// Stem with a number, shortened to stay within NAME_MAX_LENGTH
+function NumberedName(const Stem: string; Number: integer): string;
 // Name cut to at most MaxLength characters; names are ASCII, so a character
 // is a byte
 function ShortenedName(const Name: string; MaxLength: integer): string;
@@ -150,21 +154,33 @@ begin
   Result := Copy(Name, 1, MaxLength);
 end;
 
+function NameStem(const Name: string): string;
+begin
+  Result := Name;
+  while (Length(Result) > 1) and (Result[Length(Result)] in ['0'..'9']) do
+    SetLength(Result, Length(Result) - 1);
+end;
+
+function NumberedName(const Stem: string; Number: integer): string;
+var
+  Digits: string;
+begin
+  Digits := IntToStr(Number);
+  Result := ShortenedName(Stem, NAME_MAX_LENGTH - Length(Digits)) + Digits;
+end;
+
 function NextFreeName(const Name: string; IsTaken: TNameTakenFunc): string;
 var
-  Stem, Number: string;
+  Stem: string;
   Count: integer;
 begin
   Result := ShortenedName(Name, NAME_MAX_LENGTH);
   if not IsTaken(Result) then
     Exit;
-  Stem := Result;
-  while (Length(Stem) > 1) and (Stem[Length(Stem)] in ['0'..'9']) do
-    SetLength(Stem, Length(Stem) - 1);
+  Stem := NameStem(Result);
   Count := 2;
   repeat
-    Number := IntToStr(Count);
-    Result := ShortenedName(Stem, NAME_MAX_LENGTH - Length(Number)) + Number;
+    Result := NumberedName(Stem, Count);
     Inc(Count);
   until not IsTaken(Result);
 end;
