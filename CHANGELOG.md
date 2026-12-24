@@ -18,6 +18,9 @@ Changed, Fixed and Removed under each version.
 - The web Measurements app's side panel has tabs, as the other apps' do: **Body**, with the body figure and Add From the Catalogue, and **Files**, with the examples and, on a site with cloud storage, the files kept there. Its **Open**, **Save** and **Save as…** in the toolbar are always for this computer, and Ctrl+S saves a measurement file to where it was opened from or last saved to (#504).
 - The web drape viewer has the tabs **Pieces** and **Files**, and its **Open…** is always for this computer. On a phone the pieces list shows each piece's name again, and the view buttons fit the screen (#504).
 - In the web Publish app, a new layout started for a pattern whose measurement file is in another folder has its pieces placed on the pages, where they were left in the tray (#508).
+- The desktop design app has a **Files** tab, first in the side panel, with the user guide's example patterns. One opens as a new pattern with its measurements: Save asks where to keep it, and puts the measurement file beside it. The app starts on this tab the first time, and turns to Properties once there is a pattern to work on (#504).
+- The desktop measurements app's side panel has tabs: **Files**, with example measurement files, and **Body**, with the body figure and Add From the Catalogue. It folds down to its icons, as in the other apps (#504).
+- In the design app, **Edit in Measurements App…** on a pattern from a tour that was never saved asks to save it first, where the measurements app opened with no file (#504).
 
 ## 0.15.0 — 2026-12-21
 

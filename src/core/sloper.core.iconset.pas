@@ -58,7 +58,7 @@ type
     aiDependents,
     // The side panel's tabs, those the commands above do not already give
     aiPropertiesTab, aiObjectsTab, aiGarmentTab, aiVariablesTab, aiLinesTab, aiMaterialsTab,
-    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitMap);
+    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitMap, aiFilesTab, aiBodyTab);
 
 const
   APP_ICON_NAMES: array[TAppIcon] of string = ('file-plus', 'folder-open', 'device-floppy', 'file-pencil',
@@ -80,7 +80,7 @@ const
     'arrow-narrow-right', 'arrow-narrow-left',
     'alert-triangle', 'sitemap',
     'adjustments-horizontal', 'list-tree', 'shirt', 'variable', 'brush', 'texture',
-    'files', 'puzzle', 'id-badge', 'message-question', 'components', 'gauge');
+    'files', 'puzzle', 'id-badge', 'message-question', 'components', 'gauge', 'folders', 'man');
 
 type
   // Where a command's icon shows: on the toolbar along the top, on the design
@@ -257,6 +257,8 @@ resourcestring
   rsIconIsolateText = 'Work on the selected piece alone, the rest shown faintly';
   rsIconBringToFrontText = 'Draw the selected pieces over the others';
   rsIconSendToBackText = 'Draw the selected pieces under the others';
+  rsIconTabFiles = 'Files';
+  rsIconTabBody = 'Body';
   rsIconTabProperties = 'Properties';
   rsIconTabObjects = 'Objects';
   rsIconTabGarment = 'Garment';
@@ -272,6 +274,8 @@ resourcestring
   rsIconTabInfo = 'Information Block';
   rsIconTabNotes = 'Notes';
   rsIconTabOutput = 'Output';
+  rsIconTabFilesText = 'Example files to open';
+  rsIconTabBodyText = 'The body figure, and the standard measurements to add from the catalogue';
   rsIconTabPropertiesText = 'The selected object''s formulas and settings';
   rsIconTabObjectsText = 'Every object in the pattern, to find, filter and select';
   rsIconTabGarmentText = 'The pieces as they will look sewn, in their materials';
@@ -472,6 +476,7 @@ begin
   Add(aiSuggestSeams, rsIconSuggestSeams, rsIconSuggestSeamsText);
 
   Start(saDesign, ipSideTabs, '');
+  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
   Add(aiPropertiesTab, rsIconTabProperties, rsIconTabPropertiesText);
   Add(aiObjectsTab, rsIconTabObjects, rsIconTabObjectsText);
   Add(aiGarmentTab, rsIconTabGarment, rsIconTabGarmentText);
@@ -544,6 +549,10 @@ begin
   AddKey(aiImport, rsIconImport, kcImport, rsIconImportText);
   AddKey(aiExport, rsIconExport, kcExportMeasurements, rsIconExportText);
   Add(aiCheckPattern, rsIconCheck, rsIconCheckText);
+
+  Start(saMeasurements, ipSideTabs, '');
+  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
+  Add(aiBodyTab, rsIconTabBody, rsIconTabBodyText);
 
   Start(saMeasurements, ipMenu, rsIconMenuFile);
   AddKey(aiSaveAs, rsIconSaveAs, kcSaveAs, rsIconSaveAsText);

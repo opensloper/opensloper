@@ -29,13 +29,15 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Dialogs, Grids, ActnList, Sloper.Core.Catalogue,
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
-  Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing, fpjson;
+  Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing, fpjson;
 
 type
   TMeasurementsForm = class(TForm)
   private
     FDocument: TMeasurementDocument;
     FCatalogue: TCatalogue;
+    FSide: TSideTabs;
+    FFiles: TFilesPanel;
     FFigure: TBodyFigure;
     FGroupBox: TComboBox;
     FSearchEdit: TEdit;
@@ -163,6 +165,7 @@ type
     function Save: boolean;
     function SaveAs: boolean;
     procedure OpenPath(const Path: string);
+    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     procedure ShowStatus(const AText: string);
     procedure ShowRefusal(const Reason: string);
@@ -245,7 +248,10 @@ uses
   Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.API.Endpoint;
 
 const
-  SIDE_WIDTH = 430;
+  SIDE_WIDTH = 466;
+  // The side panel's tabs, as the settings keep them
+  FILES_SECTION = 'files';
+  BODY_SECTION = 'body';
   CATALOGUE_HEIGHT = 410;
   ENTRY_INFO_HEIGHT = 120;
   MISSING_HEIGHT = 150;
@@ -532,23 +538,28 @@ end;
 
 procedure TMeasurementsForm.BuildSide;
 var
-  Side, Buttons: TPanel;
+  Body, Buttons: TPanel;
   Browser: TGroupBox;
   Group: string;
 begin
-  Side := TPanel.Create(Self);
-  Side.Parent := Self;
-  Side.Align := alRight;
-  Side.Width := SIDE_WIDTH;
-  Side.BevelOuter := bvNone;
-  // Its left is the table column's right edge, so only the other edges get the gap
-  SpaceBetween(Side);
-  Side.ChildSizing.TopBottomSpacing := ControlGap;
+  FSide := TSideTabs.Create(Self);
+  FSide.Parent := Self;
+  FSide.Align := alRight;
+  FSide.Width := SIDE_WIDTH;
+  FFiles := TFilesPanel.Create(Self);
+  FFiles.Parent := FSide.AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab);
+  FFiles.Align := alClient;
+  FFiles.SetExamples(MeasurementExamples, rsMeasureExamplesHint);
+  FFiles.OnOpenExample := @FilesOpenExample;
+  Body := TPanel.Create(Self);
+  Body.Parent := FSide.AddSection(BODY_SECTION, rsIconTabBody, aiBodyTab);
+  Body.Align := alClient;
+  Body.BevelOuter := bvNone;
+  SpaceChildren(Body);
   Browser := TGroupBox.Create(Self);
-  Browser.Parent := Side;
+  Browser.Parent := Body;
   Browser.Align := alBottom;
   Browser.Height := CATALOGUE_HEIGHT;
-  Browser.BorderSpacing.Right := ControlGap;
   Browser.Caption := rsCatalogueTitle;
   SpaceChildren(Browser);
   FGroupBox := TComboBox.Create(Self);
@@ -593,11 +604,15 @@ begin
   FEntryList.OnClick := @EntryClick;
   FEntryList.OnDblClick := @AddKnownClick;
   FFigure := TBodyFigure.Create(Self);
-  FFigure.Parent := Side;
+  FFigure.Parent := Body;
   FFigure.Align := alClient;
-  FFigure.BorderSpacing.Right := ControlGap;
   FFigure.OnPick := @FigurePick;
   FFigure.OnHover := @FigureHover;
+  // A first run starts with the examples, until a file is opened
+  if UserMeasurementsTab = '' then
+    FSide.StartWith(FILES_SECTION, BODY_SECTION)
+  else
+    FSide.ActiveKey := UserMeasurementsTab;
 end;
 
 procedure TMeasurementsForm.BuildMissing;
@@ -1067,6 +1082,9 @@ var
   Unsaved: boolean;
 begin
   Unsaved := FDocument.Modified or HeaderPending or CellPending;
+  // An example just opened has no changes, but no file of the user's either
+  if (FDocument.FileName = '') and (FDocument.Measurements.Count > 0) then
+    Unsaved := True;
   FSaveAction.Enabled := Unsaved;
   FSaveAsAction.Enabled := Unsaved or (FDocument.FileName <> '');
   FExportAction.Enabled := FDocument.Measurements.Count > 0;
@@ -1322,9 +1340,15 @@ begin
   end;
 end;
 
+// The open tab is kept for next time; a settings file that cannot be read is
+// left as it is
 procedure TMeasurementsForm.CloseAsked(Sender: TObject; var CanClose: boolean);
+var
+  Err: string;
 begin
   CanClose := ConfirmDiscard;
+  if CanClose then
+    SaveUserMeasurementsTab(FSide.KeptKey, Err);
 end;
 
 procedure TMeasurementsForm.NewClick(Sender: TObject);
@@ -1333,6 +1357,7 @@ begin
   begin
     FDocument.New;
     ShowHeader;
+    FSide.GiveWay;
   end;
 end;
 
@@ -1344,9 +1369,29 @@ begin
   begin
     FRecent.Remember(Path);
     ShowHeader;
+    FSide.GiveWay;
   end
   else
     MessageDlg(Format(rsOpenFailed, [Path, Reason]), mtError, [mbOK], 0);
+end;
+
+// An example opens as a new file with no name, so Save asks where. It is not a
+// recent file: the bundled one is never written to.
+procedure TMeasurementsForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+var
+  Reason: string;
+begin
+  if not ConfirmDiscard then
+    Exit;
+  if not OpenMeasurementExample(FDocument, Example, Reason) then
+  begin
+    MessageDlg(Format(rsOpenFailed, [Example.Caption, Reason]), mtError, [mbOK], 0);
+    Exit;
+  end;
+  ShowHeader;
+  // What it said was about the file open before
+  ShowStatus('');
+  FSide.GiveWay;
 end;
 
 procedure TMeasurementsForm.RecentOpen(Sender: TObject; const FileName: string);
@@ -1493,6 +1538,7 @@ begin
     end;
     FDocument.TakeImported(Imported);
     ShowHeader;
+    FSide.GiveWay;
     Lines := TStringList.Create;
     Lines.Add(Format(rsImportCounts, [Imported.Count, Length(Report.Translated), Length(Report.Kept), Length(Report.Corrected)]));
     AddSection(rsImportNotes, Report.Notes);

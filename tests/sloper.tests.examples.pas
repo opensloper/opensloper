@@ -44,6 +44,10 @@ type
     procedure TestEveryExampleIsListed;
     procedure TestPatternsOpen;
     procedure TestMeasurementsOpen;
+    procedure TestPatternOpensAsANewFile;
+    procedure TestPatternSavedWithItsSet;
+    procedure TestPatternMissingKeepsTheOpenOne;
+    procedure TestMeasurementsOpenAsANewFile;
     procedure TestLayoutsOpen;
     procedure TestDrapesOpen;
   end;
@@ -185,6 +189,111 @@ begin
     finally
       FreeAndNil(Document);
     end;
+  end;
+end;
+
+// As the design app opens them: nothing of the file open before is left, and
+// there is nothing to save until the user changes something
+procedure TTestExamples.TestPatternOpensAsANewFile;
+var
+  Example: TExample;
+  Document: TPatternDocument;
+  Reason: string;
+  Blocked: integer;
+begin
+  Document := TPatternDocument.Create;
+  try
+    // One document throughout, starting with a file and its set
+    AssertTrue(Reason, Document.LoadFromFile(CopyExample(PatternExamples[0]), Reason));
+    for Example in PatternExamples do
+    begin
+      if not OpenPatternExample(Document, Example, Reason) then
+        Fail(Example.Path + ': ' + Reason);
+      AssertEquals(Example.Path + ' has no name', '', Document.FileName);
+      AssertFalse(Example.Path + ' has nothing to save', Document.Modified);
+      AssertFalse(Example.Path + ' has nothing to undo', Document.CanUndo);
+      AssertEquals(Example.Path + ' has its set', Length(Example.Sources) > 0, Assigned(Document.Measurements));
+      if Length(Example.Sources) = 0 then
+        AssertEquals(Example.Path + ' names no set', '', Document.MeasurementPath)
+      else
+        AssertEquals(Example.Path + ' names its set', ExtractFileName(SetDirSeparators(Example.Sources[0])), Document.MeasurementPath);
+      AssertEquals(Example.Path, '', string.Join('; ', PatternProblems(Document.Pattern, Blocked)));
+    end;
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+// The set goes beside the pattern on its first save, even one the example
+// reads from another folder, and the pair opens again
+procedure TTestExamples.TestPatternSavedWithItsSet;
+var
+  Example: TExample;
+  Document: TPatternDocument;
+  Target, Reason: string;
+  Blocked: integer;
+begin
+  for Example in PatternExamples do
+  begin
+    TearDown;
+    AssertTrue('made', ForceDirectories(FFolder));
+    Target := ConcatPaths([FFolder, 'mine.sloper']);
+    Document := TPatternDocument.Create;
+    try
+      if not OpenPatternExample(Document, Example, Reason) or not Document.SaveToFile(Target, Reason) or not
+        Document.LoadFromFile(Target, Reason) then
+        Fail(Example.Path + ': ' + Reason);
+      AssertEquals(Example.Path + ' finds its set', '', Document.MeasurementError);
+      if Length(Example.Sources) > 0 then
+        AssertEquals(Example.Path + ' has it beside', ConcatPaths([FFolder, ExtractFileName(SetDirSeparators(Example.Sources[0]))]),
+          Document.MeasurementPath);
+      AssertEquals(Example.Path, '', string.Join('; ', PatternProblems(Document.Pattern, Blocked)));
+    finally
+      FreeAndNil(Document);
+    end;
+  end;
+end;
+
+procedure TTestExamples.TestPatternMissingKeepsTheOpenOne;
+var
+  Example: TExample;
+  Document: TPatternDocument;
+  FileName, Reason: string;
+begin
+  Document := TPatternDocument.Create;
+  try
+    AssertTrue(Reason, Document.LoadFromFile(CopyExample(PatternExamples[0]), Reason));
+    FileName := Document.FileName;
+    Example := PatternExamples[0];
+    Example.Sources := ['skirt-block/no-such.slm'];
+    AssertFalse('its set is missing', OpenPatternExample(Document, Example, Reason));
+    AssertTrue('says why', Reason <> '');
+    AssertEquals('still open', FileName, Document.FileName);
+    AssertTrue('with its set', Assigned(Document.Measurements));
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestExamples.TestMeasurementsOpenAsANewFile;
+var
+  Example: TExample;
+  Document: TMeasurementDocument;
+  Reason: string;
+begin
+  Document := TMeasurementDocument.Create;
+  try
+    AssertTrue(Reason, Document.Open(CopyExample(MeasurementExamples[0]), Reason));
+    for Example in MeasurementExamples do
+    begin
+      if not OpenMeasurementExample(Document, Example, Reason) then
+        Fail(Example.Path + ': ' + Reason);
+      AssertEquals(Example.Path + ' has no name', '', Document.FileName);
+      AssertFalse(Example.Path + ' has nothing to save', Document.Modified);
+      AssertTrue(Example.Path + ' has measurements', Document.Measurements.Count > 0);
+    end;
+  finally
+    FreeAndNil(Document);
   end;
 end;
 

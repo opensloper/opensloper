@@ -24,6 +24,7 @@ points and edges placed by formulas, then closed outlines become pieces.
 
     | Tab | What it shows |
     | --- | --- |
+    | Files | The [example patterns](../getting-started/examples.md), to open as new patterns |
     | Properties | The selected object: its name, formulas and settings |
     | Objects | Every object, with its operation, value and state, searchable |
     | Garment | The pieces as sewn, darts closed and shaded, see [The Garment tab](garment.md) |

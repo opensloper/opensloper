@@ -34,7 +34,7 @@ uses
   Sloper.UI.MeasurementsPanel, Sloper.UI.SuggestSeams, Sloper.UI.ConvertUnits, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt, Sloper.UI.Ruler,
   Sloper.UI.MaterialPanel, Sloper.UI.FeaturesPanel, Sloper.UI.MaterialDialog, Sloper.UI.RolesPanel, Sloper.Core.IconSet,
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
-  Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
+  Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
   Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel,
   Sloper.UI.PatternPainter;
@@ -145,6 +145,7 @@ type
     FRoleActions: array[TEdgeRole] of TAction;
     FRoleBox: TComboBox;
     FSidePanel: TSideTabs;
+    FFiles: TFilesPanel;
     FSideSplitter: TSplitter;
     FCanvasPanel: TPanel;
     FMaterials: TMaterialsPanel;
@@ -177,6 +178,7 @@ type
     procedure TourUndo(Sender: TObject);
     procedure TourStarted(Sender: TObject);
     procedure SideTabChange(Sender: TObject);
+    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
     procedure CanvasAreaResize(Sender: TObject);
     procedure LoadSettings;
     procedure SaveSettings;
@@ -315,7 +317,9 @@ uses
   Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice, Sloper.Core.DrapeFit, Sloper.Output.DrapeExport;
 
 const
-  // The Claude tab's key in the side panel, and in the settings
+  // The tabs' keys in the side panel, and in the settings
+  FILES_SECTION = 'files';
+  PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
   PROBLEMS_SECTION = 'problems';
   MARKING_ICONS: array[TMarkingKind] of TAppIcon = (aiHole, aiPlacement, aiStitchHoles);
@@ -605,7 +609,11 @@ begin
   FMaterialSplit := FSettings.MaterialDialogSplit;
   FPreferences := FSettings.Preferences;
   FRoles.SetPresets(FSettings.RolePresets);
-  FSidePanel.ActiveKey := FSettings.SideTab;
+  // A first run starts with the examples, until there is a pattern to work on
+  if FSettings.SideTab = '' then
+    FSidePanel.StartWith(FILES_SECTION, PROPERTIES_SECTION)
+  else
+    FSidePanel.ActiveKey := FSettings.SideTab;
 end;
 
 // Read again first, so that what the other apps saved in the same file while
@@ -621,7 +629,7 @@ begin
   FSettings.ShowProblems := FCanvas.ShowProblems;
   FSettings.ShowDependents := FCanvas.ShowDependents;
   FSettings.ShowSidePanel := FSidePanel.Visible;
-  FSettings.SideTab := FSidePanel.ActiveKey;
+  FSettings.SideTab := FSidePanel.KeptKey;
   FSettings.ShowRulers := FRulersAction.Checked;
   FSettings.MaterialDialogSplit := FMaterialSplit;
   TAppPaths.ForceDir(TAppPaths.ConfigDir);
@@ -712,7 +720,10 @@ begin
   FSidePanel.Parent := Self;
   FSidePanel.Align := alRight;
   FSidePanel.Width := Scale96ToForm(490);
-  FProperties := TPropertiesPanel(AddSection('properties', rsTabProperties, aiPropertiesTab, TPropertiesPanel.Create(Self)));
+  FFiles := TFilesPanel(AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab, TFilesPanel.Create(Self)));
+  FFiles.SetExamples(PatternExamples, rsExamplesHint);
+  FFiles.OnOpenExample := @FilesOpenExample;
+  FProperties := TPropertiesPanel(AddSection(PROPERTIES_SECTION, rsTabProperties, aiPropertiesTab, TPropertiesPanel.Create(Self)));
   FProperties.Document := FDocument;
   FProperties.OnMessage := @ListPanelMessage;
   FProperties.OnSuggestChange := @PropertiesSuggestChange;
@@ -879,6 +890,9 @@ var
   Args: array of string;
 begin
   Args := [];
+  // An example's or a tour's set is a file only once the pattern is saved
+  if FDocument.MeasurementsInMemory and Assigned(FDocument.Measurements) and not Save then
+    Exit;
   if FDocument.MeasurementPath <> '' then
     Args := [FDocument.MeasurementPath];
   // So it can list what this pattern needs; it reads the saved file
@@ -1664,6 +1678,8 @@ var
 begin
   for Tool := Low(TCanvasTool) to High(TCanvasTool) do
     FToolActions[Tool].Checked := Tool = FCanvas.Tool;
+  if FCanvas.Tool <> ctSelect then
+    FSidePanel.GiveWay;
   if Assigned(FTour) then
     FTour.WindowChanged;
 end;
@@ -1674,6 +1690,8 @@ begin
   FProperties.ShowSelection(FCanvas.Selection);
   FGarment.ShowSelection(FCanvas.Selection);
   FFeatures.ShowSelection(FCanvas.Selection);
+  if Length(FCanvas.Selection) > 0 then
+    FSidePanel.GiveWay;
   UpdateMenus;
   if Assigned(FTour) then
     FTour.WindowChanged;
@@ -1925,6 +1943,9 @@ begin
   // A new or opened pattern, a conversion, or undoing one, may change the unit
   if FDocument.Pattern.Units <> FHorzRuler.MeasureUnit then
     ApplyPreferences;
+  // Another pattern, or one drawn on: there is something to work on now
+  if dcObjectsReplaced in Changes then
+    FSidePanel.GiveWay;
   if dcFile in Changes then
     UpdateTitle;
   UpdateMenus;
@@ -2037,14 +2058,16 @@ end;
 // selection. Cut, Copy and Paste also work in text fields, so they stay on.
 procedure TMainForm.UpdateMenus;
 var
-  HasObjects, HasSelection: boolean;
+  HasObjects, HasSelection, Unsaved: boolean;
   PieceCount: integer;
 begin
   HasObjects := FDocument.Pattern.ObjectCount > 0;
   HasSelection := Length(FCanvas.Selection) > 0;
   PieceCount := Length(SelectedPieces(FDocument.Pattern, FCanvas.Selection));
-  FSaveAction.Enabled := FDocument.Modified;
-  FSaveAsAction.Enabled := FDocument.Modified or (FDocument.FileName <> '');
+  // An example just opened has no changes, but no file of the user's either
+  Unsaved := FDocument.Modified or (HasObjects and (FDocument.FileName = ''));
+  FSaveAction.Enabled := Unsaved;
+  FSaveAsAction.Enabled := Unsaved or (FDocument.FileName <> '');
   FExportDraftAction.Enabled := HasObjects;
   FPublishAction.Enabled := Length(FDocument.Pattern.PieceList) > 0;
   FDrapeAction.Enabled := FPublishAction.Enabled;
@@ -2212,6 +2235,24 @@ procedure TMainForm.MenuFileOpenClick(Sender: TObject);
 begin
   if ConfirmDiscard and OpenDialog.Execute then
     OpenFile(OpenDialog.FileName);
+end;
+
+// An example opens as a new file with no name, so Save asks where. It is not a
+// recent file: the bundled one is never written to.
+procedure TMainForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+var
+  Err: string;
+begin
+  if not ConfirmDiscard then
+    Exit;
+  FTour.Finish;
+  if not OpenPatternExample(FDocument, Example, Err) then
+  begin
+    MessageDlg(Format(rsOpenFailed, [Example.Caption, Err]), mtError, [mbOK], 0);
+    Exit;
+  end;
+  FCanvas.SelectNone;
+  FCanvas.RestoreView;
 end;
 
 procedure TMainForm.RecentOpen(Sender: TObject; const FileName: string);

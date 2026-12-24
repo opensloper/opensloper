@@ -47,6 +47,7 @@ type
     procedure TestRulersRoundTrip;
     procedure TestOpenTabsRoundTrip;
     procedure TestSavingPublishTabKeepsTheRest;
+    procedure TestSavingMeasurementsTabKeepsTheRest;
     procedure TestSavingProfilesKeepsOtherSettings;
     procedure TestUnknownLabelModeIsIgnored;
     procedure TestPreferenceDefaults;
@@ -143,13 +144,16 @@ var
 begin
   AssertEquals('none by default', '', FSettings.SideTab);
   AssertEquals('', FSettings.PublishTab);
+  AssertEquals('', FSettings.MeasurementsTab);
   FSettings.SideTab := 'objects';
+  FSettings.MeasurementsTab := 'body';
   FSettings.PublishTab := 'output';
   Other := TAppSettings.Create;
   try
     AssertTrue(Err, Other.LoadFromText(FSettings.SaveToText, Err));
     AssertEquals('objects', Other.SideTab);
     AssertEquals('output', Other.PublishTab);
+    AssertEquals('body', Other.MeasurementsTab);
   finally
     FreeAndNil(Other);
   end;
@@ -245,6 +249,23 @@ begin
     AssertFalse('rulers kept', FSettings.ShowRulers);
     AssertEquals('design tab kept', 'variables', FSettings.SideTab);
     AssertEquals('notes', FSettings.PublishTab);
+  finally
+    DeleteFile(FileName);
+  end;
+end;
+
+procedure TTestSettings.TestSavingMeasurementsTabKeepsTheRest;
+var
+  FileName, Err: string;
+begin
+  FileName := GetTempFileName(GetTempDir, 'oss');
+  try
+    FSettings.SideTab := 'variables';
+    AssertTrue(Err, FSettings.SaveToFile(FileName, Err));
+    AssertTrue(Err, SaveMeasurementsTabToFile(FileName, 'body', Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertEquals('design tab kept', 'variables', FSettings.SideTab);
+    AssertEquals('body', FSettings.MeasurementsTab);
   finally
     DeleteFile(FileName);
   end;
