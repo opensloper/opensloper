@@ -241,7 +241,7 @@ File watching is dropped on the web. File formats do not change.
   - Read only: the apps never send settings back. A change made in an app, such as Show in or the Rulers button, lasts for the session, and the next open starts from the host's settings again.
   - Settings are changed only on the host's own page. Keeping changes made in the web apps would mean storing them in the browser (cookies or the like), which needs the user's agreement before the apps are used.
   - The service worker answers only for the app's own files, so it never keeps the answer.
-- **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives.
+- **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives. A desktop app has no cookies, and sends a key instead ([Signing in from the desktop](#signing-in-from-the-desktop)).
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
 - **Files are checked.** The server accepts only the OpenSloper files their extension names (`.sloper`, `.slm`, `.slayout`, `.sdrape`, `.fitview.json`) and stores them as they are.
@@ -256,7 +256,7 @@ The storage API, at the address `api` gives. Bodies are JSON; an error is a stat
 
 | Request | Answer |
 | --- | --- |
-| `GET session` | `{"user", "csrfToken"}`; 401 when not signed in |
+| `GET session` | `{"user", "csrfToken"}`, without `csrfToken` when asked with a key; 401 when not signed in |
 | `GET files?folder=PATH` | The folder's `folders` (names) and `files`, each `{"name", "path", "version", "modified", "size"}`; the top is `folder=` |
 | `GET file?path=PATH` | `{"path", "version", "modified", "text"}`; with `&version=V`, that version from its history; 404 when there is none |
 | `PUT file` with `{"path", "text", "baseVersion"}` | `{"path", "version", "modified"}`, with `"restored": true` when it put a file back (below). `baseVersion` is the version the edit was based on, or `null` for a new file. 409 `changed` with `current` (`version`, `modified`) when it is not the latest, or `current` `null` when the file and its folder are no longer there; 409 `exists` for a new file whose path is taken; 422 `invalid` with `problems` when it is not a valid file of its kind; 403 `unverified` or `quota`; 413 when too large |
@@ -363,6 +363,114 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 - Opened again, it is the pattern as it was, counted as not saved (`editor_mark_unsaved`), and saving goes to the file it came from.
 - The Measurements tab's edits waiting in bold are not kept, as they live in the editor server, not the document.
 - Open and Examples ask before replacing a pattern with changes not saved, which the tab's work in progress would otherwise lose.
+
+### Signing in from the desktop
+
+The spec for signing a desktop app in to a storage server (issue #520). No app uses it yet. As with the storage API, any host can serve it, and the apps name no particular service.
+
+The web apps use the site's own cookies, which a desktop app does not have. It gets an access key instead, through the user's browser. This is OAuth for native apps (RFC 8252): an authorization code with PKCE (RFC 7636), returned to a loopback address. The app never sees the user's password.
+
+1. The app reads the host's addresses (Finding the host, below).
+2. It listens on a loopback address, on a random free port. It makes a random `state` and a PKCE verifier, new for each sign-in.
+3. It opens the host's authorize page in the browser.
+4. The host signs the user in if needed, as it does on the web, and asks whether to allow OpenSloper on that computer.
+5. The browser returns to the app's address with a code, or an error.
+6. The app checks `state`, exchanges the code and the verifier for a key, and stops listening.
+
+**Finding the host.** The host's address is an origin, as `https://example.com`. The app asks it for `GET /.well-known/opensloper.json`, with no key or cookies. The answer is a JSON object:
+
+| Member | Value |
+| --- | --- |
+| `name` | What the apps call the storage, as in `storage.json` |
+| `api` | The storage API's address, ending in `/` |
+| `authorize` | The page that asks the user |
+| `token` | Where a code is exchanged for a key |
+| `revoke` | Where a key is revoked |
+
+- All five are needed. An address may be relative to the host's.
+- Each address must be on the host's own origin, and have no query or fragment. Otherwise the app takes the host as not offering cloud storage, as it does when the file is missing or malformed.
+- An unknown member is left alone, so more can be added later.
+- It is a file of its own, not `storage.json`, as that belongs to a web app's page and a host need not serve the web apps.
+
+**HTTPS only.** Every address is `https`, with its certificate checked. The one exception is a host on a loopback address, for tests. The app follows no redirect from any address here or from the storage API, so a key, code or verifier never reaches another host.
+
+**The authorize page.** The app opens `authorize` with these in the query:
+
+| Parameter | Value |
+| --- | --- |
+| `response_type` | `code` |
+| `client_id` | `opensloper`, for every desktop app. It is public, and proves nothing about who is asking |
+| `redirect_uri` | `http://127.0.0.1:PORT/callback` or `http://[::1]:PORT/callback` |
+| `state` | Random, at least 128 bits, base64url |
+| `code_challenge` | The SHA-256 of the verifier, base64url without padding |
+| `code_challenge_method` | `S256`. A host refuses `plain` |
+| `device_name` | The computer's name, for the user to know the key by. Optional, at most 100 characters |
+
+The host's side of it:
+
+- It checks `client_id` and `redirect_uri` first. When either is wrong it shows an error page and **does not redirect**.
+- `redirect_uri` must be exactly one of the two forms above, with any port. `localhost`, another path, a user name, a query or a fragment is refused.
+- The parameters are kept while the user signs in.
+- It always asks, even when the user has allowed this computer before, as any program on the computer can open the page.
+- The page names the account, OpenSloper and the computer, and says to allow it only if the user has just chosen to sign in from the app.
+- `device_name` is untrusted, so it is shown as text.
+- Allow is a form post with the site's own protection against forged requests. The page is not framed by other sites, and is sent with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+The host then redirects to `redirect_uri` with `state` as it was given, and one of:
+
+| Query | When |
+| --- | --- |
+| `code` | The user chose Allow |
+| `error=access_denied` | The user chose Cancel |
+| `error=not_offered` | The host does not offer this user cloud storage |
+| `error=invalid_request`, or another of OAuth's codes | Another parameter is missing or wrong |
+
+An error may have `error_description`, the host's own message.
+
+**The app's listener** listens on the loopback address only, never on the network.
+
+- It takes one answer: a `GET /callback` with the right `state`. The tab then says that it can be closed.
+- Any other request gets an error and changes nothing, so another page or program cannot end the sign-in. The app goes on waiting.
+- It shows `error_description` only from an answer with the right `state`, as plain text.
+
+**The key exchange.** The app sends `POST` to `token`, as `application/x-www-form-urlencoded`, with no cookies:
+
+| Parameter | Value |
+| --- | --- |
+| `grant_type` | `authorization_code` |
+| `code` | The code |
+| `redirect_uri` | The same as before |
+| `client_id` | `opensloper` |
+| `code_verifier` | The verifier: 43 to 128 characters, as PKCE sets |
+
+- The answer is `{"access_token", "token_type": "Bearer"}`, with `Cache-Control: no-store`. An optional `expires_in` gives the seconds the key lasts.
+- There are no refresh tokens. When a key expires the user signs in again.
+- A code lasts at most one minute and gives one key. It is bound to the user, the `redirect_uri` and the challenge.
+- A code sent again is refused, and the key it gave is revoked, as someone else may have it.
+
+An error is OAuth's, `{"error", "error_description"}`, not the storage API's:
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 400 | `invalid_grant` | The code is unknown, expired or used, or the verifier or `redirect_uri` does not match |
+| 400 | `invalid_request`, `invalid_client` or `unsupported_grant_type` | A parameter is missing or wrong |
+| 403 | `not_offered` | The host does not offer this user cloud storage |
+
+**The key** is an opaque string of at least 128 random bits.
+
+- Each sign-in gives a key of its own. The host's pages list the user's keys by computer and when each was allowed, and can revoke one without the others.
+- It serves the storage API only. It does not open the host's pages or change the account.
+- The host keeps only a hash of it.
+
+**The storage API with a key.** The requests and answers are those of the storage API above, except:
+
+- Each request sends `Authorization: Bearer KEY`, and no cookies. The key is never in an address.
+- No `X-CSRFToken` is needed, as a page on another site cannot send the key.
+- `GET session` answers `{"user"}`, with no `csrfToken`.
+- A key that is unknown, expired or revoked answers 401, as signed out does. A host never falls back to cookies on a request with an `Authorization` header.
+- Any request may answer 403 `not_offered`, when the host does not offer, or no longer offers, this user cloud storage. The user is still signed in, so the app keeps the key and shows `message` as it is.
+
+**Signing out.** The app sends `POST` to `revoke` with `token=KEY`, as `application/x-www-form-urlencoded` (RFC 7009). Having the key is enough to revoke it. The host answers 200, also for a key it does not know, so signing out twice is no error.
 
 ### The Files tab
 
