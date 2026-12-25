@@ -387,9 +387,10 @@ The web apps use the site's own cookies, which a desktop app does not have. It g
 | `token` | Where a code is exchanged for a key |
 | `revoke` | Where a key is revoked |
 | `typed_code` | Optional: `true` when the authorize page can show a code to type (The typed code, below) |
+| `manage` | Optional: the host's page for the user's files, as in `storage.json`. No app uses it yet (#521) |
 
 - The first five are needed. An address may be relative to the host's.
-- Each address must be on the host's own origin, and have no query or fragment. Otherwise the app takes the host as not offering cloud storage, as it does when the file is missing or malformed.
+- Each address must be on the host's own origin, and have no query or fragment. Otherwise the app takes the host as not offering cloud storage, as it does when the file is missing or malformed. A `manage` that breaks this is only left out.
 - An unknown member is left alone, so more can be added later.
 - It is a file of its own, not `storage.json`, as that belongs to a web app's page and a host need not serve the web apps.
 
@@ -585,7 +586,137 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 | Design, Publish | The first of the side tabs |
 | Measurements | Side tabs: Body, with the figure and Add From the Catalogue, and Files. On a narrow screen the panel is under the table, its icons in a row, and folds away whole |
 | Drape viewer | Side tabs: Pieces, with the list and the flat map, and Files. On a narrow screen they are under the view. It only reads, so it has no Save, Save as… or Manage file… |
-| Desktop apps | Examples only; see [Design app](design-app.md). Cloud storage there needs signing in from the desktop first |
+| Desktop apps | Examples only; see [Design app](design-app.md). Cloud storage there is designed, not built: [Cloud files in the desktop apps](#cloud-files-in-the-desktop-apps) |
+
+### Cloud files in the desktop apps
+
+The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). It is not built yet: the tab has only the examples. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+
+**What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
+
+**The tab.** Above the examples is the cloud's part, headed with the host's name for it.
+
+| State | What it shows |
+| --- | --- |
+| No host set | No cloud part, and the app asks the network nothing |
+| Signed out | **Sign in…**, with **Stop** and **Use a code…** while it waits, as in Preferences |
+| Not reached | Why, and **Try again** |
+| Not offered | The host's own message |
+| Signed in | Who is signed in; the file open, with **Save**, **Save as…** and **Manage file…**; the folder, with Up, its folders and the files the app opens, and **Open** |
+
+- The key is read, and the host asked, only when the tab first shows. A system's key store may ask the user to unlock it then.
+- The folder is listed again after a save, and on coming back to the window with the tab open. The apps do not ask in between.
+- Manage file… opens the host's page in the browser. `/.well-known/opensloper.json` gets an optional `manage` for its address, with the rules `storage.json` has for it. Without it the button is not there.
+- Signing in or out in one app shows in the others, as a change of preferences does.
+
+**The working copy.** A cloud file open in an app is also a file on this computer, in the apps' cache folder. So is each file it names.
+
+- **Why on disk.** Publish and Drape read their sources by path, every app watches its measurement file, the apps hand each other paths, and Blender runs on files. With a copy on disk all of that works unchanged. Held only in memory, each would need a second way in, and one window would not see another's save.
+- **It never holds the only copy of any work.** It is written when a file is read from the cloud, and after the cloud has taken a save, never before. So it can be deleted at any time and nothing is lost. Work not saved is in the window, as for any file.
+- **Where:** `cloud/` in the cache folder (`TAppPaths.CacheDir`), then a folder for the account, named by a hash of the host's origin and the user, then the file's path in the cloud. So the references between files work as they are.
+- **Private:** folders are mode `0700` and files `0600`, as measurements are personal data. The cache folder is one that backups usually leave out.
+- **Shared by the apps.** Two windows with one file open have one working copy. A save in Design reaches Publish through the file watch it already has.
+- **Versions.** Beside the files, a list keeps each one's version and the SHA-256 of its text. An app takes a version only for the text it read, so a file written by another window meanwhile is never saved from the wrong version.
+- **When it goes.** Each window with a cloud file open holds a lock, which the system lets go if the app crashes. When the last window closes, `cloud/` is deleted. An app that starts and finds no lock held deletes what a crash left.
+- **Nothing else writes there.** A file changed by another program is not sent to the cloud; it is read from the cloud again. Save as in the toolbar refuses the folder.
+
+**Names from the host are untrusted.** A path becomes a place on the disk, so it is checked first:
+
+- No empty, `.` or `..` part, no `\`, `:` or control character, and nothing that leads outside the account's folder. No link is followed.
+- A name this computer cannot hold, as `CON` or one ending in a dot on Windows, or two names that differ only in case where the disk does not tell them apart, is listed but not opened. The message says to rename it on the host's pages.
+- A file over its format's size limit is not read ([Data standards](data-standards.md)).
+
+**Opening** reads the file, then the files it names, then opens the working copy:
+
+| App | Opens | And reads |
+| --- | --- | --- |
+| Design | Patterns | The measurement file |
+| Measurements | Measurement files | Nothing more |
+| Publish | Layouts, and a pattern to start one for | The patterns, and their and the layout's measurement files |
+| Drape | Drape files | The patterns, their measurement files and the body's |
+
+- Opening asks before changes not saved are dropped.
+- A file it names that is not there is missing, as on disk. When the cloud could not be reached, the file is not opened, so a missing file is never confused with a lost connection.
+- Opening again reads the newest versions. While a file is open, a change made on another computer is not seen until it is saved or opened again.
+
+**Saving** never overwrites a change made elsewhere:
+
+1. The app takes the file's text and the document's revision.
+2. The files that go with it are settled (below) and saved.
+3. The text is sent with the version it was based on.
+4. Accepted, the working copy and its version are written, and the document counts as saved if it has not changed since step 1.
+
+| Answer | What the app does |
+| --- | --- |
+| Saved | Says so, and when the file was put back (`restored`) |
+| Changed elsewhere | A dialog with **Open that version** and **Save as…** |
+| Its folder is gone too | A dialog with **Save as…** |
+| Signed out | A dialog with **Sign in…**, which then saves, and **Save as…** |
+| Not reached | A dialog with **Try again** and **Save as…** |
+| Any other refusal | A dialog with the host's own message and **Save as…** |
+
+- Save as… there offers the cloud or this computer. The work stays open and not saved until one succeeds.
+- **No answer to a save.** The connection may be lost after the host has taken it. So before saving that file again the app reads it: when the cloud has the very text sent, it was saved, and its version is taken. Otherwise the user would be told of a change that was their own.
+- **Another user signed in.** The home of a file has the host and the user. Signed in as someone else, Save is refused, with Save as…, so a file never goes to another person's storage by itself.
+- **Measurement files** have one more step, as on disk they are read again just before each write:
+  - Edits in Design's Measurements tab are made by key on the newest version, and tried again when it changed in between, three times at most.
+  - In the Measurements app a file changed elsewhere can be taken in, which merges by key and asks only where both changed ([Measurements app](measurements-app.md)). Its dialog has **Merge** in place of Open that version.
+
+**The files that go with it** follow the web's table above (A pattern's measurement file in cloud storage), in both directions:
+
+- **Saved to the cloud,** a pattern's measurement file, a layout's sources or a drape's sources are kept in its folder, each named plainly. One question lists the files to save.
+- **Saved from the cloud to this computer,** they are put beside it in the same way. The web cannot write there unasked, so it leaves them in the cloud; a desktop app can.
+- Declined, the file is not saved there. A saved file must never name one in the working copy, which will be deleted.
+- `UseMeasurements`, and the layout's and the drape's own paths, are changed with the save, and put back if it fails.
+
+**Choosing a second file,** as a measurement file or a pattern to add: for a file whose home is the cloud, a dialog with the same list as the tab, and **On this computer…**. For any other file it is the system's dialog, as now.
+
+**Requests never freeze the window.**
+
+- Each runs on a thread of its own (as `TAccountTask`), one at a time in a window. The status bar says what is happening, with a way to stop it.
+- The user can go on working during a save. A change made meanwhile leaves the document not saved.
+- Closing the window during a save waits for it, and says so. Stopped, the window stays open with the work.
+
+**Between the apps.** They go on handing each other a path. One in the working copy is a cloud file, so the app given it knows its home, asks the cloud for the newest version, and saves back there. No key is ever on a command line.
+
+- **Publish…** and **Drape…** first ask the cloud for the layout or drape of the pattern's name. When there is one it is opened, else a new one is started, whose first save is offered in the pattern's folder.
+- **Edit in Measurements App…** hands over the set. Its save reaches Design through the file watch.
+- Given a path from an account not signed in, an app offers to sign in.
+
+**Drape and Blender.**
+
+- **Drape in Blender…** saves the drape first, as now, and writes its files in the working copy.
+- The host keeps only OpenSloper's own files, so the scene, the `.blend` file and the result do not go to the cloud. They go with the working copy.
+- So closing a drape whose result is newer than its fit view asks: **Save fit view** to the cloud, **Close**, or **Cancel**. To keep the `.blend` file, use Save as on this computer and drape again there.
+- **Export Fit View…** goes on writing to this computer. The Files tab has **Save fit view…**, to the drape's folder, replacing one of that name after asking.
+
+**Exports** (PDF, SVG, DXF and the draft) go to this computer. Their dialogs start in the last folder used, never in the working copy.
+
+**Recent files.** A cloud file is kept in `recent-files.json` as an object with `host`, `user` and `path`, beside the plain paths of files on the computer. The menu shows it with the host's name for its storage. Chosen signed out, it offers to sign in. It is not in the list while another host is set.
+
+**Recovery.** The desktop apps keep no work in progress, for files on the computer either, so there is nothing to carry over. If they get it, a cloud file's home is kept with the work.
+
+**Offline.** A cloud file already open can be edited, and saved to this computer. Keeping cloud files for use offline is not part of this: it would need merging, and working copies that hold work.
+
+**Assistants and the CLI.**
+
+- The design window's `save` is refused for a cloud file, and the message says to ask the user to save it. The user decides what leaves the computer.
+- What an assistant is told of file names is as now. The working copy's folder is never named.
+- `opensloper-cli` works on files on the computer only.
+
+**In the code.** Nothing in `src/core` or `src/document` learns of the cloud.
+
+| Unit | Does |
+| --- | --- |
+| `Sloper.Net.Storage` | The storage API's requests, with `THostClient`'s checks. No files, no threads |
+| `Sloper.Net.CloudFiles` | The working copy: its folder, names, versions and locks, and which paths are in it |
+| `Sloper.Net.CloudTask` | Opening and saving on a thread, with the results on the main thread |
+| `Sloper.Editor.KeepTogether` | Which files go with a save, and under what names. It is given the folder's list, so it needs no network |
+| `Sloper.UI.CloudBrowser` | The list with Up and the sign-in row, for the tab and the dialog, as the web's |
+
+- Text both the web and the desktop show moves to `Sloper.Editor.Captions`, so it is written once.
+- Tests use a stand-in storage server beside the sign-in's stand-in host. They check each answer above, a lost answer, two windows on one file, a crash's leftovers and every kind of bad name.
+- With no host set, a test checks that the apps make no request and no `cloud/` folder.
 
 ## Editor
 
