@@ -415,7 +415,8 @@ The host's side of it:
 - It always asks, even when the user has allowed this computer before, as any program on the computer can open the page.
 - The page names the account, OpenSloper and the computer, and says to allow it only if the user has just chosen to sign in from the app.
 - `device_name` is untrusted, so it is shown as text.
-- Allow is a form post with the site's own protection against forged requests. The page is not framed by other sites, and is sent with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+- Allow is a form post with the site's own protection against forged requests. The page is not framed by other sites, and is sent with `Cache-Control: no-store` and `Referrer-Policy: same-origin`.
+- The page's policy is not `no-referrer`: browsers then send `Origin: null` with the form, which the host's check for forged requests can refuse. The redirect back to the app can have `no-referrer`.
 
 The host then redirects to `redirect_uri` with `state` as it was given, and one of:
 
