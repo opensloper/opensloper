@@ -1272,6 +1272,7 @@ begin
   Result := Method = APP_LINK_PREFERENCES;
   if not Result then
     Exit;
+  PreferencesSavedElsewhere;
   // Showing the table in another unit now would lose what is being typed
   if FAnswering or CellPending then
     FPreferencesPending := True

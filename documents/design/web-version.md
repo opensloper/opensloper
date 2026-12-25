@@ -366,7 +366,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 
 ### Signing in from the desktop
 
-The spec for signing a desktop app in to a storage server (issue #520). The flow is in `src/net` (`Sloper.Net.Host`, `Sloper.Net.SignIn`), but no app offers it yet. As with the storage API, any host can serve it, and the apps name no particular service.
+The spec for signing a desktop app in to a storage server (issue #520). The flow is in `src/net` (`Sloper.Net.Host`, `Sloper.Net.SignIn`), and Preferences offers it in every desktop app. As with the storage API, any host can serve it, and the apps name no particular service.
 
 The web apps use the site's own cookies, which a desktop app does not have. It gets an access key instead, through the user's browser. This is OAuth for native apps (RFC 8252): an authorization code with PKCE (RFC 7636), returned to a loopback address. The app never sees the user's password.
 
@@ -477,12 +477,23 @@ An error is OAuth's, `{"error", "error_description"}`, not the storage API's:
 | Linux | The keyring (GNOME, KDE and others) through `libsecret`, loaded only when a key is needed |
 | macOS | The Keychain, through the system's `security` tool. The key goes to its input, never its command line |
 | Windows | `host-keys` in the config folder, encrypted for the Windows user with DPAPI |
-| Linux or macOS whose store is missing or refuses | `host-keys` in the config folder, mode `0600` |
+| Linux or macOS whose store is missing or refuses, or run in portable mode | `host-keys` in the config folder, mode `0600` |
 
 - **The `security` tool**, not the Keychain's own calls: those tie an item to each program's signature. The downloads are signed ad hoc, so macOS would ask the user again for each app and after every update.
 - The file is read before the system's store. A key is in it only when the store would not take it, and the store may still hold an older one.
 - The system may ask the user to unlock the store, so the apps read it off the main thread.
 - The tests never touch the user's own keyring or Keychain (`Sloper.Tests.KeyStore`).
+
+**In the apps** (`Sloper.Net.Account`, and Preferences → General → Cloud Storage):
+
+- The host's address is the preference `hostAddress`. `DEFAULT_HOST_ADDRESS` fills it in for a new user. It is empty until a host offers the desktop apps cloud storage, so no download offers a button that leads nowhere.
+- Opening Preferences asks the host who is signed in, only when a key is kept for it.
+- Signing in and out happen at once, not with Apply. Signing in saves the address too, as Cancel would otherwise leave the user signed in to a host the settings do not have.
+- The address cannot be changed while signed in, so no key is left behind on the old host.
+- A key the host answers 401 to is removed, and shows as signed out. One that cannot be checked, or a user not offered storage, stays signed in.
+- A key that cannot be kept on the computer is revoked again.
+- Each action runs on a thread of its own (`TAccountTask`). Closing the dialog cancels a sign-in under way.
+- The other open apps are told as for any change of preferences, and one with Preferences open shows the change.
 
 **Signing out.** The app sends `POST` to `revoke` with `token=KEY`, as `application/x-www-form-urlencoded` (RFC 7009). Having the key is enough to revoke it. The host answers 200, also for a key it does not know, so signing out twice is no error.
 

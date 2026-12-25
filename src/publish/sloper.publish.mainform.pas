@@ -1512,6 +1512,7 @@ begin
     FDocument.Layout.OutputProfiles := UserOutputProfiles;
     FAssistant.KeyChanged;
     DocumentChanged(FDocument);
+    PreferencesSavedElsewhere;
     Exit(True);
   end;
   Result := (Method = APP_LINK_SHOW) and GetJSONString(Params, APP_LINK_LAYOUT_PARAM, LayoutFile) and

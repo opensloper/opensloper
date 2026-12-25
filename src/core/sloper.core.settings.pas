@@ -90,10 +90,15 @@ type
     BlenderProgram: string;
     DrapeSpacing: double;
     DrapeFrames: integer;
+    // The host whose cloud storage the apps sign in to; '' for none
+    HostAddress: string;
   end;
 
 const
   DASH_STYLE_NAMES: array[TRoleDashStyle] of string = ('default', 'solid', 'dash', 'dot', 'dashDot');
+  // The host filled in for a new user. None until a host offers the desktop
+  // apps cloud storage, or Sign in… would lead nowhere (issue #520)
+  DEFAULT_HOST_ADDRESS = '';
   DEFAULT_NAME_COLUMN_SHARE = 0.45;
   DEFAULT_LABEL_MODE = lmContextual;
   DEFAULT_GRID_STEPS: TGridSteps = (5, 0.5, 0.125);
@@ -214,6 +219,8 @@ function UserPreferences: TPreferences;
 // writing when the file cannot be read, rather than lose what is in it.
 function SaveUserPreferences(const Preferences: TPreferences; out ErrorMessage: string): boolean;
 function SavePreferencesToFile(const FileName: string; const Preferences: TPreferences; out ErrorMessage: string): boolean;
+// The same for the host's address alone, which signing in keeps at once
+function SaveUserHostAddress(const Address: string; out ErrorMessage: string): boolean;
 // The same for role presets
 function SaveUserRolePresets(const Presets: TRolePresetArray; out ErrorMessage: string): boolean;
 function SaveRolePresetsToFile(const FileName: string; const Presets: TRolePresetArray; out ErrorMessage: string): boolean;
@@ -275,6 +282,7 @@ begin
   Result.BlenderProgram := '';
   Result.DrapeSpacing := DEFAULT_DRAPE_SPACING;
   Result.DrapeFrames := DEFAULT_DRAPE_FRAMES;
+  Result.HostAddress := DEFAULT_HOST_ADDRESS;
 end;
 
 function RoleDisplayColor(Role: TEdgeRole; const Style: TRoleDisplayStyle): string;
@@ -575,6 +583,8 @@ begin
     Preferences.DrapeSpacing := Number;
   if GetJSONInteger(Obj, 'drapeFrames', Whole) and (Whole >= MIN_DRAPE_FRAMES) and (Whole <= MAX_DRAPE_FRAMES) then
     Preferences.DrapeFrames := Whole;
+  if GetJSONString(Obj, 'hostAddress', TextValue) then
+    Preferences.HostAddress := Trim(TextValue);
 end;
 
 function PreferencesFromText(const Text: string): TPreferences;
@@ -638,6 +648,9 @@ begin
       Obj.Add('blenderProgram', Preferences.BlenderProgram);
     Obj.Add('drapeSpacing', JSONFloat(Preferences.DrapeSpacing));
     Obj.Add('drapeFrames', Preferences.DrapeFrames);
+    // Also when emptied, once there is a default to empty
+    if Preferences.HostAddress <> DEFAULT_HOST_ADDRESS then
+      Obj.Add('hostAddress', Preferences.HostAddress);
     if Length(MachineProfiles) > 0 then
       Obj.Add('machineProfiles', MachineProfilesToJSON(MachineProfiles));
     if Length(OutputProfiles) > 0 then
@@ -786,6 +799,22 @@ function SaveUserPreferences(const Preferences: TPreferences; out ErrorMessage: 
 begin
   TAppPaths.ForceDir(TAppPaths.ConfigDir);
   Result := SavePreferencesToFile(TAppPaths.SettingsFile, Preferences, ErrorMessage);
+end;
+
+function SaveUserHostAddress(const Address: string; out ErrorMessage: string): boolean;
+var
+  Settings: TAppSettings;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Settings := TAppSettings.Create;
+  try
+    if not Settings.LoadFromFile(TAppPaths.SettingsFile, ErrorMessage) then
+      Exit(False);
+    Settings.Preferences.HostAddress := Address;
+    Result := Settings.SaveToFile(TAppPaths.SettingsFile, ErrorMessage);
+  finally
+    FreeAndNil(Settings);
+  end;
 end;
 
 function SavePreferencesToFile(const FileName: string; const Preferences: TPreferences; out ErrorMessage: string): boolean;

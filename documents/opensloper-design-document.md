@@ -133,6 +133,7 @@ The dialog has a tree on the left and one page on the right:
 | --- | --- | --- |
 | General | Unit (mm, cm, in) for new patterns and the measurements app's display; never changes an existing pattern | `measureUnit` |
 | General | Anthropic API key (kept in its own file) and whether assistants may read measurements | `assistantMeasurements` |
+| General → Cloud Storage | The host; signing in and out, which happen at once (see [Signing in from the desktop](design/web-version.md#signing-in-from-the-desktop)) | `hostAddress` |
 | Design → Grid Spacing | Grid spacing per unit, in that unit's own numbers (5 mm, 0.5 cm, ⅛ in) | `gridSteps` |
 | Design → Line Styles | Colour, line pattern and width of each role on the Design canvas | `roleStyles` |
 | Design → Garment View | Garment tab shading, light direction and strength | `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` |
@@ -147,7 +148,7 @@ OpenSloper follows each platform's conventions and never writes app files into t
 
 | Kind | Examples | Linux (XDG) | Windows | macOS |
 | --- | --- | --- | --- | --- |
-| Config | `settings.json`, `anthropic-key` | `~/.config/opensloper/` | `%APPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
+| Config | `settings.json`, `anthropic-key`, `host-keys` | `~/.config/opensloper/` | `%APPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
 | Data | Not used yet | `~/.local/share/opensloper/` | `%APPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
 | State | `recent-files.json`, logs | `~/.local/state/opensloper/` | `%LOCALAPPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
 | Cache | Thumbnails, previews | `~/.cache/opensloper/` | `%LOCALAPPDATA%\OpenSloper\Cache\` | `~/Library/Caches/OpenSloper/` |
@@ -258,7 +259,7 @@ Not started; planned for the community release. Already in place: user text is i
 
 ## Privacy
 
-Measurement files hold body measurements, and file and folder names often name the client, so they are personal data. Everything stays on the user's machine except what an assistant reads: the Claude tabs send their questions and tool results to Anthropic's API, and an assistant connected to the design window sends what it reads to its own service. Nothing else is sent: no telemetry, no update checks.
+Measurement files hold body measurements, and file and folder names often name the client, so they are personal data. Everything stays on the user's machine except what an assistant reads: the Claude tabs send their questions and tool results to Anthropic's API, and an assistant connected to the design window sends what it reads to its own service. A user who signs in to a cloud storage host sends it this computer's name, and Preferences then asks it who is signed in. Nothing else is sent: no telemetry, no update checks.
 
 The rule is that **no name is sent beside the measurements** (measurements without a name are not personal data under Singapore's PDPA, which this was checked against):
 

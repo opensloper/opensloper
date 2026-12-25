@@ -1983,6 +1983,7 @@ begin
   if Method = APP_LINK_PREFERENCES then
   begin
     FAssistant.KeyChanged;
+    PreferencesSavedElsewhere;
     Exit(True);
   end;
   Result := (Method = APP_LINK_SHOW) and GetJSONString(Params, APP_LINK_DRAPE_PARAM, DrapeFile) and
