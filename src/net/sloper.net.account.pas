@@ -52,22 +52,29 @@ type
     FStatus: TAccountStatus;
     FOnDone: TAccountDone;
     FOnOpenBrowser: TOpenBrowserEvent;
-    FUrl: string;
-    FOpened, FForgotten: boolean;
+    FOnAskCode: TAskCodeEvent;
+    FUrl, FProblem, FCode: string;
+    FOpened, FCodeGiven, FForgotten: boolean;
     function OpenBrowser(const Url: string): boolean;
     procedure CallOpenBrowser;
+    function AskCode(const Problem: string; out Code: string): boolean;
+    procedure CallAskCode;
     procedure CallDone;
   protected
     procedure Execute; override;
   public
-    // OnOpenBrowser is needed only for acSignIn
+    // OnOpenBrowser and OnAskCode are needed only for acSignIn
     constructor Create(AAction: TAccountAction; const Address: string; AOnDone: TAccountDone;
-      AOnOpenBrowser: TOpenBrowserEvent = nil);
+      AOnOpenBrowser: TOpenBrowserEvent = nil; AOnAskCode: TAskCodeEvent = nil);
     destructor Destroy; override;
     // On the main thread, before OnDone: ends the action soon, without OnDone
     // when Forget. The task may not be used after OnDone or after Forget.
     procedure Cancel;
     procedure Forget;
+    // On the main thread, from OnOpenBrowser on: whether the host can show a
+    // code to type, and asking for one instead of waiting for the browser
+    function CanTypeCode: boolean;
+    procedure UseTypedCode;
   end;
 
 // Who is signed in to the host at Address. A key the host no longer takes is
@@ -175,7 +182,7 @@ begin
 end;
 
 constructor TAccountTask.Create(AAction: TAccountAction; const Address: string; AOnDone: TAccountDone;
-  AOnOpenBrowser: TOpenBrowserEvent);
+  AOnOpenBrowser: TOpenBrowserEvent; AOnAskCode: TAskCodeEvent);
 begin
   FAction := AAction;
   FAddress := Address;
@@ -184,6 +191,9 @@ begin
   FClient := THostClient.Create;
   FSignIn := TSignIn.Create;
   FSignIn.OnOpenBrowser := @OpenBrowser;
+  FOnAskCode := AOnAskCode;
+  if Assigned(AOnAskCode) then
+    FSignIn.OnAskCode := @AskCode;
   FreeOnTerminate := True;
   inherited Create(False);
 end;
@@ -232,6 +242,31 @@ begin
   Result := FOpened;
 end;
 
+procedure TAccountTask.CallAskCode;
+begin
+  FCodeGiven := Assigned(FOnAskCode) and FOnAskCode(FProblem, FCode);
+end;
+
+function TAccountTask.AskCode(const Problem: string; out Code: string): boolean;
+begin
+  FProblem := Problem;
+  FCode := '';
+  FCodeGiven := False;
+  Synchronize(@CallAskCode);
+  Code := FCode;
+  Result := FCodeGiven;
+end;
+
+function TAccountTask.CanTypeCode: boolean;
+begin
+  Result := FSignIn.Host.TypedCode;
+end;
+
+procedure TAccountTask.UseTypedCode;
+begin
+  FSignIn.UseTypedCode;
+end;
+
 procedure TAccountTask.Cancel;
 begin
   FSignIn.Cancel;
@@ -245,6 +280,7 @@ begin
   FForgotten := True;
   FOnDone := nil;
   FOnOpenBrowser := nil;
+  FOnAskCode := nil;
   Cancel;
 end;
 

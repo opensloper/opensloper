@@ -122,6 +122,10 @@ resourcestring
   rsPreferencesCloudSignIn = 'Sign in...';
   rsPreferencesCloudSignOut = 'Sign out';
   rsPreferencesCloudStop = 'Stop';
+  rsPreferencesCloudUseCode = 'Use a code...';
+  rsPreferencesCloudUseCodeHint = 'When the browser cannot come back to the app, the site shows a code to type here';
+  rsPreferencesCloudCodeTitle = 'Sign In With a Code';
+  rsPreferencesCloudCode = 'Allow it in your browser, then type the code the page shows:';
   rsPreferencesCloudChecking = 'Checking who is signed in...';
   rsPreferencesCloudWaiting = 'Waiting for you to allow it in your browser...';
   rsPreferencesCloudSigningOut = 'Signing out...';
@@ -180,7 +184,7 @@ type
     FKeyEdit, FBlenderEdit: TEdit;
     FBlenderFound: TLabel;
     FHostEdit: TEdit;
-    FAccountButton: TButton;
+    FAccountButton, FCodeButton: TButton;
     FAccountLabel: TLabel;
     // The address in the settings file, as last read or saved
     FHostShown: string;
@@ -188,6 +192,8 @@ type
     // What is running, nil for nothing; it frees itself
     FAccountTask: TAccountTask;
     FAccountAction: TAccountAction;
+    // The sign-in under way asks for a code
+    FCodeAsked: boolean;
     FSpacingEdit, FFramesEdit: TFloatSpinEdit;
     FKeyShown: string;
     FApplied: TPreferencesApplied;
@@ -226,6 +232,8 @@ type
     procedure HostChange(Sender: TObject);
     procedure ShowAccount;
     function OpenBrowser(const Url: string): boolean;
+    procedure CodeClick(Sender: TObject);
+    function AskCode(const Problem: string; out Code: string): boolean;
     procedure BuildPublishPage;
     procedure BuildDrapePages;
     procedure BlenderChange(Sender: TObject);
@@ -620,6 +628,12 @@ begin
   FAccountButton := TButton.Create(Self);
   FAccountButton.OnClick := @AccountClick;
   AddRow(Rows, '', FAccountButton);
+  FCodeButton := TButton.Create(Self);
+  FCodeButton.Caption := rsPreferencesCloudUseCode;
+  FCodeButton.Hint := rsPreferencesCloudUseCodeHint;
+  FCodeButton.ShowHint := True;
+  FCodeButton.OnClick := @CodeClick;
+  AddRow(Rows, '', FCodeButton);
   FAccountLabel := AddNote(Group, '');
   // It holds the host's own text
   FAccountLabel.ShowAccelChar := False;
@@ -639,12 +653,13 @@ end;
 procedure TPreferencesDialog.StartAccount(Task: TAccountAction);
 begin
   FAccountAction := Task;
+  FCodeAsked := False;
   case Task of
     acCheck: FAccountLabel.Caption := rsPreferencesCloudChecking;
     acSignIn: FAccountLabel.Caption := rsPreferencesCloudWaiting;
     acSignOut: FAccountLabel.Caption := rsPreferencesCloudSigningOut;
   end;
-  FAccountTask := TAccountTask.Create(Task, Trim(FHostEdit.Text), @AccountDone, @OpenBrowser);
+  FAccountTask := TAccountTask.Create(Task, Trim(FHostEdit.Text), @AccountDone, @OpenBrowser, @AskCode);
   ShowAccount;
 end;
 
@@ -653,6 +668,8 @@ end;
 // it is on its way.
 procedure TPreferencesDialog.ShowAccount;
 begin
+  // Until the browser is opened, whether the host can show a code is not known
+  FCodeButton.Enabled := False;
   FHostEdit.Enabled := not FSignedIn and not Assigned(FAccountTask);
   if Assigned(FAccountTask) and (FAccountAction = acSignIn) then
     FAccountButton.Caption := rsPreferencesCloudStop
@@ -684,6 +701,28 @@ end;
 function TPreferencesDialog.OpenBrowser(const Url: string): boolean;
 begin
   Result := OpenURL(Url);
+  FCodeButton.Enabled := Result and not FCodeAsked and FAccountTask.CanTypeCode;
+end;
+
+procedure TPreferencesDialog.CodeClick(Sender: TObject);
+begin
+  FCodeAsked := True;
+  FCodeButton.Enabled := False;
+  FAccountTask.UseTypedCode;
+end;
+
+function TPreferencesDialog.AskCode(const Problem: string; out Code: string): boolean;
+var
+  Prompt: string;
+begin
+  // Also when the app could not listen, and the button was never used
+  FCodeAsked := True;
+  FCodeButton.Enabled := False;
+  Prompt := rsPreferencesCloudCode;
+  if Problem <> '' then
+    Prompt := Problem + LineEnding + Prompt;
+  Code := '';
+  Result := InputQuery(rsPreferencesCloudCodeTitle, Prompt, Code);
 end;
 
 // Signing in keeps the host's address at once, as Cancel would otherwise

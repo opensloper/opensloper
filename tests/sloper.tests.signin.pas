@@ -94,6 +94,30 @@ type
     procedure TestUntrustedCertificateRefused;
   end;
 
+  // The code the host's page shows, for when the browser cannot come back
+  TTestTypedCode = class(TOSTestCase)
+  private
+    FHost: TStandInHost;
+    FSignIn: TSignIn;
+    FShown, FAuthorizeUrl, FProblems: string;
+    FAsked, FOpened, FWrongFirst: integer;
+    FCancel: boolean;
+    function OpenBrowser(const Url: string): boolean;
+    function AskCode(const Problem: string; out Code: string): boolean;
+    procedure Start(ASignIn: TSignIn);
+    procedure CheckRun(Expected: TSignInResult; const ExpectedKey, ExpectedMessage: string);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestAskedForWhileWaiting;
+    procedure TestComputerThatCannotListen;
+    procedure TestHostWithoutCodes;
+    procedure TestWrongCodeAskedAgain;
+    procedure TestTooManyWrongCodes;
+    procedure TestCancelled;
+  end;
+
   // The key kept on the computer, and what the user is told
   TTestAccount = class(TOSTestCase)
   private
@@ -671,6 +695,136 @@ begin
   end;
 end;
 
+{ TTestTypedCode }
+
+type
+  TDeafSignIn = class(TSignIn)
+  protected
+    procedure BeforeListen; override;
+  end;
+
+procedure TDeafSignIn.BeforeListen;
+begin
+  raise Exception.Create('Permission denied');
+end;
+
+procedure TTestTypedCode.SetUp;
+begin
+  inherited SetUp;
+  FHost := TStandInHost.Create;
+  Start(TSignIn.Create);
+  FShown := '';
+  FProblems := '';
+  FAsked := 0;
+  FOpened := 0;
+  FWrongFirst := 0;
+  FCancel := False;
+end;
+
+procedure TTestTypedCode.TearDown;
+begin
+  FreeAndNil(FSignIn);
+  FreeAndNil(FHost);
+  inherited TearDown;
+end;
+
+procedure TTestTypedCode.Start(ASignIn: TSignIn);
+begin
+  FreeAndNil(FSignIn);
+  FSignIn := ASignIn;
+  FSignIn.OnOpenBrowser := @OpenBrowser;
+  FSignIn.OnAskCode := @AskCode;
+end;
+
+// The browser never comes back; the user then asks for a code
+function TTestTypedCode.OpenBrowser(const Url: string): boolean;
+begin
+  Inc(FOpened);
+  FAuthorizeUrl := Url;
+  FShown := FHost.Allow(Url);
+  FSignIn.UseTypedCode;
+  Result := True;
+end;
+
+function TTestTypedCode.AskCode(const Problem: string; out Code: string): boolean;
+begin
+  Inc(FAsked);
+  FProblems := FProblems + Problem;
+  if FAsked <= FWrongFirst then
+    Code := 'BBBB-BBBB'
+  else
+    // As a user may type it
+    Code := ' ' + LowerCase(FShown);
+  Result := not FCancel or (FAsked <= FWrongFirst);
+end;
+
+procedure TTestTypedCode.CheckRun(Expected: TSignInResult; const ExpectedKey, ExpectedMessage: string);
+var
+  Key, ExpectedName, ActualName: string;
+begin
+  FSignIn.WaitMs := SOON_MS;
+  WriteStr(ExpectedName, Expected);
+  WriteStr(ActualName, FSignIn.Run(FHost.Address, 'Sewing room', Key));
+  AssertEquals(FSignIn.Message, ExpectedName, ActualName);
+  AssertEquals('Key', ExpectedKey, Key);
+  AssertEquals('Message', ExpectedMessage, FSignIn.Message);
+end;
+
+procedure TTestTypedCode.TestAskedForWhileWaiting;
+begin
+  CheckRun(srSignedIn, STAND_IN_KEY, '');
+  AssertEquals('The page again, for its code', 2, FOpened);
+  AssertEquals('Nowhere to go back to', 'urn:ietf:wg:oauth:2.0:oob', FormValue(FAuthorizeUrl, 'redirect_uri'));
+  AssertEquals('Asked once', 1, FAsked);
+end;
+
+procedure TTestTypedCode.TestComputerThatCannotListen;
+begin
+  Start(TDeafSignIn.Create);
+  CheckRun(srSignedIn, STAND_IN_KEY, '');
+  AssertEquals('Only the page with the code', 1, FOpened);
+end;
+
+procedure TTestTypedCode.TestHostWithoutCodes;
+begin
+  FHost.Discovery := '{"name": "Old Files", "api": "/storage/", "authorize": "/authorize", "token": "/token", "revoke": "/revoke"}';
+  Start(TDeafSignIn.Create);
+  CheckRun(srCannotListen, '', Format(rsSignInCannotListen, ['Permission denied']));
+  // Wanting a code does not end the wait
+  Start(TSignIn.Create);
+  FSignIn.WaitMs := SHORT_WAIT_MS;
+  AssertTrue('Out of time', FSignIn.Run(FHost.Address, '', FShown) = srTimedOut);
+  AssertEquals('Message', rsSignInTimedOut, FSignIn.Message);
+  AssertEquals('Never asked', 0, FAsked);
+end;
+
+procedure TTestTypedCode.TestWrongCodeAskedAgain;
+begin
+  FWrongFirst := 2;
+  CheckRun(srSignedIn, STAND_IN_KEY, '');
+  AssertEquals('Asked', 3, FAsked);
+  AssertEquals('Said why', rsSignInWrongCode + rsSignInWrongCode, FProblems);
+end;
+
+procedure TTestTypedCode.TestTooManyWrongCodes;
+begin
+  FWrongFirst := MaxInt;
+  CheckRun(srFailed, '', rsSignInWrongCodes);
+  AssertEquals('Asked', 5, FAsked);
+end;
+
+procedure TTestTypedCode.TestCancelled;
+begin
+  FCancel := True;
+  CheckRun(srCancelled, '', '');
+  AssertEquals('Nothing exchanged', 1, FHost.RequestCount);
+  // After a wrong one, whose message is not left behind
+  Start(TSignIn.Create);
+  FAsked := 0;
+  FWrongFirst := 1;
+  CheckRun(srCancelled, '', '');
+end;
+
 { TTestAccount }
 
 type
@@ -892,6 +1046,7 @@ end;
 initialization
   RegisterTest(TTestHostAddresses);
   RegisterTest(TTestSignIn);
+  RegisterTest(TTestTypedCode);
   RegisterTest(TTestAccount);
 
 end.

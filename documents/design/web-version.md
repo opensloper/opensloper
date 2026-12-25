@@ -386,8 +386,9 @@ The web apps use the site's own cookies, which a desktop app does not have. It g
 | `authorize` | The page that asks the user |
 | `token` | Where a code is exchanged for a key |
 | `revoke` | Where a key is revoked |
+| `typed_code` | Optional: `true` when the authorize page can show a code to type (The typed code, below) |
 
-- All five are needed. An address may be relative to the host's.
+- The first five are needed. An address may be relative to the host's.
 - Each address must be on the host's own origin, and have no query or fragment. Otherwise the app takes the host as not offering cloud storage, as it does when the file is missing or malformed.
 - An unknown member is left alone, so more can be added later.
 - It is a file of its own, not `storage.json`, as that belongs to a web app's page and a host need not serve the web apps.
@@ -400,7 +401,7 @@ The web apps use the site's own cookies, which a desktop app does not have. It g
 | --- | --- |
 | `response_type` | `code` |
 | `client_id` | `opensloper`, for every desktop app. It is public, and proves nothing about who is asking |
-| `redirect_uri` | `http://127.0.0.1:PORT/callback` or `http://[::1]:PORT/callback` |
+| `redirect_uri` | `http://127.0.0.1:PORT/callback` or `http://[::1]:PORT/callback`, or the typed code's, below |
 | `state` | Random, at least 128 bits, base64url |
 | `code_challenge` | The SHA-256 of the verifier, base64url without padding |
 | `code_challenge_method` | `S256`. A host refuses `plain` |
@@ -409,7 +410,7 @@ The web apps use the site's own cookies, which a desktop app does not have. It g
 The host's side of it:
 
 - It checks `client_id` and `redirect_uri` first. When either is wrong it shows an error page and **does not redirect**.
-- `redirect_uri` must be exactly one of the two forms above, with any port. `localhost`, another path, a user name, a query or a fragment is refused.
+- `redirect_uri` must be exactly one of the two loopback forms, with any port, or the typed code's where the host has it. `localhost`, another path, a user name, a query or a fragment is refused.
 - The parameters are kept while the user signs in.
 - It always asks, even when the user has allowed this computer before, as any program on the computer can open the page.
 - The page names the account, OpenSloper and the computer, and says to allow it only if the user has just chosen to sign in from the app.
@@ -456,6 +457,18 @@ An error is OAuth's, `{"error", "error_description"}`, not the storage API's:
 | 400 | `invalid_request`, `invalid_client` or `unsupported_grant_type` | A parameter is missing or wrong |
 | 403 | `not_offered` | The host does not offer this user cloud storage |
 
+**The typed code** is for when the browser cannot come back to the app: the app cannot listen, or the browser is in a sandbox or on another computer. The host's page shows a short code, and the user types it into the app. A host need not have it.
+
+- The app opens `authorize` as before, with `redirect_uri=urn:ietf:wg:oauth:2.0:oob`, and a new `state` and verifier.
+- The page asks as before. It also says to type the code only into OpenSloper on the user's own computer, and to give it to nobody.
+- Allow shows the code on a page of the host's own, with no redirect. Cancel, or any error, is told there too, and the app hears nothing.
+- The code is 8 letters from `BCDFGHJKLMNPQRSTVWXZ`, shown as `BCDF-GHJK`. With no vowels it spells no words, and with no digits none is mistaken for a letter.
+- The app takes it in either case, with or without the hyphen and spaces. It sends the 8 capitals alone.
+- The exchange is the same, with the same `redirect_uri` as the page was given.
+- The code lasts at most ten minutes, as it is typed by hand. It is bound to the challenge as any code is, so it is no use to anyone without the verifier.
+- The host finds the page by the challenge that `code_verifier` gives. After five wrong codes for one page it refuses that page's code too. A wrong code does not use up the right one before then.
+- The app asks again after `invalid_grant`, five times at most.
+
 **The key** is an opaque string of at least 128 random bits.
 
 - Each sign-in gives a key of its own. The host's pages list the user's keys by computer and when each was allowed, and can revoke one without the others.
@@ -493,6 +506,7 @@ An error is OAuth's, `{"error", "error_description"}`, not the storage API's:
 - A key the host answers 401 to is removed, and shows as signed out. One that cannot be checked, or a user not offered storage, stays signed in.
 - A key that cannot be kept on the computer is revoked again.
 - Each action runs on a thread of its own (`TAccountTask`). Closing the dialog cancels a sign-in under way.
+- **Use a code…** is there while the app waits for the browser, where the host has `typed_code`. An app that cannot listen asks for the code by itself.
 - The other open apps are told as for any change of preferences, and one with Preferences open shows the change.
 
 **Signing out.** The app sends `POST` to `revoke` with `token=KEY`, as `application/x-www-form-urlencoded` (RFC 7009). Having the key is enough to revoke it. The host answers 200, also for a key it does not know, so signing out twice is no error.

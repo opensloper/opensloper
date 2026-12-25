@@ -48,6 +48,11 @@ type
   // Opens Url in the browser; False when it could not. Called on Run's thread.
   TOpenBrowserEvent = function(const Url: string): boolean of object;
 
+  // Asks the user for the code the host's page shows; False when they cancel.
+  // Problem says why it is asked for again, '' the first time. Called on
+  // Run's thread.
+  TAskCodeEvent = function(const Problem: string; out Code: string): boolean of object;
+
   TSignIn = class
   private
     FClient: THostClient;
@@ -55,10 +60,23 @@ type
     FMessage: string;
     FWaitMs: integer;
     FOnOpenBrowser: TOpenBrowserEvent;
+    FOnAskCode: TAskCodeEvent;
+    FCodeWanted: boolean;
     function GetTrustedFile: string;
     procedure SetTrustedFile(const AValue: string);
     function Failed(Answer: THostAnswer): TSignInResult;
+    // UseTypedCode was called, and a code can be typed
+    function CodeIsWanted: boolean;
+    // A state and a verifier with its challenge, new for each page opened
+    function NewSecrets(out State, Verifier, Challenge: string): boolean;
+    function OpenPage(const RedirectUri, State, Challenge, ComputerName: string): boolean;
     function AskUser(const State, Challenge, ComputerName: string; out Code, RedirectUri: string): TSignInResult;
+    function BrowserSignIn(const ComputerName: string; out Key: string): TSignInResult;
+    function CodeSignIn(const ComputerName: string; out Key: string): TSignInResult;
+  protected
+    // Before listening for the browser, where a test raises as a computer
+    // that does not allow it
+    procedure BeforeListen; virtual;
   public
     constructor Create;
     destructor Destroy; override;
@@ -67,6 +85,10 @@ type
     function Run(const Address, ComputerName: string; out Key: string): TSignInResult;
     // From another thread: Run ends soon, with srCancelled
     procedure Cancel;
+    // From another thread, when the browser cannot come back: Run opens the
+    // host's page again, which then shows a code to type. Only where
+    // Host.TypedCode; without it Run goes on waiting.
+    procedure UseTypedCode;
     // The host found, once Run has found it
     property Host: THostInfo read FHost;
     // Why Run did not sign in, for the user; '' when it did or was cancelled.
@@ -76,6 +98,8 @@ type
     property WaitMs: integer read FWaitMs write FWaitMs;
     property TrustedFile: string read GetTrustedFile write SetTrustedFile;
     property OnOpenBrowser: TOpenBrowserEvent read FOnOpenBrowser write FOnOpenBrowser;
+    // Without it, no code is asked for
+    property OnAskCode: TAskCodeEvent read FOnAskCode write FOnAskCode;
   end;
 
 // This computer's name, for the user to know its key by on the host's pages
@@ -89,6 +113,8 @@ resourcestring
   rsSignInCannotListen = 'Not signed in: this computer does not let OpenSloper wait for the browser''s answer (%s)';
   rsSignInNoBrowser = 'Not signed in: the browser could not be opened';
   rsSignInNoRandom = 'Not signed in: the system''s random source could not be read';
+  rsSignInWrongCode = 'That code was not accepted. Check it against the page in your browser.';
+  rsSignInWrongCodes = 'Not signed in: no code was accepted. Sign in again for a new one.';
   rsSignInHostError = 'Not signed in: %s';
   rsSignInPageDone = 'You can close this tab and go back to OpenSloper.';
   rsSignInPageNotDone = 'OpenSloper was not signed in. You can close this tab.';
@@ -102,6 +128,10 @@ uses
 const
   LOOPBACK_ADDRESS = '127.0.0.1';
   CALLBACK_PATH = '/callback';
+  // Given in place of an address: the host's page shows the code to type
+  CODE_REDIRECT_URI = 'urn:ietf:wg:oauth:2.0:oob';
+  // As the host, which takes no more for one page
+  CODE_TRIES = 5;
   DEFAULT_WAIT_MS = 5 * 60 * 1000;
   // How often the wait looks up, to stop; ms
   POLL_MS = 100;
@@ -123,7 +153,7 @@ type
   TCallbackListener = class
   private
     FServer: TInetServer;
-    FClient: THostClient;
+    FSignIn: TSignIn;
     FState: string;
     FUntil: QWord;
     FAnswered: boolean;
@@ -136,10 +166,12 @@ type
     procedure Handle(Lines: TSocketLines; const Target: string);
     procedure StopIfOver;
   public
-    // Listening from here on; raises when it cannot. Client says when Cancel came.
-    constructor Create(AClient: THostClient; const AState: string);
+    // Listening from here on; raises when it cannot. ASignIn
+    // says when to stop.
+    constructor Create(ASignIn: TSignIn; const AState: string);
     destructor Destroy; override;
-    // True once the answer came; False when cancelled or out of time
+    // True once the answer came; False when cancelled, out of time or wanting
+    // a typed code instead
     function Wait(TimeoutMs: integer): boolean;
     property RedirectUri: string read GetRedirectUri;
     property Code: string read FCode;
@@ -147,10 +179,10 @@ type
     property Description: string read FDescription;
   end;
 
-constructor TCallbackListener.Create(AClient: THostClient; const AState: string);
+constructor TCallbackListener.Create(ASignIn: TSignIn; const AState: string);
 begin
   inherited Create;
-  FClient := AClient;
+  FSignIn := ASignIn;
   FState := AState;
   FServer := TInetServer.Create(LOOPBACK_ADDRESS, 0);
   FServer.Listen;
@@ -186,7 +218,7 @@ end;
 
 procedure TCallbackListener.StopIfOver;
 begin
-  if FAnswered or FClient.Aborted or (GetTickCount64 >= FUntil) then
+  if FAnswered or FSignIn.FClient.Aborted or FSignIn.CodeIsWanted or (GetTickCount64 >= FUntil) then
     FServer.StopAccepting;
 end;
 
@@ -246,7 +278,7 @@ begin
       else
         Exit;
     end;
-  until (Count >= REQUEST_LINES) or (GetTickCount64 >= Deadline) or FClient.Aborted;
+  until (Count >= REQUEST_LINES) or (GetTickCount64 >= Deadline) or FSignIn.FClient.Aborted;
 end;
 
 function EscapeHtml(const Text: string): string;
@@ -378,6 +410,20 @@ begin
   FClient.Abort;
 end;
 
+procedure TSignIn.UseTypedCode;
+begin
+  FCodeWanted := True;
+end;
+
+function TSignIn.CodeIsWanted: boolean;
+begin
+  Result := FCodeWanted and FHost.TypedCode and Assigned(FOnAskCode);
+end;
+
+procedure TSignIn.BeforeListen;
+begin
+end;
+
 function TSignIn.Failed(Answer: THostAnswer): TSignInResult;
 begin
   case Answer of
@@ -388,18 +434,45 @@ begin
   end;
 end;
 
+function TSignIn.NewSecrets(out State, Verifier, Challenge: string): boolean;
+var
+  Err: string;
+begin
+  Verifier := '';
+  Challenge := '';
+  // 64 hex digits each, which both state and a PKCE verifier may be
+  Result := NewAutomationToken(State, Err) and NewAutomationToken(Verifier, Err);
+  if Result then
+    Result := PkceChallenge(Verifier, Challenge, FMessage)
+  else
+    FMessage := rsSignInNoRandom;
+end;
+
+function TSignIn.OpenPage(const RedirectUri, State, Challenge, ComputerName: string): boolean;
+var
+  Url: string;
+begin
+  Url := FHost.AuthorizeUrl + '?response_type=code&client_id=' + HOST_CLIENT_ID + '&redirect_uri=' +
+    EncodeParameter(RedirectUri) + '&state=' + State + '&code_challenge=' + Challenge + '&code_challenge_method=S256';
+  if ComputerName <> '' then
+    Url := Url + '&device_name=' + EncodeParameter(string(Copy(UTF8Decode(ComputerName), 1, NAME_LIMIT)));
+  Result := Assigned(FOnOpenBrowser) and FOnOpenBrowser(Url);
+  if not Result then
+    FMessage := rsSignInNoBrowser;
+end;
+
 // Opens the host's page and waits for its answer; srSignedIn with the code
 function TSignIn.AskUser(const State, Challenge, ComputerName: string; out Code, RedirectUri: string): TSignInResult;
 var
   Listener: TCallbackListener;
-  Url: string;
 begin
   Code := '';
   RedirectUri := '';
   Listener := nil;
   try
     try
-      Listener := TCallbackListener.Create(FClient, State);
+      BeforeListen;
+      Listener := TCallbackListener.Create(Self, State);
       RedirectUri := Listener.RedirectUri;
     except
       on Failure: Exception do
@@ -408,15 +481,8 @@ begin
         Exit(srCannotListen);
       end;
     end;
-    Url := FHost.AuthorizeUrl + '?response_type=code&client_id=' + HOST_CLIENT_ID + '&redirect_uri=' +
-      EncodeParameter(RedirectUri) + '&state=' + State + '&code_challenge=' + Challenge + '&code_challenge_method=S256';
-    if ComputerName <> '' then
-      Url := Url + '&device_name=' + EncodeParameter(string(Copy(UTF8Decode(ComputerName), 1, NAME_LIMIT)));
-    if not Assigned(FOnOpenBrowser) or not FOnOpenBrowser(Url) then
-    begin
-      FMessage := rsSignInNoBrowser;
+    if not OpenPage(RedirectUri, State, Challenge, ComputerName) then
       Exit(srFailed);
-    end;
     try
       if not Listener.Wait(FWaitMs) then
       begin
@@ -461,9 +527,60 @@ begin
   end;
 end;
 
+function TSignIn.BrowserSignIn(const ComputerName: string; out Key: string): TSignInResult;
+var
+  State, Verifier, Challenge, Code, RedirectUri: string;
+  Answer: THostAnswer;
+begin
+  Key := '';
+  if not NewSecrets(State, Verifier, Challenge) then
+    Exit(srFailed);
+  Result := AskUser(State, Challenge, ComputerName, Code, RedirectUri);
+  if Result <> srSignedIn then
+    Exit;
+  Answer := FClient.Exchange(FHost, Code, Verifier, RedirectUri, Key, FMessage);
+  if Answer <> haDone then
+    Result := Failed(Answer);
+end;
+
+// The host's page shows the code, and the user types it. A wrong one is
+// asked for again, as it is easily mistyped.
+function TSignIn.CodeSignIn(const ComputerName: string; out Key: string): TSignInResult;
+var
+  State, Verifier, Challenge, Code, Problem: string;
+  Answer: THostAnswer;
+  Tries: integer;
+begin
+  Key := '';
+  FMessage := '';
+  if not NewSecrets(State, Verifier, Challenge) or not OpenPage(CODE_REDIRECT_URI, State, Challenge, ComputerName) then
+    Exit(srFailed);
+  Problem := '';
+  for Tries := 1 to CODE_TRIES do
+  begin
+    // OK without a code only asks again
+    repeat
+      if FClient.Aborted or not FOnAskCode(Problem, Code) then
+      begin
+        FMessage := '';
+        Exit(srCancelled);
+      end;
+      Code := UpperCase(Code.Replace(' ', '').Replace('-', ''));
+    until Code <> '';
+    Answer := FClient.Exchange(FHost, Code, Verifier, CODE_REDIRECT_URI, Key, FMessage);
+    if Answer = haDone then
+      Exit(srSignedIn);
+    if Answer <> haWrongCode then
+      Exit(Failed(Answer));
+    Problem := rsSignInWrongCode;
+  end;
+  FMessage := rsSignInWrongCodes;
+  Result := srFailed;
+end;
+
 function TSignIn.Run(const Address, ComputerName: string; out Key: string): TSignInResult;
 var
-  State, Verifier, Challenge, Code, RedirectUri, Err: string;
+  Err: string;
   Answer: THostAnswer;
 begin
   Key := '';
@@ -471,20 +588,12 @@ begin
   Answer := FClient.Find(Address, FHost, FMessage);
   if Answer <> haDone then
     Exit(Failed(Answer));
-  // 64 hex digits each, which both state and a PKCE verifier may be
-  if not NewAutomationToken(State, Err) or not NewAutomationToken(Verifier, Err) then
-  begin
-    FMessage := rsSignInNoRandom;
-    Exit(srFailed);
-  end;
-  if not PkceChallenge(Verifier, Challenge, FMessage) then
-    Exit(srFailed);
-  Result := AskUser(State, Challenge, ComputerName, Code, RedirectUri);
+  Result := BrowserSignIn(ComputerName, Key);
+  // Out of time is also what the wait ends with when a code is wanted instead
+  if (Result = srCannotListen) and FHost.TypedCode and Assigned(FOnAskCode) or (Result = srTimedOut) and CodeIsWanted then
+    Result := CodeSignIn(ComputerName, Key);
   if Result <> srSignedIn then
     Exit;
-  Answer := FClient.Exchange(FHost, Code, Verifier, RedirectUri, Key, FMessage);
-  if Answer <> haDone then
-    Exit(Failed(Answer));
   // Cancelled as the key came: the user expects no key left on the host
   if FClient.Aborted then
   begin
