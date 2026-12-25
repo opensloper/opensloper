@@ -687,6 +687,7 @@ begin
     Exit;
   FPreferences := UserPreferences;
   ApplyPreferences;
+  PreferencesSavedElsewhere;
   // Another design window may have saved the key with them
   AssistantKeyChanged;
 end;

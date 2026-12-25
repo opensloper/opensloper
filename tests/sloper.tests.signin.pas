@@ -25,7 +25,7 @@ unit Sloper.Tests.SignIn;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, Sloper.Net.Host, Sloper.Net.SignIn, Sloper.Tests.TestCase, Sloper.Tests.StandInHost;
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Net.Host, Sloper.Net.SignIn, Sloper.Net.Account, Sloper.Tests.TestCase, Sloper.Tests.StandInHost;
 
 type
   TTestHostAddresses = class(TOSTestCase)
@@ -94,10 +94,42 @@ type
     procedure TestUntrustedCertificateRefused;
   end;
 
+  // The key kept on the computer, and what the user is told
+  TTestAccount = class(TOSTestCase)
+  private
+    FHost: TStandInHost;
+    FSignIn: TSignIn;
+    FClient: THostClient;
+    FBrowser: TTestBrowser;
+    FFolder, FAddress: string;
+    FDone: integer;
+    FStatus: TAccountStatus;
+    function OpenBrowser(const Url: string): boolean;
+    procedure TaskDone(Action: TAccountAction; const Status: TAccountStatus);
+    procedure RunTask(Action: TAccountAction);
+    procedure CheckStatus(const Msg: string; SignedIn: boolean; const Text: string; const Status: TAccountStatus);
+    function KeptKey: string;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestSignInKeepsTheKey;
+    procedure TestNobodySignedIn;
+    procedure TestSignOutRevokes;
+    procedure TestSignOutWithTheHostAway;
+    procedure TestRevokedKeyIsRemoved;
+    procedure TestHostAwayKeepsTheKey;
+    procedure TestNotOfferedKeepsTheKey;
+    procedure TestKeyThatCannotBeKeptIsRevoked;
+    procedure TestTasks;
+    procedure TestForgottenTaskSaysNothing;
+    procedure TestForgottenOnceSignedIn;
+  end;
+
 implementation
 
 uses
-  fphttpclient, Sloper.Tests.TlsServer;
+  fphttpclient, Sloper.Core.JSON, Sloper.Net.KeyStore, Sloper.Tests.TlsServer;
 
 const
   // Enough for the stand-in host, and short to wait out in a test; ms
@@ -639,8 +671,227 @@ begin
   end;
 end;
 
+{ TTestAccount }
+
+type
+  // Counts those that ended, as a task frees itself
+  TCountedTask = class(TAccountTask)
+  public
+    destructor Destroy; override;
+  end;
+
+var
+  TasksEnded: longint;
+
+destructor TCountedTask.Destroy;
+begin
+  inherited Destroy;
+  InterlockedIncrement(TasksEnded);
+end;
+
+procedure TTestAccount.SetUp;
+begin
+  inherited SetUp;
+  FFolder := ConcatPaths([GetTempDir, 'opensloper-account-test-' + IntToStr(GetProcessID)]);
+  ForceDirectories(FFolder);
+  UseHostKeyFolder(FFolder);
+  FHost := TStandInHost.Create;
+  FAddress := FHost.Address;
+  FClient := THostClient.Create;
+  FSignIn := TSignIn.Create;
+  FSignIn.OnOpenBrowser := @OpenBrowser;
+  FDone := 0;
+end;
+
+procedure TTestAccount.TearDown;
+begin
+  FreeAndNil(FBrowser);
+  FreeAndNil(FSignIn);
+  FreeAndNil(FClient);
+  FreeAndNil(FHost);
+  UseHostKeyFolder(FFolder);
+  DeleteFile(HostKeyFile);
+  UseHostKeyFolder('');
+  DeleteFile(ConcatPaths([FFolder, 'taken']));
+  RemoveDir(FFolder);
+  inherited TearDown;
+end;
+
+// The user chooses Allow
+function TTestAccount.OpenBrowser(const Url: string): boolean;
+begin
+  FreeAndNil(FBrowser);
+  FBrowser := TTestBrowser.Create([FormValue(Url, 'redirect_uri') + '?code=' + EncodeParameter(FHost.Allow(Url)) + '&state=' +
+    FormValue(Url, 'state')]);
+  Result := True;
+end;
+
+procedure TTestAccount.TaskDone(Action: TAccountAction; const Status: TAccountStatus);
+begin
+  Inc(FDone);
+  FStatus := Status;
+end;
+
+// Through a task, answering its calls to the main thread as an app's loop does
+procedure TTestAccount.RunTask(Action: TAccountAction);
+var
+  Started: QWord;
+begin
+  FDone := 0;
+  TAccountTask.Create(Action, FAddress, @TaskDone, @OpenBrowser);
+  Started := GetTickCount64;
+  while (FDone = 0) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(TLS_TEST_IDLE_MS);
+  AssertEquals('Done once', 1, FDone);
+end;
+
+procedure TTestAccount.CheckStatus(const Msg: string; SignedIn: boolean; const Text: string; const Status: TAccountStatus);
+begin
+  AssertEquals(Msg, Text, Status.Text);
+  AssertEquals(Msg, SignedIn, Status.SignedIn);
+  AssertEquals(Msg + ': no key in the text', 0, Pos(STAND_IN_KEY, Status.Text));
+end;
+
+function TTestAccount.KeptKey: string;
+var
+  Err: string;
+begin
+  AssertTrue(Err, ReadHostKey(FAddress, Result, Err));
+end;
+
+procedure TTestAccount.TestSignInKeepsTheKey;
+begin
+  CheckStatus('Signed in', True, Format(rsAccountSignedIn, ['Stand-in Files', 'ada']), SignInAccount(FSignIn, FClient, FAddress));
+  AssertEquals('Kept', STAND_IN_KEY, KeptKey);
+  // As another app finds it
+  CheckStatus('Checked', True, Format(rsAccountSignedIn, ['Stand-in Files', 'ada']), CheckAccount(FClient, FAddress + '/'));
+end;
+
+procedure TTestAccount.TestNobodySignedIn;
+begin
+  CheckStatus('No key', False, rsAccountSignedOut, CheckAccount(FClient, FAddress));
+  CheckStatus('No host', False, rsAccountSignedOut, CheckAccount(FClient, ''));
+  AssertEquals('The host is not asked for nothing', 0, FHost.RequestCount);
+end;
+
+procedure TTestAccount.TestSignOutRevokes;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  CheckStatus('Signed out', False, rsAccountSignedOut, SignOutAccount(FClient, FAddress));
+  AssertEquals('Gone from the host', '', FHost.Key);
+  AssertEquals('Gone from the computer', '', KeptKey);
+end;
+
+procedure TTestAccount.TestSignOutWithTheHostAway;
+var
+  Status: TAccountStatus;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  FreeAndNil(FHost);
+  Status := SignOutAccount(FClient, FAddress);
+  AssertFalse('Signed out', Status.SignedIn);
+  AssertTrue('Said so: ' + Status.Text, Pos('the host was not told', Status.Text) > 0);
+  AssertEquals('Gone from the computer', '', KeptKey);
+end;
+
+procedure TTestAccount.TestRevokedKeyIsRemoved;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  FHost.Key := '';
+  CheckStatus('Revoked', False, rsAccountRefused, CheckAccount(FClient, FAddress));
+  AssertEquals('Gone from the computer', '', KeptKey);
+end;
+
+procedure TTestAccount.TestHostAwayKeepsTheKey;
+var
+  Status: TAccountStatus;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  FreeAndNil(FHost);
+  Status := CheckAccount(FClient, FAddress);
+  AssertTrue('Still signed in', Status.SignedIn);
+  AssertTrue('Said so: ' + Status.Text, Pos('could not be reached', Status.Text) > 0);
+  AssertEquals('Kept', STAND_IN_KEY, KeptKey);
+end;
+
+procedure TTestAccount.TestNotOfferedKeepsTheKey;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  FHost.NotOffered := True;
+  CheckStatus('The host''s own message', True, STAND_IN_MESSAGE, CheckAccount(FClient, FAddress));
+  AssertEquals('Kept', STAND_IN_KEY, KeptKey);
+end;
+
+procedure TTestAccount.TestKeyThatCannotBeKeptIsRevoked;
+var
+  Status: TAccountStatus;
+  Err: string;
+begin
+  // A file where the folder should be
+  AssertTrue(Err, WriteTextFile(ConcatPaths([FFolder, 'taken']), '', Err));
+  UseHostKeyFolder(ConcatPaths([FFolder, 'taken']));
+  Status := SignInAccount(FSignIn, FClient, FAddress);
+  AssertFalse('Not signed in', Status.SignedIn);
+  AssertTrue('Said why', Status.Text <> '');
+  AssertEquals('Not left on the host', '', FHost.Key);
+end;
+
+procedure TTestAccount.TestTasks;
+begin
+  RunTask(acSignIn);
+  CheckStatus('Signed in', True, Format(rsAccountSignedIn, ['Stand-in Files', 'ada']), FStatus);
+  RunTask(acCheck);
+  CheckStatus('Checked', True, Format(rsAccountSignedIn, ['Stand-in Files', 'ada']), FStatus);
+  RunTask(acSignOut);
+  CheckStatus('Signed out', False, rsAccountSignedOut, FStatus);
+end;
+
+// As when the dialog closes meanwhile
+procedure TTestAccount.TestForgottenTaskSaysNothing;
+var
+  Task: TAccountTask;
+  Started: QWord;
+begin
+  FHost.Stall := True;
+  TasksEnded := 0;
+  Task := TCountedTask.Create(acSignIn, FAddress, @TaskDone, @OpenBrowser);
+  Started := GetTickCount64;
+  while (FHost.RequestCount = 0) and (GetTickCount64 - Started < SOON_MS) do
+    Sleep(TLS_TEST_IDLE_MS);
+  Task.Forget;
+  Started := GetTickCount64;
+  while (TasksEnded = 0) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(TLS_TEST_IDLE_MS);
+  AssertEquals('Ended soon', 1, TasksEnded);
+  AssertEquals('Said nothing', 0, FDone);
+end;
+
+// The dialog closes after the host has given the key, before the app hears
+procedure TTestAccount.TestForgottenOnceSignedIn;
+var
+  Task: TAccountTask;
+  Started: QWord;
+begin
+  TasksEnded := 0;
+  Task := TCountedTask.Create(acSignIn, FAddress, @TaskDone, @OpenBrowser);
+  Started := GetTickCount64;
+  while not Assigned(FBrowser) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(TLS_TEST_IDLE_MS);
+  while (Pos('/storage/session', FHost.Requests) = 0) and (GetTickCount64 - Started < SOON_MS) do
+    Sleep(TLS_TEST_IDLE_MS);
+  AssertEquals('Signed in', STAND_IN_KEY, FHost.Key);
+  Task.Forget;
+  while (TasksEnded = 0) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(TLS_TEST_IDLE_MS);
+  AssertEquals('Ended soon', 1, TasksEnded);
+  AssertEquals('Said nothing', 0, FDone);
+  AssertEquals('Gone from the host', '', FHost.Key);
+  AssertEquals('Gone from the computer', '', KeptKey);
+end;
+
 initialization
   RegisterTest(TTestHostAddresses);
   RegisterTest(TTestSignIn);
+  RegisterTest(TTestAccount);
 
 end.

@@ -32,7 +32,9 @@ empty file named `portable.ini` beside the programs. On macOS, put it beside
 settings, recent files and cache in a `user` folder, and patterns in
 `documents` unless you save them elsewhere. Recent files kept on the stick
 are found again when it gets another drive letter. Your Claude API key, if you
-enter one, is kept in `user` too, so keep the stick safe.
+enter one, is kept in `user` too, and so is the key from signing in to cloud
+storage, so keep the stick safe. On Windows that second key works only on the
+computer you signed in on.
 
 The programs are not signed yet. If macOS says OpenSloper cannot be opened or
 is damaged, run `xattr -cr /Applications/OpenSloper.app` once in Terminal. On
@@ -85,6 +87,30 @@ Edit → Preferences… sets the unit you work in (mm, cm or inches), the grid
 spacing and the printer calibration. The apps share them. A new pattern
 takes the unit from Preferences; a pattern keeps the unit it was made in, and
 Tools → Convert Pattern Units… changes it.
+
+### Cloud storage
+
+Some sites keep your files for you. The desktop apps can sign in to one:
+
+1. In Edit → Preferences → General → Cloud Storage, type the site's address
+   in **Host**, such as `example.com`.
+2. Choose **Sign in…**. The site's own page opens in your browser. Sign in
+   there if it asks, and allow OpenSloper on this computer.
+3. Go back to the app. Preferences says who is signed in.
+
+You sign in once for all the apps. They never see your password: the site
+gives this computer a key of its own, and lists it under the computer's name.
+
+- **Sign out** removes the key from this computer and tells the site to stop
+  accepting it. Offline, the key is still removed, and Preferences says that
+  the site was not told; remove the computer on the site's own pages too.
+- To use another site, sign out first.
+- The key is kept in your system's own store: the keyring on Linux, the
+  Keychain on macOS, and encrypted for your account on Windows. A Linux
+  without a keyring keeps it in a file only you can read.
+
+The desktop apps cannot open or save files on such a site yet. The web apps
+can, on a site that offers it.
 
 The web app has no Preferences of its own; its New button asks for the unit.
 Where the site you use keeps your settings in your account, the web app

@@ -17,12 +17,13 @@
 }
 
 // The Preferences dialog, the same in every app: a tree on the left and the
-// page chosen in it on the right. General holds the unit and Claude, which
-// every app's Claude tab uses, Design the grid, line styles and garment view,
+// page chosen in it on the right. General holds the unit, Claude, which
+// every app's Claude tab uses, and the sign-in to a cloud storage host, Design the grid, line styles and garment view,
 // Publish the printer calibration and Drape Blender and draping. What it
 // saves goes straight to settings.json, read again first so the other apps'
 // settings stay. Apply saves without closing, and OK saves and closes;
-// Cancel drops only what changed since the last Apply.
+// Cancel drops only what changed since the last Apply. Signing in and out
+// happen at once, for every app.
 unit Sloper.UI.Preferences;
 
 {$mode ObjFPC}{$H+}
@@ -42,6 +43,9 @@ type
 // them to Applied. A file that cannot be written is reported, and the dialog
 // stays open.
 procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
+// Another app saved the preferences, or signed in or out: a dialog open in
+// this one shows the sign-in as it now is
+procedure PreferencesSavedElsewhere;
 
 resourcestring
   rsPreferencesTitle = 'Preferences';
@@ -113,13 +117,23 @@ resourcestring
     'from the measurements.';
   rsPreferencesClaudeFromEnvironment = 'Using the key in ANTHROPIC_API_KEY.';
   rsPreferencesKeyNotSaved = 'The API key could not be saved: %s';
+  rsPreferencesCloud = 'Cloud Storage';
+  rsPreferencesCloudHost = 'Host';
+  rsPreferencesCloudSignIn = 'Sign in...';
+  rsPreferencesCloudSignOut = 'Sign out';
+  rsPreferencesCloudStop = 'Stop';
+  rsPreferencesCloudChecking = 'Checking who is signed in...';
+  rsPreferencesCloudWaiting = 'Waiting for you to allow it in your browser...';
+  rsPreferencesCloudSigningOut = 'Signing out...';
+  rsPreferencesCloudNote = 'A site that keeps your files for you, such as example.com. You sign in on its own page in your ' +
+    'browser, once for all the apps, and it is told this computer''s name. The apps cannot open or save files there yet.';
 
 implementation
 
 uses
-  SysUtils, Math, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Spin, ButtonPanel, Buttons, Dialogs, Sloper.Core.Measurements,
+  SysUtils, Math, LCLIntf, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Spin, ButtonPanel, Buttons, Dialogs, Sloper.Core.Measurements,
   Sloper.Core.Units, Sloper.Core.Draft, Sloper.Editor.PropertyText, Sloper.UI.Spacing, Sloper.UI.MaterialGrid,
-  Sloper.Assistant.Key, Sloper.Output.BlenderRun, Types;
+  Sloper.Assistant.Key, Sloper.Net.Account, Sloper.Output.BlenderRun, Types;
 
 const
   // The page's width; the tree's is added
@@ -137,6 +151,8 @@ const
   DRAPE_SPACING_DECIMALS = 1;
   DRAPE_SPACING_INCREMENT = 1;
   DRAPE_FRAMES_INCREMENT = 10;
+  // The lines kept for who is signed in, so the page does not move as it changes
+  ACCOUNT_LINES = 3;
   UNIT_CAPTIONS: array[TMeasureUnit] of string = (rsPreferencesUnitMillimetre, rsPreferencesUnitCentimetre, rsPreferencesUnitInch);
   DASH_CAPTIONS: array[TRoleDashStyle] of string = (rsPreferencesRoleDefault, rsPreferencesRoleSolid, rsPreferencesRoleDashed,
     rsPreferencesRoleDotted, rsPreferencesRoleDashDot);
@@ -163,6 +179,15 @@ type
     FMeasuredXLabel, FMeasuredYLabel: TLabel;
     FKeyEdit, FBlenderEdit: TEdit;
     FBlenderFound: TLabel;
+    FHostEdit: TEdit;
+    FAccountButton: TButton;
+    FAccountLabel: TLabel;
+    // The address in the settings file, as last read or saved
+    FHostShown: string;
+    FSignedIn: boolean;
+    // What is running, nil for nothing; it frees itself
+    FAccountTask: TAccountTask;
+    FAccountAction: TAccountAction;
     FSpacingEdit, FFramesEdit: TFloatSpinEdit;
     FKeyShown: string;
     FApplied: TPreferencesApplied;
@@ -194,6 +219,13 @@ type
     procedure RoleResetClick(Sender: TObject);
     procedure BuildGarmentGroup(Host: TScrollBox);
     procedure BuildClaudeGroup(Host: TScrollBox);
+    procedure BuildCloudGroup(Host: TScrollBox);
+    procedure StartAccount(Task: TAccountAction);
+    procedure AccountDone(Task: TAccountAction; const Status: TAccountStatus);
+    procedure AccountClick(Sender: TObject);
+    procedure HostChange(Sender: TObject);
+    procedure ShowAccount;
+    function OpenBrowser(const Url: string): boolean;
     procedure BuildPublishPage;
     procedure BuildDrapePages;
     procedure BlenderChange(Sender: TObject);
@@ -213,6 +245,9 @@ type
     // OK applies before the dialog closes, and keeps it open when that fails
     function CloseQuery: boolean; override;
     constructor CreateDialog(AOwner: TComponent);
+    destructor Destroy; override;
+    // Shows the sign-in as the settings file and the key store now have it
+    procedure ReadAccountAgain;
     procedure ShowPreferences(const Preferences: TPreferences);
     procedure SelectApp(Tab: TPreferencesTab);
     function ReadPreferences: TPreferences;
@@ -222,6 +257,10 @@ type
     // settings file could not be written, which is reported
     function Apply: boolean;
   end;
+
+var
+  // The dialog while it is open
+  OpenDialog: TPreferencesDialog;
 
 constructor TPreferencesDialog.CreateDialog(AOwner: TComponent);
 var
@@ -406,13 +445,16 @@ begin
   Result.Increment := Increment;
 end;
 
-// Units and Claude share a page, Units being a single box
+// Units and Claude share a page, Units being a single box. Cloud storage has
+// its own, so the dialog fits a small laptop's screen.
 procedure TPreferencesDialog.BuildGeneralPage;
 var
   Group: TGroupBox;
   Host: TScrollBox;
+  AppNode: TTreeNode;
 begin
-  Host := AddPage(AddApp(ptGeneral, rsPreferencesGeneral));
+  AppNode := AddApp(ptGeneral, rsPreferencesGeneral);
+  Host := AddPage(AppNode);
   Group := AddGroup(Host, rsPreferencesUnitGroup);
   FUnitBox := TComboBox.Create(Self);
   FUnitBox.Style := csDropDownList;
@@ -424,6 +466,7 @@ begin
   AddRow(AddRows(Group), rsPreferencesUnit, FUnitBox);
   AddNote(Group, rsPreferencesUnitNote);
   BuildClaudeGroup(Host);
+  BuildCloudGroup(AddChildPage(AppNode, rsPreferencesCloud));
 end;
 
 procedure TPreferencesDialog.BuildDesignPages;
@@ -563,6 +606,128 @@ begin
   AddNote(Group, rsPreferencesClaudeMeasurementsNote);
 end;
 
+procedure TPreferencesDialog.BuildCloudGroup(Host: TScrollBox);
+var
+  Group: TGroupBox;
+  Rows: TPanel;
+begin
+  Group := AddGroup(Host, rsPreferencesCloud);
+  Rows := AddRows(Group);
+  FHostEdit := TEdit.Create(Self);
+  FHostEdit.OnChange := @HostChange;
+  AddRow(Rows, rsPreferencesCloudHost, FHostEdit);
+  // Not sized to its caption, which changes
+  FAccountButton := TButton.Create(Self);
+  FAccountButton.OnClick := @AccountClick;
+  AddRow(Rows, '', FAccountButton);
+  FAccountLabel := AddNote(Group, '');
+  // It holds the host's own text
+  FAccountLabel.ShowAccelChar := False;
+  AddNote(Group, rsPreferencesCloudNote);
+end;
+
+destructor TPreferencesDialog.Destroy;
+begin
+  if OpenDialog = Self then
+    OpenDialog := nil;
+  // It may still wait for the network, so it is left to end by itself
+  if Assigned(FAccountTask) then
+    FAccountTask.Forget;
+  inherited Destroy;
+end;
+
+procedure TPreferencesDialog.StartAccount(Task: TAccountAction);
+begin
+  FAccountAction := Task;
+  case Task of
+    acCheck: FAccountLabel.Caption := rsPreferencesCloudChecking;
+    acSignIn: FAccountLabel.Caption := rsPreferencesCloudWaiting;
+    acSignOut: FAccountLabel.Caption := rsPreferencesCloudSigningOut;
+  end;
+  FAccountTask := TAccountTask.Create(Task, Trim(FHostEdit.Text), @AccountDone, @OpenBrowser);
+  ShowAccount;
+end;
+
+// The button does what can be done now. The host cannot be changed while
+// signed in, or its key would be left behind there, nor while an answer about
+// it is on its way.
+procedure TPreferencesDialog.ShowAccount;
+begin
+  FHostEdit.Enabled := not FSignedIn and not Assigned(FAccountTask);
+  if Assigned(FAccountTask) and (FAccountAction = acSignIn) then
+    FAccountButton.Caption := rsPreferencesCloudStop
+  else if FSignedIn then
+    FAccountButton.Caption := rsPreferencesCloudSignOut
+  else
+    FAccountButton.Caption := rsPreferencesCloudSignIn;
+  if Assigned(FAccountTask) then
+    FAccountButton.Enabled := FAccountAction = acSignIn
+  else
+    FAccountButton.Enabled := FSignedIn or (Trim(FHostEdit.Text) <> '');
+end;
+
+procedure TPreferencesDialog.HostChange(Sender: TObject);
+begin
+  ShowAccount;
+end;
+
+procedure TPreferencesDialog.AccountClick(Sender: TObject);
+begin
+  if Assigned(FAccountTask) then
+    FAccountTask.Cancel
+  else if FSignedIn then
+    StartAccount(acSignOut)
+  else
+    StartAccount(acSignIn);
+end;
+
+function TPreferencesDialog.OpenBrowser(const Url: string): boolean;
+begin
+  Result := OpenURL(Url);
+end;
+
+// Signing in keeps the host's address at once, as Cancel would otherwise
+// leave the user signed in to a host the settings do not have
+procedure TPreferencesDialog.AccountDone(Task: TAccountAction; const Status: TAccountStatus);
+var
+  Reason: string;
+begin
+  FAccountTask := nil;
+  FSignedIn := Status.SignedIn;
+  FAccountLabel.Caption := Status.Text;
+  ShowAccount;
+  if (Task = acSignIn) and Status.SignedIn then
+    if SaveUserHostAddress(Trim(FHostEdit.Text), Reason) then
+      FHostShown := Trim(FHostEdit.Text)
+    else
+      MessageDlg(Format(rsPreferencesNotSaved, [Reason]), mtError, [mbOK], 0);
+  // The app tells the others
+  if (Task = acSignOut) or (Task = acSignIn) and Status.SignedIn then
+    FApplied(UserPreferences);
+end;
+
+// An address being typed here stays, unless another was saved
+procedure TPreferencesDialog.ReadAccountAgain;
+var
+  Address: string;
+begin
+  if Assigned(FAccountTask) then
+    Exit;
+  Address := UserPreferences.HostAddress;
+  if Address <> FHostShown then
+  begin
+    FHostShown := Address;
+    FHostEdit.Text := Address;
+  end;
+  StartAccount(acCheck);
+end;
+
+procedure PreferencesSavedElsewhere;
+begin
+  if Assigned(OpenDialog) then
+    OpenDialog.ReadAccountAgain;
+end;
+
 // A key saved is not written again at the next Apply
 function TPreferencesDialog.SaveKey(out ErrorMessage: string): boolean;
 begin
@@ -583,7 +748,10 @@ begin
     MessageDlg(Format(rsPreferencesKeyNotSaved, [Reason]), mtError, [mbOK], 0);
   Result := SaveUserPreferences(Preferences, Reason);
   if Result then
-    FApplied(Preferences)
+  begin
+    FHostShown := Preferences.HostAddress;
+    FApplied(Preferences);
+  end
   else
     MessageDlg(Format(rsPreferencesNotSaved, [Reason]), mtError, [mbOK], 0);
 end;
@@ -760,6 +928,7 @@ end;
 procedure TPreferencesDialog.DoShow;
 begin
   inherited DoShow;
+  FAccountLabel.Constraints.MinHeight := ACCOUNT_LINES * Canvas.TextHeight(rsPreferencesCloud);
   FitContents;
   MoveToDefaultPosition;
 end;
@@ -785,6 +954,9 @@ begin
   BlenderChange(nil);
   FSpacingEdit.Value := Preferences.DrapeSpacing;
   FFramesEdit.Value := Preferences.DrapeFrames;
+  FHostShown := Preferences.HostAddress;
+  FHostEdit.Text := FHostShown;
+  StartAccount(acCheck);
   FSquareBox.ItemIndex := 0;
   FMeasuredUnit := Preferences.MeasureUnit;
   ShowMeasuredUnit;
@@ -814,6 +986,7 @@ begin
   Result.GarmentShadeStrength := EnsureRange(FStrengthEdit.Value / 100, 0, 1);
   Result.BlenderProgram := Trim(FBlenderEdit.Text);
   Result.DrapeSpacing := EnsureRange(FSpacingEdit.Value, MIN_DRAPE_SPACING, MAX_DRAPE_SPACING);
+  Result.HostAddress := Trim(FHostEdit.Text);
   Result.DrapeFrames := EnsureRange(Round(FFramesEdit.Value), MIN_DRAPE_FRAMES, MAX_DRAPE_FRAMES);
 end;
 
@@ -878,6 +1051,7 @@ begin
   Dialog := TPreferencesDialog.CreateDialog(AOwner);
   try
     Dialog.FApplied := Applied;
+    OpenDialog := Dialog;
     Dialog.ShowPreferences(UserPreferences);
     Dialog.SelectApp(FirstTab);
     Dialog.ShowModal;

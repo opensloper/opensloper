@@ -453,6 +453,7 @@ begin
   FSettings.Preferences.GarmentShadeStrength := 0.8;
   FSettings.Preferences.AssistantMeasurements := False;
   FSettings.Preferences.BlenderProgram := '/opt/blender/blender';
+  FSettings.Preferences.HostAddress := 'example.com';
   FSettings.Preferences.DrapeSpacing := 15;
   FSettings.Preferences.DrapeFrames := 200;
   Other := TAppSettings.Create;
@@ -469,6 +470,7 @@ begin
     AssertNear('strength', 0.8, Other.Preferences.GarmentShadeStrength);
     AssertFalse('measurements kept from Claude', Other.Preferences.AssistantMeasurements);
     AssertEquals('Blender', '/opt/blender/blender', Other.Preferences.BlenderProgram);
+    AssertEquals('Host', 'example.com', Other.Preferences.HostAddress);
     AssertNear('spacing', 15, Other.Preferences.DrapeSpacing);
     AssertEquals('frames', 200, Other.Preferences.DrapeFrames);
   finally

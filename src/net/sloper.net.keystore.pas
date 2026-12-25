@@ -19,7 +19,8 @@
 // Where a host's access key is kept, for all the apps: in the system's own
 // store (Sloper.Net.SystemStore), else in a file of its own in the config
 // folder that only the user can read. On Windows the file always holds it,
-// encrypted for the user. Never in settings.json, which is plain. Keys are
+// encrypted for the user. Run from a stick (portable.ini), the apps leave
+// nothing on the computer, so then too the file holds it. Never in settings.json, which is plain. Keys are
 // kept by their host's origin, so one is never sent to another host. Calls may
 // wait for the user to unlock the store, so an app makes them on a thread. No
 // LCL dependency.
@@ -82,7 +83,10 @@ end;
 
 function UsesSystemStore: boolean;
 begin
-  Result := (FolderOverride = '') or SystemStoreInTests;
+  if FolderOverride <> '' then
+    Result := SystemStoreInTests
+  else
+    Result := not TAppPaths.IsPortable;
 end;
 
 // The file's keys by origin; empty when there is no file
