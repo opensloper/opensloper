@@ -1488,6 +1488,7 @@ Architecture: $arch
 Maintainer: The OpenSloper authors <contact@opensloper.com>
 Installed-Size: $size
 Depends: libc6, libssl3t64 | libssl3, libqt6core6t64 (>= 6.4) | libqt6core6 (>= 6.4), libqt6gui6t64 | libqt6gui6, libqt6widgets6t64 | libqt6widgets6, libqt6printsupport6t64 | libqt6printsupport6, qt6-qpa-plugins
+Recommends: libsecret-1-0
 Section: graphics
 Priority: optional
 Homepage: https://github.com/opensloper/opensloper

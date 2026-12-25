@@ -126,6 +126,7 @@ uses
   Sloper.Tests.AppLink,
   Sloper.Tests.Assistant,
   Sloper.Tests.SignIn,
+  Sloper.Tests.KeyStore,
   Sloper.Tests.Garment,
   Sloper.Tests.Drape,
   Sloper.Tests.Mesher,
