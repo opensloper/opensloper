@@ -262,6 +262,7 @@ const
   EXIT_NOT_FOUND = 44;
   // The tool cuts a command line longer than 4096 into two
   COMMAND_LIMIT = 4000;
+  WAIT_STEP_MS = 5;
 
 var
   KeychainFile: string;
@@ -315,7 +316,9 @@ begin
       // Both are a line or two, far less than a pipe holds
       Output := ReadAll(Tool.Output);
       ErrorMessage := ReadAll(Tool.Stderr);
-      Tool.WaitOnExit;
+      // Not WaitOnExit: ExitCode is wrong after it (documents/known-issues.md)
+      while Tool.Running do
+        Sleep(WAIT_STEP_MS);
       Result := Tool.ExitCode;
     except
       on Failure: Exception do

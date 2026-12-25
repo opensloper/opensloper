@@ -34,6 +34,8 @@ type
   private
     FFolder: string;
     procedure CheckKey(const Msg, Origin, Expected: string);
+    // What the system's store itself answers for HOST
+    procedure CheckStoreAnswer(const Msg: string; Expected: TStoreAnswer);
     // The file's text; '' without one
     function FileText: string;
     // Turns the system's store to one of the test's own; False when this system has none
@@ -184,6 +186,15 @@ begin
   AssertEquals(Msg, Expected, Key);
 end;
 
+procedure TTestKeyStore.CheckStoreAnswer(const Msg: string; Expected: TStoreAnswer);
+var
+  Key, Err, ExpectedName, ActualName: string;
+begin
+  WriteStr(ActualName, ReadSystemKey(HOST, Key, Err));
+  WriteStr(ExpectedName, Expected);
+  AssertEquals(Msg + ' (' + Err + ')', ExpectedName, ActualName);
+end;
+
 function TTestKeyStore.FileText: string;
 var
   Err: string;
@@ -295,7 +306,7 @@ begin
       Ignore('No system store: ' + Err);
       Exit;
     end;
-    AssertTrue('None yet', ReadSystemKey(HOST, Key, Err) = saMissing);
+    CheckStoreAnswer('None yet', saMissing);
     AssertTrue(Err, SaveHostKey(HOST, 'first', Err));
     AssertTrue(Err, SaveHostKey(HOST, AWKWARD_KEY, Err));
     AssertFalse('Not in a file of ours', FileExists(HostKeyFile));
@@ -303,6 +314,8 @@ begin
     CheckKey('Not another host''s', OTHER_HOST, '');
     AssertTrue(Err, DeleteHostKey(HOST, Err));
     CheckKey('Deleted', HOST, '');
+    CheckStoreAnswer('Out of the store', saMissing);
+    AssertTrue('None to clear', ClearSystemKey(HOST, Err) = saMissing);
     AssertTrue('Deleting none is no error: ' + Err, DeleteHostKey(HOST, Err));
   finally
     LeaveOwnSystemStore;
@@ -339,14 +352,14 @@ end;
 procedure TTestKeyStore.TestNoKeyringRunning;
 {$IFDEF LINUX}
 var
-  Key, Err: string;
+  Err: string;
 {$ENDIF}
 begin
   {$IFDEF LINUX}
   UseHostKeyFolder(FFolder, True);
   SetCEnvironment(BUS_VARIABLE, 'unix:path=' + ConcatPaths([FFolder, 'no-bus']));
   try
-    AssertTrue('No store', ReadSystemKey(HOST, Key, Err) = saNoStore);
+    CheckStoreAnswer('No store', saNoStore);
     CheckKey('None yet', HOST, '');
     AssertTrue(Err, SaveHostKey(HOST, 'kept', Err));
     AssertTrue('In the file', FileExists(HostKeyFile));
