@@ -39,6 +39,8 @@ type
     // What the host calls its storage
     StorageName: string;
     ApiUrl, AuthorizeUrl, TokenUrl, RevokeUrl: string;
+    // Its page can show a code to type, for an app the browser cannot come back to
+    TypedCode: boolean;
   end;
 
   THostAnswer = (
@@ -47,6 +49,8 @@ type
     haSignedOut,
     // The host does not offer this user cloud storage; the key still holds
     haNotOffered,
+    // The sign-in code is unknown, expired or used
+    haWrongCode,
     // Any other refusal, or an answer that breaks the spec
     haRefused,
     // Offline, no secure connection, or no answer in time
@@ -132,7 +136,9 @@ const
   TEXT_LIMIT = 500;
   FORM_TYPE = 'application/x-www-form-urlencoded';
   NOT_OFFERED = 'not_offered';
+  WRONG_CODE = 'invalid_grant';
   HTTP_OK = 200;
+  HTTP_BAD_REQUEST = 400;
   HTTP_UNAUTHORIZED = 401;
   HTTP_FORBIDDEN = 403;
 
@@ -422,7 +428,10 @@ begin
       ErrorMessage := Format(rsHostNotOffered, [ShownHost(Url)]);
     Exit(haNotOffered);
   end;
-  Result := haRefused;
+  if (Status = HTTP_BAD_REQUEST) and (Code = WRONG_CODE) then
+    Result := haWrongCode
+  else
+    Result := haRefused;
   if Status = HTTP_OK then
     ErrorMessage := Format(rsHostBadAnswer, [ShownHost(Url)])
   else if Reason <> '' then
@@ -459,6 +468,9 @@ begin
       ReadUrl('authorize', Info.AuthorizeUrl) and ReadUrl('token', Info.TokenUrl) and ReadUrl('revoke', Info.RevokeUrl) then
     begin
       Info.StorageName := HostText(Info.StorageName);
+      // Optional, and so False unless it is true
+      if not GetJSONBoolean(Answer, 'typed_code', Info.TypedCode) then
+        Info.TypedCode := False;
       if (Info.StorageName <> '') and Info.ApiUrl.EndsWith('/') then
         Result := haDone;
     end;

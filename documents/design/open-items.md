@@ -15,9 +15,7 @@ Agreed, but not built.
 **General**
 
 - **Cloud storage in the desktop apps**, in the Files tab, with the sign-in in Preferences (#520). #503 uses it too.
-- **Signing in to a host from the desktop** (#520). Two parts are left:
-  - the host's address filled in in the downloads (`DEFAULT_HOST_ADDRESS`), once that host offers cloud storage;
-  - the typed code, for an app that cannot listen for the browser.
+- **Signing in to a host from the desktop** (#520): the host's address filled in in the downloads (`DEFAULT_HOST_ADDRESS`), once that host offers cloud storage.
 - **Translation**, for the community release (see Translation in the overview).
 
 **Design app**

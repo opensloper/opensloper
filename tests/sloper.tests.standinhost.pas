@@ -73,6 +73,8 @@ type
   end;
 
 const
+  // The code the page shows for typing
+  STAND_IN_CODE = 'BCDF-GHJK';
   STAND_IN_KEY = 'stand-in-key-0123456789';
   STAND_IN_MESSAGE = 'Cloud storage comes with <Plus>';
 
@@ -89,7 +91,7 @@ const
   READ_MS = 2000;
   LINE_BREAK = #13#10;
   HOST_DISCOVERY = '{"name": "Stand-in Files", "api": "/storage/", "authorize": "/authorize", "token": "/token", "revoke": "/revoke", ' +
-    '"later": 1}';
+    '"typed_code": true, "later": 1}';
 
 function FormValue(const Text, Name: string): string;
 var
@@ -139,8 +141,13 @@ function TStandInHost.Allow(const AuthorizeUrl: string): string;
 begin
   FChallenge := FormValue(AuthorizeUrl, 'code_challenge');
   FRedirectUri := FormValue(AuthorizeUrl, 'redirect_uri');
-  FCode := 'code+/=1';
-  Result := FCode;
+  if FRedirectUri.StartsWith('http') then
+  begin
+    FCode := 'code+/=1';
+    Exit(FCode);
+  end;
+  FCode := STAND_IN_CODE.Replace('-', '');
+  Result := STAND_IN_CODE;
 end;
 
 function TStandInHost.Requests: string;

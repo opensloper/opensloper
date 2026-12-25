@@ -98,6 +98,11 @@ Some sites keep your files for you. The desktop apps can sign in to one:
    there if it asks, and allow OpenSloper on this computer.
 3. Go back to the app. Preferences says who is signed in.
 
+If the browser cannot get back to the app, choose **Use a code…** while it
+waits. The site's page opens again and shows a code, which you type into the
+app. Type it only there, and give it to nobody. The button is greyed on a
+site that has no codes.
+
 You sign in once for all the apps. They never see your password: the site
 gives this computer a key of its own, and lists it under the computer's name.
 
