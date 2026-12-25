@@ -90,3 +90,13 @@ A `TFloatSpinEdit` (or `TSpinEdit`) turned off and then on again can keep the gr
 - A small LCL program did not show it. It turned spin edits off and on directly, after a font colour change, on a `clWindow` panel, with a parent colour change while off, and off before their panel was first shown. So there is no report upstream yet.
 
 **Workaround.** `SetSpinEnabled` in `Sloper.UI.SpinFields` turns a field on or off. On Qt, turning one on gives its line edit an empty palette, so it takes the spin box's again. The drape and publish apps use it wherever a number field is turned on and off. There is no automated test: the test program has no LCL. It was checked on Xvfb, where the drape steps went from grey numbers every time to black every time. On Qt6 it changes nothing that shows, so it stays for both Qt widgetsets.
+
+## `TProcess.ExitCode` is wrong after `WaitOnExit` on Linux and macOS
+
+Found 2026-12-25 in the macOS tests of the key store (issue #520), with FPC 3.2.4rc1. FPC 3.2.2's source has it too. FPC trunk's does not.
+
+After `WaitOnExit`, `ExitCode` can be 0 for a program that failed. On macOS, the `security` tool's 44 (not found) was read as 0, so a missing key looked like one found.
+
+**Cause.** `WaitOnExit` keeps what `WaitProcess` returns, which is the exit code already decoded. `ExitCode` then decodes it again as a raw status. Any code whose low seven bits are not zero, such as 1 or 44, is taken for a program ended by a signal, and gives 0.
+
+**Workaround.** Wait with `while Tool.Running do Sleep(…)`, which keeps the raw status, then read `ExitCode`. `RunSecurity` in `Sloper.Net.SystemStore` and `RunTool` in `Sloper.Output.Printing` do.
