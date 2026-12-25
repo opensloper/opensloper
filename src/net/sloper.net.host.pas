@@ -1,0 +1,539 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// A host that keeps users' files in cloud storage, as a desktop app reaches
+// it: where its addresses are, exchanging a sign-in's code for an access key,
+// who a key belongs to, and revoking it. The spec is in
+// documents/design/web-version.md (Signing in from the desktop). Every
+// address must be on the host's own origin and no redirect is followed, so a
+// key never reaches another host. Messages never hold a key, a code or a
+// verifier. No LCL dependency.
+unit Sloper.Net.Host;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Sloper.Net.Https;
+
+type
+  THostInfo = record
+    // The host's address, as https://example.com
+    Origin: string;
+    // What the host calls its storage
+    StorageName: string;
+    ApiUrl, AuthorizeUrl, TokenUrl, RevokeUrl: string;
+  end;
+
+  THostAnswer = (
+    haDone,
+    // The key is unknown, expired or revoked
+    haSignedOut,
+    // The host does not offer this user cloud storage; the key still holds
+    haNotOffered,
+    // Any other refusal, or an answer that breaks the spec
+    haRefused,
+    // Offline, no secure connection, or no answer in time
+    haNotReached,
+    // Abort was called
+    haAborted
+    );
+
+  // One request at a time; Abort may come from another thread
+  THostClient = class
+  private
+    FConnection: TSecureConnection;
+    function GetTrustedFile: string;
+    procedure SetTrustedFile(const AValue: string);
+    function Send(const Method, Url, Key, Form: string; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
+    function Refusal(Status: integer; const Url, Text: string; out ErrorMessage: string): THostAnswer;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    // The host at Address, as the user types it: example.com, or a whole address
+    function Find(const Address: string; out Info: THostInfo; out ErrorMessage: string): THostAnswer;
+    function Exchange(const Info: THostInfo; const Code, Verifier, RedirectUri: string; out Key, ErrorMessage: string): THostAnswer;
+    // Who the key belongs to
+    function Session(const Info: THostInfo; const Key: string; out User, ErrorMessage: string): THostAnswer;
+    // Done also for a key the host does not know
+    function Revoke(const Info: THostInfo; const Key: string; out ErrorMessage: string): THostAnswer;
+    // Ends the request in progress; every request after it answers haAborted, until Reset
+    procedure Abort;
+    procedure Reset;
+    function Aborted: boolean;
+    // As TSecureConnection.TrustedFile
+    property TrustedFile: string read GetTrustedFile write SetTrustedFile;
+  end;
+
+const
+  // Public, for every desktop app: it proves nothing about who is asking
+  HOST_CLIENT_ID = 'opensloper';
+
+// The origin of the host's address as typed: https unless it is http to
+// 127.0.0.1, for tests. False with the reason when it is no address.
+function HostOrigin(const Address: string; out Origin, ErrorMessage: string): boolean;
+// An address the host gives, whole or relative to Origin; False unless it is on Origin
+function HostUrl(const Origin, Address: string; out Url: string): boolean;
+// Text for an address's query or a form: all but letters, digits and -._~ as %XX
+function EncodeParameter(const Text: string): string;
+// Text from the host or a request, to show on one line: no control
+// characters, and not over-long
+function HostText(const Text: string): string;
+
+resourcestring
+  rsHostNoAddress = 'Enter the host''s address, such as example.com';
+  rsHostBadAddress = '%s is not a host''s address, such as example.com';
+  rsHostNotSecure = '%s is not a secure address: it must start with https://';
+  rsHostNotOffering = '%s does not offer cloud storage to the desktop apps';
+  rsHostNotReached = '%s could not be reached: %s';
+  rsHostRefused = '%s refused the request: %s';
+  rsHostRefusedStatus = '%s refused the request (HTTP status %d)';
+  rsHostBadAnswer = '%s gave an answer that could not be read';
+  rsHostNotOffered = '%s does not offer you cloud storage';
+  rsHostSignedOut = 'You are signed out of %s';
+
+implementation
+
+uses
+  fpjson, fphttpclient, Sloper.Core.JSON;
+
+const
+  DISCOVERY_PATH = '/.well-known/opensloper.json';
+  SECURE_SCHEME = 'https://';
+  PLAIN_SCHEME = 'http://';
+  SECURE_PORT = ':443';
+  // The one host that may be asked without TLS
+  LOOPBACK_HOST = '127.0.0.1';
+  HIGHEST_PORT = 65535;
+  PORT_DIGITS = 5;
+  // ms
+  CONNECT_TIMEOUT_MS = 15000;
+  READ_TIMEOUT_MS = 20000;
+  // The longest answer read, in bytes; those here are a few hundred
+  ANSWER_LIMIT = 256 * 1024;
+  KEY_LIMIT = 4096;
+  // The longest text of the host's shown, in bytes
+  TEXT_LIMIT = 500;
+  FORM_TYPE = 'application/x-www-form-urlencoded';
+  NOT_OFFERED = 'not_offered';
+  HTTP_OK = 200;
+  HTTP_UNAUTHORIZED = 401;
+  HTTP_FORBIDDEN = 403;
+
+type
+  EAnswerTooLong = class(Exception);
+
+  // Refuses an answer over ANSWER_LIMIT as it arrives
+  TAnswerStream = class(TStringStream)
+  public
+    function Write(const Buffer; Count: longint): longint; override;
+  end;
+
+function TAnswerStream.Write(const Buffer; Count: longint): longint;
+begin
+  if Size + Count > ANSWER_LIMIT then
+    raise EAnswerTooLong.Create(IntToStr(Size + Count));
+  Result := inherited Write(Buffer, Count);
+end;
+
+function EncodeParameter(const Text: string): string;
+var
+  Letter: char;
+begin
+  Result := '';
+  for Letter in Text do
+    if Letter in ['A'..'Z', 'a'..'z', '0'..'9', '-', '.', '_', '~'] then
+      Result := Result + Letter
+    else
+      Result := Result + '%' + IntToHex(Ord(Letter), 2);
+end;
+
+function HostText(const Text: string): string;
+var
+  Index, Last: integer;
+begin
+  Result := Text;
+  for Index := 1 to Length(Result) do
+    if Result[Index] in [#0..#31, #127] then
+      Result[Index] := ' ';
+  Result := Trim(Result);
+  if Length(Result) <= TEXT_LIMIT then
+    Exit;
+  // Not inside a UTF-8 character: the first byte left out must start one
+  Last := TEXT_LIMIT;
+  while (Last > 0) and (Ord(Result[Last + 1]) and $C0 = $80) do
+    Dec(Last);
+  Result := Copy(Result, 1, Last) + '…';
+end;
+
+// Splits an address into its origin, in lower case and without the port that
+// goes without saying, and the rest, '' or from the first /. Strict, as the
+// HTTP client's own parser takes much that is not an address.
+function SplitAddress(const Address: string; out Origin, Rest: string): boolean;
+var
+  Scheme, Host, PortText: string;
+  SlashAt, ColonAt, Port: integer;
+  Letter: char;
+begin
+  Result := False;
+  Origin := '';
+  Rest := '';
+  if LowerCase(Copy(Address, 1, Length(SECURE_SCHEME))) = SECURE_SCHEME then
+    Scheme := SECURE_SCHEME
+  else if LowerCase(Copy(Address, 1, Length(PLAIN_SCHEME))) = PLAIN_SCHEME then
+    Scheme := PLAIN_SCHEME
+  else
+    Exit;
+  Host := Copy(Address, Length(Scheme) + 1, Length(Address));
+  SlashAt := Pos('/', Host);
+  if SlashAt > 0 then
+  begin
+    Rest := Copy(Host, SlashAt, Length(Host));
+    SetLength(Host, SlashAt - 1);
+  end;
+  Host := LowerCase(Host);
+  PortText := '';
+  ColonAt := Pos(':', Host);
+  if ColonAt > 0 then
+  begin
+    PortText := Copy(Host, ColonAt + 1, Length(Host));
+    SetLength(Host, ColonAt - 1);
+    if (PortText = '') or (Length(PortText) > PORT_DIGITS) then
+      Exit;
+    for Letter in PortText do
+      if not (Letter in ['0'..'9']) then
+        Exit;
+    Port := StrToInt(PortText);
+    if (Port < 1) or (Port > HIGHEST_PORT) then
+      Exit;
+    PortText := ':' + IntToStr(Port);
+  end;
+  if (Host = '') or (Host[1] in ['.', '-']) then
+    Exit;
+  for Letter in Host do
+    if not (Letter in ['a'..'z', '0'..'9', '.', '-']) then
+      Exit;
+  // Printable, with nothing after the path
+  for Letter in Rest do
+    if not (Letter in ['!'..'~']) or (Letter in ['?', '#', '\']) then
+      Exit;
+  if (Scheme = SECURE_SCHEME) and (PortText = SECURE_PORT) then
+    PortText := '';
+  Origin := Scheme + Host + PortText;
+  Result := True;
+end;
+
+// https, or http to this computer
+function IsSafeOrigin(const Origin: string): boolean;
+begin
+  Result := Origin.StartsWith(SECURE_SCHEME) or (Origin = PLAIN_SCHEME + LOOPBACK_HOST) or
+    Origin.StartsWith(PLAIN_SCHEME + LOOPBACK_HOST + ':');
+end;
+
+function HostOrigin(const Address: string; out Origin, ErrorMessage: string): boolean;
+var
+  Whole, Rest: string;
+begin
+  Origin := '';
+  ErrorMessage := '';
+  Whole := Trim(Address);
+  if Whole = '' then
+  begin
+    ErrorMessage := rsHostNoAddress;
+    Exit(False);
+  end;
+  if Pos('://', Whole) = 0 then
+    Whole := SECURE_SCHEME + Whole;
+  Result := SplitAddress(Whole, Origin, Rest) and ((Rest = '') or (Rest = '/'));
+  if not Result then
+    ErrorMessage := Format(rsHostBadAddress, [HostText(Address)])
+  else if not IsSafeOrigin(Origin) then
+  begin
+    ErrorMessage := Format(rsHostNotSecure, [HostText(Address)]);
+    Result := False;
+  end;
+  if not Result then
+    Origin := '';
+end;
+
+function HostUrl(const Origin, Address: string; out Url: string): boolean;
+var
+  Whole, Its, Rest: string;
+begin
+  Url := '';
+  // //other.example is another host's address
+  if (Address = '') or Address.StartsWith('//') then
+    Exit(False);
+  if Pos('://', Address) > 0 then
+    Whole := Address
+  else if Address[1] = '/' then
+    Whole := Origin + Address
+  else
+    Whole := Origin + '/' + Address;
+  Result := SplitAddress(Whole, Its, Rest) and (Its = Origin);
+  if Result then
+    Url := Its + Rest;
+end;
+
+constructor THostClient.Create;
+begin
+  inherited Create;
+  FConnection := TSecureConnection.Create;
+end;
+
+destructor THostClient.Destroy;
+begin
+  FreeAndNil(FConnection);
+  inherited Destroy;
+end;
+
+function THostClient.GetTrustedFile: string;
+begin
+  Result := FConnection.TrustedFile;
+end;
+
+procedure THostClient.SetTrustedFile(const AValue: string);
+begin
+  FConnection.TrustedFile := AValue;
+end;
+
+procedure THostClient.Abort;
+begin
+  FConnection.Abort;
+end;
+
+procedure THostClient.Reset;
+begin
+  FConnection.Reset;
+end;
+
+function THostClient.Aborted: boolean;
+begin
+  Result := FConnection.Aborted;
+end;
+
+// The host's name in messages, without https://
+function ShownHost(const Url: string): string;
+var
+  Origin, Rest: string;
+begin
+  if not SplitAddress(Url, Origin, Rest) then
+    Origin := Url;
+  Result := Copy(Origin, Pos('://', Origin) + Length('://'), Length(Origin));
+end;
+
+// haDone for any answer, whatever its status
+function THostClient.Send(const Method, Url, Key, Form: string; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
+var
+  Client: TFPHTTPClient;
+  Answer: TAnswerStream;
+  Body: TStringStream;
+begin
+  Status := 0;
+  Text := '';
+  ErrorMessage := '';
+  Body := nil;
+  Answer := nil;
+  Client := TFPHTTPClient.Create(nil);
+  try
+    Answer := TAnswerStream.Create('');
+    Client.ConnectTimeout := CONNECT_TIMEOUT_MS;
+    Client.IOTimeout := READ_TIMEOUT_MS;
+    Client.AddHeader('Accept', 'application/json');
+    if Key <> '' then
+      Client.AddHeader('Authorization', 'Bearer ' + Key);
+    if Form <> '' then
+    begin
+      Client.AddHeader('Content-Type', FORM_TYPE);
+      Body := TStringStream.Create(Form);
+      Client.RequestBody := Body;
+    end;
+    try
+      FConnection.Send(Client, Method, Url, Answer);
+      Status := Client.ResponseStatusCode;
+      Text := Answer.DataString;
+      Result := haDone;
+    except
+      on EAbort do
+        Result := haAborted;
+      on EAnswerTooLong do
+      begin
+        ErrorMessage := Format(rsHostBadAnswer, [ShownHost(Url)]);
+        Result := haRefused;
+      end;
+      on Failure: Exception do
+      begin
+        ErrorMessage := Format(rsHostNotReached, [ShownHost(Url), HostText(Failure.Message)]);
+        Result := haNotReached;
+      end;
+    end;
+  finally
+    Client.RequestBody := nil;
+    FreeAndNil(Body);
+    FreeAndNil(Answer);
+    FreeAndNil(Client);
+  end;
+end;
+
+// What an answer that is not the one asked for means. The storage API says
+// why in message, OAuth in error_description.
+function THostClient.Refusal(Status: integer; const Url, Text: string; out ErrorMessage: string): THostAnswer;
+var
+  Answer: TJSONObject;
+  Code, Reason, Err: string;
+begin
+  Code := '';
+  Reason := '';
+  if ParseJSONObject(Text, Answer, Err) then
+  try
+    GetJSONString(Answer, 'error', Code);
+    if not GetJSONString(Answer, 'message', Reason) then
+      GetJSONString(Answer, 'error_description', Reason);
+    Reason := HostText(Reason);
+  finally
+    FreeAndNil(Answer);
+  end;
+  if Status = HTTP_UNAUTHORIZED then
+  begin
+    ErrorMessage := Format(rsHostSignedOut, [ShownHost(Url)]);
+    Exit(haSignedOut);
+  end;
+  if (Status = HTTP_FORBIDDEN) and (Code = NOT_OFFERED) then
+  begin
+    // The host's own message, as it is
+    ErrorMessage := Reason;
+    if ErrorMessage = '' then
+      ErrorMessage := Format(rsHostNotOffered, [ShownHost(Url)]);
+    Exit(haNotOffered);
+  end;
+  Result := haRefused;
+  if Status = HTTP_OK then
+    ErrorMessage := Format(rsHostBadAnswer, [ShownHost(Url)])
+  else if Reason <> '' then
+    ErrorMessage := Format(rsHostRefused, [ShownHost(Url), Reason])
+  else
+    ErrorMessage := Format(rsHostRefusedStatus, [ShownHost(Url), Status]);
+end;
+
+function THostClient.Find(const Address: string; out Info: THostInfo; out ErrorMessage: string): THostAnswer;
+var
+  Text, Err: string;
+  Status: integer;
+  Answer: TJSONObject;
+
+  function ReadUrl(const Member: string; out Url: string): boolean;
+  var
+    Given: string;
+  begin
+    Url := '';
+    Result := GetJSONString(Answer, Member, Given) and HostUrl(Info.Origin, Given, Url);
+  end;
+
+begin
+  Info := Default(THostInfo);
+  if not HostOrigin(Address, Info.Origin, ErrorMessage) then
+    Exit(haRefused);
+  Result := Send('GET', Info.Origin + DISCOVERY_PATH, '', '', Status, Text, ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  Result := haRefused;
+  if (Status = HTTP_OK) and ParseJSONObject(Text, Answer, Err) then
+  try
+    if GetJSONString(Answer, 'name', Info.StorageName) and ReadUrl('api', Info.ApiUrl) and
+      ReadUrl('authorize', Info.AuthorizeUrl) and ReadUrl('token', Info.TokenUrl) and ReadUrl('revoke', Info.RevokeUrl) then
+    begin
+      Info.StorageName := HostText(Info.StorageName);
+      if (Info.StorageName <> '') and Info.ApiUrl.EndsWith('/') then
+        Result := haDone;
+    end;
+  finally
+    FreeAndNil(Answer);
+  end;
+  if Result <> haDone then
+    ErrorMessage := Format(rsHostNotOffering, [ShownHost(Info.Origin)]);
+end;
+
+// A key goes in a header, so nothing that could end the line
+function IsKey(const Key: string): boolean;
+var
+  Letter: char;
+begin
+  Result := (Key <> '') and (Length(Key) <= KEY_LIMIT);
+  for Letter in Key do
+    Result := Result and (Letter in ['!'..'~']);
+end;
+
+function THostClient.Exchange(const Info: THostInfo; const Code, Verifier, RedirectUri: string; out Key, ErrorMessage: string): THostAnswer;
+var
+  Text, Err, Kind: string;
+  Status: integer;
+  Answer: TJSONObject;
+begin
+  Key := '';
+  Result := Send('POST', Info.TokenUrl, '', 'grant_type=authorization_code&code=' + EncodeParameter(Code) +
+    '&redirect_uri=' + EncodeParameter(RedirectUri) + '&client_id=' + HOST_CLIENT_ID + '&code_verifier=' +
+    EncodeParameter(Verifier), Status, Text, ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  if (Status = HTTP_OK) and ParseJSONObject(Text, Answer, Err) then
+  try
+    if GetJSONString(Answer, 'access_token', Key) and IsKey(Key) and GetJSONString(Answer, 'token_type', Kind) and
+      SameText(Kind, 'Bearer') then
+      Exit;
+    Key := '';
+  finally
+    FreeAndNil(Answer);
+  end;
+  Result := Refusal(Status, Info.TokenUrl, Text, ErrorMessage);
+end;
+
+function THostClient.Session(const Info: THostInfo; const Key: string; out User, ErrorMessage: string): THostAnswer;
+var
+  Url, Text, Err: string;
+  Status: integer;
+  Answer: TJSONObject;
+begin
+  User := '';
+  Url := Info.ApiUrl + 'session';
+  Result := Send('GET', Url, Key, '', Status, Text, ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  if (Status = HTTP_OK) and ParseJSONObject(Text, Answer, Err) then
+  try
+    if GetJSONString(Answer, 'user', User) then
+      User := HostText(User);
+    if User <> '' then
+      Exit;
+  finally
+    FreeAndNil(Answer);
+  end;
+  Result := Refusal(Status, Url, Text, ErrorMessage);
+end;
+
+function THostClient.Revoke(const Info: THostInfo; const Key: string; out ErrorMessage: string): THostAnswer;
+var
+  Text: string;
+  Status: integer;
+begin
+  Result := Send('POST', Info.RevokeUrl, '', 'token=' + EncodeParameter(Key), Status, Text, ErrorMessage);
+  if (Result = haDone) and (Status <> HTTP_OK) then
+    Result := Refusal(Status, Info.RevokeUrl, Text, ErrorMessage);
+end;
+
+end.

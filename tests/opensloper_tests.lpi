@@ -386,6 +386,16 @@
         <UnitName Value="Sloper.Tests.Assistant"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.signin.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.SignIn"/>
+      </Unit>
+      <Unit>
+        <Filename Value="sloper.tests.standinhost.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.StandInHost"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.garment.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Garment"/>
@@ -604,7 +614,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="../src/core;../src/document;../src/api;../src/assistant;../src/output;../src/output/thirdparty;../src/editor;../src/ui;../src/cli;../src/docs;../src/packages/console-tools"/>
+      <OtherUnitFiles Value="../src/core;../src/document;../src/api;../src/net;../src/assistant;../src/output;../src/output/thirdparty;../src/editor;../src/ui;../src/cli;../src/docs;../src/packages/console-tools"/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <CodeGeneration>

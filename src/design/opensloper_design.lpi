@@ -455,7 +455,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="../core;../document;../editor;../ui;../output;../output/thirdparty;../api;../assistant"/>
+      <OtherUnitFiles Value="../core;../document;../editor;../ui;../output;../output/thirdparty;../api;../net;../assistant"/>
       <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Linking>

@@ -175,7 +175,7 @@ OpenSloper follows each platform's conventions and never writes app files into t
 - **Linux:** a `.tar.gz` and a `.deb` (programs in `/usr/lib/opensloper`, linked from `/usr/bin`; menu entries, icons and file types under `/usr/share`). Both ship the Qt6 Pascal bindings in `lib/`, built from Lazarus's sources since Ubuntu packages them only from 26.04, found through an `$ORIGIN/lib` rpath. Needs Qt 6.4 and the glibc of Ubuntu 24.04 or later.
 - **macOS:** a `.dmg` with one `OpenSloper.app` holding all the programs, opening on the design app, signed ad hoc. It declares the file types; Finder sends them to the design app, which starts the right app for each.
 - **Windows:** a `.zip` and an Inno Setup `setup.exe` (`resources/windows/opensloper.iss`), for all users or the current user, with Start menu entries, the file types and an uninstaller.
-- **OpenSSL for the assistant.** FPC 3.2.2 looks only for OpenSSL 1.1, so `Sloper.Assistant.Http` names OpenSSL 3 before its first connection (`LoadOpenSSL`). Linux uses the system's `libssl.so.3`; Windows and macOS ship OpenSSL 3 (`TAppPaths.LibraryDir`) and Mozilla's root certificates (`data/cacert.pem`, checked at packaging), since OpenSSL there cannot read the system's roots. `opensloper-cli check-connection` reports what loaded and is run from each download. Native HTTPS per platform was rejected: two more transports to test on machines CI cannot run.
+- **OpenSSL for HTTPS.** FPC 3.2.2 looks only for OpenSSL 1.1, so `Sloper.Net.Https` names OpenSSL 3 before its first connection (`LoadOpenSSL`). Linux uses the system's `libssl.so.3`; Windows and macOS ship OpenSSL 3 (`TAppPaths.LibraryDir`) and Mozilla's root certificates (`data/cacert.pem`, checked at packaging), since OpenSSL there cannot read the system's roots. `opensloper-cli check-connection` reports what loaded and is run from each download. Native HTTPS per platform was rejected: two more transports to test on machines CI cannot run.
 - **User guide:** the site is built once for reading from disk (`opensloper-make.sh docs --offline`) and copied into each download's `data/help`.
 
 Signing and notarisation wait for the community release (see [Open items](design/open-items.md)).
@@ -194,7 +194,7 @@ Dependencies are kept to a minimum on purpose: each is code the project does not
 | Third-party packages | Clipper2 (Boost), BGRABitmap (modified LGPL) | Seam allowance and polygon booleans; antialiased drawing, SVG and PNG without the LCL |
 | Our own package | ConsoleTools (MIT) | CLI argument parsing and help |
 | Data | Tabler Icons (MIT), Noto Sans and DejaVu Sans | Files in `data/`, nothing linked |
-| Platform | Qt bindings on Linux; OpenSSL 3 for the assistant | Loaded at run time |
+| Platform | Qt bindings on Linux; OpenSSL 3 for HTTPS | Loaded at run time |
 | Optional | Blender 5.2 | Only for draping; found at run time |
 
 Build-time tools (Zensical, JEDI Code Format, PasDoc) are not shipped and the apps build without them.

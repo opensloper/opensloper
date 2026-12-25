@@ -14,7 +14,11 @@ Agreed, but not built.
 
 **General**
 
-- **Cloud storage in the desktop apps**, in the Files tab. It needs signing in to a host from the desktop, as #503 does.
+- **Cloud storage in the desktop apps**, in the Files tab. It needs signing in to a host from the desktop (#520), as #503 does.
+- **Signing in to a host from the desktop** (#520; the spec is in [Web version](web-version.md)). The flow is built and tested (`src/net`), but no app offers it yet. Left:
+  - keeping the key in each system's own store;
+  - the host's address, **Sign in…** and **Sign out** in Preferences, one sign-in for all the apps, and the user guide;
+  - later, the typed code for an app that cannot listen.
 - **Translation**, for the community release (see Translation in the overview).
 
 **Design app**

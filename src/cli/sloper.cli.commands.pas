@@ -96,7 +96,7 @@ uses
   Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport,
   Sloper.Output.BlenderRun, Sloper.Core.AppPaths,
   Sloper.Output.MaterialNeeded, Sloper.API.MCP, Sloper.API.Connection,
-  Sloper.Assistant.Http, Sloper.Core.FitView, Sloper.API.Validate;
+  Sloper.Assistant.Http, Sloper.Net.Https, Sloper.Core.FitView, Sloper.API.Validate;
 
 var
   // Where the command being run writes, set by RunCli
