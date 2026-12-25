@@ -366,7 +366,7 @@ The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the 
 
 ### Signing in from the desktop
 
-The spec for signing a desktop app in to a storage server (issue #520). No app uses it yet. As with the storage API, any host can serve it, and the apps name no particular service.
+The spec for signing a desktop app in to a storage server (issue #520). The flow is in `src/net` (`Sloper.Net.Host`, `Sloper.Net.SignIn`), but no app offers it yet. As with the storage API, any host can serve it, and the apps name no particular service.
 
 The web apps use the site's own cookies, which a desktop app does not have. It gets an access key instead, through the user's browser. This is OAuth for native apps (RFC 8252): an authorization code with PKCE (RFC 7636), returned to a loopback address. The app never sees the user's password.
 
