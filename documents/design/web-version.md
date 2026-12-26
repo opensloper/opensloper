@@ -747,7 +747,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.Net.CloudFiles` | The working copy: its folder, names, versions and locks, and which paths are in it (`TCloudFiles`, a window's hold on it) |
 | `Sloper.Net.CloudSession` | Opening a file with those it names, and saving one, each with its working copy. It settles a save that had no answer. No threads |
 | `Sloper.Net.CloudTask` | A window's session on a thread, one request at a time, with the results on the main thread (`TCloudWorker`) |
-| `Sloper.Net.PrivateFiles` | Files and folders only the user may read, for these and the key store |
+| `Sloper.Core.PrivateFiles` | Files and folders only the user may read, and locks, for these, the key store and the backups |
 | `Sloper.UI.DocumentCloud` | A window's opening, saving and listing, one at a time, for any kind of document. What it asks goes through events, so tests run it without a window. Each app has a descendant |
 | `Sloper.UI.PatternCloud` | The design app's: a pattern with its measurement file, edits to that file, and saving from the cloud to this computer |
 | `Sloper.UI.MeasurementCloud` | The measurements app's: the version follows what the file watch takes in, and a change made elsewhere is merged |

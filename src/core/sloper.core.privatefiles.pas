@@ -17,10 +17,10 @@
 }
 
 // Files only the user may read, for keys and for copies of files that hold
-// personal data: writing one, the folders they are in, and deleting a folder
-// of them. No link is followed. On Windows the user's own folders are private
+// personal data: writing one, the folders they are in, deleting a folder of
+// them, and the locks that tell which window uses them. No link is followed. On Windows the user's own folders are private
 // already. No LCL dependency.
-unit Sloper.Net.PrivateFiles;
+unit Sloper.Core.PrivateFiles;
 
 {$mode ObjFPC}{$H+}
 
@@ -37,6 +37,12 @@ function IsSameFile(const First, Second: string): boolean;
 // Deletes Folder with all in it; a link, Folder too, but not what it leads to.
 // What cannot be deleted stays.
 procedure DeleteTree(const Folder: string);
+// Opens the lock file at Path, made when missing, shared or alone;
+// feInvalidHandle when another has it. FileClose lets it go, as the system
+// does when the program ends, however it ends.
+function TryLockFile(const Path: string; Alone: boolean): THandle;
+// The same, trying again for up to WaitMs
+function WaitLockFile(const Path: string; Alone: boolean; WaitMs: integer): THandle;
 
 resourcestring
   rsPrivateFolder = 'The folder "%s" could not be made: %s';
@@ -48,10 +54,13 @@ uses
   SysUtils, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.JSON;
 
 const
+  LOCK_RETRY_MS = 20;
   {$IFDEF UNIX}
   NEW_FILE_SUFFIX = '.new';
   PRIVATE_FILE_MODE = &600;
   PRIVATE_FOLDER_MODE = &700;
+  // Closed in a program this one starts; not in FPC's BaseUnix
+  CLOSE_ON_EXEC = 1;
   {$ELSE}
   // Not in SysUtils without a warning: a link or a junction
   REPARSE_POINT = $400;
@@ -206,6 +215,51 @@ begin
     FindClose(Found);
   end;
   RemoveDir(Folder);
+end;
+
+// FileOpen's share modes are a lock on every system
+function TryLockFile(const Path: string; Alone: boolean): THandle;
+  {$IFDEF UNIX}
+var
+  Made: cint;
+begin
+  Made := fpOpen(Path, O_RDONLY or O_CREAT, PRIVATE_FILE_MODE);
+  if Made >= 0 then
+    fpClose(Made);
+  {$ELSE}
+var
+  Made: THandle;
+begin
+  if not FileExists(Path) then
+  begin
+    Made := FileCreate(Path);
+    if Made <> THandle(feInvalidHandle) then
+      FileClose(Made);
+  end;
+  {$ENDIF}
+  if Alone then
+    Result := FileOpen(Path, fmOpenRead or fmShareExclusive)
+  else
+    Result := FileOpen(Path, fmOpenRead or fmShareDenyWrite);
+  {$IFDEF UNIX}
+  // Else a program the app starts, as Blender, would have the lock too, and
+  // keep it once the app has closed
+  if Result <> THandle(feInvalidHandle) then
+    fpFcntl(Result, F_SETFD, CLOSE_ON_EXEC);
+  {$ENDIF}
+end;
+
+function WaitLockFile(const Path: string; Alone: boolean; WaitMs: integer): THandle;
+var
+  Started: QWord;
+begin
+  Started := GetTickCount64;
+  Result := TryLockFile(Path, Alone);
+  while (Result = THandle(feInvalidHandle)) and (GetTickCount64 - Started < WaitMs) do
+  begin
+    Sleep(LOCK_RETRY_MS);
+    Result := TryLockFile(Path, Alone);
+  end;
 end;
 
 end.

@@ -96,7 +96,7 @@ resourcestring
 implementation
 
 uses
-  fpjson, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Net.Https, Sloper.Net.Storage, Sloper.Net.PrivateFiles;
+  fpjson, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Net.Https, Sloper.Net.Storage, Sloper.Core.PrivateFiles;
 
 const
   CLOUD_FOLDER_NAME = 'cloud';
@@ -108,7 +108,6 @@ const
   ACCOUNT_ID_LENGTH = 32;
   // How long another window may take over its writing or deleting; ms
   LOCK_WAIT_MS = 5000;
-  LOCK_RETRY_MS = 20;
   // Of one part of a path: most disks take 255, and a file is written under a
   // longer name first; bytes
   NAME_MAX_BYTES = 250;
@@ -117,11 +116,6 @@ const
   WINDOWS_DEVICES: array[0..3] of string = ('CON', 'PRN', 'AUX', 'NUL');
   // With a digit from 1 to 9
   WINDOWS_PORTS: array[0..1] of string = ('COM', 'LPT');
-  {$IFDEF UNIX}
-  PRIVATE_FILE_MODE = &600;
-  // Closed in a program this one starts; not in FPC's BaseUnix
-  CLOSE_ON_EXEC = 1;
-  {$ENDIF}
 
 type
   TKeptFile = record
@@ -190,53 +184,6 @@ begin
   SetLength(Id, ACCOUNT_ID_LENGTH);
 end;
 
-// Opens the lock file at Path, shared or alone; feInvalidHandle when another
-// has it. FileOpen's share modes are a lock on every system, let go when the
-// file is closed or the program ends.
-function TryLock(const Path: string; Alone: boolean): THandle;
-  {$IFDEF UNIX}
-var
-  Made: cint;
-begin
-  Made := fpOpen(Path, O_RDONLY or O_CREAT, PRIVATE_FILE_MODE);
-  if Made >= 0 then
-    fpClose(Made);
-  {$ELSE}
-var
-  Made: THandle;
-begin
-  if not FileExists(Path) then
-  begin
-    Made := FileCreate(Path);
-    if Made <> THandle(feInvalidHandle) then
-      FileClose(Made);
-  end;
-  {$ENDIF}
-  if Alone then
-    Result := FileOpen(Path, fmOpenRead or fmShareExclusive)
-  else
-    Result := FileOpen(Path, fmOpenRead or fmShareDenyWrite);
-  {$IFDEF UNIX}
-  // Else a program the app starts, as Blender, would have the lock too, and
-  // keep it once the app has closed
-  if Result <> THandle(feInvalidHandle) then
-    fpFcntl(Result, F_SETFD, CLOSE_ON_EXEC);
-  {$ENDIF}
-end;
-
-function WaitLock(const Path: string; Alone: boolean): THandle;
-var
-  Started: QWord;
-begin
-  Started := GetTickCount64;
-  Result := TryLock(Path, Alone);
-  while (Result = THandle(feInvalidHandle)) and (GetTickCount64 - Started < LOCK_WAIT_MS) do
-  begin
-    Sleep(LOCK_RETRY_MS);
-    Result := TryLock(Path, Alone);
-  end;
-end;
-
 procedure CleanCloudFolder;
 var
   Alone: THandle;
@@ -244,7 +191,7 @@ begin
   // Never makes anything for a user with no cloud files
   if not DirectoryExists(CloudFolder) then
     Exit;
-  Alone := TryLock(CloudFolder + LOCK_SUFFIX, True);
+  Alone := TryLockFile(CloudFolder + LOCK_SUFFIX, True);
   if Alone = THandle(feInvalidHandle) then
     Exit;
   try
@@ -267,7 +214,7 @@ begin
   inherited Create;
   FRoot := ARoot;
   FId := AId;
-  FGuard := WaitLock(ListFile + LOCK_SUFFIX, True);
+  FGuard := WaitLockFile(ListFile + LOCK_SUFFIX, True, LOCK_WAIT_MS);
   if not Locked or not FileExists(ListFile) or not ReadTextFile(ListFile, Text, Err) or not ParseJSONObject(Text, Root, Err) then
     Exit;
   try
@@ -395,7 +342,7 @@ begin
       Exit(True);
     CleanCloudFolder;
     ForceDirectories(ExtractFileDir(CloudFolder));
-    FHold := WaitLock(CloudFolder + LOCK_SUFFIX, False);
+    FHold := WaitLockFile(CloudFolder + LOCK_SUFFIX, False, LOCK_WAIT_MS);
     Result := FHold <> THandle(feInvalidHandle);
     if not Result then
       ErrorMessage := rsCloudFilesBusy
