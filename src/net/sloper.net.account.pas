@@ -85,6 +85,9 @@ function SignInAccount(SignIn: TSignIn; Client: THostClient; const Address: stri
 // Revokes the key on the host and removes it from this computer. Offline it
 // is still removed, and Text says that the host was not told.
 function SignOutAccount(Client: THostClient; const Address: string): TAccountStatus;
+// Removes Key, which the host at Origin no longer takes, from this computer,
+// unless another app has signed in anew meanwhile
+procedure DropRefusedKey(const Origin, Key: string);
 
 resourcestring
   rsAccountSignedOut = 'Not signed in.';
@@ -120,10 +123,18 @@ begin
   end;
 end;
 
+procedure DropRefusedKey(const Origin, Key: string);
+var
+  Newest, Err: string;
+begin
+  if ReadHostKey(Origin, Newest, Err) and (Newest = Key) then
+    DeleteHostKey(Origin, Err);
+end;
+
 function CheckAccount(Client: THostClient; const Address: string): TAccountStatus;
 var
   Info: THostInfo;
-  Origin, Key, Newest, Err: string;
+  Origin, Key, Err: string;
   Answer: THostAnswer;
 begin
   if not HostOrigin(Address, Origin, Err) then
@@ -135,9 +146,8 @@ begin
   if Client.Find(Origin, Info, Err) <> haDone then
     Exit(NewStatus(True, Trim(Format(rsAccountNotChecked, [Err]))));
   Result := StatusOf(Client, Info, Key, Answer);
-  // Unless another app has signed in anew meanwhile
-  if (Answer = haSignedOut) and ReadHostKey(Origin, Newest, Err) and (Newest = Key) then
-    DeleteHostKey(Origin, Err);
+  if Answer = haSignedOut then
+    DropRefusedKey(Origin, Key);
 end;
 
 function SignInAccount(SignIn: TSignIn; Client: THostClient; const Address: string): TAccountStatus;

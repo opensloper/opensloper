@@ -411,6 +411,11 @@
         <UnitName Value="Sloper.Tests.Storage"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.cloudfiles.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.CloudFiles"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.garment.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Garment"/>

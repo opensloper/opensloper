@@ -71,7 +71,9 @@ type
     function Get(const Path: string; out Text, Version, ErrorMessage: string): THostAnswer;
     // Saves Text, based on BaseVersion of the file, or '' for a new file
     function Put(const Path, Text, BaseVersion: string; out Saved: TStorageSave; out ErrorMessage: string): THostAnswer;
-    property Host: THostInfo read FHost;
+    // Changed only between requests
+    property Host: THostInfo read FHost write FHost;
+    property Key: string write FKey;
   end;
 
 // Whether Path can name a file or folder in cloud storage: no part of it

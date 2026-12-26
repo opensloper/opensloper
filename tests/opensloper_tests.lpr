@@ -127,6 +127,7 @@ uses
   Sloper.Tests.Assistant,
   Sloper.Tests.SignIn,
   Sloper.Tests.Storage,
+  Sloper.Tests.CloudFiles,
   Sloper.Tests.KeyStore,
   Sloper.Tests.Garment,
   Sloper.Tests.Drape,
