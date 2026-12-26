@@ -77,12 +77,14 @@ type
     procedure TestStop;
     procedure TestNoHostNoRequests;
     procedure TestFetchSet;
+    procedure TestImportVariables;
   end;
 
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Net.CloudFiles, Sloper.Net.CloudSession, Sloper.Net.KeyStore, Sloper.Tests.StandInHost;
+  Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.VariableImport,
+  Sloper.Editor.PanelEdits, Sloper.Net.CloudFiles, Sloper.Net.CloudSession, Sloper.Net.KeyStore, Sloper.Tests.StandInHost;
 
 const
   SOON_MS = 5000;
@@ -530,6 +532,34 @@ begin
   CheckEnd('Saved', haDone);
   AssertEquals('In its folder already', '', FAsked);
   AssertEquals(SetText(800), FDocument.MeasurementText);
+end;
+
+procedure TTestPatternCloud.TestImportVariables;
+const
+  OTHER_PATH = 'other/trousers.sloper';
+var
+  Other: TPattern;
+  Imported: TVariableImport;
+  Message: string;
+  Warning: boolean;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Other := TPattern.Create;
+  try
+    Other.AddVariable('rise', '260');
+    FServer.Write(OTHER_PATH, SavePatternToText(Other));
+  finally
+    FreeAndNil(Other);
+  end;
+  Open(PATTERN_PATH);
+  AssertTrue(FCloud.Fetch(OTHER_PATH));
+  CheckEnd('Fetched', haDone);
+  AssertTrue(Message, ImportVariablesStep(FDocument, FCloud.Fetched, Imported, Message, Warning));
+  AssertEquals('Names the file alone', Format(rsPanelImportedOne, ['trousers.sloper']), Message);
+  AssertEquals('Still this one', PATTERN_PATH, FCloud.OpenPath);
+  AssertTrue(FCloud.Save);
+  CheckEnd('Saved', haDone);
+  AssertTrue('With it', Pos('rise', FServer.TextOf(PATTERN_PATH)) > 0);
 end;
 
 initialization
