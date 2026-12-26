@@ -63,12 +63,15 @@ type
     procedure TestStopped;
     procedure TestFetchPattern;
     procedure TestFetchNotDone;
+    procedure TestNewSavedOnceSignedIn;
+    procedure TestNewNotToOtherUser;
   end;
 
 implementation
 
 uses
-  Classes, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.PatternSources, Sloper.Net.Host,
+  Classes, Sloper.Net.KeyStore, Sloper.Tests.StandInHost, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile,
+  Sloper.Core.PatternSources, Sloper.Net.Host,
   Sloper.Net.CloudFiles, Sloper.Output.Layout;
 
 const
@@ -412,6 +415,40 @@ begin
   AssertEquals('Which one', 'mine/gone.sloper', FEnded.Path);
   AssertEquals('Not the one before', '', FCloud.Fetched);
   AssertTrue('Still open', FCloud.IsOpen);
+end;
+
+// Also when the tab has found out that nobody is signed in
+procedure TTestLayoutCloud.TestNewSavedOnceSignedIn;
+begin
+  FServer.Write(PATTERN_PATH, PatternText(''));
+  Open(PATTERN_PATH);
+  AssertTrue(DeleteHostKey(FServer.Address, FMessage));
+  FCloud.List('');
+  while FListCount = 0 do
+    CheckSynchronize(IDLE_MS);
+  AssertEquals('Signed out', '', FCloud.Account.User);
+  AssertTrue(FCloud.SaveNew);
+  CheckEnd('Not yet', haSignedOut);
+  AssertTrue(SaveHostKey(FServer.Address, STAND_IN_KEY, FMessage));
+  AssertTrue(FCloud.SaveAgain);
+  CheckEnd('Signed in again', haDone);
+  AssertEquals(LAYOUT_PATH, FCloud.OpenPath);
+  AssertFalse('No longer new', FCloud.SaveNew);
+end;
+
+procedure TTestLayoutCloud.TestNewNotToOtherUser;
+const
+  OTHER_KEY = 'ben-key';
+begin
+  FServer.Write(PATTERN_PATH, PatternText(''));
+  Open(PATTERN_PATH);
+  FServer.User := 'ben';
+  FServer.Key := OTHER_KEY;
+  AssertTrue(SaveHostKey(FServer.Address, OTHER_KEY, FMessage));
+  AssertTrue(FCloud.SaveNew);
+  CheckEnd('Refused', haRefused);
+  AssertTrue('Says whose it is', Pos('ada', FEnded.Message) > 0);
+  AssertEquals('Nothing sent', '', FServer.TextOf(LAYOUT_PATH));
 end;
 
 initialization

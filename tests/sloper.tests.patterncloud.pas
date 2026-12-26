@@ -45,6 +45,8 @@ type
     function WriteScratch(const FileName, Text: string): string;
     // The pattern's set is a file on this computer
     function UseLocalSet(const Text: string): string;
+    // Someone else signs in, to a storage of the same files
+    procedure SignInOther;
     procedure CheckRecords(const Msg, Path, SetName: string);
   protected
     procedure SetUp; override;
@@ -78,6 +80,11 @@ type
     procedure TestNoHostNoRequests;
     procedure TestFetchSet;
     procedure TestImportVariables;
+    procedure TestLostAnswerThenRefused;
+    procedure TestSaveAgainNotOnceSavedHere;
+    procedure TestSetNotToOtherUser;
+    procedure TestSameNameOfOtherUser;
+    procedure TestAssistantMayWrite;
   end;
 
 implementation
@@ -560,6 +567,100 @@ begin
   AssertTrue(FCloud.Save);
   CheckEnd('Saved', haDone);
   AssertTrue('With it', Pos('rise', FServer.TextOf(PATTERN_PATH)) > 0);
+end;
+
+procedure TTestPatternCloud.SignInOther;
+const
+  OTHER_KEY = 'ben-key';
+begin
+  FServer.User := 'ben';
+  FServer.Key := OTHER_KEY;
+  AssertTrue(SaveHostKey(FServer.Address, OTHER_KEY, FMessage));
+end;
+
+// The user must not be told of a change that was their own
+procedure TTestPatternCloud.TestLostAnswerThenRefused;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AddChange;
+  FServer.LoseAnswer := True;
+  AssertTrue(FCloud.Save);
+  Wait;
+  FServer.LoseAnswer := False;
+  AssertTrue('Lost', FEnded.Answer <> haDone);
+  AddChange;
+  FServer.Full := True;
+  AssertTrue(FCloud.Save);
+  CheckEnd('No room', haRefused);
+  FServer.Full := False;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Saved over its own', haDone);
+end;
+
+// Signing in later is not to bring it back to the cloud
+procedure TTestPatternCloud.TestSaveAgainNotOnceSavedHere;
+var
+  Declined: boolean;
+  Before: string;
+begin
+  Before := FDocument.TextWithMeasurements('');
+  FServer.Write(PATTERN_PATH, Before);
+  Open(PATTERN_PATH);
+  AddChange;
+  FServer.Force(503, '{}');
+  AssertTrue(FCloud.Save);
+  Wait;
+  FServer.Force(0, '');
+  AssertTrue(FMessage, FCloud.SaveHere(ScratchFile('shirt.sloper'), FMessage, Declined));
+  AssertFalse('Kept here now', FCloud.SaveAgain);
+  Wait;
+  AssertEquals('Left alone', Before, FServer.TextOf(PATTERN_PATH));
+  AssertFalse(FCloud.IsOpen);
+end;
+
+procedure TTestPatternCloud.TestSetNotToOtherUser;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  UseLocalSet(SetText(700));
+  SignInOther;
+  FAgree := [cqSaveSet];
+  AssertTrue(FCloud.Save);
+  CheckEnd('Refused', haRefused);
+  AssertTrue('Says whose it is', Pos('ada', FEnded.Message) > 0);
+  AssertEquals('Nothing asked', '', FAsked);
+  AssertEquals('Nor sent', 1, Length(FServer.FileNames));
+end;
+
+// Saving over that one is to be asked about
+procedure TTestPatternCloud.TestSameNameOfOtherUser;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AssertTrue(FCloud.IsOpenAt(PATTERN_PATH));
+  AssertFalse('Another file', FCloud.IsOpenAt('mine/other.sloper'));
+  SignInOther;
+  FListCount := 0;
+  FCloud.List('');
+  while FListCount = 0 do
+    CheckSynchronize(IDLE_MS);
+  AssertEquals('ben', FCloud.Account.User);
+  AssertEquals('Open as before', PATTERN_PATH, FCloud.OpenPath);
+  AssertFalse('Not the one in this storage', FCloud.IsOpenAt(PATTERN_PATH));
+end;
+
+procedure TTestPatternCloud.TestAssistantMayWrite;
+var
+  Reason: string;
+begin
+  AssertTrue(AssistantMayWrite(FDocument, ScratchFile('shirt.sloper'), Reason));
+  TestSaveSetWithIt;
+  AssertFalse('To the copy', AssistantMayWrite(FDocument, FDocument.FileName, Reason));
+  AssertEquals(rsAssistantCloudFile, Reason);
+  AssertFalse('Naming the set''s copy', AssistantMayWrite(FDocument, ScratchFile('shirt.sloper'), Reason));
+  AssertEquals(rsAssistantCloudSet, Reason);
+  AssertTrue('An export names none', AssistantMayWrite(FDocument, ScratchFile('shirt.svg'), Reason));
 end;
 
 initialization

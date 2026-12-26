@@ -94,6 +94,8 @@ type
     FTarget: TCloudDocument;
     FText: string;
     FGeneration: integer;
+    // Where the document was kept when it began
+    FSavedFrom: string;
     FMoved: boolean;
     // The window's document: its file, and a number that changes with each
     // document it opens
@@ -139,7 +141,11 @@ type
     function Save: boolean;
     // To Path, over Version of the file there when the user agreed to replace it
     function SaveAs(const Path, Version: string): boolean;
-    // The last save, which was not done, while its document is still open
+    // The first save of a document started for a file of the cloud: to NewPath,
+    // in the storage of whoever that file belongs to
+    function SaveNew: boolean; virtual;
+    // The last save, which was not done, while its document is still open and
+    // has not been saved somewhere else since
     function SaveAgain: boolean;
     // After a save refused as changed elsewhere: whether that change can be
     // taken into the document, and doing so
@@ -149,6 +155,8 @@ type
     // Whether the open document is kept in the cloud, and its path there
     function IsOpen: boolean;
     function OpenPath: string;
+    // Whether that is Path in the storage of whoever is signed in now
+    function IsOpenAt(const Path: string): boolean;
     // Whose it is and where, while it is open
     property OpenHome: TCloudHome read FHome.Home;
     // Where to offer the first save of a document started for a file of the
@@ -210,6 +218,16 @@ begin
   Result := '';
   if IsOpen then
     Result := FHome.Home.Path;
+end;
+
+function TDocumentCloud.IsOpenAt(const Path: string): boolean;
+begin
+  Result := IsOpen and (Path = FHome.Home.Path) and (FAccount.Origin = FHome.Home.Origin) and (FAccount.User = FHome.Home.User);
+end;
+
+function TDocumentCloud.SaveNew: boolean;
+begin
+  Result := False;
 end;
 
 function TDocumentCloud.SaveAsks: boolean;
@@ -320,7 +338,7 @@ begin
     Exit(False);
   FTarget := NewCloudDocument(FAccount, Path, Version);
   // Over itself: from the version it is based on, so a change made elsewhere is kept
-  if IsOpen and (FTarget.Home.Origin = FHome.Home.Origin) and (FTarget.Home.User = FHome.Home.User) and (Path = FHome.Home.Path) then
+  if IsOpenAt(Path) then
     FTarget := FHome;
   Result := Start(cwSave);
 end;
@@ -328,7 +346,7 @@ end;
 function TDocumentCloud.SaveAgain: boolean;
 begin
   // Another document opened since must not go over that file
-  Result := (FTarget.Home.Path <> '') and (DocumentGeneration = FGeneration) and Start(cwSave);
+  Result := (FTarget.Home.Path <> '') and (DocumentGeneration = FGeneration) and (DocumentFile = FSavedFrom) and Start(cwSave);
 end;
 
 function TDocumentCloud.Start(Work: TCloudWork): boolean;
@@ -363,6 +381,7 @@ begin
     cwSave:
     begin
       FGeneration := DocumentGeneration;
+      FSavedFrom := DocumentFile;
       FMoved := not IsOpen or (FHome.Home.Path <> FTarget.Home.Path);
       StartSave;
     end;
@@ -396,7 +415,12 @@ begin
         FFetched := Outcome.Opened.Document.LocalFile;
       EndWork(Outcome.Answer, Outcome.Message);
     end;
-    cwSave: SaveStep(Outcome);
+    cwSave:
+      // Before anything is asked about the files that go with it, or sent
+      if (Outcome.Answer = haDone) and ((Outcome.Account.User <> FTarget.Home.User) or (Outcome.Account.Origin <> FTarget.Home.Origin)) then
+        EndWork(haRefused, Format(rsCloudOtherUser, [FTarget.Home.Path, FTarget.Home.User, FTarget.Home.Origin]))
+      else
+        SaveStep(Outcome);
     else
       OtherDone(Outcome);
   end;
@@ -441,9 +465,13 @@ end;
 procedure TDocumentCloud.Settle(const Outcome: TCloudResult);
 begin
   FTarget := Outcome.Document;
-  // Also when not done: whether it was saved may have to be asked first
+  // Also when not done: whether it was saved may have to be asked first, and
+  // one before it may have been found to be, which gave a newer version
   if not FMoved and IsOpen then
+  begin
     FHome.UnsureHash := FTarget.UnsureHash;
+    FHome.Version := FTarget.Version;
+  end;
   // Unless another was opened meanwhile, as by an assistant
   if (Outcome.Answer = haDone) and (DocumentGeneration = FGeneration) then
   begin

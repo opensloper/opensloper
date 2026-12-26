@@ -27,7 +27,8 @@ unit Sloper.UI.SourcesCloud;
 interface
 
 uses
-  SysUtils, Sloper.Core.PatternSources, Sloper.Editor.KeepTogether, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask,
+  SysUtils, Sloper.Core.PatternSources, Sloper.Editor.KeepTogether, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Net.CloudSession,
+  Sloper.Net.CloudTask,
   Sloper.UI.DocumentCloud;
 
 type
@@ -38,7 +39,7 @@ type
   private
     // The document started for a pattern of the cloud: where its first save is
     // offered, and which document it was
-    FNewPath: string;
+    FNewHome: TCloudHome;
     FNewGeneration: integer;
     // The save under way: the files to go with it, those the document read
     // when it began, and those still to fetch or send, by index
@@ -79,6 +80,7 @@ type
   public
     destructor Destroy; override;
     function NewPath: string; override;
+    function SaveNew: boolean; override;
     // A file it uses is not in its folder yet
     function SaveAsks: boolean; override;
     // Saves the document on this computer, with copies beside it of the files
@@ -95,7 +97,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Document.PatternDocument, Sloper.Net.CloudFiles;
+  Sloper.Core.JSON, Sloper.Document.PatternDocument;
 
 destructor TSourcesCloud.Destroy;
 begin
@@ -115,7 +117,8 @@ begin
   if SameText(ExtractFileExt(Opened.Document.Home.Path), Extension) then
     Exit(OpenHere(Opened.Document.LocalFile, ErrorMessage));
   // Known before the document tells the window of the new one
-  FNewPath := ChangeFileExt(Opened.Document.Home.Path, Extension);
+  FNewHome := Opened.Document.Home;
+  FNewHome.Path := ChangeFileExt(FNewHome.Path, Extension);
   FNewGeneration := DocumentGeneration + 1;
   NewForPattern(Opened.Document.LocalFile);
 end;
@@ -129,8 +132,17 @@ end;
 function TSourcesCloud.NewPath: string;
 begin
   Result := '';
-  if not IsOpen and (FNewPath <> '') and (DocumentGeneration = FNewGeneration) and InCloudFolder(DocumentFile) then
-    Result := FNewPath;
+  if not IsOpen and (FNewHome.Path <> '') and (DocumentGeneration = FNewGeneration) and InCloudFolder(DocumentFile) then
+    Result := FNewHome.Path;
+end;
+
+function TSourcesCloud.SaveNew: boolean;
+begin
+  if (FWork <> cwNone) or (NewPath = '') then
+    Exit(False);
+  FTarget := Default(TCloudDocument);
+  FTarget.Home := FNewHome;
+  Result := Start(cwSave);
 end;
 
 function TSourcesCloud.Ask(Question: TKeepQuestion; const Names: TStringArray): boolean;

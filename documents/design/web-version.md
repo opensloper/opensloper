@@ -659,6 +659,10 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - Save as… there offers the cloud or this computer. The work stays open and not saved until one succeeds.
 - **No answer to a save.** The connection may be lost after the host has taken it, or a proxy may answer 5xx for it. The storage client says so (`Unsure`). So before saving that file again the app reads it: when the cloud has the very text sent, it was saved, and its version is taken. Otherwise the user would be told of a change that was their own.
 - **Another user signed in.** The home of a file has the host and the user. Signed in as someone else, Save is refused, with Save as…, so a file never goes to another person's storage by itself.
+  - Nor do the files that go with it, and nothing is asked about them.
+  - A layout or drape started for a cloud pattern is first saved to the storage the pattern is in.
+  - Save as over a file of the same path in the other account asks before replacing it.
+- **Sign in…** after a save not done saves once signed in. Not if the sign-in was stopped, or the file was saved on this computer meanwhile.
 - **Measurement files** have one more step, as on disk they are read again just before each write:
   - Edits in Design's Measurements tab are made by key on the newest version, and tried again when it changed in between, three times at most.
   - In the Measurements app a file changed elsewhere can be taken in, which merges by key and asks only where both changed ([Measurements app](measurements-app.md)). Its dialog has **Merge** in place of Open that version.
@@ -726,7 +730,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 
 **Assistants and the CLI.**
 
-- The design window's `save` is refused for a cloud file, and the message says to ask the user to save it. The user decides what leaves the computer.
+- The design window's `save` is refused for a cloud file, and for a copy on this computer while its measurement file is in the cloud. The message says to ask the user to save it. The user decides what leaves the computer.
 - What an assistant is told of file names is as now. The working copy's folder is never named.
 - `opensloper-cli` works on files on the computer only.
 

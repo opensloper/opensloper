@@ -32,6 +32,7 @@ uses
 
 type
   TCloudFolderEvent = procedure(Sender: TObject; const Folder: string) of object;
+  TCloudPathCheck = function(const Path: string): boolean of object;
   TCloudPathEvent = procedure(Sender: TObject; const Path: string) of object;
   // Version is that of the file there, '' for a new one
   TCloudSaveAsEvent = procedure(Sender: TObject; const Path, Version: string) of object;
@@ -63,7 +64,8 @@ type
     FOnOpen: TCloudPathEvent;
     FOnSave: TNotifyEvent;
     FOnSaveAs: TCloudSaveAsEvent;
-    FOnSignedIn: TNotifyEvent;
+    FOnSignedIn, FOnNotSignedIn: TNotifyEvent;
+    FOnIsOpen: TCloudPathCheck;
     function AddRow: TButtonRow;
     function AddButton(Row: TButtonRow; const ACaption: string; OnPress: TNotifyEvent): TButton;
     function AddText: TLabel;
@@ -125,6 +127,11 @@ type
     property OnSaveAs: TCloudSaveAsEvent read FOnSaveAs write FOnSaveAs;
     // The user signed in here, for the other apps to be told
     property OnSignedIn: TNotifyEvent read FOnSignedIn write FOnSignedIn;
+    // A sign-in here was stopped or failed
+    property OnNotSignedIn: TNotifyEvent read FOnNotSignedIn write FOnNotSignedIn;
+    // Whether a path of the account shown is the file open, not another
+    // user's of that name: saving over any other is asked about
+    property OnIsOpen: TCloudPathCheck read FOnIsOpen write FOnIsOpen;
   end;
 
 resourcestring
@@ -509,7 +516,8 @@ begin
   for Item in FFiles do
     if Item.Path = Path then
       Version := Item.Version;
-  if (Version <> '') and (Path <> FOpenPath) and (MessageDlg(Format(rsCloudReplace, [ExtractFileName(Path)]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
+  if (Version <> '') and not (Assigned(FOnIsOpen) and FOnIsOpen(Path)) and
+    (MessageDlg(Format(rsCloudReplace, [ExtractFileName(Path)]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
     Exit;
   NameCancelClick(nil);
   if Assigned(FOnSaveAs) then
@@ -667,7 +675,11 @@ begin
   FSignIn.Visible := not Status.SignedIn;
   ShowState;
   if not Status.SignedIn then
+  begin
+    if Assigned(FOnNotSignedIn) then
+      FOnNotSignedIn(Self);
     Exit;
+  end;
   Refresh;
   if Assigned(FOnSignedIn) then
     FOnSignedIn(Self);
