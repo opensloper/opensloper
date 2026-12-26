@@ -34,6 +34,8 @@ type
     procedure TestLayout;
     procedure TestEmptyContainers;
     procedure TestEscapes;
+    // Characters written \uXXXX, as many programs write all but ASCII
+    procedure TestEscapedCharacters;
     procedure TestParseErrors;
     // Nesting deeper than any file needs is refused before parsing, which
     // recurses once a level and would overflow the stack
@@ -150,6 +152,38 @@ begin
   finally
     FreeAndNil(Obj);
   end;
+end;
+
+procedure TTestJSON.TestEscapedCharacters;
+
+  procedure Check(const Written, Expected: string);
+  var
+    Obj: TJSONObject;
+    Err: string;
+  begin
+    AssertTrue(Written + Err, ParseJSONObject('{"' + Written + '": "' + Written + '"}', Obj, Err));
+    try
+      AssertEquals(Written + ' as a name', Expected, Obj.Names[0]);
+      AssertEquals(Written, Expected, Obj.Items[0].AsString);
+    finally
+      FreeAndNil(Obj);
+    end;
+  end;
+
+begin
+  Check('\u00c4rmel', 'Ärmel');
+  Check('\ud83d\ude00', '😀');
+  // Side by side, of different lengths in UTF-8
+  Check('\u00e9\u4e2d', 'é中');
+  Check('\u4E2D\u00E9', '中é');
+  Check('\u00e9\ud83d\ude00\u4e2d\u003cé\u0041', 'é😀中<éA');
+  // ASCII and the escapes JSON must have stay as they were
+  Check('\u0022\u005c\u000a\/\t\"\\', '"\'#10'/'#9'"\');
+  // An escaped backslash before a u is no escape
+  Check('\\u00e9\\\u00e9', '\u00e9\é');
+  // Half of a pair stands for no character
+  Check('a\ud83db', 'a�b');
+  Check('\ude00\ud83d\u00e9', '��é');
 end;
 
 procedure TTestJSON.TestDeepNestingRefused;
