@@ -496,6 +496,7 @@ An error is OAuth's, `{"error", "error_description"}`, not the storage API's:
 
 - **The `security` tool**, not the Keychain's own calls: those tie an item to each program's signature. The downloads are signed ad hoc, so macOS would ask the user again for each app and after every update.
 - The file is read before the system's store. A key is in it only when the store would not take it, and the store may still hold an older one.
+- A damaged file is passed over for the store's key, and deleted on signing in or out. It may have had the key, so without one in the store the app says it could not be read.
 - The system may ask the user to unlock the store, so the apps read it off the main thread.
 - The tests never touch the user's own keyring or Keychain (`Sloper.Tests.KeyStore`).
 
@@ -511,7 +512,7 @@ An error is OAuth's, `{"error", "error_description"}`, not the storage API's:
 - **Use a code…** is there while the app waits for the browser, where the host has `typed_code`. An app that cannot listen asks for the code by itself.
 - The other open apps are told as for any change of preferences, and one with Preferences open shows the change.
 
-**Signing out.** The app sends `POST` to `revoke` with `token=KEY`, as `application/x-www-form-urlencoded` (RFC 7009). Having the key is enough to revoke it. The host answers 200, also for a key it does not know, so signing out twice is no error.
+**Signing out.** The app sends `POST` to `revoke` with `token=KEY`, as `application/x-www-form-urlencoded` (RFC 7009). Having the key is enough to revoke it. The host answers 200, also for a key it does not know, so signing out twice is no error. When the key cannot be read, or the host not reached, the app says the host was not told.
 
 ### The Files tab
 

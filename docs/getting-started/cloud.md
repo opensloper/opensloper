@@ -34,11 +34,16 @@ and lists it under the computer's name.
   a site that has no codes.
 - **Sign out** removes the key from this computer and tells the site to stop
   accepting it. Offline, the key is still removed, and Preferences says that
-  the site was not told; remove the computer on the site's own pages too.
+  the site was not told; remove the computer on the site's own pages too. The
+  same goes for a key the app can no longer read.
 - **To use another site,** sign out first.
 - **The key is kept in your system's own store:** the keyring on Linux, the
-  Keychain on macOS, and encrypted for your account on Windows. A Linux
-  without a keyring keeps it in a file only you can read.
+  Keychain on macOS, and encrypted for your account on Windows.
+- **On Linux and macOS it may be kept in a file instead,** which only your
+  account can read but which is not encrypted. That is so when there is no
+  keyring, when the store refuses the key, as when you cancel its question to
+  unlock it, and when the apps run in portable mode. To move the key to the
+  store, sign out, then sign in again and unlock the store when asked.
 
 ## The Files tab
 
