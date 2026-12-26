@@ -1,0 +1,213 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// What the apps ask and say about cloud storage (issue #521): waiting for it,
+// a save that was not done, and a pattern's measurement file.
+unit Sloper.UI.CloudPrompts;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Sloper.Net.Host, Sloper.UI.PatternCloud;
+
+type
+  // What to do after a save that was not done
+  TSaveFailedChoice = (fcNothing, fcOpenThere, fcSignIn, fcTryAgain, fcSaveAsCloud, fcSaveAsHere);
+
+// Waits until Cloud has nothing more to do than list, with a Stop button.
+// Text says what it is doing.
+procedure WaitForCloud(AOwner: TComponent; Cloud: TPatternCloud; const Text: string);
+// Why FileName was not saved, and what the user will do about it
+function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer): TSaveFailedChoice;
+function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
+
+resourcestring
+  rsCloudStop = 'Stop';
+  rsCloudFailedSignIn = 'Sign in...';
+  rsCloudFailedSaveCloud = 'Save as in the cloud...';
+  rsCloudFailedSaveHere = 'Save on this computer...';
+  rsCloudFailedClose = 'Close';
+  rsCloudCopySetHere = 'The pattern''s measurement file %s is in cloud storage. Save a copy beside the pattern on this computer?' +
+    ' Without it the pattern is not saved here.';
+  rsCloudFailedReason = '%s was not saved: %s';
+
+implementation
+
+uses
+  Controls, StdCtrls, ExtCtrls, Forms, Dialogs, Sloper.Editor.Captions, Sloper.UI.CloudBrowser, Sloper.UI.Spacing;
+
+const
+  // Not shown for what is done sooner, so a dialog does not flash up; ms
+  WAIT_QUIETLY_MS = 400;
+  WAIT_CHECK_MS = 50;
+  WAIT_WIDTH96 = 360;
+  mrOpenThere = 101;
+  mrSignIn = 102;
+  mrSaveCloud = 103;
+  mrSaveHere = 104;
+
+type
+  TWaitDialog = class(TForm)
+  private
+    FCloud: TPatternCloud;
+    procedure Check(Sender: TObject);
+    procedure StopClick(Sender: TObject);
+    procedure MayClose(Sender: TObject; var CanClose: boolean);
+  public
+    constructor CreateFor(AOwner: TComponent; ACloud: TPatternCloud; const What: string);
+  end;
+
+constructor TWaitDialog.CreateFor(AOwner: TComponent; ACloud: TPatternCloud; const What: string);
+var
+  Message: TLabel;
+  Buttons: TButtonRow;
+  StopButton: TButton;
+  Timer: TTimer;
+begin
+  inherited CreateNew(AOwner);
+  FCloud := ACloud;
+  Caption := rsCloudStorage;
+  BorderStyle := bsDialog;
+  Position := poOwnerFormCenter;
+  Width := Scale96ToFont(WAIT_WIDTH96);
+  AutoSize := True;
+  Constraints.MinWidth := Width;
+  SpaceChildren(Self);
+  Message := TLabel.Create(Self);
+  Message.Parent := Self;
+  Message.Align := alTop;
+  Message.WordWrap := True;
+  Message.ShowAccelChar := False;
+  Message.Caption := What;
+  Buttons := TButtonRow.Create(Self);
+  Buttons.Parent := Self;
+  Buttons.Align := alBottom;
+  StopButton := TButton.Create(Self);
+  StopButton.Parent := Buttons;
+  StopButton.AutoSize := True;
+  StopButton.Caption := rsCloudStop;
+  StopButton.Cancel := True;
+  StopButton.OnClick := @StopClick;
+  OnCloseQuery := @MayClose;
+  Timer := TTimer.Create(Self);
+  Timer.Interval := WAIT_CHECK_MS;
+  Timer.OnTimer := @Check;
+end;
+
+procedure TWaitDialog.Check(Sender: TObject);
+begin
+  if FCloud.Work = cwNone then
+    ModalResult := mrOk;
+end;
+
+procedure TWaitDialog.StopClick(Sender: TObject);
+begin
+  FCloud.Stop;
+end;
+
+procedure TWaitDialog.MayClose(Sender: TObject; var CanClose: boolean);
+begin
+  CanClose := FCloud.Work = cwNone;
+  if not CanClose then
+    FCloud.Stop;
+end;
+
+procedure WaitForCloud(AOwner: TComponent; Cloud: TPatternCloud; const Text: string);
+var
+  Dialog: TWaitDialog;
+  Started: QWord;
+begin
+  // Without the window's own messages, so nothing changes meanwhile
+  Started := GetTickCount64;
+  while (Cloud.Work <> cwNone) and (GetTickCount64 - Started < WAIT_QUIETLY_MS) do
+    CheckSynchronize(WAIT_CHECK_MS);
+  if Cloud.Work = cwNone then
+    Exit;
+  Dialog := TWaitDialog.CreateFor(AOwner, Cloud, Text);
+  try
+    Dialog.ShowModal;
+  finally
+    FreeAndNil(Dialog);
+  end;
+end;
+
+function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer): TSaveFailedChoice;
+var
+  Text: string;
+  First: integer;
+  FirstCaption: string;
+begin
+  case Answer of
+    haChanged: Text := Format(rsFileChangedThere, [FileName]);
+    haFolderGone: Text := Format(rsFileGone, [FileName]);
+    else
+      Text := Format(rsCloudFailedReason, [FileName, Reason]);
+  end;
+  First := mrSaveCloud;
+  FirstCaption := rsCloudFailedSaveCloud;
+  case Answer of
+    haChanged:
+    begin
+      First := mrOpenThere;
+      FirstCaption := rsOpenThatVersion;
+    end;
+    haSignedOut:
+    begin
+      First := mrSignIn;
+      FirstCaption := rsCloudFailedSignIn;
+    end;
+    haNotReached, haRefused:
+    begin
+      First := mrRetry;
+      FirstCaption := rsCloudTryAgain;
+    end;
+  end;
+  // Another name in the cloud may do when the host was reached
+  if Answer in [haChanged, haRefused] then
+    First := QuestionDlg(rsSaveFailedTitle, Text, mtWarning, [First, FirstCaption, mrSaveCloud, rsCloudFailedSaveCloud,
+      mrSaveHere, rsCloudFailedSaveHere, mrCancel, rsCloudFailedClose, 'IsCancel'], 0)
+  else
+    First := QuestionDlg(rsSaveFailedTitle, Text, mtWarning, [First, FirstCaption, mrSaveHere, rsCloudFailedSaveHere,
+      mrCancel, rsCloudFailedClose, 'IsCancel'], 0);
+  case First of
+    mrOpenThere: Result := fcOpenThere;
+    mrSignIn: Result := fcSignIn;
+    mrRetry: Result := fcTryAgain;
+    mrSaveCloud: Result := fcSaveAsCloud;
+    mrSaveHere: Result := fcSaveAsHere;
+    else
+      Result := fcNothing;
+  end;
+end;
+
+function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
+var
+  Text: string;
+begin
+  case Question of
+    cqSaveSet: Text := rsCloudSaveSet;
+    cqUseOtherSet: Text := rsCloudUseOtherSet;
+    cqSaveSetAs: Text := rsCloudSaveSetAs;
+    cqCopySetHere: Text := rsCloudCopySetHere;
+  end;
+  Result := MessageDlg(Format(Text, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes;
+end;
+
+end.

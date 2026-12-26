@@ -1,0 +1,609 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// Tests of opening and saving a window's pattern in cloud storage, against a
+// stand-in storage server: its measurement file goes with it, and edits to
+// that file reach the cloud.
+unit Sloper.Tests.PatternCloud;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Document.PatternDocument, Sloper.Net.Host, Sloper.Net.CloudTask, Sloper.UI.PatternCloud,
+  Sloper.Tests.CloudFiles, Sloper.Tests.StandInStorage;
+
+type
+  TTestPatternCloud = class(TCloudTestCase)
+  private
+    FServer: TStandInStorage;
+    FDocument: TPatternDocument;
+    FCloud: TPatternCloud;
+    FEnded: TCloudEnd;
+    FEndCount, FListCount, FVariables: integer;
+    FListed: TCloudResult;
+    // The questions asked, and those answered with yes
+    FAsked: string;
+    FAgree: set of TCloudQuestion;
+    procedure Ended(const AEnded: TCloudEnd);
+    procedure Listed(const Outcome: TCloudResult);
+    function Ask(Question: TCloudQuestion; const FileName: string): boolean;
+    procedure Wait;
+    procedure CheckEnd(const Msg: string; Expected: THostAnswer);
+    procedure Open(const Path: string);
+    procedure SaveAs(const Msg, Path: string; Expected: THostAnswer = haDone);
+    // Who is signed in, which saving needs to know
+    procedure SignIn;
+    procedure AddChange;
+    function SetText(Waist: integer): string;
+    function ScratchFile(const FileName: string): string;
+    function WriteScratch(const FileName, Text: string): string;
+    // The pattern's set is a file on this computer
+    function UseLocalSet(const Text: string): string;
+    procedure CheckRecords(const Msg, Path, SetName: string);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestOpen;
+    procedure TestOpenMissing;
+    procedure TestListGivesWay;
+    procedure TestSave;
+    procedure TestChangedWhileSaving;
+    procedure TestSaveNewPattern;
+    procedure TestSaveSetWithIt;
+    procedure TestSetInMemory;
+    procedure TestSetDeclined;
+    procedure TestSameSetThere;
+    procedure TestOtherSetUsed;
+    procedure TestOtherSetKept;
+    procedure TestSaveAsInAnotherFolder;
+    procedure TestMissingSet;
+    procedure TestChangedElsewhere;
+    procedure TestSaveAgain;
+    procedure TestSaveAgainNotForAnother;
+    procedure TestSaveHere;
+    procedure TestSaveHereDeclined;
+    procedure TestSaveHereOtherSet;
+    procedure TestSaveHereNotInCopies;
+    procedure TestSetEdits;
+    procedure TestSetEditsOnTheNewest;
+    procedure TestSetEditsNotReached;
+    procedure TestStop;
+    procedure TestNoHostNoRequests;
+  end;
+
+implementation
+
+uses
+  Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Net.CloudFiles, Sloper.Net.CloudSession, Sloper.Net.KeyStore, Sloper.Tests.StandInHost;
+
+const
+  SOON_MS = 5000;
+  IDLE_MS = 10;
+  START_MS = 300;
+  SET_NAME = 'ada.slm';
+  PATTERN_PATH = 'mine/shirt.sloper';
+  SET_PATH = 'mine/ada.slm';
+
+procedure TTestPatternCloud.SetUp;
+begin
+  inherited SetUp;
+  FServer := TStandInStorage.Create;
+  FServer.Key := STAND_IN_KEY;
+  AssertTrue(SaveHostKey(FServer.Address, STAND_IN_KEY, FMessage));
+  FDocument := TPatternDocument.Create;
+  FCloud := TPatternCloud.Create(FDocument);
+  FCloud.Address := FServer.Address;
+  FCloud.OnEnded := @Ended;
+  FCloud.OnListed := @Listed;
+  FCloud.OnAsk := @Ask;
+  FCloud.OnWait := @Wait;
+  FEndCount := 0;
+  FListCount := 0;
+  FVariables := 0;
+  FAsked := '';
+  FAgree := [];
+end;
+
+procedure TTestPatternCloud.TearDown;
+begin
+  FreeAndNil(FCloud);
+  FreeAndNil(FDocument);
+  FreeAndNil(FServer);
+  FEnded := Default(TCloudEnd);
+  FListed := Default(TCloudResult);
+  inherited TearDown;
+end;
+
+procedure TTestPatternCloud.Ended(const AEnded: TCloudEnd);
+begin
+  FEnded := AEnded;
+  Inc(FEndCount);
+end;
+
+procedure TTestPatternCloud.Listed(const Outcome: TCloudResult);
+begin
+  FListed := Outcome;
+  Inc(FListCount);
+end;
+
+function TTestPatternCloud.Ask(Question: TCloudQuestion; const FileName: string): boolean;
+var
+  Named: string;
+begin
+  WriteStr(Named, Question);
+  FAsked := Trim(FAsked + ' ' + Named + ':' + FileName);
+  Result := Question in FAgree;
+end;
+
+procedure TTestPatternCloud.Wait;
+var
+  Started: QWord;
+begin
+  Started := GetTickCount64;
+  while (FCloud.Work <> cwNone) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(IDLE_MS);
+  AssertTrue('Ended in time', FCloud.Work = cwNone);
+end;
+
+procedure TTestPatternCloud.CheckEnd(const Msg: string; Expected: THostAnswer);
+var
+  ExpectedName, ActualName: string;
+begin
+  Wait;
+  WriteStr(ExpectedName, Expected);
+  WriteStr(ActualName, FEnded.Answer);
+  AssertEquals(Msg + ': ' + FEnded.Message, ExpectedName, ActualName);
+end;
+
+procedure TTestPatternCloud.Open(const Path: string);
+begin
+  AssertTrue('Opening', FCloud.Open(Path));
+  CheckEnd('Opened', haDone);
+end;
+
+procedure TTestPatternCloud.SaveAs(const Msg, Path: string; Expected: THostAnswer);
+begin
+  AssertTrue(Msg, FCloud.SaveAs(Path, ''));
+  CheckEnd(Msg, Expected);
+end;
+
+procedure TTestPatternCloud.SignIn;
+var
+  Started: QWord;
+begin
+  FCloud.List('');
+  Started := GetTickCount64;
+  while (FListCount = 0) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(IDLE_MS);
+  AssertEquals('Signed in', 'ada', FCloud.Account.User);
+end;
+
+procedure TTestPatternCloud.AddChange;
+begin
+  FDocument.BeginChange('Variable');
+  Inc(FVariables);
+  FDocument.Pattern.AddVariable(Format('length%d', [FVariables]), '10');
+  FDocument.EndChange;
+end;
+
+function TTestPatternCloud.SetText(Waist: integer): string;
+var
+  Measurements: TMeasurementSet;
+begin
+  Measurements := TMeasurementSet.Create;
+  try
+    Measurements.Add('waist', Waist, '');
+    Result := Measurements.SaveToText;
+  finally
+    FreeAndNil(Measurements);
+  end;
+end;
+
+function TTestPatternCloud.ScratchFile(const FileName: string): string;
+begin
+  Result := ConcatPaths([FFolder, FileName]);
+end;
+
+function TTestPatternCloud.WriteScratch(const FileName, Text: string): string;
+begin
+  Result := ScratchFile(FileName);
+  AssertTrue(FMessage, WriteTextFileAtomic(Result, Text, FMessage));
+end;
+
+function TTestPatternCloud.UseLocalSet(const Text: string): string;
+begin
+  Result := WriteScratch(SET_NAME, Text);
+  AssertTrue(FMessage, FDocument.UseMeasurements(Result, FMessage));
+end;
+
+procedure TTestPatternCloud.CheckRecords(const Msg, Path, SetName: string);
+begin
+  AssertEquals(Msg, SetName, string.Join(' ', NamedFiles(Path, FServer.TextOf(Path))));
+end;
+
+procedure TTestPatternCloud.TestOpen;
+begin
+  FServer.Write(SET_PATH, SetText(700));
+  UseLocalSet(SetText(700));
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(SET_NAME));
+  Open(PATTERN_PATH);
+  AssertTrue('From the cloud', FCloud.IsOpen);
+  AssertEquals(PATTERN_PATH, FCloud.OpenPath);
+  AssertTrue('With its set', FCloud.SetInCloud and Assigned(FDocument.Measurements));
+  AssertFalse('Beside it', FCloud.MovesSet);
+  AssertFalse('Nothing to save', FDocument.Modified);
+  FDocument.NewPattern;
+  AssertFalse('Another pattern', FCloud.IsOpen);
+  AssertFalse('Nowhere to save', FCloud.Save);
+end;
+
+procedure TTestPatternCloud.TestOpenMissing;
+begin
+  AddChange;
+  AssertTrue(FCloud.Open(PATTERN_PATH));
+  CheckEnd('Not there', haMissing);
+  AssertEquals('The pattern stays', 1, FDocument.Pattern.VariableCount);
+  AssertTrue('Its changes too', FDocument.Modified);
+end;
+
+// A listing under way is stopped for a pattern, and made again after
+procedure TTestPatternCloud.TestListGivesWay;
+var
+  Started: QWord;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  FCloud.List('mine');
+  Open(PATTERN_PATH);
+  Started := GetTickCount64;
+  while (FListCount = 0) and (GetTickCount64 - Started < SOON_MS) do
+    CheckSynchronize(IDLE_MS);
+  AssertEquals('Listed once', 1, FListCount);
+  AssertEquals('mine', FListed.Folder);
+  AssertEquals(1, Length(FListed.Listing.Files));
+end;
+
+procedure TTestPatternCloud.TestSave;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AddChange;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Saved', haDone);
+  AssertFalse('Nothing more to save', FDocument.Modified);
+  AssertFalse('Where it was', FEnded.Moved);
+  AssertEquals(FDocument.TextWithMeasurements(''), FServer.TextOf(PATTERN_PATH));
+  AssertEquals('The copy too', FServer.TextOf(PATTERN_PATH), ReadFile(FDocument.FileName));
+  AddChange;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Again', haDone);
+end;
+
+procedure TTestPatternCloud.TestChangedWhileSaving;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AddChange;
+  AssertTrue(FCloud.Save);
+  AddChange;
+  CheckEnd('Saved', haDone);
+  AssertTrue('The second is not', FDocument.Modified);
+  AssertTrue(FCloud.Save);
+  CheckEnd('Then it is', haDone);
+  AssertFalse(FDocument.Modified);
+end;
+
+procedure TTestPatternCloud.TestSaveNewPattern;
+begin
+  SignIn;
+  AddChange;
+  SaveAs('New', PATTERN_PATH);
+  AssertTrue('Now there', FCloud.IsOpen and FEnded.Moved);
+  AssertFalse('Saved', FDocument.Modified);
+  AssertEquals('Nothing asked', '', FAsked);
+  FDocument.NewPattern;
+  AddChange;
+  SaveAs('Another over it', PATTERN_PATH, haExists);
+  AssertFalse('It stays a new one', FCloud.IsOpen);
+end;
+
+procedure TTestPatternCloud.TestSaveSetWithIt;
+begin
+  SignIn;
+  UseLocalSet(SetText(700));
+  FAgree := [cqSaveSet];
+  AssertTrue('Asks', FCloud.MovesSet);
+  SaveAs('Saved', PATTERN_PATH);
+  AssertEquals('cqSaveSet:ada.slm', FAsked);
+  AssertEquals('The set', SetText(700), FServer.TextOf(SET_PATH));
+  CheckRecords('Plainly', PATTERN_PATH, SET_NAME);
+  AssertTrue('Its set is the cloud''s', FCloud.SetInCloud);
+  AssertFalse('Beside it', FCloud.MovesSet);
+  AssertFalse('Saved', FDocument.Modified);
+end;
+
+// As an example's
+procedure TTestPatternCloud.TestSetInMemory;
+begin
+  SignIn;
+  AssertTrue(FDocument.UseMeasurementsText(SetText(700), SET_NAME, FMessage));
+  FAgree := [cqSaveSet];
+  SaveAs('Saved', PATTERN_PATH);
+  AssertEquals('The set', SetText(700), FServer.TextOf(SET_PATH));
+  AssertFalse('A file now', FDocument.MeasurementsInMemory);
+end;
+
+procedure TTestPatternCloud.TestSetDeclined;
+var
+  SetFile: string;
+begin
+  SignIn;
+  SetFile := UseLocalSet(SetText(700));
+  SaveAs('Declined', PATTERN_PATH, haRefused);
+  AssertTrue('Said so', FEnded.Declined);
+  AssertEquals('Nothing written', 0, Length(FServer.FileNames));
+  AssertEquals('As it was', SetFile, FDocument.MeasurementPath);
+  AssertTrue('Not saved', FDocument.Modified);
+end;
+
+procedure TTestPatternCloud.TestSameSetThere;
+begin
+  SignIn;
+  FServer.Write(SET_PATH, SetText(700));
+  UseLocalSet(SetText(700));
+  SaveAs('Saved', PATTERN_PATH);
+  AssertEquals('Nothing to ask', '', FAsked);
+  AssertTrue('Used', FCloud.SetInCloud);
+end;
+
+procedure TTestPatternCloud.TestOtherSetUsed;
+begin
+  SignIn;
+  FServer.Write(SET_PATH, SetText(800));
+  UseLocalSet(SetText(700));
+  FAgree := [cqUseOtherSet];
+  SaveAs('Saved', PATTERN_PATH);
+  AssertEquals('cqUseOtherSet:ada.slm', FAsked);
+  AssertEquals('The other', SetText(800), FDocument.MeasurementText);
+  AssertEquals('Left as it is', SetText(800), FServer.TextOf(SET_PATH));
+  AssertFalse('Saved', FDocument.Modified);
+end;
+
+procedure TTestPatternCloud.TestOtherSetKept;
+begin
+  SignIn;
+  FServer.Write(SET_PATH, SetText(800));
+  FServer.Write('mine/ada2.slm', SetText(900));
+  UseLocalSet(SetText(700));
+  FAgree := [cqSaveSetAs];
+  SaveAs('Saved', PATTERN_PATH);
+  AssertEquals('cqUseOtherSet:ada.slm cqSaveSetAs:ada3.slm', FAsked);
+  AssertEquals('A copy', SetText(700), FServer.TextOf('mine/ada3.slm'));
+  CheckRecords('The copy', PATTERN_PATH, 'ada3.slm');
+  AssertEquals('In use', SetText(700), FDocument.MeasurementText);
+  AssertFalse('Saved', FDocument.Modified);
+end;
+
+procedure TTestPatternCloud.TestSaveAsInAnotherFolder;
+begin
+  SignIn;
+  UseLocalSet(SetText(700));
+  FAgree := [cqSaveSet];
+  SaveAs('First', PATTERN_PATH);
+  FAsked := '';
+  SaveAs('Second', 'yours/shirt.sloper');
+  AssertEquals('Its set goes along', 'cqSaveSet:ada.slm', FAsked);
+  AssertEquals(SetText(700), FServer.TextOf('yours/ada.slm'));
+  AssertEquals('Kept there now', 'yours/shirt.sloper', FCloud.OpenPath);
+end;
+
+procedure TTestPatternCloud.TestMissingSet;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements('../sets/ada.slm'));
+  Open(PATTERN_PATH);
+  AssertFalse('Missing', Assigned(FDocument.Measurements));
+  AddChange;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Saved', haDone);
+  AssertEquals('Nothing to ask', '', FAsked);
+  CheckRecords('To be put beside it', PATTERN_PATH, SET_NAME);
+  AssertFalse('Saved', FDocument.Modified);
+end;
+
+procedure TTestPatternCloud.TestChangedElsewhere;
+var
+  Before: string;
+begin
+  Before := FDocument.TextWithMeasurements('');
+  FServer.Write(PATTERN_PATH, Before);
+  Open(PATTERN_PATH);
+  AddChange;
+  FServer.Write(PATTERN_PATH, Before);
+  AssertTrue(FCloud.Save);
+  CheckEnd('Refused', haChanged);
+  AssertTrue('Still to save', FDocument.Modified);
+  AssertEquals('Left alone', Before, FServer.TextOf(PATTERN_PATH));
+end;
+
+procedure TTestPatternCloud.TestSaveAgain;
+begin
+  SignIn;
+  AddChange;
+  FServer.Force(500, '{}');
+  AssertTrue(FCloud.SaveAs(PATTERN_PATH, ''));
+  Wait;
+  AssertTrue('Not saved', FEnded.Answer <> haDone);
+  FServer.Force(0, '');
+  AssertTrue(FCloud.SaveAgain);
+  CheckEnd('Then saved', haDone);
+  AssertEquals(PATTERN_PATH, FCloud.OpenPath);
+end;
+
+// The pattern that was not saved is no longer the one open
+procedure TTestPatternCloud.TestSaveAgainNotForAnother;
+var
+  Before: string;
+begin
+  Before := FDocument.TextWithMeasurements('');
+  FServer.Write(PATTERN_PATH, Before);
+  Open(PATTERN_PATH);
+  AddChange;
+  FServer.Force(503, '{}');
+  AssertTrue(FCloud.Save);
+  Wait;
+  FServer.Force(0, '');
+  FDocument.NewPattern;
+  AddChange;
+  AssertFalse('Not over the other', FCloud.SaveAgain);
+  Wait;
+  AssertEquals('Left alone', Before, FServer.TextOf(PATTERN_PATH));
+end;
+
+procedure TTestPatternCloud.TestSaveHere;
+var
+  Target: string;
+  Declined: boolean;
+begin
+  TestSaveSetWithIt;
+  FAgree := [cqCopySetHere];
+  FAsked := '';
+  Target := ScratchFile('here' + PathDelim + 'shirt.sloper');
+  ForceDirectories(ExtractFileDir(Target));
+  AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
+  AssertEquals('cqCopySetHere:ada.slm', FAsked);
+  AssertFalse('Here now', FCloud.IsOpen or FCloud.SetInCloud);
+  AssertEquals('Its set', SetText(700), ReadFile(ConcatPaths([ExtractFileDir(Target), SET_NAME])));
+  AssertFalse('Saved', FDocument.Modified);
+  AssertTrue('Opens again', FDocument.LoadFromFile(Target, FMessage) and Assigned(FDocument.Measurements));
+end;
+
+procedure TTestPatternCloud.TestSaveHereDeclined;
+var
+  Target: string;
+  Declined: boolean;
+begin
+  TestSaveSetWithIt;
+  Target := ScratchFile('here' + PathDelim + 'shirt.sloper');
+  ForceDirectories(ExtractFileDir(Target));
+  AssertFalse(FCloud.SaveHere(Target, FMessage, Declined));
+  AssertTrue('Declined', Declined);
+  AssertFalse('Not written', FileExists(Target));
+  AssertTrue('Still the cloud''s', FCloud.IsOpen);
+end;
+
+procedure TTestPatternCloud.TestSaveHereOtherSet;
+var
+  Target: string;
+  Declined: boolean;
+begin
+  TestSaveSetWithIt;
+  WriteScratch(SET_NAME, SetText(800));
+  FAgree := [cqSaveSetAs];
+  Target := ScratchFile('shirt.sloper');
+  AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
+  AssertEquals('The other stays', SetText(800), ReadFile(ScratchFile(SET_NAME)));
+  AssertEquals('A copy', ScratchFile('ada2.slm'), FDocument.MeasurementPath);
+end;
+
+procedure TTestPatternCloud.TestSaveHereNotInCopies;
+var
+  Declined: boolean;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AssertFalse('Emptied', FCloud.SaveHere(FDocument.FileName + '2', FMessage, Declined));
+  AssertTrue('Said why', FMessage <> '');
+end;
+
+procedure TTestPatternCloud.TestSetEdits;
+var
+  Change: TMeasurementChange;
+begin
+  TestSaveSetWithIt;
+  AssertTrue(FMessage, FDocument.ChangeMeasurement('waist', 750, '', Change, FMessage));
+  AssertEquals('In the cloud', SetText(750), FServer.TextOf(SET_PATH));
+  AssertEquals('Here', SetText(750), FDocument.MeasurementText);
+  AssertFalse('Read already', FDocument.MeasurementFileChanged);
+end;
+
+// Another key was changed elsewhere meanwhile
+procedure TTestPatternCloud.TestSetEditsOnTheNewest;
+var
+  Change: TMeasurementChange;
+  Newer: TMeasurementSet;
+begin
+  TestSaveSetWithIt;
+  Newer := TMeasurementSet.Create;
+  try
+    Newer.Add('waist', 700, '');
+    Newer.Add('hip', 990, '');
+    FServer.Write(SET_PATH, Newer.SaveToText);
+    AssertTrue(FMessage, FDocument.ChangeMeasurement('waist', 750, '', Change, FMessage));
+    Newer.Find('waist').Value := 750;
+    AssertEquals('Both', Newer.SaveToText, FServer.TextOf(SET_PATH));
+  finally
+    FreeAndNil(Newer);
+  end;
+  AssertEquals('Here too', FServer.TextOf(SET_PATH), FDocument.MeasurementText);
+end;
+
+procedure TTestPatternCloud.TestSetEditsNotReached;
+var
+  Change: TMeasurementChange;
+begin
+  TestSaveSetWithIt;
+  FServer.Force(503, '{}');
+  AssertFalse(FDocument.ChangeMeasurement('waist', 750, '', Change, FMessage));
+  AssertTrue('Said why', FMessage <> '');
+  AssertEquals('As it was', SetText(700), FDocument.MeasurementText);
+  AssertEquals('The copy too', SetText(700), ReadFile(FDocument.MeasurementPath));
+end;
+
+procedure TTestPatternCloud.TestStop;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AddChange;
+  FServer.Stall := True;
+  AssertTrue(FCloud.Save);
+  AssertFalse('One at a time', FCloud.Save);
+  Sleep(START_MS);
+  FCloud.Stop;
+  CheckEnd('Stopped', haAborted);
+  AssertTrue('Still to save', FDocument.Modified);
+  FServer.Stall := False;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Then saved', haDone);
+end;
+
+procedure TTestPatternCloud.TestNoHostNoRequests;
+var
+  Declined: boolean;
+begin
+  FCloud.Address := '';
+  UseLocalSet(SetText(700));
+  AssertTrue(FMessage, FCloud.SaveHere(ScratchFile('shirt.sloper'), FMessage, Declined));
+  AssertEquals('Nothing asked of the host', 0, FServer.RequestCount);
+  AssertFalse('No folder', IsThere);
+end;
+
+initialization
+  RegisterTest(TTestPatternCloud);
+end.

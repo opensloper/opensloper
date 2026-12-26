@@ -18,9 +18,9 @@
 
 // The Files tab, first in an app's side panel: the user guide's examples for
 // that app, which come with it. The toolbar and the File menu are for the
-// user's own files. It knows nothing of documents: the window opens the
-// example chosen. Cloud storage will go above the examples (see The Files tab
-// in the design).
+// user's own files. Above the examples is the user's cloud storage, in an app
+// that calls ShowCloud and while a host is set (see The Files tab in the
+// design). The panel knows nothing of documents: the window opens what is chosen.
 unit Sloper.UI.FilesPanel;
 
 {$mode ObjFPC}{$H+}
@@ -28,7 +28,7 @@ unit Sloper.UI.FilesPanel;
 interface
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Editor.Examples;
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Editor.Examples, Sloper.UI.CloudBrowser;
 
 type
   TExampleEvent = procedure(Sender: TObject; const Example: TExample) of object;
@@ -37,6 +37,8 @@ type
   private
     FExamples: TExampleArray;
     FList: TListBox;
+    FExamplesGroup: TGroupBox;
+    FCloud: TCloudBrowser;
     FOpen: TButton;
     FOnOpenExample: TExampleEvent;
     procedure ListSelectionChange(Sender: TObject; User: boolean);
@@ -44,10 +46,16 @@ type
     procedure ListDoubleClick(Sender: TObject);
     procedure OpenClick(Sender: TObject);
     procedure OpenChosen;
+  protected
+    procedure Resize; override;
   public
     constructor Create(AOwner: TComponent); override;
     // The app's examples, and what the list's hint says of them
     procedure SetExamples(const Examples: TExampleArray; const AHint: string);
+    // Adds the cloud's part, for the window to connect; seen once it has a host
+    function AddCloud: TCloudBrowser;
+    // The host's address in the settings, '' for none, and the kind of file listed
+    procedure SetHost(const Address, Extension: string);
     // The user chose an example to open
     property OnOpenExample: TExampleEvent read FOnOpenExample write FOnOpenExample;
   end;
@@ -66,7 +74,11 @@ function AskExampleCopy(AOwner: TComponent; const Example: TExample; out Path: s
 implementation
 
 uses
-  LCLType, Dialogs, Sloper.Core.AppPaths, Sloper.Editor.Captions, Sloper.UI.Spacing;
+  LCLType, Math, Dialogs, Sloper.Core.AppPaths, Sloper.Editor.Captions, Sloper.UI.Spacing;
+
+const
+  EXAMPLES_MIN_HEIGHT96 = 130;
+  EXAMPLES_SHARE = 4;
 
 function AskExampleCopy(AOwner: TComponent; const Example: TExample; out Path: string): boolean;
 var
@@ -105,6 +117,7 @@ begin
   Group.Align := alClient;
   Group.Caption := rsFilesExamples;
   SpaceChildren(Group);
+  FExamplesGroup := Group;
   Buttons := TButtonRow.Create(Self);
   Buttons.Parent := Group;
   Buttons.Align := alBottom;
@@ -133,6 +146,38 @@ begin
   for Example in FExamples do
     FList.Items.Add(Example.Caption);
   FOpen.Enabled := False;
+end;
+
+function TFilesPanel.AddCloud: TCloudBrowser;
+begin
+  FCloud := TCloudBrowser.Create(Self);
+  FCloud.Parent := Self;
+  FCloud.Align := alClient;
+  FCloud.Visible := False;
+  Result := FCloud;
+end;
+
+procedure TFilesPanel.SetHost(const Address, Extension: string);
+begin
+  if Address = '' then
+  begin
+    FCloud.SetHost('', Extension);
+    FExamplesGroup.Align := alClient;
+  end
+  else
+  begin
+    FExamplesGroup.Align := alBottom;
+    Resize;
+    FCloud.SetHost(Address, Extension);
+  end;
+end;
+
+// The examples are few, so the cloud's files get most of the tab
+procedure TFilesPanel.Resize;
+begin
+  inherited Resize;
+  if Assigned(FExamplesGroup) and (FExamplesGroup.Align = alBottom) then
+    FExamplesGroup.Height := Max(Scale96ToFont(EXAMPLES_MIN_HEIGHT96), ClientHeight div EXAMPLES_SHARE);
 end;
 
 procedure TFilesPanel.ListSelectionChange(Sender: TObject; User: boolean);

@@ -80,6 +80,39 @@ resourcestring
   rsPublishExamplesHint = 'Open an example layout';
   rsDrapeExamplesHint = 'Open an example drape from the user guide';
 
+  // Cloud storage, in the Files tab and round saving to it. The host's name for it is filled in.
+  rsFileGone = '%s was not saved: its folder is no longer in cloud storage, as it was moved, renamed or deleted there. ' +
+    'Save as to keep your work.';
+  rsFileChangedThere = '%s was not saved: it was changed in cloud storage since it was opened. Open that version, ' +
+    'or Save as to keep your work.';
+  rsOpenThatVersion = 'Open that version';
+  rsCloudSignedInAs = 'Signed in as %s';
+  rsCloudTryAgain = 'Try again';
+  rsSaveFailedTitle = 'Not saved';
+  rsCloudUp = 'Up';
+  rsCloudUpHint = 'The folder this one is in';
+  rsCloudEmpty = 'Nothing here yet';
+  rsCloudName = 'Name';
+  rsCloudOpen = 'Open';
+  rsCloudSave = 'Save';
+  rsCloudSaveAs = 'Save as…';
+  rsCloudCancel = 'Cancel';
+  rsCloudReplace = '%s is already there. Replace it?';
+  rsCloudManage = 'Manage files…';
+  rsManageFile = 'Manage file…';
+  rsCloudBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
+  rsCloudSaveSet =
+    'In cloud storage the pattern needs its measurement file %s in its own folder. Save a copy there?';
+  rsCloudUseOtherSet = 'The pattern''s folder already has a different %s. Use that one for the pattern?';
+  rsCloudSaveSetAs = 'Save the pattern''s measurement file beside it as %s instead?';
+  rsCloudSetNotSaved = '%s was not saved: in cloud storage a pattern''s measurement file must be in its folder';
+  rsFilesOpenNow = 'Open now: %s';
+  rsFilesNoneOpen = 'No file from %s is open';
+  rsFilesSaveHint = 'Save to %s';
+  rsFilesSaveAsHint = 'Save to another file in %s, in the folder shown';
+  rsFileInCloud = '%s (%s)';
+  rsSavedPutBack = 'Saved %s. It had been moved, renamed or deleted in cloud storage, so it was put back';
+
   // From the publish window
   rsPrintTitle = 'Print';
   rsPaper = 'Paper';

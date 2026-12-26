@@ -83,11 +83,12 @@ resourcestring
   rsConnectedDenied = 'The user did not allow the assistant to work on this pattern';
   rsAssistantWriteTitle = '%s wants to write a file';
   rsAssistantWrite = '%s wants to write' + LineEnding + '%s' + LineEnding + 'outside the pattern''s folder. Allow it?';
+  rsAssistantCloudFile = 'That file is kept in cloud storage, which only the user can save to. Ask them to save it.';
 
 implementation
 
 uses
-  Controls, Dialogs, fpjson, Sloper.Core.JSON;
+  Controls, Dialogs, fpjson, Sloper.Core.JSON, Sloper.Net.CloudFiles;
 
 constructor TAutomation.Create(ADocument: TPatternDocument; AWindowState: TApiWindowState);
 begin
@@ -206,6 +207,9 @@ function ConfirmAssistantWrite(Document: TPatternDocument; const Who, Path: stri
 var
   PatternFile: string;
 begin
+  // The user decides what leaves the computer
+  if InCloudFolder(Path) then
+    raise EApiError.Create(RPC_REFUSED, rsAssistantCloudFile);
   PatternFile := Document.FileName;
   if (PatternFile <> '') and SameFileName(ExtractFileDir(ExpandFileName(PatternFile)), ExtractFileDir(Path)) then
     Exit(True);

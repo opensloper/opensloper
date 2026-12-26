@@ -28,7 +28,7 @@ unit Sloper.Net.CloudSession;
 interface
 
 uses
-  SysUtils, Sloper.Net.Host, Sloper.Net.Storage, Sloper.Net.CloudFiles;
+  SysUtils, Sloper.Core.Measurements, Sloper.Net.Host, Sloper.Net.Storage, Sloper.Net.CloudFiles;
 
 type
   TCloudAccount = record
@@ -60,6 +60,28 @@ type
     Missing: TStringArray;
   end;
 
+  // What is at the place a file is to be copied to
+  TCloudPlaceState = (cpFree, cpSameText, cpOtherText);
+
+  TCloudPlace = record
+    Path: string;
+    State: TCloudPlaceState;
+    // Beside another file, the next name that is free or has the text
+    CopyPath: string;
+    CopyIsThere: boolean;
+  end;
+
+  // Edits to a measurement file, and what they did
+  TCloudSetChange = record
+    Home: TCloudHome;
+    Edits: TMeasurementEditArray;
+    // The size edited, in a file with sizes
+    Size: string;
+    Changes: TMeasurementChangeArray;
+    // The file's new contents
+    Text: string;
+  end;
+
   // One request at a time; Abort may come from another thread
   TCloudSession = class
   private
@@ -69,6 +91,7 @@ type
     FAccount: TCloudAccount;
     FKey: string;
     function Checked(Answer: THostAnswer): THostAnswer;
+    function OtherUser(const Home: TCloudHome; out ErrorMessage: string): boolean;
     function SettleUnsure(var Document: TCloudDocument; const Hash: string; out Saved: boolean; out ErrorMessage: string): THostAnswer;
   public
     // AFiles is the window's hold on the working copies, and stays the caller's
@@ -86,6 +109,11 @@ type
     // save with no answer is settled by the next. Done with an ErrorMessage
     // when the cloud has it but the working copy could not be written.
     function Save(var Document: TCloudDocument; const Text: string; out Restored: boolean; out ErrorMessage: string): THostAnswer;
+    // Whether Text can go to Path, as a pattern's measurement file beside it
+    function LookAt(const Path, Text: string; out Place: TCloudPlace; out ErrorMessage: string): THostAnswer;
+    // Makes the edits to the file's newest version and saves it, again when
+    // it is changed elsewhere in between
+    function ChangeSet(var Change: TCloudSetChange; out ErrorMessage: string): THostAnswer;
     procedure Abort;
     procedure Reset;
     // The host's, as in the settings; '' for none. Not changed during a request.
@@ -99,6 +127,11 @@ function NewCloudDocument(const Account: TCloudAccount; const Path: string; cons
 // The files Text, the file at Path, names as it is written: a pattern's
 // measurement file, or a layout's or a drape's sources and measurement files
 function NamedFiles(const Path, Text: string): TStringArray;
+// The name of a file's copy: ada.slm, 2 gives ada2.slm. FileName may have folders.
+function NumberedFileName(const FileName: string; Number: integer): string;
+// The folder of a cloud path, '' being the top; and a file's path in one
+function CloudFolderOf(const Path: string): string;
+function CloudPathIn(const Folder, FileName: string): string;
 // The cloud path of a file named in the one at Path. False for one that
 // leads out of the storage, or a path on a disk.
 function ResolveNamedFile(const Path, FileName: string; out Resolved: string): boolean;
@@ -115,6 +148,8 @@ uses
 const
   LAYOUT_FILE_EXT = '.slayout';
   MEASUREMENT_FILE_MEMBER = 'measurementFile';
+  // How often edits are tried on a file that keeps changing
+  CHANGE_TRIES = 3;
 
 type
   TFetchedFile = record
@@ -181,6 +216,26 @@ begin
     FreeAndNil(Root);
   end;
   Result := Named;
+end;
+
+function NumberedFileName(const FileName: string; Number: integer): string;
+var
+  Extension: string;
+begin
+  Extension := ExtractFileExt(FileName);
+  Result := Copy(FileName, 1, Length(FileName) - Length(Extension)) + IntToStr(Number) + Extension;
+end;
+
+function CloudFolderOf(const Path: string): string;
+begin
+  Result := Copy(Path, 1, Path.LastIndexOf('/'));
+end;
+
+function CloudPathIn(const Folder, FileName: string): string;
+begin
+  Result := FileName;
+  if Folder <> '' then
+    Result := Folder + '/' + FileName;
 end;
 
 function ResolveNamedFile(const Path, FileName: string; out Resolved: string): boolean;
@@ -358,6 +413,14 @@ begin
   Opened.Text := Fetched[0].Text;
 end;
 
+// Never to another person's storage by itself
+function TCloudSession.OtherUser(const Home: TCloudHome; out ErrorMessage: string): boolean;
+begin
+  Result := (Home.Origin <> FAccount.Origin) or (Home.User <> FAccount.User);
+  if Result then
+    ErrorMessage := Format(rsCloudOtherUser, [Home.Path, Home.User, Home.Origin]);
+end;
+
 // After a save with no answer: whether the cloud took it. haDone when that is
 // known; Saved when it has the very text Hash is of, to be saved now.
 function TCloudSession.SettleUnsure(var Document: TCloudDocument; const Hash: string; out Saved: boolean;
@@ -406,13 +469,7 @@ begin
   if Result <> haDone then
     Exit;
   Result := haRefused;
-  // Never to another person's storage by itself
-  if (Document.Home.Origin <> FAccount.Origin) or (Document.Home.User <> FAccount.User) then
-  begin
-    ErrorMessage := Format(rsCloudOtherUser, [Document.Home.Path, Document.Home.User, Document.Home.Origin]);
-    Exit;
-  end;
-  if not CanKeepHere(Document.Home.Path, ErrorMessage) or not TextHash(Text, Hash, ErrorMessage) then
+  if OtherUser(Document.Home, ErrorMessage) or not CanKeepHere(Document.Home.Path, ErrorMessage) or not TextHash(Text, Hash, ErrorMessage) then
     Exit;
   Result := SettleUnsure(Document, Hash, Already, ErrorMessage);
   if Result <> haDone then
@@ -433,6 +490,74 @@ begin
     FFiles.Remove(Document.Home);
     ErrorMessage := Format(rsCloudCopyNotKept, [FAccount.StorageName, Err]);
   end;
+end;
+
+function TCloudSession.LookAt(const Path, Text: string; out Place: TCloudPlace; out ErrorMessage: string): THostAnswer;
+
+  function StateOf(const APath: string; out State: TCloudPlaceState): THostAnswer;
+  var
+    There, Version: string;
+  begin
+    State := cpFree;
+    Result := Checked(FClient.Get(APath, There, Version, ErrorMessage));
+    if Result = haMissing then
+      Result := haDone
+    else if Result = haDone then
+      if There = Text then
+        State := cpSameText
+      else
+        State := cpOtherText;
+  end;
+
+var
+  CopyState: TCloudPlaceState;
+  Number: integer;
+begin
+  Place := Default(TCloudPlace);
+  Place.Path := Path;
+  Result := Connect(ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  if not CanKeepHere(Path, ErrorMessage) then
+    Exit(haRefused);
+  Result := StateOf(Path, Place.State);
+  if (Result = haDone) and (Place.State = cpOtherText) then
+  begin
+    Number := 1;
+    repeat
+      Inc(Number);
+      Place.CopyPath := NumberedFileName(Path, Number);
+      Result := StateOf(Place.CopyPath, CopyState);
+    until (Result <> haDone) or (CopyState <> cpOtherText);
+    Place.CopyIsThere := CopyState = cpSameText;
+  end;
+  if Result = haDone then
+    ErrorMessage := '';
+end;
+
+function TCloudSession.ChangeSet(var Change: TCloudSetChange; out ErrorMessage: string): THostAnswer;
+var
+  Document: TCloudDocument;
+  Before: string;
+  Restored: boolean;
+  Tries: integer;
+begin
+  Result := Connect(ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  if OtherUser(Change.Home, ErrorMessage) then
+    Exit(haRefused);
+  Document := NewCloudDocument(FAccount, Change.Home.Path);
+  Tries := 0;
+  repeat
+    Inc(Tries);
+    Result := Checked(FClient.Get(Change.Home.Path, Before, Document.Version, ErrorMessage));
+    if Result <> haDone then
+      Exit;
+    if not ChangeMeasurementsInText(Before, Change.Edits, Change.Changes, Change.Text, ErrorMessage, Change.Size) then
+      Exit(haRefused);
+    Result := Save(Document, Change.Text, Restored, ErrorMessage);
+  until (Result <> haChanged) or (Tries = CHANGE_TRIES);
 end;
 
 end.

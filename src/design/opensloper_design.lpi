@@ -392,6 +392,21 @@
         <UnitName Value="Sloper.UI.FilesPanel"/>
       </Unit>
       <Unit>
+        <Filename Value="../ui/sloper.ui.cloudbrowser.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.CloudBrowser"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.cloudprompts.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.CloudPrompts"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.patterncloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.PatternCloud"/>
+      </Unit>
+      <Unit>
         <Filename Value="../ui/sloper.ui.problemspanel.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.UI.ProblemsPanel"/>

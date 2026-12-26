@@ -72,6 +72,8 @@ procedure CleanCloudFolder;
 // Whether Path is in the folder of the working copies, where only this unit
 // keeps files
 function InCloudFolder(const Path: string): boolean;
+// Where the copy of a cloud file goes; '' when that cannot be told
+function CloudLocalFile(const Home: TCloudHome): string;
 // The cloud file LocalFile is the copy of; False for any other file
 function FindCloudHome(const LocalFile: string; out Home: TCloudHome): boolean;
 // The version of the cloud file LocalFile is the copy of, when Text is that
@@ -420,6 +422,15 @@ begin
   finally
     FLock.Leave;
   end;
+end;
+
+function CloudLocalFile(const Home: TCloudHome): string;
+var
+  Id, Err: string;
+begin
+  Result := '';
+  if AccountId(Home, Id, Err) then
+    Result := ConcatPaths([CloudFolder, Id, SetDirSeparators(Home.Path)]);
 end;
 
 // The folders of Path below Root, each made or checked in turn, so none is a
