@@ -416,6 +416,11 @@
         <UnitName Value="Sloper.Tests.CloudFiles"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.backups.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.Backups"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.patterncloud.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.PatternCloud"/>

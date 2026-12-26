@@ -133,7 +133,7 @@ type
 implementation
 
 uses
-  {$IFDEF UNIX} BaseUnix, {$ENDIF} process, Sloper.Core.JSON, Sloper.Net.Account, Sloper.Net.KeyStore, Sloper.Net.PrivateFiles, Sloper.Tests.StandInHost;
+  {$IFDEF UNIX} BaseUnix, {$ENDIF} process, Sloper.Core.JSON, Sloper.Net.Account, Sloper.Net.KeyStore, Sloper.Core.PrivateFiles, Sloper.Tests.StandInHost;
 
 const
   HERE = 'https://example.com';

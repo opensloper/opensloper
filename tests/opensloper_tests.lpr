@@ -128,6 +128,7 @@ uses
   Sloper.Tests.SignIn,
   Sloper.Tests.Storage,
   Sloper.Tests.CloudFiles,
+  Sloper.Tests.Backups,
   Sloper.Tests.DocumentCloud,
   Sloper.Tests.PatternCloud,
   Sloper.Tests.LayoutCloud,
