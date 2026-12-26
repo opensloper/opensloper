@@ -152,7 +152,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, Math, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Output.GarmentSVG, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Math, Sloper.Core.AppPaths, Sloper.Net.CloudFiles, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Output.GarmentSVG, Sloper.UI.Spacing;
 
 const
   // At 96 pixels per inch
@@ -681,7 +681,10 @@ begin
     Dialog.DefaultExt := Extension;
     Dialog.Options := Dialog.Options + [ofOverwritePrompt];
     Dialog.FileName := PatternName + '.' + Extension;
-    if Assigned(FDocument) and (FDocument.FileName <> '') then
+    // Not in the copy of a cloud file, which is deleted
+    if Assigned(FDocument) and InCloudFolder(FDocument.FileName) then
+      Dialog.InitialDir := TAppPaths.DefaultDocumentsDir
+    else if Assigned(FDocument) and (FDocument.FileName <> '') then
       Dialog.InitialDir := ExtractFileDir(FDocument.FileName);
     Result := Dialog.Execute;
     if Result then

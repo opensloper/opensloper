@@ -74,13 +74,37 @@ type
     property OnWait: TCloudWaitEvent read FOnWait write FOnWait;
   end;
 
+// The document's measurement set is a file of the cloud
+function UsesCloudSet(Document: TPatternDocument): boolean;
+// Whether an assistant may write Path, and why not: the user decides what goes
+// to the cloud, and a pattern saved here must not name a set that is there
+function AssistantMayWrite(Document: TPatternDocument; const Path: string; out ErrorMessage: string): boolean;
+
 resourcestring
+  rsAssistantCloudFile = 'That file is kept in cloud storage, which only the user can save to. Ask them to save it.';
+  rsAssistantCloudSet = 'The pattern''s measurement file is kept in cloud storage, so only the user can save the pattern ' +
+    'on this computer. Ask them to save it.';
   rsCloudStopped = 'Stopped before it was saved';
 
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.PatternSources, Sloper.Editor.Captions, Sloper.Net.CloudFiles;
+  Sloper.Core.JSON, Sloper.Core.Version, Sloper.Core.PatternSources, Sloper.Editor.Captions, Sloper.Net.CloudFiles;
+
+function UsesCloudSet(Document: TPatternDocument): boolean;
+begin
+  Result := (Document.MeasurementPath <> '') and not Document.MeasurementsInMemory and InCloudFolder(Document.MeasurementPath);
+end;
+
+function AssistantMayWrite(Document: TPatternDocument; const Path: string; out ErrorMessage: string): boolean;
+begin
+  ErrorMessage := '';
+  if InCloudFolder(Path) then
+    ErrorMessage := rsAssistantCloudFile
+  else if SameText(ExtractFileExt(Path), PATTERN_FILE_EXT) and UsesCloudSet(Document) then
+    ErrorMessage := rsAssistantCloudSet;
+  Result := ErrorMessage = '';
+end;
 
 constructor TPatternCloud.Create(ADocument: TPatternDocument);
 begin
@@ -112,7 +136,7 @@ end;
 
 function TPatternCloud.SetInCloud: boolean;
 begin
-  Result := (FDocument.MeasurementPath <> '') and not FDocument.MeasurementsInMemory and InCloudFolder(FDocument.MeasurementPath);
+  Result := UsesCloudSet(FDocument);
 end;
 
 function TPatternCloud.SaveAsks: boolean;

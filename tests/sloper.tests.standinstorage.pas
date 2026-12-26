@@ -37,6 +37,7 @@ type
     FNextVersion: integer;
     FForcedStatus: integer;
     FForcedAnswer: string;
+    FFull: boolean;
     function ListAnswer(const Folder: string; out Status: integer): string;
     function ReadAnswer(const Path: string; out Status: integer): string;
     function SaveAnswer(const Body: string; out Status: integer): string;
@@ -56,6 +57,8 @@ type
     function FileNames: TStringArray;
     // How often a file was written, by the test or a request
     property WriteCount: integer read FNextVersion;
+    // Refuses to save, for want of room, but answers the rest
+    property Full: boolean read FFull write FFull;
     // Answers every storage request with this from now on; 0 for its own again
     procedure Force(Status: integer; const Answer: string);
   end;
@@ -295,6 +298,11 @@ begin
     Result := ListAnswer(FormValue(Request, 'folder'), Status)
   else if (Method = 'GET') and Request.StartsWith('file?') then
     Result := ReadAnswer(FormValue(Request, 'path'), Status)
+  else if FFull and (Method = 'PUT') then
+  begin
+    Status := 507;
+    Result := ErrorText('quota', 'No room left');
+  end
   else if (Method = 'PUT') and (Request = 'file') then
     Result := SaveAnswer(Body, Status)
   else

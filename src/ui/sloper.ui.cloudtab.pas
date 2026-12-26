@@ -69,6 +69,7 @@ type
     procedure SaveClick(Sender: TObject);
     procedure SaveAsClick(Sender: TObject; const Path, Version: string);
     procedure SignedIn(Sender: TObject);
+    procedure NotSignedIn(Sender: TObject);
     procedure ChooserSignedIn(Sender: TObject);
     procedure WorkEnded(const Ended: TCloudEnd);
     procedure ShortCutKey(var Msg: TLMKey; var Handled: boolean);
@@ -159,6 +160,8 @@ begin
   FFiles.OnSave := @SaveClick;
   FFiles.OnSaveAs := @SaveAsClick;
   FFiles.OnSignedIn := @SignedIn;
+  FFiles.OnNotSignedIn := @NotSignedIn;
+  FFiles.OnIsOpen := @FCloud.IsOpenAt;
   FForm.OnShortCut := @ShortCutKey;
   Application.AddOnActivateHandler(@AppActivated);
 end;
@@ -437,10 +440,13 @@ end;
 
 function TCloudTab.SaveNew: boolean;
 begin
-  Result := SaveWaiting(FCloud.NewPath, '');
+  Result := SaveWaiting('', '');
 end;
 
+// To Path, or a new one where its first save is offered when that is ''
 function TCloudTab.SaveWaiting(const Path, Version: string): boolean;
+var
+  Started: boolean;
 begin
   if FCloud.Work <> cwNone then
     Wait;
@@ -448,7 +454,11 @@ begin
     Exit(False);
   FWaiting := True;
   try
-    if not FCloud.SaveAs(Path, Version) then
+    if Path = '' then
+      Started := FCloud.SaveNew
+    else
+      Started := FCloud.SaveAs(Path, Version);
+    if not Started then
       Exit(False);
     Wait;
   finally
@@ -539,6 +549,12 @@ begin
       SignIn;
     end;
   end;
+end;
+
+// So that signing in later, for something else, does not save
+procedure TCloudTab.NotSignedIn(Sender: TObject);
+begin
+  FSaveOnceSignedIn := False;
 end;
 
 procedure TCloudTab.SignedIn(Sender: TObject);
