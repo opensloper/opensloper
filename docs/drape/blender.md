@@ -230,6 +230,9 @@ at it there, with no Blender and nothing to install.
 - It is there once the Fit tab shows a result, and not after a change to the
   drape until you drape it again.
 
+For a drape [in cloud storage](../getting-started/cloud.md#drapes-and-blender),
+**Save fit view…** in the Files tab saves it beside the drape there.
+
 From the command line, `--fit-view` writes the same file from the last
 result, and `--without-body` leaves the body out:
 

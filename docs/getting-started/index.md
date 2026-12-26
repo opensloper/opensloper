@@ -90,32 +90,11 @@ Tools → Convert Pattern Units… changes it.
 
 ### Cloud storage
 
-Some sites keep your files for you. The desktop apps can sign in to one:
+Some sites keep your files for you. Set the site and sign in under
+Edit → Preferences → General → Cloud Storage, and each app's **Files** tab
+opens and saves your files there. See [Files in cloud storage](cloud.md).
 
-1. In Edit → Preferences → General → Cloud Storage, type the site's address
-   in **Host**, such as `example.com`.
-2. Choose **Sign in…**. The site's own page opens in your browser. Sign in
-   there if it asks, and allow OpenSloper on this computer.
-3. Go back to the app. Preferences says who is signed in.
-
-If the browser cannot get back to the app, choose **Use a code…** while it
-waits. The site's page opens again and shows a code, which you type into the
-app. Type it only there, and give it to nobody. The button is greyed on a
-site that has no codes.
-
-You sign in once for all the apps. They never see your password: the site
-gives this computer a key of its own, and lists it under the computer's name.
-
-- **Sign out** removes the key from this computer and tells the site to stop
-  accepting it. Offline, the key is still removed, and Preferences says that
-  the site was not told; remove the computer on the site's own pages too.
-- To use another site, sign out first.
-- The key is kept in your system's own store: the keyring on Linux, the
-  Keychain on macOS, and encrypted for your account on Windows. A Linux
-  without a keyring keeps it in a file only you can read.
-
-The desktop apps cannot open or save files on such a site yet. The web apps
-can, on a site that offers it.
+### In the web apps
 
 The web app has no Preferences of its own; its New button asks for the unit.
 Where the site you use keeps your settings in your account, the web app

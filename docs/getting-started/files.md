@@ -47,6 +47,12 @@ A drape places the pieces of one or more patterns round a body built
 from a measurement set, for draping in Blender; see [The drape
 window](../drape/index.md). Like a layout, it reads the patterns when it opens.
 
+## Saving in the desktop apps
+
+Files are saved on your computer. With a site that keeps files for you set in
+Preferences, the **Files** tab opens and saves those too. See
+[Files in cloud storage](cloud.md).
+
 ## Saving in the web app
 
 In the web Design, Publish and Measurements apps the toolbar's **Open…**, **Save**

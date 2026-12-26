@@ -18,7 +18,8 @@ not have the desktop apps.
 
 The viewer opens a **fit view**, a file ending `.fitview.json`. The drape
 app writes one with File → Export Fit View… once a drape has been draped in
-Blender (see [Sharing the fit](blender.md#sharing-the-fit)).
+Blender (see [Sharing the fit](blender.md#sharing-the-fit)). For a drape in
+cloud storage, **Save fit view…** in its Files tab saves one there.
 
 - **Open…** takes a fit view from your computer, or drop one anywhere on the page.
 - On a site with cloud storage, the **Files** tab opens a fit view kept there.

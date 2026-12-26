@@ -17,6 +17,7 @@ nav = [
   { "Getting started" = [
     "getting-started/index.md",
     "getting-started/files.md",
+    "getting-started/cloud.md",
     "getting-started/examples.md",
   ] },
   { "Tutorials" = [
