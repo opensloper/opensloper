@@ -2502,7 +2502,7 @@ procedure TMainForm.ImportVariablesClick(Sender: TObject);
 var
   Dialog: TOpenDialog;
   Imported: TVariableImport;
-  Message: string;
+  FileName, Message: string;
   Warning: boolean;
 begin
   Dialog := TOpenDialog.Create(Self);
@@ -2512,9 +2512,9 @@ begin
     Dialog.InitialDir := OpenDialog.InitialDir;
     if PatternFolder <> '' then
       Dialog.InitialDir := PatternFolder;
-    if not Dialog.Execute then
+    if not FCloudTab.ChooseFile(Dialog, PATTERN_FILE_EXT, FileName) then
       Exit;
-    if not ImportVariablesStep(FDocument, Dialog.FileName, Imported, Message, Warning) then
+    if not ImportVariablesStep(FDocument, FileName, Imported, Message, Warning) then
     begin
       MessageDlg(Message, mtError, [mbOK], 0);
       Exit;
