@@ -680,6 +680,11 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 
 **Choosing a second file,** as a measurement file or a pattern to add: for a file whose home is the cloud, a dialog with the same list as the tab, and **On this computer…**. For any other file it is the system's dialog, as now.
 
+- A layout or a drape started for a cloud pattern counts as kept there.
+- It lists the one kind of file, and starts in the document's folder. Signed out, it has **Sign in…**.
+- The file is read at its newest version, with those it names, as opening reads it.
+- One from another folder is used from there until the next save, which asks to put a copy beside the document.
+
 **Requests never freeze the window.**
 
 - Each runs on a thread of its own (as `TAccountTask`), one at a time in a window. The status bar says what is happening, with a way to stop it.
@@ -739,18 +744,15 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.UI.MeasurementCloud` | Built. The measurements app's: the version follows what the file watch takes in, and a change made elsewhere is merged |
 | `Sloper.UI.SourcesCloud` | Built. What the next two share: a document with the files it uses, a new one for a pattern there, and saving from the cloud to this computer |
 | `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | Built. The publish app's and the drape app's: each gives its document, and the drape app's saves a fit view |
-| `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, and what follows a save not done, and Open Recent. What differs between the apps goes through events |
-| `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file is to hold it too |
+| `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, what follows a save not done, Open Recent, and choosing a second file (`ChooseFile`). What differs between the apps goes through events |
+| `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file holds it too |
+| `Sloper.UI.CloudFileDialog` | Built. The dialog for a second file |
 | `Sloper.UI.CloudPrompts` | Built. The wait with Stop, the box for a save not done, and the questions about a measurement file |
 | `Sloper.Editor.KeepTogether` | Built. Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
 
 **Not built yet in the design app:**
 
-- The dialog for choosing a second file. Measurements… and importing variables choose on this computer. A set chosen so is offered to be saved beside the pattern with the next save.
-
-**Not built yet in the publish app:** the dialog for choosing a second file. Add pattern… and Choose measurements… choose on this computer, and what is chosen is offered to be saved beside the layout with the next save.
-
-**Not built yet in the drape app:** the same, for Add pattern… and the body's measurements.
+- Importing variables from a pattern there. It chooses on this computer.
 
 **A layout or a drape started for a cloud pattern** has no file yet. Ctrl+S opens the name box in the pattern's folder, as on the web. The toolbar's Save asks where on this computer. Closing the window and choosing to save it saves it beside the pattern, and one already there of its name is not replaced.
 

@@ -76,6 +76,7 @@ type
     procedure TestSetEditsNotReached;
     procedure TestStop;
     procedure TestNoHostNoRequests;
+    procedure TestFetchSet;
   end;
 
 implementation
@@ -513,6 +514,22 @@ begin
   AssertTrue(FMessage, FCloud.SaveHere(ScratchFile('shirt.sloper'), FMessage, Declined));
   AssertEquals('Nothing asked of the host', 0, FServer.RequestCount);
   AssertFalse('No folder', IsThere);
+end;
+
+procedure TTestPatternCloud.TestFetchSet;
+begin
+  TestSaveSetWithIt;
+  FServer.Write('mine/ben.slm', SetText(800));
+  FAsked := '';
+  AssertTrue(FCloud.Fetch('mine/ben.slm'));
+  CheckEnd('Fetched', haDone);
+  AssertTrue(FMessage, FDocument.UseMeasurements(FCloud.Fetched, FMessage));
+  AssertTrue('Kept there', FCloud.SetInCloud);
+  AssertTrue('Still open there', FCloud.IsOpen);
+  AssertTrue(FCloud.Save);
+  CheckEnd('Saved', haDone);
+  AssertEquals('In its folder already', '', FAsked);
+  AssertEquals(SetText(800), FDocument.MeasurementText);
 end;
 
 initialization

@@ -305,7 +305,7 @@ implementation
 
 uses
   Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
-  Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
+  Sloper.Core.RecentFiles, Sloper.Core.Version, Sloper.Publish.ProfilesDialog,
   Sloper.Core.IconSet, Sloper.UI.SpinFields, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,
@@ -1191,15 +1191,16 @@ end;
 procedure TPublishForm.AddSourceClick(Sender: TObject);
 var
   Dialog: TOpenDialog;
+  FileName: string;
   Added: integer;
 begin
   Dialog := TOpenDialog.Create(Self);
   try
     Dialog.Filter := rsFilterPattern;
     Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if not Dialog.Execute then
+    if not FCloudTab.ChooseFile(Dialog, PATTERN_EXTENSION, FileName) then
       Exit;
-    Added := FDocument.AddPattern(FDocument.Layout.StoredPath(Dialog.FileName));
+    Added := FDocument.AddPattern(FDocument.Layout.StoredPath(FileName));
     FSourceBox.ItemIndex := FSourceBox.Items.Count - 1;
     SourceSelected(Self);
     ShowStatus(Format(rsSourceAdded, [Added]));
@@ -1220,13 +1221,14 @@ end;
 procedure TPublishForm.ChooseSetClick(Sender: TObject);
 var
   Dialog: TOpenDialog;
+  FileName: string;
 begin
   Dialog := TOpenDialog.Create(Self);
   try
     Dialog.Filter := rsFilterMeasurements;
     Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if Dialog.Execute and Assigned(CurrentSource) then
-      FDocument.SetMeasurements(CurrentSource, FDocument.Layout.StoredPath(Dialog.FileName));
+    if FCloudTab.ChooseFile(Dialog, MEASUREMENT_FILE_EXT, FileName) and Assigned(CurrentSource) then
+      FDocument.SetMeasurements(CurrentSource, FDocument.Layout.StoredPath(FileName));
   finally
     FreeAndNil(Dialog);
   end;

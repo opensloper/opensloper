@@ -61,6 +61,8 @@ type
     procedure TestSaveHereDeclined;
     procedure TestSaveHereNotInCopies;
     procedure TestStopped;
+    procedure TestFetchPattern;
+    procedure TestFetchNotDone;
   end;
 
 implementation
@@ -374,6 +376,42 @@ begin
   CheckEnd('Stopped', haAborted);
   AssertEquals('no layout there', '', FServer.TextOf(LAYOUT_PATH));
   CheckFound('as it was');
+end;
+
+procedure TTestLayoutCloud.TestFetchPattern;
+const
+  OTHER_SET = 'other/ben.slm';
+  OTHER_PATTERN = 'other/back.sloper';
+begin
+  PutLayout;
+  FServer.Write(OTHER_SET, SetText(800));
+  FServer.Write(OTHER_PATTERN, PatternText('ben.slm'));
+  Open(LAYOUT_PATH);
+  AssertTrue(FCloud.Fetch(OTHER_PATTERN));
+  CheckEnd('Fetched', haDone);
+  AssertEquals('The layout stays open', LAYOUT_PATH, FCloud.OpenPath);
+  AssertFalse('and as it was', FDocument.Modified);
+  FDocument.AddPattern(FDocument.Layout.StoredPath(FCloud.Fetched));
+  AssertEquals('found', '', FDocument.Layout.Sources[1].LoadError);
+  AssertTrue('with its set', Assigned(FDocument.Layout.Sources[1].Measurements));
+  Save('Saved with both');
+  AssertEquals('asked for the new ones alone', 'kqSaveCopies:ben.slm,back.sloper', Asked);
+  AssertEquals('copied to its folder', SetText(800), FServer.TextOf('mine/ben.slm'));
+  AssertTrue('the pattern too', FServer.TextOf('mine/back.sloper') <> '');
+end;
+
+procedure TTestLayoutCloud.TestFetchNotDone;
+begin
+  PutLayout;
+  Open(LAYOUT_PATH);
+  AssertTrue(FCloud.Fetch(PATTERN_PATH));
+  CheckEnd('Fetched', haDone);
+  AssertTrue(FCloud.Fetch('mine/gone.sloper'));
+  AssertFalse('One at a time', FCloud.Fetch(PATTERN_PATH));
+  CheckEnd('Gone', haMissing);
+  AssertEquals('Which one', 'mine/gone.sloper', FEnded.Path);
+  AssertEquals('Not the one before', '', FCloud.Fetched);
+  AssertTrue('Still open', FCloud.IsOpen);
 end;
 
 initialization

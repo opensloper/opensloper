@@ -50,6 +50,7 @@ type
     FFolders: TStringArray;
     FFiles: array of TStorageFile;
     FShown: boolean;
+    FChoosing: boolean;
     FOpenPath, FOpenName: string;
     FModified: boolean;
     FTask: TAccountTask;
@@ -102,6 +103,9 @@ type
     procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
     // Whether the user can see it: nothing is asked of the host until then
     procedure SetShown(Shown: boolean);
+    // Only to choose a file, in a dialog: without what is about the one open,
+    // and with Open in the dialog's row
+    procedure ChooseOnly(Buttons: TButtonRow);
     // Lists the folder again, when it is seen
     procedure Refresh;
     // The answer to OnList
@@ -266,6 +270,13 @@ begin
     Refresh;
 end;
 
+procedure TCloudBrowser.ChooseOnly(Buttons: TButtonRow);
+begin
+  FChoosing := True;
+  FOpen.Parent := Buttons;
+  ShowState;
+end;
+
 procedure TCloudBrowser.Refresh;
 begin
   if FShown then
@@ -293,12 +304,14 @@ procedure TCloudBrowser.ShowListing(const Outcome: TCloudResult);
 
 var
   Item: TStorageFile;
+  First: boolean;
 begin
   // Stopped for something else, which lists again after
   if Outcome.Answer = haAborted then
     Exit;
   FAccount := Outcome.Account;
   FNotes.Caption := '';
+  First := not FSignedIn;
   FSignedIn := Outcome.Account.User <> '';
   if Outcome.Answer = haDone then
   begin
@@ -327,7 +340,9 @@ begin
   FSignIn.Visible := Outcome.Answer = haSignedOut;
   ShowState;
   if FNameWanted and (Outcome.Answer = haDone) then
-    AskName;
+    AskName
+  else if FChoosing and First and FList.CanFocus then
+    FList.SetFocus;
 end;
 
 // What was chosen stays chosen when it is still there
@@ -379,7 +394,7 @@ begin
   FSignIn.Visible := FSignIn.Visible or Assigned(FTask);
   FRetry.Visible := FRetry.Visible and not Assigned(FTask);
   FAccountRow.Visible := FSignIn.Visible or FRetry.Visible;
-  FFileRow.Visible := FSignedIn or (FOpenPath <> '');
+  FFileRow.Visible := (FSignedIn or (FOpenPath <> '')) and not FChoosing;
   FOpenNow.Visible := FFileRow.Visible;
   if FOpenPath = '' then
     FOpenNow.Caption := Format(rsFilesNoneOpen, [StorageName])
