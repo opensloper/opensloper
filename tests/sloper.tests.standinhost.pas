@@ -40,13 +40,18 @@ type
     FDiscovery, FTokenAnswer: string;
     FTokenStatus: integer;
     FMovedTo: string;
-    FNotOffered, FStall: boolean;
+    FNotOffered, FStall, FLoseAnswer: boolean;
     procedure Idle(Sender: TObject);
     procedure Connected(Sender: TObject; Data: TSocketStream);
     function Answer(const Method, Path, Headers, Body: string; out Status: integer): string;
     function ExchangeAnswer(const Body: string; out Status: integer): string;
-    function SessionAnswer(const Headers: string; out Status: integer): string;
   protected
+    // Whether Headers have the key of a user offered storage; else the answer
+    // that says why not
+    function Allowed(const Headers: string; out Status: integer; out Refusal: string): boolean;
+    // The storage API's, Request being what follows its address. Here only the
+    // session; called on the host's thread.
+    function StorageAnswer(const Method, Request, Headers, Body: string; out Status: integer): string; virtual;
     procedure Execute; override;
   public
     constructor Create;
@@ -70,6 +75,8 @@ type
     property NotOffered: boolean read FNotOffered write FNotOffered;
     // Read requests and never answer, until freed
     property Stall: boolean read FStall write FStall;
+    // Do as asked, then hang up without answering, as a lost connection
+    property LoseAnswer: boolean read FLoseAnswer write FLoseAnswer;
   end;
 
 const
@@ -90,6 +97,7 @@ const
   IDLE_MS = 20;
   READ_MS = 2000;
   LINE_BREAK = #13#10;
+  STORAGE_PATH = '/storage/';
   HOST_DISCOVERY = '{"name": "Stand-in Files", "api": "/storage/", "authorize": "/authorize", "token": "/token", "revoke": "/revoke", ' +
     '"typed_code": true, "later": 1}';
 
@@ -192,20 +200,35 @@ begin
   Result := '{"error": "invalid_grant", "error_description": "The code has expired"}';
 end;
 
-function TStandInHost.SessionAnswer(const Headers: string; out Status: integer): string;
+function TStandInHost.Allowed(const Headers: string; out Status: integer; out Refusal: string): boolean;
 begin
+  Result := False;
   if (FKey = '') or (Pos(LINE_BREAK + 'Authorization: Bearer ' + FKey + LINE_BREAK, Headers) = 0) then
   begin
     Status := 401;
-    Exit('{"error": "signed_out", "message": "Sign in"}');
-  end;
-  if FNotOffered then
+    Refusal := '{"error": "signed_out", "message": "Sign in"}';
+  end
+  else if FNotOffered then
   begin
     Status := 403;
-    Exit('{"error": "not_offered", "message": "' + STAND_IN_MESSAGE + '"}');
+    Refusal := '{"error": "not_offered", "message": "' + STAND_IN_MESSAGE + '"}';
+  end
+  else
+  begin
+    Status := 200;
+    Refusal := '';
+    Result := True;
   end;
-  Status := 200;
-  Result := '{"user": "ada"}';
+end;
+
+function TStandInHost.StorageAnswer(const Method, Request, Headers, Body: string; out Status: integer): string;
+begin
+  if not Allowed(Headers, Status, Result) then
+    Exit;
+  if (Method = 'GET') and (Request = 'session') then
+    Exit('{"user": "ada"}');
+  Status := 404;
+  Result := '{}';
 end;
 
 function TStandInHost.Answer(const Method, Path, Headers, Body: string; out Status: integer): string;
@@ -224,8 +247,8 @@ begin
   end
   else if (Method = 'POST') and (Path = '/token') then
     Result := ExchangeAnswer(Body, Status)
-  else if (Method = 'GET') and (Path = '/storage/session') then
-    Result := SessionAnswer(Headers, Status)
+  else if Path.StartsWith(STORAGE_PATH) then
+    Result := StorageAnswer(Method, Copy(Path, Length(STORAGE_PATH) + 1, Length(Path)), Headers, Body, Status)
   else if (Method = 'POST') and (Path = '/revoke') then
   begin
     if FormValue(Body, 'token') = FKey then
@@ -277,9 +300,17 @@ begin
     Body := Copy(Received, HeadersEnd + 4, Length(Received));
     Parts := Received.Split([' ']);
     Reply := Answer(Parts[0], Parts[1], Headers, Body, Status);
+    if FLoseAnswer then
+      Exit;
     Reply := Format('HTTP/1.1 %d Answer', [Status]) + LINE_BREAK + 'Content-Length: ' + IntToStr(Length(Reply)) + LINE_BREAK +
       'Location: ' + FMovedTo + Parts[1] + LINE_BREAK + 'Connection: close' + LINE_BREAK + LINE_BREAK + Reply;
-    Data.WriteBuffer(Reply[1], Length(Reply));
+    try
+      Data.WriteBuffer(Reply[1], Length(Reply));
+    except
+      on EStreamError do
+        // The client hung up part-way, as from an answer too long; the next
+        // request is still to be answered
+    end;
   finally
     FreeAndNil(Data);
     if Terminated then

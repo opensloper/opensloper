@@ -95,6 +95,11 @@ uses
 
 const
   TEMP_SUFFIX = '.tmp';
+  // \uXXXX
+  UNICODE_ESCAPE_DIGITS = 4;
+  UNICODE_ESCAPE_LENGTH = 6;
+  // Shown for a character that cannot be read
+  REPLACEMENT_CHARACTER = $FFFD;
   DOUBLE_SCIENTIFIC_WIDTH = 24; // 17 significant digits and room for the sign, point and exponent
 
 function JSONFormatSettings: TFormatSettings;
@@ -341,6 +346,91 @@ begin
   end;
 end;
 
+// The number four hex digits at Start give; False when they are not all there
+function ReadHexUnit(const Text: string; Start: integer; out Value: cardinal): boolean;
+var
+  Index: integer;
+begin
+  Value := 0;
+  if Start + UNICODE_ESCAPE_DIGITS - 1 > Length(Text) then
+    Exit(False);
+  for Index := Start to Start + UNICODE_ESCAPE_DIGITS - 1 do
+    case Text[Index] of
+      '0'..'9': Value := Value shl 4 + cardinal(Ord(Text[Index]) - Ord('0'));
+      'a'..'f': Value := Value shl 4 + cardinal(Ord(Text[Index]) - Ord('a') + 10);
+      'A'..'F': Value := Value shl 4 + cardinal(Ord(Text[Index]) - Ord('A') + 10);
+      else
+        Exit(False);
+    end;
+  Result := True;
+end;
+
+// A character past ASCII in UTF-8
+function CharacterToUTF8(Code: cardinal): string;
+begin
+  if Code < $800 then
+    Result := Chr($C0 or (Code shr 6))
+  else
+  begin
+    if Code < $10000 then
+      Result := Chr($E0 or (Code shr 12))
+    else
+      Result := Chr($F0 or (Code shr 18)) + Chr($80 or ((Code shr 12) and $3F));
+    Result := Result + Chr($80 or ((Code shr 6) and $3F));
+  end;
+  Result := Result + Chr($80 or (Code and $3F));
+end;
+
+// Text with each character past ASCII that is written \uXXXX written as
+// itself. FPC 3.2.2's parser loses bytes of two of them side by side that
+// differ in length in UTF-8 (see known-issues.md). The rest is left to it,
+// as \u0022 is a quote. Half a surrogate pair becomes U+FFFD.
+function UnescapeCharacters(const Text: string): string;
+var
+  Index, Used, Letter: integer;
+  Code, Second: cardinal;
+  Written: string;
+begin
+  if Pos('\u', Text) = 0 then
+    Exit(Text);
+  // A character is never longer than its escape
+  SetLength(Result, Length(Text));
+  Used := 0;
+  Index := 1;
+  while Index <= Length(Text) do
+  begin
+    if Text[Index] <> '\' then
+    begin
+      Inc(Used);
+      Result[Used] := Text[Index];
+      Inc(Index);
+      Continue;
+    end;
+    // The backslash and what it escapes, unless it is a character past ASCII
+    Written := Copy(Text, Index, 2);
+    if (Written = '\u') and ReadHexUnit(Text, Index + 2, Code) and (Code >= $80) then
+    begin
+      Inc(Index, UNICODE_ESCAPE_LENGTH);
+      if (Code >= $D800) and (Code < $E000) then
+        if (Code < $DC00) and (Copy(Text, Index, 2) = '\u') and ReadHexUnit(Text, Index + 2, Second) and
+          (Second >= $DC00) and (Second < $E000) then
+        begin
+          Code := $10000 + (Code - $D800) shl 10 + (Second - $DC00);
+          Inc(Index, UNICODE_ESCAPE_LENGTH);
+        end
+        else
+          Code := REPLACEMENT_CHARACTER;
+      Written := CharacterToUTF8(Code);
+    end
+    else
+      Inc(Index, Length(Written));
+    for Letter := 1 to Length(Written) do
+      Result[Used + Letter] := Written[Letter];
+    Inc(Used, Length(Written));
+  end;
+  SetLength(Result, Used);
+end;
+
 function ParseJSONObject(const Text: string; out Obj: TJSONObject; out ErrorMessage: string): boolean;
 var
   Data: TJSONData;
@@ -366,7 +456,7 @@ begin
   SetExceptionMask(SavedMask + [exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision]);
   try
     try
-      Data := GetJSON(Text);
+      Data := GetJSON(UnescapeCharacters(Text));
     except
       on Failure: Exception do
       begin

@@ -590,7 +590,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 
 ### Cloud files in the desktop apps
 
-The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). It is not built yet: the tab has only the examples. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Only the storage client (`Sloper.Net.Storage`) is built yet: the tab has only the examples. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
@@ -625,6 +625,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - No empty, `.` or `..` part, no `\`, `:` or control character, and nothing that leads outside the account's folder. No link is followed.
 - A name this computer cannot hold, as `CON` or one ending in a dot on Windows, or two names that differ only in case where the disk does not tell them apart, is listed but not opened. The message says to rename it on the host's pages.
 - A file over its format's size limit is not read ([Data standards](data-standards.md)).
+- A list's entries that break the first rule, or whose path is not in the folder listed, are left out.
 
 **Opening** reads the file, then the files it names, then opens the working copy:
 
@@ -656,7 +657,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | Any other refusal | A dialog with the host's own message and **Save as…** |
 
 - Save as… there offers the cloud or this computer. The work stays open and not saved until one succeeds.
-- **No answer to a save.** The connection may be lost after the host has taken it. So before saving that file again the app reads it: when the cloud has the very text sent, it was saved, and its version is taken. Otherwise the user would be told of a change that was their own.
+- **No answer to a save.** The connection may be lost after the host has taken it, or a proxy may answer 5xx for it. The storage client says so (`Unsure`). So before saving that file again the app reads it: when the cloud has the very text sent, it was saved, and its version is taken. Otherwise the user would be told of a change that was their own.
 - **Another user signed in.** The home of a file has the host and the user. Signed in as someone else, Save is refused, with Save as…, so a file never goes to another person's storage by itself.
 - **Measurement files** have one more step, as on disk they are read again just before each write:
   - Edits in Design's Measurements tab are made by key on the newest version, and tried again when it changed in between, three times at most.
@@ -708,7 +709,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 
 | Unit | Does |
 | --- | --- |
-| `Sloper.Net.Storage` | The storage API's requests, with `THostClient`'s checks. No files, no threads |
+| `Sloper.Net.Storage` | Built. The storage API's requests (list, read, save), with `THostClient`'s checks. No files, no threads |
 | `Sloper.Net.CloudFiles` | The working copy: its folder, names, versions and locks, and which paths are in it |
 | `Sloper.Net.CloudTask` | Opening and saving on a thread, with the results on the main thread |
 | `Sloper.Editor.KeepTogether` | Which files go with a save, and under what names. It is given the folder's list, so it needs no network |

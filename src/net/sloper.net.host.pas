@@ -39,6 +39,8 @@ type
     // What the host calls its storage
     StorageName: string;
     ApiUrl, AuthorizeUrl, TokenUrl, RevokeUrl: string;
+    // The host's page for the user's files; '' when it gives none
+    ManageUrl: string;
     // Its page can show a code to type, for an app the browser cannot come back to
     TypedCode: boolean;
   end;
@@ -51,6 +53,14 @@ type
     haNotOffered,
     // The sign-in code is unknown, expired or used
     haWrongCode,
+    // From the storage API (Sloper.Net.Storage): no such file or folder
+    haMissing,
+    // The file is no longer the version a save was based on
+    haChanged,
+    // The file to save is gone, and its folder too
+    haFolderGone,
+    // A new file's path is taken
+    haExists,
     // Any other refusal, or an answer that breaks the spec
     haRefused,
     // Offline, no secure connection, or no answer in time
@@ -59,13 +69,26 @@ type
     haAborted
     );
 
+  THostRequest = record
+    Method, Url: string;
+    // '' to send none
+    Key: string;
+    // Sent only with a body
+    ContentType, Body: string;
+    // The longest answer read, in bytes
+    AnswerLimit: int64;
+  end;
+
   // One request at a time; Abort may come from another thread
   THostClient = class
   private
     FConnection: TSecureConnection;
     function GetTrustedFile: string;
     procedure SetTrustedFile(const AValue: string);
-    function Send(const Method, Url, Key, Form: string; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
+  protected
+    // haDone for any answer, whatever its status
+    function Send(const Request: THostRequest; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
+    // What an answer that is not the one asked for means
     function Refusal(Status: integer; const Url, Text: string; out ErrorMessage: string): THostAnswer;
   public
     constructor Create;
@@ -89,6 +112,10 @@ const
   // Public, for every desktop app: it proves nothing about who is asking
   HOST_CLIENT_ID = 'opensloper';
 
+// A request with no body, its answer at most a few hundred kilobytes
+function HostRequest(const Method, Url: string; const Key: string = ''): THostRequest;
+// Any of the statuses that say a request was done
+function IsSuccess(Status: integer): boolean;
 // The origin of the host's address as typed: https unless it is http to
 // 127.0.0.1, for tests. False with the reason when it is no address.
 function HostOrigin(const Address: string; out Origin, ErrorMessage: string): boolean;
@@ -106,6 +133,7 @@ resourcestring
   rsHostNotSecure = '%s is not a secure address: it must start with https://';
   rsHostNotOffering = '%s does not offer cloud storage to the desktop apps';
   rsHostNotReached = '%s could not be reached: %s';
+  rsHostNoAnswer = 'the connection closed without an answer';
   rsHostRefused = '%s refused the request: %s';
   rsHostRefusedStatus = '%s refused the request (HTTP status %d)';
   rsHostBadAnswer = '%s gave an answer that could not be read';
@@ -129,7 +157,8 @@ const
   // ms
   CONNECT_TIMEOUT_MS = 15000;
   READ_TIMEOUT_MS = 20000;
-  // The longest answer read, in bytes; those here are a few hundred
+  // The longest answer read unless a request says otherwise, in bytes; those
+  // here are a few hundred
   ANSWER_LIMIT = 256 * 1024;
   KEY_LIMIT = 4096;
   // The longest text of the host's shown, in bytes
@@ -138,6 +167,7 @@ const
   NOT_OFFERED = 'not_offered';
   WRONG_CODE = 'invalid_grant';
   HTTP_OK = 200;
+  HTTP_REDIRECTION = 300;
   HTTP_BAD_REQUEST = 400;
   HTTP_UNAUTHORIZED = 401;
   HTTP_FORBIDDEN = 403;
@@ -145,17 +175,55 @@ const
 type
   EAnswerTooLong = class(Exception);
 
-  // Refuses an answer over ANSWER_LIMIT as it arrives
-  TAnswerStream = class(TStringStream)
+  // Refuses an answer over its limit as it arrives. Bytes, not a string
+  // stream, which would convert text between encodings.
+  TAnswerStream = class(TMemoryStream)
+  private
+    FLimit: int64;
   public
+    constructor Create(ALimit: int64);
     function Write(const Buffer; Count: longint): longint; override;
+    function Text: string;
   end;
+
+constructor TAnswerStream.Create(ALimit: int64);
+begin
+  inherited Create;
+  FLimit := ALimit;
+end;
 
 function TAnswerStream.Write(const Buffer; Count: longint): longint;
 begin
-  if Size + Count > ANSWER_LIMIT then
+  if Size + Count > FLimit then
     raise EAnswerTooLong.Create(IntToStr(Size + Count));
   Result := inherited Write(Buffer, Count);
+end;
+
+function TAnswerStream.Text: string;
+begin
+  SetString(Result, pansichar(Memory), Size);
+end;
+
+function HostRequest(const Method, Url: string; const Key: string): THostRequest;
+begin
+  Result := Default(THostRequest);
+  Result.Method := Method;
+  Result.Url := Url;
+  Result.Key := Key;
+  Result.AnswerLimit := ANSWER_LIMIT;
+end;
+
+// A form to post
+function FormRequest(const Url, Form: string): THostRequest;
+begin
+  Result := HostRequest('POST', Url);
+  Result.ContentType := FORM_TYPE;
+  Result.Body := Form;
+end;
+
+function IsSuccess(Status: integer): boolean;
+begin
+  Result := (Status >= HTTP_OK) and (Status < HTTP_REDIRECTION);
 end;
 
 function EncodeParameter(const Text: string): string;
@@ -334,22 +402,22 @@ begin
   Result := FConnection.Aborted;
 end;
 
-// The host's name in messages, without https://
+// The host's name in messages, without https://. A request's query is not
+// part of an address the host gives, so it is left off first.
 function ShownHost(const Url: string): string;
 var
   Origin, Rest: string;
 begin
-  if not SplitAddress(Url, Origin, Rest) then
+  if not SplitAddress(Url.Split(['?'])[0], Origin, Rest) then
     Origin := Url;
   Result := Copy(Origin, Pos('://', Origin) + Length('://'), Length(Origin));
 end;
 
-// haDone for any answer, whatever its status
-function THostClient.Send(const Method, Url, Key, Form: string; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
+function THostClient.Send(const Request: THostRequest; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
 var
   Client: TFPHTTPClient;
   Answer: TAnswerStream;
-  Body: TStringStream;
+  Body: TMemoryStream;
 begin
   Status := 0;
   Text := '';
@@ -358,34 +426,43 @@ begin
   Answer := nil;
   Client := TFPHTTPClient.Create(nil);
   try
-    Answer := TAnswerStream.Create('');
+    Answer := TAnswerStream.Create(Request.AnswerLimit);
     Client.ConnectTimeout := CONNECT_TIMEOUT_MS;
     Client.IOTimeout := READ_TIMEOUT_MS;
     Client.AddHeader('Accept', 'application/json');
-    if Key <> '' then
-      Client.AddHeader('Authorization', 'Bearer ' + Key);
-    if Form <> '' then
+    if Request.Key <> '' then
+      Client.AddHeader('Authorization', 'Bearer ' + Request.Key);
+    if Request.Body <> '' then
     begin
-      Client.AddHeader('Content-Type', FORM_TYPE);
-      Body := TStringStream.Create(Form);
+      Client.AddHeader('Content-Type', Request.ContentType);
+      Body := TMemoryStream.Create;
+      Body.WriteBuffer(Request.Body[1], Length(Request.Body));
+      // The client sends it from where it stands
+      Body.Position := 0;
       Client.RequestBody := Body;
     end;
     try
-      FConnection.Send(Client, Method, Url, Answer);
+      FConnection.Send(Client, Request.Method, Request.Url, Answer);
       Status := Client.ResponseStatusCode;
-      Text := Answer.DataString;
+      Text := Answer.Text;
       Result := haDone;
+      // The client takes a connection closed before any answer as one of status 0
+      if Status = 0 then
+      begin
+        ErrorMessage := Format(rsHostNotReached, [ShownHost(Request.Url), rsHostNoAnswer]);
+        Result := haNotReached;
+      end;
     except
       on EAbort do
         Result := haAborted;
       on EAnswerTooLong do
       begin
-        ErrorMessage := Format(rsHostBadAnswer, [ShownHost(Url)]);
+        ErrorMessage := Format(rsHostBadAnswer, [ShownHost(Request.Url)]);
         Result := haRefused;
       end;
       on Failure: Exception do
       begin
-        ErrorMessage := Format(rsHostNotReached, [ShownHost(Url), HostText(Failure.Message)]);
+        ErrorMessage := Format(rsHostNotReached, [ShownHost(Request.Url), HostText(Failure.Message)]);
         Result := haNotReached;
       end;
     end;
@@ -432,7 +509,7 @@ begin
     Result := haWrongCode
   else
     Result := haRefused;
-  if Status = HTTP_OK then
+  if IsSuccess(Status) then
     ErrorMessage := Format(rsHostBadAnswer, [ShownHost(Url)])
   else if Reason <> '' then
     ErrorMessage := Format(rsHostRefused, [ShownHost(Url), Reason])
@@ -458,7 +535,7 @@ begin
   Info := Default(THostInfo);
   if not HostOrigin(Address, Info.Origin, ErrorMessage) then
     Exit(haRefused);
-  Result := Send('GET', Info.Origin + DISCOVERY_PATH, '', '', Status, Text, ErrorMessage);
+  Result := Send(HostRequest('GET', Info.Origin + DISCOVERY_PATH), Status, Text, ErrorMessage);
   if Result <> haDone then
     Exit;
   Result := haRefused;
@@ -468,6 +545,8 @@ begin
       ReadUrl('authorize', Info.AuthorizeUrl) and ReadUrl('token', Info.TokenUrl) and ReadUrl('revoke', Info.RevokeUrl) then
     begin
       Info.StorageName := HostText(Info.StorageName);
+      // Optional, and left out when it is not on the host
+      ReadUrl('manage', Info.ManageUrl);
       // Optional, and so False unless it is true
       if not GetJSONBoolean(Answer, 'typed_code', Info.TypedCode) then
         Info.TypedCode := False;
@@ -498,9 +577,9 @@ var
   Answer: TJSONObject;
 begin
   Key := '';
-  Result := Send('POST', Info.TokenUrl, '', 'grant_type=authorization_code&code=' + EncodeParameter(Code) +
+  Result := Send(FormRequest(Info.TokenUrl, 'grant_type=authorization_code&code=' + EncodeParameter(Code) +
     '&redirect_uri=' + EncodeParameter(RedirectUri) + '&client_id=' + HOST_CLIENT_ID + '&code_verifier=' +
-    EncodeParameter(Verifier), Status, Text, ErrorMessage);
+    EncodeParameter(Verifier)), Status, Text, ErrorMessage);
   if Result <> haDone then
     Exit;
   if (Status = HTTP_OK) and ParseJSONObject(Text, Answer, Err) then
@@ -523,7 +602,7 @@ var
 begin
   User := '';
   Url := Info.ApiUrl + 'session';
-  Result := Send('GET', Url, Key, '', Status, Text, ErrorMessage);
+  Result := Send(HostRequest('GET', Url, Key), Status, Text, ErrorMessage);
   if Result <> haDone then
     Exit;
   if (Status = HTTP_OK) and ParseJSONObject(Text, Answer, Err) then
@@ -543,7 +622,7 @@ var
   Text: string;
   Status: integer;
 begin
-  Result := Send('POST', Info.RevokeUrl, '', 'token=' + EncodeParameter(Key), Status, Text, ErrorMessage);
+  Result := Send(FormRequest(Info.RevokeUrl, 'token=' + EncodeParameter(Key)), Status, Text, ErrorMessage);
   if (Result = haDone) and (Status <> HTTP_OK) then
     Result := Refusal(Status, Info.RevokeUrl, Text, ErrorMessage);
 end;

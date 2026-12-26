@@ -100,3 +100,13 @@ After `WaitOnExit`, `ExitCode` can be 0 for a program that failed. On macOS, the
 **Cause.** `WaitOnExit` keeps what `WaitProcess` returns, which is the exit code already decoded. `ExitCode` then decodes it again as a raw status. Any code whose low seven bits are not zero, such as 1 or 44, is taken for a program ended by a signal, and gives 0.
 
 **Workaround.** Wait with `while Tool.Running do Sleep(…)`, which keeps the raw status, then read `ExitCode`. `RunSecurity` in `Sloper.Net.SystemStore` and `RunTool` in `Sloper.Output.Printing` do.
+
+## fpjson loses letters written as `\u` escapes side by side
+
+Found 2026-12-26 while testing the storage client (issue #521), with FPC 3.2.2.
+
+`GetJSON` reads `"\u00e9\u4e2d"` (é中) with the last byte missing, and `"\u00e9\ud83d\ude00"` as é alone. There is no error. Many servers and programs write every letter past ASCII this way, Python's `json` among them.
+
+**When.** Two escapes with nothing between them, whose characters differ in length in UTF-8. Two of the same length are read correctly.
+
+**Workaround.** `ParseJSONObject` writes such escapes as the characters themselves before it parses (`UnescapeCharacters` in `Sloper.Core.JSON`), so read JSON through it, never with `GetJSON`. `TestEscapedCharacters` in `tests/sloper.tests.json.pas` covers it.
