@@ -137,18 +137,28 @@ function ResolveNamedFile(const Path, FileName: string; out Resolved: string): b
 
 resourcestring
   rsCloudOtherUser = '%s belongs to %s on %s, who is not signed in';
+  rsCloudTooManyFiles = '%s was not opened: it uses more than %d files, which no OpenSloper file needs';
+  rsCloudNoFreeName = 'No free name beside %s was found in %s';
   rsCloudCopyNotKept = 'Saved in %s, but the copy on this computer could not be written: %s';
 
 implementation
 
 uses
-  fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.PatternSources, Sloper.Core.Version, Sloper.Net.Account, Sloper.Net.KeyStore;
+  Math, fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.DrapeFile, Sloper.Core.PatternSources, Sloper.Core.Version,
+  Sloper.Net.Account, Sloper.Net.KeyStore;
 
 const
   LAYOUT_FILE_EXT = '.slayout';
   MEASUREMENT_FILE_MEMBER = 'measurementFile';
   // How often edits are tried on a file that keeps changing
   CHANGE_TRIES = 3;
+  // How many names are tried for a copy: each is a request
+  NAME_TRIES = 100;
+  // A layout or a drape, with for each source a pattern, its set and one of
+  // the source's own, and the body's set
+  OPENED_MAX_FILES = 3 * SOURCES_MAX_ITEMS + 2;
+  // In place of a path outside the storage that ends in no name
+  NO_FILE_NAME = 'missing';
 
 type
   TFetchedFile = record
@@ -204,7 +214,8 @@ begin
     begin
       Sources := Root.Find('sources');
       if Sources is TJSONArray then
-        for Index := 0 to Sources.Count - 1 do
+        // One with more is not opened
+        for Index := 0 to Min(Sources.Count, SOURCES_MAX_ITEMS) - 1 do
         begin
           AddMember(Sources.Items[Index], 'pattern');
           AddMember(Sources.Items[Index], MEASUREMENT_FILE_MEMBER);
@@ -251,6 +262,57 @@ begin
   Resolved := string.Join('/', Parts);
   // Refuses the rest, as C:\sets\a.slm
   Result := IsStoragePath(Resolved);
+end;
+
+// Text, the file at Path, with each file it names outside the user's storage
+// named plainly, so it is looked for beside it. The apps read the working copy
+// by the paths in it, so those could otherwise lead to any file on this
+// computer, which a save would offer to send. Whatever kind Path says it is,
+// as another file may name it as a pattern.
+function KeepNamesInside(const Path, Text: string): string;
+var
+  Root: TJSONObject;
+  Changed: boolean;
+  Err: string;
+
+  procedure CheckMember(Data: TJSONData; const Member: string);
+  var
+    Value, Resolved: string;
+  begin
+    if not (Data is TJSONObject) or not GetJSONString(TJSONObject(Data), Member, Value) or (Value = '') or
+      ResolveNamedFile(Path, Value, Resolved) then
+      Exit;
+    Value := Copy(Value, LastDelimiter('/\:', Value) + 1, Length(Value));
+    if not IsStoragePath(Value) then
+      Value := NO_FILE_NAME;
+    TJSONObject(Data).Strings[Member] := Value;
+    Changed := True;
+  end;
+
+var
+  Sources: TJSONData;
+  Index: integer;
+begin
+  Result := Text;
+  // One that cannot be read here cannot be opened either
+  if not ParseJSONObject(Text, Root, Err) then
+    Exit;
+  try
+    Changed := False;
+    CheckMember(Root, MEASUREMENT_FILE_MEMBER);
+    CheckMember(Root.Find('body'), MEASUREMENT_FILE_MEMBER);
+    Sources := Root.Find('sources');
+    if Sources is TJSONArray then
+      for Index := 0 to Sources.Count - 1 do
+      begin
+        CheckMember(Sources.Items[Index], 'pattern');
+        CheckMember(Sources.Items[Index], MEASUREMENT_FILE_MEMBER);
+      end;
+    if Changed then
+      Result := JSONToText(Root);
+  finally
+    FreeAndNil(Root);
+  end;
 end;
 
 constructor TCloudSession.Create(AFiles: TCloudFiles);
@@ -381,8 +443,15 @@ begin
     end
     else
     begin
+      Next.Text := KeepNamesInside(Next.Path, Next.Text);
       Insert(Next, Fetched, Length(Fetched));
       AddNamed(Next);
+      if Length(Wanted) > OPENED_MAX_FILES then
+      begin
+        Opened := Default(TCloudOpened);
+        ErrorMessage := Format(rsCloudTooManyFiles, [Path, OPENED_MAX_FILES]);
+        Exit(haRefused);
+      end;
     end;
     Inc(Index);
   end;
@@ -521,7 +590,12 @@ begin
       Inc(Number);
       Place.CopyPath := NumberedFileName(Path, Number);
       Result := StateOf(Place.CopyPath, CopyState);
-    until (Result <> haDone) or (CopyState <> cpOtherText);
+    until (Result <> haDone) or (CopyState <> cpOtherText) or (Number > NAME_TRIES);
+    if (Result = haDone) and (CopyState = cpOtherText) then
+    begin
+      ErrorMessage := Format(rsCloudNoFreeName, [Path, FAccount.StorageName]);
+      Exit(haRefused);
+    end;
     Place.CopyIsThere := CopyState = cpSameText;
   end;
   if Result = haDone then

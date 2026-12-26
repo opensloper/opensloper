@@ -617,7 +617,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - **Private:** folders are mode `0700` and files `0600`, as measurements are personal data. The cache folder is one that backups usually leave out.
 - **Shared by the apps.** Two windows with one file open have one working copy. A save in Design reaches Publish through the file watch it already has.
 - **Versions.** Beside each account's folder, a list keeps each file's version and the SHA-256 of its text. An app takes a version only for the text it read, so a file written by another window meanwhile is never saved from the wrong version.
-- **When it goes.** Each window with a cloud file open holds a lock (`cloud.lock`, beside the folder), which the system lets go if the app crashes. A program the app starts, as Blender, does not hold it. When the last window closes, `cloud/` is deleted. An app that starts and finds no lock held deletes what a crash left.
+- **When it goes.** Each window with a cloud file open holds a lock (`cloud.lock`, beside the folder), which the system lets go if the app crashes. A program the app starts, as Blender, does not hold it. When the last window closes, `cloud/` is deleted. An app that starts and finds no lock held deletes what a crash left. If `cloud/` is a link, only the link is deleted.
 - **Nothing else writes there.** A file changed by another program is not sent to the cloud; it is read from the cloud again. Save as in the toolbar refuses the folder.
 
 **Names from the host are untrusted.** A path becomes a place on the disk, so it is checked first:
@@ -626,6 +626,10 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - A name this computer cannot hold, as `CON` or one ending in a dot on Windows, or two names that differ only in case where the disk does not tell them apart, is listed but not opened. The message says to rename it on the host's pages.
 - A file over its format's size limit is not read ([Data standards](data-standards.md)).
 - A list's entries that break the first rule, or whose path is not in the folder listed, are left out.
+- The files a file names are checked too, as the apps read them by the paths in the working copy (`KeepNamesInside`):
+  - One outside the user's storage, as `/home/ada/a.slm`, is named `a.slm` in the working copy. So it is looked for beside the file, and nothing else on the computer is read.
+  - The file in the cloud changes only when the user saves.
+- A file that uses more files than the largest layout can (302) is not opened. Nor are more than 100 names tried for a copy. So a host cannot keep an app asking without end.
 
 **Opening** reads the file, then the files it names, then opens the working copy:
 

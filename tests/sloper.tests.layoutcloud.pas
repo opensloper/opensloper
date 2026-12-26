@@ -62,6 +62,7 @@ type
     procedure TestSaveHereNotInCopies;
     procedure TestStopped;
     procedure TestFetchPattern;
+    procedure TestOpenReadsNothingOutside;
     procedure TestFetchNotDone;
     procedure TestNewSavedOnceSignedIn;
     procedure TestNewNotToOtherUser;
@@ -449,6 +450,30 @@ begin
   CheckEnd('Refused', haRefused);
   AssertTrue('Says whose it is', Pos('ada', FEnded.Message) > 0);
   AssertEquals('Nothing sent', '', FServer.TextOf(LAYOUT_PATH));
+end;
+
+// Neither a pattern the layout names nor the set such a pattern names
+procedure TTestLayoutCloud.TestOpenReadsNothingOutside;
+var
+  Outside, SetFile: string;
+  Layout: TLayout;
+begin
+  Outside := ConcatPaths([FFolder, 'private.sloper']);
+  SetFile := ConcatPaths([FFolder, 'private.slm']);
+  AssertTrue(WriteTextFile(Outside, PatternText(''), FMessage));
+  AssertTrue(WriteTextFile(SetFile, SetText(700), FMessage));
+  FServer.Write(PATTERN_PATH, PatternText(SetFile));
+  Layout := TLayout.Create;
+  try
+    Layout.AddSource('front.sloper', '', '');
+    Layout.AddSource(Outside, '', '');
+    FServer.Write(LAYOUT_PATH, Layout.SaveToText);
+  finally
+    FreeAndNil(Layout);
+  end;
+  Open(LAYOUT_PATH);
+  AssertTrue('The set', InCloudFolder(FDocument.Layout.Sources[0].MissingFile));
+  AssertTrue('The pattern', InCloudFolder(FDocument.Layout.Sources[1].MissingFile));
 end;
 
 initialization
