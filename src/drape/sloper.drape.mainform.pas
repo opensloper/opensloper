@@ -101,6 +101,10 @@ type
     FFitAge: int64;
     FFitDrapeText: string;
     FFitReloaded, FFitShown: boolean;
+    // The last result a fit view was saved of, and its age
+    FKeptFitFile: string;
+    FKeptFitAge: int64;
+    FSaveFitButton: TButton;
     procedure BuildMenu;
     procedure BuildPatternsTab;
     procedure BuildPiecesTab;
@@ -108,7 +112,10 @@ type
     procedure BuildFitTab;
     // Reads the result of the drape's last export into the Fit tab
     procedure ReadFit;
+    // The same when there is another since
+    procedure ReadNewFit;
     procedure RefreshFitChanged;
+    procedure RefreshFitView;
     function FitResultFile: string;
     procedure FitCopyClick(Sender: TObject);
     procedure PlaceRow(Row: TControl);
@@ -144,6 +151,12 @@ type
     procedure BlenderClick(Sender: TObject);
     procedure AgainClick(Sender: TObject);
     procedure FitViewClick(Sender: TObject);
+    procedure SaveFitViewClick(Sender: TObject);
+    function MakeFitView(const Title: string; out ViewText: string): boolean;
+    function WriteFitView(const ViewText: string): boolean;
+    procedure FitViewKept(const Said: string);
+    function SaveFitView: boolean;
+    function ConfirmFitKept: boolean;
     procedure DrapeInBlenderFrom(FromResult: boolean);
     function CanDrapeAgain: boolean;
     procedure ZoomInClick(Sender: TObject);
@@ -234,6 +247,13 @@ resourcestring
   rsFitViewCancel = 'Cancel';
   rsFitViewWritten = 'Wrote %s, to open in the web drape viewer';
   rsFitViewFailed = 'The fit view could not be written: %s';
+  rsSaveFitView = 'Save fit view…';
+  rsSaveFitViewHint = 'Saves what the Fit tab shows beside the drape in cloud storage, for the web drape viewer';
+  rsSaveFitViewTitle = 'Save Fit View';
+  rsFitNotKept = 'The fit of %s has not been saved. What Blender made is not kept in cloud storage and goes when the drape ' +
+    'is closed. Save its fit view, to look at in the web drape viewer?';
+  rsFitNotKeptSave = 'Save fit view';
+  rsFitNotKeptClose = 'Close';
   rsAgainTitle = 'Drape Again from Result';
   rsAgainCannot = '%s.' + LineEnding + LineEnding + 'Drape it in Blender from the placements?';
   rsAgainDrape = 'Drape';
@@ -378,7 +398,7 @@ uses
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
-  Sloper.UI.SpinFields, Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.UI.DocumentCloud;
+  Sloper.UI.SpinFields, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.UI.DocumentCloud;
 
 const
   SIDE_WIDTH96 = 490;
@@ -959,17 +979,23 @@ var
   OutOfDate: boolean;
 begin
   OutOfDate := FFitShown and (FFitReloaded or (FDocument.Drape.SaveToText <> FFitDrapeText));
-  // A fit view is of the drape as its result was draped
-  if Assigned(FFitViewAction) then
-    FFitViewAction.Enabled := FFitShown and not OutOfDate;
   // Above what it is about
   if OutOfDate and not FFitChanged.Visible then
     FFitChanged.Top := FFitHeader.Top - 1;
-  if OutOfDate = FFitChanged.Visible then
-    Exit;
-  FFitChanged.Visible := OutOfDate;
-  // Qt leaves what was drawn where the note was before it was aligned
-  FFitSide.Invalidate;
+  if OutOfDate <> FFitChanged.Visible then
+  begin
+    FFitChanged.Visible := OutOfDate;
+    // Qt leaves what was drawn where the note was before it was aligned
+    FFitSide.Invalidate;
+  end;
+  RefreshFitView;
+end;
+
+// A fit view is of the drape as its result was draped
+procedure TDrapeForm.RefreshFitView;
+begin
+  FFitViewAction.Enabled := FFitShown and not FFitChanged.Visible;
+  FSaveFitButton.Enabled := FFitViewAction.Enabled and FCloud.IsOpen;
 end;
 
 procedure TDrapeForm.FitCopyClick(Sender: TObject);
@@ -1307,7 +1333,7 @@ begin
   FUnplaceAction.Enabled := HasSelection;
   FBlenderAction.Enabled := Length(FDocument.Drape.Items) > 0;
   FAgainAction.Enabled := CanDrapeAgain;
-  FFitViewAction.Enabled := FFitShown and not FFitChanged.Visible;
+  RefreshFitView;
 end;
 
 // A saved drape with pieces placed and a result of its last drape
@@ -1400,6 +1426,7 @@ begin
   FLastFolder := TAppPaths.DefaultDocumentsDir;
   FCloud := TDrapeCloud.Create(FDocument);
   FCloud.OnAsk := @AskDrapeQuestion;
+  FCloud.OnReplace := @AskReplaceFile;
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
@@ -1410,6 +1437,7 @@ begin
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
+  FSaveFitButton := FCloudTab.AddFileButton(rsSaveFitView, rsSaveFitViewHint, @SaveFitViewClick);
   FTabs.OnActiveChange := @SideTabChange;
 end;
 
@@ -1596,16 +1624,42 @@ begin
   DrapeInBlenderFrom(True);
 end;
 
-// Writes what the Fit tab shows as a fit view, for the web drape viewer,
-// beside the drape by default. The body goes in only when the user says so,
-// as a body made from a client's measurements is personal.
-procedure TDrapeForm.FitViewClick(Sender: TObject);
+// What the Fit tab shows as a fit view, for the web drape viewer. The body
+// goes in only when the user says so, as a body made from a client's
+// measurements is personal. False when the user cancelled or it failed, which
+// was said.
+function TDrapeForm.MakeFitView(const Title: string; out ViewText: string): boolean;
+var
+  Err: string;
+  WithBody: boolean;
+begin
+  ViewText := '';
+  FView.CancelDrag;
+  WithBody := False;
+  if FDocument.Drape.Body.Kind <> bkNone then
+    case QuestionDlg(Title, rsFitViewBody, mtConfirmation, [mrYes, rsFitViewInclude, mrNo, rsFitViewLeaveOut, mrCancel,
+        rsFitViewCancel, 'IsCancel'], 0) of
+      mrYes: WithBody := True;
+      mrNo: WithBody := False;
+      else
+        Exit(False);
+    end;
+  Screen.BeginWaitCursor;
+  try
+    Result := DrapeFitViewText(FDocument.Drape, DrapeExportTarget(FDocument.Drape.FileName), WithBody, ViewText, Err);
+  finally
+    Screen.EndWaitCursor;
+  end;
+  if not Result then
+    MessageDlg(Format(rsFitViewFailed, [Err]), mtError, [mbOK], 0);
+end;
+
+// Writes a fit view on this computer, beside the drape by default
+function TDrapeForm.WriteFitView(const ViewText: string): boolean;
 var
   Dialog: TSaveDialog;
   FileName, Err: string;
-  WithBody, Written: boolean;
 begin
-  FView.CancelDrag;
   Dialog := TSaveDialog.Create(Self);
   try
     Dialog.Title := rsFitViewTitle;
@@ -1613,7 +1667,7 @@ begin
     Dialog.Options := Dialog.Options + [ofOverwritePrompt];
     SuggestFile(Dialog, DrapeFitViewFile(FDocument.Drape.FileName));
     if not Dialog.Execute then
-      Exit;
+      Exit(False);
     FileName := Dialog.FileName;
     FLastFolder := ExtractFileDir(FileName);
   finally
@@ -1622,25 +1676,86 @@ begin
   // A name typed without the double extension gets it
   if not LowerCase(FileName).EndsWith(FIT_VIEW_EXTENSION) then
     FileName := ChangeFileExt(FileName, '') + FIT_VIEW_EXTENSION;
-  WithBody := False;
-  if FDocument.Drape.Body.Kind <> bkNone then
-    case QuestionDlg(rsFitViewTitle, rsFitViewBody, mtConfirmation, [mrYes, rsFitViewInclude, mrNo, rsFitViewLeaveOut, mrCancel,
-        rsFitViewCancel, 'IsCancel'], 0) of
-      mrYes: WithBody := True;
-      mrNo: WithBody := False;
-      else
-        Exit;
-    end;
-  Screen.BeginWaitCursor;
-  try
-    Written := ExportDrapeFitView(FDocument.Drape, DrapeExportTarget(FDocument.Drape.FileName), FileName, WithBody, Err);
-  finally
-    Screen.EndWaitCursor;
-  end;
-  if Written then
-    ShowStatus(Format(rsFitViewWritten, [ExtractFileName(FileName)]))
+  Result := WriteTextFileAtomic(FileName, ViewText, Err);
+  if Result then
+    FitViewKept(Format(rsFitViewWritten, [ExtractFileName(FileName)]))
   else
     MessageDlg(Format(rsFitViewFailed, [Err]), mtError, [mbOK], 0);
+end;
+
+procedure TDrapeForm.FitViewClick(Sender: TObject);
+var
+  ViewText: string;
+begin
+  if MakeFitView(rsFitViewTitle, ViewText) then
+    WriteFitView(ViewText);
+end;
+
+// The result the Fit tab shows need not be asked about any more
+procedure TDrapeForm.FitViewKept(const Said: string);
+begin
+  FKeptFitFile := FFitFile;
+  FKeptFitAge := FFitAge;
+  ShowStatus(Said);
+end;
+
+procedure TDrapeForm.SaveFitViewClick(Sender: TObject);
+begin
+  SaveFitView;
+end;
+
+// To the drape's folder in the cloud, or elsewhere when that fails and the
+// user chooses so. True once it is saved.
+function TDrapeForm.SaveFitView: boolean;
+var
+  ViewText, FileName: string;
+  Choice: TSaveFailedChoice;
+begin
+  Result := False;
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
+  // What the last save said is not about this one
+  ShowStatus('');
+  if not MakeFitView(rsSaveFitViewTitle, ViewText) then
+    Exit;
+  repeat
+    if not FCloud.SaveFitView(ViewText) then
+      Exit;
+    FCloudTab.Wait;
+    FileName := ExtractFileName(FCloudTab.Ended.Path);
+    if FCloudTab.Ended.Answer = haDone then
+    begin
+      FitViewKept(Format(rsCloudSaved, [FileName, FCloud.Account.StorageName]));
+      Exit(True);
+    end;
+    // Stopped, or the one there is not to be replaced
+    if FCloudTab.Ended.Answer = haAborted then
+      Exit;
+    Choice := AskFitViewFailed(FileName, FCloudTab.Ended.Message, FCloudTab.Ended.Answer);
+  until Choice <> fcTryAgain;
+  if Choice = fcSaveAsHere then
+    Result := WriteFitView(ViewText)
+  else if Choice = fcSignIn then
+    FCloudTab.SignIn;
+end;
+
+// What Blender made for a drape in the cloud goes with the working copy, so
+// a fit view not saved yet is offered first. False to keep the drape open.
+function TDrapeForm.ConfirmFitKept: boolean;
+begin
+  if not FCloud.IsOpen then
+    Exit(True);
+  // Blender may have ended since the last look
+  ReadNewFit;
+  if not FFitShown or FFitChanged.Visible or ((FFitFile = FKeptFitFile) and (FFitAge = FKeptFitAge)) then
+    Exit(True);
+  case QuestionDlg(rsSaveFitViewTitle, Format(rsFitNotKept, [DisplayName]), mtConfirmation, [mrYes, rsFitNotKeptSave, mrNo,
+      rsFitNotKeptClose, mrCancel, rsFitViewCancel, 'IsCancel'], 0) of
+    mrYes: Result := SaveFitView;
+    mrNo: Result := True;
+    else
+      Result := False;
+  end;
 end;
 
 // Writes the files Blender needs beside the drape file, then runs Blender on
@@ -2127,8 +2242,13 @@ begin
     FFitReloaded := True;
     RefreshFitChanged;
   end;
-  // A drape in Blender from here or from the command line, or the drape saved
-  // under another name
+  ReadNewFit;
+end;
+
+// A drape in Blender from here or from the command line, or the drape saved
+// under another name
+procedure TDrapeForm.ReadNewFit;
+begin
   if (FitResultFile <> FFitFile) or ((FFitFile <> '') and (FileAge(FFitFile) <> FFitAge)) then
     ReadFit;
 end;
@@ -2170,14 +2290,15 @@ begin
   // A save under way is let finish
   if FCloud.Work <> cwNone then
     FCloudTab.Wait;
-  if not FDocument.Modified then
-    Exit(True);
-  case AskSaveChanges(DisplayName) of
-    mrYes: Result := Save;
-    mrNo: Result := True;
-    else
-      Result := False;
-  end;
+  Result := True;
+  if FDocument.Modified then
+    case AskSaveChanges(DisplayName) of
+      mrYes: Result := Save;
+      mrNo: Result := True;
+      else
+        Result := False;
+    end;
+  Result := Result and ConfirmFitKept;
 end;
 
 end.

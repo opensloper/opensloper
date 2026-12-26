@@ -27,7 +27,7 @@ unit Sloper.UI.CloudTab;
 interface
 
 uses
-  Classes, SysUtils, Forms, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel;
+  Classes, SysUtils, Forms, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel;
 
 type
   TCloudCheckEvent = function: boolean of object;
@@ -89,6 +89,12 @@ type
     function SaveNew: boolean;
     // Until nothing but a listing is under way
     procedure Wait;
+    // As TCloudBrowser.AddFileButton
+    function AddFileButton(const ACaption, AHint: string; OnPress: TNotifyEvent): TButton;
+    // Shows the tab and signs in there
+    procedure SignIn;
+    // How the last work ended
+    property Ended: TCloudEnd read FEnded;
     // Whether changes to the open document may be dropped
     property OnDiscard: TCloudCheckEvent read FOnDiscard write FOnDiscard;
     // Settles what is typed and not in the document yet; False stops the save
@@ -233,8 +239,21 @@ procedure TCloudTab.Wait;
 begin
   if FCloud.Work = cwOpen then
     WaitForCloud(FForm, FCloud, rsCloudOpening)
+  else if FCloud.Work = cwFitView then
+    WaitForCloud(FForm, FCloud, Format(rsCloudSaving, [ExtractFileName(FCloud.WorkPath)]))
   else
     WaitForCloud(FForm, FCloud, Format(rsCloudSaving, [FOnName()]));
+end;
+
+function TCloudTab.AddFileButton(const ACaption, AHint: string; OnPress: TNotifyEvent): TButton;
+begin
+  Result := FFiles.AddFileButton(ACaption, AHint, OnPress);
+end;
+
+procedure TCloudTab.SignIn;
+begin
+  FOnShowTab;
+  FFiles.StartSignIn;
 end;
 
 procedure TCloudTab.OpenClick(Sender: TObject; const Path: string);
@@ -389,9 +408,8 @@ begin
     fcSaveAsCloud: AskName;
     fcSignIn:
     begin
-      FOnShowTab;
       FSaveOnceSignedIn := True;
-      FFiles.StartSignIn;
+      SignIn;
     end;
   end;
 end;

@@ -44,8 +44,8 @@ type
   TCloudAskEvent = function(Question: TCloudQuestion; const FileName: string): boolean of object;
 
   // cwChangeSet: edits to a pattern's measurement file. cwMerge: taking in a
-  // change made elsewhere.
-  TCloudWork = (cwNone, cwOpen, cwSave, cwChangeSet, cwMerge);
+  // change made elsewhere. cwFitView: saving a drape's fit view beside it.
+  TCloudWork = (cwNone, cwOpen, cwSave, cwChangeSet, cwMerge, cwFitView);
 
   TCloudEnd = record
     Work: TCloudWork;
@@ -146,6 +146,8 @@ type
     function NewPath: string; virtual;
     // Saving it means asking something first, so the user cannot go on working
     function SaveAsks: boolean; virtual;
+    // The path in the cloud of the file the work under way is about
+    function WorkPath: string;
     // cwNone when nothing but a listing is under way
     property Work: TCloudWork read FWork;
     property Account: TCloudAccount read FAccount;
@@ -417,6 +419,17 @@ begin
   EndWork(Outcome.Answer, Outcome.Message, Outcome.Restored);
 end;
 
+function TDocumentCloud.WorkPath: string;
+begin
+  case FWork of
+    cwNone: Result := '';
+    cwOpen: Result := FOpenPath;
+    cwSave: Result := FTarget.Home.Path;
+    else
+      Result := OtherPath;
+  end;
+end;
+
 procedure TDocumentCloud.EndWork(Answer: THostAnswer; const Message: string; Restored: boolean; Declined: boolean);
 var
   Ended: TCloudEnd;
@@ -425,12 +438,7 @@ begin
   Ended.Work := FWork;
   Ended.Answer := Answer;
   Ended.Message := Message;
-  case FWork of
-    cwOpen: Ended.Path := FOpenPath;
-    cwSave: Ended.Path := FTarget.Home.Path;
-    else
-      Ended.Path := OtherPath;
-  end;
+  Ended.Path := WorkPath;
   Ended.Restored := Restored;
   Ended.Moved := FMoved and (FWork = cwSave);
   Ended.Declined := Declined;

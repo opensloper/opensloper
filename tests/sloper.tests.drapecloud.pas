@@ -54,13 +54,19 @@ type
     procedure TestOtherBodySetKeptApart;
     procedure TestUndoAfterSaveAs;
     procedure TestSaveHere;
+    procedure TestSaveFitView;
+    procedure TestFitViewReplaced;
+    procedure TestFitViewNotReplaced;
+    procedure TestFitViewFailedThenTriedAgain;
+    procedure TestFitViewNotToOtherUser;
+    procedure TestFitViewNeedsCloudDrape;
   end;
 
 implementation
 
 uses
   Classes, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.PatternSources, Sloper.Core.DrapeFile,
-  Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Output.DrapeExport;
+  Sloper.Net.Host, Sloper.Net.KeyStore, Sloper.Net.CloudFiles, Sloper.Output.DrapeExport, Sloper.Tests.StandInStorage;
 
 const
   DRAPE_PATH = 'mine/front.sdrape';
@@ -68,10 +74,21 @@ const
   SET_PATH = 'mine/ada.slm';
   BODY_PATH = 'mine/body.slm';
   NEW_GAP = 12;
+  VIEW_PATH = 'mine/front.fitview.json';
+  VIEW_TEXT = '{"format": "fit-view"}';
+  OTHER_KEY = 'ben-key';
+  OLD_VIEW = '{"format": "fit-view", "old": true}';
 
 var
   Asked: string;
   Agree: set of TKeepQuestion;
+  Replace: boolean;
+
+function AskReplace(const FileName: string): boolean;
+begin
+  Asked := Trim(Asked + ' replace:' + FileName);
+  Result := Replace;
+end;
 
 function Ask(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
 var
@@ -119,6 +136,8 @@ begin
   FCloud := TDrapeCloud.Create(FDocument);
   Connect(FCloud);
   FCloud.OnAsk := @Ask;
+  FCloud.OnReplace := @AskReplace;
+  Replace := True;
   Asked := '';
   Agree := [Low(TKeepQuestion)..High(TKeepQuestion)];
 end;
@@ -306,6 +325,86 @@ begin
   AssertFalse('the body''s too', InCloudFolder(FDocument.Drape.BodySetPath));
   AssertTrue(FMessage, ReadTextFile(ConcatPaths([FFolder, 'front.sdrape']), Text, FMessage));
   AssertEquals('nothing names the copies', DrapeText('body.slm'), Text);
+end;
+
+procedure TTestDrapeCloud.TestSaveFitView;
+var
+  Before: string;
+begin
+  PutDrape;
+  Open(DRAPE_PATH);
+  ChangeGap(NEW_GAP);
+  Before := FServer.TextOf(DRAPE_PATH);
+  AssertTrue(FCloud.SaveFitView(VIEW_TEXT));
+  AssertEquals('for the wait to name', VIEW_PATH, FCloud.WorkPath);
+  AssertFalse('one at a time', FCloud.SaveFitView(VIEW_TEXT));
+  CheckEnd('Saved', haDone);
+  AssertEquals(VIEW_PATH, FEnded.Path);
+  AssertEquals('beside the drape', VIEW_TEXT, FServer.TextOf(VIEW_PATH));
+  AssertEquals('nothing asked', '', Asked);
+  AssertEquals('the drape is not sent', Before, FServer.TextOf(DRAPE_PATH));
+  AssertTrue('nor taken as saved', FDocument.Modified);
+  AssertEquals('still that drape', DRAPE_PATH, FCloud.OpenPath);
+  AssertFalse('no copy of it here', FileExists(ChangeFileExt(FDocument.Drape.FileName, '.fitview.json')));
+end;
+
+procedure TTestDrapeCloud.TestFitViewReplaced;
+begin
+  PutDrape;
+  FServer.Write(VIEW_PATH, OLD_VIEW);
+  Open(DRAPE_PATH);
+  AssertTrue(FCloud.SaveFitView(VIEW_TEXT));
+  CheckEnd('Saved', haDone);
+  AssertEquals('replace:front.fitview.json', Asked);
+  AssertEquals(VIEW_TEXT, FServer.TextOf(VIEW_PATH));
+end;
+
+procedure TTestDrapeCloud.TestFitViewNotReplaced;
+begin
+  PutDrape;
+  FServer.Write(VIEW_PATH, OLD_VIEW);
+  Open(DRAPE_PATH);
+  Replace := False;
+  AssertTrue(FCloud.SaveFitView(VIEW_TEXT));
+  CheckEnd('Left', haAborted);
+  AssertEquals(OLD_VIEW, FServer.TextOf(VIEW_PATH));
+end;
+
+procedure TTestDrapeCloud.TestFitViewFailedThenTriedAgain;
+const
+  TOO_LARGE = 413;
+begin
+  PutDrape;
+  Open(DRAPE_PATH);
+  FServer.Force(TOO_LARGE, '{"error": "too-large", "message": "Too large for this site"}');
+  AssertTrue(FCloud.SaveFitView(VIEW_TEXT));
+  CheckEnd('Refused', haRefused);
+  AssertTrue(FEnded.Message, Pos('Too large for this site', FEnded.Message) > 0);
+  FServer.Force(0, '');
+  AssertTrue(FCloud.SaveFitView(VIEW_TEXT));
+  CheckEnd('Saved', haDone);
+  AssertEquals(VIEW_TEXT, FServer.TextOf(VIEW_PATH));
+end;
+
+procedure TTestDrapeCloud.TestFitViewNotToOtherUser;
+begin
+  PutDrape;
+  FServer.Write(VIEW_PATH, OLD_VIEW);
+  Open(DRAPE_PATH);
+  FServer.User := 'ben';
+  FServer.Key := OTHER_KEY;
+  AssertTrue(SaveHostKey(FServer.Address, OTHER_KEY, FMessage));
+  AssertTrue(FCloud.SaveFitView(VIEW_TEXT));
+  CheckEnd('Refused', haRefused);
+  AssertTrue('says whose it is', Pos('ada', FEnded.Message) > 0);
+  AssertEquals('nothing asked', '', Asked);
+  AssertEquals(OLD_VIEW, FServer.TextOf(VIEW_PATH));
+end;
+
+procedure TTestDrapeCloud.TestFitViewNeedsCloudDrape;
+begin
+  OpenHere;
+  AssertFalse(FCloud.SaveFitView(VIEW_TEXT));
 end;
 
 initialization

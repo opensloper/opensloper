@@ -156,9 +156,11 @@ function DrapeFitJSON(const Report: TDrapeFitReport): TJSONObject;
 // The fit, to look at on the web: the report's copies and, when WithBody,
 // its body
 function DrapeFitView(const Name: string; const Report: TDrapeFitReport; WithBody: boolean): TFitView;
-// Writes the fit view of the drape's last result, from its export to
-// SceneFile, to FileName. False, with a message, when there is no matching
-// result, as DrapeFitReport, or the file cannot be written.
+// The fit view of the drape's last result, from its export to SceneFile, as
+// the text of its file. False, with a message, when there is no matching
+// result, as DrapeFitReport.
+function DrapeFitViewText(Drape: TDrape; const SceneFile: string; WithBody: boolean; out Text, ErrorMessage: string): boolean;
+// Writes it to FileName. False, with a message, also when that cannot be done.
 function ExportDrapeFitView(Drape: TDrape; const SceneFile, FileName: string; WithBody: boolean; out ErrorMessage: string): boolean;
 
 resourcestring
@@ -1161,17 +1163,26 @@ begin
   end;
 end;
 
-function ExportDrapeFitView(Drape: TDrape; const SceneFile, FileName: string; WithBody: boolean; out ErrorMessage: string): boolean;
+function DrapeFitViewText(Drape: TDrape; const SceneFile: string; WithBody: boolean; out Text, ErrorMessage: string): boolean;
 var
   Report: TDrapeFitReport;
   Name: string;
 begin
+  Text := '';
   // A drape with no name of its own goes by its file's
   Name := Drape.Name;
   if Name = '' then
     Name := ChangeFileExt(ExtractFileName(Drape.FileName), '');
-  Result := DrapeFitReport(Drape, SceneFile, Report, ErrorMessage) and
-    WriteTextFileAtomic(FileName, FitViewToText(DrapeFitView(Name, Report, WithBody)), ErrorMessage);
+  Result := DrapeFitReport(Drape, SceneFile, Report, ErrorMessage);
+  if Result then
+    Text := FitViewToText(DrapeFitView(Name, Report, WithBody));
+end;
+
+function ExportDrapeFitView(Drape: TDrape; const SceneFile, FileName: string; WithBody: boolean; out ErrorMessage: string): boolean;
+var
+  Text: string;
+begin
+  Result := DrapeFitViewText(Drape, SceneFile, WithBody, Text, ErrorMessage) and WriteTextFileAtomic(FileName, Text, ErrorMessage);
 end;
 
 end.

@@ -37,6 +37,10 @@ procedure WaitForCloud(AOwner: TComponent; Cloud: TDocumentCloud; const Text: st
 // Why FileName was not saved, and what the user will do about it. CanMerge: a
 // change made elsewhere can be taken in, so that is offered.
 function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer; CanMerge: boolean): TSaveFailedChoice;
+// The same for a drape's fit view: to try again or sign in, to save it on this
+// computer, or nothing
+function AskFitViewFailed(const FileName, Reason: string; Answer: THostAnswer): TSaveFailedChoice;
+function AskReplaceFile(const FileName: string): boolean;
 function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
 // About the files a layout or a drape uses. Here: it is saved on this computer.
 function AskLayoutQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
@@ -221,6 +225,33 @@ begin
     else
       Result := fcNothing;
   end;
+end;
+
+function AskFitViewFailed(const FileName, Reason: string; Answer: THostAnswer): TSaveFailedChoice;
+var
+  First: integer;
+  FirstCaption: string;
+begin
+  First := mrRetry;
+  FirstCaption := rsCloudTryAgain;
+  if Answer = haSignedOut then
+  begin
+    First := mrSignIn;
+    FirstCaption := rsCloudFailedSignIn;
+  end;
+  case QuestionDlg(rsSaveFailedTitle, Format(rsCloudFailedReason, [FileName, Reason]), mtWarning, [First, FirstCaption,
+      mrSaveHere, rsCloudFailedSaveHere, mrCancel, rsCloudFailedClose, 'IsCancel'], 0) of
+    mrRetry: Result := fcTryAgain;
+    mrSignIn: Result := fcSignIn;
+    mrSaveHere: Result := fcSaveAsHere;
+    else
+      Result := fcNothing;
+  end;
+end;
+
+function AskReplaceFile(const FileName: string): boolean;
+begin
+  Result := MessageDlg(Format(rsCloudReplace, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes;
 end;
 
 function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
