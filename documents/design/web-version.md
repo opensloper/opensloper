@@ -729,7 +729,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - Chosen signed out, it says so and shows the tab with **Sign in…**. Another user's is refused, with whose it is.
 - One no longer there is taken off the list, as on disk. One that could not be reached stays.
 
-**Recovery.** The desktop apps keep no work in progress, for files on the computer either, so there is nothing to carry over. If they get it, a cloud file's home is kept with the work.
+**Recovery.** The desktop apps keep no work in progress yet, for files on the computer either. It is planned for both ([Backups](backups.md)).
 
 **Offline.** A cloud file already open can be edited, and saved to this computer. Keeping cloud files for use offline is not part of this: it would need merging, and working copies that hold work.
 
