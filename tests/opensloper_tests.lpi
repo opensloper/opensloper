@@ -401,6 +401,16 @@
         <UnitName Value="Sloper.Tests.StandInHost"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.standinstorage.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.StandInStorage"/>
+      </Unit>
+      <Unit>
+        <Filename Value="sloper.tests.storage.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.Storage"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.garment.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Garment"/>
