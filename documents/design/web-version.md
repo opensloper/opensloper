@@ -586,7 +586,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 | Design, Publish | The first of the side tabs |
 | Measurements | Side tabs: Body, with the figure and Add From the Catalogue, and Files. On a narrow screen the panel is under the table, its icons in a row, and folds away whole |
 | Drape viewer | Side tabs: Pieces, with the list and the flat map, and Files. On a narrow screen they are under the view. It only reads, so it has no Save, Save as… or Manage file… |
-| Desktop apps | See [Design app](design-app.md). Cloud storage is in the design and measurements apps'; the others have the examples only: [Cloud files in the desktop apps](#cloud-files-in-the-desktop-apps) |
+| Desktop apps | See [Design app](design-app.md). Cloud storage is in all four: [Cloud files in the desktop apps](#cloud-files-in-the-desktop-apps) |
 
 ### Cloud files in the desktop apps
 

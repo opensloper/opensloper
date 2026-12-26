@@ -132,7 +132,7 @@ resourcestring
   rsPreferencesCloudWaiting = 'Waiting for you to allow it in your browser...';
   rsPreferencesCloudSigningOut = 'Signing out...';
   rsPreferencesCloudNote = 'A site that keeps your files for you, such as example.com. You sign in on its own page in your ' +
-    'browser, once for all the apps, and it is told this computer''s name. The apps cannot open or save files there yet.';
+    'browser, once for all the apps, and it is told this computer''s name. Your files there are in each app''s Files tab.';
 
 implementation
 

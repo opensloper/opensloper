@@ -42,7 +42,7 @@ already in the folder are kept as they are.
 
     | Tab | What it holds |
     | --- | --- |
-    | Files | The example layout, to copy to a folder and open |
+    | Files | The example layout, to copy to a folder and open, and your files [in cloud storage](../getting-started/cloud.md) |
     | Patterns | The patterns in the layout, each with its measurements and size |
     | Pieces | The selected piece (Turn 90°, Flip, Back to tray), Place new pieces, Pack pieces, and the tray of pieces not yet placed |
     | Materials | How much of each material the patterns need, and notes on it (see [Material needed](printing.md#material-needed)) |

@@ -44,7 +44,7 @@ Then [place the pieces](placing.md) round the body and
 
     | Tab | What it holds |
     | --- | --- |
-    | Files | The example drapes, to copy to a folder and open |
+    | Files | The example drapes, to copy to a folder and open, and your files [in cloud storage](../getting-started/cloud.md) |
     | Patterns | The patterns placed, the body and its measurements, and the gap |
     | Pieces | Every piece, placed or not; double-click one not placed to place it by a guess |
     | Properties | The selected piece's zone of the body, where it is placed and how it is turned, and the seams that join it to placed pieces |

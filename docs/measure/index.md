@@ -20,6 +20,7 @@ pattern draws for any file that has the keys it uses.
   it, and the open tab's icon to fold the panel down to its icons.
     - **Files** has example measurement files. Double-click one, or choose it
       and click **Open**. It opens as a new file, so Save asks where to keep it.
+      Your files [in cloud storage](../getting-started/cloud.md) are there too.
     - **Body** has the body figure and Add From the Catalogue.
 - **The body figure**, in the Body tab: front, back and side outlines. The
   measurement you are on is drawn on the figure, with what it is and how to
