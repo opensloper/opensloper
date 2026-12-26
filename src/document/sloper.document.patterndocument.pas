@@ -105,6 +105,8 @@ type
     // or written for it
     FMeasurementsInMemory: boolean;
     FFileName: string;
+    FFileText: string;
+    FReplacesOther: boolean;
     FUndo, FRedo: TCommandList;
     FSavedCount: integer;
     FOnWriteMeasurements: TWriteMeasurementsEvent;
@@ -143,6 +145,9 @@ type
     procedure SetMeasurementSet(ASet: TMeasurementSet; const APath, AText: string; InMemory: boolean = False);
     // Makes ASet current, read from SetText, as UseMeasurements does
     procedure ReplaceMeasurements(ASet: TMeasurementSet; const APath, SetText: string; InMemory: boolean);
+    // Opens Text as the pattern of FullName. ASetText is its set when that is
+    // no file, else ''. Unsaved for work a backup kept.
+    function LoadAt(const FullName, Text, ASetText: string; Unsaved: boolean; out ErrorMessage: string): boolean;
     procedure RecordLocked;
     function ChangedLocked: string;
   public
@@ -184,6 +189,12 @@ type
     procedure SavedAs(const AFileName, ASetFile, Text: string);
     // Counts the pattern as not saved, as after work in progress is restored
     procedure MarkUnsaved;
+    // Work that was not saved, as a backup kept it: opens Text as the pattern
+    // of FileName, which is not read and may be gone, or as one never saved
+    // for ''. SetText is its measurement set when that was held only in
+    // memory, and '' when it is a file. The pattern counts as not saved from
+    // the first notification on. On failure the open pattern is unchanged.
+    function OpenUnsaved(const FileName, Text, SetText: string; out ErrorMessage: string): boolean;
     // Makes the set in FileName current, or none for ''. Not an undo step,
     // but the pattern records it, so the document becomes modified. On
     // failure the current set is kept.
@@ -278,6 +289,13 @@ type
     property MeasurementScale: double read GetMeasurementScale;
     // Full path, or '' for a pattern not saved yet
     property FileName: string read FFileName;
+    // The file's contents as this document last read or wrote them; '' for a
+    // pattern not saved yet, or opened by OpenUnsaved and not saved since
+    property FileText: string read FFileText;
+    // Set by whoever opened work not saved, when its file has other contents
+    // than it was based on, so a save there is to be asked about first. Goes
+    // with the next save, New or Open.
+    property ReplacesOther: boolean read FReplacesOther write FReplacesOther;
     property Modified: boolean read GetModified;
     // Writes edits to the measurement file in place of the document, for one
     // that is more than a file here
@@ -523,6 +541,8 @@ begin
   FPattern.MeasurementScale := 1;
   ClearHistory;
   FFileName := '';
+  FFileText := '';
+  FReplacesOther := False;
   FMeasurementsChanged := False;
   FPattern.MeasurementFile := MeasurementFileFor(FFileName);
   FPattern.Evaluate;
@@ -532,35 +552,48 @@ end;
 
 function TPatternDocument.LoadFromFile(const FileName: string; out ErrorMessage: string): boolean;
 var
+  Text: string;
+begin
+  RequireNoChange;
+  Result := ReadTextFile(FileName, Text, ErrorMessage) and LoadAt(ExpandFileName(FileName), Text, '', False, ErrorMessage);
+end;
+
+function TPatternDocument.LoadAt(const FullName, Text, ASetText: string; Unsaved: boolean; out ErrorMessage: string): boolean;
+var
   Loaded: TPattern;
-  FullName, SetPath, SetError, SetText: string;
+  SetPath, SetError, SetText: string;
   NewSet: TMeasurementSet;
+  InMemory: boolean;
 begin
   RequireNoChange;
   NewSet := nil;
-  SetText := '';
+  SetText := ASetText;
+  InMemory := ASetText <> '';
   Loaded := TPattern.Create;
   try
-    if not LoadPatternFromFile(Loaded, FileName, ErrorMessage) then
+    if not LoadPatternFromText(Loaded, Text, ErrorMessage) then
       Exit(False);
     // Files from before identities get one, saved with the next save
     if Loaded.Identity = '' then
       Loaded.Identity := NewPatternIdentity;
-    FullName := ExpandFileName(FileName);
     SetPath := MeasurementFilePath(Loaded, FullName);
     SetError := '';
-    if SetPath <> '' then
-    begin
+    // Beside a pattern that has no folder is nowhere, and not the program's own
+    if (FullName = '') and (SetPath <> ExpandFileName(SetPath)) then
+      InMemory := True
+    else if SetPath <> '' then
       SetPath := ExpandFileName(SetPath);
+    if (SetPath <> '') and (not InMemory or (SetText <> '')) then
+    begin
       NewSet := TMeasurementSet.Create;
-      if not ReadTextFile(SetPath, SetText, SetError) or not NewSet.LoadFromText(SetText, SetError) then
+      if not (InMemory or ReadTextFile(SetPath, SetText, SetError)) or not NewSet.LoadFromText(SetText, SetError) then
         FreeAndNil(NewSet);
     end;
 
     FreeAndNil(FPattern);
     FPattern := Loaded;
     Loaded := nil;
-    SetMeasurementSet(NewSet, SetPath, SetText);
+    SetMeasurementSet(NewSet, SetPath, SetText, InMemory);
     NewSet := nil;
   finally
     FreeAndNil(NewSet);
@@ -569,12 +602,29 @@ begin
   FMeasurementError := SetError;
   ClearHistory;
   FFileName := FullName;
+  FFileText := Text;
+  FReplacesOther := False;
   FMeasurementsChanged := False;
+  if Unsaved then
+  begin
+    FFileText := '';
+    FSavedCount := -1;
+  end;
   FPattern.MeasurementFile := MeasurementFileFor(FFileName);
   FPattern.Evaluate;
   Inc(FGeneration);
   Notify([dcPattern, dcObjectsReplaced, dcMeasurements, dcHistory, dcFile]);
   Result := True;
+end;
+
+function TPatternDocument.OpenUnsaved(const FileName, Text, SetText: string; out ErrorMessage: string): boolean;
+var
+  FullName: string;
+begin
+  FullName := '';
+  if FileName <> '' then
+    FullName := ExpandFileName(FileName);
+  Result := LoadAt(FullName, Text, SetText, True, ErrorMessage);
 end;
 
 function TPatternDocument.PlaceMeasurementsBeside(const PatternFileName: string; out ErrorMessage: string): boolean;
@@ -613,7 +663,7 @@ end;
 
 function TPatternDocument.SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
 var
-  FullName: string;
+  FullName, Text: string;
 begin
   RequireNoChange;
   FullName := ExpandFileName(FileName);
@@ -621,12 +671,15 @@ begin
     Exit(False);
   // The measurement file is stored relative to where the pattern now goes
   FPattern.MeasurementFile := MeasurementFileFor(FullName);
-  if not WriteUserFile(FullName, SavePatternToText(FPattern), ErrorMessage) then
+  Text := SavePatternToText(FPattern);
+  if not WriteUserFile(FullName, Text, ErrorMessage) then
   begin
     FPattern.MeasurementFile := MeasurementFileFor(FFileName);
     Exit(False);
   end;
   FFileName := FullName;
+  FFileText := Text;
+  FReplacesOther := False;
   FSavedCount := FUndo.Count;
   FMeasurementsChanged := False;
   Notify([dcFile]);
@@ -654,6 +707,8 @@ begin
   FMeasurementError := '';
   ClearHistory;
   FFileName := '';
+  FFileText := '';
+  FReplacesOther := False;
   FMeasurementsChanged := False;
   FPattern.MeasurementFile := MeasurementFileFor(FFileName);
   FPattern.Evaluate;
@@ -703,6 +758,8 @@ var
 begin
   Changes := [dcFile];
   FFileName := ExpandFileName(AFileName);
+  FFileText := Text;
+  FReplacesOther := False;
   if ASetFile <> '' then
   begin
     FMeasurementPath := ASetFile;

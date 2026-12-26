@@ -129,6 +129,7 @@ uses
   Sloper.Tests.Storage,
   Sloper.Tests.CloudFiles,
   Sloper.Tests.Backups,
+  Sloper.Tests.WorkKeeper,
   Sloper.Tests.DocumentCloud,
   Sloper.Tests.PatternCloud,
   Sloper.Tests.LayoutCloud,

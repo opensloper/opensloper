@@ -29,15 +29,18 @@ uses
 
 resourcestring
   rsSaveChanges = 'Save the changes to %s?';
+  rsReplaceChanged = '%s has been changed since the work you opened from a backup was begun. Replace it?';
 
 // Yes, No or Cancel: mrYes to save first, mrNo to discard, anything else to
 // stay. DocName is the file shown; an empty name is shown as Untitled.
 function AskSaveChanges(const DocName: string): TModalResult;
+// Whether to save work opened from a backup over a file changed meanwhile
+function AskReplaceChanged(const DocName: string): boolean;
 
 implementation
 
 uses
-  Sloper.Editor.Captions;
+  Controls, Sloper.Editor.Captions;
 
 function AskSaveChanges(const DocName: string): TModalResult;
 var
@@ -47,6 +50,11 @@ begin
   if Shown = '' then
     Shown := rsUntitled;
   Result := MessageDlg(Format(rsSaveChanges, [Shown]), mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+end;
+
+function AskReplaceChanged(const DocName: string): boolean;
+begin
+  Result := MessageDlg(Format(rsReplaceChanged, [DocName]), mtWarning, [mbYes, mbNo], 0, mbNo) = mrYes;
 end;
 
 end.

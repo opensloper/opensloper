@@ -27,7 +27,7 @@ unit Sloper.UI.DocumentCloud;
 interface
 
 uses
-  SysUtils, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Net.CloudSession, Sloper.Net.CloudTask;
+  SysUtils, Sloper.Core.Backups, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Net.CloudSession, Sloper.Net.CloudTask;
 
 type
   TCloudQuestion = (
@@ -64,6 +64,7 @@ type
   end;
 
   TCloudEndEvent = procedure(const Ended: TCloudEnd) of object;
+  TCloudKeepEvent = procedure of object;
 
   TDocumentCloud = class
   private
@@ -77,6 +78,7 @@ type
     FFetchPath, FFetched: string;
     FOnListed: TCloudDone;
     FOnEnded: TCloudEndEvent;
+    FOnKeepWork: TCloudKeepEvent;
     function GetAddress: string;
     procedure SetAddress(const AValue: string);
     procedure WorkerDone(const Outcome: TCloudResult);
@@ -118,6 +120,20 @@ type
     // FHome is set, and it is still the document that was sent.
     procedure TakeSaved; virtual; abstract;
     procedure Settle(const Outcome: TCloudResult);
+    // Call once FText is set, just before it is sent
+    procedure KeepWork;
+    // The document itself is on its way, or its answer is awaited
+    function Sending: boolean;
+    // For a backup: where the document is kept in the cloud, or is being saved
+    // to, with the hash of a text perhaps saved. No Host when it is not there.
+    function WorkPlace: TBackupCloud;
+    // Adds the working copy LocalFile to Unsaved, unless it is no such file.
+    // Work not in the cloud itself is given whose the file is, with no path.
+    procedure AddCopy(var Unsaved: TUnsavedWork; const LocalFile: string);
+    // Writes the working copies Unsaved holds again, where there are none, and
+    // makes its place the document's. The host is not asked. FHome is
+    // changed: put it back if the document then cannot be opened.
+    function PutBack(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
     function Start(Work: TCloudWork): boolean;
     procedure EndWork(Answer: THostAnswer; const Message: string; Restored: boolean = False; Declined: boolean = False);
   public
@@ -173,6 +189,9 @@ type
     property Address: string read GetAddress write SetAddress;
     property OnListed: TCloudDone read FOnListed write FOnListed;
     property OnEnded: TCloudEndEvent read FOnEnded write FOnEnded;
+    // Just before the document is sent, and again when it was not saved:
+    // the time to back up what is not saved yet
+    property OnKeepWork: TCloudKeepEvent read FOnKeepWork write FOnKeepWork;
   end;
 
 resourcestring
@@ -180,6 +199,9 @@ resourcestring
   rsCloudCopyGone = '%s could not be found in cloud storage. Open the pattern again.';
 
 implementation
+
+uses
+  Sloper.Core.JSON;
 
 constructor TDocumentCloud.Create;
 begin
@@ -482,6 +504,83 @@ begin
   EndWork(Outcome.Answer, Outcome.Message, Outcome.Restored);
 end;
 
+procedure TDocumentCloud.KeepWork;
+begin
+  if Assigned(FOnKeepWork) then
+    FOnKeepWork();
+end;
+
+function TDocumentCloud.Sending: boolean;
+begin
+  Result := (FWork = cwSave) and (FText <> '');
+end;
+
+function TDocumentCloud.WorkPlace: TBackupCloud;
+var
+  Kept: TCloudDocument;
+  Err: string;
+begin
+  Result := Default(TBackupCloud);
+  if Sending then
+    Kept := FTarget
+  else if IsOpen then
+    Kept := FHome
+  else
+    Exit;
+  Result.Host := Kept.Home.Origin;
+  Result.User := Kept.Home.User;
+  Result.Path := Kept.Home.Path;
+  Result.Version := Kept.Version;
+  Result.PendingHash := Kept.UnsureHash;
+  if Sending and not TextHash(FText, Result.PendingHash, Err) then
+    Result.PendingHash := '';
+end;
+
+procedure TDocumentCloud.AddCopy(var Unsaved: TUnsavedWork; const LocalFile: string);
+var
+  Home: TCloudHome;
+  Used: TBackupFile;
+  Err: string;
+begin
+  if not FindCloudHome(LocalFile, Home) or not ReadTextFile(LocalFile, Used.Text, Err) then
+    Exit;
+  if Unsaved.Cloud.Host = '' then
+  begin
+    Unsaved.Cloud.Host := Home.Origin;
+    Unsaved.Cloud.User := Home.User;
+  end;
+  if (Unsaved.Cloud.Host <> Home.Origin) or (Unsaved.Cloud.User <> Home.User) then
+    Exit;
+  Used.Path := Home.Path;
+  Used.Version := CloudVersion(LocalFile, Used.Text);
+  Insert(Used, Unsaved.Files, Length(Unsaved.Files));
+end;
+
+function TDocumentCloud.PutBack(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
+var
+  Used: TBackupFile;
+  Unused: string;
+begin
+  ErrorMessage := '';
+  if Unsaved.Cloud.Host = '' then
+    Exit(True);
+  for Used in Unsaved.Files do
+    if not FWorker.Files.WriteMissing(CloudHome(Unsaved.Cloud.Host, Unsaved.Cloud.User, Used.Path), Used.Text, Used.Version, Unused, ErrorMessage) then
+      Exit(False);
+  if Unsaved.Cloud.Path = '' then
+    Exit(True);
+  // Its place must be one this computer can hold, also when no copy of the
+  // document was kept, as before its first save there
+  Result := CanKeepHere(Unsaved.Cloud.Path, ErrorMessage) and FWorker.Files.Hold(ErrorMessage);
+  if not Result then
+    Exit;
+  FHome := Default(TCloudDocument);
+  FHome.Home := CloudHome(Unsaved.Cloud.Host, Unsaved.Cloud.User, Unsaved.Cloud.Path);
+  FHome.Version := Unsaved.Cloud.Version;
+  FHome.LocalFile := CloudLocalFile(FHome.Home);
+  FHome.UnsureHash := Unsaved.Cloud.PendingHash;
+end;
+
 function TDocumentCloud.WorkPath: string;
 begin
   case FWork of
@@ -508,6 +607,8 @@ begin
   Ended.Declined := Declined;
   FWork := cwNone;
   FText := '';
+  if (Ended.Work = cwSave) and (Answer <> haDone) then
+    KeepWork;
   if Assigned(FOnEnded) then
     FOnEnded(Ended);
   if FListWanted and (FWork = cwNone) and not FListing then
