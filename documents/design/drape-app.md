@@ -222,7 +222,7 @@ A 3D view beside side tabs, as the publish app: Files (cloud storage and the exa
   - `body`: the body's `vertices` and `triangles`, in the same frame. Left out when the drape has no body, or when asked to, as a body made from a client's measurements is personal.
   - It holds no formulas, patterns or measurement values.
   - Written from `DrapeFitReport`, so it is refused, with the same messages, when there is no matching result.
-  - **The drape app**: File → Export Fit View…, enabled while the Fit tab shows a result and the drape is as it was then (no bold note). It offers `NAME.fitview.json` beside the drape (`DrapeFitViewFile`); a name typed without the double extension gets it. It asks whether to include the body, when there is one: Include, Leave Out or Cancel. The status bar names the file written.
+  - **The drape app**: File → Export Fit View…, enabled while the Fit tab shows a result and the drape is as it was then (no bold note). It offers `NAME.fitview.json` beside the drape (`DrapeFitViewFile`); a name typed without the double extension gets it. First it asks whether to include the body, when there is one: Include, Leave Out or Cancel. The status bar names the file written. A drape in cloud storage has **Save fit view…** in the Files tab too ([Web version](web-version.md#cloud-files-in-the-desktop-apps)).
   - **`opensloper-cli drape DRAPE --fit-view=FILE`** writes it from the last result, as `--fit` reads it; `--without-body` leaves the body out.
   - Read by the web drape viewer ([Web version](web-version.md)), and checked by `opensloper-cli validate`.
 - **Re-draping from the last result** (`Sloper.Core.DrapeRestart`, #202). After a change, each new vertex starts where the old drape put the same place of the fabric.

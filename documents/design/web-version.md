@@ -698,7 +698,13 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - No message names the working copy's folder. Without Blender, the app does not say where the files for it are, as they will not last.
 - The host keeps only OpenSloper's own files, so the scene, the `.blend` file and the result do not go to the cloud. They go with the working copy.
 - So closing a drape whose result is newer than its fit view asks: **Save fit view** to the cloud, **Close**, or **Cancel**. To keep the `.blend` file, use Save as on this computer and drape again there.
+  - Opening another file closes the drape too, so it asks then as well. It comes after the question about changes not saved.
+  - A fit view exported to this computer counts as saved.
+  - It is not asked once the drape or its patterns have changed since the result, as no fit view can be made of it then. So changes made after draping and not saved lose the result unasked.
 - **Export Fit View…** goes on writing to this computer. The Files tab has **Save fit view…**, to the drape's folder, replacing one of that name after asking.
+  - It is enabled as Export Fit View… is, while the drape is kept in the cloud, and asks about the body in the same way.
+  - The folder is listed first, so a large file is sent only once. It gets no working copy, as no desktop app reads it.
+  - Not saved, a dialog says why, with **Try again** (signed out, **Sign in…**), **Save on this computer…** and **Close**.
 
 **Exports** (PDF, SVG, DXF and the draft) go to this computer. Their dialogs start in the last folder used, never in the working copy.
 
@@ -727,7 +733,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.UI.PatternCloud` | Built. The design app's: a pattern with its measurement file, edits to that file, and saving from the cloud to this computer |
 | `Sloper.UI.MeasurementCloud` | Built. The measurements app's: the version follows what the file watch takes in, and a change made elsewhere is merged |
 | `Sloper.UI.SourcesCloud` | Built. What the next two share: a document with the files it uses, a new one for a pattern there, and saving from the cloud to this computer |
-| `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | Built. The publish app's and the drape app's: each only gives its document |
+| `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | Built. The publish app's and the drape app's: each gives its document, and the drape app's saves a fit view |
 | `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, and what follows a save not done. What differs between the apps goes through events |
 | `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file is to hold it too |
 | `Sloper.UI.CloudPrompts` | Built. The wait with Stop, the box for a save not done, and the questions about a measurement file |
@@ -740,10 +746,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 
 **Not built yet in the publish app:** cloud files in Recent files, and the dialog for choosing a second file. Add pattern… and Choose measurements… choose on this computer, and what is chosen is offered to be saved beside the layout with the next save.
 
-**Not built yet in the drape app:** the same two, for Add pattern… and the body's measurements, and:
-
-- **Save fit view…** in the Files tab.
-- The question on closing a drape whose result is newer than its fit view. Until then such a result goes with the working copy, unasked.
+**Not built yet in the drape app:** the same two, for Add pattern… and the body's measurements.
 
 **A layout or a drape started for a cloud pattern** has no file yet. Ctrl+S opens the name box in the pattern's folder, as on the web. The toolbar's Save asks where on this computer. Closing the window and choosing to save it saves it beside the pattern, and one already there of its name is not replaced.
 

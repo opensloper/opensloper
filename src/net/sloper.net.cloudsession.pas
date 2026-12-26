@@ -107,7 +107,8 @@ type
     // Saves Text to the document's home, never over a version it is not based
     // on. Document is brought up to date either way, and is to be kept: a
     // save with no answer is settled by the next. Done with an ErrorMessage
-    // when the cloud has it but the working copy could not be written.
+    // when the cloud has it but the working copy could not be written. One the
+    // apps never read, as a fit view, has no working copy.
     function Save(var Document: TCloudDocument; const Text: string; out Restored: boolean; out ErrorMessage: string): THostAnswer;
     // Whether Text can go to Path, as a pattern's measurement file beside it
     function LookAt(const Path, Text: string; out Place: TCloudPlace; out ErrorMessage: string): THostAnswer;
@@ -450,9 +451,10 @@ end;
 function TCloudSession.Save(var Document: TCloudDocument; const Text: string; out Restored: boolean;
   out ErrorMessage: string): THostAnswer;
 var
-  Hash, Err: string;
+  Hash, Err, KindName: string;
   Saved: TStorageSave;
   Already: boolean;
+  MaxBytes: integer;
 begin
   Restored := False;
   Result := Connect(ErrorMessage);
@@ -474,7 +476,8 @@ begin
     Document.Version := Saved.Version;
     Restored := Saved.Restored;
   end;
-  if not FFiles.Write(Document.Home, Text, Document.Version, Document.LocalFile, Err) then
+  if StorageFileLimit(Document.Home.Path, MaxBytes, KindName) and not FFiles.Write(Document.Home, Text, Document.Version,
+    Document.LocalFile, Err) then
   begin
     // Rather than one with the text from before
     FFiles.Remove(Document.Home);

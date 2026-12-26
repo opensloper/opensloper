@@ -113,6 +113,8 @@ type
     // Shows the name row, to save in the folder shown
     procedure AskName;
     procedure StartSignIn;
+    // A button of the app's own after those for the file open
+    function AddFileButton(const ACaption, AHint: string; OnPress: TNotifyEvent): TButton;
     property OnList: TCloudFolderEvent read FOnList write FOnList;
     property OnOpen: TCloudPathEvent read FOnOpen write FOnOpen;
     property OnSave: TNotifyEvent read FOnSave write FOnSave;
@@ -608,6 +610,13 @@ begin
   FTask := TAccountTask.Create(acSignIn, FAddress, @SignInDone, @OpenBrowser, @AskCode);
   FCode.Enabled := False;
   ShowState;
+end;
+
+function TCloudBrowser.AddFileButton(const ACaption, AHint: string; OnPress: TNotifyEvent): TButton;
+begin
+  Result := AddButton(FFileRow, ACaption, OnPress);
+  Result.Hint := AHint;
+  Result.ShowHint := True;
 end;
 
 procedure TCloudBrowser.SignInClick(Sender: TObject);
