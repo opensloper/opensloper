@@ -83,7 +83,8 @@ function CheckAccount(Client: THostClient; const Address: string): TAccountStatu
 // Signs in and keeps the key. One that cannot be kept is revoked again.
 function SignInAccount(SignIn: TSignIn; Client: THostClient; const Address: string): TAccountStatus;
 // Revokes the key on the host and removes it from this computer. Offline it
-// is still removed, and Text says that the host was not told.
+// is still removed, and so is one that cannot be read; Text then says that the
+// host was not told.
 function SignOutAccount(Client: THostClient; const Address: string): TAccountStatus;
 // Removes Key, which the host at Origin no longer takes, from this computer,
 // unless another app has signed in anew meanwhile
@@ -181,7 +182,10 @@ begin
     Exit(NewStatus(False, rsAccountSignedOut));
   Told := True;
   HostErr := '';
-  if ReadHostKey(Origin, Key, Err) and (Key <> '') then
+  // The host still takes a key that cannot be read here
+  if not ReadHostKey(Origin, Key, HostErr) then
+    Told := False
+  else if Key <> '' then
     Told := (Client.Find(Origin, Info, HostErr) = haDone) and (Client.Revoke(Info, Key, HostErr) = haDone);
   if not DeleteHostKey(Origin, Err) then
     Exit(NewStatus(not Told, Err));

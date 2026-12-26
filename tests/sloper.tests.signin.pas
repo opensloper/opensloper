@@ -141,6 +141,7 @@ type
     procedure TestNobodySignedIn;
     procedure TestSignOutRevokes;
     procedure TestSignOutWithTheHostAway;
+    procedure TestSignOutWithAnUnreadableKey;
     procedure TestRevokedKeyIsRemoved;
     procedure TestHostAwayKeepsTheKey;
     procedure TestNotOfferedKeepsTheKey;
@@ -946,6 +947,20 @@ begin
   AssertFalse('Signed out', Status.SignedIn);
   AssertTrue('Said so: ' + Status.Text, Pos('the host was not told', Status.Text) > 0);
   AssertEquals('Gone from the computer', '', KeptKey);
+end;
+
+// The host cannot be told of a key nobody can read, which it still takes
+procedure TTestAccount.TestSignOutWithAnUnreadableKey;
+var
+  Status: TAccountStatus;
+  Err: string;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  AssertTrue(Err, WriteTextFile(HostKeyFile, 'not JSON', Err));
+  Status := SignOutAccount(FClient, FAddress);
+  AssertFalse('Signed out', Status.SignedIn);
+  AssertTrue('Said so: ' + Status.Text, Pos('the host was not told', Status.Text) > 0);
+  AssertTrue('Still valid there', FHost.Key <> '');
 end;
 
 procedure TTestAccount.TestRevokedKeyIsRemoved;

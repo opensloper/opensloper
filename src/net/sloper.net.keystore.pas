@@ -85,19 +85,25 @@ begin
     Result := not TAppPaths.IsPortable;
 end;
 
-// The file's keys by origin; empty when there is no file
-function ReadKeys(out Keys: TJSONObject; out ErrorMessage: string): boolean;
+// The file's keys by origin; empty when there is no file. Damaged: it was
+// read, but holds no keys anyone can use.
+function ReadKeys(out Keys: TJSONObject; out Damaged: boolean; out ErrorMessage: string): boolean;
 var
   Text: string;
 begin
   ErrorMessage := '';
+  Damaged := False;
   Keys := nil;
   if not FileExists(HostKeyFile) then
   begin
     Keys := TJSONObject.Create;
     Exit(True);
   end;
-  Result := ReadTextFile(HostKeyFile, Text, ErrorMessage) and ParseJSONObject(Text, Keys, ErrorMessage);
+  Result := ReadTextFile(HostKeyFile, Text, ErrorMessage);
+  if not Result then
+    Exit;
+  Result := ParseJSONObject(Text, Keys, ErrorMessage);
+  Damaged := not Result;
 end;
 
 function WriteKeys(Keys: TJSONObject; out ErrorMessage: string): boolean;
@@ -117,6 +123,7 @@ function SaveInFile(const Origin, Key: string; out ErrorMessage: string): boolea
 var
   Keys: TJSONObject;
   Kept: string;
+  Damaged: boolean;
 begin
   Kept := Key;
   {$IFDEF WINDOWS}
@@ -124,7 +131,7 @@ begin
     Exit(False);
   {$ENDIF}
   // A file that cannot be read holds nothing worth keeping
-  if not ReadKeys(Keys, ErrorMessage) then
+  if not ReadKeys(Keys, Damaged, ErrorMessage) then
     Keys := TJSONObject.Create;
   try
     Keys.Strings[Origin] := Kept;
@@ -134,33 +141,41 @@ begin
   end;
 end;
 
-// Found says whether the file had one
+// Found says whether the file had one, which a damaged file, which goes whole,
+// cannot tell
 function DeleteFromFile(const Origin: string; out Found: boolean; out ErrorMessage: string): boolean;
 var
   Keys: TJSONObject;
+  Damaged: boolean;
 begin
   Found := False;
-  if not ReadKeys(Keys, ErrorMessage) then
-    Exit(False);
+  if not ReadKeys(Keys, Damaged, ErrorMessage) then
+  begin
+    if not Damaged then
+      Exit(False);
+    Keys := TJSONObject.Create;
+  end;
   try
     Found := Assigned(Keys.Find(Origin));
     if Found then
       Keys.Delete(Origin);
-    Result := not Found or WriteKeys(Keys, ErrorMessage);
+    Result := not (Found or Damaged) or WriteKeys(Keys, ErrorMessage);
   finally
     FreeAndNil(Keys);
   end;
 end;
 
 // The file first: a key is there only when the system's store would not take
-// it, and that store may still have an older one
+// it, and that store may still have an older one. A damaged one may have had
+// the key, so without another in the store that is said.
 function ReadHostKey(const Origin: string; out Key, ErrorMessage: string): boolean;
 var
   Keys: TJSONObject;
-  Kept: string;
+  Kept, Err: string;
+  Damaged: boolean;
 begin
   Key := '';
-  Result := ReadKeys(Keys, ErrorMessage);
+  Result := ReadKeys(Keys, Damaged, ErrorMessage);
   if Result then
   try
     if GetJSONString(Keys, Origin, Kept) then
@@ -175,7 +190,9 @@ begin
     FreeAndNil(Keys);
   end;
   if Result and (Key = '') and UsesSystemStore then
-    Result := ReadSystemKey(Origin, Key, ErrorMessage) <> saFailed;
+    Result := ReadSystemKey(Origin, Key, ErrorMessage) <> saFailed
+  else if Damaged and UsesSystemStore then
+    Result := ReadSystemKey(Origin, Key, Err) = saDone;
   if Result then
     ErrorMessage := ''
   else
@@ -185,10 +202,16 @@ end;
 function SaveHostKey(const Origin, Key: string; out ErrorMessage: string): boolean;
 var
   Found: boolean;
+  Err: string;
 begin
   if UsesSystemStore and (StoreSystemKey(Origin, Key, ErrorMessage) = saDone) then
+  begin
     // One left in the file would be read first
-    Result := DeleteFromFile(Origin, Found, ErrorMessage)
+    Result := DeleteFromFile(Origin, Found, ErrorMessage);
+    // The caller takes it as not kept
+    if not Result then
+      ClearSystemKey(Origin, Err);
+  end
   else
     Result := SaveInFile(Origin, Key, ErrorMessage);
   if not Result then

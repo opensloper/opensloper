@@ -57,6 +57,8 @@ type
     procedure TestNoKeyringRunning;
     procedure TestSystemStore;
     procedure TestSystemStoreTakesOver;
+    procedure TestBrokenFileWithSystemStore;
+    procedure TestClosedFileWithSystemStore;
   end;
 
 implementation
@@ -279,6 +281,9 @@ begin
   AssertEquals('The file''s text is not in the message', 0, Pos('secret-text', Err));
   AssertTrue('Signing in again mends it: ' + Err, SaveHostKey(HOST, 'new', Err));
   CheckKey('Mended', HOST, 'new');
+  AssertTrue(Err, WriteTextFile(HostKeyFile, 'secret-text not JSON', Err));
+  AssertTrue('Signing out clears it: ' + Err, DeleteHostKey(HOST, Err));
+  AssertFalse('No text left', FileExists(HostKeyFile));
 end;
 
 procedure TTestKeyStore.TestCannotSave;
@@ -346,6 +351,65 @@ begin
     LeaveOwnSystemStore;
   end;
 end;
+
+// The file is only for what the store would not take, so a damaged one stops nothing
+procedure TTestKeyStore.TestBrokenFileWithSystemStore;
+var
+  Key, Err: string;
+begin
+  if not UseOwnSystemStore then
+    Exit;
+  try
+    if ReadSystemKey(HOST, Key, Err) = saNoStore then
+    begin
+      Ignore('No system store: ' + Err);
+      Exit;
+    end;
+    AssertTrue(Err, WriteTextFile(HostKeyFile, 'not JSON', Err));
+    AssertFalse('It may have had the key', ReadHostKey(HOST, Key, Err));
+    AssertTrue('Kept: ' + Err, SaveHostKey(HOST, 'new', Err));
+    AssertFalse('The damaged file goes', FileExists(HostKeyFile));
+    AssertTrue(Err, WriteTextFile(HostKeyFile, 'not JSON', Err));
+    CheckKey('The store''s', HOST, 'new');
+    AssertTrue(Err, DeleteHostKey(HOST, Err));
+    CheckKey('None left', HOST, '');
+  finally
+    LeaveOwnSystemStore;
+  end;
+end;
+
+// Not kept is said, so the key is not left in the store either
+procedure TTestKeyStore.TestClosedFileWithSystemStore;
+{$IFDEF UNIX}
+var
+  Key, Err: string;
+begin
+  if fpGetEUid = 0 then
+  begin
+    Ignore('Nothing is closed to root');
+    Exit;
+  end;
+  if not UseOwnSystemStore then
+    Exit;
+  try
+    if ReadSystemKey(HOST, Key, Err) = saNoStore then
+    begin
+      Ignore('No system store: ' + Err);
+      Exit;
+    end;
+    AssertTrue(Err, WriteTextFile(HostKeyFile, '{}', Err));
+    AssertEquals(0, fpChmod(HostKeyFile, 0));
+    AssertFalse('Not kept', SaveHostKey(HOST, 'new', Err));
+    CheckStoreAnswer('Nor in the store', saMissing);
+  finally
+    LeaveOwnSystemStore;
+  end;
+end;
+{$ELSE}
+begin
+  Ignore('Only the file keeps keys on Windows');
+end;
+{$ENDIF}
 
 // libsecret without a session bus to reach a keyring on: the file is used,
 // and the user is not told of a failure
