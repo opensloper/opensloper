@@ -829,7 +829,7 @@ procedure TPublishForm.CreateCloud;
 begin
   FLastFolder := TAppPaths.DefaultDocumentsDir;
   FCloud := TLayoutCloud.Create(FDocument);
-  FCloud.OnAsk := @AskKeepQuestion;
+  FCloud.OnAsk := @AskLayoutQuestion;
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;

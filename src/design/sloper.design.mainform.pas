@@ -198,7 +198,6 @@ type
     procedure CloudAccount;
     function SaveHere(const FileName: string): boolean;
     function PatternFolder: string;
-    function NeedsFilesHere(const Reason: string): boolean;
     procedure SaveSettings;
     procedure ApplyPreferences;
     procedure EditPreferencesOn(Tab: TPreferencesTab);
@@ -527,8 +526,6 @@ resourcestring
   rsCloudSetMissing = 'The pattern''s measurement file %s is not in its folder in cloud storage. ' +
     'Choose it with File > Measurements... and save.';
   rsCloudOpenThere = 'That is a copy of a file in cloud storage. Open it from the Files tab.';
-  rsCloudNotInDrape = 'The drape app cannot use files in cloud storage yet. Save the pattern on this computer first, ' +
-    'with File > Save As...';
 
   { TMainForm }
 
@@ -1298,7 +1295,7 @@ begin
   end;
   if FDocument.FileName = '' then
     Err := rsFitMapNotSaved
-  else if PatternFitMap(FDocument.FileName, Map, Err) then
+  else if PatternFitMap(FDocument.FileName, Map, Err, CloudFolder) then
   begin
     DrapeName := ExtractFileName(PatternDrapeFile(FDocument.FileName));
     Names := nil;
@@ -2368,15 +2365,6 @@ begin
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
-// The drape app cannot save to the cloud yet, so what it is to work on must be
-// on this computer. True when it is not, which was said.
-function TMainForm.NeedsFilesHere(const Reason: string): boolean;
-begin
-  Result := FCloud.IsOpen or FCloud.SetInCloud;
-  if Result then
-    MessageDlg(Reason, mtInformation, [mbOK], 0);
-end;
-
 procedure TMainForm.MenuFileNewClick(Sender: TObject);
 begin
   if not ConfirmDiscard then
@@ -2613,8 +2601,6 @@ var
   Params: TJSONObject;
   Shown: boolean;
 begin
-  if NeedsFilesHere(rsCloudNotInDrape) then
-    Exit;
   if TAppPaths.DrapeProgram = '' then
   begin
     MessageDlg(rsDrapeMissing, mtError, [mbOK], 0);

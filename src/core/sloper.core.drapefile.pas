@@ -154,6 +154,7 @@ type
     FBodySet: TMeasurementSet;
     FBodyError: string;
     function GetSources: TPatternSourceList;
+    procedure SetUnnamedFolder(const AValue: string);
     // Where guesses go: the height of the first piece's middle, and how far in
     // front of the centre line the body reaches
     procedure GuessFrame(out Height, Depth: double);
@@ -202,6 +203,12 @@ type
     procedure RemoveSource(Source: TPatternSource);
     function FindSource(Id: integer): TPatternSource;
     function StoredPath(const Path: string): string;
+    // Where the body's own measurement set is; '' when it has none
+    function BodySetPath: string;
+    // The files it reads, each once, the body's set last
+    function UsedSourcePaths: TStringArray;
+    // As TPatternSources.MoveOwner, from FileName, for the body's set too
+    procedure MoveTo(const ToName: string; const FromFiles, ToFiles: array of string);
     // Reads the sources' files again, and the body's measurement set
     procedure LoadSources;
     // Reads the body's measurement set again, as after the body changes, and
@@ -282,6 +289,9 @@ type
     function GuessPlacements: integer;
     function Problems: TDrapeProblemArray;
     property Sources: TPatternSourceList read GetSources;
+    // As TPatternSources.UnnamedFolder and its ShownPath
+    property UnnamedFolder: string write SetUnnamedFolder;
+    function ShownPath(const Path: string): string;
   end;
 
 // Whether a copy is cut mirrored: the even copies of a mirrored piece not on a
@@ -333,7 +343,7 @@ resourcestring
 implementation
 
 uses
-  Math, fpjson, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.FileLimits, Sloper.Core.FileCheck,
+  Math, StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.FileLimits, Sloper.Core.FileCheck,
   Sloper.Core.Formula;
 
 const
@@ -437,6 +447,35 @@ begin
   Result := StoredSourcePath(FileName, Path);
 end;
 
+function TDrape.BodySetPath: string;
+begin
+  Result := ResolveSourcePath(FileName, Body.MeasurementFile);
+end;
+
+function TDrape.UsedSourcePaths: TStringArray;
+begin
+  Result := FSources.UsedPaths;
+  if (Body.MeasurementFile <> '') and (IndexStr(BodySetPath, Result) < 0) then
+    Insert(BodySetPath, Result, Length(Result));
+end;
+
+procedure TDrape.MoveTo(const ToName: string; const FromFiles, ToFiles: array of string);
+begin
+  FSources.MoveOwner(FileName, ToName, FromFiles, ToFiles);
+  Body.MeasurementFile := MovedSourcePath(Body.MeasurementFile, FileName, ToName, FromFiles, ToFiles);
+  FileName := ToName;
+end;
+
+function TDrape.ShownPath(const Path: string): string;
+begin
+  Result := FSources.ShownPath(Path);
+end;
+
+procedure TDrape.SetUnnamedFolder(const AValue: string);
+begin
+  FSources.UnnamedFolder := AValue;
+end;
+
 procedure TDrape.LoadSources;
 begin
   FSources.LoadAll(FileName);
@@ -457,10 +496,10 @@ begin
   FBodyError := '';
   if (Body.Kind = bkNone) or (Body.MeasurementFile = '') then
     Exit;
-  Path := ResolveSourcePath(FileName, Body.MeasurementFile);
+  Path := BodySetPath;
   if not FileExists(Path) then
   begin
-    FBodyError := Format(rsPatternSourcesNoFile, [Path]);
+    FBodyError := Format(rsPatternSourcesNoFile, [FSources.ShownPath(Path)]);
     Exit;
   end;
   FBodySet := TMeasurementSet.Create;

@@ -590,7 +590,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 
 ### Cloud files in the desktop apps
 
-The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the Files tab of the design, measurements and publish apps. The drape app's tab has only the examples yet. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the Files tab of the four apps. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
@@ -634,7 +634,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | Design | Patterns | The measurement file |
 | Measurements | Measurement files | Nothing more |
 | Publish | Layouts, and a pattern to start one for | The patterns, and their and the layout's measurement files |
-| Drape | Drape files | The patterns, their measurement files and the body's |
+| Drape | Drape files, and a pattern to start one for | The patterns, their measurement files and the body's |
 
 - Opening asks before changes not saved are dropped.
 - A file it names that is not there is missing, as on disk. When the cloud could not be reached, the file is not opened, so a missing file is never confused with a lost connection.
@@ -668,14 +668,15 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - **Saved to the cloud,** a pattern's measurement file, a layout's sources or a drape's sources are kept in its folder, each named plainly. One question lists the files to save.
 - **Saved from the cloud to this computer,** they are put beside it in the same way. The web cannot write there unasked, so it leaves them in the cloud; a desktop app can.
 - Declined, the file is not saved there. A saved file must never name one in the working copy, which will be deleted.
-- The document's own paths change only once the cloud has the file, so a save that fails leaves nothing to put back. A layout's text for its new place is made without changing it (`TLayoutDocument.TextFor`), then `SavedAs` moves its paths, its earlier steps' too, so undo still finds its files.
-- For a layout (`Sloper.Editor.KeepTogether`):
+- The document's own paths change only once the cloud has the file, so a save that fails leaves nothing to put back. A layout's or a drape's text for its new place is made without changing it (`TextFor`), then `SavedAs` moves its paths, its earlier steps' too, so undo still finds its files.
+- For a layout or a drape (`Sloper.Editor.KeepTogether`):
   - Measurement files come first, as a pattern names its own and may have to name it anew. That changes the copy only, never the file it came from.
-  - A file already in the folder is left alone, so a plain Save sends only the layout.
+  - A file already in the folder is left alone, so a plain Save sends only the layout or the drape.
   - A different file of a name there is asked about: use that one, or else save it under the next free name.
   - The rest are listed in one question. Nothing is written before every question is answered.
-  - The files to use from there are read first, then the others are sent, then the layout. One changed there in between stops the save.
-  - A file that is missing is recorded by its name, to be put beside the layout later.
+  - The files to use from there are read first, then the others are sent, then the layout or the drape. One changed there in between stops the save.
+  - A file that is missing is recorded by its name, to be put beside it later.
+  - A drape's body may have a measurement file of its own. It goes along as the patterns' do.
 
 **Choosing a second file,** as a measurement file or a pattern to add: for a file whose home is the cloud, a dialog with the same list as the tab, and **On this computer…**. For any other file it is the system's dialog, as now.
 
@@ -693,7 +694,8 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 
 **Drape and Blender.**
 
-- **Drape in Blender…** saves the drape first, as now, and writes its files in the working copy.
+- **Drape in Blender…** writes its files in the working copy. A drape started for a pattern there is saved to the cloud first.
+- No message names the working copy's folder. Without Blender, the app does not say where the files for it are, as they will not last.
 - The host keeps only OpenSloper's own files, so the scene, the `.blend` file and the result do not go to the cloud. They go with the working copy.
 - So closing a drape whose result is newer than its fit view asks: **Save fit view** to the cloud, **Close**, or **Cancel**. To keep the `.blend` file, use Save as on this computer and drape again there.
 - **Export Fit View…** goes on writing to this computer. The Files tab has **Save fit view…**, to the drape's folder, replacing one of that name after asking.
@@ -724,21 +726,26 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.UI.DocumentCloud` | Built. A window's opening, saving and listing, one at a time, for any kind of document. What it asks goes through events, so tests run it without a window. Each app has a descendant |
 | `Sloper.UI.PatternCloud` | Built. The design app's: a pattern with its measurement file, edits to that file, and saving from the cloud to this computer |
 | `Sloper.UI.MeasurementCloud` | Built. The measurements app's: the version follows what the file watch takes in, and a change made elsewhere is merged |
-| `Sloper.UI.LayoutCloud` | Built. The publish app's: a layout with the files it uses, a new layout for a pattern there, and saving from the cloud to this computer |
+| `Sloper.UI.SourcesCloud` | Built. What the next two share: a document with the files it uses, a new one for a pattern there, and saving from the cloud to this computer |
+| `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | Built. The publish app's and the drape app's: each only gives its document |
 | `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, and what follows a save not done. What differs between the apps goes through events |
 | `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file is to hold it too |
 | `Sloper.UI.CloudPrompts` | Built. The wait with Stop, the box for a save not done, and the questions about a measurement file |
-| `Sloper.Editor.KeepTogether` | Built, for a layout. Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
+| `Sloper.Editor.KeepTogether` | Built. Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
 
 **Not built yet in the design app:**
 
 - Cloud files in Recent files.
 - The dialog for choosing a second file. Measurements… and importing variables choose on this computer. A set chosen so is offered to be saved beside the pattern with the next save.
-- Handing a cloud file to the drape app. Until it has its part, **Drape…** says to save the pattern on this computer first.
 
 **Not built yet in the publish app:** cloud files in Recent files, and the dialog for choosing a second file. Add pattern… and Choose measurements… choose on this computer, and what is chosen is offered to be saved beside the layout with the next save.
 
-**A layout started for a cloud pattern** has no file yet. Ctrl+S opens the name box in the pattern's folder, as on the web. The toolbar's Save asks where on this computer. Closing the window and choosing to save it saves it beside the pattern, and one already there of its name is not replaced.
+**Not built yet in the drape app:** the same two, for Add pattern… and the body's measurements, and:
+
+- **Save fit view…** in the Files tab.
+- The question on closing a drape whose result is newer than its fit view. Until then such a result goes with the working copy, unasked.
+
+**A layout or a drape started for a cloud pattern** has no file yet. Ctrl+S opens the name box in the pattern's folder, as on the web. The toolbar's Save asks where on this computer. Closing the window and choosing to save it saves it beside the pattern, and one already there of its name is not replaced.
 
 **Saving in the desktop apps:**
 

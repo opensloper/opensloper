@@ -131,6 +131,7 @@ uses
   Sloper.Tests.DocumentCloud,
   Sloper.Tests.PatternCloud,
   Sloper.Tests.LayoutCloud,
+  Sloper.Tests.DrapeCloud,
   Sloper.Tests.KeepTogether,
   Sloper.Tests.MeasurementCloud,
   Sloper.Tests.KeyStore,

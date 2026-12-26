@@ -16,7 +16,7 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// Which files go with a layout when it is saved in another place, and under
+// Which files go with a layout or a drape saved in another place, and under
 // what names (issue #521): the patterns its sources read, and their
 // measurement files, each beside it and named plainly. It is told what is
 // there and asks the user through an event, so it needs neither the network
@@ -86,18 +86,19 @@ type
     procedure Settle(const FileName: string; Write: boolean);
   public
     // Owner is the file listing the sources, and Folder where it is saved to.
+    // OwnersSet is the measurement file it names itself, by its path here, or ''.
     // A nil Filter keeps them all with it.
-    constructor Create(Sources: TPatternSourceList; const Owner, Folder: string; Filter: TKeepFilter = nil);
+    constructor Create(Sources: TPatternSourceList; const OwnersSet, Owner, Folder: string; Filter: TKeepFilter = nil);
     // The next name to look for in the folder, and the text that is to be
     // there. False once there is none, or the user declined.
     function NextLook(out FileName, Text: string): boolean;
     procedure Found(State: TKeepState);
     // Asks about the files to write that were not asked about. False when
-    // the user does not want them there, so the layout cannot be saved.
+    // the user does not want them there, so it cannot be saved.
     function AskToSave: boolean;
     // Whether every file is in its place already, so nothing is asked
     function Settled: boolean;
-    // For TLayoutDocument: the files that move or change, and where each is in Folder
+    // For the document's TextFor: the files that move or change, and where each is in Folder
     procedure GetMoves(const Folder: string; out FromFiles, ToFiles: TStringArray);
     // Measurement files first
     property Count: integer read GetCount;
@@ -115,7 +116,7 @@ begin
   Result := (Path <> '') and ((Path[1] in ['/', '\']) or (ExtractFileDrive(Path) <> ''));
 end;
 
-constructor TKeepTogether.Create(Sources: TPatternSourceList; const Owner, Folder: string; Filter: TKeepFilter);
+constructor TKeepTogether.Create(Sources: TPatternSourceList; const OwnersSet, Owner, Folder: string; Filter: TKeepFilter);
 
   function InPlace(const Path: string): boolean;
   begin
@@ -176,6 +177,7 @@ begin
     // One in place finds its set by the path it names already
     else if Assigned(Source.Pattern) and (IsRooted(Source.Pattern.MeasurementFile) or not InPlace(ExpandFileName(Source.PatternPath))) then
       AddFile(Source.MeasurementPath);
+  AddFile(OwnersSet);
   for Source in Sources do
   begin
     Index := AddFile(ResolveSourcePath(Owner, Source.PatternFile));

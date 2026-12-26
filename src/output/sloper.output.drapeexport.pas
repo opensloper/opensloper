@@ -141,8 +141,8 @@ function PatternDrapeFile(const PatternFile: string): string;
 // result: for each of its pieces placed there, the copy most stretched over
 // 95% of it. False, with a message, when the drape cannot be read or the
 // result is not of it, as DrapeFitReport; a drape placing none of the
-// pattern's pieces gives a map with none.
-function PatternFitMap(const PatternFile: string; out Map: TFitMap; out ErrorMessage: string): boolean;
+// pattern's pieces gives a map with none. UnnamedFolder as TDrape's.
+function PatternFitMap(const PatternFile: string; out Map: TFitMap; out ErrorMessage: string; const UnnamedFolder: string = ''): boolean;
 // Strain in percent from a stretch, 1 as drafted
 function StrainPercent(Stretch: double): double;
 // The summary's first line: the frame it is from
@@ -899,7 +899,7 @@ begin
     if not GetJSONString(Root, 'draftHash', Placement) then
       Placement := Hash;
     if not Result then
-      ErrorMessage := Format(rsDrapeFitBadScene, [SceneFile]);
+      ErrorMessage := Format(rsDrapeFitBadScene, [ExtractFileName(SceneFile)]);
   finally
     FreeAndNil(Root);
   end;
@@ -923,12 +923,12 @@ begin
   Files := DrapeExportFiles(SceneFile);
   if not FileExists(Files.Scene) then
   begin
-    ErrorMessage := Format(rsDrapeFitNoExport, [Files.Scene]);
+    ErrorMessage := Format(rsDrapeFitNoExport, [Drape.ShownPath(Files.Scene)]);
     Exit(False);
   end;
   if not FileExists(Files.Draped) then
   begin
-    ErrorMessage := Format(rsDrapeFitNoResult, [Files.Scene]);
+    ErrorMessage := Format(rsDrapeFitNoResult, [Drape.ShownPath(Files.Scene)]);
     Exit(False);
   end;
   if not SceneFacts(Files.Scene, Spacing, SceneHash, ScenePlacement, ErrorMessage) or not LoadDrapeResult(Files.Draped, Draped, ErrorMessage) then
@@ -983,7 +983,7 @@ begin
   Result := ChangeFileExt(PatternFile, DRAPE_EXTENSION);
 end;
 
-function PatternFitMap(const PatternFile: string; out Map: TFitMap; out ErrorMessage: string): boolean;
+function PatternFitMap(const PatternFile: string; out Map: TFitMap; out ErrorMessage: string; const UnnamedFolder: string = ''): boolean;
 var
   Drape: TDrape;
   DrapeFile: string;
@@ -1004,6 +1004,7 @@ begin
   end;
   Drape := TDrape.Create;
   try
+    Drape.UnnamedFolder := UnnamedFolder;
     Map.Files := [DrapeFile];
     Result := Drape.LoadFromFile(DrapeFile, ErrorMessage);
     if not Result then

@@ -56,6 +56,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Drape.BlenderDialog"/>
       </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.drapecloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.DrapeCloud"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.sourcescloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.SourcesCloud"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

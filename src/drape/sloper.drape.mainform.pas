@@ -29,7 +29,8 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
-  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples,
+  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.UI.DrapeCloud, Sloper.UI.CloudTab,
+  Sloper.Editor.Examples,
   Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
   Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
@@ -40,6 +41,12 @@ type
     FView: TDrapeCanvas;
     FTabs: TSideTabs;
     FFiles: TFilesPanel;
+    FCloud: TDrapeCloud;
+    FCloudTab: TCloudTab;
+    // The working copy given on the command line, until the window is up
+    FFirstCopy: string;
+    // Where on this computer a file was last saved, for one from the cloud
+    FLastFolder: string;
     FColumnSplitter: TSplitter;
     FPatternsSide, FPiecesSide, FPropertiesSide, FFitSide, FProblemsSide, FRowParent, FGroupOuter: TWinControl;
     FNextRowTop: integer;
@@ -187,6 +194,18 @@ type
     function SaveTo(const FileName: string): boolean;
     function Save: boolean;
     function SaveAs: boolean;
+    procedure CreateCloud;
+    procedure ShowHost;
+    procedure ShowCloudTab;
+    procedure SideTabChange(Sender: TObject);
+    function CloudReady(Waiting: boolean): boolean;
+    procedure CloudOpening;
+    procedure ShowOpened;
+    procedure ShowFilesTab;
+    procedure CloudAccount;
+    procedure OpenFirstCopy(Data: PtrInt);
+    function DisplayName: string;
+    procedure SuggestFile(Dialog: TSaveDialog; const Suggested: string);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -222,6 +241,9 @@ resourcestring
   rsAgainStarted = 'Each piece starts where the last drape left it';
   rsBlenderNotFound = 'Blender was not found, so the files for it were written but not draped: %s. Install Blender %s, ' +
     'or choose its program in Edit -> Preferences -> Drape.';
+  // The drape is in cloud storage, and its files here do not last
+  rsBlenderNotFoundCloud = 'Blender was not found, so the drape was not made. Install Blender %s, or choose its program in ' +
+    'Edit -> Preferences -> Drape.';
   rsBlenderExportFailed = 'The files for Blender could not be written: %s';
   rsBlenderNoScript = 'The Blender script is missing from the program''s data folder; reinstall OpenSloper.';
   rsMenuEdit = '&Edit';
@@ -356,7 +378,7 @@ uses
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
-  Sloper.UI.SpinFields;
+  Sloper.UI.SpinFields, Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.UI.DocumentCloud;
 
 const
   SIDE_WIDTH96 = 490;
@@ -434,6 +456,7 @@ begin
   FFiles.Align := alClient;
   FFiles.SetExamples(DrapeExamples, rsDrapeExamplesHint);
   FFiles.OnOpenExample := @FilesOpenExample;
+  CreateCloud;
   FPatternsSide := FTabs.AddSection(PATTERNS_SECTION, rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
   FPropertiesSide := FTabs.AddSection(PROPERTIES_SECTION, rsTabProperties, aiPropertiesTab);
@@ -465,12 +488,18 @@ begin
     FTabs.StartWith(FILES_SECTION, PATTERNS_SECTION)
   else
     FTabs.ActiveKey := UserDrapeTab;
+  ShowHost;
   FDocument.NewEmpty;
   ReadFit;
   FWatch := TTimer.Create(Self);
   FWatch.Interval := WATCH_MILLISECONDS;
   FWatch.OnTimer := @WatchTick;
-  if (ParamCount >= 1) and FileExists(ParamStr(1)) then
+  if (ParamCount >= 1) and InCloudFolder(ParamStr(1)) then
+  begin
+    FFirstCopy := ParamStr(1);
+    Application.QueueAsyncCall(@OpenFirstCopy, 0);
+  end
+  else if (ParamCount >= 1) and FileExists(ParamStr(1)) then
     OpenPath(ParamStr(1));
   Application.QueueAsyncCall(@StartAppLink, 0);
 end;
@@ -492,6 +521,8 @@ begin
   FAssistant.Host := nil;
   // The view reads the document while it goes
   FView.Document := nil;
+  FreeAndNil(FCloudTab);
+  FreeAndNil(FCloud);
   FreeAndNil(FDocument);
   inherited Destroy;
 end;
@@ -975,7 +1006,7 @@ end;
 
 procedure TDrapeForm.RefreshControls;
 var
-  FileTitle: string;
+  FileTitle, Suggested: string;
 begin
   // The view keeps an index, which a change may have taken away
   FView.Selected := FView.Selected;
@@ -983,7 +1014,11 @@ begin
   if FileTitle = '' then
     Caption := rsDrapeTitle
   else
-    Caption := Format(rsDrapeTitleFile, [MODIFIED_MARK[FDocument.Modified], FileTitle]);
+    Caption := Format(rsDrapeTitleFile, [MODIFIED_MARK[FDocument.Modified], DisplayName]);
+  Suggested := FileTitle;
+  if FDocument.Modified and (Suggested = '') then
+    Suggested := rsUntitled + DRAPE_EXTENSION;
+  FCloudTab.ShowDocument(Suggested, FDocument.Modified);
   FRefreshing := True;
   try
     RefreshPatternsTab;
@@ -1257,7 +1292,8 @@ var
   HasSelection: boolean;
 begin
   HasSelection := SelectedCopy(Copy);
-  FSaveAction.Enabled := FDocument.Modified;
+  // Save on this computer, while the drape is kept in the cloud, saves it here
+  FSaveAction.Enabled := FDocument.Modified or FCloud.IsOpen;
   FSaveAsAction.Enabled := FDocument.Modified or (FDocument.Drape.FileName <> '');
   FUndoAction.Enabled := FDocument.CanUndo;
   FRedoAction.Enabled := FDocument.CanRedo;
@@ -1331,6 +1367,12 @@ procedure TDrapeForm.OpenPath(const Path: string);
 var
   Reason: string;
 begin
+  // The cloud has the newest, and is where it is saved
+  if InCloudFolder(Path) then
+  begin
+    FCloudTab.OpenCopy(Path);
+    Exit;
+  end;
   FView.Selected := -1;
   // A pattern starts a new drape file, which is remembered once it is saved
   if SameText(ExtractFileExt(Path), PATTERN_EXTENSION) then
@@ -1342,9 +1384,102 @@ begin
     ShowStatus(Reason);
     Exit;
   end;
+  ShowOpened;
+end;
+
+procedure TDrapeForm.ShowOpened;
+begin
+  FView.Selected := -1;
   FView.FitAll;
   ReadFit;
   FTabs.GiveWay;
+end;
+
+procedure TDrapeForm.CreateCloud;
+begin
+  FLastFolder := TAppPaths.DefaultDocumentsDir;
+  FCloud := TDrapeCloud.Create(FDocument);
+  FCloud.OnAsk := @AskDrapeQuestion;
+  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab.OnDiscard := @ConfirmDiscard;
+  FCloudTab.OnReady := @CloudReady;
+  FCloudTab.OnSaveHere := @SaveAs;
+  FCloudTab.OnOpening := @CloudOpening;
+  FCloudTab.OnOpened := @ShowOpened;
+  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnAccount := @CloudAccount;
+  FCloudTab.OnSay := @ShowStatus;
+  FCloudTab.OnName := @DisplayName;
+  FTabs.OnActiveChange := @SideTabChange;
+end;
+
+procedure TDrapeForm.ShowHost;
+begin
+  FCloudTab.SetHost(UserPreferences.HostAddress, DRAPE_EXTENSION, PATTERN_EXTENSION);
+  ShowCloudTab;
+end;
+
+procedure TDrapeForm.ShowCloudTab;
+begin
+  FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = FILES_SECTION));
+end;
+
+procedure TDrapeForm.SideTabChange(Sender: TObject);
+begin
+  ShowCloudTab;
+end;
+
+// A zone's level is typed first and placed after; a drag is let go
+function TDrapeForm.CloudReady(Waiting: boolean): boolean;
+begin
+  if FLevelEdit.Focused then
+    ZoneEditChange(FLevelEdit);
+  FView.CancelDrag;
+  Result := True;
+end;
+
+procedure TDrapeForm.CloudOpening;
+begin
+  // What it said was about the drape open before
+  ShowStatus('');
+end;
+
+procedure TDrapeForm.ShowFilesTab;
+begin
+  FTabs.ActiveKey := FILES_SECTION;
+end;
+
+procedure TDrapeForm.CloudAccount;
+begin
+  TellApps(APP_LINK_PREFERENCES, FAppLink);
+end;
+
+procedure TDrapeForm.OpenFirstCopy(Data: PtrInt);
+begin
+  OpenPath(FFirstCopy);
+end;
+
+function TDrapeForm.DisplayName: string;
+begin
+  Result := ExtractFileName(FDocument.Drape.FileName);
+  if FCloud.IsOpen then
+    Result := Format(rsFileInCloud, [Result, FCloud.Account.StorageName]);
+end;
+
+// Suggested is beside the drape, but never in the folder of the copies of
+// cloud files
+procedure TDrapeForm.SuggestFile(Dialog: TSaveDialog; const Suggested: string);
+begin
+  if (Suggested = '') or InCloudFolder(Suggested) then
+  begin
+    Dialog.InitialDir := FLastFolder;
+    Dialog.FileName := ExtractFileName(Suggested);
+  end
+  else
+  begin
+    Dialog.InitialDir := ExtractFileDir(Suggested);
+    Dialog.FileName := Suggested;
+  end;
 end;
 
 // A copy opens, as the example names its files by path and the bundled ones
@@ -1366,16 +1501,24 @@ end;
 function TDrapeForm.SaveTo(const FileName: string): boolean;
 var
   Reason: string;
+  Declined: boolean;
 begin
-  Result := FDocument.Save(FileName, Reason);
+  Result := FCloud.SaveHere(FileName, Reason, Declined);
   if Result then
-    FRecent.Remember(FileName)
-  else
-    ShowStatus(Reason);
+  begin
+    FRecent.Remember(FileName);
+    FLastFolder := ExtractFileDir(FileName);
+  end
+  else if not Declined then
+    MessageDlg(Format(rsCloudFailedReason, [ExtractFileName(FileName), Reason]), mtError, [mbOK], 0);
 end;
 
 function TDrapeForm.Save: boolean;
 begin
+  if FCloud.IsOpen then
+    Exit(FCloudTab.Save);
+  if FCloud.NewPath <> '' then
+    Exit(FCloudTab.SaveNew);
   if FDocument.Drape.FileName = '' then
     Result := SaveAs
   else
@@ -1386,20 +1529,27 @@ function TDrapeForm.SaveAs: boolean;
 var
   Dialog: TSaveDialog;
 begin
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
   Dialog := TSaveDialog.Create(Self);
   try
     Dialog.Filter := rsFilterDrape;
     Dialog.DefaultExt := DRAPE_EXTENSION;
-    Dialog.FileName := FDocument.Drape.FileName;
+    Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+    SuggestFile(Dialog, FDocument.Drape.FileName);
     Result := Dialog.Execute and SaveTo(Dialog.FileName);
   finally
     FreeAndNil(Dialog);
   end;
 end;
 
+// This computer's, wherever the drape is kept
 procedure TDrapeForm.SaveClick(Sender: TObject);
 begin
-  Save;
+  if FCloud.IsOpen or (FCloud.NewPath <> '') then
+    SaveAs
+  else
+    Save;
 end;
 
 procedure TDrapeForm.SaveAsClick(Sender: TObject);
@@ -1432,6 +1582,7 @@ end;
 procedure TDrapeForm.PreferencesApplied(const Preferences: TPreferences);
 begin
   FAssistant.KeyChanged;
+  ShowHost;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
@@ -1460,11 +1611,11 @@ begin
     Dialog.Title := rsFitViewTitle;
     Dialog.Filter := rsFilterFitView;
     Dialog.Options := Dialog.Options + [ofOverwritePrompt];
-    Dialog.InitialDir := ExtractFileDir(FDocument.Drape.FileName);
-    Dialog.FileName := ExtractFileName(DrapeFitViewFile(FDocument.Drape.FileName));
+    SuggestFile(Dialog, DrapeFitViewFile(FDocument.Drape.FileName));
     if not Dialog.Execute then
       Exit;
     FileName := Dialog.FileName;
+    FLastFolder := ExtractFileDir(FileName);
   finally
     FreeAndNil(Dialog);
   end;
@@ -1507,7 +1658,10 @@ begin
   FView.CancelDrag;
   // What the last drape said is about that drape
   ShowStatus('');
-  if (FDocument.Drape.FileName = '') and not SaveAs then
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
+  // One started for a pattern of the cloud goes there before its files are made
+  if ((FDocument.Drape.FileName = '') or (FCloud.NewPath <> '')) and not Save then
     Exit;
   Script := TAppPaths.BlenderScriptFile;
   if Script = '' then
@@ -1548,7 +1702,11 @@ begin
   Blender := FindBlender(Preferences.BlenderProgram);
   if Blender = '' then
   begin
-    MessageDlg(Format(rsBlenderNotFound, [Files.Script, BLENDER_SCRIPT_VERSION]), mtInformation, [mbOK], 0);
+    if FCloud.IsOpen then
+      Reason := Format(rsBlenderNotFoundCloud, [BLENDER_SCRIPT_VERSION])
+    else
+      Reason := Format(rsBlenderNotFound, [Files.Script, BLENDER_SCRIPT_VERSION]);
+    MessageDlg(Reason, mtInformation, [mbOK], 0);
     Exit;
   end;
   if DrapeInBlender(Self, Blender, Script, Files, Preferences.DrapeFrames) then
@@ -1955,6 +2113,7 @@ procedure TDrapeForm.TabsCollapsedChange(Sender: TObject);
 begin
   FColumnSplitter.Visible := not FTabs.Collapsed;
   FColumnSplitter.Left := FTabs.Left - FColumnSplitter.Width;
+  ShowCloudTab;
 end;
 
 procedure TDrapeForm.WatchTick(Sender: TObject);
@@ -1974,8 +2133,7 @@ begin
     ReadFit;
 end;
 
-// Comes to the front when asked to show the drape file open here. Nothing on
-// screen reads the preferences yet.
+// Comes to the front when asked to show the drape file open here
 function TDrapeForm.AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
 var
   DrapeFile: string;
@@ -1984,6 +2142,7 @@ begin
   begin
     FAssistant.KeyChanged;
     PreferencesSavedElsewhere;
+    ShowHost;
     Exit(True);
   end;
   Result := (Method = APP_LINK_SHOW) and GetJSONString(Params, APP_LINK_DRAPE_PARAM, DrapeFile) and
@@ -2008,9 +2167,12 @@ end;
 
 function TDrapeForm.ConfirmDiscard: boolean;
 begin
+  // A save under way is let finish
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
   if not FDocument.Modified then
     Exit(True);
-  case AskSaveChanges(ExtractFileName(FDocument.Drape.FileName)) of
+  case AskSaveChanges(DisplayName) of
     mrYes: Result := Save;
     mrNo: Result := True;
     else
