@@ -140,6 +140,7 @@ begin
   AssertEquals(Msg + ': ' + FMessage, ExpectedName, ActualName);
   AssertEquals(Msg + ': a message unless done or stopped', not (Expected in [haDone, haAborted]), FMessage <> '');
   AssertEquals(Msg + ': no key in the message', 0, Pos(STAND_IN_KEY, FMessage));
+  AssertEquals(Msg + ': the host alone, not the address asked', 0, Pos('/storage/', FMessage));
 end;
 
 procedure TTestStorage.CheckRead(const Path, ExpectedText, ExpectedVersion: string);
@@ -332,7 +333,8 @@ begin
   CheckAnswer('Too large', haRefused, FClient.Get('a.slm', Text, Version, FMessage));
   AssertTrue('Said so', Pos('the most a measurement file can be is', FMessage) > 0);
   AssertEquals('Nothing given', '', Text + Version);
-  FServer.Write('a.slm', StringOfChar(' ', 4 * MEASUREMENTS_MAX_BYTES));
+  // Far more than the connection's buffers take once the client hangs up
+  FServer.Write('a.slm', StringOfChar(' ', 8 * MEASUREMENTS_MAX_BYTES));
   CheckAnswer('Stopped as it arrives', haRefused, FClient.Get('a.slm', Text, Version, FMessage));
   AssertEquals('Nothing given', '', Text + Version);
   // At the limit is allowed

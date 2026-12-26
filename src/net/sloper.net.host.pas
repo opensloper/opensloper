@@ -402,12 +402,13 @@ begin
   Result := FConnection.Aborted;
 end;
 
-// The host's name in messages, without https://
+// The host's name in messages, without https://. A request's query is not
+// part of an address the host gives, so it is left off first.
 function ShownHost(const Url: string): string;
 var
   Origin, Rest: string;
 begin
-  if not SplitAddress(Url, Origin, Rest) then
+  if not SplitAddress(Url.Split(['?'])[0], Origin, Rest) then
     Origin := Url;
   Result := Copy(Origin, Pos('://', Origin) + Length('://'), Length(Origin));
 end;

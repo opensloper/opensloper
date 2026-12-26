@@ -304,7 +304,13 @@ begin
       Exit;
     Reply := Format('HTTP/1.1 %d Answer', [Status]) + LINE_BREAK + 'Content-Length: ' + IntToStr(Length(Reply)) + LINE_BREAK +
       'Location: ' + FMovedTo + Parts[1] + LINE_BREAK + 'Connection: close' + LINE_BREAK + LINE_BREAK + Reply;
-    Data.WriteBuffer(Reply[1], Length(Reply));
+    try
+      Data.WriteBuffer(Reply[1], Length(Reply));
+    except
+      on EStreamError do
+        // The client hung up part-way, as from an answer too long; the next
+        // request is still to be answered
+    end;
   finally
     FreeAndNil(Data);
     if Terminated then
