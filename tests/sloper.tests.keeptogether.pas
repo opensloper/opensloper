@@ -145,7 +145,7 @@ end;
 procedure TTestKeepTogether.Keep(const Folder: string);
 begin
   FreeAndNil(FKeep);
-  FKeep := TKeepTogether.Create(FDocument.Layout.Sources, FDocument.Layout.FileName, PathOf(Folder));
+  FKeep := TKeepTogether.Create(FDocument.Layout.Sources, '', FDocument.Layout.FileName, PathOf(Folder));
   FKeep.OnAsk := @Ask;
 end;
 
@@ -330,7 +330,7 @@ begin
   WritePattern('sets/front.sloper', '');
   WritePattern('mine/back.sloper', '');
   MakeLayout(['../sets/front.sloper', 'back.sloper']);
-  FKeep := TKeepTogether.Create(FDocument.Layout.Sources, FDocument.Layout.FileName, PathOf('there'), @InSets);
+  FKeep := TKeepTogether.Create(FDocument.Layout.Sources, '', FDocument.Layout.FileName, PathOf('there'), @InSets);
   AssertEquals('front.sloper', LookAll('there'));
 end;
 

@@ -85,7 +85,7 @@ A measurement the set lacks is a fixed share of the height (an average adult's w
 
 ## The window
 
-A 3D view beside side tabs, as the publish app: Files (the examples; see The Files tab in the [Design app](design-app.md)), Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, Frozen and Strengthen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
+A 3D view beside side tabs, as the publish app: Files (cloud storage and the examples; see The Files tab in the [Design app](design-app.md)), Patterns (sources, body, Arms, gap, layer gap), Pieces (every copy; double-click places one by a guess), Properties (the zone and its settings, the Cloth group's Layer, Frozen and Strengthen, position and turns as numbers, the seams to placed pieces with Align to Seam and Fold Over Seam, and **Attached to the body** with a tick per edge), Fit (see Reading the result), Claude and Problems.
 
 - **Drawing** (`Sloper.Core.DrapeScene`) is flat polygons on the LCL canvas, so no OpenGL is needed. Pieces go by the depth of their middles, and each body triangle after every piece whose plane it lies on the viewer's side of, which is exact for a piece clear of the body (sorting everything by middles drew the body over a large tilted piece). A piece seen from its wrong side is paler; each seam between placed copies is three thin lines across it; attached edges are thick and green.
 - **The Properties tab's zone.** A Zone box, None first, then the level formula with its value in mm or why it fails, Around, Spin, Clearance with a tick for the drape's gap, and Wrap.
@@ -243,9 +243,13 @@ A 3D view beside side tabs, as the publish app: Files (the examples; see The Fil
 
 Simulating takes a minute or more at the 10 mm spacing. Tests check the script's constants against the program's, the runner on a stand-in shell script, and a two-frame run where Blender is installed (CI has none), which also checks the result against the scene.
 
+## Saving in another folder
+
+The paths of the drape's patterns, their measurement files and the body's are worked out again from there (`TDrape.MoveTo`), in its undo steps too, so its files are still found. A drape kept in cloud storage has its files beside it: see [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps).
+
 ## Running Blender
 
-File → **Drape in Blender…** saves a new drape first, writes the export with the Preferences' spacing, finds Blender and runs it in `Sloper.Drape.BlenderDialog`: a modal window whose thread runs `RunBlender` (`Sloper.Output.BlenderRun`), showing the step or "Simulating frame N of M". Cancel ends Blender. Done, it offers **Open in Blender**; failed, it shows Blender's last lines. Without Blender the files are still written and the app says where. The Blender program, spacing and frames are preferences, not drape file settings; the CLI keeps its own options and uses the preferred Blender only without `--blender`.
+File → **Drape in Blender…** saves a drape with no file first, or one started for a pattern in cloud storage, writes the export with the Preferences' spacing, finds Blender and runs it in `Sloper.Drape.BlenderDialog`: a modal window whose thread runs `RunBlender` (`Sloper.Output.BlenderRun`), showing the step or "Simulating frame N of M". Cancel ends Blender. Done, it offers **Open in Blender**; failed, it shows Blender's last lines. Without Blender the files are still written and the app says where. The Blender program, spacing and frames are preferences, not drape file settings; the CLI keeps its own options and uses the preferred Blender only without `--blender`.
 
 File → **Drape Again from Result** does the same from the last result (`ExportDrapeFrom`, Re-draping from the last result).
 

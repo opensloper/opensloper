@@ -426,6 +426,11 @@
         <UnitName Value="Sloper.Tests.LayoutCloud"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.drapecloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.DrapeCloud"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.keeptogether.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.KeepTogether"/>

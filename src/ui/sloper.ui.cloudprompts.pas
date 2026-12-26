@@ -38,8 +38,9 @@ procedure WaitForCloud(AOwner: TComponent; Cloud: TDocumentCloud; const Text: st
 // change made elsewhere can be taken in, so that is offered.
 function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer; CanMerge: boolean): TSaveFailedChoice;
 function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
-// About the files a layout uses. Here: it is saved on this computer.
-function AskKeepQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
+// About the files a layout or a drape uses. Here: it is saved on this computer.
+function AskLayoutQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
+function AskDrapeQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
 
 resourcestring
   rsCloudStop = 'Stop';
@@ -54,6 +55,11 @@ resourcestring
     ' Without it the pattern is not saved here.';
   rsCloudCopySourcesHere = 'The layout uses %s from cloud storage. Save copies beside the layout on this computer? Without ' +
     'them the layout is not saved here.';
+  rsCloudSaveDrapeSources = 'In cloud storage the drape needs %s in its own folder. Save copies there?';
+  rsCloudUseOtherDrapeSource = 'The drape''s folder already has a different %s. Use that one for the drape?';
+  rsCloudSaveDrapeSourceAs = 'Save the drape''s %s beside it as %s instead?';
+  rsCloudCopyDrapeSourcesHere = 'The drape uses %s from cloud storage. Save copies beside the drape on this computer? Without ' +
+    'them the drape is not saved here.';
   rsCloudFailedReason = '%s was not saved: %s';
 
 implementation
@@ -230,20 +236,47 @@ begin
   Result := MessageDlg(Format(Text, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes;
 end;
 
-function AskKeepQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
+type
+  TKeepTexts = record
+    UseOther, SaveAs, Save, CopyHere: string;
+  end;
+
+function AskAboutFiles(Question: TKeepQuestion; const Names: TStringArray; Here: boolean; const Texts: TKeepTexts): boolean;
 var
   Text: string;
 begin
   case Question of
-    kqUseOther: Text := Format(rsCloudUseOtherSource, [Names[0]]);
-    kqSaveAs: Text := Format(rsCloudSaveSourceAs, [Names[0], Names[1]]);
+    kqUseOther: Text := Format(Texts.UseOther, [Names[0]]);
+    kqSaveAs: Text := Format(Texts.SaveAs, [Names[0], Names[1]]);
     kqSaveCopies:
       if Here then
-        Text := Format(rsCloudCopySourcesHere, [string.Join(', ', Names)])
+        Text := Format(Texts.CopyHere, [string.Join(', ', Names)])
       else
-        Text := Format(rsCloudSaveSources, [string.Join(', ', Names)]);
+        Text := Format(Texts.Save, [string.Join(', ', Names)]);
   end;
   Result := MessageDlg(Text, mtConfirmation, [mbYes, mbNo], 0) = mrYes;
+end;
+
+function AskLayoutQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
+var
+  Texts: TKeepTexts;
+begin
+  Texts.UseOther := rsCloudUseOtherSource;
+  Texts.SaveAs := rsCloudSaveSourceAs;
+  Texts.Save := rsCloudSaveSources;
+  Texts.CopyHere := rsCloudCopySourcesHere;
+  Result := AskAboutFiles(Question, Names, Here, Texts);
+end;
+
+function AskDrapeQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
+var
+  Texts: TKeepTexts;
+begin
+  Texts.UseOther := rsCloudUseOtherDrapeSource;
+  Texts.SaveAs := rsCloudSaveDrapeSourceAs;
+  Texts.Save := rsCloudSaveDrapeSources;
+  Texts.CopyHere := rsCloudCopyDrapeSourcesHere;
+  Result := AskAboutFiles(Question, Names, Here, Texts);
 end;
 
 end.

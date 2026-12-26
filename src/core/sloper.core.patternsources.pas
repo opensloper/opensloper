@@ -79,7 +79,6 @@ type
     FNextId: integer;
     FFiles: TSourceFiles;
     FUnnamedFolder: string;
-    function ShownPath(const Path: string): string;
     // The lowest ID no source has, once the counter is past JSON_MAX_ID
     function LowestFreeId: integer;
     procedure LoadFromFiles(Source: TPatternSource);
@@ -125,12 +124,17 @@ type
     // A folder that means nothing to the user: a problem with a file in it
     // gives the file's name alone. '' for none.
     property UnnamedFolder: string read FUnnamedFolder write FUnnamedFolder;
+    // A path as a problem gives it
+    function ShownPath(const Path: string): string;
   end;
 
 // A path as stored in OwnerFile: relative to its folder with "/" once it has
 // one, else as given
 function StoredSourcePath(const OwnerFile, Path: string): string;
 function ResolveSourcePath(const OwnerFile, Stored: string): string;
+// A path stored in FromOwner as ToOwner, the same file saved there, is to
+// store it, as TPatternSources.MoveOwner
+function MovedSourcePath(const Stored, FromOwner, ToOwner: string; const FromFiles, ToFiles: array of string): string;
 // A stored path with '/' between its parts, '.' left out and each '..' taking
 // away the part before it, where there is one: the key of a TSourceFiles
 function NormalSourcePath(const Path: string): string;
@@ -184,6 +188,22 @@ begin
   Folder := ExtractFileDir(OwnerFile);
   if (Result <> '') and (Result[1] <> PathDelim) and (ExtractFileDrive(Result) = '') and (Folder <> '') then
     Result := ConcatPaths([Folder, Result]);
+end;
+
+function MovedSourcePath(const Stored, FromOwner, ToOwner: string; const FromFiles, ToFiles: array of string): string;
+var
+  Path: string;
+  Index: integer;
+begin
+  Result := Stored;
+  if Stored = '' then
+    Exit;
+  Path := ExpandFileName(ResolveSourcePath(FromOwner, Stored));
+  for Index := 0 to High(FromFiles) do
+    if SameFileName(ExpandFileName(FromFiles[Index]), Path) then
+      Exit(StoredSourcePath(ToOwner, ToFiles[Index]));
+  if (FromOwner = '') or not SameFileName(ExtractFileDir(ExpandFileName(FromOwner)), ExtractFileDir(ExpandFileName(ToOwner))) then
+    Result := StoredSourcePath(ToOwner, Path);
 end;
 
 function NormalSourcePath(const Path: string): string;
@@ -608,34 +628,12 @@ end;
 
 procedure TPatternSources.MoveOwner(const FromOwner, ToOwner: string; const FromFiles, ToFiles: array of string);
 var
-  SameFolder: boolean;
-
-  procedure Move(var Stored: string);
-  var
-    Path: string;
-    Index: integer;
-  begin
-    if Stored = '' then
-      Exit;
-    Path := ExpandFileName(ResolveSourcePath(FromOwner, Stored));
-    for Index := 0 to High(FromFiles) do
-      if SameFileName(ExpandFileName(FromFiles[Index]), Path) then
-      begin
-        Stored := StoredSourcePath(ToOwner, ToFiles[Index]);
-        Exit;
-      end;
-    if not SameFolder then
-      Stored := StoredSourcePath(ToOwner, Path);
-  end;
-
-var
   Source: TPatternSource;
 begin
-  SameFolder := (FromOwner <> '') and SameFileName(ExtractFileDir(ExpandFileName(FromOwner)), ExtractFileDir(ExpandFileName(ToOwner)));
   for Source in FItems do
   begin
-    Move(Source.PatternFile);
-    Move(Source.MeasurementFile);
+    Source.PatternFile := MovedSourcePath(Source.PatternFile, FromOwner, ToOwner, FromFiles, ToFiles);
+    Source.MeasurementFile := MovedSourcePath(Source.MeasurementFile, FromOwner, ToOwner, FromFiles, ToFiles);
   end;
 end;
 

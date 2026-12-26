@@ -66,6 +66,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Editor.KeepTogether"/>
       </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.sourcescloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.SourcesCloud"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

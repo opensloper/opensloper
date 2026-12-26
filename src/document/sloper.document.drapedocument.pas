@@ -40,6 +40,9 @@ type
     FBefore, FDescription: string;
     // The files' stamps last time CheckSources saw them differ
     FPendingStamps: string;
+    // The move MovedText is to make
+    FMoveTo: string;
+    FMoveFrom, FMoveFiles: TStringArray;
     FOnChange: TNotifyEvent;
     FLastRefusal: string;
     FOnRefused: TNotifyEvent;
@@ -49,6 +52,7 @@ type
     function GetUndoDescription: string;
     procedure Restore(const Text: string);
     procedure Changed;
+    function MovedText(const Text: string): string;
   public
     constructor Create;
     destructor Destroy; override;
@@ -57,7 +61,14 @@ type
     // An empty file, with no name, as the app starts
     procedure NewEmpty;
     function Open(const FileName: string; out ErrorMessage: string): boolean;
+    // In another folder, the paths its files are recorded by lead from there
     function Save(const FileName: string; out ErrorMessage: string): boolean;
+    // The text to save it as in FileName, where each of FromFiles, which it
+    // uses, is the one of ToFiles at the same index. The drape stays as it is.
+    function TextFor(const FileName: string; const FromFiles, ToFiles: TStringArray): string;
+    // It was saved as Text, from TextFor with the same files. A change made
+    // since is not saved yet.
+    procedure SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray);
     // Reads the pattern files and the body's measurements again; not an undo step
     procedure Reload;
     // Call regularly: reads the sources again once a saved file has stopped
@@ -95,7 +106,7 @@ type
 implementation
 
 uses
-  Sloper.Core.FileCheck;
+  Sloper.Core.FileCheck, Sloper.Core.JSON;
 
 constructor TDrapeDocument.Create;
 begin
@@ -157,14 +168,64 @@ begin
 end;
 
 function TDrapeDocument.Save(const FileName: string; out ErrorMessage: string): boolean;
+var
+  Text: string;
 begin
-  Result := FDrape.SaveToFile(FileName, ErrorMessage);
+  Text := TextFor(FileName, nil, nil);
+  Result := WriteTextFileAtomic(FileName, Text, ErrorMessage);
   if Result then
-  begin
-    FSavedText := FDrape.SaveToText;
-    FHistory.EndMerging;
-    Changed;
+    SavedAs(FileName, Text, nil, nil);
+end;
+
+// Text, one of the drape or of a step before it, as saved where FMoveTo says
+function TDrapeDocument.MovedText(const Text: string): string;
+var
+  Moved: TDrape;
+  Reason: string;
+begin
+  Result := Text;
+  Moved := TDrape.Create;
+  try
+    if not Moved.LoadFromText(Text, Reason) then
+      Exit;
+    Moved.FileName := FDrape.FileName;
+    Moved.MoveTo(FMoveTo, FMoveFrom, FMoveFiles);
+    Result := Moved.SaveToText;
+  finally
+    FreeAndNil(Moved);
   end;
+end;
+
+function TDrapeDocument.TextFor(const FileName: string; const FromFiles, ToFiles: TStringArray): string;
+begin
+  FMoveTo := FileName;
+  FMoveFrom := FromFiles;
+  FMoveFiles := ToFiles;
+  Result := MovedText(FDrape.SaveToText);
+end;
+
+procedure TDrapeDocument.SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray);
+var
+  Moves: boolean;
+begin
+  Moves := (Length(FromFiles) > 0) or (FDrape.FileName = '') or not
+    SameFileName(ExtractFileDir(ExpandFileName(FDrape.FileName)), ExtractFileDir(ExpandFileName(FileName)));
+  if Moves then
+  begin
+    FMoveTo := FileName;
+    FMoveFrom := FromFiles;
+    FMoveFiles := ToFiles;
+    FHistory.ChangeAll(@MovedText);
+    if FChangeOpen then
+      FBefore := MovedText(FBefore);
+    FDrape.MoveTo(FileName, FromFiles, ToFiles);
+    FDrape.LoadSources;
+  end
+  else
+    FDrape.FileName := FileName;
+  FSavedText := Text;
+  FHistory.EndMerging;
+  Changed;
 end;
 
 procedure TDrapeDocument.Reload;

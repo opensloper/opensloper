@@ -203,6 +203,9 @@ type
     procedure TestChangeOverALimitRefused;
     procedure TestNewEmptyStartsClean;
     procedure TestSaveAndOpen;
+    // Saved in another folder, it still finds its pattern and its body's
+    // measurements, and so do its earlier steps
+    procedure TestSaveInAnotherFolder;
     procedure TestOpenFailureSaysWhy;
     // A changed pattern is read again once it reads the same twice running
     procedure TestWatchWaitsForAStableFile;
@@ -212,7 +215,7 @@ type
 implementation
 
 uses
-  Classes, Math, Sloper.Core.FileLimits, Sloper.Core.JSON, Sloper.Core.Formula;
+  Classes, Math, FileUtil, Sloper.Core.FileLimits, Sloper.Core.JSON, Sloper.Core.Formula;
 
 function PolylineLength3(const Points: TVec3Array): double;
 var
@@ -2000,18 +2003,8 @@ begin
 end;
 
 procedure TTestDrapeDocument.TearDown;
-var
-  Found: TSearchRec;
 begin
-  if FindFirst(ConcatPaths([FFolder, '*']), faAnyFile, Found) = 0 then
-  begin
-    repeat
-      if (Found.Name <> '.') and (Found.Name <> '..') then
-        DeleteFile(ConcatPaths([FFolder, Found.Name]));
-    until FindNext(Found) <> 0;
-    FindClose(Found);
-  end;
-  RemoveDir(FFolder);
+  DeleteDirectory(FFolder, False);
 end;
 
 procedure TTestDrapeDocument.Change(Sender: TObject);
@@ -2086,6 +2079,50 @@ begin
     AssertEquals('sources read', '', Document.Drape.Sources[0].LoadError);
     AssertFalse('not modified', Document.Modified);
     AssertFalse('no undo', Document.CanUndo);
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestDrapeDocument.TestSaveInAnotherFolder;
+var
+  Document: TDrapeDocument;
+  FileName, Reason: string;
+
+  procedure CheckFound(const Msg: string);
+  var
+    Problem: TDrapeProblem;
+  begin
+    AssertEquals(Msg + ': pattern', '', Document.Drape.Sources[0].LoadError);
+    for Problem in Document.Drape.Problems do
+      AssertEquals(Msg + ': ' + Problem.Text, 0, Pos('skirt.slm', Problem.Text));
+  end;
+
+begin
+  ForceDirectories(ConcatPaths([FFolder, 'there']));
+  FileName := ConcatPaths([FFolder, 'there', 'mine.sdrape']);
+  Document := TDrapeDocument.Create;
+  try
+    Document.NewForPattern(CopiedPattern);
+    Document.BeginChange('Body');
+    Document.Drape.Body.MeasurementFile := 'skirt.slm';
+    Document.Drape.LoadBody;
+    AssertTrue('a step', Document.EndChange);
+    Document.BeginChange('Gap');
+    Document.Drape.Gap := 12;
+    AssertTrue('another', Document.EndChange);
+    AssertTrue(Reason, Document.Save(FileName, Reason));
+    AssertEquals('../skirt-block.sloper', Document.Drape.Sources[0].PatternFile);
+    AssertEquals('../skirt.slm', Document.Drape.Body.MeasurementFile);
+    AssertFalse('saved', Document.Modified);
+    CheckFound('saved');
+    Document.Undo;
+    AssertTrue('not as saved', Document.Modified);
+    CheckFound('undone');
+    Document.Redo;
+    AssertFalse('as saved', Document.Modified);
+    AssertTrue(Reason, Document.Open(FileName, Reason));
+    CheckFound('opened');
   finally
     FreeAndNil(Document);
   end;
