@@ -106,7 +106,7 @@ type
 implementation
 
 uses
-  Sloper.Core.FileCheck, Sloper.Core.JSON;
+  Sloper.Core.FileCheck, Sloper.Core.JSON, Sloper.Core.UserFiles;
 
 constructor TDrapeDocument.Create;
 begin
@@ -172,7 +172,7 @@ var
   Text: string;
 begin
   Text := TextFor(FileName, nil, nil);
-  Result := WriteTextFileAtomic(FileName, Text, ErrorMessage);
+  Result := WriteUserFile(FileName, Text, ErrorMessage);
   if Result then
     SavedAs(FileName, Text, nil, nil);
 end;

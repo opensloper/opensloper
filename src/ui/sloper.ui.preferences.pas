@@ -133,13 +133,25 @@ resourcestring
   rsPreferencesCloudSigningOut = 'Signing out...';
   rsPreferencesCloudNote = 'A site that keeps your files for you, such as example.com. You sign in on its own page in your ' +
     'browser, once for all the apps, and it is told this computer''s name. Your files there are in each app''s Files tab.';
+  rsPreferencesBackup = 'Backup';
+  rsPreferencesBackups = 'Back up open files automatically';
+  rsPreferencesBackupVersions = 'Versions to keep';
+  rsPreferencesBackupFolder = 'Folder';
+  rsPreferencesBackupChoose = 'Choose...';
+  rsPreferencesBackupStandard = 'Use the standard folder';
+  rsPreferencesBackupNote = 'When you save over a file, the version it replaces is kept in this folder, up to the number of ' +
+    'versions for each file. Each is an ordinary file: to use one, copy it beside the original and open it there.';
+  rsPreferencesBackupPrivate = 'Backups can hold body measurements, so choose a folder others cannot see. ' +
+    'In another folder, the apps keep to one of their own, opensloper-backups.';
+  rsPreferencesBackupRefused = 'Backups cannot be kept in "%s": %s';
+  rsPreferencesBackupNotMoved = 'New backups go to the folder you chose, but not all the earlier ones were moved there. %s';
 
 implementation
 
 uses
   SysUtils, Math, LCLIntf, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Spin, ButtonPanel, Buttons, Dialogs, Sloper.Core.Measurements,
   Sloper.Core.Units, Sloper.Core.Draft, Sloper.Editor.PropertyText, Sloper.UI.Spacing, Sloper.UI.MaterialGrid,
-  Sloper.Assistant.Key, Sloper.Net.Account, Sloper.Output.BlenderRun, Types;
+  Sloper.Assistant.Key, Sloper.Core.Backups, Sloper.Net.Account, Sloper.UI.EarlierVersions, Sloper.Output.BlenderRun, Types;
 
 const
   // The page's width; the tree's is added
@@ -186,6 +198,15 @@ type
     FKeyEdit, FBlenderEdit: TEdit;
     FBlenderFound: TLabel;
     FHostEdit: TEdit;
+    FBackupsBox: TCheckBox;
+    FVersionsEdit: TFloatSpinEdit;
+    // Shows FBackupFolder, or the standard folder for ''
+    FBackupFolderEdit: TEdit;
+    FBackupStandardButton: TButton;
+    FBackupFolder: string;
+    // As last read or saved
+    FBackupFolderSaved: string;
+    FBackupPage: TTreeNode;
     FAccountButton, FCodeButton: TButton;
     FAccountLabel: TLabel;
     // The address in the settings file, as last read or saved
@@ -228,6 +249,13 @@ type
     procedure BuildGarmentGroup(Host: TScrollBox);
     procedure BuildClaudeGroup(Host: TScrollBox);
     procedure BuildCloudGroup(Host: TScrollBox);
+    procedure BuildBackupGroup(AppNode: TTreeNode);
+    procedure ShowBackupFolder(const Folder: string);
+    procedure BackupChooseClick(Sender: TObject);
+    procedure BackupStandardClick(Sender: TObject);
+    // False, said and with its page shown, when backups cannot be kept in a folder newly chosen
+    function BackupFolderUsable: boolean;
+    procedure MoveToBackupFolder(const Folder: string);
     procedure StartAccount(Task: TAccountAction);
     procedure AccountDone(Task: TAccountAction; const Status: TAccountStatus);
     procedure AccountClick(Sender: TObject);
@@ -477,6 +505,7 @@ begin
   AddNote(Group, rsPreferencesUnitNote);
   BuildClaudeGroup(Host);
   BuildCloudGroup(AddChildPage(AppNode, rsPreferencesCloud));
+  BuildBackupGroup(AppNode);
 end;
 
 procedure TPreferencesDialog.BuildDesignPages;
@@ -642,6 +671,94 @@ begin
   AddNote(Group, rsPreferencesCloudNote);
 end;
 
+procedure TPreferencesDialog.BuildBackupGroup(AppNode: TTreeNode);
+var
+  Host: TScrollBox;
+  Group: TGroupBox;
+  Rows: TPanel;
+  Choose: TButton;
+begin
+  Host := AddChildPage(AppNode, rsPreferencesBackup);
+  FBackupPage := AppNode.GetLastChild;
+  Group := AddGroup(Host, rsPreferencesBackup);
+  FBackupsBox := TCheckBox.Create(Self);
+  FBackupsBox.Caption := rsPreferencesBackups;
+  StackIn(Group, FBackupsBox);
+  Rows := AddRows(Group);
+  FVersionsEdit := NewSpin(0, MAX_BACKUP_VERSIONS, 1, 0);
+  AddRow(Rows, rsPreferencesBackupVersions, FVersionsEdit);
+  FBackupFolderEdit := TEdit.Create(Self);
+  FBackupFolderEdit.ReadOnly := True;
+  FBackupFolderEdit.ShowHint := True;
+  AddRow(Rows, rsPreferencesBackupFolder, FBackupFolderEdit);
+  Choose := TButton.Create(Self);
+  Choose.Caption := rsPreferencesBackupChoose;
+  Choose.AutoSize := True;
+  Choose.OnClick := @BackupChooseClick;
+  AddRow(Rows, '', Choose);
+  FBackupStandardButton := TButton.Create(Self);
+  FBackupStandardButton.Caption := rsPreferencesBackupStandard;
+  FBackupStandardButton.AutoSize := True;
+  FBackupStandardButton.OnClick := @BackupStandardClick;
+  AddRow(Rows, '', FBackupStandardButton);
+  AddNote(Group, rsPreferencesBackupNote);
+  AddNote(Group, rsPreferencesBackupPrivate);
+end;
+
+procedure TPreferencesDialog.ShowBackupFolder(const Folder: string);
+begin
+  FBackupFolder := Folder;
+  if Folder = '' then
+    FBackupFolderEdit.Text := StandardBackupFolder
+  else
+    FBackupFolderEdit.Text := Folder;
+  // The whole path, which may be longer than the box
+  FBackupFolderEdit.Hint := FBackupFolderEdit.Text;
+  FBackupStandardButton.Enabled := Folder <> '';
+end;
+
+procedure TPreferencesDialog.BackupChooseClick(Sender: TObject);
+var
+  Dialog: TSelectDirectoryDialog;
+begin
+  Dialog := TSelectDirectoryDialog.Create(Self);
+  try
+    Dialog.InitialDir := FBackupFolder;
+    if Dialog.Execute then
+      ShowBackupFolder(Dialog.FileName);
+  finally
+    FreeAndNil(Dialog);
+  end;
+end;
+
+procedure TPreferencesDialog.BackupStandardClick(Sender: TObject);
+begin
+  ShowBackupFolder('');
+end;
+
+// One set before is not refused, or no other preference could be changed
+// while its disk is out
+function TPreferencesDialog.BackupFolderUsable: boolean;
+var
+  Reason: string;
+begin
+  Result := (FBackupFolder = FBackupFolderSaved) or CheckChosenBackupFolder(FBackupFolder, Reason);
+  if Result then
+    Exit;
+  FTree.Selected := FBackupPage;
+  MessageDlg(Format(rsPreferencesBackupRefused, [FBackupFolderEdit.Text, Reason]), mtError, [mbOK], 0);
+end;
+
+procedure TPreferencesDialog.MoveToBackupFolder(const Folder: string);
+var
+  OldFolder, Reason: string;
+begin
+  OldFolder := FBackupFolderSaved;
+  FBackupFolderSaved := Folder;
+  if (Folder <> OldFolder) and not MoveBackups(OldFolder, Folder, Reason) then
+    MessageDlg(Format(rsPreferencesBackupNotMoved, [Reason]), mtWarning, [mbOK], 0);
+end;
+
 destructor TPreferencesDialog.Destroy;
 begin
   if OpenDialog = Self then
@@ -789,6 +906,8 @@ var
   Preferences: TPreferences;
   Reason: string;
 begin
+  if not BackupFolderUsable then
+    Exit(False);
   Preferences := ReadPreferences;
   if not SaveKey(Reason) then
     MessageDlg(Format(rsPreferencesKeyNotSaved, [Reason]), mtError, [mbOK], 0);
@@ -797,6 +916,7 @@ begin
   begin
     FHostShown := Preferences.HostAddress;
     FApplied(Preferences);
+    MoveToBackupFolder(Preferences.BackupFolder);
   end
   else
     MessageDlg(Format(rsPreferencesNotSaved, [Reason]), mtError, [mbOK], 0);
@@ -1002,6 +1122,10 @@ begin
   FFramesEdit.Value := Preferences.DrapeFrames;
   FHostShown := Preferences.HostAddress;
   FHostEdit.Text := FHostShown;
+  FBackupsBox.Checked := Preferences.Backups;
+  FVersionsEdit.Value := Preferences.BackupVersions;
+  FBackupFolderSaved := Preferences.BackupFolder;
+  ShowBackupFolder(FBackupFolderSaved);
   StartAccount(acCheck);
   FSquareBox.ItemIndex := 0;
   FMeasuredUnit := Preferences.MeasureUnit;
@@ -1033,6 +1157,9 @@ begin
   Result.BlenderProgram := Trim(FBlenderEdit.Text);
   Result.DrapeSpacing := EnsureRange(FSpacingEdit.Value, MIN_DRAPE_SPACING, MAX_DRAPE_SPACING);
   Result.HostAddress := Trim(FHostEdit.Text);
+  Result.Backups := FBackupsBox.Checked;
+  Result.BackupFolder := FBackupFolder;
+  Result.BackupVersions := EnsureRange(Round(FVersionsEdit.Value), 0, MAX_BACKUP_VERSIONS);
   Result.DrapeFrames := EnsureRange(Round(FFramesEdit.Value), MIN_DRAPE_FRAMES, MAX_DRAPE_FRAMES);
 end;
 

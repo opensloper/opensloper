@@ -92,6 +92,11 @@ type
     DrapeFrames: integer;
     // The host whose cloud storage the apps sign in to; '' for none
     HostAddress: string;
+    // Whether the desktop apps keep backups, where ('' for the standard
+    // folder), and how many earlier versions of each file
+    Backups: boolean;
+    BackupFolder: string;
+    BackupVersions: integer;
   end;
 
 const
@@ -99,6 +104,8 @@ const
   // The host filled in for a new user. None until a host offers the desktop
   // apps cloud storage, or Sign in… would lead nowhere (issue #520)
   DEFAULT_HOST_ADDRESS = '';
+  DEFAULT_BACKUP_VERSIONS = 5;
+  MAX_BACKUP_VERSIONS = 10;
   DEFAULT_NAME_COLUMN_SHARE = 0.45;
   DEFAULT_LABEL_MODE = lmContextual;
   DEFAULT_GRID_STEPS: TGridSteps = (5, 0.5, 0.125);
@@ -283,6 +290,9 @@ begin
   Result.DrapeSpacing := DEFAULT_DRAPE_SPACING;
   Result.DrapeFrames := DEFAULT_DRAPE_FRAMES;
   Result.HostAddress := DEFAULT_HOST_ADDRESS;
+  Result.Backups := True;
+  Result.BackupFolder := '';
+  Result.BackupVersions := DEFAULT_BACKUP_VERSIONS;
 end;
 
 function RoleDisplayColor(Role: TEdgeRole; const Style: TRoleDisplayStyle): string;
@@ -585,6 +595,12 @@ begin
     Preferences.DrapeFrames := Whole;
   if GetJSONString(Obj, 'hostAddress', TextValue) then
     Preferences.HostAddress := Trim(TextValue);
+  if GetJSONBoolean(Obj, 'backups', Flag) then
+    Preferences.Backups := Flag;
+  if GetJSONString(Obj, 'backupFolder', TextValue) then
+    Preferences.BackupFolder := TextValue;
+  if GetJSONInteger(Obj, 'backupVersions', Whole) and (Whole >= 0) and (Whole <= MAX_BACKUP_VERSIONS) then
+    Preferences.BackupVersions := Whole;
 end;
 
 function PreferencesFromText(const Text: string): TPreferences;
@@ -651,6 +667,10 @@ begin
     // Also when emptied, once there is a default to empty
     if Preferences.HostAddress <> DEFAULT_HOST_ADDRESS then
       Obj.Add('hostAddress', Preferences.HostAddress);
+    Obj.Add('backups', Preferences.Backups);
+    if Preferences.BackupFolder <> '' then
+      Obj.Add('backupFolder', Preferences.BackupFolder);
+    Obj.Add('backupVersions', Preferences.BackupVersions);
     if Length(MachineProfiles) > 0 then
       Obj.Add('machineProfiles', MachineProfilesToJSON(MachineProfiles));
     if Length(OutputProfiles) > 0 then

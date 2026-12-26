@@ -27,7 +27,7 @@ unit Sloper.Core.Measurements;
 interface
 
 uses
-  SysUtils, Generics.Collections, fpjson, Sloper.Core.Units, Sloper.Core.FileVersions;
+  SysUtils, Generics.Collections, fpjson, Sloper.Core.Units, Sloper.Core.FileVersions, Sloper.Core.UserFiles;
 
 const
   MEASUREMENT_FORMAT = 'measurements';
@@ -164,9 +164,10 @@ type
 function ChangeMeasurementInFile(const FileName, Key: string; Value: double; const Description: string;
   out Change: TMeasurementChange; out ErrorMessage: string; const Size: string = ''; KeepDescription: boolean = False): boolean;
 // As ChangeMeasurementInFile for several keys at once, read once and written
-// once: either every edit is made or, on failure, none is.
+// once: either every edit is made or, on failure, none is. Kind is what the
+// write is to the user.
 function ChangeMeasurementsInFile(const FileName: string; const Edits: TMeasurementEditArray;
-  out Changes: TMeasurementChangeArray; out ErrorMessage: string; const Size: string = ''): boolean;
+  out Changes: TMeasurementChangeArray; out ErrorMessage: string; const Size: string = ''; Kind: TUserWrite = uwSave): boolean;
 // The same for a file's contents, given as Text, giving NewText, for a set
 // that is not on disk
 function ChangeMeasurementsInText(const Text: string; const Edits: TMeasurementEditArray;
@@ -817,13 +818,13 @@ begin
 end;
 
 function ChangeMeasurementsInFile(const FileName: string; const Edits: TMeasurementEditArray;
-  out Changes: TMeasurementChangeArray; out ErrorMessage: string; const Size: string): boolean;
+  out Changes: TMeasurementChangeArray; out ErrorMessage: string; const Size: string; Kind: TUserWrite): boolean;
 var
   Text, NewText: string;
 begin
   Changes := nil;
   Result := ReadTextFile(FileName, Text, ErrorMessage) and ChangeMeasurementsInText(Text, Edits, Changes, NewText,
-    ErrorMessage, Size) and WriteTextFileAtomic(FileName, NewText, ErrorMessage);
+    ErrorMessage, Size) and WriteUserFile(FileName, NewText, ErrorMessage, Kind);
   if not Result then
     Changes := nil;
 end;
@@ -1038,7 +1039,7 @@ var
 begin
   MeasurementSet := TMeasurementSet.Create;
   try
-    Result := WriteTextFileAtomic(FileName, MeasurementSet.SaveToText, ErrorMessage);
+    Result := WriteUserFile(FileName, MeasurementSet.SaveToText, ErrorMessage);
   finally
     FreeAndNil(MeasurementSet);
   end;

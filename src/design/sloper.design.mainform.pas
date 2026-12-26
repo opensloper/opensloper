@@ -37,7 +37,7 @@ uses
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
   Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel,
-  Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.DocumentCloud, Sloper.UI.CloudTab;
+  Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.DocumentCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab;
 
 type
 
@@ -150,6 +150,7 @@ type
     // Files tab
     FCloud: TPatternCloud;
     FCloudTab: TCloudTab;
+    FVersions: TEarlierVersions;
     FSideSplitter: TSplitter;
     FCanvasPanel: TPanel;
     FMaterials: TMaterialsPanel;
@@ -1843,6 +1844,7 @@ begin
   FreeAndNil(FAppLink);
   // Stops answering Claude before anything it would touch goes
   FreeAndNil(FAutomation);
+  FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
   SaveSettings;
@@ -1976,6 +1978,8 @@ begin
   // Another pattern, or one drawn on: there is something to work on now
   if dcObjectsReplaced in Changes then
     FSidePanel.GiveWay;
+  if [dcFile, dcObjectsReplaced] <= Changes then
+    FVersions.DocumentOpened;
   if dcFile in Changes then
     UpdateTitle;
   UpdateMenus;
@@ -2287,6 +2291,7 @@ end;
 
 procedure TMainForm.CreateCloud;
 begin
+  FVersions := TEarlierVersions.Create(@CloudSay, @UserPreferences);
   FCloud := TPatternCloud.Create(FDocument);
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;

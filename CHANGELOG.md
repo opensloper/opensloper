@@ -35,6 +35,7 @@ Changed, Fixed and Removed under each version.
 - For a pattern, layout or drape in cloud storage, the desktop apps choose its measurement file, the patterns to add and the pattern to import variables from in cloud storage too, with **On this computer...** for a file of your own (#521).
 - The desktop measurements app no longer loses a value you are still typing when you press Ctrl+S (#521).
 - Files written by other programs with letters as `\u` codes, as Python writes them, are read correctly. Two such letters side by side, as é and 中, or one before an emoji, could lose the second (#521).
+- The desktop apps keep earlier versions of your files. When you save over a pattern, measurement file, layout or drape on this computer, the version it replaces is kept in a backup folder, 5 for each file. **Edit → Preferences → General → Backup** turns this off, or changes the number (0 to 10) or the folder. To use an earlier version, copy it beside the original and open it there (#531).
 
 ## 0.15.0 — 2026-12-21
 

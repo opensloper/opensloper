@@ -188,7 +188,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.PatternCheck, Sloper.Core.FileCheck;
+  Sloper.Core.JSON, Sloper.Core.UserFiles, Sloper.Core.PatternCheck, Sloper.Core.FileCheck;
 
 const
   NEW_KEY_STEM = 'measurement';
@@ -335,7 +335,7 @@ begin
     Exit(False);
   end;
   Text := SnapshotText;
-  Result := WriteTextFileAtomic(AFileName, Text, ErrorMessage);
+  Result := WriteUserFile(AFileName, Text, ErrorMessage);
   if Result then
     SavedAs(AFileName, Text);
 end;

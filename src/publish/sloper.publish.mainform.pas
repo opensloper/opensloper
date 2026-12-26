@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
   Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs,
-  Sloper.UI.FilesPanel, Sloper.UI.LayoutCloud, Sloper.UI.CloudTab, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
+  Sloper.UI.FilesPanel, Sloper.UI.LayoutCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
   Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
@@ -43,6 +43,7 @@ type
     // The layout and cloud storage, and the tab's part of it
     FCloud: TLayoutCloud;
     FCloudTab: TCloudTab;
+    FVersions: TEarlierVersions;
     // A working copy given on the command line, opened once the window is up
     FFirstCopy: string;
     // Where the dialogs that write files start
@@ -482,6 +483,7 @@ begin
   FreeAndNil(FAppLink);
   // Stops a question in progress, which works on the document
   FAssistant.Host := nil;
+  FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
   FreeAndNil(FDocument);
@@ -828,6 +830,7 @@ end;
 procedure TPublishForm.CreateCloud;
 begin
   FLastFolder := TAppPaths.DefaultDocumentsDir;
+  FVersions := TEarlierVersions.Create(@ShowStatus, @UserPreferences);
   FCloud := TLayoutCloud.Create(FDocument);
   FCloud.OnAsk := @AskLayoutQuestion;
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
