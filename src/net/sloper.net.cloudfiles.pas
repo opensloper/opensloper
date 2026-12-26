@@ -58,6 +58,9 @@ type
     // Keeps Text, which the cloud has as Version of the file, holding first.
     // LocalFile is its path here.
     function Write(const Home: TCloudHome; const Text, Version: string; out LocalFile, ErrorMessage: string): boolean;
+    // The same for a file as it was some time ago, when no copy is here: one
+    // another window keeps is as new, or newer
+    function WriteMissing(const Home: TCloudHome; const Text, Version: string; out LocalFile, ErrorMessage: string): boolean;
     // For a file the cloud no longer has; nothing when it is not here
     procedure Remove(const Home: TCloudHome);
   end;
@@ -443,6 +446,24 @@ begin
   finally
     FreeAndNil(List);
   end;
+end;
+
+function TCloudFiles.WriteMissing(const Home: TCloudHome; const Text, Version: string; out LocalFile, ErrorMessage: string): boolean;
+var
+  Kept: TCloudHome;
+begin
+  LocalFile := '';
+  // Held first, so that another window closing does not empty the folder
+  if not IsStoragePath(Home.Path) then
+    ErrorMessage := Format(rsStorageBadPath, [Home.Path])
+  else if Hold(ErrorMessage) then
+  begin
+    LocalFile := CloudLocalFile(Home);
+    if FileExists(LocalFile) and FindCloudHome(LocalFile, Kept) and (Kept.Path = Home.Path) then
+      Exit(True);
+    Exit(Write(Home, Text, Version, LocalFile, ErrorMessage));
+  end;
+  Result := False;
 end;
 
 procedure TCloudFiles.Remove(const Home: TCloudHome);

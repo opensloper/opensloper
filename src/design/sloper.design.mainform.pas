@@ -37,7 +37,8 @@ uses
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
   Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel,
-  Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.DocumentCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab;
+  Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.DocumentCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
+  Sloper.Core.Backups, Sloper.UI.WorkKeeper, Sloper.UI.WorkDialog;
 
 type
 
@@ -164,6 +165,8 @@ type
     FProblemsList: TProblemsPanel;
     FNewSetDialog: TSaveDialog;
     FMeasurementWatch: TTimer;
+    FKeeper: TWorkKeeper;
+    FKeeperTimer: TTimer;
     FOpenSetAction: TAction;
     // The Materials dialog's list width, kept in the settings
     FMaterialSplit: integer;
@@ -192,6 +195,13 @@ type
     procedure ShowCloudTab;
     procedure ShowFilesTab;
     function AskCloud(Question: TCloudQuestion; const FileName: string): boolean;
+    procedure CreateKeeper;
+    procedure KeeperTick(Sender: TObject);
+    function HasUnsavedWork: boolean;
+    function GetUnsavedWork(out Work: TUnsavedWork): boolean;
+    function OpenUnsavedWork(const Work: TUnsavedWork; out ErrorMessage: string): boolean;
+    procedure OfferWork(Data: PtrInt);
+    function OpenOfferedWork(const Found: TFoundWork; out ErrorMessage: string): boolean;
     procedure CloudOpening;
     procedure CloudOpened;
     function CloudReady(Waiting: boolean): boolean;
@@ -598,6 +608,7 @@ begin
   ApplyPreferences;
   CanvasToolChange(nil);
   ShowHost;
+  CreateKeeper;
   FDocument.AddListener(@DocumentChanged);
   StatusBar.OnResize := @StatusBarResize;
   StatusBar.OnMouseUp := @StatusBarMouseUp;
@@ -688,6 +699,7 @@ begin
   FPreferences := Preferences;
   ApplyPreferences;
   ShowHost;
+  FKeeper.PreferencesChanged;
   // The key is saved with them
   AssistantKeyChanged;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
@@ -713,6 +725,7 @@ begin
   FPreferences := UserPreferences;
   ApplyPreferences;
   ShowHost;
+  FKeeper.PreferencesChanged;
   PreferencesSavedElsewhere;
   // Another design window may have saved the key with them
   AssistantKeyChanged;
@@ -1844,9 +1857,12 @@ begin
   FreeAndNil(FAppLink);
   // Stops answering Claude before anything it would touch goes
   FreeAndNil(FAutomation);
+  // What is not saved is left to be offered, unless the user closed the window
+  FKeeperTimer.Enabled := False;
   FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
+  FreeAndNil(FKeeper);
   SaveSettings;
   FreeAndNil(FSettings);
   // The tour, canvas and panels listen to the document, so they let go first
@@ -1886,6 +1902,8 @@ begin
     OpenFile(PatternFile)
   else if UserTourHintWanted then
     FTour.ShowFirstHint;
+  // Once the window is up
+  Application.QueueAsyncCall(@OfferWork, 0);
   if Automate then
     StartAutomation;
   FCanvas.SetFocus;
@@ -1968,6 +1986,10 @@ end;
 procedure TMainForm.FormCloseQuery(Sender: TObject; var CanClose: boolean);
 begin
   CanClose := ConfirmDiscard;
+  // Saved, or not wanted. If the window then stays after all, as when a
+  // shutdown is called off, the next tick begins again.
+  if CanClose then
+    FKeeper.Settled;
 end;
 
 procedure TMainForm.DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
@@ -1980,6 +2002,7 @@ begin
     FSidePanel.GiveWay;
   if [dcFile, dcObjectsReplaced] <= Changes then
     FVersions.DocumentOpened;
+  FKeeper.DocumentChanged;
   if dcFile in Changes then
     UpdateTitle;
   UpdateMenus;
@@ -2073,7 +2096,13 @@ begin
   if FDocument.FileName = '' then
     Result := rsUntitled
   else if FCloud.IsOpen then
-    Result := Format(rsFileInCloud, [ExtractFileName(FDocument.FileName), FCloud.Account.StorageName])
+  begin
+    Result := FCloud.Account.StorageName;
+    // Work opened from a backup, before the host has been asked
+    if Result = '' then
+      Result := FCloud.OpenHome.Origin;
+    Result := Format(rsFileInCloud, [ExtractFileName(FDocument.FileName), Result]);
+  end
   else
     Result := ExtractFileName(FDocument.FileName);
 end;
@@ -2246,6 +2275,8 @@ begin
     Exit(FCloudTab.Save);
   if (FDocument.FileName = '') or FCloud.SetInCloud then
     Exit(SaveAs);
+  if FDocument.ReplacesOther and not AskReplaceChanged(DisplayName) then
+    Exit(False);
   Result := FDocument.SaveToFile(FDocument.FileName, Err);
   if Result then
     FRecent.Remember(FDocument.FileName)
@@ -2334,6 +2365,72 @@ begin
   else if FDocument.Pattern.ObjectCount > 0 then
     Suggested := rsUntitled;
   FCloudTab.ShowDocument(Suggested, FDocument.Modified);
+end;
+
+procedure TMainForm.CreateKeeper;
+begin
+  FKeeper := TWorkKeeper.Create(baDesign, @UserPreferences);
+  FKeeper.OnUnsaved := @HasUnsavedWork;
+  FKeeper.OnGetWork := @GetUnsavedWork;
+  FKeeper.OnOpenWork := @OpenUnsavedWork;
+  FKeeper.OnSay := @CloudSay;
+  FCloud.OnKeepWork := @FKeeper.KeepNow;
+  FKeeperTimer := TTimer.Create(Self);
+  FKeeperTimer.Interval := KEEP_TICK_MS;
+  FKeeperTimer.OnTimer := @KeeperTick;
+end;
+
+procedure TMainForm.KeeperTick(Sender: TObject);
+begin
+  FKeeper.Tick;
+end;
+
+function TMainForm.HasUnsavedWork: boolean;
+begin
+  Result := FDocument.Modified;
+end;
+
+function TMainForm.GetUnsavedWork(out Work: TUnsavedWork): boolean;
+begin
+  Result := FCloud.GetWork(Work);
+  Work.Name := rsUntitled;
+  if FDocument.FileName <> '' then
+    Work.Name := ExtractFileName(FDocument.FileName)
+  else if Work.Cloud.Path <> '' then
+    Work.Name := ExtractFileName(SetDirSeparators(Work.Cloud.Path));
+end;
+
+function TMainForm.OpenUnsavedWork(const Work: TUnsavedWork; out ErrorMessage: string): boolean;
+begin
+  FTour.Finish;
+  Result := FCloud.OpenWork(Work, ErrorMessage);
+  if not Result then
+    Exit;
+  FCanvas.SelectNone;
+  FCanvas.RestoreView;
+end;
+
+// What a crash left, to be opened or not
+procedure TMainForm.OfferWork(Data: PtrInt);
+begin
+  if not OfferUnsavedWork(Self, baDesign, FPreferences.BackupFolder, @OpenOfferedWork) then
+    Exit;
+  if FCloud.IsOpen then
+    CloudOpened
+  else if FDocument.MeasurementError <> '' then
+    MessageDlg(Format(rsMeasurementsMissing, [FDocument.MeasurementError]), mtWarning, [mbOK], 0);
+end;
+
+function TMainForm.OpenOfferedWork(const Found: TFoundWork; out ErrorMessage: string): boolean;
+begin
+  ErrorMessage := '';
+  // The file the app was started with may have been worked on by an assistant
+  Result := ConfirmDiscard;
+  if not Result then
+    Exit;
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
+  Result := FKeeper.Open(Found, ErrorMessage);
 end;
 
 procedure TMainForm.CloudOpening;

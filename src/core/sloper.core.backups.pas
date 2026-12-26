@@ -121,6 +121,9 @@ function BackupHash(const Text: string): string;
 // The work of App that windows which crashed left on this computer, newest
 // first: in the standard folder and in Chosen, when it is not ''
 function FindUnsavedWork(App: TBackupApp; const Chosen: string): TFoundWorkArray;
+// Whether the file Work came from has other contents now than it was based on.
+// False when it is gone, or was never on this computer.
+function WorkFileChanged(const Work: TUnsavedWork): boolean;
 // Deletes Found for good. False when another window has it.
 function DiscardUnsavedWork(const Found: TFoundWork; out ErrorMessage: string): boolean;
 
@@ -584,6 +587,14 @@ procedure DeleteBackupFile(const Path: string);
 begin
   DeleteFile(Path);
   DeleteFile(Path + NEW_FILE_SUFFIX);
+end;
+
+function WorkFileChanged(const Work: TUnsavedWork): boolean;
+var
+  There, Err: string;
+begin
+  // One that cannot be read may hold anything
+  Result := (Work.FileName <> '') and FileExists(Work.FileName) and not (ReadTextFile(Work.FileName, There, Err) and (BackupHash(There) = Work.BaseHash));
 end;
 
 function DiscardUnsavedWork(const Found: TFoundWork; out ErrorMessage: string): boolean;

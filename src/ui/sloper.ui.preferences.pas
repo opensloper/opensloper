@@ -141,6 +141,8 @@ resourcestring
   rsPreferencesBackupStandard = 'Use the standard folder';
   rsPreferencesBackupNote = 'When you save over a file, the version it replaces is kept in this folder, up to the number of ' +
     'versions for each file. Each is an ordinary file: to use one, copy it beside the original and open it there.';
+  rsPreferencesBackupUnsaved = 'In the design app, work you have not saved is backed up every 5 minutes while there are changes, ' +
+    'and offered at the next start if the app or the computer stops.';
   rsPreferencesBackupPrivate = 'Backups can hold body measurements, so choose a folder others cannot see. ' +
     'In another folder, the apps keep to one of their own, opensloper-backups.';
   rsPreferencesBackupRefused = 'Backups cannot be kept in "%s": %s';
@@ -701,6 +703,7 @@ begin
   FBackupStandardButton.AutoSize := True;
   FBackupStandardButton.OnClick := @BackupStandardClick;
   AddRow(Rows, '', FBackupStandardButton);
+  AddNote(Group, rsPreferencesBackupUnsaved);
   AddNote(Group, rsPreferencesBackupNote);
   AddNote(Group, rsPreferencesBackupPrivate);
 end;

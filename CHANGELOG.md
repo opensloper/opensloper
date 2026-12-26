@@ -36,6 +36,7 @@ Changed, Fixed and Removed under each version.
 - The desktop measurements app no longer loses a value you are still typing when you press Ctrl+S (#521).
 - Files written by other programs with letters as `\u` codes, as Python writes them, are read correctly. Two such letters side by side, as é and 中, or one before an emoji, could lose the second (#521).
 - The desktop apps keep earlier versions of your files. When you save over a pattern, measurement file, layout or drape on this computer, the version it replaces is kept in a backup folder, 5 for each file. **Edit → Preferences → General → Backup** turns this off, or changes the number (0 to 10) or the folder. To use an earlier version, copy it beside the original and open it there (#531).
+- The desktop design app backs up work you have not saved, every 5 minutes while there are changes and just before each save to cloud storage. If the app or the computer stops, it offers the work when you next start it, to open or discard. The backup is made on this computer, so it works offline too, and your own file is changed only when you save. **Edit → Preferences → General → Backup** turns it off (#531).
 
 ## 0.15.0 — 2026-12-21
 

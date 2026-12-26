@@ -26,7 +26,7 @@ unit Sloper.UI.PatternCloud;
 interface
 
 uses
-  SysUtils, Sloper.Core.Measurements, Sloper.Document.PatternDocument, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask,
+  SysUtils, Sloper.Core.Backups, Sloper.Core.Measurements, Sloper.Document.PatternDocument, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask,
   Sloper.UI.DocumentCloud;
 
 type
@@ -69,6 +69,12 @@ type
     // Saves the pattern on this computer, with a copy of a set that is in the
     // cloud beside it. Declined when the user does not want that.
     function SaveHere(const FileName: string; out ErrorMessage: string; out Declined: boolean): boolean;
+    // The pattern as a backup keeps it, with the files that would be gone after
+    // a crash. False in the middle of a change. Its name is the window's.
+    function GetWork(out Unsaved: TUnsavedWork): boolean;
+    // Opens work a backup kept, not saved, without asking the host. On failure
+    // the open pattern is unchanged.
+    function OpenWork(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
     property OnAsk: TCloudAskEvent read FOnAsk write FOnAsk;
     // Returns once Work is cwNone, with the window's messages handled meanwhile
     property OnWait: TCloudWaitEvent read FOnWait write FOnWait;
@@ -214,6 +220,7 @@ begin
     Exit;
   end;
   FText := FDocument.TextWithMeasurements(FReference);
+  KeepWork;
   FWorker.Save(FTarget, FText);
 end;
 
@@ -302,6 +309,74 @@ begin
     if ErrorMessage = '' then
       ErrorMessage := rsCloudStopped;
   end;
+end;
+
+function TPatternCloud.GetWork(out Unsaved: TUnsavedWork): boolean;
+var
+  SetFile: string;
+  Used: TBackupFile;
+begin
+  Unsaved := Default(TUnsavedWork);
+  Result := not FDocument.ChangeOpen;
+  if not Result then
+    Exit;
+  Unsaved.Cloud := WorkPlace;
+  SetFile := FDocument.MeasurementPath;
+  // As it is sent, but with what was changed since
+  if Sending then
+  begin
+    Unsaved.Text := FDocument.TextWithMeasurements(FReference);
+    if FSetFile <> '' then
+      SetFile := FSetFile;
+  end
+  else
+    Unsaved.Text := FDocument.SnapshotText;
+  if Unsaved.Cloud.Host <> '' then
+    AddCopy(Unsaved, CloudLocalFile(CloudHome(Unsaved.Cloud.Host, Unsaved.Cloud.User, Unsaved.Cloud.Path)))
+  else if not InCloudFolder(FDocument.FileName) then
+  begin
+    Unsaved.FileName := FDocument.FileName;
+    if FDocument.FileText <> '' then
+      Unsaved.BaseHash := BackupHash(FDocument.FileText);
+  end;
+  if FDocument.MeasurementsInMemory and not Sending then
+  begin
+    if not Assigned(FDocument.Measurements) then
+      Exit;
+    Used := Default(TBackupFile);
+    Used.Path := FDocument.MeasurementPath;
+    Used.Text := FDocument.MeasurementText;
+    Unsaved.Files := [Used];
+  end
+  else if SetFile <> '' then
+    AddCopy(Unsaved, SetFile);
+end;
+
+function TPatternCloud.OpenWork(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
+var
+  Before: TCloudDocument;
+  FileName, SetText: string;
+begin
+  Result := False;
+  ErrorMessage := '';
+  if FWork <> cwNone then
+    Exit;
+  Before := FHome;
+  FileName := Unsaved.FileName;
+  SetText := '';
+  if PutBack(Unsaved, ErrorMessage) then
+  begin
+    if Unsaved.Cloud.Path <> '' then
+      FileName := FHome.LocalFile
+    // The one file such work has is a set held in memory
+    else if (Unsaved.Cloud.Host = '') and (Length(Unsaved.Files) > 0) then
+      SetText := Unsaved.Files[0].Text;
+    Result := FDocument.OpenUnsaved(FileName, Unsaved.Text, SetText, ErrorMessage);
+  end;
+  if Result then
+    FDocument.ReplacesOther := WorkFileChanged(Unsaved)
+  else
+    FHome := Before;
 end;
 
 // The set's file for a pattern in Folder on this computer, copied there when

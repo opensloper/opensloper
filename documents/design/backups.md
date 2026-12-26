@@ -1,6 +1,6 @@
 # Backups
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Being built (issue #531): the Preferences and earlier versions are there. Work not saved is not kept yet.
+Part of the [OpenSloper design](../opensloper-design-document.md). Being built (issue #531): the Preferences and earlier versions are there, and the design app keeps work not saved. The measurements, publish and drape apps do not yet.
 
 The desktop apps keep two things in a backup folder:
 
@@ -45,8 +45,8 @@ backups/
 
 **When it is written:**
 
-- Every 5 minutes, if the document has changes that are neither saved nor in the backup.
-- Just before each save to cloud storage.
+- Every 5 minutes, if the document has changes that are neither saved nor in the backup. The first comes 5 minutes after the first change. With nothing new, nothing is written.
+- Just before each save to cloud storage, as it is to be there. If that save fails, again as it still is.
 - Never during a drag or another open change. It waits for that to end.
 
 The user's own file is never written to. Edits not yet applied, as a value half typed, are not in it, nor is the undo history, nor what Blender made of a drape.
@@ -78,6 +78,7 @@ The app is in the file's name, so each app reads only its own, and one that cann
 - Those on this computer are only named, as they are still there after a crash.
 - Those of a cloud file are kept in `files`, with the cloud's own text of the document. The next app to start deletes the working copies a crash left, so they would be lost.
 - So is a measurement set held only in memory, as an example's.
+- A pattern never saved may use a set from the cloud. Its `cloud` then names only whose storage it is, with an empty `path`.
 
 ### Whose it is
 
@@ -101,8 +102,10 @@ At its start an app looks for work of its own kind whose lock is free. If there 
 Opened, it counts as not saved, and its backup stays until it is saved.
 
 - **Save goes to the file it came from.** If that file has changed since (`base`), the dialog says so, and the first Save asks before replacing it.
-- **A cloud file** opens without asking the host. Its working copies are written again from `files`, each with its version, and the work is opened over them. So it opens offline too, and saving never goes over a change made elsewhere ([Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps)).
+- **A cloud file** opens without asking the host. Its working copies are written again from `files`, each with its version, and the work is opened over them. A copy another window keeps is left, as it is as new or newer. So it opens offline too, and saving never goes over a change made elsewhere ([Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps)).
 - **A crash during a cloud save** may leave the file saved there. The backup written before the save records the hash of the text sent, so the next save finds out first, as after a lost answer.
+- **If it cannot be opened,** its backup stays, to be offered again.
+- **An assistant's save** over a file changed since is asked about too.
 - Work that cannot be read is listed with the reason, and can be discarded.
 
 ## Earlier versions
@@ -122,7 +125,7 @@ There is no command to restore one. Each is the file as it was, so the user copi
 
 ## Turning off, or another folder
 
-- **Turned off,** no backups are made. The backups of work in the open windows are deleted.
+- **Turned off,** no backups are made. The backups of work in the open windows are deleted. Work opened from a backup while they are off keeps that one until it is saved.
 - Earlier versions stay, as the user may still want them. So does work a crash left, which is still offered at the next start.
 - **Another folder:** the app with Preferences open moves the earlier versions and any work left by a crash. Each open window writes its own work to the new folder, then deletes the old one.
 - What cannot be moved stays where it is, and the app says so. A file of the same name there is never replaced.
@@ -150,7 +153,7 @@ One pull request each:
 
 1. `Sloper.Core.Backups`, with its tests (built).
 2. The Preferences section, and earlier versions in the four apps (built).
-3. Work not saved in the design app, with the dialog, for files on the computer and in the cloud.
+3. Work not saved in the design app, with the dialog, for files on the computer and in the cloud (built).
 4. The same in the measurements, publish and drape apps.
 5. The user guide.
 

@@ -87,7 +87,7 @@ resourcestring
 implementation
 
 uses
-  Controls, Dialogs, fpjson, Sloper.Core.JSON, Sloper.UI.PatternCloud;
+  Controls, Dialogs, fpjson, Sloper.Core.JSON, Sloper.UI.PatternCloud, Sloper.UI.SavePrompt;
 
 constructor TAutomation.Create(ADocument: TPatternDocument; AWindowState: TApiWindowState);
 begin
@@ -209,6 +209,8 @@ begin
   if not AssistantMayWrite(Document, Path, Reason) then
     raise EApiError.Create(RPC_REFUSED, Reason);
   PatternFile := Document.FileName;
+  if Document.ReplacesOther and SameFileName(ExpandFileName(PatternFile), Path) then
+    Exit(AskReplaceChanged(ExtractFileName(Path)));
   if (PatternFile <> '') and SameFileName(ExtractFileDir(ExpandFileName(PatternFile)), ExtractFileDir(Path)) then
     Exit(True);
   Result := QuestionDlg(Format(rsAssistantWriteTitle, [Who]), Format(rsAssistantWrite, [Who, Path]), mtWarning,
