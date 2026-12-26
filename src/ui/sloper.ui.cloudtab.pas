@@ -27,7 +27,8 @@ unit Sloper.UI.CloudTab;
 interface
 
 uses
-  Classes, SysUtils, Forms, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel;
+  Classes, SysUtils, Forms, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel,
+  Sloper.UI.RecentMenu, Sloper.Core.RecentFiles;
 
 type
   TCloudCheckEvent = function: boolean of object;
@@ -48,11 +49,16 @@ type
     // How the last work ended, for whoever waits for it
     FEnded: TCloudEnd;
     FWaiting: boolean;
+    FRecent: TRecentMenu;
+    FOpeningRecent: boolean;
     FOnDiscard, FOnSaveHere: TCloudCheckEvent;
     FOnReady: TCloudReadyEvent;
     FOnOpening, FOnOpened, FOnMerged, FOnShowTab, FOnAccount: TCloudNoticeEvent;
     FOnSay: TCloudSayEvent;
     FOnName: TCloudNameEvent;
+    procedure SetRecent(AValue: TRecentMenu);
+    procedure OpenRecent(const Recent: TRecentFile);
+    procedure Remember;
     procedure AppActivated(Sender: TObject);
     procedure ListFolder(Sender: TObject; const Folder: string);
     procedure Listed(const Outcome: TCloudResult);
@@ -63,6 +69,7 @@ type
     procedure WorkEnded(const Ended: TCloudEnd);
     procedure ShortCutKey(var Msg: TLMKey; var Handled: boolean);
     function OpenStarted(Started: boolean): boolean;
+    procedure SayNotOpened;
     function SaveAgain: boolean;
     function SaveOutcome(const Ended: TCloudEnd): boolean;
     function MergeAndSave: boolean;
@@ -95,6 +102,8 @@ type
     procedure SignIn;
     // How the last work ended
     property Ended: TCloudEnd read FEnded;
+    // The app's Open Recent, which then lists files in the cloud too
+    property RecentFiles: TRecentMenu read FRecent write SetRecent;
     // Whether changes to the open document may be dropped
     property OnDiscard: TCloudCheckEvent read FOnDiscard write FOnDiscard;
     // Settles what is typed and not in the document yet; False stops the save
@@ -123,7 +132,8 @@ resourcestring
 implementation
 
 uses
-  Controls, Dialogs, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.UI.Commands, Sloper.UI.CloudPrompts;
+  Controls, Dialogs, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
+  Sloper.UI.Commands, Sloper.UI.CloudPrompts;
 
 constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
 begin
@@ -153,7 +163,13 @@ begin
 end;
 
 procedure TCloudTab.SetHost(const Address, Extension: string; const AlsoOpens: string);
+var
+  Origin, Err: string;
 begin
+  if not HostOrigin(Address, Origin, Err) then
+    Origin := '';
+  if Assigned(FRecent) then
+    FRecent.Host := Origin;
   FCloud.Address := Address;
   FPanel.SetHost(Address, Extension, AlsoOpens);
 end;
@@ -281,14 +297,57 @@ begin
   Wait;
   Result := FEnded.Answer = haDone;
   if Result then
-    FOnOpened
-  else if FEnded.Answer <> haAborted then
   begin
-    MessageDlg(Format(rsCloudOpenFailed, [FEnded.Path, FEnded.Message]), mtError, [mbOK], 0);
-    // Where the user signs in
-    if FEnded.Answer = haSignedOut then
-      FOnShowTab;
+    Remember;
+    FOnOpened;
+  end
+  // One gone from Open Recent is taken off it
+  else if not (FOpeningRecent and (FEnded.Answer = haMissing)) then
+    SayNotOpened;
+end;
+
+procedure TCloudTab.SayNotOpened;
+begin
+  if FEnded.Answer = haAborted then
+    Exit;
+  MessageDlg(Format(rsCloudOpenFailed, [FEnded.Path, FEnded.Message]), mtError, [mbOK], 0);
+  // Where the user signs in
+  if FEnded.Answer = haSignedOut then
+    FOnShowTab;
+end;
+
+procedure TCloudTab.SetRecent(AValue: TRecentMenu);
+begin
+  FRecent := AValue;
+  FRecent.OnOpenCloud := @OpenRecent;
+end;
+
+procedure TCloudTab.OpenRecent(const Recent: TRecentFile);
+begin
+  if not FOnDiscard() then
+    Exit;
+  FOnOpening;
+  FOpeningRecent := True;
+  try
+    if not OpenStarted(FCloud.OpenAt(CloudHome(Recent.Host, Recent.User, Recent.Path))) and (FEnded.Answer = haMissing) then
+      FRecent.Forget(Recent);
+  finally
+    FOpeningRecent := False;
   end;
+end;
+
+// Not a document started for a file there, which has none of its own yet
+procedure TCloudTab.Remember;
+var
+  Recent: TRecentFile;
+begin
+  if not Assigned(FRecent) or not FCloud.IsOpen then
+    Exit;
+  Recent.Path := FCloud.OpenHome.Path;
+  Recent.Host := FCloud.OpenHome.Origin;
+  Recent.User := FCloud.OpenHome.User;
+  Recent.Storage := FCloud.Account.StorageName;
+  FRecent.RememberCloud(Recent);
 end;
 
 // The user can go on working, unless something has to be asked first
@@ -383,6 +442,7 @@ begin
   FFiles.Refresh;
   if Result then
   begin
+    Remember;
     if Ended.Restored then
       Said := Format(rsSavedPutBack, [SavedName])
     else if Ended.Message <> '' then

@@ -1428,6 +1428,7 @@ begin
   FCloud.OnAsk := @AskDrapeQuestion;
   FCloud.OnReplace := @AskReplaceFile;
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab.RecentFiles := FRecent;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;

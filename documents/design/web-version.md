@@ -708,7 +708,12 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 
 **Exports** (PDF, SVG, DXF and the draft) go to this computer. Their dialogs start in the last folder used, never in the working copy.
 
-**Recent files.** A cloud file is kept in `recent-files.json` as an object with `host`, `user` and `path`, beside the plain paths of files on the computer. The menu shows it with the host's name for its storage. Chosen signed out, it offers to sign in. It is not in the list while another host is set.
+**Recent files.** A cloud file is kept in `recent-files.json` as an object with `host`, `user`, `path` and `storage`, beside the plain paths of files on the computer.
+
+- `storage` is the host's name for its storage. The menu shows it, before the host is asked anything.
+- It is listed once it is opened or saved there, and not while another host is set. A layout or a drape only started for a cloud pattern is not listed until it is saved.
+- Chosen signed out, it says so and shows the tab with **Sign in…**. Another user's is refused, with whose it is.
+- One no longer there is taken off the list, as on disk. One that could not be reached stays.
 
 **Recovery.** The desktop apps keep no work in progress, for files on the computer either, so there is nothing to carry over. If they get it, a cloud file's home is kept with the work.
 
@@ -720,7 +725,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - What an assistant is told of file names is as now. The working copy's folder is never named.
 - `opensloper-cli` works on files on the computer only.
 
-**In the code.** Nothing in `src/core` or `src/document` learns of the cloud.
+**In the code.** Nothing in `src/core` or `src/document` learns of the cloud, but that `Sloper.Core.RecentFiles` keeps where a file there is.
 
 | Unit | Does |
 | --- | --- |
@@ -734,19 +739,18 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.UI.MeasurementCloud` | Built. The measurements app's: the version follows what the file watch takes in, and a change made elsewhere is merged |
 | `Sloper.UI.SourcesCloud` | Built. What the next two share: a document with the files it uses, a new one for a pattern there, and saving from the cloud to this computer |
 | `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | Built. The publish app's and the drape app's: each gives its document, and the drape app's saves a fit view |
-| `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, and what follows a save not done. What differs between the apps goes through events |
+| `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, and what follows a save not done, and Open Recent. What differs between the apps goes through events |
 | `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file is to hold it too |
 | `Sloper.UI.CloudPrompts` | Built. The wait with Stop, the box for a save not done, and the questions about a measurement file |
 | `Sloper.Editor.KeepTogether` | Built. Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
 
 **Not built yet in the design app:**
 
-- Cloud files in Recent files.
 - The dialog for choosing a second file. Measurements… and importing variables choose on this computer. A set chosen so is offered to be saved beside the pattern with the next save.
 
-**Not built yet in the publish app:** cloud files in Recent files, and the dialog for choosing a second file. Add pattern… and Choose measurements… choose on this computer, and what is chosen is offered to be saved beside the layout with the next save.
+**Not built yet in the publish app:** the dialog for choosing a second file. Add pattern… and Choose measurements… choose on this computer, and what is chosen is offered to be saved beside the layout with the next save.
 
-**Not built yet in the drape app:** the same two, for Add pattern… and the body's measurements.
+**Not built yet in the drape app:** the same, for Add pattern… and the body's measurements.
 
 **A layout or a drape started for a cloud pattern** has no file yet. Ctrl+S opens the name box in the pattern's folder, as on the web. The toolbar's Save asks where on this computer. Closing the window and choosing to save it saves it beside the pattern, and one already there of its name is not replaced.
 

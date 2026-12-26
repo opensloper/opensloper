@@ -22,7 +22,8 @@
 // straight back, rather than keeping a copy that would overwrite the others'.
 // A portable install keeps the files inside its own folder relative to it, so
 // the list still works when the drive it is on gets another letter or mount
-// point. No LCL dependency.
+// point. A file kept in a host's cloud storage is listed by where it is there.
+// No LCL dependency.
 unit Sloper.Core.RecentFiles;
 
 {$mode ObjFPC}{$H+}
@@ -39,17 +40,26 @@ const
   MAX_RECENT_FILES = 10;
 
 type
+  TRecentFile = record
+    // On this computer the full path, else the path in the cloud storage of
+    // User at Host, an origin; Storage is what the host calls it
+    Path: string;
+    Host, User, Storage: string;
+  end;
+
+  TRecentFileArray = array of TRecentFile;
+
   TRecentFiles = class
   private
-    FLists: array[TRecentList] of TStringArray;
+    FLists: array[TRecentList] of TRecentFileArray;
     FNewerVersion: boolean;
     FBase: string;
-    function GetFiles(List: TRecentList): TStringArray;
+    function GetFiles(List: TRecentList): TRecentFileArray;
   public
     procedure Clear;
-    // Puts FileName first, as a full path, moving it up if it is already listed
-    procedure Add(List: TRecentList; const FileName: string);
-    procedure Remove(List: TRecentList; const FileName: string);
+    // Puts Recent first, moving it up if it is already listed
+    procedure Add(List: TRecentList; const Recent: TRecentFile);
+    procedure Remove(List: TRecentList; const Recent: TRecentFile);
     procedure ClearList(List: TRecentList);
     function SaveToText: string;
     // On failure the lists are empty and ErrorMessage says why
@@ -57,7 +67,7 @@ type
     // A missing file is empty lists, not an error
     function LoadFromFile(const FileName: string; out ErrorMessage: string): boolean;
     function SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
-    property Files[List: TRecentList]: TStringArray read GetFiles;
+    property Files[List: TRecentList]: TRecentFileArray read GetFiles;
     // The last load found a file from a newer version, which is not overwritten
     property NewerVersion: boolean read FNewerVersion;
     // Files inside this folder are saved relative to it, and read back
@@ -65,18 +75,25 @@ type
     property Base: string read FBase write FBase;
   end;
 
+// A file on this computer, by its full path
+function RecentFileHere(const FileName: string): TRecentFile;
+// What the menu calls Files[Index]: its name, with its folder when another
+// has the same name, and its storage when it is in the cloud
+function RecentCaption(const Files: TRecentFileArray; Index: integer): string;
+
 // Read and change the list in StoreFile (TAppPaths.RecentFilesFile in the
 // apps), with files inside Base kept relative to it (TAppPaths.PortableRoot).
 // Recent files are a convenience, so a problem is never reported: a file that
 // cannot be read is replaced, except one from a newer version.
-function ReadRecentFiles(const StoreFile: string; List: TRecentList; const Base: string = ''): TStringArray;
-procedure RememberRecentFile(const StoreFile: string; List: TRecentList; const FileName: string; const Base: string = '');
-procedure ForgetRecentFile(const StoreFile: string; List: TRecentList; const FileName: string; const Base: string = '');
+function ReadRecentFiles(const StoreFile: string; List: TRecentList; const Base: string = ''): TRecentFileArray;
+procedure RememberRecentFile(const StoreFile: string; List: TRecentList; const Recent: TRecentFile; const Base: string = '');
+procedure ForgetRecentFile(const StoreFile: string; List: TRecentList; const Recent: TRecentFile; const Base: string = '');
 procedure ClearRecentFiles(const StoreFile: string; List: TRecentList; const Base: string = '');
 
 resourcestring
   rsRecentWrongFormat = 'This is not an OpenSloper recent files list';
   rsRecentNewerVersion = 'This file was made by a newer version of OpenSloper (file version %d)';
+  rsRecentInFolder = '%s  (%s)';
 
 implementation
 
@@ -90,6 +107,48 @@ const
   // Between the folders of a relative path in the file, on every platform
   SAVED_DELIM = '/';
   PARENT_FOLDER = '..';
+  // The members of a file in cloud storage
+  HOST_MEMBER = 'host';
+  USER_MEMBER = 'user';
+  PATH_MEMBER = 'path';
+  STORAGE_MEMBER = 'storage';
+
+function RecentFileHere(const FileName: string): TRecentFile;
+begin
+  Result := Default(TRecentFile);
+  Result.Path := ExpandFileName(FileName);
+end;
+
+function RecentCaption(const Files: TRecentFileArray; Index: integer): string;
+var
+  Other: integer;
+  Folder, Place: string;
+  Recent: TRecentFile;
+begin
+  Recent := Files[Index];
+  Result := ExtractFileName(Recent.Path);
+  Place := Recent.Storage;
+  for Other := 0 to High(Files) do
+    if (Other <> Index) and SameFileName(ExtractFileName(Files[Other].Path), Result) then
+    begin
+      Folder := ExtractFileDir(Recent.Path);
+      if (Recent.Host <> '') and (Folder <> '') then
+        Place := Place + SAVED_DELIM + Folder
+      else if Recent.Host = '' then
+        Place := Folder;
+      Break;
+    end;
+  if Place <> '' then
+    Result := Format(rsRecentInFolder, [Result, Place]);
+end;
+
+function SameRecent(const First, Second: TRecentFile): boolean;
+begin
+  if First.Host = '' then
+    Result := (Second.Host = '') and SameFileName(First.Path, Second.Path)
+  else
+    Result := (First.Host = Second.Host) and (First.User = Second.User) and (First.Path = Second.Path);
+end;
 
 // FileName relative to Base when it is inside it, else as it is
 function SavedName(const Base, FileName: string): string;
@@ -119,7 +178,7 @@ begin
     Result := Name;
 end;
 
-function TRecentFiles.GetFiles(List: TRecentList): TStringArray;
+function TRecentFiles.GetFiles(List: TRecentList): TRecentFileArray;
 begin
   Result := Copy(FLists[List]);
 end;
@@ -133,27 +192,22 @@ begin
   FNewerVersion := False;
 end;
 
-procedure TRecentFiles.Add(List: TRecentList; const FileName: string);
-var
-  FullName: string;
+procedure TRecentFiles.Add(List: TRecentList; const Recent: TRecentFile);
 begin
-  if FileName = '' then
+  if Recent.Path = '' then
     Exit;
-  FullName := ExpandFileName(FileName);
-  Remove(List, FullName);
-  Insert(FullName, FLists[List], 0);
+  Remove(List, Recent);
+  Insert(Recent, FLists[List], 0);
   if Length(FLists[List]) > MAX_RECENT_FILES then
     SetLength(FLists[List], MAX_RECENT_FILES);
 end;
 
-procedure TRecentFiles.Remove(List: TRecentList; const FileName: string);
+procedure TRecentFiles.Remove(List: TRecentList; const Recent: TRecentFile);
 var
   Index: integer;
-  FullName: string;
 begin
-  FullName := ExpandFileName(FileName);
   for Index := High(FLists[List]) downto 0 do
-    if SameFileName(FLists[List][Index], FullName) then
+    if SameRecent(FLists[List][Index], Recent) then
       Delete(FLists[List], Index, 1);
 end;
 
@@ -162,12 +216,38 @@ begin
   FLists[List] := nil;
 end;
 
+// Freed by the caller, as part of what it is added to
+function SavedCloudFile(const Recent: TRecentFile): TJSONObject;
+begin
+  Result := TJSONObject.Create;
+  Result.Add(HOST_MEMBER, Recent.Host);
+  Result.Add(USER_MEMBER, Recent.User);
+  Result.Add(PATH_MEMBER, Recent.Path);
+  Result.Add(STORAGE_MEMBER, Recent.Storage);
+end;
+
+// False for what is neither kind of file
+function LoadedFile(const Base: string; Saved: TJSONData; out Recent: TRecentFile): boolean;
+begin
+  Recent := Default(TRecentFile);
+  if Saved.JSONType = jtString then
+  begin
+    Result := Saved.AsString <> '';
+    if Result then
+      Recent := RecentFileHere(LoadedName(Base, Saved.AsString));
+    Exit;
+  end;
+  Result := (Saved is TJSONObject) and GetJSONString(TJSONObject(Saved), HOST_MEMBER, Recent.Host) and
+    GetJSONString(TJSONObject(Saved), USER_MEMBER, Recent.User) and GetJSONString(TJSONObject(Saved), PATH_MEMBER, Recent.Path) and
+    GetJSONString(TJSONObject(Saved), STORAGE_MEMBER, Recent.Storage) and (Recent.Host <> '') and (Recent.Path <> '');
+end;
+
 function TRecentFiles.SaveToText: string;
 var
   Obj: TJSONObject;
   Names: TJSONArray;
   List: TRecentList;
-  FileName: string;
+  Recent: TRecentFile;
 begin
   Obj := TJSONObject.Create;
   try
@@ -177,8 +257,11 @@ begin
     begin
       Names := TJSONArray.Create;
       Obj.Add(LIST_NAMES[List], Names);
-      for FileName in FLists[List] do
-        Names.Add(SavedName(FBase, FileName));
+      for Recent in FLists[List] do
+        if Recent.Host = '' then
+          Names.Add(SavedName(FBase, Recent.Path))
+        else
+          Names.Add(SavedCloudFile(Recent));
     end;
     Result := JSONToText(Obj);
   finally
@@ -193,6 +276,7 @@ var
   TextValue: string;
   Version, Index: integer;
   List: TRecentList;
+  Recent: TRecentFile;
 begin
   Clear;
   if not ParseJSONObject(Text, Obj, ErrorMessage) then
@@ -215,8 +299,8 @@ begin
       Names := Obj.Find(LIST_NAMES[List]);
       if Names is TJSONArray then
         for Index := TJSONArray(Names).Count - 1 downto 0 do
-          if (TJSONArray(Names)[Index].JSONType = jtString) and (TJSONArray(Names)[Index].AsString <> '') then
-            Add(List, LoadedName(FBase, TJSONArray(Names)[Index].AsString));
+          if LoadedFile(FBase, TJSONArray(Names)[Index], Recent) then
+            Add(List, Recent);
     end;
     Result := True;
   finally
@@ -250,7 +334,7 @@ begin
   Result := WriteTextFileAtomic(FileName, SaveToText, ErrorMessage);
 end;
 
-function ReadRecentFiles(const StoreFile: string; List: TRecentList; const Base: string): TStringArray;
+function ReadRecentFiles(const StoreFile: string; List: TRecentList; const Base: string): TRecentFileArray;
 var
   Recent: TRecentFiles;
   Reason: string;
@@ -268,7 +352,8 @@ end;
 type
   TRecentChange = (rcRemember, rcForget, rcClear);
 
-procedure ChangeRecentFiles(const StoreFile: string; List: TRecentList; Change: TRecentChange; const FileName, Base: string);
+procedure ChangeRecentFiles(const StoreFile: string; List: TRecentList; Change: TRecentChange; const Changed: TRecentFile;
+  const Base: string);
 var
   Recent: TRecentFiles;
   Reason: string;
@@ -281,8 +366,8 @@ begin
     if Recent.NewerVersion then
       Exit;
     case Change of
-      rcRemember: Recent.Add(List, FileName);
-      rcForget: Recent.Remove(List, FileName);
+      rcRemember: Recent.Add(List, Changed);
+      rcForget: Recent.Remove(List, Changed);
       rcClear: Recent.ClearList(List);
     end;
     Recent.SaveToFile(StoreFile, Reason);
@@ -291,19 +376,19 @@ begin
   end;
 end;
 
-procedure RememberRecentFile(const StoreFile: string; List: TRecentList; const FileName, Base: string);
+procedure RememberRecentFile(const StoreFile: string; List: TRecentList; const Recent: TRecentFile; const Base: string);
 begin
-  ChangeRecentFiles(StoreFile, List, rcRemember, FileName, Base);
+  ChangeRecentFiles(StoreFile, List, rcRemember, Recent, Base);
 end;
 
-procedure ForgetRecentFile(const StoreFile: string; List: TRecentList; const FileName, Base: string);
+procedure ForgetRecentFile(const StoreFile: string; List: TRecentList; const Recent: TRecentFile; const Base: string);
 begin
-  ChangeRecentFiles(StoreFile, List, rcForget, FileName, Base);
+  ChangeRecentFiles(StoreFile, List, rcForget, Recent, Base);
 end;
 
 procedure ClearRecentFiles(const StoreFile: string; List: TRecentList; const Base: string);
 begin
-  ChangeRecentFiles(StoreFile, List, rcClear, '', Base);
+  ChangeRecentFiles(StoreFile, List, rcClear, Default(TRecentFile), Base);
 end;
 
 end.
