@@ -52,6 +52,10 @@ type
     procedure RemoveFolder(const Folder: string);
     // '' when there is no such file
     function TextOf(const Path: string): string;
+    // Every file's path
+    function FileNames: TStringArray;
+    // How often a file was written, by the test or a request
+    property WriteCount: integer read FNextVersion;
     // Answers every storage request with this from now on; 0 for its own again
     procedure Force(Status: integer; const Answer: string);
   end;
@@ -143,6 +147,11 @@ begin
     Result := ''
   else
     Result := FTexts[Index];
+end;
+
+function TStandInStorage.FileNames: TStringArray;
+begin
+  Result := FPaths.ToStringArray;
 end;
 
 procedure TStandInStorage.Force(Status: integer; const Answer: string);

@@ -590,7 +590,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 
 ### Cloud files in the desktop apps
 
-The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Only the storage client (`Sloper.Net.Storage`) is built yet: the tab has only the examples. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). What needs no window is built: the storage client, the working copies, and opening and saving on a thread. No app uses it yet, so the tab has only the examples. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
@@ -616,8 +616,8 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - **Where:** `cloud/` in the cache folder (`TAppPaths.CacheDir`), then a folder for the account, named by a hash of the host's origin and the user, then the file's path in the cloud. So the references between files work as they are.
 - **Private:** folders are mode `0700` and files `0600`, as measurements are personal data. The cache folder is one that backups usually leave out.
 - **Shared by the apps.** Two windows with one file open have one working copy. A save in Design reaches Publish through the file watch it already has.
-- **Versions.** Beside the files, a list keeps each one's version and the SHA-256 of its text. An app takes a version only for the text it read, so a file written by another window meanwhile is never saved from the wrong version.
-- **When it goes.** Each window with a cloud file open holds a lock, which the system lets go if the app crashes. When the last window closes, `cloud/` is deleted. An app that starts and finds no lock held deletes what a crash left.
+- **Versions.** Beside each account's folder, a list keeps each file's version and the SHA-256 of its text. An app takes a version only for the text it read, so a file written by another window meanwhile is never saved from the wrong version.
+- **When it goes.** Each window with a cloud file open holds a lock (`cloud.lock`, beside the folder), which the system lets go if the app crashes. A program the app starts, as Blender, does not hold it. When the last window closes, `cloud/` is deleted. An app that starts and finds no lock held deletes what a crash left.
 - **Nothing else writes there.** A file changed by another program is not sent to the cloud; it is read from the cloud again. Save as in the toolbar refuses the folder.
 
 **Names from the host are untrusted.** A path becomes a place on the disk, so it is checked first:
@@ -710,8 +710,10 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | Unit | Does |
 | --- | --- |
 | `Sloper.Net.Storage` | Built. The storage API's requests (list, read, save), with `THostClient`'s checks. No files, no threads |
-| `Sloper.Net.CloudFiles` | The working copy: its folder, names, versions and locks, and which paths are in it |
-| `Sloper.Net.CloudTask` | Opening and saving on a thread, with the results on the main thread |
+| `Sloper.Net.CloudFiles` | Built. The working copy: its folder, names, versions and locks, and which paths are in it (`TCloudFiles`, a window's hold on it) |
+| `Sloper.Net.CloudSession` | Built. Opening a file with those it names, and saving one, each with its working copy. It settles a save that had no answer. No threads |
+| `Sloper.Net.CloudTask` | Built. A window's session on a thread, one request at a time, with the results on the main thread (`TCloudWorker`) |
+| `Sloper.Net.PrivateFiles` | Built. Files and folders only the user may read, for these and the key store |
 | `Sloper.Editor.KeepTogether` | Which files go with a save, and under what names. It is given the folder's list, so it needs no network |
 | `Sloper.UI.CloudBrowser` | The list with Up and the sign-in row, for the tab and the dialog, as the web's |
 

@@ -52,14 +52,10 @@ resourcestring
 implementation
 
 uses
-  SysUtils, fpjson, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Net.SystemStore;
+  SysUtils, fpjson, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Net.PrivateFiles, Sloper.Net.SystemStore;
 
 const
   HOST_KEY_FILE_NAME = 'host-keys';
-  {$IFDEF UNIX}
-  NEW_FILE_SUFFIX = '.new';
-  PRIVATE_FILE_MODE = &600;
-  {$ENDIF}
 
 var
   FolderOverride: string;
@@ -103,38 +99,6 @@ begin
   end;
   Result := ReadTextFile(HostKeyFile, Text, ErrorMessage) and ParseJSONObject(Text, Keys, ErrorMessage);
 end;
-
-// Through a new file and a rename, so it is never half written; the new file
-// is the user's only from the start
-function WritePrivateFile(const Path, Text: string; out ErrorMessage: string): boolean;
-{$IFDEF UNIX}
-var
-  NewPath: string;
-  Handle: cint;
-  Written: boolean;
-begin
-  ErrorMessage := '';
-  NewPath := Path + NEW_FILE_SUFFIX;
-  // Left by a program that ended half way
-  DeleteFile(NewPath);
-  Handle := fpOpen(NewPath, O_WRONLY or O_CREAT or O_EXCL, PRIVATE_FILE_MODE);
-  Result := Handle >= 0;
-  if Result then
-  begin
-    Written := fpWrite(Handle, Text[1], Length(Text)) = Length(Text);
-    Result := (fpClose(Handle) = 0) and Written and (fpRename(NewPath, Path) = 0);
-  end;
-  if not Result then
-  begin
-    ErrorMessage := Format(rsFileWrite, [Path, SysErrorMessage(fpGetErrno)]);
-    DeleteFile(NewPath);
-  end;
-end;
-  {$ELSE}
-begin
-  Result := WriteTextFileAtomic(Path, Text, ErrorMessage);
-end;
-{$ENDIF}
 
 function WriteKeys(Keys: TJSONObject; out ErrorMessage: string): boolean;
 begin

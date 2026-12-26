@@ -39,7 +39,8 @@ type
     FChallenge, FRedirectUri, FCode, FKey: string;
     FDiscovery, FTokenAnswer: string;
     FTokenStatus: integer;
-    FMovedTo: string;
+    FMovedTo, FUser: string;
+    FLoseAfter: integer;
     FNotOffered, FStall, FLoseAnswer: boolean;
     procedure Idle(Sender: TObject);
     procedure Connected(Sender: TObject; Data: TSocketStream);
@@ -77,6 +78,10 @@ type
     property Stall: boolean read FStall write FStall;
     // Do as asked, then hang up without answering, as a lost connection
     property LoseAnswer: boolean read FLoseAnswer write FLoseAnswer;
+    // The same for every request after this many; 0 for none
+    property LoseAfter: integer read FLoseAfter write FLoseAfter;
+    // Who the key belongs to; ada at first
+    property User: string read FUser write FUser;
   end;
 
 const
@@ -119,6 +124,7 @@ begin
   inherited Create(True);
   FLock := TCriticalSection.Create;
   FRequests := TStringList.Create;
+  FUser := 'ada';
   FServer := TInetServer.Create('127.0.0.1', 0);
   FServer.Listen;
   AddressLength := SizeOf(SocketAddress);
@@ -226,7 +232,7 @@ begin
   if not Allowed(Headers, Status, Result) then
     Exit;
   if (Method = 'GET') and (Request = 'session') then
-    Exit('{"user": "ada"}');
+    Exit('{"user": "' + FUser + '"}');
   Status := 404;
   Result := '{}';
 end;
@@ -300,7 +306,7 @@ begin
     Body := Copy(Received, HeadersEnd + 4, Length(Received));
     Parts := Received.Split([' ']);
     Reply := Answer(Parts[0], Parts[1], Headers, Body, Status);
-    if FLoseAnswer then
+    if FLoseAnswer or ((FLoseAfter > 0) and (RequestCount > FLoseAfter)) then
       Exit;
     Reply := Format('HTTP/1.1 %d Answer', [Status]) + LINE_BREAK + 'Content-Length: ' + IntToStr(Length(Reply)) + LINE_BREAK +
       'Location: ' + FMovedTo + Parts[1] + LINE_BREAK + 'Connection: close' + LINE_BREAK + LINE_BREAK + Reply;

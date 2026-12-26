@@ -1,0 +1,438 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// Cloud files as an app opens and saves them: listing a folder, opening a file
+// with the files it names, and saving one, each with its working copy
+// (Sloper.Net.CloudFiles). The design is in documents/design/web-version.md
+// (Cloud files in the desktop apps). It waits for the network, so an app runs
+// it through a TCloudWorker (Sloper.Net.CloudTask). No LCL dependency.
+unit Sloper.Net.CloudSession;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  SysUtils, Sloper.Net.Host, Sloper.Net.Storage, Sloper.Net.CloudFiles;
+
+type
+  TCloudAccount = record
+    Origin: string;
+    // Who is signed in; '' until the host has said
+    User: string;
+    StorageName: string;
+    // The host's page for the user's files, or ''
+    ManageUrl: string;
+  end;
+
+  // A file an app has open whose home is the cloud. The app keeps it with the
+  // document and gives it back to save.
+  TCloudDocument = record
+    Home: TCloudHome;
+    // The version the document is based on; '' for a file not saved there yet
+    Version: string;
+    // The working copy's path, once there is one
+    LocalFile: string;
+    // The hash of a text sent with no answer, so perhaps saved; '' for none
+    UnsureHash: string;
+  end;
+
+  TCloudOpened = record
+    Document: TCloudDocument;
+    Text: string;
+    // The files it names, and those that they name, that the cloud does not
+    // have or this computer cannot hold, as cloud paths or as written
+    Missing: TStringArray;
+  end;
+
+  // One request at a time; Abort may come from another thread
+  TCloudSession = class
+  private
+    FAddress: string;
+    FFiles: TCloudFiles;
+    FClient: TStorageClient;
+    FAccount: TCloudAccount;
+    FKey: string;
+    function Checked(Answer: THostAnswer): THostAnswer;
+    function SettleUnsure(var Document: TCloudDocument; const Hash: string; out Saved: boolean; out ErrorMessage: string): THostAnswer;
+  public
+    // AFiles is the window's hold on the working copies, and stays the caller's
+    constructor Create(AFiles: TCloudFiles);
+    destructor Destroy; override;
+    // Reads the key and asks the host who it is, unless both are known from
+    // before. Each of those below does this first.
+    function Connect(out ErrorMessage: string): THostAnswer;
+    function List(const Folder: string; out Listing: TStorageListing; out ErrorMessage: string): THostAnswer;
+    // The newest version of the file and of all it names. Nothing here is
+    // changed unless every one is read or known to be missing.
+    function Open(const Path: string; out Opened: TCloudOpened; out ErrorMessage: string): THostAnswer;
+    // Saves Text to the document's home, never over a version it is not based
+    // on. Document is brought up to date either way, and is to be kept: a
+    // save with no answer is settled by the next. Done with an ErrorMessage
+    // when the cloud has it but the working copy could not be written.
+    function Save(var Document: TCloudDocument; const Text: string; out Restored: boolean; out ErrorMessage: string): THostAnswer;
+    procedure Abort;
+    procedure Reset;
+    // The host's, as in the settings; '' for none. Not changed during a request.
+    property Address: string read FAddress write FAddress;
+    property Account: TCloudAccount read FAccount;
+  end;
+
+// A document to save for the first time: at Path, over Version of the file
+// there when the user agreed to replace it
+function NewCloudDocument(const Account: TCloudAccount; const Path: string; const Version: string = ''): TCloudDocument;
+// The files Text, the file at Path, names as it is written: a pattern's
+// measurement file, or a layout's or a drape's sources and measurement files
+function NamedFiles(const Path, Text: string): TStringArray;
+// The cloud path of a file named in the one at Path. False for one that
+// leads out of the storage, or a path on a disk.
+function ResolveNamedFile(const Path, FileName: string; out Resolved: string): boolean;
+
+resourcestring
+  rsCloudOtherUser = '%s belongs to %s on %s, who is not signed in';
+  rsCloudCopyNotKept = 'Saved in %s, but the copy on this computer could not be written: %s';
+
+implementation
+
+uses
+  fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.Version, Sloper.Net.Account, Sloper.Net.KeyStore;
+
+const
+  LAYOUT_FILE_EXT = '.slayout';
+  MEASUREMENT_FILE_MEMBER = 'measurementFile';
+
+type
+  TFetchedFile = record
+    Path, Text, Version: string;
+  end;
+
+  TFetchedFiles = array of TFetchedFile;
+
+procedure AddText(var List: TStringArray; const Text: string);
+var
+  Known: string;
+begin
+  for Known in List do
+    if Known = Text then
+      Exit;
+  Insert(Text, List, Length(List));
+end;
+
+function NewCloudDocument(const Account: TCloudAccount; const Path: string; const Version: string): TCloudDocument;
+begin
+  Result := Default(TCloudDocument);
+  Result.Home := CloudHome(Account.Origin, Account.User, Path);
+  Result.Version := Version;
+end;
+
+function NamedFiles(const Path, Text: string): TStringArray;
+var
+  Root: TJSONObject;
+  Named: TStringArray;
+  Err: string;
+
+  procedure AddMember(Data: TJSONData; const Member: string);
+  var
+    Value: string;
+  begin
+    if (Data is TJSONObject) and GetJSONString(TJSONObject(Data), Member, Value) and (Value <> '') then
+      AddText(Named, Value);
+  end;
+
+var
+  Sources: TJSONData;
+  Index: integer;
+  Extension: string;
+begin
+  Named := nil;
+  Extension := LowerCase(ExtractFileExt(Path));
+  // One that cannot be read names nothing: opening it says why
+  if (Extension <> MEASUREMENT_FILE_EXT) and ParseJSONObject(Text, Root, Err) then
+  try
+    if Extension = PATTERN_FILE_EXT then
+      AddMember(Root, MEASUREMENT_FILE_MEMBER)
+    else if (Extension = LAYOUT_FILE_EXT) or (Extension = DRAPE_EXTENSION) then
+    begin
+      Sources := Root.Find('sources');
+      if Sources is TJSONArray then
+        for Index := 0 to Sources.Count - 1 do
+        begin
+          AddMember(Sources.Items[Index], 'pattern');
+          AddMember(Sources.Items[Index], MEASUREMENT_FILE_MEMBER);
+        end;
+      AddMember(Root.Find('body'), MEASUREMENT_FILE_MEMBER);
+    end;
+  finally
+    FreeAndNil(Root);
+  end;
+  Result := Named;
+end;
+
+function ResolveNamedFile(const Path, FileName: string; out Resolved: string): boolean;
+var
+  Parts: TStringArray;
+  Part: string;
+begin
+  Resolved := '';
+  if FileName.StartsWith('/') then
+    Exit(False);
+  Parts := Path.Split(['/']);
+  SetLength(Parts, Length(Parts) - 1);
+  for Part in FileName.Split(['/']) do
+    if Part = '..' then
+    begin
+      if Length(Parts) = 0 then
+        Exit(False);
+      SetLength(Parts, Length(Parts) - 1);
+    end
+    else if Part <> '.' then
+      Insert(Part, Parts, Length(Parts));
+  Resolved := string.Join('/', Parts);
+  // Refuses the rest, as C:\sets\a.slm
+  Result := IsStoragePath(Resolved);
+end;
+
+constructor TCloudSession.Create(AFiles: TCloudFiles);
+begin
+  inherited Create;
+  FFiles := AFiles;
+  FClient := TStorageClient.Create(Default(THostInfo), '');
+end;
+
+destructor TCloudSession.Destroy;
+begin
+  FreeAndNil(FClient);
+  inherited Destroy;
+end;
+
+procedure TCloudSession.Abort;
+begin
+  FClient.Abort;
+end;
+
+procedure TCloudSession.Reset;
+begin
+  FClient.Reset;
+end;
+
+// Answer, with a key the host no longer takes removed and the account forgotten
+function TCloudSession.Checked(Answer: THostAnswer): THostAnswer;
+begin
+  Result := Answer;
+  if Answer <> haSignedOut then
+    Exit;
+  if FKey <> '' then
+    DropRefusedKey(FAccount.Origin, FKey);
+  FKey := '';
+  FAccount.User := '';
+end;
+
+function TCloudSession.Connect(out ErrorMessage: string): THostAnswer;
+var
+  Origin, Key: string;
+  Info: THostInfo;
+begin
+  if not HostOrigin(FAddress, Origin, ErrorMessage) then
+  begin
+    FAccount := Default(TCloudAccount);
+    FKey := '';
+    Exit(haRefused);
+  end;
+  // Each time, as another app may have signed in or out
+  if not ReadHostKey(Origin, Key, ErrorMessage) then
+    Exit(haRefused);
+  if (Key <> '') and (Key = FKey) and (Origin = FAccount.Origin) and (FAccount.User <> '') then
+    Exit(haDone);
+  FAccount := Default(TCloudAccount);
+  FAccount.Origin := Origin;
+  FKey := Key;
+  if Key = '' then
+  begin
+    ErrorMessage := rsAccountSignedOut;
+    Exit(haSignedOut);
+  end;
+  Result := FClient.Find(Origin, Info, ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  FAccount.StorageName := Info.StorageName;
+  FAccount.ManageUrl := Info.ManageUrl;
+  FClient.Host := Info;
+  FClient.Key := Key;
+  Result := Checked(FClient.Session(Info, Key, FAccount.User, ErrorMessage));
+end;
+
+function TCloudSession.List(const Folder: string; out Listing: TStorageListing; out ErrorMessage: string): THostAnswer;
+begin
+  Listing := Default(TStorageListing);
+  Result := Connect(ErrorMessage);
+  if Result = haDone then
+    Result := Checked(FClient.List(Folder, Listing, ErrorMessage));
+end;
+
+function TCloudSession.Open(const Path: string; out Opened: TCloudOpened; out ErrorMessage: string): THostAnswer;
+var
+  Fetched: TFetchedFiles;
+  Next: TFetchedFile;
+  Wanted, Gone: TStringArray;
+  Index: integer;
+  LocalFile, KindName, Unused: string;
+  MaxBytes: integer;
+
+// The files the one just read names, to read in turn
+  procedure AddNamed(const Reader: TFetchedFile);
+  var
+    FileName, Resolved: string;
+  begin
+    for FileName in NamedFiles(Reader.Path, Reader.Text) do
+      if not ResolveNamedFile(Reader.Path, FileName, Resolved) then
+        AddText(Opened.Missing, FileName)
+      else if not StorageFileLimit(Resolved, MaxBytes, KindName) or not CanKeepHere(Resolved, Unused) then
+        AddText(Opened.Missing, Resolved)
+      else
+        AddText(Wanted, Resolved);
+  end;
+
+begin
+  Opened := Default(TCloudOpened);
+  Fetched := nil;
+  Gone := nil;
+  Result := Connect(ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  if not CanKeepHere(Path, ErrorMessage) then
+    Exit(haRefused);
+  Wanted := [Path];
+  // Grows as each names others
+  Index := 0;
+  while Index < Length(Wanted) do
+  begin
+    Next.Path := Wanted[Index];
+    Result := Checked(FClient.Get(Next.Path, Next.Text, Next.Version, ErrorMessage));
+    if (Result = haMissing) and (Index > 0) then
+    begin
+      AddText(Opened.Missing, Next.Path);
+      AddText(Gone, Next.Path);
+    end
+    else if Result <> haDone then
+    begin
+      Opened := Default(TCloudOpened);
+      Exit;
+    end
+    else
+    begin
+      Insert(Next, Fetched, Length(Fetched));
+      AddNamed(Next);
+    end;
+    Inc(Index);
+  end;
+  Result := haDone;
+  // One an earlier opening left would be taken for the file
+  for Next.Path in Gone do
+    FFiles.Remove(CloudHome(FAccount.Origin, FAccount.User, Next.Path));
+  // The file itself last, once those it names are there
+  for Index := High(Fetched) downto 0 do
+    if not FFiles.Write(CloudHome(FAccount.Origin, FAccount.User, Fetched[Index].Path), Fetched[Index].Text,
+      Fetched[Index].Version, LocalFile, ErrorMessage) then
+    begin
+      Opened := Default(TCloudOpened);
+      Exit(haRefused);
+    end;
+  ErrorMessage := '';
+  Opened.Document := NewCloudDocument(FAccount, Path, Fetched[0].Version);
+  Opened.Document.LocalFile := LocalFile;
+  Opened.Text := Fetched[0].Text;
+end;
+
+// After a save with no answer: whether the cloud took it. haDone when that is
+// known; Saved when it has the very text Hash is of, to be saved now.
+function TCloudSession.SettleUnsure(var Document: TCloudDocument; const Hash: string; out Saved: boolean;
+  out ErrorMessage: string): THostAnswer;
+var
+  Text, Version, Found, KindName: string;
+  MaxBytes: integer;
+begin
+  Saved := False;
+  ErrorMessage := '';
+  // One the apps never read, as a fit view: the version alone protects it
+  if (Document.UnsureHash = '') or not StorageFileLimit(Document.Home.Path, MaxBytes, KindName) then
+  begin
+    Document.UnsureHash := '';
+    Exit(haDone);
+  end;
+  Result := Checked(FClient.Get(Document.Home.Path, Text, Version, ErrorMessage));
+  if Result = haMissing then
+    Result := haDone
+  else if Result = haDone then
+  begin
+    if not TextHash(Text, Found, ErrorMessage) then
+      Exit(haRefused);
+    if Found = Document.UnsureHash then
+    begin
+      Document.Version := Version;
+      Saved := Found = Hash;
+    end;
+  end;
+  if Result = haDone then
+  begin
+    Document.UnsureHash := '';
+    ErrorMessage := '';
+  end;
+end;
+
+function TCloudSession.Save(var Document: TCloudDocument; const Text: string; out Restored: boolean;
+  out ErrorMessage: string): THostAnswer;
+var
+  Hash, Err: string;
+  Saved: TStorageSave;
+  Already: boolean;
+begin
+  Restored := False;
+  Result := Connect(ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  Result := haRefused;
+  // Never to another person's storage by itself
+  if (Document.Home.Origin <> FAccount.Origin) or (Document.Home.User <> FAccount.User) then
+  begin
+    ErrorMessage := Format(rsCloudOtherUser, [Document.Home.Path, Document.Home.User, Document.Home.Origin]);
+    Exit;
+  end;
+  if not CanKeepHere(Document.Home.Path, ErrorMessage) or not TextHash(Text, Hash, ErrorMessage) then
+    Exit;
+  Result := SettleUnsure(Document, Hash, Already, ErrorMessage);
+  if Result <> haDone then
+    Exit;
+  if not Already then
+  begin
+    Result := Checked(FClient.Put(Document.Home.Path, Text, Document.Version, Saved, ErrorMessage));
+    if Saved.Unsure then
+      Document.UnsureHash := Hash;
+    if Result <> haDone then
+      Exit;
+    Document.Version := Saved.Version;
+    Restored := Saved.Restored;
+  end;
+  if not FFiles.Write(Document.Home, Text, Document.Version, Document.LocalFile, Err) then
+  begin
+    // Rather than one with the text from before
+    FFiles.Remove(Document.Home);
+    ErrorMessage := Format(rsCloudCopyNotKept, [FAccount.StorageName, Err]);
+  end;
+end;
+
+end.
