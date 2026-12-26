@@ -586,11 +586,11 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 | Design, Publish | The first of the side tabs |
 | Measurements | Side tabs: Body, with the figure and Add From the Catalogue, and Files. On a narrow screen the panel is under the table, its icons in a row, and folds away whole |
 | Drape viewer | Side tabs: Pieces, with the list and the flat map, and Files. On a narrow screen they are under the view. It only reads, so it has no Save, Save as… or Manage file… |
-| Desktop apps | Examples only; see [Design app](design-app.md). Cloud storage there is designed, not built: [Cloud files in the desktop apps](#cloud-files-in-the-desktop-apps) |
+| Desktop apps | See [Design app](design-app.md). Cloud storage is in the design app's; the others have the examples only: [Cloud files in the desktop apps](#cloud-files-in-the-desktop-apps) |
 
 ### Cloud files in the desktop apps
 
-The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). What needs no window is built: the storage client, the working copies, and opening and saving on a thread. No app uses it yet, so the tab has only the examples. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the design app's Files tab. The other apps' tabs have only the examples yet. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
@@ -714,8 +714,22 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.Net.CloudSession` | Built. Opening a file with those it names, and saving one, each with its working copy. It settles a save that had no answer. No threads |
 | `Sloper.Net.CloudTask` | Built. A window's session on a thread, one request at a time, with the results on the main thread (`TCloudWorker`) |
 | `Sloper.Net.PrivateFiles` | Built. Files and folders only the user may read, for these and the key store |
-| `Sloper.Editor.KeepTogether` | Which files go with a save, and under what names. It is given the folder's list, so it needs no network |
-| `Sloper.UI.CloudBrowser` | The list with Up and the sign-in row, for the tab and the dialog, as the web's |
+| `Sloper.UI.PatternCloud` | Built. The design window's opening and saving: a pattern with its measurement file, edits to that file, and saving from the cloud to this computer. What it asks goes through events, so tests run it without a window |
+| `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file is to hold it too |
+| `Sloper.UI.CloudPrompts` | Built. The wait with Stop, the box for a save not done, and the questions about a measurement file |
+| `Sloper.Editor.KeepTogether` | Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
+
+**Not built yet in the design app:**
+
+- Cloud files in Recent files.
+- The dialog for choosing a second file. Measurements… and importing variables choose on this computer. A set chosen so is offered to be saved beside the pattern with the next save.
+- Handing a cloud file to another app. Until the other apps have their part, **Publish…**, **Drape…** and **Edit in Measurements App…** say to save the pattern on this computer first.
+
+**Saving in the design app:**
+
+- A plain Save goes on while the user works. One that has to ask about the measurement file, Save as and Open wait, with a Stop button once they take longer than a moment.
+- Ctrl+S and Ctrl+Shift+S are the cloud's while the pattern's home is there. The menu and the toolbar then show no keys.
+- Whether a pattern changed during a save is told by comparing its text with the text sent.
 
 - Text both the web and the desktop show moves to `Sloper.Editor.Captions`, so it is written once.
 - Tests use a stand-in storage server beside the sign-in's stand-in host. They check each answer above, a lost answer, two windows on one file, a crash's leftovers and every kind of bad name.

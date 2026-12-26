@@ -43,6 +43,8 @@ type
 // them to Applied. A file that cannot be written is reported, and the dialog
 // stays open.
 procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
+// Asks for the code the host's page shows, as TAskCodeEvent says
+function AskSignInCode(const Problem: string; out Code: string): boolean;
 // Another app saved the preferences, or signed in or out: a dialog open in
 // this one shows the sign-in as it now is
 procedure PreferencesSavedElsewhere;
@@ -711,18 +713,23 @@ begin
   FAccountTask.UseTypedCode;
 end;
 
-function TPreferencesDialog.AskCode(const Problem: string; out Code: string): boolean;
+function AskSignInCode(const Problem: string; out Code: string): boolean;
 var
   Prompt: string;
 begin
-  // Also when the app could not listen, and the button was never used
-  FCodeAsked := True;
-  FCodeButton.Enabled := False;
   Prompt := rsPreferencesCloudCode;
   if Problem <> '' then
     Prompt := Problem + LineEnding + Prompt;
   Code := '';
   Result := InputQuery(rsPreferencesCloudCodeTitle, Prompt, Code);
+end;
+
+function TPreferencesDialog.AskCode(const Problem: string; out Code: string): boolean;
+begin
+  // Also when the app could not listen, and the button was never used
+  FCodeAsked := True;
+  FCodeButton.Enabled := False;
+  Result := AskSignInCode(Problem, Code);
 end;
 
 // Signing in keeps the host's address at once, as Cancel would otherwise

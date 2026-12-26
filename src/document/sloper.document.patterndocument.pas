@@ -50,6 +50,10 @@ type
   TDocumentChanges = set of TDocumentChange;
   TDocumentListener = procedure(Document: TPatternDocument; Changes: TDocumentChanges) of object;
   TDocumentClock = function: TDateTime of object;
+  // False leaves the file to the document. True with an ErrorMessage when the
+  // edits could not be made; SetText is the file's new contents.
+  TWriteMeasurementsEvent = function(const FileName, Size: string; const Edits: TMeasurementEditArray;
+    out Changes: TMeasurementChangeArray; out SetText, ErrorMessage: string): boolean of object;
 
   TCommand = class
   private
@@ -103,6 +107,7 @@ type
     FFileName: string;
     FUndo, FRedo: TCommandList;
     FSavedCount: integer;
+    FOnWriteMeasurements: TWriteMeasurementsEvent;
     FChangeOpen: boolean;
     FChangeDescription: string;
     FChangePrefix: string;
@@ -169,12 +174,22 @@ type
     function SnapshotText: string;
     // Counts the current contents as saved once the caller has written them
     procedure MarkSaved;
+    // The pattern file's contents with its set recorded as Reference, for a
+    // file elsewhere; nothing is changed
+    function TextWithMeasurements(const Reference: string): string;
+    // Text, which the caller took from the pattern before, has been written
+    // to FileName, now the pattern's file. ASetFile is the set's file from
+    // now on, holding the set as it is here; '' keeps the one it has. Changes
+    // made since Text was taken are left as not saved.
+    procedure SavedAs(const AFileName, ASetFile, Text: string);
     // Counts the pattern as not saved, as after work in progress is restored
     procedure MarkUnsaved;
     // Makes the set in FileName current, or none for ''. Not an undo step,
     // but the pattern records it, so the document becomes modified. On
     // failure the current set is kept.
     function UseMeasurements(const FileName: string; out ErrorMessage: string): boolean;
+    // As UseMeasurements, for another file of the set in use: the size stays
+    function ReplaceMeasurementsFile(const FileName: string; out ErrorMessage: string): boolean;
     // The same with the set's file given as Text. Reference is where the
     // pattern records it, relative to the pattern's folder with "/"; '' keeps
     // the one it has. Nothing is read or written for it: ChangeMeasurements
@@ -262,6 +277,9 @@ type
     // Full path, or '' for a pattern not saved yet
     property FileName: string read FFileName;
     property Modified: boolean read GetModified;
+    // Writes edits to the measurement file in place of the document, for one
+    // that is more than a file here
+    property OnWriteMeasurements: TWriteMeasurementsEvent read FOnWriteMeasurements write FOnWriteMeasurements;
     property ChangeOpen: boolean read FChangeOpen;
     // Counts the patterns the document has held: New and Open add one, so a
     // client that learned IDs and names can tell they belong to another
@@ -663,6 +681,44 @@ begin
   Result := SavePatternToText(FPattern);
 end;
 
+function TPatternDocument.TextWithMeasurements(const Reference: string): string;
+var
+  Before: string;
+begin
+  RequireNoChange;
+  Before := FPattern.MeasurementFile;
+  FPattern.MeasurementFile := Reference;
+  try
+    Result := SavePatternToText(FPattern);
+  finally
+    FPattern.MeasurementFile := Before;
+  end;
+end;
+
+procedure TPatternDocument.SavedAs(const AFileName, ASetFile, Text: string);
+var
+  Changes: TDocumentChanges;
+begin
+  Changes := [dcFile];
+  FFileName := ExpandFileName(AFileName);
+  if ASetFile <> '' then
+  begin
+    FMeasurementPath := ASetFile;
+    FMeasurementsInMemory := False;
+    Include(Changes, dcMeasurements);
+  end;
+  FPattern.MeasurementFile := MeasurementFileFor(FFileName);
+  // The save may end in the middle of a drag
+  if FChangeOpen or (SavePatternToText(FPattern) <> Text) then
+    FSavedCount := -1
+  else
+  begin
+    FSavedCount := FUndo.Count;
+    FMeasurementsChanged := False;
+  end;
+  Notify(Changes);
+end;
+
 procedure TPatternDocument.MarkUnsaved;
 begin
   // As after undoing past the last save: no state of the history is the saved one
@@ -707,6 +763,11 @@ begin
   if FMeasurementsInMemory then
   begin
     if not ChangeMeasurementsInText(FMeasurementText, Edits, Changes, SetText, ErrorMessage, Size) then
+      Exit(False);
+  end
+  else if Assigned(FOnWriteMeasurements) and FOnWriteMeasurements(FMeasurementPath, Size, Edits, Changes, SetText, ErrorMessage) then
+  begin
+    if ErrorMessage <> '' then
       Exit(False);
   end
   else if not ChangeMeasurementsInFile(FMeasurementPath, Edits, Changes, ErrorMessage, Size) or not ReadTextFile(FMeasurementPath, SetText, ErrorMessage) then
@@ -824,6 +885,18 @@ begin
     FreeAndNil(NewSet);
   end;
   Result := True;
+end;
+
+function TPatternDocument.ReplaceMeasurementsFile(const FileName: string; out ErrorMessage: string): boolean;
+var
+  Size: string;
+begin
+  Size := '';
+  if Assigned(FMeasurements) then
+    Size := FMeasurements.SizeName;
+  Result := UseMeasurements(FileName, ErrorMessage);
+  if Result and (Size <> '') then
+    SelectMeasurementSize(Size);
 end;
 
 // The path the set is kept under, from where the pattern records it: a pattern

@@ -70,53 +70,27 @@ resourcestring
   rsWriteRefused = 'OpenSloper was not allowed to write %s';
   // Saving over a file that changed since it was opened
   rsFileChanged = '%s has changed since it was opened. Open it again, or save your edits as a different file.';
-  // A file in cloud storage changed on the host's pages while it was open, or gone with its folder
-  rsFileGone = '%s was not saved: its folder is no longer in cloud storage, as it was moved, renamed or deleted there. ' +
-    'Save as to keep your work.';
-  rsFileChangedThere = '%s was not saved: it was changed in cloud storage since it was opened. Open that version, ' +
-    'or Save as to keep your work.';
-  rsOpenThatVersion = 'Open that version';
   // The cloud storage dialog, for a storage server the host offers
   rsCloudOpenTitle = 'Open from %s';
   rsCloudSaveTitle = 'Save to %s';
-  rsCloudSignedInAs = 'Signed in as %s';
   rsCloudSignInAbout = 'Sign in to open and save files in %s, then try again.';
   rsCloudSignIn = 'Sign in';
-  rsCloudTryAgain = 'Try again';
   rsCloudUnreachable = '%s cannot be reached. Try again, or use a file on this computer.';
   rsCloudSignedOut = '%s was not saved: you are no longer signed in to cloud storage. Sign in, then save again.';
   rsCloudNotReached = '%s was not saved: cloud storage cannot be reached. Save again when it can be, or use Save as… ' +
     'in the toolbar to keep your work on this computer.';
-  // The box that says a save was not done, over the reason
-  rsSaveFailedTitle = 'Not saved';
   rsCloudMissing = '%s is no longer in cloud storage';
-  rsCloudUp = 'Up';
-  rsCloudUpHint = 'The folder this one is in';
-  rsCloudEmpty = 'Nothing here yet';
-  rsCloudName = 'Name';
-  rsCloudOpen = 'Open';
-  rsCloudSave = 'Save';
-  rsCloudCancel = 'Cancel';
   rsCloudThisComputer = 'On this computer…';
   rsCloudThisComputerHint = 'Use a file on this computer instead';
-  rsCloudReplace = '%s is already there. Replace it?';
-  rsCloudManage = 'Manage files…';
   rsCloudManageHint = 'Open the cloud storage pages in a new tab, for folders, moving, deleting and earlier versions';
-  rsManageFile = 'Manage file…';
   rsManageFileHint = 'Open this file''s page in cloud storage in a new tab, for its earlier versions, moving and ' +
     'deleting';
-  rsCloudBadName = 'Give a name, without \ : * ? " < > | and without . or .. as a folder';
   // A cloud storage file a link to the app names (?open=)
   rsOpenAddressMissing = '%s was not opened: it is not in cloud storage';
   rsOpenAddressNoCloud = '%s was not opened: this site has no cloud storage';
   rsOpenAddressSignedOut = 'Sign in to cloud storage to open %s';
   rsOpenAddressUnreachable = '%s was not opened: cloud storage cannot be reached';
   // A pattern's measurement file, which cloud storage keeps in the pattern's folder
-  rsCloudSaveSet =
-    'In cloud storage the pattern needs its measurement file %s in its own folder. Save a copy there?';
-  rsCloudUseOtherSet = 'The pattern''s folder already has a different %s. Use that one for the pattern?';
-  rsCloudSaveSetAs = 'Save the pattern''s measurement file beside it as %s instead?';
-  rsCloudSetNotSaved = '%s was not saved: in cloud storage a pattern''s measurement file must be in its folder';
   rsCloudSetNotBeside = '%s is not in the pattern''s folder, so the pattern cannot be saved to cloud storage ' +
     'with it until it is';
   rsCloudFindSet =
@@ -191,13 +165,6 @@ resourcestring
   rsNotAPattern = '%s is not a pattern file (.sloper)';
   // The Files tab: cloud storage, where the host offers it, and the examples.
   // The host's name for its storage is filled in.
-  rsFilesOpenNow = 'Open now: %s';
-  rsFilesNoneOpen = 'No file from %s is open';
-  rsFilesSaveHint = 'Save to %s';
-  rsFilesSaveAsHint = 'Save to another file in %s, in the folder shown';
-  rsFileInCloud = '%s (%s)';
-  // Saved over a file gone from cloud storage, which made it again under its old name; more may follow
-  rsSavedPutBack = 'Saved %s. It had been moved, renamed or deleted in cloud storage, so it was put back';
   rsSavedInCloud = 'Saved %s in %s, where %s now saves it';
   rsSavedOnComputer = 'Saved %s on this computer, where %s now saves it';
   // A pattern saved on this computer whose measurement file is in cloud storage
@@ -433,21 +400,21 @@ begin
     Sloper.Editor.Captions.rsPaper, Sloper.API.WebText.rsPrintOpen, Sloper.API.WebText.rsPrintOpenHint,
     Sloper.API.WebText.rsPrintDownload, Sloper.API.WebText.rsPrintDownloadHint, Sloper.API.WebText.rsPrintClose,
     Sloper.API.WebText.rsPrintMaking, Sloper.API.WebText.rsPrintOpened, Sloper.API.WebText.rsPrintDownloaded,
-    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.API.WebText.rsFileGone,
-    Sloper.API.WebText.rsFileChangedThere, Sloper.API.WebText.rsOpenThatVersion, Sloper.API.WebText.rsCloudOpenTitle,
-    Sloper.API.WebText.rsCloudSaveTitle, Sloper.API.WebText.rsCloudSignedInAs, Sloper.API.WebText.rsCloudSignInAbout,
-    Sloper.API.WebText.rsCloudSignIn, Sloper.API.WebText.rsCloudTryAgain, Sloper.API.WebText.rsCloudUnreachable,
+    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsFileChanged, Sloper.Editor.Captions.rsFileGone,
+    Sloper.Editor.Captions.rsFileChangedThere, Sloper.Editor.Captions.rsOpenThatVersion, Sloper.API.WebText.rsCloudOpenTitle,
+    Sloper.API.WebText.rsCloudSaveTitle, Sloper.Editor.Captions.rsCloudSignedInAs, Sloper.API.WebText.rsCloudSignInAbout,
+    Sloper.API.WebText.rsCloudSignIn, Sloper.Editor.Captions.rsCloudTryAgain, Sloper.API.WebText.rsCloudUnreachable,
     Sloper.API.WebText.rsCloudSignedOut, Sloper.API.WebText.rsCloudMissing, Sloper.API.WebText.rsCloudNotReached,
-    Sloper.API.WebText.rsSaveFailedTitle, Sloper.API.WebText.rsCloudUp,
-    Sloper.API.WebText.rsCloudUpHint, Sloper.API.WebText.rsCloudEmpty, Sloper.API.WebText.rsCloudName, Sloper.API.WebText.rsCloudOpen,
-    Sloper.API.WebText.rsCloudSave, Sloper.API.WebText.rsCloudCancel, Sloper.API.WebText.rsCloudThisComputer,
-    Sloper.API.WebText.rsCloudThisComputerHint, Sloper.API.WebText.rsCloudReplace, Sloper.API.WebText.rsCloudBadName,
-    Sloper.API.WebText.rsCloudManage, Sloper.API.WebText.rsCloudManageHint, Sloper.API.WebText.rsManageFile,
+    Sloper.Editor.Captions.rsSaveFailedTitle, Sloper.Editor.Captions.rsCloudUp,
+    Sloper.Editor.Captions.rsCloudUpHint, Sloper.Editor.Captions.rsCloudEmpty, Sloper.Editor.Captions.rsCloudName, Sloper.Editor.Captions.rsCloudOpen,
+    Sloper.Editor.Captions.rsCloudSave, Sloper.Editor.Captions.rsCloudCancel, Sloper.API.WebText.rsCloudThisComputer,
+    Sloper.API.WebText.rsCloudThisComputerHint, Sloper.Editor.Captions.rsCloudReplace, Sloper.Editor.Captions.rsCloudBadName,
+    Sloper.Editor.Captions.rsCloudManage, Sloper.API.WebText.rsCloudManageHint, Sloper.Editor.Captions.rsManageFile,
     Sloper.API.WebText.rsManageFileHint,
     Sloper.API.WebText.rsOpenAddressMissing, Sloper.API.WebText.rsOpenAddressNoCloud,
     Sloper.API.WebText.rsOpenAddressSignedOut, Sloper.API.WebText.rsOpenAddressUnreachable,
-    Sloper.API.WebText.rsCloudSaveSet, Sloper.API.WebText.rsCloudUseOtherSet,
-    Sloper.API.WebText.rsCloudSaveSetAs, Sloper.API.WebText.rsCloudSetNotSaved,
+    Sloper.Editor.Captions.rsCloudSaveSet, Sloper.Editor.Captions.rsCloudUseOtherSet,
+    Sloper.Editor.Captions.rsCloudSaveSetAs, Sloper.Editor.Captions.rsCloudSetNotSaved,
     Sloper.API.WebText.rsCloudSetNotBeside, Sloper.API.WebText.rsCloudFindSet,
     Sloper.API.WebText.rsCloudSetSignedOut, Sloper.API.WebText.rsCloudSetUnreachable,
     Sloper.API.WebText.rsCloudSaveSources, Sloper.API.WebText.rsCloudUseOtherSource,
@@ -482,9 +449,9 @@ begin
     Sloper.API.WebText.rsLabelsContextual, Sloper.API.WebText.rsLabelsAll, Sloper.API.WebText.rsLabelsNone,
     Sloper.API.WebText.rsOpened, Sloper.API.WebText.rsNeedsMeasurements, Sloper.API.WebText.rsMeasurementsUsed,
     Sloper.API.WebText.rsNotAPattern, Sloper.Core.IconSet.rsIconTabFiles, Sloper.Editor.Captions.rsFilesExamples,
-    Sloper.API.WebText.rsFilesOpenNow, Sloper.API.WebText.rsFilesNoneOpen, Sloper.API.WebText.rsFilesSaveHint,
-    Sloper.API.WebText.rsFilesSaveAsHint, Sloper.API.WebText.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
-    Sloper.API.WebText.rsSavedPutBack,
+    Sloper.Editor.Captions.rsFilesOpenNow, Sloper.Editor.Captions.rsFilesNoneOpen, Sloper.Editor.Captions.rsFilesSaveHint,
+    Sloper.Editor.Captions.rsFilesSaveAsHint, Sloper.Editor.Captions.rsFileInCloud, Sloper.API.WebText.rsSavedInCloud,
+    Sloper.Editor.Captions.rsSavedPutBack,
     Sloper.API.WebText.rsSavedOnComputer, Sloper.API.WebText.rsCloudSetLeft, Sloper.API.WebText.rsSaveSetCopy,
     Sloper.API.WebText.rsMeasurementsSaveCloudHint, Sloper.Editor.Captions.rsExamplesHint,
     Sloper.Editor.Examples.rsExampleSkirtBlock, Sloper.Editor.Examples.rsExampleSkirtDarts,

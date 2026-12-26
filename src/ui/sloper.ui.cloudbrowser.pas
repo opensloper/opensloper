@@ -1,0 +1,625 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// The user's cloud storage in the Files tab (issue #521), as the web's: who is
+// signed in, with the sign-in, the file open there with its Save buttons, and
+// a folder's list. It asks nothing of the host itself: the window lists,
+// opens and saves for it, and it is told the answers.
+unit Sloper.UI.CloudBrowser;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Net.Account, Sloper.Net.CloudSession, Sloper.Net.CloudTask, Sloper.Net.Storage,
+  Sloper.UI.Spacing;
+
+type
+  TCloudFolderEvent = procedure(Sender: TObject; const Folder: string) of object;
+  TCloudPathEvent = procedure(Sender: TObject; const Path: string) of object;
+  // Version is that of the file there, '' for a new one
+  TCloudSaveAsEvent = procedure(Sender: TObject; const Path, Version: string) of object;
+
+  TCloudBrowser = class(TGroupBox)
+  private
+    FAddress: string;
+    FExtension: string;
+    FAccount: TCloudAccount;
+    FSignedIn: boolean;
+    FFolder: string;
+    // The rows of the list: its folders, then its files
+    FFolders: TStringArray;
+    FFiles: array of TStorageFile;
+    FShown: boolean;
+    FOpenPath, FOpenName: string;
+    FModified: boolean;
+    FTask: TAccountTask;
+    FWho, FOpenNow, FPlace, FNotes: TLabel;
+    FAccountRow, FFileRow, FFolderRow, FNameRow: TButtonRow;
+    FSignIn, FCode, FRetry, FSave, FSaveAs, FManageFile, FUp, FOpen, FManage: TButton;
+    FName: TEdit;
+    FList: TListBox;
+    FOnList: TCloudFolderEvent;
+    FOnOpen: TCloudPathEvent;
+    FOnSave: TNotifyEvent;
+    FOnSaveAs: TCloudSaveAsEvent;
+    FOnSignedIn: TNotifyEvent;
+    function AddRow: TButtonRow;
+    function AddButton(Row: TButtonRow; const ACaption: string; OnPress: TNotifyEvent): TButton;
+    function AddText: TLabel;
+    function Naming: boolean;
+    procedure ShowNaming(Shown: boolean);
+    function StorageName: string;
+    function ChosenFile: integer;
+    procedure ShowState;
+    procedure StackRows;
+    procedure ShowFolder;
+    procedure ListFolder(const Folder: string);
+    procedure OpenManage(const Path: string);
+    procedure SignInClick(Sender: TObject);
+    procedure CodeClick(Sender: TObject);
+    procedure RetryClick(Sender: TObject);
+    procedure SaveClick(Sender: TObject);
+    procedure SaveAsClick(Sender: TObject);
+    procedure ManageFileClick(Sender: TObject);
+    procedure UpClick(Sender: TObject);
+    procedure OpenClick(Sender: TObject);
+    procedure ManageClick(Sender: TObject);
+    procedure NameSaveClick(Sender: TObject);
+    procedure NameCancelClick(Sender: TObject);
+    procedure NameKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
+    procedure ListSelectionChange(Sender: TObject; User: boolean);
+    procedure ListKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
+    procedure ListDoubleClick(Sender: TObject);
+    procedure Choose;
+    function OpenBrowser(const Url: string): boolean;
+    function AskCode(const Problem: string; out Code: string): boolean;
+    procedure SignInDone(Task: TAccountAction; const Status: TAccountStatus);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    // The host's address in the settings, and the kind of file listed
+    procedure SetHost(const Address, Extension: string);
+    // Whether the user can see it: nothing is asked of the host until then
+    procedure SetShown(Shown: boolean);
+    // Lists the folder again, when it is seen
+    procedure Refresh;
+    // The answer to OnList
+    procedure ShowListing(const Outcome: TCloudResult);
+    // The file open: Path in the cloud, or '' when it is kept elsewhere; the
+    // name to suggest for it, '' while there is nothing to save
+    procedure ShowFile(const Path, AName: string; Modified: boolean);
+    // Shows the name row, to save in the folder shown
+    procedure AskName;
+    procedure StartSignIn;
+    property OnList: TCloudFolderEvent read FOnList write FOnList;
+    property OnOpen: TCloudPathEvent read FOnOpen write FOnOpen;
+    property OnSave: TNotifyEvent read FOnSave write FOnSave;
+    property OnSaveAs: TCloudSaveAsEvent read FOnSaveAs write FOnSaveAs;
+    // The user signed in here, for the other apps to be told
+    property OnSignedIn: TNotifyEvent read FOnSignedIn write FOnSignedIn;
+  end;
+
+resourcestring
+  rsCloudStorage = 'Cloud Storage';
+  rsCloudLooking = 'Looking...';
+  rsCloudFolderRow = '%s/';
+
+implementation
+
+uses
+  LCLType, LCLIntf, Dialogs, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.UI.Preferences;
+
+const
+  LIST_MIN_HEIGHT96 = 90;
+
+constructor TCloudBrowser.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SpaceChildren(Self);
+  // From the top down, the list taking what is left
+  FWho := AddText;
+  FAccountRow := AddRow;
+  FSignIn := AddButton(FAccountRow, rsPreferencesCloudSignIn, @SignInClick);
+  FCode := AddButton(FAccountRow, rsPreferencesCloudUseCode, @CodeClick);
+  FCode.Hint := rsPreferencesCloudUseCodeHint;
+  FCode.ShowHint := True;
+  FRetry := AddButton(FAccountRow, rsCloudTryAgain, @RetryClick);
+  FOpenNow := AddText;
+  FFileRow := AddRow;
+  FSave := AddButton(FFileRow, rsCloudSave, @SaveClick);
+  FSaveAs := AddButton(FFileRow, rsCloudSaveAs, @SaveAsClick);
+  FManageFile := AddButton(FFileRow, rsManageFile, @ManageFileClick);
+  FPlace := AddText;
+  FFolderRow := AddRow;
+  FUp := AddButton(FFolderRow, rsCloudUp, @UpClick);
+  FUp.Hint := rsCloudUpHint;
+  FUp.ShowHint := True;
+  FOpen := AddButton(FFolderRow, rsCloudOpen, @OpenClick);
+  FManage := AddButton(FFolderRow, rsCloudManage, @ManageClick);
+  FNotes := AddText;
+  FName := TEdit.Create(Self);
+  FName.Parent := Self;
+  FName.Align := alBottom;
+  FName.TextHint := rsCloudName;
+  FName.OnKeyDown := @NameKeyDown;
+  FNameRow := TButtonRow.Create(Self);
+  FNameRow.Parent := Self;
+  FNameRow.Align := alBottom;
+  AddButton(FNameRow, rsCloudSave, @NameSaveClick);
+  AddButton(FNameRow, rsCloudCancel, @NameCancelClick);
+  ShowNaming(False);
+  FList := TListBox.Create(Self);
+  FList.Parent := Self;
+  FList.Align := alClient;
+  FList.Constraints.MinHeight := Scale96ToFont(LIST_MIN_HEIGHT96);
+  FList.OnSelectionChange := @ListSelectionChange;
+  FList.OnKeyDown := @ListKeyDown;
+  FList.OnDblClick := @ListDoubleClick;
+  ShowState;
+end;
+
+destructor TCloudBrowser.Destroy;
+begin
+  // It may still wait for the browser, so it is left to end by itself
+  if Assigned(FTask) then
+    FTask.Forget;
+  inherited Destroy;
+end;
+
+function TCloudBrowser.AddRow: TButtonRow;
+begin
+  Result := TButtonRow.Create(Self);
+  Result.Parent := Self;
+  Result.Align := alTop;
+end;
+
+function TCloudBrowser.AddButton(Row: TButtonRow; const ACaption: string; OnPress: TNotifyEvent): TButton;
+begin
+  Result := TButton.Create(Self);
+  Result.Parent := Row;
+  Result.AutoSize := True;
+  Result.Caption := ACaption;
+  Result.OnClick := OnPress;
+end;
+
+function TCloudBrowser.AddText: TLabel;
+begin
+  Result := TLabel.Create(Self);
+  Result.Parent := Self;
+  Result.Align := alTop;
+  Result.WordWrap := True;
+  // It shows file names and the host's own text
+  Result.ShowAccelChar := False;
+end;
+
+function TCloudBrowser.Naming: boolean;
+begin
+  Result := FName.Visible;
+end;
+
+procedure TCloudBrowser.ShowNaming(Shown: boolean);
+begin
+  FName.Visible := Shown;
+  FNameRow.Visible := Shown;
+end;
+
+function TCloudBrowser.StorageName: string;
+begin
+  Result := FAccount.StorageName;
+  if Result = '' then
+    Result := rsCloudStorage;
+end;
+
+procedure TCloudBrowser.SetHost(const Address, Extension: string);
+begin
+  FExtension := Extension;
+  if Address <> FAddress then
+  begin
+    FAddress := Address;
+    FAccount := Default(TCloudAccount);
+    FFolder := '';
+    FSignedIn := False;
+    FFolders := nil;
+    FFiles := nil;
+    FList.Items.Clear;
+    ShowNaming(False);
+    if Assigned(FTask) then
+      FTask.Cancel;
+  end;
+  Visible := Address <> '';
+  ShowState;
+  Refresh;
+end;
+
+procedure TCloudBrowser.SetShown(Shown: boolean);
+var
+  Appeared: boolean;
+begin
+  Appeared := Shown and not FShown;
+  FShown := Shown;
+  if Appeared then
+    Refresh;
+end;
+
+procedure TCloudBrowser.Refresh;
+begin
+  if FShown then
+    ListFolder(FFolder);
+end;
+
+procedure TCloudBrowser.ListFolder(const Folder: string);
+begin
+  if (FAddress = '') or Assigned(FTask) or not Assigned(FOnList) then
+    Exit;
+  if not FSignedIn then
+    FWho.Caption := rsCloudLooking;
+  FOnList(Self, Folder);
+end;
+
+procedure TCloudBrowser.ShowListing(const Outcome: TCloudResult);
+var
+  Item: TStorageFile;
+begin
+  // Stopped for something else, which lists again after
+  if Outcome.Answer = haAborted then
+    Exit;
+  FAccount := Outcome.Account;
+  FNotes.Caption := '';
+  FSignedIn := Outcome.Account.User <> '';
+  if Outcome.Answer = haDone then
+  begin
+    FFolder := Outcome.Folder;
+    FFolders := Outcome.Listing.Folders;
+    FFiles := nil;
+    for Item in Outcome.Listing.Files do
+      if SameText(ExtractFileExt(Item.Name), FExtension) then
+        Insert(Item, FFiles, Length(FFiles));
+    FWho.Caption := Format(rsCloudSignedInAs, [FAccount.User]);
+    ShowFolder;
+  end
+  else if (Outcome.Answer = haMissing) and (Outcome.Folder <> '') then
+  begin
+    // A folder gone since: the top instead
+    FFolder := '';
+    ShowState;
+    ListFolder('');
+    Exit;
+  end
+  else if FSignedIn then
+    FNotes.Caption := Outcome.Message
+  else
+    FWho.Caption := Outcome.Message;
+  FRetry.Visible := not (Outcome.Answer in [haDone, haSignedOut]);
+  FSignIn.Visible := Outcome.Answer = haSignedOut;
+  ShowState;
+end;
+
+// What was chosen stays chosen when it is still there
+procedure TCloudBrowser.ShowFolder;
+var
+  Rows: TStringList;
+  FolderName, Chosen: string;
+  Item: TStorageFile;
+begin
+  Chosen := '';
+  if FList.ItemIndex >= 0 then
+    Chosen := FList.Items[FList.ItemIndex];
+  Rows := TStringList.Create;
+  try
+    for FolderName in FFolders do
+      Rows.Add(Format(rsCloudFolderRow, [FolderName]));
+    for Item in FFiles do
+      Rows.Add(Item.Name);
+    if Rows.Count = 0 then
+      Rows.Add(rsCloudEmpty);
+    if not FList.Items.Equals(Rows) then
+    begin
+      FList.Items.Assign(Rows);
+      FList.ItemIndex := Rows.IndexOf(Chosen);
+    end;
+  finally
+    FreeAndNil(Rows);
+  end;
+end;
+
+// The index in FFiles of the row chosen, or -1
+function TCloudBrowser.ChosenFile: integer;
+begin
+  Result := FList.ItemIndex - Length(FFolders);
+  if (Result < 0) or (Result > High(FFiles)) then
+    Result := -1;
+end;
+
+procedure TCloudBrowser.ShowState;
+var
+  Place: string;
+begin
+  Caption := StorageName;
+  if Assigned(FTask) then
+    FSignIn.Caption := rsPreferencesCloudStop
+  else
+    FSignIn.Caption := rsPreferencesCloudSignIn;
+  FCode.Visible := Assigned(FTask);
+  FSignIn.Visible := FSignIn.Visible or Assigned(FTask);
+  FRetry.Visible := FRetry.Visible and not Assigned(FTask);
+  FAccountRow.Visible := FSignIn.Visible or FRetry.Visible;
+  FFileRow.Visible := FSignedIn or (FOpenPath <> '');
+  FOpenNow.Visible := FFileRow.Visible;
+  if FOpenPath = '' then
+    FOpenNow.Caption := Format(rsFilesNoneOpen, [StorageName])
+  else if FModified then
+    FOpenNow.Caption := Format(rsFilesOpenNow, [FOpenPath]) + ' *'
+  else
+    FOpenNow.Caption := Format(rsFilesOpenNow, [FOpenPath]);
+  FSave.Enabled := (FOpenName <> '') and not Naming;
+  FSave.Hint := Format(rsFilesSaveHint, [StorageName]);
+  FSave.ShowHint := True;
+  FSaveAs.Enabled := (FOpenName <> '') and FSignedIn and not Naming;
+  FSaveAs.Hint := Format(rsFilesSaveAsHint, [StorageName]);
+  FSaveAs.ShowHint := True;
+  FManageFile.Visible := (FAccount.ManageUrl <> '') and (FOpenPath <> '');
+  Place := StorageName;
+  if FFolder <> '' then
+    Place := Place + ' / ' + StringReplace(FFolder, '/', ' / ', [rfReplaceAll]);
+  FPlace.Caption := Place;
+  FPlace.Visible := FSignedIn;
+  FFolderRow.Visible := FSignedIn;
+  FUp.Enabled := FFolder <> '';
+  FOpen.Enabled := (ChosenFile >= 0) and not Naming;
+  FManage.Visible := FAccount.ManageUrl <> '';
+  FList.Visible := FSignedIn;
+  FNotes.Visible := FNotes.Caption <> '';
+  StackRows;
+  FAccountRow.MatchWidths;
+  FFileRow.MatchWidths;
+  FFolderRow.MatchWidths;
+end;
+
+// The rows from the top down in the order they were made: aligned ones are
+// ordered by where they are, which one hidden and shown again has lost
+procedure TCloudBrowser.StackRows;
+var
+  Index, Below: integer;
+begin
+  DisableAlign;
+  try
+    Below := 0;
+    for Index := 0 to ComponentCount - 1 do
+      if (Components[Index] is TControl) and (TControl(Components[Index]).Parent = Self) and
+        (TControl(Components[Index]).Align = alTop) then
+      begin
+        TControl(Components[Index]).Top := Below;
+        Inc(Below, TControl(Components[Index]).Height + 1);
+      end;
+    FName.Top := Height;
+    FNameRow.Top := FName.Top + FName.Height + 1;
+  finally
+    EnableAlign;
+  end;
+end;
+
+procedure TCloudBrowser.ShowFile(const Path, AName: string; Modified: boolean);
+var
+  Moved: boolean;
+begin
+  Moved := (Path <> '') and (Path <> FOpenPath);
+  // Save as was asked of the file shown before
+  if Naming and ((Path <> FOpenPath) or (AName <> FOpenName)) then
+    ShowNaming(False);
+  FOpenPath := Path;
+  FOpenName := AName;
+  FModified := Modified;
+  if Moved then
+    FFolder := CloudFolderOf(Path);
+  ShowState;
+  if Moved then
+    Refresh;
+end;
+
+procedure TCloudBrowser.AskName;
+begin
+  if not FSignedIn or (FOpenName = '') then
+    Exit;
+  ShowNaming(True);
+  FNameRow.MatchWidths;
+  FName.Text := FOpenName;
+  ShowState;
+  if FName.CanFocus then
+    FName.SetFocus;
+  FName.SelectAll;
+end;
+
+procedure TCloudBrowser.NameSaveClick(Sender: TObject);
+var
+  Path, Version: string;
+  Item: TStorageFile;
+begin
+  Path := Trim(FName.Text);
+  if (Path <> '') and not SameText(ExtractFileExt(Path), FExtension) then
+    Path := Path + FExtension;
+  Path := CloudPathIn(FFolder, Path);
+  if (Trim(FName.Text) = '') or not IsStoragePath(Path) or (LastDelimiter('*?"<>|', Path) > 0) then
+  begin
+    FNotes.Caption := rsCloudBadName;
+    ShowState;
+    Exit;
+  end;
+  Version := '';
+  for Item in FFiles do
+    if Item.Path = Path then
+      Version := Item.Version;
+  if (Version <> '') and (Path <> FOpenPath) and (MessageDlg(Format(rsCloudReplace, [ExtractFileName(Path)]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
+    Exit;
+  NameCancelClick(nil);
+  if Assigned(FOnSaveAs) then
+    FOnSaveAs(Self, Path, Version);
+end;
+
+procedure TCloudBrowser.NameCancelClick(Sender: TObject);
+begin
+  ShowNaming(False);
+  FNotes.Caption := '';
+  ShowState;
+end;
+
+procedure TCloudBrowser.NameKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
+begin
+  if Shift <> [] then
+    Exit;
+  if Key = VK_RETURN then
+    NameSaveClick(nil)
+  else if Key = VK_ESCAPE then
+    NameCancelClick(nil)
+  else
+    Exit;
+  Key := 0;
+end;
+
+procedure TCloudBrowser.SaveClick(Sender: TObject);
+begin
+  if FOpenPath = '' then
+    AskName
+  else if Assigned(FOnSave) then
+    FOnSave(Self);
+end;
+
+procedure TCloudBrowser.SaveAsClick(Sender: TObject);
+begin
+  AskName;
+end;
+
+// The host's page for the user's files, at a folder or file
+procedure TCloudBrowser.OpenManage(const Path: string);
+var
+  Join: string;
+begin
+  Join := '?';
+  if Pos('?', FAccount.ManageUrl) > 0 then
+    Join := '&';
+  OpenURL(FAccount.ManageUrl + Join + 'path=' + EncodeParameter(Path));
+end;
+
+procedure TCloudBrowser.ManageFileClick(Sender: TObject);
+begin
+  OpenManage(FOpenPath);
+end;
+
+procedure TCloudBrowser.ManageClick(Sender: TObject);
+begin
+  OpenManage(FFolder);
+end;
+
+procedure TCloudBrowser.UpClick(Sender: TObject);
+begin
+  ListFolder(CloudFolderOf(FFolder));
+end;
+
+procedure TCloudBrowser.OpenClick(Sender: TObject);
+begin
+  Choose;
+end;
+
+procedure TCloudBrowser.RetryClick(Sender: TObject);
+begin
+  Refresh;
+end;
+
+procedure TCloudBrowser.ListSelectionChange(Sender: TObject; User: boolean);
+begin
+  if Naming and (ChosenFile >= 0) then
+    FName.Text := FFiles[ChosenFile].Name;
+  FOpen.Enabled := (ChosenFile >= 0) and not Naming;
+end;
+
+procedure TCloudBrowser.ListKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
+begin
+  if (Key <> VK_RETURN) or (Shift <> []) then
+    Exit;
+  Key := 0;
+  Choose;
+end;
+
+// Not on the empty space under the last one
+procedure TCloudBrowser.ListDoubleClick(Sender: TObject);
+begin
+  if FList.ItemAtPos(FList.ScreenToClient(Mouse.CursorPos), True) >= 0 then
+    Choose;
+end;
+
+procedure TCloudBrowser.Choose;
+begin
+  if (FList.ItemIndex >= 0) and (FList.ItemIndex < Length(FFolders)) then
+    ListFolder(CloudPathIn(FFolder, FFolders[FList.ItemIndex]))
+  else if (ChosenFile >= 0) and Naming then
+    NameSaveClick(nil)
+  else if (ChosenFile >= 0) and Assigned(FOnOpen) then
+    FOnOpen(Self, FFiles[ChosenFile].Path);
+end;
+
+procedure TCloudBrowser.StartSignIn;
+begin
+  if Assigned(FTask) or (FAddress = '') then
+    Exit;
+  FWho.Caption := rsPreferencesCloudWaiting;
+  FTask := TAccountTask.Create(acSignIn, FAddress, @SignInDone, @OpenBrowser, @AskCode);
+  FCode.Enabled := False;
+  ShowState;
+end;
+
+procedure TCloudBrowser.SignInClick(Sender: TObject);
+begin
+  if Assigned(FTask) then
+    FTask.Cancel
+  else
+    StartSignIn;
+end;
+
+function TCloudBrowser.OpenBrowser(const Url: string): boolean;
+begin
+  Result := OpenURL(Url);
+  FCode.Enabled := Result and FTask.CanTypeCode;
+end;
+
+function TCloudBrowser.AskCode(const Problem: string; out Code: string): boolean;
+begin
+  FCode.Enabled := False;
+  Result := AskSignInCode(Problem, Code);
+end;
+
+procedure TCloudBrowser.CodeClick(Sender: TObject);
+begin
+  FCode.Enabled := False;
+  FTask.UseTypedCode;
+end;
+
+procedure TCloudBrowser.SignInDone(Task: TAccountAction; const Status: TAccountStatus);
+begin
+  FTask := nil;
+  FWho.Caption := Status.Text;
+  FSignIn.Visible := not Status.SignedIn;
+  ShowState;
+  if not Status.SignedIn then
+    Exit;
+  Refresh;
+  if Assigned(FOnSignedIn) then
+    FOnSignedIn(Self);
+end;
+
+end.

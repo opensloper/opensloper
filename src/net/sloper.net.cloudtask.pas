@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Sloper.Net.Host, Sloper.Net.Storage, Sloper.Net.CloudFiles, Sloper.Net.CloudSession;
 
 type
-  TCloudJob = (cjList, cjOpen, cjSave);
+  TCloudJob = (cjList, cjOpen, cjSave, cjLook, cjChangeSet);
 
   TCloudResult = record
     Job: TCloudJob;
@@ -46,6 +46,10 @@ type
     // cjSave: to be kept whether it was saved or not
     Document: TCloudDocument;
     Restored: boolean;
+    // cjLook
+    Place: TCloudPlace;
+    // cjChangeSet
+    SetChange: TCloudSetChange;
   end;
 
   TCloudDone = procedure(const Outcome: TCloudResult) of object;
@@ -75,6 +79,9 @@ type
     function List(const Folder: string): boolean;
     function Open(const Path: string): boolean;
     function Save(const Document: TCloudDocument; const Text: string): boolean;
+    // As TCloudSession.LookAt and ChangeSet
+    function LookAt(const Path, Text: string): boolean;
+    function ChangeSet(const Change: TCloudSetChange): boolean;
     procedure Stop;
     // Until just before OnDone is called, which may start the next
     property Busy: boolean read FBusy;
@@ -174,6 +181,26 @@ begin
   Result := Start(Asked, Text);
 end;
 
+function TCloudWorker.LookAt(const Path, Text: string): boolean;
+var
+  Asked: TCloudResult;
+begin
+  Asked := Default(TCloudResult);
+  Asked.Job := cjLook;
+  Asked.Place.Path := Path;
+  Result := Start(Asked, Text);
+end;
+
+function TCloudWorker.ChangeSet(const Change: TCloudSetChange): boolean;
+var
+  Asked: TCloudResult;
+begin
+  Asked := Default(TCloudResult);
+  Asked.Job := cjChangeSet;
+  Asked.SetChange := Change;
+  Result := Start(Asked, '');
+end;
+
 procedure TCloudWorker.Stop;
 begin
   if FBusy then
@@ -193,6 +220,12 @@ begin
         FOutcome.Answer := FSession.Open(Path, FOutcome.Opened, FOutcome.Message);
       end;
       cjSave: FOutcome.Answer := FSession.Save(FOutcome.Document, FText, FOutcome.Restored, FOutcome.Message);
+      cjLook:
+      begin
+        Path := FOutcome.Place.Path;
+        FOutcome.Answer := FSession.LookAt(Path, FText, FOutcome.Place, FOutcome.Message);
+      end;
+      cjChangeSet: FOutcome.Answer := FSession.ChangeSet(FOutcome.SetChange, FOutcome.Message);
     end;
   except
     on Failure: Exception do

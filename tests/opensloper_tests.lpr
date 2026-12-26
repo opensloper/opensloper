@@ -128,6 +128,7 @@ uses
   Sloper.Tests.SignIn,
   Sloper.Tests.Storage,
   Sloper.Tests.CloudFiles,
+  Sloper.Tests.PatternCloud,
   Sloper.Tests.KeyStore,
   Sloper.Tests.Garment,
   Sloper.Tests.Drape,
