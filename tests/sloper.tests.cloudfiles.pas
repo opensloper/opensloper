@@ -61,6 +61,7 @@ type
     procedure TestProgramStartedHoldsNothing;
     procedure TestBadPathsRefused;
     procedure TestLinksNotFollowed;
+    procedure TestFolderThatIsALink;
     procedure TestNamesDifferingInCase;
     procedure TestInCloudFolder;
     procedure TestRemove;
@@ -89,6 +90,9 @@ type
     procedure TestOpenPatternWithItsMeasurements;
     procedure TestOpenLayoutWithAllItReads;
     procedure TestOpenNamesMissingFiles;
+    procedure TestOpenKeepsNamesInside;
+    procedure TestOpenTooManyFiles;
+    procedure TestLookAtGivesUp;
     procedure TestOpenRemovesCopyOfMissingFile;
     procedure TestOpenNotReachedChangesNothing;
     procedure TestOpenGetsTheNewest;
@@ -415,6 +419,28 @@ begin
 end;
 {$ENDIF}
 
+// As when the user keeps the cache on another disk
+procedure TTestWorkingCopies.TestFolderThatIsALink;
+{$IFDEF UNIX}
+var
+  Elsewhere: string;
+begin
+  Elsewhere := ConcatPaths([FFolder, 'elsewhere']);
+  ForceDirectories(Elsewhere);
+  AssertTrue(WriteTextFile(ConcatPaths([Elsewhere, 'a.slm']), 'theirs', FMessage));
+  AssertEquals(0, fpSymlink(pansichar(Elsewhere), pansichar(CloudFolder)));
+  CleanCloudFolder;
+  AssertEquals('What it leads to stays', 'theirs', ReadFile(ConcatPaths([Elsewhere, 'a.slm'])));
+  AssertFalse('The link goes', IsThere);
+  Write('mine/a.slm', 'mine', 'v1');
+  AssertFalse('Not kept there', DirectoryExists(ConcatPaths([Elsewhere, 'mine'])));
+end;
+{$ELSE}
+begin
+  Ignore('Links need rights of their own on Windows');
+end;
+{$ENDIF}
+
 procedure TTestWorkingCopies.TestNamesDifferingInCase;
 var
   First, Second: string;
@@ -655,7 +681,7 @@ begin
   FServer.Write('mine/all.slayout', '{"sources": [{"pattern": "shirt.sloper"}, {"pattern": "/home/ada/b.sloper"}, {"pattern": "../../c.sloper"}, ' +
     '{"pattern": "d.exe"}]}');
   Opened := Open('mine/all.slayout');
-  AssertEquals('/home/ada/b.sloper ../../c.sloper mine/d.exe mine/shirt.sloper', string.Join(' ', Opened.Missing));
+  AssertEquals('mine/d.exe mine/shirt.sloper mine/b.sloper mine/c.sloper', string.Join(' ', Opened.Missing));
 end;
 
 // Opened before with its set, which is then deleted in the cloud
@@ -1000,6 +1026,68 @@ begin
   CheckSynchronize(IDLE_MS);
   AssertEquals('Nothing said', 0, FDone);
   AssertFalse('Nothing left', IsThere);
+end;
+
+// The apps read what a copy names from the disk, so none may name a file
+// elsewhere on it, whatever kind of file it says it is
+procedure TTestCloudSession.TestOpenKeepsNamesInside;
+
+  procedure Check(const Msg, Path, Text, Expected: string);
+  var
+    Opened: TCloudOpened;
+  begin
+    FServer.Write(Path, Text);
+    Opened := Open(Path);
+    AssertEquals(Msg, Expected, Trim(string.Join(' ', NamedFiles('a.sloper', Opened.Text)) + ' ' + string.Join(' ', NamedFiles('a.slayout', Opened.Text))));
+    AssertEquals(Msg + ': the copy', Opened.Text, ReadFile(Opened.Document.LocalFile));
+    AssertEquals(Msg + ': its version', Opened.Document.Version, CloudVersion(Opened.Document.LocalFile, Opened.Text));
+  end;
+
+begin
+  Check('Rooted', 'mine/a.sloper', '{"measurementFile": "/home/ada/ada.slm"}', 'ada.slm');
+  Check('Above', 'mine/a.sloper', '{"measurementFile": "../../ada.slm"}', 'ada.slm');
+  Check('A drive', 'mine/a.sloper', '{"measurementFile": "C:\\sets\\ada.slm"}', 'ada.slm');
+  Check('A network folder', 'mine/a.sloper', '{"measurementFile": "\\\\server\\sets\\ada.slm"}', 'ada.slm');
+  Check('No name', 'mine/a.sloper', '{"measurementFile": "../.."}', 'missing');
+  Check('In the storage', 'mine/a.sloper', '{"measurementFile": "../sets/ada.slm"}', '../sets/ada.slm');
+  Check('Sources and body', 'mine/a.sdrape', '{"sources": [{"pattern": "/b.sloper", "measurementFile": "/c.slm"}], ' +
+    '"body": {"measurementFile": "/d.slm"}}', 'b.sloper c.slm d.slm');
+  Check('A pattern said to be a set', 'mine/a.slm', '{"measurementFile": "/home/ada/ada.slm"}', 'ada.slm');
+end;
+
+procedure TTestCloudSession.TestOpenTooManyFiles;
+const
+  PER_LAYOUT = 100;
+  LAYOUTS = 4;
+var
+  Opened: TCloudOpened;
+  Text: string;
+  Layout, Index: integer;
+begin
+  // Each names the next and a hundred patterns, which no layout does
+  for Layout := 1 to LAYOUTS do
+  begin
+    Text := Format('{"sources": [{"pattern": "l%d.slayout"}', [Layout + 1]);
+    for Index := 2 to PER_LAYOUT do
+      Text := Text + Format(', {"pattern": "p%d-%d.sloper"}', [Layout, Index]);
+    FServer.Write(Format('l%d.slayout', [Layout]), Text + ']}');
+  end;
+  CheckAnswer('Refused', haRefused, FSession.Open('l1.slayout', Opened, FMessage));
+  AssertEquals('Nothing given', '', Opened.Text + Opened.Document.LocalFile);
+  AssertFalse('Nothing kept', IsThere);
+end;
+
+procedure TTestCloudSession.TestLookAtGivesUp;
+const
+  THERE = 110;
+var
+  Place: TCloudPlace;
+  Index: integer;
+begin
+  FServer.Write('ada.slm', 'other');
+  for Index := 2 to THERE do
+    FServer.Write(Format('ada%d.slm', [Index]), 'other');
+  CheckAnswer('No free name', haRefused, FSession.LookAt('ada.slm', 'mine', Place, FMessage));
 end;
 
 initialization

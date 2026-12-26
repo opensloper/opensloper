@@ -34,7 +34,7 @@ function WritePrivateFile(const Path, Text: string; out ErrorMessage: string): b
 function MakePrivateFolder(const Folder: string; out ErrorMessage: string): boolean;
 // Whether both name one file or folder that is there, however they are written
 function IsSameFile(const First, Second: string): boolean;
-// Deletes Folder with all in it; a link in it, but not what it leads to.
+// Deletes Folder with all in it; a link, Folder too, but not what it leads to.
 // What cannot be deleted stays.
 procedure DeleteTree(const Folder: string);
 
@@ -153,11 +153,37 @@ begin
 end;
 {$ENDIF}
 
+// A link, or on Windows a junction, whatever it leads to
+function IsLink(const Path: string): boolean;
+{$IFDEF UNIX}
+var
+  Info: stat;
+begin
+  Result := (fpLStat(Path, Info) = 0) and fpS_ISLNK(Info.st_mode);
+end;
+  {$ELSE}
+var
+  Attributes: longint;
+begin
+  Attributes := FileGetAttr(Path);
+  Result := (Attributes <> -1) and (Attributes and REPARSE_POINT <> 0);
+end;
+{$ENDIF}
+
 procedure DeleteTree(const Folder: string);
 var
   Found: TSearchRec;
   Path: string;
 begin
+  if IsLink(Folder) then
+  begin
+    {$IFDEF UNIX}
+    DeleteFile(Folder);
+    {$ELSE}
+    RemoveDir(Folder);
+    {$ENDIF}
+    Exit;
+  end;
   if FindFirst(ConcatPaths([Folder, AllFilesMask]), faAnyFile {$IFDEF UNIX} or faSymLink {$ENDIF}, Found) = 0 then
   try
     repeat
@@ -172,9 +198,6 @@ begin
       {$ELSE}
       if Found.Attr and faDirectory = 0 then
         DeleteFile(Path)
-      else if Found.Attr and REPARSE_POINT <> 0 then
-        // The junction alone
-        RemoveDir(Path)
       else
         DeleteTree(Path);
       {$ENDIF}

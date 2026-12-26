@@ -54,6 +54,7 @@ type
   published
     procedure TestOpen;
     procedure TestOpenMissing;
+    procedure TestOpenReadsNothingOutside;
     procedure TestListGivesWay;
     procedure TestSave;
     procedure TestChangedWhileSaving;
@@ -661,6 +662,19 @@ begin
   AssertFalse('Naming the set''s copy', AssistantMayWrite(FDocument, ScratchFile('shirt.sloper'), Reason));
   AssertEquals(rsAssistantCloudSet, Reason);
   AssertTrue('An export names none', AssistantMayWrite(FDocument, ScratchFile('shirt.svg'), Reason));
+end;
+
+procedure TTestPatternCloud.TestOpenReadsNothingOutside;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(WriteScratch('private.slm', SetText(700))));
+  Open(PATTERN_PATH);
+  AssertFalse('Not read', Assigned(FDocument.Measurements));
+  AssertTrue('Looked for beside it', FCloud.SetInCloud);
+  AddChange;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Saved', haDone);
+  AssertEquals('Nothing to ask', '', FAsked);
+  AssertEquals('Only the pattern', PATTERN_PATH, string.Join(' ', FServer.FileNames));
 end;
 
 initialization
