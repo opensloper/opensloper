@@ -394,7 +394,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Editor.Captions, LCLType, Graphics, Math, StrUtils, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles,
+  Sloper.Editor.Captions, LCLType, Graphics, Math, StrUtils, Sloper.Core.Version, Sloper.Core.Geometry3, Sloper.Core.Piece, Sloper.Core.RecentFiles,
   Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences,
   Sloper.API.Endpoint, Sloper.Core.DrapeMesh, Sloper.Core.AppPaths, Sloper.Output.DrapeExport, Sloper.Output.BlenderRun,
   Sloper.Drape.BlenderDialog, Sloper.UI.AssistantHosts, Sloper.Core.BodyForm, Sloper.Core.FileLimits, Sloper.Core.FitView,
@@ -1920,15 +1920,16 @@ end;
 procedure TDrapeForm.AddSourceClick(Sender: TObject);
 var
   Dialog: TOpenDialog;
+  FileName: string;
 begin
   Dialog := TOpenDialog.Create(Self);
   try
     Dialog.Filter := rsFilterPattern;
     Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if not Dialog.Execute then
+    if not FCloudTab.ChooseFile(Dialog, PATTERN_EXTENSION, FileName) then
       Exit;
     FDocument.BeginChange(rsAddPatternChange);
-    FDocument.Drape.AddSource(FDocument.Drape.StoredPath(Dialog.FileName), '', '');
+    FDocument.Drape.AddSource(FDocument.Drape.StoredPath(FileName), '', '');
     FDocument.Drape.LoadSources;
     FDocument.Drape.GuessPlacements;
     FDocument.EndChange;
@@ -1964,15 +1965,16 @@ end;
 procedure TDrapeForm.BodySetClick(Sender: TObject);
 var
   Dialog: TOpenDialog;
+  FileName: string;
 begin
   Dialog := TOpenDialog.Create(Self);
   try
     Dialog.Filter := rsFilterMeasurements;
     Dialog.Options := Dialog.Options + [ofFileMustExist];
-    if not Dialog.Execute then
+    if not FCloudTab.ChooseFile(Dialog, MEASUREMENT_FILE_EXT, FileName) then
       Exit;
     FDocument.BeginChange(rsBodyChange);
-    FDocument.Drape.Body.MeasurementFile := FDocument.Drape.StoredPath(Dialog.FileName);
+    FDocument.Drape.Body.MeasurementFile := FDocument.Drape.StoredPath(FileName);
     FDocument.Drape.Body.Size := '';
     FDocument.Drape.LoadBody;
     FDocument.EndChange;

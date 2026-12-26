@@ -27,7 +27,7 @@ unit Sloper.UI.CloudTab;
 interface
 
 uses
-  Classes, SysUtils, Forms, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel,
+  Classes, SysUtils, Forms, Dialogs, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel,
   Sloper.UI.RecentMenu, Sloper.Core.RecentFiles;
 
 type
@@ -44,6 +44,9 @@ type
     FCloud: TDocumentCloud;
     FPanel: TFilesPanel;
     FFiles: TCloudBrowser;
+    // The list of the dialog for a second file, while it is open
+    FChooser: TCloudBrowser;
+    FAddress: string;
     FSaveAction, FSaveAsAction: TAction;
     FSaveOnceSignedIn: boolean;
     // How the last work ended, for whoever waits for it
@@ -66,6 +69,7 @@ type
     procedure SaveClick(Sender: TObject);
     procedure SaveAsClick(Sender: TObject; const Path, Version: string);
     procedure SignedIn(Sender: TObject);
+    procedure ChooserSignedIn(Sender: TObject);
     procedure WorkEnded(const Ended: TCloudEnd);
     procedure ShortCutKey(var Msg: TLMKey; var Handled: boolean);
     function OpenStarted(Started: boolean): boolean;
@@ -94,6 +98,10 @@ type
     function Save: boolean;
     // A document not saved yet, where its first save is offered
     function SaveNew: boolean;
+    // A second file for the document to use, of the kind Extension. One kept in
+    // the cloud, or started for a pattern there, asks there first, from where
+    // the user can turn to this computer; any other asks with Dialog.
+    function ChooseFile(Dialog: TOpenDialog; const Extension: string; out FileName: string): boolean;
     // Until nothing but a listing is under way
     procedure Wait;
     // As TCloudBrowser.AddFileButton
@@ -132,8 +140,8 @@ resourcestring
 implementation
 
 uses
-  Controls, Dialogs, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
-  Sloper.UI.Commands, Sloper.UI.CloudPrompts;
+  Controls, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
+  Sloper.UI.Commands, Sloper.UI.CloudPrompts, Sloper.UI.CloudFileDialog;
 
 constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
 begin
@@ -170,6 +178,7 @@ begin
     Origin := '';
   if Assigned(FRecent) then
     FRecent.Host := Origin;
+  FAddress := Address;
   FCloud.Address := Address;
   FPanel.SetHost(Address, Extension, AlsoOpens);
 end;
@@ -230,17 +239,25 @@ end;
 // Back from the host's pages, the folder may have changed
 procedure TCloudTab.AppActivated(Sender: TObject);
 begin
-  FFiles.Refresh;
+  if Assigned(FChooser) then
+    FChooser.Refresh
+  else
+    FFiles.Refresh;
 end;
 
 procedure TCloudTab.ListFolder(Sender: TObject; const Folder: string);
 begin
-  FCloud.List(Folder);
+  // The tab lists again once the dialog is closed
+  if not Assigned(FChooser) or (Sender = FChooser) then
+    FCloud.List(Folder);
 end;
 
 procedure TCloudTab.Listed(const Outcome: TCloudResult);
 begin
-  FFiles.ShowListing(Outcome);
+  if Assigned(FChooser) then
+    FChooser.ShowListing(Outcome)
+  else
+    FFiles.ShowListing(Outcome);
 end;
 
 procedure TCloudTab.WorkEnded(const Ended: TCloudEnd);
@@ -253,7 +270,7 @@ end;
 
 procedure TCloudTab.Wait;
 begin
-  if FCloud.Work = cwOpen then
+  if FCloud.Work in [cwOpen, cwFetch] then
     WaitForCloud(FForm, FCloud, rsCloudOpening)
   else if FCloud.Work = cwFitView then
     WaitForCloud(FForm, FCloud, Format(rsCloudSaving, [ExtractFileName(FCloud.WorkPath)]))
@@ -314,6 +331,56 @@ begin
   // Where the user signs in
   if FEnded.Answer = haSignedOut then
     FOnShowTab;
+end;
+
+function TCloudTab.ChooseFile(Dialog: TOpenDialog; const Extension: string; out FileName: string): boolean;
+var
+  Chooser: TCloudFileDialog;
+  Chosen: integer;
+  Path, StartPath: string;
+begin
+  FileName := '';
+  Chosen := mrOnComputer;
+  if not KeysHere and (FAddress <> '') then
+  begin
+    if FCloud.Work <> cwNone then
+      Wait;
+    StartPath := FCloud.OpenPath;
+    if StartPath = '' then
+      StartPath := FCloud.NewPath;
+    Chooser := TCloudFileDialog.CreateFor(FForm, Dialog.Title);
+    try
+      FChooser := Chooser.Browser;
+      FChooser.OnList := @ListFolder;
+      FChooser.OnSignedIn := @ChooserSignedIn;
+      Chooser.Start(FAddress, Extension, StartPath);
+      Chosen := Chooser.ShowModal;
+      Path := Chooser.Path;
+    finally
+      FChooser := nil;
+      FreeAndNil(Chooser);
+    end;
+    // What it asked for meanwhile was not listed
+    FFiles.Refresh;
+  end;
+  if Chosen = mrOnComputer then
+  begin
+    Result := Dialog.Execute;
+    FileName := Dialog.FileName;
+    Exit;
+  end;
+  if (Chosen <> mrOk) or not FCloud.Fetch(Path) then
+    Exit(False);
+  Wait;
+  Result := FEnded.Answer = haDone;
+  FileName := FCloud.Fetched;
+  if not Result then
+    SayNotOpened;
+end;
+
+procedure TCloudTab.ChooserSignedIn(Sender: TObject);
+begin
+  FOnAccount;
 end;
 
 procedure TCloudTab.SetRecent(AValue: TRecentMenu);

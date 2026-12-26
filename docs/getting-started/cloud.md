@@ -103,9 +103,13 @@ Once they are in place, a save sends only the file you are working on.
 design app work for a pattern in the cloud. Save in the Measurements tab saves
 the values to the cloud.
 
-A second file, such as another measurement file for a pattern or a pattern to
-add to a layout, is chosen on your computer. The next save asks to put a copy
-in the cloud.
+**A second file,** such as another measurement file for a pattern or a pattern
+to add to a layout, is chosen in the cloud when your file is kept there.
+**On this computer...** in that dialog chooses one of your own. When the file
+is from your computer or another folder, the next save asks to put a copy
+beside yours in the cloud.
+
+**Import…** in the Variables tab still chooses a pattern on your computer.
 
 ## When a save is not done
 

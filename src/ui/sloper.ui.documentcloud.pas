@@ -45,7 +45,8 @@ type
 
   // cwChangeSet: edits to a pattern's measurement file. cwMerge: taking in a
   // change made elsewhere. cwFitView: saving a drape's fit view beside it.
-  TCloudWork = (cwNone, cwOpen, cwSave, cwChangeSet, cwMerge, cwFitView);
+  // cwFetch: a second file for the document to use.
+  TCloudWork = (cwNone, cwOpen, cwSave, cwChangeSet, cwMerge, cwFitView, cwFetch);
 
   TCloudEnd = record
     Work: TCloudWork;
@@ -73,6 +74,7 @@ type
     FOpenPath: string;
     // The file whose working copy was asked for, when it was one and not a path
     FOpenHome: TCloudHome;
+    FFetchPath, FFetched: string;
     FOnListed: TCloudDone;
     FOnEnded: TCloudEndEvent;
     function GetAddress: string;
@@ -129,6 +131,10 @@ type
     function OpenCopy(const LocalFile: string): boolean;
     // The file kept there, unless someone else is signed in now
     function OpenAt(const AHome: TCloudHome): boolean;
+    // The newest version of another file, and of those it names, for the open
+    // document to use; Fetched is then its working copy
+    function Fetch(const Path: string): boolean;
+    property Fetched: string read FFetched;
     // To where the open document is kept in the cloud
     function Save: boolean;
     // To Path, over Version of the file there when the user agreed to replace it
@@ -291,6 +297,15 @@ begin
   Result := Start(cwOpen);
 end;
 
+function TDocumentCloud.Fetch(const Path: string): boolean;
+begin
+  if FWork <> cwNone then
+    Exit(False);
+  FFetchPath := Path;
+  FFetched := '';
+  Result := Start(cwFetch);
+end;
+
 function TDocumentCloud.Save: boolean;
 begin
   if (FWork <> cwNone) or not IsOpen then
@@ -344,6 +359,7 @@ procedure TDocumentCloud.StartWork;
 begin
   case FWork of
     cwOpen: FWorker.Open(FOpenPath);
+    cwFetch: FWorker.Open(FFetchPath);
     cwSave:
     begin
       FGeneration := DocumentGeneration;
@@ -374,6 +390,12 @@ begin
   end;
   case FWork of
     cwOpen: OpenDone(Outcome);
+    cwFetch:
+    begin
+      if Outcome.Answer = haDone then
+        FFetched := Outcome.Opened.Document.LocalFile;
+      EndWork(Outcome.Answer, Outcome.Message);
+    end;
     cwSave: SaveStep(Outcome);
     else
       OtherDone(Outcome);
@@ -437,6 +459,7 @@ begin
   case FWork of
     cwNone: Result := '';
     cwOpen: Result := FOpenPath;
+    cwFetch: Result := FFetchPath;
     cwSave: Result := FTarget.Home.Path;
     else
       Result := OtherPath;

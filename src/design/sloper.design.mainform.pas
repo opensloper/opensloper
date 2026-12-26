@@ -2441,12 +2441,17 @@ end;
 
 procedure TMainForm.MenuFileMeasurementsClick(Sender: TObject);
 var
-  Err: string;
+  FileName, Err: string;
 begin
-  if not FMeasurements.ConfirmPending or not MeasurementsDialog.Execute then
+  if not FMeasurements.ConfirmPending or not FCloudTab.ChooseFile(MeasurementsDialog, MEASUREMENT_FILE_EXT, FileName) then
     Exit;
-  if not FDocument.UseMeasurements(MeasurementsDialog.FileName, Err) then
-    MessageDlg(Format(rsMeasurementsFailed, [MeasurementsDialog.FileName, Err]), mtError, [mbOK], 0);
+  if not FDocument.UseMeasurements(FileName, Err) then
+  begin
+    // The folder of the cloud's copies is not named
+    if InCloudFolder(FileName) then
+      FileName := ExtractFileName(FileName);
+    MessageDlg(Format(rsMeasurementsFailed, [FileName, Err]), mtError, [mbOK], 0);
+  end;
 end;
 
 // The publish app reads saved files, so an unsaved pattern has to be saved,
