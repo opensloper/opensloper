@@ -29,6 +29,8 @@ const
   TEXT_HISTORY_LIMIT = 500;
 
 type
+  TTextChange = function(const Text: string): string of object;
+
   TTextHistory = class
   private
     FUndo, FRedo, FDescriptions, FRedoDescriptions: array of string;
@@ -47,6 +49,9 @@ type
     // Current is the text now. Returns the text to go back or forward to.
     function Undo(const Current: string): string;
     function Redo(const Current: string): string;
+    // Every text kept becomes Change of it, as when the file moved and holds
+    // paths from where it is
+    procedure ChangeAll(Change: TTextChange);
     property CanUndo: boolean read GetCanUndo;
     property CanRedo: boolean read GetCanRedo;
     property UndoDescription: string read GetUndoDescription;
@@ -137,6 +142,16 @@ begin
   SetLength(FRedo, Last);
   SetLength(FRedoDescriptions, Last);
   FLastKey := '';
+end;
+
+procedure TTextHistory.ChangeAll(Change: TTextChange);
+var
+  Index: integer;
+begin
+  for Index := 0 to High(FUndo) do
+    FUndo[Index] := Change(FUndo[Index]);
+  for Index := 0 to High(FRedo) do
+    FRedo[Index] := Change(FRedo[Index]);
 end;
 
 end.

@@ -56,6 +56,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Publish.PrintDialog"/>
       </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.layoutcloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.LayoutCloud"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../editor/sloper.editor.keeptogether.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.KeepTogether"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

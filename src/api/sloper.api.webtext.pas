@@ -98,11 +98,6 @@ resourcestring
   rsCloudSetSignedOut = '%s was not read: you are no longer signed in to cloud storage. Sign in, then try again.';
   rsCloudSetUnreachable = '%s was not read: cloud storage cannot be reached';
   // A layout's patterns and measurement files, which cloud storage keeps in the layout's folder
-  rsCloudSaveSources = 'In cloud storage the layout needs %s in its own folder. Save copies there?';
-  rsCloudUseOtherSource = 'The layout''s folder already has a different %s. Use that one for the layout?';
-  rsCloudSaveSourceAs = 'Save the layout''s %s beside it as %s instead?';
-  rsCloudSourcesNotSaved = '%s was not saved: in cloud storage a layout''s patterns and measurement files must be ' +
-    'in its folder';
   rsCloudSourceNotBeside = '%s is not in the layout''s folder, so the layout cannot be saved to cloud storage with ' +
     'it until it is';
   rsCloudFindSources = 'The layout needs %s, which cloud storage does not have: find them there or on this computer';
@@ -417,8 +412,8 @@ begin
     Sloper.Editor.Captions.rsCloudSaveSetAs, Sloper.Editor.Captions.rsCloudSetNotSaved,
     Sloper.API.WebText.rsCloudSetNotBeside, Sloper.API.WebText.rsCloudFindSet,
     Sloper.API.WebText.rsCloudSetSignedOut, Sloper.API.WebText.rsCloudSetUnreachable,
-    Sloper.API.WebText.rsCloudSaveSources, Sloper.API.WebText.rsCloudUseOtherSource,
-    Sloper.API.WebText.rsCloudSaveSourceAs, Sloper.API.WebText.rsCloudSourcesNotSaved,
+    Sloper.Editor.Captions.rsCloudSaveSources, Sloper.Editor.Captions.rsCloudUseOtherSource,
+    Sloper.Editor.Captions.rsCloudSaveSourceAs, Sloper.Editor.Captions.rsCloudSourcesNotSaved,
     Sloper.API.WebText.rsCloudSourceNotBeside,
     Sloper.API.WebText.rsCloudFindSources, Sloper.API.WebText.rsPatternFiles,
     Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,

@@ -130,6 +130,8 @@ uses
   Sloper.Tests.CloudFiles,
   Sloper.Tests.DocumentCloud,
   Sloper.Tests.PatternCloud,
+  Sloper.Tests.LayoutCloud,
+  Sloper.Tests.KeepTogether,
   Sloper.Tests.MeasurementCloud,
   Sloper.Tests.KeyStore,
   Sloper.Tests.Garment,

@@ -164,10 +164,11 @@ export const STRINGS = {
   cloudSetSignedOut: (file: string): string => fill('Sloper.API.WebText.rsCloudSetSignedOut', file),
   cloudSetUnreachable: (file: string): string => fill('Sloper.API.WebText.rsCloudSetUnreachable', file),
   // A layout's patterns and measurement files, when cloud storage does not have them
-  cloudSaveSources: (files: string[]): string => fill('Sloper.API.WebText.rsCloudSaveSources', files.join(', ')),
-  cloudUseOtherSource: (file: string): string => fill('Sloper.API.WebText.rsCloudUseOtherSource', file),
-  cloudSaveSourceAs: (file: string, copy: string): string => fill('Sloper.API.WebText.rsCloudSaveSourceAs', file, copy),
-  cloudSourcesNotSaved: (layout: string): string => fill('Sloper.API.WebText.rsCloudSourcesNotSaved', layout),
+  cloudSaveSources: (files: string[]): string => fill('Sloper.Editor.Captions.rsCloudSaveSources', files.join(', ')),
+  cloudUseOtherSource: (file: string): string => fill('Sloper.Editor.Captions.rsCloudUseOtherSource', file),
+  cloudSaveSourceAs: (file: string, copy: string): string =>
+    fill('Sloper.Editor.Captions.rsCloudSaveSourceAs', file, copy),
+  cloudSourcesNotSaved: (layout: string): string => fill('Sloper.Editor.Captions.rsCloudSourcesNotSaved', layout),
   cloudSourceNotBeside: (file: string): string => fill('Sloper.API.WebText.rsCloudSourceNotBeside', file),
   cloudFindSources: (files: string[]): string => fill('Sloper.API.WebText.rsCloudFindSources', files.join(', ')),
   // The kinds of file the pickers offer

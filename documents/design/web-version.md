@@ -590,7 +590,7 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 
 ### Cloud files in the desktop apps
 
-The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the Files tab of the design and measurements apps. The publish and drape apps' tabs have only the examples yet. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the Files tab of the design, measurements and publish apps. The drape app's tab has only the examples yet. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
@@ -668,7 +668,14 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 - **Saved to the cloud,** a pattern's measurement file, a layout's sources or a drape's sources are kept in its folder, each named plainly. One question lists the files to save.
 - **Saved from the cloud to this computer,** they are put beside it in the same way. The web cannot write there unasked, so it leaves them in the cloud; a desktop app can.
 - Declined, the file is not saved there. A saved file must never name one in the working copy, which will be deleted.
-- `UseMeasurements`, and the layout's and the drape's own paths, are changed with the save, and put back if it fails.
+- The document's own paths change only once the cloud has the file, so a save that fails leaves nothing to put back. A layout's text for its new place is made without changing it (`TLayoutDocument.TextFor`), then `SavedAs` moves its paths, its earlier steps' too, so undo still finds its files.
+- For a layout (`Sloper.Editor.KeepTogether`):
+  - Measurement files come first, as a pattern names its own and may have to name it anew. That changes the copy only, never the file it came from.
+  - A file already in the folder is left alone, so a plain Save sends only the layout.
+  - A different file of a name there is asked about: use that one, or else save it under the next free name.
+  - The rest are listed in one question. Nothing is written before every question is answered.
+  - The files to use from there are read first, then the others are sent, then the layout. One changed there in between stops the save.
+  - A file that is missing is recorded by its name, to be put beside the layout later.
 
 **Choosing a second file,** as a measurement file or a pattern to add: for a file whose home is the cloud, a dialog with the same list as the tab, and **On this computer…**. For any other file it is the system's dialog, as now.
 
@@ -717,20 +724,25 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.UI.DocumentCloud` | Built. A window's opening, saving and listing, one at a time, for any kind of document. What it asks goes through events, so tests run it without a window. Each app has a descendant |
 | `Sloper.UI.PatternCloud` | Built. The design app's: a pattern with its measurement file, edits to that file, and saving from the cloud to this computer |
 | `Sloper.UI.MeasurementCloud` | Built. The measurements app's: the version follows what the file watch takes in, and a change made elsewhere is merged |
+| `Sloper.UI.LayoutCloud` | Built. The publish app's: a layout with the files it uses, a new layout for a pattern there, and saving from the cloud to this computer |
 | `Sloper.UI.CloudTab` | Built. Connects those with the tab's part: its buttons, the save keys, waiting, and what follows a save not done. What differs between the apps goes through events |
 | `Sloper.UI.CloudBrowser` | Built. The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file is to hold it too |
 | `Sloper.UI.CloudPrompts` | Built. The wait with Stop, the box for a save not done, and the questions about a measurement file |
-| `Sloper.Editor.KeepTogether` | Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
+| `Sloper.Editor.KeepTogether` | Built, for a layout. Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
 
 **Not built yet in the design app:**
 
 - Cloud files in Recent files.
 - The dialog for choosing a second file. Measurements… and importing variables choose on this computer. A set chosen so is offered to be saved beside the pattern with the next save.
-- Handing a cloud file to another app. Until the publish and drape apps have their part, **Publish…** and **Drape…** say to save the pattern on this computer first.
+- Handing a cloud file to the drape app. Until it has its part, **Drape…** says to save the pattern on this computer first.
 
-**Saving in the design and measurements apps:**
+**Not built yet in the publish app:** cloud files in Recent files, and the dialog for choosing a second file. Add pattern… and Choose measurements… choose on this computer, and what is chosen is offered to be saved beside the layout with the next save.
 
-- A plain Save goes on while the user works. One that has to ask about the measurement file, Save as and Open wait, with a Stop button once they take longer than a moment.
+**A layout started for a cloud pattern** has no file yet. Ctrl+S opens the name box in the pattern's folder, as on the web. The toolbar's Save asks where on this computer. Closing the window and choosing to save it saves it beside the pattern, and one already there of its name is not replaced.
+
+**Saving in the desktop apps:**
+
+- A plain Save goes on while the user works. One that has to ask about the files that go with it, Save as and Open wait, with a Stop button once they take longer than a moment.
 - Ctrl+S and Ctrl+Shift+S are the cloud's while the pattern's home is there. The menu and the toolbar then show no keys.
 - Merge saves too, once the questions are answered. It is offered only for a save to where the file is open from.
 - A working copy given on the command line is opened from the cloud. One of an account not signed in is refused, with who it belongs to; signed out, the tab with Sign in… is shown.

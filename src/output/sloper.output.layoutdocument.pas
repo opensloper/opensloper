@@ -40,6 +40,9 @@ type
     FBefore, FDescription: string;
     // The files' stamps last time CheckSources saw them differ
     FPendingStamps: string;
+    // The move MovedText is to make
+    FMoveTo: string;
+    FMoveFrom, FMoveFiles: TStringArray;
     FOnChange: TNotifyEvent;
     FLastRefusal: string;
     FOnRefused: TNotifyEvent;
@@ -49,6 +52,7 @@ type
     function GetUndoDescription: string;
     procedure Restore(const Text: string);
     procedure Changed;
+    function MovedText(const Text: string): string;
   public
     constructor Create;
     destructor Destroy; override;
@@ -62,7 +66,16 @@ type
     // missing gets a problem naming it (MissingFile); once SourceFiles has
     // it, Reload reads it.
     function OpenText(const Text: string; out ErrorMessage: string): boolean;
+    // In another folder, the paths its sources are recorded by lead from there
     function Save(const FileName: string; out ErrorMessage: string): boolean;
+    // The layout's text for FileName, with each of FromFiles its sources read
+    // recorded as the one of ToFiles at the same index. The layout is not
+    // changed, so a save that fails leaves nothing to put back.
+    function TextFor(const FileName: string; const FromFiles, ToFiles: TStringArray): string;
+    // That text was written there: the layout is that file from now on, its
+    // earlier steps too, and reads those files. Not an undo step. Changes
+    // made since the text was taken leave it modified.
+    procedure SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray);
     // The layout's text, as Save writes it, counted as saved: the browser
     // downloads it, so no file is written here
     function SaveText: string;
@@ -168,7 +181,7 @@ resourcestring
 implementation
 
 uses
-  Math, Sloper.Output.Tiling, Sloper.Core.FileCheck;
+  Math, Sloper.Core.JSON, Sloper.Output.Tiling, Sloper.Core.FileCheck;
 
 const
   // A new note's text size, in points, and its gap below the pieces, in mm
@@ -244,14 +257,62 @@ begin
 end;
 
 function TLayoutDocument.Save(const FileName: string; out ErrorMessage: string): boolean;
+var
+  Text: string;
 begin
-  Result := FLayout.SaveToFile(FileName, ErrorMessage);
+  Text := TextFor(FileName, nil, nil);
+  Result := WriteTextFileAtomic(FileName, Text, ErrorMessage);
   if Result then
-  begin
-    FSavedText := FLayout.SaveToText;
-    FHistory.EndMerging;
-    Changed;
+    SavedAs(FileName, Text, nil, nil);
+end;
+
+// Text, a layout beside FLayout.FileName, with the move made
+function TLayoutDocument.MovedText(const Text: string): string;
+var
+  Moved: TLayout;
+  Reason: string;
+begin
+  Result := Text;
+  Moved := TLayout.Create;
+  try
+    if not Moved.LoadFromText(Text, Reason) then
+      Exit;
+    Moved.FileName := FLayout.FileName;
+    Moved.MoveTo(FMoveTo, FMoveFrom, FMoveFiles);
+    Result := Moved.SaveToText;
+  finally
+    FreeAndNil(Moved);
   end;
+end;
+
+function TLayoutDocument.TextFor(const FileName: string; const FromFiles, ToFiles: TStringArray): string;
+begin
+  FMoveTo := FileName;
+  FMoveFrom := FromFiles;
+  FMoveFiles := ToFiles;
+  Result := MovedText(FLayout.SaveToText);
+end;
+
+procedure TLayoutDocument.SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray);
+var
+  Moves: boolean;
+begin
+  Moves := (Length(FromFiles) > 0) or (FLayout.FileName = '') or not
+    SameFileName(ExtractFileDir(ExpandFileName(FLayout.FileName)), ExtractFileDir(ExpandFileName(FileName)));
+  if Moves then
+  begin
+    FMoveTo := FileName;
+    FMoveFrom := FromFiles;
+    FMoveFiles := ToFiles;
+    FHistory.ChangeAll(@MovedText);
+    if FChangeOpen then
+      FBefore := MovedText(FBefore);
+    FLayout.MoveTo(FileName, FromFiles, ToFiles);
+    FLayout.LoadSources;
+  end
+  else
+    FLayout.FileName := FileName;
+  MarkSaved(Text);
 end;
 
 function TLayoutDocument.SaveText: string;

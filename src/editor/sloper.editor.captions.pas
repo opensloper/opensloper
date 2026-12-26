@@ -106,6 +106,11 @@ resourcestring
   rsCloudUseOtherSet = 'The pattern''s folder already has a different %s. Use that one for the pattern?';
   rsCloudSaveSetAs = 'Save the pattern''s measurement file beside it as %s instead?';
   rsCloudSetNotSaved = '%s was not saved: in cloud storage a pattern''s measurement file must be in its folder';
+  rsCloudSaveSources = 'In cloud storage the layout needs %s in its own folder. Save copies there?';
+  rsCloudUseOtherSource = 'The layout''s folder already has a different %s. Use that one for the layout?';
+  rsCloudSaveSourceAs = 'Save the layout''s %s beside it as %s instead?';
+  rsCloudSourcesNotSaved = '%s was not saved: in cloud storage a layout''s patterns and measurement files must be ' +
+    'in its folder';
   rsFilesOpenNow = 'Open now: %s';
   rsFilesNoneOpen = 'No file from %s is open';
   rsFilesSaveHint = 'Save to %s';

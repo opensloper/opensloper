@@ -17,6 +17,8 @@ Printer calibration is neither: it is a preference.
 
 **Keeping in step.** The publish app reads saved files, never the design app's unsaved edits. Once a second it compares a checksum of each source's files (file times only go to the second), and a changed file must read the same on two checks before it is loaded. New pieces wait in the tray; a deleted piece is a problem, never dropped silently. Publish… in the design app opens the pattern's layout (same name, `.slayout`) or starts one.
 
+**Saving in another folder.** The layout's paths are worked out again from there, in its undo steps too, so its files are still found. A layout kept in cloud storage has its files beside it: see [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps).
+
 ## Finding an open window
 
 Each publish window listens on the apps' link (`Sloper.API.AppLink`). Every app starts listening once its window is up, not while the window is being made. Publish… asks every window listening, newest first, to `show` the pattern's layout by its full path. The one showing that file comes to the front; when none does, a new publish app starts. A window showing another layout is never reused, since that would replace the user's work: one window per layout. Drape… in the design app works the same with drape windows.

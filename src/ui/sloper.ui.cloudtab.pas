@@ -67,13 +67,15 @@ type
     function SaveOutcome(const Ended: TCloudEnd): boolean;
     function MergeAndSave: boolean;
     procedure AskName;
+    function KeysHere: boolean;
+    function SaveWaiting(const Path, Version: string): boolean;
   public
     // The form and the rest are the window's, which frees this before Cloud.
     // The actions are its Save and Save As for this computer.
     constructor Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
     destructor Destroy; override;
-    // The host's address in the settings, and the kind of file listed
-    procedure SetHost(const Address, Extension: string);
+    // As TCloudBrowser.SetHost
+    procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
     // Whether the user can see the tab: the host is asked only then
     procedure SetShown(Shown: boolean);
     // The document changed: Suggested is a name for it, '' while there is
@@ -83,6 +85,8 @@ type
     function Open(const Path: string): boolean;
     function OpenCopy(const LocalFile: string): boolean;
     function Save: boolean;
+    // A document not saved yet, where its first save is offered
+    function SaveNew: boolean;
     // Until nothing but a listing is under way
     procedure Wait;
     // Whether changes to the open document may be dropped
@@ -142,10 +146,10 @@ begin
   inherited Destroy;
 end;
 
-procedure TCloudTab.SetHost(const Address, Extension: string);
+procedure TCloudTab.SetHost(const Address, Extension: string; const AlsoOpens: string);
 begin
   FCloud.Address := Address;
-  FPanel.SetHost(Address, Extension);
+  FPanel.SetHost(Address, Extension, AlsoOpens);
 end;
 
 procedure TCloudTab.SetShown(Shown: boolean);
@@ -159,10 +163,10 @@ procedure TCloudTab.ShowDocument(const Suggested: string; Modified: boolean);
 var
   SaveKey, SaveAsKey: TShortCut;
 begin
-  FFiles.ShowFile(FCloud.OpenPath, Suggested, Modified);
+  FFiles.ShowFile(FCloud.OpenPath, Suggested, Modified, FCloud.NewPath);
   SaveKey := 0;
   SaveAsKey := 0;
-  if not FCloud.IsOpen then
+  if KeysHere then
   begin
     SaveKey := CommandShortCut(kcSave);
     SaveAsKey := CommandShortCut(kcSaveAs);
@@ -175,15 +179,21 @@ begin
   SetActionHint(FSaveAsAction);
 end;
 
+// The save keys are this computer's
+function TCloudTab.KeysHere: boolean;
+begin
+  Result := not FCloud.IsOpen and (FCloud.NewPath = '');
+end;
+
 procedure TCloudTab.ShortCutKey(var Msg: TLMKey; var Handled: boolean);
 var
   Pressed: TShortCut;
 begin
-  if not FCloud.IsOpen then
+  if KeysHere then
     Exit;
   Pressed := KeyToShortCut(Msg.CharCode, KeyDataToShiftState(Msg.KeyData));
   Handled := (Pressed = CommandShortCut(kcSave)) or (Pressed = CommandShortCut(kcSaveAs));
-  if Pressed = CommandShortCut(kcSave) then
+  if (Pressed = CommandShortCut(kcSave)) and FCloud.IsOpen then
     SaveClick(nil)
   else if Handled then
     AskName;
@@ -277,19 +287,29 @@ end;
 
 procedure TCloudTab.SaveAsClick(Sender: TObject; const Path, Version: string);
 begin
+  SaveWaiting(Path, Version);
+end;
+
+function TCloudTab.SaveNew: boolean;
+begin
+  Result := SaveWaiting(FCloud.NewPath, '');
+end;
+
+function TCloudTab.SaveWaiting(const Path, Version: string): boolean;
+begin
   if FCloud.Work <> cwNone then
     Wait;
   if not FOnReady(True) then
-    Exit;
+    Exit(False);
   FWaiting := True;
   try
     if not FCloud.SaveAs(Path, Version) then
-      Exit;
+      Exit(False);
     Wait;
   finally
     FWaiting := False;
   end;
-  SaveOutcome(FEnded);
+  Result := SaveOutcome(FEnded);
 end;
 
 function TCloudTab.Save: boolean;
