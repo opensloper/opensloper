@@ -97,7 +97,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Document.PatternDocument;
+  Sloper.Core.JSON, Sloper.Core.UserFiles, Sloper.Document.PatternDocument;
 
 destructor TSourcesCloud.Destroy;
 begin
@@ -318,7 +318,7 @@ begin
   begin
     Kept := FKeep.Files[Index];
     if Result and Kept.Write then
-      Result := WriteTextFileAtomic(ConcatPaths([Folder, Kept.Name]), Kept.Text, ErrorMessage);
+      Result := WriteUserFile(ConcatPaths([Folder, Kept.Name]), Kept.Text, ErrorMessage);
   end;
 end;
 
@@ -342,7 +342,7 @@ begin
     Exit;
   FKeep.GetMoves(Folder, FromFiles, ToFiles);
   Text := TextFor(FullName, FromFiles, ToFiles);
-  Result := WriteTextFileAtomic(FullName, Text, ErrorMessage);
+  Result := WriteUserFile(FullName, Text, ErrorMessage);
   if Result then
     SavedAs(FullName, Text, FromFiles, ToFiles);
 end;

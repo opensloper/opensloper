@@ -29,7 +29,8 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
-  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.UI.DrapeCloud, Sloper.UI.CloudTab,
+  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.UI.DrapeCloud,
+  Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
   Sloper.Editor.Examples,
   Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
   Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
@@ -43,6 +44,7 @@ type
     FFiles: TFilesPanel;
     FCloud: TDrapeCloud;
     FCloudTab: TCloudTab;
+    FVersions: TEarlierVersions;
     // The working copy given on the command line, until the window is up
     FFirstCopy: string;
     // Where on this computer a file was last saved, for one from the cloud
@@ -541,6 +543,7 @@ begin
   FAssistant.Host := nil;
   // The view reads the document while it goes
   FView.Document := nil;
+  FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
   FreeAndNil(FDocument);
@@ -1424,6 +1427,7 @@ end;
 procedure TDrapeForm.CreateCloud;
 begin
   FLastFolder := TAppPaths.DefaultDocumentsDir;
+  FVersions := TEarlierVersions.Create(@ShowStatus, @UserPreferences);
   FCloud := TDrapeCloud.Create(FDocument);
   FCloud.OnAsk := @AskDrapeQuestion;
   FCloud.OnReplace := @AskReplaceFile;

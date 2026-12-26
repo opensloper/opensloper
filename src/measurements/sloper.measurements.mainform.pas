@@ -30,7 +30,7 @@ uses
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
   Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing,
-  Sloper.UI.MeasurementCloud, Sloper.UI.CloudTab, fpjson;
+  Sloper.UI.MeasurementCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, fpjson;
 
 type
   TMeasurementsForm = class(TForm)
@@ -43,6 +43,7 @@ type
     // Files tab
     FCloud: TMeasurementCloud;
     FCloudTab: TCloudTab;
+    FVersions: TEarlierVersions;
     // A copy of a cloud file on the command line, opened once the window is up
     FFirstCopy: string;
     FFigure: TBodyFigure;
@@ -346,6 +347,7 @@ destructor TMeasurementsForm.Destroy;
 begin
   FreeAndNil(FAppLink);
   Application.RemoveAsyncCalls(Self);
+  FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
   FreeAndNil(FDocument);
@@ -1413,6 +1415,7 @@ end;
 
 procedure TMeasurementsForm.CreateCloud;
 begin
+  FVersions := TEarlierVersions.Create(@ShowStatus, @UserPreferences);
   FCloud := TMeasurementCloud.Create(FDocument);
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;

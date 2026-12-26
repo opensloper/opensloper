@@ -89,7 +89,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.Version, Sloper.Core.PatternSources, Sloper.Editor.Captions, Sloper.Net.CloudFiles;
+  Sloper.Core.JSON, Sloper.Core.UserFiles, Sloper.Core.Version, Sloper.Core.PatternSources, Sloper.Editor.Captions, Sloper.Net.CloudFiles;
 
 function UsesCloudSet(Document: TPatternDocument): boolean;
 begin
@@ -363,7 +363,7 @@ begin
   if not Result then
     Exit;
   Text := FDocument.TextWithMeasurements(ExtractFileName(SetFile));
-  Result := WriteTextFileAtomic(FullName, Text, ErrorMessage);
+  Result := WriteUserFile(FullName, Text, ErrorMessage);
   if not Result then
     Exit;
   if Assigned(FDocument.Measurements) and ReadTextFile(SetFile, SetText, ErrorMessage) and (SetText <> FDocument.MeasurementText) then

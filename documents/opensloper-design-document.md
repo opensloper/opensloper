@@ -12,7 +12,7 @@ The design of OpenSloper and the reasons behind it. This file covers what every 
 | [Automation API and command line](design/automation-api.md) | The CLI, the JSON-RPC API, MCP, live editing, the Claude tabs, safety, PNG drawing |
 | [Web version](design/web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, hosted as static files |
 | [Tours](design/tours.md) | The guided tours: the tour file, the bubble, Show me and its allowlist, and the tutorial page as its source |
-| [Backups](design/backups.md) | The planned backups in the desktop apps: work not saved, offered after a crash, and earlier versions of files |
+| [Backups](design/backups.md) | Backups in the desktop apps: earlier versions of files and, planned, work not saved, offered after a crash |
 | [Data standards](design/data-standards.md) | Standards every file meets: limits on text, lists and file size, and checking one file on its own |
 | [Open items](design/open-items.md) | Roadmap, to do, open questions and future ideas |
 
@@ -135,6 +135,7 @@ The dialog has a tree on the left and one page on the right:
 | General | Unit (mm, cm, in) for new patterns and the measurements app's display; never changes an existing pattern | `measureUnit` |
 | General | Anthropic API key (kept in its own file) and whether assistants may read measurements | `assistantMeasurements` |
 | General → Cloud Storage | The host; signing in and out, which happen at once (see [Signing in from the desktop](design/web-version.md#signing-in-from-the-desktop)) | `hostAddress` |
+| General → Backup | Whether to keep backups, the versions to keep of each file (0 to 10) and the folder (see [Backups](design/backups.md)) | `backups`, `backupVersions`, `backupFolder` |
 | Design → Grid Spacing | Grid spacing per unit, in that unit's own numbers (5 mm, 0.5 cm, ⅛ in) | `gridSteps` |
 | Design → Line Styles | Colour, line pattern and width of each role on the Design canvas | `roleStyles` |
 | Design → Garment View | Garment tab shading, light direction and strength | `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` |
@@ -150,7 +151,7 @@ OpenSloper follows each platform's conventions and never writes app files into t
 | Kind | Examples | Linux (XDG) | Windows | macOS |
 | --- | --- | --- | --- | --- |
 | Config | `settings.json`, `anthropic-key`, `host-keys` | `~/.config/opensloper/` | `%APPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
-| Data | Not used yet | `~/.local/share/opensloper/` | `%APPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
+| Data | `backups/` | `~/.local/share/opensloper/` | `%APPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
 | State | `recent-files.json`, logs | `~/.local/state/opensloper/` | `%LOCALAPPDATA%\OpenSloper\` | `~/Library/Application Support/OpenSloper/` |
 | Cache | Thumbnails, previews | `~/.cache/opensloper/` | `%LOCALAPPDATA%\OpenSloper\Cache\` | `~/Library/Caches/OpenSloper/` |
 

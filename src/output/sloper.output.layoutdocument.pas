@@ -181,7 +181,7 @@ resourcestring
 implementation
 
 uses
-  Math, Sloper.Core.JSON, Sloper.Output.Tiling, Sloper.Core.FileCheck;
+  Math, Sloper.Core.JSON, Sloper.Core.UserFiles, Sloper.Output.Tiling, Sloper.Core.FileCheck;
 
 const
   // A new note's text size, in points, and its gap below the pieces, in mm
@@ -261,7 +261,7 @@ var
   Text: string;
 begin
   Text := TextFor(FileName, nil, nil);
-  Result := WriteTextFileAtomic(FileName, Text, ErrorMessage);
+  Result := WriteUserFile(FileName, Text, ErrorMessage);
   if Result then
     SavedAs(FileName, Text, nil, nil);
 end;

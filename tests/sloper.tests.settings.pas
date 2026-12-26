@@ -51,6 +51,7 @@ type
     procedure TestSavingProfilesKeepsOtherSettings;
     procedure TestUnknownLabelModeIsIgnored;
     procedure TestPreferenceDefaults;
+    procedure TestBackupDefaults;
     procedure TestPreferencesRoundTrip;
     procedure TestUnusablePreferencesAreIgnored;
     procedure TestPreferencesFromText;
@@ -437,6 +438,17 @@ begin
   AssertTrue('Claude reads the measurements', FSettings.Preferences.AssistantMeasurements);
 end;
 
+// On for a new user, and for a settings file from before there were backups
+procedure TTestSettings.TestBackupDefaults;
+var
+  Err: string;
+begin
+  AssertTrue(Err, FSettings.LoadFromText('{"format": "opensloper-settings", "version": 1, "backupVersions": 11}', Err));
+  AssertTrue(FSettings.Preferences.Backups);
+  AssertEquals('', FSettings.Preferences.BackupFolder);
+  AssertEquals('Out of range', 5, FSettings.Preferences.BackupVersions);
+end;
+
 procedure TTestSettings.TestPreferencesRoundTrip;
 var
   Other: TAppSettings;
@@ -454,6 +466,9 @@ begin
   FSettings.Preferences.AssistantMeasurements := False;
   FSettings.Preferences.BlenderProgram := '/opt/blender/blender';
   FSettings.Preferences.HostAddress := 'example.com';
+  FSettings.Preferences.Backups := False;
+  FSettings.Preferences.BackupFolder := '/media/stick';
+  FSettings.Preferences.BackupVersions := 0;
   FSettings.Preferences.DrapeSpacing := 15;
   FSettings.Preferences.DrapeFrames := 200;
   Other := TAppSettings.Create;
@@ -471,6 +486,9 @@ begin
     AssertFalse('measurements kept from Claude', Other.Preferences.AssistantMeasurements);
     AssertEquals('Blender', '/opt/blender/blender', Other.Preferences.BlenderProgram);
     AssertEquals('Host', 'example.com', Other.Preferences.HostAddress);
+    AssertFalse('backups', Other.Preferences.Backups);
+    AssertEquals('backup folder', '/media/stick', Other.Preferences.BackupFolder);
+    AssertEquals('versions', 0, Other.Preferences.BackupVersions);
     AssertNear('spacing', 15, Other.Preferences.DrapeSpacing);
     AssertEquals('frames', 200, Other.Preferences.DrapeFrames);
   finally

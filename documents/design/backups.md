@@ -1,6 +1,6 @@
 # Backups
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Being built (issue #531): `Sloper.Core.Backups` is there, and no app uses it yet.
+Part of the [OpenSloper design](../opensloper-design-document.md). Being built (issue #531): the Preferences and earlier versions are there. Work not saved is not kept yet.
 
 The desktop apps keep two things in a backup folder:
 
@@ -19,8 +19,8 @@ Both are on by default. The web apps keep work in progress in the browser alread
 | Folder, with **Choose…** and **Use the standard folder** | The standard folder | `backupFolder`, left out for the standard one |
 | Versions to keep, 0 to 10 | 5 | `backupVersions` |
 
-- The settings are shared by the four apps, and reach those already open, as other preferences do.
-- A folder that is not there, cannot be written to or is in the working copies of cloud files is refused, with the reason.
+- The settings are shared by the four apps. Each reads them again at every save, so a change counts at once in those already open.
+- A folder newly chosen that is not there, cannot be written to or is in the working copies of cloud files is refused at Apply, with the reason. Nothing is saved then. One chosen before is not refused, so the other preferences can be changed while its disk is out.
 - A note under Folder says that backups can hold body measurements, so a folder others can see is a poor choice.
 
 ## Where they are kept
@@ -109,8 +109,9 @@ Opened, it counts as not saved, and its backup stays until it is saved.
 
 When a save replaces a file with other text, the text replaced is kept first. Then the oldest are deleted until no more than the number set are left.
 
-- **What counts as a save:** Save and Save as in the four apps, also when Save as replaces a different file, and also when an assistant asks for it. Exports are not kept.
-- **The design app's Measurements tab** saves each value as it is typed, which would push out every older version in a few edits. So it keeps one only at the first edit of a measurement file since it was opened.
+- **What counts as a save:** Save and Save as in the four apps, also when Save as replaces a different file, and also when an assistant saves. Exports are not kept.
+- **The Save of the design app's Measurements tab** is a save as any other.
+- **An assistant sets measurements** one value at a time, each written at once, which would push out every older version in a few steps. So a version is kept only before the first since the pattern was opened, and again when another save or program has changed the file since.
 - **Named** after the file, with the time of the save. A text already kept as the newest is not kept again, so a failed save tried again pushes nothing out.
 - **Only files the apps named are counted or deleted.** A version the user renames stays.
 - **Files are told apart by their full path.** A file renamed or moved starts anew, and its older versions stay under the old name.
@@ -128,7 +129,7 @@ There is no command to restore one. Each is the file as it was, so the user copi
 
 ## When a backup fails
 
-Work goes on. The status bar says so once, with the reason, and the app tries again at the next backup. A version that cannot be kept never stops a save.
+Work goes on. The status bar says so once, with the reason, after what the save itself says, and the app tries again at the next backup. A version that cannot be kept never stops a save.
 
 ## Units
 
@@ -136,6 +137,8 @@ Work goes on. The status bar says so once, with the reason, and the app tries ag
 | --- | --- |
 | `Sloper.Core.Backups` | The folders, earlier versions, and writing, listing and deleting work not saved, with its locks. No LCL |
 | `Sloper.Core.PrivateFiles` | Private files and folders, and locks. The working copies of cloud files use them too |
+| `Sloper.Core.UserFiles` | Writes the user's own documents (`WriteUserFile`), after telling the handler the desktop apps set. `opensloper-cli` and the web engine set none, and exports are written without it |
+| `Sloper.UI.EarlierVersions` | That handler: reads the preferences and keeps the version. It also checks a folder newly chosen |
 | `Sloper.UI.WorkKeeper` | One window's work: when to write it and when to delete it. No windows of its own, so tests drive it, with the clock given |
 | `Sloper.UI.WorkDialog` | The dialog that offers work left by a crash |
 
@@ -146,7 +149,7 @@ Each document gives its text without counting as saved, and opens a text for a p
 One pull request each:
 
 1. `Sloper.Core.Backups`, with its tests (built).
-2. The Preferences section, and earlier versions in the four apps.
+2. The Preferences section, and earlier versions in the four apps (built).
 3. Work not saved in the design app, with the dialog, for files on the computer and in the cloud.
 4. The same in the measurements, publish and drape apps.
 5. The user guide.

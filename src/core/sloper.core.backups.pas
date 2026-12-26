@@ -107,10 +107,6 @@ type
     property HasBackup: boolean read GetHasBackup;
   end;
 
-const
-  MAX_BACKUP_VERSIONS = 10;
-  DEFAULT_BACKUP_VERSIONS = 5;
-
 function StandardBackupFolder: string;
 // The apps' own folder in Chosen, or the standard one for ''
 function BackupFolderIn(const Chosen: string): string;
@@ -981,6 +977,11 @@ var
   Folder: string;
 begin
   ErrorMessage := '';
+  if (FromChosen <> '') and not DirectoryExists(FromChosen) then
+  begin
+    ErrorMessage := Format(rsBackupFolderAway, [FromChosen]);
+    Exit(False);
+  end;
   if not DirectoryExists(BackupFolderIn(FromChosen)) then
     Exit(True);
   if not MakeBackupFolder(ToChosen, [], Folder, ErrorMessage) then
@@ -990,6 +991,10 @@ begin
   Tally := Default(TMoveTally);
   MoveVersions(FromChosen, ToChosen, Tally);
   MoveUnsaved(FromChosen, ToChosen, Tally);
+  // Each only when empty
+  RemoveDir(ConcatPaths([BackupFolderIn(FromChosen), VERSIONS_FOLDER_NAME]));
+  RemoveDir(UnsavedFolder(FromChosen));
+  RemoveDir(BackupFolderIn(FromChosen));
   Result := Tally.Left = 0;
   if not Result then
     ErrorMessage := Format(rsBackupNotMoved, [Tally.Left, BackupFolderIn(FromChosen), Tally.Reason]);

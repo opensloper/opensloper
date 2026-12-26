@@ -25,7 +25,7 @@ unit Sloper.Tests.Backups;
 interface
 
 uses
-  SysUtils, fpcunit, testregistry, Sloper.Core.Backups;
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Core.Backups, Sloper.Document.PatternDocument, Sloper.UI.EarlierVersions;
 
 type
   TBackupTestCase = class(TTestCase)
@@ -100,6 +100,35 @@ type
     procedure TestOwnFileUntouched;
   end;
 
+  // Saving the apps' own documents, with the preferences in Preferences
+  TTestVersionsOnSave = class(TBackupTestCase)
+  private
+    FVersions: TEarlierVersions;
+    FSaid: TStringArray;
+    procedure Say(const Text: string);
+    // As the app does between events
+    procedure ShowSaid;
+    procedure AssertKept(Count: integer; const Path: string);
+    procedure MakeSet(const Path: string);
+    procedure Edit(Pattern: TPatternDocument; Value: double);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestEachKindOfDocument;
+    procedure TestSaveAsOverAnother;
+    procedure TestTurnedOff;
+    procedure TestNumberChanged;
+    procedure TestFolderChanged;
+    procedure TestMeasurementsTab;
+    procedure TestAssistantSetsMeasurements;
+    procedure TestAssistantAfterAnotherApp;
+    procedure TestCloudCopyNotKept;
+    procedure TestSaidOnce;
+    procedure TestNothingKeptWithoutWindow;
+    procedure TestCloudFolderRefused;
+  end;
+
   TTestMoveBackups = class(TBackupTestCase)
   published
     procedure TestMoved;
@@ -107,13 +136,15 @@ type
     procedure TestNothingReplaced;
     procedure TestSameFolder;
     procedure TestFolderAway;
+    procedure TestOldFolderAway;
     procedure TestCheckFolder;
   end;
 
 implementation
 
 uses
-  {$IFDEF UNIX} BaseUnix, {$ENDIF} DateUtils, Sloper.Core.JSON, Sloper.Core.PrivateFiles;
+  {$IFDEF UNIX} BaseUnix, {$ENDIF} DateUtils, Sloper.Core.JSON, Sloper.Core.PrivateFiles, Sloper.Core.Measurements, Sloper.Core.Settings, Sloper.Document.DrapeDocument,
+  Sloper.Document.MeasurementDocument, Sloper.Editor.PanelEdits, Sloper.Net.CloudFiles, Sloper.Output.LayoutDocument;
 
 const
   ID_OF_OTHER = '0123456789abcdef0123456789abcdef';
@@ -728,6 +759,300 @@ begin
   AssertEquals('one', ReadFile(FFile));
 end;
 
+type
+  // Does nothing: the program has had a second thread, as the apps have
+  TIdleThread = class(TThread)
+  protected
+    procedure Execute; override;
+  end;
+
+procedure TIdleThread.Execute;
+begin
+end;
+
+{ TTestVersionsOnSave }
+
+var
+  Preferences: TPreferences;
+
+function TestPreferences: TPreferences;
+begin
+  Result := Preferences;
+end;
+
+procedure TTestVersionsOnSave.SetUp;
+var
+  Idle: TIdleThread;
+begin
+  inherited SetUp;
+  Idle := TIdleThread.Create(False);
+  Idle.WaitFor;
+  FreeAndNil(Idle);
+  Preferences := DefaultPreferences;
+  UseCloudFolder(PathOf('cloud'));
+  FVersions := TEarlierVersions.Create(@Say, @TestPreferences);
+end;
+
+procedure TTestVersionsOnSave.TearDown;
+begin
+  FreeAndNil(FVersions);
+  UseCloudFolder('');
+  inherited TearDown;
+end;
+
+procedure TTestVersionsOnSave.Say(const Text: string);
+begin
+  Insert(Text, FSaid, Length(FSaid));
+end;
+
+procedure TTestVersionsOnSave.ShowSaid;
+begin
+  CheckSynchronize;
+end;
+
+procedure TTestVersionsOnSave.AssertKept(Count: integer; const Path: string);
+begin
+  AssertEquals(Path, Count, Length(KeptVersions(Preferences.BackupFolder, Path)));
+end;
+
+// A set with a waist
+procedure TTestVersionsOnSave.MakeSet(const Path: string);
+var
+  Changes: TMeasurementChangeArray;
+  Edits: TMeasurementEditArray;
+begin
+  AssertTrue(FMessage, CreateMeasurementFile(Path, FMessage));
+  SetLength(Edits, 1);
+  Edits[0] := Default(TMeasurementEdit);
+  Edits[0].Key := 'waist';
+  Edits[0].Value := 700;
+  AssertTrue(FMessage, ChangeMeasurementsInFile(Path, Edits, Changes, FMessage));
+end;
+
+procedure TTestVersionsOnSave.Edit(Pattern: TPatternDocument; Value: double);
+var
+  Change: TMeasurementChange;
+begin
+  AssertTrue(FMessage, Pattern.ChangeMeasurement('waist', Value, '', Change, FMessage));
+end;
+
+procedure TTestVersionsOnSave.TestEachKindOfDocument;
+const
+  // Not what any of them writes
+  OLD_TEXT = '{"old": true}';
+  NAMES: array[0..3] of string = ('a.sloper', 'a.slayout', 'a.sdrape', 'a.slm');
+var
+  Pattern: TPatternDocument;
+  Layout: TLayoutDocument;
+  Drape: TDrapeDocument;
+  Measurements: TMeasurementDocument;
+  Path: string;
+begin
+  Pattern := nil;
+  Layout := nil;
+  Drape := nil;
+  Measurements := nil;
+  for Path in NAMES do
+    WriteFile(PathOf(Path), OLD_TEXT);
+  try
+    Pattern := TPatternDocument.Create;
+    Layout := TLayoutDocument.Create;
+    Drape := TDrapeDocument.Create;
+    Measurements := TMeasurementDocument.Create;
+    AssertTrue(FMessage, Pattern.SaveToFile(PathOf('a.sloper'), FMessage));
+    AssertTrue(FMessage, Layout.Save(PathOf('a.slayout'), FMessage));
+    AssertTrue(FMessage, Drape.Save(PathOf('a.sdrape'), FMessage));
+    AssertTrue(FMessage, Measurements.Save(PathOf('a.slm'), FMessage));
+  finally
+    FreeAndNil(Pattern);
+    FreeAndNil(Layout);
+    FreeAndNil(Drape);
+    FreeAndNil(Measurements);
+  end;
+  for Path in NAMES do
+  begin
+    AssertKept(1, PathOf(Path));
+    AssertEquals(OLD_TEXT, ReadFile(ConcatPaths([VersionFolder('', PathOf(Path)), KeptVersions('', PathOf(Path))[0]])));
+  end;
+  ShowSaid;
+  AssertEquals('Nothing said', 0, Length(FSaid));
+end;
+
+procedure TTestVersionsOnSave.TestSaveAsOverAnother;
+var
+  Pattern: TPatternDocument;
+begin
+  WriteFile(PathOf('b.sloper'), 'other');
+  Pattern := TPatternDocument.Create;
+  try
+    AssertTrue(FMessage, Pattern.SaveToFile(PathOf('a.sloper'), FMessage));
+    AssertTrue(FMessage, Pattern.SaveToFile(PathOf('b.sloper'), FMessage));
+  finally
+    FreeAndNil(Pattern);
+  end;
+  AssertKept(0, PathOf('a.sloper'));
+  AssertKept(1, PathOf('b.sloper'));
+end;
+
+procedure TTestVersionsOnSave.TestTurnedOff;
+begin
+  WriteFile(PathOf('a.slm'), 'old');
+  Preferences.Backups := False;
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  AssertFalse('Nothing written', DirectoryExists(StandardBackupFolder));
+end;
+
+procedure TTestVersionsOnSave.TestNumberChanged;
+var
+  Index: integer;
+begin
+  for Index := 1 to 4 do
+  begin
+    WriteFile(PathOf('a.slm'), IntToStr(Index));
+    AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  end;
+  AssertKept(4, PathOf('a.slm'));
+  Preferences.BackupVersions := 2;
+  WriteFile(PathOf('a.slm'), 'five');
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  AssertKept(2, PathOf('a.slm'));
+end;
+
+procedure TTestVersionsOnSave.TestFolderChanged;
+begin
+  WriteFile(PathOf('a.slm'), 'old');
+  Preferences.BackupFolder := FChosen;
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  AssertKept(1, PathOf('a.slm'));
+  AssertFalse(DirectoryExists(StandardBackupFolder));
+end;
+
+// Its Save writes the edits waiting, and is a save as any other
+procedure TTestVersionsOnSave.TestMeasurementsTab;
+var
+  Pattern: TPatternDocument;
+  Pending: TPendingMeasurements;
+  Changes: TMeasurementChangeArray;
+  NewKey, Value: string;
+begin
+  MakeSet(PathOf('a.slm'));
+  Pattern := nil;
+  Pending := nil;
+  try
+    Pattern := TPatternDocument.Create;
+    Pending := TPendingMeasurements.Create;
+    AssertTrue(FMessage, Pattern.UseMeasurements(PathOf('a.slm'), FMessage));
+    AssertKept(1, PathOf('a.slm'));
+    for Value in ['710', '720', '730'] do
+    begin
+      AssertTrue(FMessage, Pending.CommitCell(Pattern.Measurements, 'waist', mcValue, Value, NewKey, FMessage));
+      AssertTrue(FMessage, Pending.Save(Pattern, Changes, FMessage));
+      Pending.Clear;
+    end;
+    AssertKept(4, PathOf('a.slm'));
+  finally
+    FreeAndNil(Pattern);
+    FreeAndNil(Pending);
+  end;
+end;
+
+// An assistant sets one value at a time, and only the first keeps a version
+procedure TTestVersionsOnSave.TestAssistantSetsMeasurements;
+var
+  Pattern: TPatternDocument;
+begin
+  MakeSet(PathOf('a.slm'));
+  Pattern := TPatternDocument.Create;
+  try
+    AssertTrue(FMessage, Pattern.UseMeasurements(PathOf('a.slm'), FMessage));
+    FVersions.DocumentOpened;
+    AssertKept(1, PathOf('a.slm'));
+    Edit(Pattern, 710);
+    AssertKept(2, PathOf('a.slm'));
+    Edit(Pattern, 720);
+    Edit(Pattern, 730);
+    AssertKept(2, PathOf('a.slm'));
+    FVersions.DocumentOpened;
+    Edit(Pattern, 740);
+    AssertKept(3, PathOf('a.slm'));
+  finally
+    FreeAndNil(Pattern);
+  end;
+end;
+
+procedure TTestVersionsOnSave.TestAssistantAfterAnotherApp;
+var
+  Pattern: TPatternDocument;
+  Theirs: string;
+begin
+  MakeSet(PathOf('a.slm'));
+  Pattern := TPatternDocument.Create;
+  try
+    AssertTrue(FMessage, Pattern.UseMeasurements(PathOf('a.slm'), FMessage));
+    FVersions.DocumentOpened;
+    Edit(Pattern, 710);
+    Theirs := StringReplace(ReadFile(PathOf('a.slm')), '710', '999', []);
+    WriteFile(PathOf('a.slm'), Theirs);
+    Edit(Pattern, 720);
+  finally
+    FreeAndNil(Pattern);
+  end;
+  AssertKept(3, PathOf('a.slm'));
+  AssertEquals(Theirs, ReadFile(ConcatPaths([VersionFolder('', PathOf('a.slm')), KeptVersions('', PathOf('a.slm'))[2]])));
+end;
+
+procedure TTestVersionsOnSave.TestCloudCopyNotKept;
+var
+  Path: string;
+begin
+  Path := PathOf(ConcatPaths(['cloud', 'ada', 'a.slm']));
+  WriteFile(Path, 'old');
+  AssertTrue(FMessage, CreateMeasurementFile(Path, FMessage));
+  AssertFalse('Nothing written', DirectoryExists(StandardBackupFolder));
+end;
+
+procedure TTestVersionsOnSave.TestSaidOnce;
+begin
+  DeleteTree(FChosen);
+  Preferences.BackupFolder := FChosen;
+  WriteFile(PathOf('a.slm'), 'old');
+  AssertTrue('Saved all the same', CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  AssertEquals('After the save', 0, Length(FSaid));
+  WriteFile(PathOf('a.slm'), 'older');
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  ShowSaid;
+  AssertEquals(1, Length(FSaid));
+  AssertEquals(Format(rsVersionNotKept, [Format(rsBackupFolderAway, [FChosen])]), FSaid[0]);
+  // Back, then away again
+  ForceDirectories(FChosen);
+  WriteFile(PathOf('a.slm'), 'old');
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  DeleteTree(FChosen);
+  WriteFile(PathOf('a.slm'), 'old');
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  ShowSaid;
+  AssertEquals(2, Length(FSaid));
+end;
+
+// As opensloper-cli
+procedure TTestVersionsOnSave.TestNothingKeptWithoutWindow;
+begin
+  FreeAndNil(FVersions);
+  WriteFile(PathOf('a.slm'), 'old');
+  AssertTrue(FMessage, CreateMeasurementFile(PathOf('a.slm'), FMessage));
+  AssertFalse(DirectoryExists(StandardBackupFolder));
+end;
+
+procedure TTestVersionsOnSave.TestCloudFolderRefused;
+begin
+  ForceDirectories(PathOf(ConcatPaths(['cloud', 'ada'])));
+  AssertFalse(CheckChosenBackupFolder(PathOf('cloud'), FMessage));
+  AssertEquals(rsBackupInCloudFolder, FMessage);
+  AssertFalse(CheckChosenBackupFolder(PathOf(ConcatPaths(['cloud', 'ada'])), FMessage));
+  AssertTrue(FMessage, CheckChosenBackupFolder(FChosen, FMessage));
+  AssertTrue(FMessage, CheckChosenBackupFolder('', FMessage));
+end;
+
 { TTestMoveBackups }
 
 procedure TTestMoveBackups.TestMoved;
@@ -752,6 +1077,7 @@ begin
   AssertEquals(1, Length(KeptVersions(FChosen, FileName)));
   AssertEquals(0, Length(KeptVersions('', FileName)));
   AssertEquals('Gone from the standard folder', 0, Length(FindUnsavedWork(baDrape, '')));
+  AssertFalse('Nothing left there', DirectoryExists(StandardBackupFolder));
   AssertEquals(1, Length(FindUnsavedWork(baDrape, FChosen)));
 end;
 
@@ -809,6 +1135,13 @@ begin
   AssertEquals(1, Length(KeptVersions('', FileName)));
 end;
 
+// On a disk taken out: what is there cannot be moved, and that is said
+procedure TTestMoveBackups.TestOldFolderAway;
+begin
+  AssertFalse(MoveBackups(PathOf('nowhere'), FChosen, FMessage));
+  AssertEquals(Format(rsBackupFolderAway, [PathOf('nowhere')]), FMessage);
+end;
+
 procedure TTestMoveBackups.TestCheckFolder;
 begin
   AssertTrue(FMessage, CheckBackupFolder('', FMessage));
@@ -823,5 +1156,5 @@ begin
 end;
 
 initialization
-  RegisterTests([TTestUnsavedWork, TTestEarlierVersions, TTestMoveBackups]);
+  RegisterTests([TTestUnsavedWork, TTestEarlierVersions, TTestVersionsOnSave, TTestMoveBackups]);
 end.

@@ -34,7 +34,7 @@ unit Sloper.Document.PatternDocument;
 interface
 
 uses
-  SysUtils, Generics.Collections, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.Units;
+  SysUtils, Generics.Collections, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.Units, Sloper.Core.UserFiles;
 
 type
   EDocumentError = class(Exception);
@@ -206,11 +206,13 @@ type
     // pattern re-evaluated. A set given as text is changed in
     // MeasurementText instead. Not an undo step and does not modify the
     // pattern, since the set is not part of it. On failure nothing changes.
+    // For an assistant, which sets one value after another.
     function ChangeMeasurement(const Key: string; Value: double; const Description: string;
       out Change: TMeasurementChange; out ErrorMessage: string): boolean;
-    // Several such edits, with one write of the file; on failure none is made
+    // Several such edits, with one write of the file; on failure none is made.
+    // The Measurements tab's Save, unless Kind says otherwise.
     function ChangeMeasurements(const Edits: TMeasurementEditArray; out Changes: TMeasurementChangeArray;
-      out ErrorMessage: string): boolean;
+      out ErrorMessage: string; Kind: TUserWrite = uwSave): boolean;
     // Whether the measurement file now differs from the set as it was read
     function MeasurementFileChanged: boolean;
     // Uses this size of a size table and re-evaluates; False when it is not in
@@ -619,7 +621,7 @@ begin
     Exit(False);
   // The measurement file is stored relative to where the pattern now goes
   FPattern.MeasurementFile := MeasurementFileFor(FullName);
-  if not WriteTextFileAtomic(FullName, SavePatternToText(FPattern), ErrorMessage) then
+  if not WriteUserFile(FullName, SavePatternToText(FPattern), ErrorMessage) then
   begin
     FPattern.MeasurementFile := MeasurementFileFor(FFileName);
     Exit(False);
@@ -738,13 +740,13 @@ begin
   Edits[0].Key := Key;
   Edits[0].Value := Value;
   Edits[0].Description := Description;
-  Result := ChangeMeasurements(Edits, Changes, ErrorMessage);
+  Result := ChangeMeasurements(Edits, Changes, ErrorMessage, uwEdit);
   if Result then
     Change := Changes[0];
 end;
 
 function TPatternDocument.ChangeMeasurements(const Edits: TMeasurementEditArray; out Changes: TMeasurementChangeArray;
-  out ErrorMessage: string): boolean;
+  out ErrorMessage: string; Kind: TUserWrite): boolean;
 var
   NewSet: TMeasurementSet;
   Size, SetText: string;
@@ -770,7 +772,8 @@ begin
     if ErrorMessage <> '' then
       Exit(False);
   end
-  else if not ChangeMeasurementsInFile(FMeasurementPath, Edits, Changes, ErrorMessage, Size) or not ReadTextFile(FMeasurementPath, SetText, ErrorMessage) then
+  else if not ChangeMeasurementsInFile(FMeasurementPath, Edits, Changes, ErrorMessage, Size, Kind) or not
+    ReadTextFile(FMeasurementPath, SetText, ErrorMessage) then
     Exit(False);
   NewSet := TMeasurementSet.Create;
   try
