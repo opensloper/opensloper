@@ -80,7 +80,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Editor.Captions, Sloper.Net.CloudFiles;
+  Sloper.Core.JSON, Sloper.Core.PatternSources, Sloper.Editor.Captions, Sloper.Net.CloudFiles;
 
 constructor TPatternCloud.Create(ADocument: TPatternDocument);
 begin

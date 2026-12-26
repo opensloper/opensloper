@@ -127,8 +127,6 @@ function NewCloudDocument(const Account: TCloudAccount; const Path: string; cons
 // The files Text, the file at Path, names as it is written: a pattern's
 // measurement file, or a layout's or a drape's sources and measurement files
 function NamedFiles(const Path, Text: string): TStringArray;
-// The name of a file's copy: ada.slm, 2 gives ada2.slm. FileName may have folders.
-function NumberedFileName(const FileName: string; Number: integer): string;
 // The folder of a cloud path, '' being the top; and a file's path in one
 function CloudFolderOf(const Path: string): string;
 function CloudPathIn(const Folder, FileName: string): string;
@@ -143,7 +141,7 @@ resourcestring
 implementation
 
 uses
-  fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.Version, Sloper.Net.Account, Sloper.Net.KeyStore;
+  fpjson, Sloper.Core.JSON, Sloper.Core.DrapeFile, Sloper.Core.PatternSources, Sloper.Core.Version, Sloper.Net.Account, Sloper.Net.KeyStore;
 
 const
   LAYOUT_FILE_EXT = '.slayout';
@@ -216,14 +214,6 @@ begin
     FreeAndNil(Root);
   end;
   Result := Named;
-end;
-
-function NumberedFileName(const FileName: string; Number: integer): string;
-var
-  Extension: string;
-begin
-  Extension := ExtractFileExt(FileName);
-  Result := Copy(FileName, 1, Length(FileName) - Length(Extension)) + IntToStr(Number) + Extension;
 end;
 
 function CloudFolderOf(const Path: string): string;

@@ -25,7 +25,7 @@ unit Sloper.UI.CloudPrompts;
 interface
 
 uses
-  Classes, SysUtils, Sloper.Net.Host, Sloper.UI.DocumentCloud;
+  Classes, SysUtils, Sloper.Editor.KeepTogether, Sloper.Net.Host, Sloper.UI.DocumentCloud;
 
 type
   // What to do after a save that was not done
@@ -38,6 +38,8 @@ procedure WaitForCloud(AOwner: TComponent; Cloud: TDocumentCloud; const Text: st
 // change made elsewhere can be taken in, so that is offered.
 function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer; CanMerge: boolean): TSaveFailedChoice;
 function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
+// About the files a layout uses. Here: it is saved on this computer.
+function AskKeepQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
 
 resourcestring
   rsCloudStop = 'Stop';
@@ -50,6 +52,8 @@ resourcestring
     'and save, or save yours as another file.';
   rsCloudCopySetHere = 'The pattern''s measurement file %s is in cloud storage. Save a copy beside the pattern on this computer?' +
     ' Without it the pattern is not saved here.';
+  rsCloudCopySourcesHere = 'The layout uses %s from cloud storage. Save copies beside the layout on this computer? Without ' +
+    'them the layout is not saved here.';
   rsCloudFailedReason = '%s was not saved: %s';
 
 implementation
@@ -224,6 +228,22 @@ begin
     cqCopySetHere: Text := rsCloudCopySetHere;
   end;
   Result := MessageDlg(Format(Text, [FileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes;
+end;
+
+function AskKeepQuestion(Question: TKeepQuestion; const Names: TStringArray; Here: boolean): boolean;
+var
+  Text: string;
+begin
+  case Question of
+    kqUseOther: Text := Format(rsCloudUseOtherSource, [Names[0]]);
+    kqSaveAs: Text := Format(rsCloudSaveSourceAs, [Names[0], Names[1]]);
+    kqSaveCopies:
+      if Here then
+        Text := Format(rsCloudCopySourcesHere, [string.Join(', ', Names)])
+      else
+        Text := Format(rsCloudSaveSources, [string.Join(', ', Names)]);
+  end;
+  Result := MessageDlg(Text, mtConfirmation, [mbYes, mbNo], 0) = mrYes;
 end;
 
 end.

@@ -55,7 +55,7 @@ type
     // Adds the cloud's part, for the window to connect; seen once it has a host
     function AddCloud: TCloudBrowser;
     // The host's address in the settings, '' for none, and the kind of file listed
-    procedure SetHost(const Address, Extension: string);
+    procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
     // The user chose an example to open
     property OnOpenExample: TExampleEvent read FOnOpenExample write FOnOpenExample;
   end;
@@ -157,7 +157,7 @@ begin
   Result := FCloud;
 end;
 
-procedure TFilesPanel.SetHost(const Address, Extension: string);
+procedure TFilesPanel.SetHost(const Address, Extension: string; const AlsoOpens: string);
 begin
   if Address = '' then
   begin
@@ -168,7 +168,7 @@ begin
   begin
     FExamplesGroup.Align := alBottom;
     Resize;
-    FCloud.SetHost(Address, Extension);
+    FCloud.SetHost(Address, Extension, AlsoOpens);
   end;
 end;
 

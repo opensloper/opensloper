@@ -201,6 +201,7 @@ type
     function SheetExtent(const Shapes: TPlacedPieceArray): TVec2;
     function PageIsExcluded(const Caption: string): boolean;
     function GetSources: TPatternSourceList;
+    procedure SetUnnamedFolder(const AValue: string);
   public
     Name: string;
     // Where the layout is saved; relative paths start from its folder
@@ -236,6 +237,8 @@ type
     procedure ReadSourcesFromDisk;
     // As TPatternSources.MoveFiles; LoadSources reads them again
     procedure MoveSourceFiles(const FromPaths, ToPaths: array of string);
+    // As TPatternSources.MoveOwner, from FileName, which becomes ToName
+    procedure MoveTo(const ToName: string; const FromFiles, ToFiles: array of string);
     // As TPatternSources.UsedPaths
     function UsedSourcePaths: TStringArray;
     function SaveToText: string;
@@ -299,6 +302,8 @@ type
     // The blocking problems as one message, or empty when export can go ahead
     function Refusal: string;
     property Sources: TPatternSourceList read GetSources;
+    // As TPatternSources.UnnamedFolder
+    property UnnamedFolder: string write SetUnnamedFolder;
   end;
 
 // The rough area a note's text covers, in layout space
@@ -741,9 +746,20 @@ begin
   FSources.MoveFiles(FromPaths, ToPaths);
 end;
 
+procedure TLayout.MoveTo(const ToName: string; const FromFiles, ToFiles: array of string);
+begin
+  FSources.MoveOwner(FileName, ToName, FromFiles, ToFiles);
+  FileName := ToName;
+end;
+
 function TLayout.UsedSourcePaths: TStringArray;
 begin
   Result := FSources.UsedPaths;
+end;
+
+procedure TLayout.SetUnnamedFolder(const AValue: string);
+begin
+  FSources.UnnamedFolder := AValue;
 end;
 
 function TLayout.GetSources: TPatternSourceList;

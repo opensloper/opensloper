@@ -527,8 +527,6 @@ resourcestring
   rsCloudSetMissing = 'The pattern''s measurement file %s is not in its folder in cloud storage. ' +
     'Choose it with File > Measurements... and save.';
   rsCloudOpenThere = 'That is a copy of a file in cloud storage. Open it from the Files tab.';
-  rsCloudNotInPublish = 'The publish app cannot use files in cloud storage yet. Save the pattern on this computer first, ' +
-    'with File > Save As...';
   rsCloudNotInDrape = 'The drape app cannot use files in cloud storage yet. Save the pattern on this computer first, ' +
     'with File > Save As...';
 
@@ -2370,8 +2368,8 @@ begin
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
-// The other apps cannot save to the cloud yet, so what they are to work on
-// must be on this computer. True when it is not, which was said.
+// The drape app cannot save to the cloud yet, so what it is to work on must be
+// on this computer. True when it is not, which was said.
 function TMainForm.NeedsFilesHere(const Reason: string): boolean;
 begin
   Result := FCloud.IsOpen or FCloud.SetInCloud;
@@ -2579,8 +2577,6 @@ var
   Params: TJSONObject;
   Shown: boolean;
 begin
-  if NeedsFilesHere(rsCloudNotInPublish) then
-    Exit;
   if TAppPaths.PublishProgram = '' then
   begin
     MessageDlg(rsPublishMissing, mtError, [mbOK], 0);

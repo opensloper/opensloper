@@ -421,6 +421,16 @@
         <UnitName Value="Sloper.Tests.PatternCloud"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.layoutcloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.LayoutCloud"/>
+      </Unit>
+      <Unit>
+        <Filename Value="sloper.tests.keeptogether.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.KeepTogether"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.documentcloud.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.DocumentCloud"/>

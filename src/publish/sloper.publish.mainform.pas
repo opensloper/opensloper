@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
   Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs,
-  Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
+  Sloper.UI.FilesPanel, Sloper.UI.LayoutCloud, Sloper.UI.CloudTab, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
   Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
@@ -40,6 +40,13 @@ type
     // The side tabs; the rows being built go into FRowParent
     FTabs: TSideTabs;
     FFiles: TFilesPanel;
+    // The layout and cloud storage, and the tab's part of it
+    FCloud: TLayoutCloud;
+    FCloudTab: TCloudTab;
+    // A working copy given on the command line, opened once the window is up
+    FFirstCopy: string;
+    // Where the dialogs that write files start
+    FLastFolder: string;
     FPiecesSide, FOutputSide, FInfoSide, FNotesSide, FRowParent: TWinControl;
     FColumnSplitter: TSplitter;
     FTitleBox, FEveryPageBox: TCheckBox;
@@ -178,6 +185,18 @@ type
     procedure FilesOpenExample(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     function SaveLayout(const FileName: string): boolean;
+    procedure CreateCloud;
+    procedure ShowHost;
+    procedure ShowCloudTab;
+    procedure SideTabChange(Sender: TObject);
+    function CloudReady(Waiting: boolean): boolean;
+    procedure CloudOpening;
+    procedure ShowOpened;
+    procedure ShowFilesTab;
+    procedure CloudAccount;
+    procedure OpenFirstCopy(Data: PtrInt);
+    function DisplayName: string;
+    procedure SuggestFile(Dialog: TSaveDialog; const Extension: string);
     // False when the save failed or the user cancelled the file dialog
     function Save: boolean;
     function SaveAs: boolean;
@@ -290,6 +309,7 @@ uses
   Sloper.Core.IconSet, Sloper.UI.SpinFields, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,
+  Sloper.Core.AppPaths, Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.UI.DocumentCloud,
   Sloper.Publish.PrintDialog, Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.Output.MaterialNeeded;
 
 const
@@ -374,6 +394,7 @@ begin
   FFiles.Align := alClient;
   FFiles.SetExamples(LayoutExamples, rsPublishExamplesHint);
   FFiles.OnOpenExample := @FilesOpenExample;
+  CreateCloud;
   FPatternsSide := FTabs.AddSection(PATTERNS_SECTION, rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
   FMaterialsSide := FTabs.AddSection(MATERIALS_SECTION, rsTabMaterials, aiMaterialsTab);
@@ -429,11 +450,17 @@ begin
     FTabs.StartWith(FILES_SECTION, PATTERNS_SECTION)
   else
     FTabs.ActiveKey := UserPublishTab;
+  ShowHost;
   RefreshControls;
   FWatch := TTimer.Create(Self);
   FWatch.Interval := WATCH_MILLISECONDS;
   FWatch.OnTimer := @WatchTick;
-  if (ParamCount >= 1) and FileExists(ParamStr(1)) then
+  if (ParamCount >= 1) and InCloudFolder(ParamStr(1)) then
+  begin
+    FFirstCopy := ParamStr(1);
+    Application.QueueAsyncCall(@OpenFirstCopy, 0);
+  end
+  else if (ParamCount >= 1) and FileExists(ParamStr(1)) then
     OpenPath(ParamStr(1));
   // Without it, Publish… opens another window rather than this one, and
   // preferences changed in another app show only after a restart
@@ -455,6 +482,8 @@ begin
   FreeAndNil(FAppLink);
   // Stops a question in progress, which works on the document
   FAssistant.Host := nil;
+  FreeAndNil(FCloudTab);
+  FreeAndNil(FCloud);
   FreeAndNil(FDocument);
   inherited Destroy;
 end;
@@ -793,6 +822,97 @@ procedure TPublishForm.TabsCollapsedChange(Sender: TObject);
 begin
   FColumnSplitter.Visible := not FTabs.Collapsed;
   FColumnSplitter.Left := FTabs.Left - FColumnSplitter.Width;
+  ShowCloudTab;
+end;
+
+procedure TPublishForm.CreateCloud;
+begin
+  FLastFolder := TAppPaths.DefaultDocumentsDir;
+  FCloud := TLayoutCloud.Create(FDocument);
+  FCloud.OnAsk := @AskKeepQuestion;
+  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab.OnDiscard := @ConfirmDiscard;
+  FCloudTab.OnReady := @CloudReady;
+  FCloudTab.OnSaveHere := @SaveAs;
+  FCloudTab.OnOpening := @CloudOpening;
+  FCloudTab.OnOpened := @ShowOpened;
+  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnAccount := @CloudAccount;
+  FCloudTab.OnSay := @ShowStatus;
+  FCloudTab.OnName := @DisplayName;
+  FTabs.OnActiveChange := @SideTabChange;
+end;
+
+procedure TPublishForm.ShowHost;
+begin
+  FCloudTab.SetHost(UserPreferences.HostAddress, LAYOUT_EXTENSION, PATTERN_EXTENSION);
+  ShowCloudTab;
+end;
+
+procedure TPublishForm.ShowCloudTab;
+begin
+  FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = FILES_SECTION));
+end;
+
+procedure TPublishForm.SideTabChange(Sender: TObject);
+begin
+  ShowCloudTab;
+end;
+
+// Each field changes the layout as it is typed in
+function TPublishForm.CloudReady(Waiting: boolean): boolean;
+begin
+  Result := True;
+end;
+
+procedure TPublishForm.CloudOpening;
+begin
+  // What it said was about the layout open before
+  ShowStatus('');
+end;
+
+procedure TPublishForm.ShowOpened;
+begin
+  FPreview.Selected := -1;
+  FPreview.ZoomToFit;
+  FTabs.GiveWay;
+end;
+
+procedure TPublishForm.ShowFilesTab;
+begin
+  FTabs.ActiveKey := FILES_SECTION;
+end;
+
+procedure TPublishForm.CloudAccount;
+begin
+  TellApps(APP_LINK_PREFERENCES, FAppLink);
+end;
+
+procedure TPublishForm.OpenFirstCopy(Data: PtrInt);
+begin
+  OpenPath(FFirstCopy);
+end;
+
+function TPublishForm.DisplayName: string;
+begin
+  Result := ExtractFileName(FDocument.Layout.FileName);
+  if FCloud.IsOpen then
+    Result := Format(rsFileInCloud, [Result, FCloud.Account.StorageName]);
+end;
+
+// The layout's name with Extension, beside it, but never in the folder of
+// the copies of cloud files
+procedure TPublishForm.SuggestFile(Dialog: TSaveDialog; const Extension: string);
+var
+  Suggested: string;
+begin
+  Suggested := ChangeFileExt(FDocument.Layout.FileName, Extension);
+  if (Suggested = '') or InCloudFolder(Suggested) then
+  begin
+    Dialog.InitialDir := FLastFolder;
+    Suggested := ExtractFileName(Suggested);
+  end;
+  Dialog.FileName := Suggested;
 end;
 
 procedure TPublishForm.BuildSide;
@@ -1349,7 +1469,8 @@ var
 begin
   HasPatterns := FDocument.Layout.Sources.Count > 0;
   HasPlaced := Length(FDocument.Layout.Placements) > 0;
-  FSaveAction.Enabled := FDocument.Modified;
+  // Save on this computer, while the layout is kept in the cloud, saves it here
+  FSaveAction.Enabled := FDocument.Modified or FCloud.IsOpen;
   FSaveAsAction.Enabled := FDocument.Modified or (FDocument.Layout.FileName <> '');
   FReloadAction.Enabled := HasPatterns;
   FFitAction.Enabled := HasPatterns;
@@ -1367,6 +1488,7 @@ procedure TPublishForm.RefreshControls;
 var
   Layout: TLayout;
   Index: integer;
+  Suggested: string;
 begin
   FRefreshing := True;
   try
@@ -1417,9 +1539,16 @@ begin
   SetActionHint(FUndoAction);
   FRedoAction.Enabled := FDocument.CanRedo;
   if Layout.FileName <> '' then
-    Caption := Format(rsPublishTitleFile, [ExtractFileName(Layout.FileName), MODIFIED_MARK[FDocument.Modified]])
+    Caption := Format(rsPublishTitleFile, [DisplayName, MODIFIED_MARK[FDocument.Modified]])
   else
     Caption := rsPublishTitle;
+  if FDocument.Modified or (Layout.FileName <> '') then
+    Suggested := ExtractFileName(Layout.FileName)
+  else
+    Suggested := '';
+  if FDocument.Modified and (Suggested = '') then
+    Suggested := rsUntitled + LAYOUT_EXTENSION;
+  FCloudTab.ShowDocument(Suggested, FDocument.Modified);
   RefreshProblems;
   RefreshTray;
   ShowStatus(PreviewSummary(Layout));
@@ -1485,6 +1614,12 @@ procedure TPublishForm.OpenPath(const Path: string);
 var
   Reason: string;
 begin
+  // The cloud has the newest, and is where it is saved
+  if InCloudFolder(Path) then
+  begin
+    FCloudTab.OpenCopy(Path);
+    Exit;
+  end;
   // A pattern starts a new layout, which is remembered once it is saved
   if SameText(ExtractFileExt(Path), PATTERN_EXTENSION) then
     FDocument.NewForPattern(Path)
@@ -1495,9 +1630,7 @@ begin
     ShowStatus(Reason);
     Exit;
   end;
-  FPreview.Selected := -1;
-  FPreview.ZoomToFit;
-  FTabs.GiveWay;
+  ShowOpened;
 end;
 
 function TPublishForm.AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
@@ -1513,6 +1646,7 @@ begin
     FAssistant.KeyChanged;
     DocumentChanged(FDocument);
     PreferencesSavedElsewhere;
+    ShowHost;
     Exit(True);
   end;
   Result := (Method = APP_LINK_SHOW) and GetJSONString(Params, APP_LINK_LAYOUT_PARAM, LayoutFile) and
@@ -1545,16 +1679,24 @@ end;
 function TPublishForm.SaveLayout(const FileName: string): boolean;
 var
   Reason: string;
+  Declined: boolean;
 begin
-  Result := FDocument.Save(FileName, Reason);
+  Result := FCloud.SaveHere(FileName, Reason, Declined);
   if Result then
-    FRecent.Remember(FileName)
-  else
-    ShowStatus(Reason);
+  begin
+    FRecent.Remember(FileName);
+    FLastFolder := ExtractFileDir(FileName);
+  end
+  else if not Declined then
+    MessageDlg(Format(rsCloudFailedReason, [ExtractFileName(FileName), Reason]), mtError, [mbOK], 0);
 end;
 
 function TPublishForm.Save: boolean;
 begin
+  if FCloud.IsOpen then
+    Exit(FCloudTab.Save);
+  if FCloud.NewPath <> '' then
+    Exit(FCloudTab.SaveNew);
   if FDocument.Layout.FileName = '' then
     Result := SaveAs
   else
@@ -1565,11 +1707,14 @@ function TPublishForm.SaveAs: boolean;
 var
   Dialog: TSaveDialog;
 begin
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
   Dialog := TSaveDialog.Create(Self);
   try
     Dialog.Filter := rsFilterLayout;
     Dialog.DefaultExt := LAYOUT_EXTENSION;
-    Dialog.FileName := FDocument.Layout.FileName;
+    Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+    SuggestFile(Dialog, LAYOUT_EXTENSION);
     Result := Dialog.Execute and SaveLayout(Dialog.FileName);
   finally
     FreeAndNil(Dialog);
@@ -1578,9 +1723,12 @@ end;
 
 function TPublishForm.ConfirmDiscard: boolean;
 begin
+  // A save under way is let finish
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
   if not FDocument.Modified then
     Exit(True);
-  case AskSaveChanges(ExtractFileName(FDocument.Layout.FileName)) of
+  case AskSaveChanges(DisplayName) of
     mrYes: Result := Save;
     mrNo: Result := True;
     else
@@ -1615,9 +1763,13 @@ begin
   end;
 end;
 
+// This computer's, wherever the layout is kept
 procedure TPublishForm.SaveClick(Sender: TObject);
 begin
-  Save;
+  if FCloud.IsOpen or (FCloud.NewPath <> '') then
+    SaveAs
+  else
+    Save;
 end;
 
 procedure TPublishForm.SaveAsClick(Sender: TObject);
@@ -1641,9 +1793,10 @@ begin
   try
     Dialog.Filter := Filters[Chosen];
     Dialog.DefaultExt := EXPORT_EXTENSIONS[Chosen];
-    Dialog.FileName := ChangeFileExt(FDocument.Layout.FileName, EXPORT_EXTENSIONS[Chosen]);
+    SuggestFile(Dialog, EXPORT_EXTENSIONS[Chosen]);
     if not Dialog.Execute then
       Exit;
+    FLastFolder := ExtractFileDir(Dialog.FileName);
     if ExportLayout(FDocument.Layout, Chosen, Dialog.FileName, Reason) then
       ShowStatus(Format(rsExported, [Dialog.FileName]))
     else
@@ -1806,6 +1959,7 @@ begin
   // Only printing reads it, so nothing on screen changes
   FDocument.Layout.Calibration := Preferences.Calibration;
   FAssistant.KeyChanged;
+  ShowHost;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 

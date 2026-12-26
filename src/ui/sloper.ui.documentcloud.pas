@@ -27,7 +27,7 @@ unit Sloper.UI.DocumentCloud;
 interface
 
 uses
-  SysUtils, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask;
+  SysUtils, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Net.CloudSession, Sloper.Net.CloudTask;
 
 type
   TCloudQuestion = (
@@ -71,8 +71,8 @@ type
     FListWanted: boolean;
     FListFolder: string;
     FOpenPath: string;
-    // The working copy asked for, when it was one and not a path
-    FOpenCopy: string;
+    // The file whose working copy was asked for, when it was one and not a path
+    FOpenHome: TCloudHome;
     FOnListed: TCloudDone;
     FOnEnded: TCloudEndEvent;
     function GetAddress: string;
@@ -103,6 +103,9 @@ type
     procedure StartSave; virtual; abstract;
     // The worker's answers to a save
     procedure SaveStep(const Outcome: TCloudResult); virtual; abstract;
+    // The file to look for first when a working copy of Path is given; when
+    // there is none, Path itself is opened
+    function OpenFirst(const Path: string): string; virtual;
     // Any other work a descendant has
     procedure StartOther; virtual;
     procedure OtherDone(const Outcome: TCloudResult); virtual;
@@ -138,6 +141,9 @@ type
     // Whether the open document is kept in the cloud, and its path there
     function IsOpen: boolean;
     function OpenPath: string;
+    // Where to offer the first save of a document started for a file of the
+    // cloud; '' for any other
+    function NewPath: string; virtual;
     // Saving it means asking something first, so the user cannot go on working
     function SaveAsks: boolean; virtual;
     // cwNone when nothing but a listing is under way
@@ -154,9 +160,6 @@ resourcestring
   rsCloudCopyGone = '%s could not be found in cloud storage. Open the pattern again.';
 
 implementation
-
-uses
-  Sloper.Net.CloudFiles;
 
 constructor TDocumentCloud.Create;
 begin
@@ -200,6 +203,16 @@ end;
 function TDocumentCloud.SaveAsks: boolean;
 begin
   Result := False;
+end;
+
+function TDocumentCloud.NewPath: string;
+begin
+  Result := '';
+end;
+
+function TDocumentCloud.OpenFirst(const Path: string): string;
+begin
+  Result := Path;
 end;
 
 function TDocumentCloud.CanMerge: boolean;
@@ -248,7 +261,7 @@ begin
   if FWork <> cwNone then
     Exit(False);
   FOpenPath := Path;
-  FOpenCopy := '';
+  FOpenHome := Default(TCloudHome);
   Result := Start(cwOpen);
 end;
 
@@ -258,8 +271,8 @@ var
 begin
   if (FWork <> cwNone) or not FindCloudHome(LocalFile, Home) then
     Exit(False);
-  FOpenPath := Home.Path;
-  FOpenCopy := CloudLocalFile(Home);
+  FOpenPath := OpenFirst(Home.Path);
+  FOpenHome := Home;
   Result := Start(cwOpen);
 end;
 
@@ -355,20 +368,24 @@ end;
 procedure TDocumentCloud.OpenDone(const Outcome: TCloudResult);
 var
   Before: TCloudDocument;
-  Home: TCloudHome;
   Err: string;
 begin
+  // Of the same path, but of whoever is signed in now
+  if (FOpenHome.Path <> '') and (Outcome.Answer in [haDone, haMissing]) and
+    ((Outcome.Account.User <> FOpenHome.User) or (Outcome.Account.Origin <> FOpenHome.Origin)) then
+  begin
+    EndWork(haRefused, Format(rsCloudOtherUser, [FOpenHome.Path, FOpenHome.User, FOpenHome.Origin]));
+    Exit;
+  end;
+  if (Outcome.Answer = haMissing) and (FOpenHome.Path <> '') and (FOpenPath <> FOpenHome.Path) and not FCancelled then
+  begin
+    FOpenPath := FOpenHome.Path;
+    FWorker.Open(FOpenPath);
+    Exit;
+  end;
   if Outcome.Answer <> haDone then
   begin
     EndWork(Outcome.Answer, Outcome.Message);
-    Exit;
-  end;
-  // A file of the same path, but of whoever is signed in now
-  if (FOpenCopy <> '') and (Outcome.Opened.Document.LocalFile <> FOpenCopy) then
-  begin
-    Home := Default(TCloudHome);
-    FindCloudHome(FOpenCopy, Home);
-    EndWork(haRefused, Format(rsCloudOtherUser, [FOpenPath, Home.User, Home.Origin]));
     Exit;
   end;
   // Known before the document tells the window of its new file

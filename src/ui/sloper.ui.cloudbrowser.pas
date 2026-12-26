@@ -39,7 +39,10 @@ type
   TCloudBrowser = class(TGroupBox)
   private
     FAddress: string;
-    FExtension: string;
+    FExtension, FAlsoOpens: string;
+    // The name row is to show once the folder is listed
+    FNameWanted: boolean;
+    FStartPath: string;
     FAccount: TCloudAccount;
     FSignedIn: boolean;
     FFolder: string;
@@ -94,8 +97,9 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    // The host's address in the settings, and the kind of file listed
-    procedure SetHost(const Address, Extension: string);
+    // The host's address in the settings, the kind of file saved and listed,
+    // and another kind listed to open
+    procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
     // Whether the user can see it: nothing is asked of the host until then
     procedure SetShown(Shown: boolean);
     // Lists the folder again, when it is seen
@@ -103,8 +107,9 @@ type
     // The answer to OnList
     procedure ShowListing(const Outcome: TCloudResult);
     // The file open: Path in the cloud, or '' when it is kept elsewhere; the
-    // name to suggest for it, '' while there is nothing to save
-    procedure ShowFile(const Path, AName: string; Modified: boolean);
+    // name to suggest for it, '' while there is nothing to save. StartPath is
+    // where the first save of a new one is offered, whose folder is shown.
+    procedure ShowFile(const Path, AName: string; Modified: boolean; const StartPath: string = '');
     // Shows the name row, to save in the folder shown
     procedure AskName;
     procedure StartSignIn;
@@ -227,8 +232,9 @@ begin
     Result := rsCloudStorage;
 end;
 
-procedure TCloudBrowser.SetHost(const Address, Extension: string);
+procedure TCloudBrowser.SetHost(const Address, Extension: string; const AlsoOpens: string);
 begin
+  FAlsoOpens := AlsoOpens;
   FExtension := Extension;
   if Address <> FAddress then
   begin
@@ -274,6 +280,15 @@ begin
 end;
 
 procedure TCloudBrowser.ShowListing(const Outcome: TCloudResult);
+
+  function Opens(const FileName: string): boolean;
+  var
+    Extension: string;
+  begin
+    Extension := ExtractFileExt(FileName);
+    Result := SameText(Extension, FExtension) or ((FAlsoOpens <> '') and SameText(Extension, FAlsoOpens));
+  end;
+
 var
   Item: TStorageFile;
 begin
@@ -289,7 +304,7 @@ begin
     FFolders := Outcome.Listing.Folders;
     FFiles := nil;
     for Item in Outcome.Listing.Files do
-      if SameText(ExtractFileExt(Item.Name), FExtension) then
+      if Opens(Item.Name) then
         Insert(Item, FFiles, Length(FFiles));
     FWho.Caption := Format(rsCloudSignedInAs, [FAccount.User]);
     ShowFolder;
@@ -309,6 +324,8 @@ begin
   FRetry.Visible := not (Outcome.Answer in [haDone, haSignedOut]);
   FSignIn.Visible := Outcome.Answer = haSignedOut;
   ShowState;
+  if FNameWanted and (Outcome.Answer = haDone) then
+    AskName;
 end;
 
 // What was chosen stays chosen when it is still there
@@ -415,11 +432,19 @@ begin
   end;
 end;
 
-procedure TCloudBrowser.ShowFile(const Path, AName: string; Modified: boolean);
+procedure TCloudBrowser.ShowFile(const Path, AName: string; Modified: boolean; const StartPath: string);
 var
+  Place: string;
   Moved: boolean;
 begin
+  Place := Path;
   Moved := (Path <> '') and (Path <> FOpenPath);
+  if Path = '' then
+  begin
+    Place := StartPath;
+    Moved := (StartPath <> '') and (StartPath <> FStartPath);
+  end;
+  FStartPath := StartPath;
   // Save as was asked of the file shown before
   if Naming and ((Path <> FOpenPath) or (AName <> FOpenName)) then
     ShowNaming(False);
@@ -427,7 +452,7 @@ begin
   FOpenName := AName;
   FModified := Modified;
   if Moved then
-    FFolder := CloudFolderOf(Path);
+    FFolder := CloudFolderOf(Place);
   ShowState;
   if Moved then
     Refresh;
@@ -435,6 +460,8 @@ end;
 
 procedure TCloudBrowser.AskName;
 begin
+  // When the tab has just appeared, its folder is not listed yet
+  FNameWanted := not FSignedIn and (FOpenName <> '');
   if not FSignedIn or (FOpenName = '') then
     Exit;
   ShowNaming(True);

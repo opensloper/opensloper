@@ -78,6 +78,8 @@ type
     FItems: TPatternSourceList;
     FNextId: integer;
     FFiles: TSourceFiles;
+    FUnnamedFolder: string;
+    function ShownPath(const Path: string): string;
     // The lowest ID no source has, once the counter is past JSON_MAX_ID
     function LowestFreeId: integer;
     procedure LoadFromFiles(Source: TPatternSource);
@@ -101,6 +103,10 @@ type
     // names the set itself. The texts stay under the old paths as well, for
     // an undo that brings those back. Load the sources again afterwards.
     procedure MoveFiles(const FromPaths, ToPaths: array of string);
+    // The file listing them, FromOwner, is saved as ToOwner, and each of
+    // FromFiles, which are on disk, is now the one of ToFiles at the same
+    // index. The stored paths then lead from ToOwner. Load them again afterwards.
+    procedure MoveOwner(const FromOwner, ToOwner: string; const FromFiles, ToFiles: array of string);
     // The paths the sources read, each once, as LoadFromFiles found them
     function UsedPaths: TStringArray;
     // Reads the source from the files' contents, as the web editor holds
@@ -116,6 +122,9 @@ type
     // Reads "sources" and "nextId"; on failure the sources are cleared
     function LoadFrom(Root: TJSONObject; out ErrorMessage: string): boolean;
     property Items: TPatternSourceList read FItems;
+    // A folder that means nothing to the user: a problem with a file in it
+    // gives the file's name alone. '' for none.
+    property UnnamedFolder: string read FUnnamedFolder write FUnnamedFolder;
   end;
 
 // A path as stored in OwnerFile: relative to its folder with "/" once it has
@@ -129,6 +138,11 @@ function NormalSourcePath(const Path: string): string;
 // folder, with '/'; empty where none is known, as when FromFile's folder is
 // above that one or either is rooted
 function RelativeSourcePath(const FromFile, ToPath: string): string;
+// The name of a file's copy: ada.slm, 2 gives ada2.slm. FileName may have folders.
+function NumberedFileName(const FileName: string; Number: integer): string;
+// Has a pattern's text name its measurement file as Reference. False, with
+// Text as it was, when it cannot be read; one naming it already stays as it is.
+function NameSetInPattern(var Text: string; const Reference: string): boolean;
 // A checksum of the contents: file times only go to the second, and these
 // files are small enough to read each time. '-' when the file cannot be read.
 function FileStamp(const Path: string): string;
@@ -222,6 +236,31 @@ begin
     Result := Result + '../';
   end;
   Result := Result + string.Join('/', ToParts, Common, Length(ToParts) - Common);
+end;
+
+function NumberedFileName(const FileName: string; Number: integer): string;
+var
+  Extension: string;
+begin
+  Extension := ExtractFileExt(FileName);
+  Result := Copy(FileName, 1, Length(FileName) - Length(Extension)) + IntToStr(Number) + Extension;
+end;
+
+function NameSetInPattern(var Text: string; const Reference: string): boolean;
+var
+  Pattern: TPattern;
+  Reason: string;
+begin
+  Pattern := TPattern.Create;
+  try
+    Result := LoadPatternFromText(Pattern, Text, Reason);
+    if not Result or (NormalSourcePath(Pattern.MeasurementFile) = Reference) then
+      Exit;
+    Pattern.MeasurementFile := Reference;
+    Text := SavePatternToText(Pattern);
+  finally
+    FreeAndNil(Pattern);
+  end;
 end;
 
 // The measurement file a pattern at PatternPath, a normal path, names as Reference
@@ -369,6 +408,13 @@ begin
   Result := nil;
 end;
 
+function TPatternSources.ShownPath(const Path: string): string;
+begin
+  Result := Path;
+  if (FUnnamedFolder <> '') and StartsText(IncludeTrailingPathDelimiter(FUnnamedFolder), ExpandFileName(Path)) then
+    Result := ExtractFileName(Path);
+end;
+
 procedure TPatternSources.Load(Source: TPatternSource; const OwnerFile: string);
 var
   Err: string;
@@ -389,7 +435,7 @@ begin
   if not FileExists(Source.PatternPath) then
   begin
     Source.MissingFile := Source.PatternPath;
-    Source.LoadError := Format(rsPatternSourcesNoFile, [Source.PatternPath]);
+    Source.LoadError := Format(rsPatternSourcesNoFile, [ShownPath(Source.PatternPath)]);
     Exit;
   end;
   Source.Pattern := TPattern.Create;
@@ -408,7 +454,7 @@ begin
     if not FileExists(Source.MeasurementPath) then
     begin
       Source.MissingFile := Source.MeasurementPath;
-      Source.LoadError := Format(rsPatternSourcesNoFile, [Source.MeasurementPath]);
+      Source.LoadError := Format(rsPatternSourcesNoFile, [ShownPath(Source.MeasurementPath)]);
       Exit;
     end;
     if not Source.Measurements.LoadFromFile(Source.MeasurementPath, Err) then
@@ -507,23 +553,14 @@ end;
 // false where no path from the pattern to the set is known
 function NameSetIn(Files: TSourceFiles; const PatternPath, SetPath: string): boolean;
 var
-  Reference, Text, Reason: string;
-  Pattern: TPattern;
+  Reference, Text: string;
 begin
   Reference := RelativeSourcePath(PatternPath, SetPath);
   if (Reference = '') or not Files.Find(PatternPath, Text) then
     Exit(False);
-  Pattern := TPattern.Create;
-  try
-    Result := LoadPatternFromText(Pattern, Text, Reason);
-    if Result then
-    begin
-      Pattern.MeasurementFile := Reference;
-      Files.Add(PatternPath, SavePatternToText(Pattern));
-    end;
-  finally
-    FreeAndNil(Pattern);
-  end;
+  Result := NameSetInPattern(Text, Reference);
+  if Result then
+    Files.Add(PatternPath, Text);
 end;
 
 procedure TPatternSources.MoveFiles(const FromPaths, ToPaths: array of string);
@@ -566,6 +603,39 @@ begin
     else if Assigned(Source.Pattern) and (NormalSiblingPath(NewPattern, Source.Pattern.MeasurementFile) <> NewSet) and not
       NameSetIn(FFiles, NewPattern, NewSet) then
       Source.MeasurementFile := NewSet;
+  end;
+end;
+
+procedure TPatternSources.MoveOwner(const FromOwner, ToOwner: string; const FromFiles, ToFiles: array of string);
+var
+  SameFolder: boolean;
+
+  procedure Move(var Stored: string);
+  var
+    Path: string;
+    Index: integer;
+  begin
+    if Stored = '' then
+      Exit;
+    Path := ExpandFileName(ResolveSourcePath(FromOwner, Stored));
+    for Index := 0 to High(FromFiles) do
+      if SameFileName(ExpandFileName(FromFiles[Index]), Path) then
+      begin
+        Stored := StoredSourcePath(ToOwner, ToFiles[Index]);
+        Exit;
+      end;
+    if not SameFolder then
+      Stored := StoredSourcePath(ToOwner, Path);
+  end;
+
+var
+  Source: TPatternSource;
+begin
+  SameFolder := (FromOwner <> '') and SameFileName(ExtractFileDir(ExpandFileName(FromOwner)), ExtractFileDir(ExpandFileName(ToOwner)));
+  for Source in FItems do
+  begin
+    Move(Source.PatternFile);
+    Move(Source.MeasurementFile);
   end;
 end;
 
