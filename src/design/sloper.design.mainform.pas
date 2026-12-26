@@ -2289,6 +2289,7 @@ procedure TMainForm.CreateCloud;
 begin
   FCloud := TPatternCloud.Create(FDocument);
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab.RecentFiles := FRecent;
   FCloud.OnAsk := @AskCloud;
   FCloud.OnWait := @FCloudTab.Wait;
   FCloudTab.OnDiscard := @ConfirmDiscard;

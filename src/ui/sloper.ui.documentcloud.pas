@@ -127,6 +127,8 @@ type
     function Open(const Path: string): boolean;
     // The cloud file that a working copy, as another app gives it, is of
     function OpenCopy(const LocalFile: string): boolean;
+    // The file kept there, unless someone else is signed in now
+    function OpenAt(const AHome: TCloudHome): boolean;
     // To where the open document is kept in the cloud
     function Save: boolean;
     // To Path, over Version of the file there when the user agreed to replace it
@@ -141,6 +143,8 @@ type
     // Whether the open document is kept in the cloud, and its path there
     function IsOpen: boolean;
     function OpenPath: string;
+    // Whose it is and where, while it is open
+    property OpenHome: TCloudHome read FHome.Home;
     // Where to offer the first save of a document started for a file of the
     // cloud; '' for any other
     function NewPath: string; virtual;
@@ -275,6 +279,15 @@ begin
     Exit(False);
   FOpenPath := OpenFirst(Home.Path);
   FOpenHome := Home;
+  Result := Start(cwOpen);
+end;
+
+function TDocumentCloud.OpenAt(const AHome: TCloudHome): boolean;
+begin
+  if FWork <> cwNone then
+    Exit(False);
+  FOpenPath := AHome.Path;
+  FOpenHome := AHome;
   Result := Start(cwOpen);
 end;
 

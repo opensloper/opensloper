@@ -147,6 +147,7 @@ you close the drape.
   deleted when the last window with a cloud file closes.
 - **Work not saved is not kept** if an app stops unexpectedly, for a file in
   the cloud or on your computer. Save often.
-- **Recent files** lists the files on your computer only.
+- **File → Open Recent** lists files in the cloud too, with the site's name for
+  its storage. Only those of the site set in Preferences are shown.
 - **Claude** cannot save a cloud file for you. Save it yourself.
 - **The name of a file or folder** cannot hold `\ : * ? " < > |`.

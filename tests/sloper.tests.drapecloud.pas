@@ -60,6 +60,8 @@ type
     procedure TestFitViewFailedThenTriedAgain;
     procedure TestFitViewNotToOtherUser;
     procedure TestFitViewNeedsCloudDrape;
+    procedure TestOpenAt;
+    procedure TestOpenAtOfOtherUser;
   end;
 
 implementation
@@ -405,6 +407,30 @@ procedure TTestDrapeCloud.TestFitViewNeedsCloudDrape;
 begin
   OpenHere;
   AssertFalse(FCloud.SaveFitView(VIEW_TEXT));
+end;
+
+procedure TTestDrapeCloud.TestOpenAt;
+begin
+  PutDrape;
+  AssertTrue(FCloud.OpenAt(CloudHome(FServer.Address, 'ada', DRAPE_PATH)));
+  CheckEnd('Opened', haDone);
+  AssertEquals(DRAPE_PATH, FCloud.OpenPath);
+  AssertEquals('whose it is', 'ada', FCloud.OpenHome.User);
+  FServer.Remove(DRAPE_PATH);
+  AssertTrue(FCloud.OpenAt(CloudHome(FServer.Address, 'ada', DRAPE_PATH)));
+  CheckEnd('Gone', haMissing);
+end;
+
+procedure TTestDrapeCloud.TestOpenAtOfOtherUser;
+begin
+  PutDrape;
+  AssertTrue(FCloud.OpenAt(CloudHome(FServer.Address, 'ben', DRAPE_PATH)));
+  CheckEnd('Refused', haRefused);
+  AssertTrue('says whose it is', Pos('ben', FEnded.Message) > 0);
+  AssertFalse('not ada''s in its place', FCloud.IsOpen);
+  // Nor taken for one that is gone, which would leave the list
+  AssertTrue(FCloud.OpenAt(CloudHome(FServer.Address, 'ben', 'mine/other.sdrape')));
+  CheckEnd('Also refused', haRefused);
 end;
 
 initialization

@@ -831,6 +831,7 @@ begin
   FCloud := TLayoutCloud.Create(FDocument);
   FCloud.OnAsk := @AskLayoutQuestion;
   FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab.RecentFiles := FRecent;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
