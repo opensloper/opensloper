@@ -1,0 +1,388 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// Connects a window's document in cloud storage (TDocumentCloud) with the
+// cloud's part of its Files tab (issue #521): the tab's buttons, the save keys,
+// waiting, and what to do after a save that was not done. What differs between
+// the apps goes through events.
+unit Sloper.UI.CloudTab;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Forms, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel;
+
+type
+  TCloudCheckEvent = function: boolean of object;
+  // Waiting: the user cannot go on working during the save
+  TCloudReadyEvent = function(Waiting: boolean): boolean of object;
+  TCloudNoticeEvent = procedure of object;
+  TCloudSayEvent = procedure(const Text: string) of object;
+  TCloudNameEvent = function: string of object;
+
+  TCloudTab = class
+  private
+    FForm: TCustomForm;
+    FCloud: TDocumentCloud;
+    FPanel: TFilesPanel;
+    FFiles: TCloudBrowser;
+    FSaveAction, FSaveAsAction: TAction;
+    FSaveOnceSignedIn: boolean;
+    // How the last work ended, for whoever waits for it
+    FEnded: TCloudEnd;
+    FWaiting: boolean;
+    FOnDiscard, FOnSaveHere: TCloudCheckEvent;
+    FOnReady: TCloudReadyEvent;
+    FOnOpening, FOnOpened, FOnMerged, FOnShowTab, FOnAccount: TCloudNoticeEvent;
+    FOnSay: TCloudSayEvent;
+    FOnName: TCloudNameEvent;
+    procedure AppActivated(Sender: TObject);
+    procedure ListFolder(Sender: TObject; const Folder: string);
+    procedure Listed(const Outcome: TCloudResult);
+    procedure OpenClick(Sender: TObject; const Path: string);
+    procedure SaveClick(Sender: TObject);
+    procedure SaveAsClick(Sender: TObject; const Path, Version: string);
+    procedure SignedIn(Sender: TObject);
+    procedure WorkEnded(const Ended: TCloudEnd);
+    procedure ShortCutKey(var Msg: TLMKey; var Handled: boolean);
+    function OpenStarted(Started: boolean): boolean;
+    function SaveAgain: boolean;
+    function SaveOutcome(const Ended: TCloudEnd): boolean;
+    function MergeAndSave: boolean;
+    procedure AskName;
+  public
+    // The form and the rest are the window's, which frees this before Cloud.
+    // The actions are its Save and Save As for this computer.
+    constructor Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
+    destructor Destroy; override;
+    // The host's address in the settings, and the kind of file listed
+    procedure SetHost(const Address, Extension: string);
+    // Whether the user can see the tab: the host is asked only then
+    procedure SetShown(Shown: boolean);
+    // The document changed: Suggested is a name for it, '' while there is
+    // nothing to save. The save keys follow where it is kept.
+    procedure ShowDocument(const Suggested: string; Modified: boolean);
+    // Each returns once it is done or was not, which the user has been told
+    function Open(const Path: string): boolean;
+    function OpenCopy(const LocalFile: string): boolean;
+    function Save: boolean;
+    // Until nothing but a listing is under way
+    procedure Wait;
+    // Whether changes to the open document may be dropped
+    property OnDiscard: TCloudCheckEvent read FOnDiscard write FOnDiscard;
+    // Settles what is typed and not in the document yet; False stops the save
+    property OnReady: TCloudReadyEvent read FOnReady write FOnReady;
+    // Asks where on this computer, and saves there
+    property OnSaveHere: TCloudCheckEvent read FOnSaveHere write FOnSaveHere;
+    property OnOpening: TCloudNoticeEvent read FOnOpening write FOnOpening;
+    property OnOpened: TCloudNoticeEvent read FOnOpened write FOnOpened;
+    // A change made elsewhere was taken in, perhaps with conflicts to answer
+    property OnMerged: TCloudNoticeEvent read FOnMerged write FOnMerged;
+    // Brings the Files tab to the front
+    property OnShowTab: TCloudNoticeEvent read FOnShowTab write FOnShowTab;
+    // The user signed in here, for the other apps to be told
+    property OnAccount: TCloudNoticeEvent read FOnAccount write FOnAccount;
+    property OnSay: TCloudSayEvent read FOnSay write FOnSay;
+    // What the window calls its document
+    property OnName: TCloudNameEvent read FOnName write FOnName;
+  end;
+
+resourcestring
+  rsCloudOpening = 'Opening...';
+  rsCloudSaving = 'Saving %s...';
+  rsCloudSaved = 'Saved %s in %s';
+  rsCloudOpenFailed = 'Could not open %s:'#10'%s';
+
+implementation
+
+uses
+  Controls, Dialogs, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.UI.Commands, Sloper.UI.CloudPrompts;
+
+constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
+begin
+  inherited Create;
+  FForm := AForm;
+  FCloud := ACloud;
+  FPanel := APanel;
+  FSaveAction := ASave;
+  FSaveAsAction := ASaveAs;
+  FCloud.OnListed := @Listed;
+  FCloud.OnEnded := @WorkEnded;
+  FFiles := FPanel.AddCloud;
+  FFiles.OnList := @ListFolder;
+  FFiles.OnOpen := @OpenClick;
+  FFiles.OnSave := @SaveClick;
+  FFiles.OnSaveAs := @SaveAsClick;
+  FFiles.OnSignedIn := @SignedIn;
+  FForm.OnShortCut := @ShortCutKey;
+  Application.AddOnActivateHandler(@AppActivated);
+end;
+
+destructor TCloudTab.Destroy;
+begin
+  Application.RemoveOnActivateHandler(@AppActivated);
+  FForm.OnShortCut := nil;
+  inherited Destroy;
+end;
+
+procedure TCloudTab.SetHost(const Address, Extension: string);
+begin
+  FCloud.Address := Address;
+  FPanel.SetHost(Address, Extension);
+end;
+
+procedure TCloudTab.SetShown(Shown: boolean);
+begin
+  FFiles.SetShown(Shown);
+end;
+
+// While the document is kept in the cloud, the save keys save it there: the
+// menu and the toolbar, which are this computer's, let go of them
+procedure TCloudTab.ShowDocument(const Suggested: string; Modified: boolean);
+var
+  SaveKey, SaveAsKey: TShortCut;
+begin
+  FFiles.ShowFile(FCloud.OpenPath, Suggested, Modified);
+  SaveKey := 0;
+  SaveAsKey := 0;
+  if not FCloud.IsOpen then
+  begin
+    SaveKey := CommandShortCut(kcSave);
+    SaveAsKey := CommandShortCut(kcSaveAs);
+  end;
+  if FSaveAction.ShortCut = SaveKey then
+    Exit;
+  FSaveAction.ShortCut := SaveKey;
+  FSaveAsAction.ShortCut := SaveAsKey;
+  SetActionHint(FSaveAction);
+  SetActionHint(FSaveAsAction);
+end;
+
+procedure TCloudTab.ShortCutKey(var Msg: TLMKey; var Handled: boolean);
+var
+  Pressed: TShortCut;
+begin
+  if not FCloud.IsOpen then
+    Exit;
+  Pressed := KeyToShortCut(Msg.CharCode, KeyDataToShiftState(Msg.KeyData));
+  Handled := (Pressed = CommandShortCut(kcSave)) or (Pressed = CommandShortCut(kcSaveAs));
+  if Pressed = CommandShortCut(kcSave) then
+    SaveClick(nil)
+  else if Handled then
+    AskName;
+end;
+
+procedure TCloudTab.AskName;
+begin
+  FOnShowTab;
+  FFiles.AskName;
+end;
+
+// Back from the host's pages, the folder may have changed
+procedure TCloudTab.AppActivated(Sender: TObject);
+begin
+  FFiles.Refresh;
+end;
+
+procedure TCloudTab.ListFolder(Sender: TObject; const Folder: string);
+begin
+  FCloud.List(Folder);
+end;
+
+procedure TCloudTab.Listed(const Outcome: TCloudResult);
+begin
+  FFiles.ShowListing(Outcome);
+end;
+
+procedure TCloudTab.WorkEnded(const Ended: TCloudEnd);
+begin
+  FEnded := Ended;
+  // The rest is answered by what started it
+  if (Ended.Work = cwSave) and not FWaiting then
+    SaveOutcome(Ended);
+end;
+
+procedure TCloudTab.Wait;
+begin
+  if FCloud.Work = cwOpen then
+    WaitForCloud(FForm, FCloud, rsCloudOpening)
+  else
+    WaitForCloud(FForm, FCloud, Format(rsCloudSaving, [FOnName()]));
+end;
+
+procedure TCloudTab.OpenClick(Sender: TObject; const Path: string);
+begin
+  if FOnDiscard() then
+    Open(Path);
+end;
+
+function TCloudTab.Open(const Path: string): boolean;
+begin
+  FOnOpening;
+  Result := OpenStarted(FCloud.Open(Path));
+end;
+
+function TCloudTab.OpenCopy(const LocalFile: string): boolean;
+begin
+  FOnOpening;
+  Result := OpenStarted(FCloud.OpenCopy(LocalFile));
+end;
+
+function TCloudTab.OpenStarted(Started: boolean): boolean;
+begin
+  if not Started then
+    Exit(False);
+  Wait;
+  Result := FEnded.Answer = haDone;
+  if Result then
+    FOnOpened
+  else if FEnded.Answer <> haAborted then
+  begin
+    MessageDlg(Format(rsCloudOpenFailed, [FEnded.Path, FEnded.Message]), mtError, [mbOK], 0);
+    // Where the user signs in
+    if FEnded.Answer = haSignedOut then
+      FOnShowTab;
+  end;
+end;
+
+// The user can go on working, unless something has to be asked first
+procedure TCloudTab.SaveClick(Sender: TObject);
+begin
+  if FCloud.SaveAsks then
+    Save
+  else if FOnReady(False) then
+  begin
+    // Before it starts, as it may end at once
+    FOnSay(Format(rsCloudSaving, [FOnName()]));
+    FCloud.Save;
+  end;
+end;
+
+procedure TCloudTab.SaveAsClick(Sender: TObject; const Path, Version: string);
+begin
+  if FCloud.Work <> cwNone then
+    Wait;
+  if not FOnReady(True) then
+    Exit;
+  FWaiting := True;
+  try
+    if not FCloud.SaveAs(Path, Version) then
+      Exit;
+    Wait;
+  finally
+    FWaiting := False;
+  end;
+  SaveOutcome(FEnded);
+end;
+
+function TCloudTab.Save: boolean;
+begin
+  if FCloud.Work <> cwNone then
+    Wait;
+  if not FOnReady(True) then
+    Exit(False);
+  FWaiting := True;
+  try
+    if not FCloud.Save then
+      Exit(False);
+    Wait;
+  finally
+    FWaiting := False;
+  end;
+  Result := SaveOutcome(FEnded);
+end;
+
+function TCloudTab.SaveAgain: boolean;
+begin
+  FWaiting := True;
+  try
+    if not FCloud.SaveAgain then
+      Exit(False);
+    Wait;
+  finally
+    FWaiting := False;
+  end;
+  Result := SaveOutcome(FEnded);
+end;
+
+function TCloudTab.MergeAndSave: boolean;
+begin
+  if not FCloud.Merge then
+    Exit(False);
+  Wait;
+  if FEnded.Answer <> haDone then
+    Exit(SaveOutcome(FEnded));
+  FOnMerged;
+  Result := Save;
+end;
+
+// Says how a save went and, when it was not done, does what the user chooses.
+// True once the document is saved somewhere.
+function TCloudTab.SaveOutcome(const Ended: TCloudEnd): boolean;
+var
+  SavedName, Said: string;
+begin
+  Result := Ended.Answer = haDone;
+  SavedName := ExtractFileName(Ended.Path);
+  FFiles.Refresh;
+  if Result then
+  begin
+    if Ended.Restored then
+      Said := Format(rsSavedPutBack, [SavedName])
+    else if Ended.Message <> '' then
+      Said := Ended.Message
+    else
+      Said := Format(rsCloudSaved, [SavedName, FCloud.Account.StorageName]);
+    FOnSay(Said);
+    Exit;
+  end;
+  FOnSay('');
+  if Ended.Answer = haAborted then
+    Exit;
+  if Ended.Declined then
+  begin
+    MessageDlg(Ended.Message, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  case AskSaveFailed(SavedName, Ended.Message, Ended.Answer, FCloud.CanMerge) of
+    fcOpenThere: Open(Ended.Path);
+    fcMerge: Result := MergeAndSave;
+    fcTryAgain: Result := SaveAgain;
+    fcSaveAsHere: Result := FOnSaveHere();
+    fcSaveAsCloud: AskName;
+    fcSignIn:
+    begin
+      FOnShowTab;
+      FSaveOnceSignedIn := True;
+      FFiles.StartSignIn;
+    end;
+  end;
+end;
+
+procedure TCloudTab.SignedIn(Sender: TObject);
+begin
+  FOnAccount;
+  if not FSaveOnceSignedIn then
+    Exit;
+  FSaveOnceSignedIn := False;
+  SaveAgain;
+end;
+
+end.

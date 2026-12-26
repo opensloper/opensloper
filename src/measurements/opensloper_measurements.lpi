@@ -51,6 +51,31 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Measurements.BodyFigure"/>
       </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.cloudbrowser.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.CloudBrowser"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.cloudprompts.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.CloudPrompts"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.documentcloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.DocumentCloud"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.cloudtab.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.CloudTab"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ui/sloper.ui.measurementcloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.MeasurementCloud"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

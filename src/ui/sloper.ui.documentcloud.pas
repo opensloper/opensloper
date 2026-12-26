@@ -1,0 +1,428 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// A window's document and cloud storage (issue #521): opening one kept there,
+// saving to it, and listing its folders, one at a time. Each app has a
+// descendant for its kind of document. Events tell the window how it went and
+// ask what must be asked, so there are no windows here and tests can answer.
+unit Sloper.UI.DocumentCloud;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  SysUtils, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask;
+
+type
+  TCloudQuestion = (
+    // Save the measurement file in the pattern's folder in the cloud
+    cqSaveSet,
+    // The folder has a different one of that name: use that one
+    cqUseOtherSet,
+    // If not, save it under this name
+    cqSaveSetAs,
+    // Copy it from the cloud beside a pattern saved on this computer
+    cqCopySetHere
+    );
+
+  TCloudAskEvent = function(Question: TCloudQuestion; const FileName: string): boolean of object;
+
+  // cwChangeSet: edits to a pattern's measurement file. cwMerge: taking in a
+  // change made elsewhere.
+  TCloudWork = (cwNone, cwOpen, cwSave, cwChangeSet, cwMerge);
+
+  TCloudEnd = record
+    Work: TCloudWork;
+    Answer: THostAnswer;
+    // For the user: why not done, or for a save done, what went wrong after
+    Message: string;
+    // The file's path in the cloud
+    Path: string;
+    // The file was gone there, and was put back
+    Restored: boolean;
+    // The document was kept somewhere else before
+    Moved: boolean;
+    // The user did not want its measurement file kept with it
+    Declined: boolean;
+  end;
+
+  TCloudEndEvent = procedure(const Ended: TCloudEnd) of object;
+
+  TDocumentCloud = class
+  private
+    // The worker is on a listing, which an opening or a save stops
+    FListing: boolean;
+    FListWanted: boolean;
+    FListFolder: string;
+    FOpenPath: string;
+    // The working copy asked for, when it was one and not a path
+    FOpenCopy: string;
+    FOnListed: TCloudDone;
+    FOnEnded: TCloudEndEvent;
+    function GetAddress: string;
+    procedure SetAddress(const AValue: string);
+    procedure WorkerDone(const Outcome: TCloudResult);
+    procedure OpenDone(const Outcome: TCloudResult);
+    procedure StartWork;
+    procedure StartList;
+  protected
+    FWorker: TCloudWorker;
+    FAccount: TCloudAccount;
+    // The open document's place in the cloud, while its file is the copy of it
+    FHome: TCloudDocument;
+    FWork: TCloudWork;
+    FCancelled: boolean;
+    // The save under way, or the last one, to try again; and the text sent
+    FTarget: TCloudDocument;
+    FText: string;
+    FGeneration: integer;
+    FMoved: boolean;
+    // The window's document: its file, and a number that changes with each
+    // document it opens
+    function DocumentFile: string; virtual; abstract;
+    function DocumentGeneration: integer; virtual; abstract;
+    // Puts what was opened, whose working copy is written, in the document
+    function LoadOpened(const Opened: TCloudOpened; out ErrorMessage: string): boolean; virtual; abstract;
+    // Called with FTarget, and with FGeneration and FMoved set
+    procedure StartSave; virtual; abstract;
+    // The worker's answers to a save
+    procedure SaveStep(const Outcome: TCloudResult); virtual; abstract;
+    // Any other work a descendant has
+    procedure StartOther; virtual;
+    procedure OtherDone(const Outcome: TCloudResult); virtual;
+    function OtherPath: string; virtual;
+    // The cloud has the document: from now on its file is the copy of that.
+    // FHome is set, and it is still the document that was sent.
+    procedure TakeSaved; virtual; abstract;
+    procedure Settle(const Outcome: TCloudResult);
+    function Start(Work: TCloudWork): boolean;
+    procedure EndWork(Answer: THostAnswer; const Message: string; Restored: boolean = False; Declined: boolean = False);
+  public
+    constructor Create;
+    // Stops what is under way
+    destructor Destroy; override;
+    // The answer comes to OnListed, after what is under way
+    procedure List(const Folder: string);
+    // Each is False, and does nothing, while another is under way; the end
+    // comes to OnEnded. Opening replaces the window's document.
+    function Open(const Path: string): boolean;
+    // The cloud file that a working copy, as another app gives it, is of
+    function OpenCopy(const LocalFile: string): boolean;
+    // To where the open document is kept in the cloud
+    function Save: boolean;
+    // To Path, over Version of the file there when the user agreed to replace it
+    function SaveAs(const Path, Version: string): boolean;
+    // The last save, which was not done, while its document is still open
+    function SaveAgain: boolean;
+    // After a save refused as changed elsewhere: whether that change can be
+    // taken into the document, and doing so
+    function CanMerge: boolean; virtual;
+    function Merge: boolean;
+    procedure Stop;
+    // Whether the open document is kept in the cloud, and its path there
+    function IsOpen: boolean;
+    function OpenPath: string;
+    // Saving it means asking something first, so the user cannot go on working
+    function SaveAsks: boolean; virtual;
+    // cwNone when nothing but a listing is under way
+    property Work: TCloudWork read FWork;
+    property Account: TCloudAccount read FAccount;
+    // The host's address in the settings; '' for none
+    property Address: string read GetAddress write SetAddress;
+    property OnListed: TCloudDone read FOnListed write FOnListed;
+    property OnEnded: TCloudEndEvent read FOnEnded write FOnEnded;
+  end;
+
+resourcestring
+  rsCloudNoFolderHere = 'That folder holds copies of cloud files and is emptied. Choose another.';
+  rsCloudCopyGone = '%s could not be found in cloud storage. Open the pattern again.';
+
+implementation
+
+uses
+  Sloper.Net.CloudFiles;
+
+constructor TDocumentCloud.Create;
+begin
+  inherited Create;
+  // The copies are personal, so what a crash left goes when an app starts
+  CleanCloudFolder;
+  FWorker := TCloudWorker.Create(@WorkerDone);
+end;
+
+destructor TDocumentCloud.Destroy;
+begin
+  FreeAndNil(FWorker);
+  inherited Destroy;
+end;
+
+function TDocumentCloud.GetAddress: string;
+begin
+  Result := FWorker.Address;
+end;
+
+procedure TDocumentCloud.SetAddress(const AValue: string);
+begin
+  if AValue = FWorker.Address then
+    Exit;
+  FWorker.Address := AValue;
+  FAccount := Default(TCloudAccount);
+end;
+
+function TDocumentCloud.IsOpen: boolean;
+begin
+  Result := (FHome.LocalFile <> '') and (FHome.LocalFile = DocumentFile);
+end;
+
+function TDocumentCloud.OpenPath: string;
+begin
+  Result := '';
+  if IsOpen then
+    Result := FHome.Home.Path;
+end;
+
+function TDocumentCloud.SaveAsks: boolean;
+begin
+  Result := False;
+end;
+
+function TDocumentCloud.CanMerge: boolean;
+begin
+  Result := False;
+end;
+
+function TDocumentCloud.Merge: boolean;
+begin
+  Result := CanMerge and Start(cwMerge);
+end;
+
+procedure TDocumentCloud.StartOther;
+begin
+  EndWork(haRefused, '');
+end;
+
+procedure TDocumentCloud.OtherDone(const Outcome: TCloudResult);
+begin
+  EndWork(Outcome.Answer, Outcome.Message);
+end;
+
+function TDocumentCloud.OtherPath: string;
+begin
+  Result := FHome.Home.Path;
+end;
+
+procedure TDocumentCloud.List(const Folder: string);
+begin
+  FListFolder := Folder;
+  FListWanted := True;
+  if FListing then
+    FWorker.Stop
+  else if FWork = cwNone then
+    StartList;
+end;
+
+procedure TDocumentCloud.StartList;
+begin
+  FListWanted := False;
+  FListing := FWorker.List(FListFolder);
+end;
+
+function TDocumentCloud.Open(const Path: string): boolean;
+begin
+  if FWork <> cwNone then
+    Exit(False);
+  FOpenPath := Path;
+  FOpenCopy := '';
+  Result := Start(cwOpen);
+end;
+
+function TDocumentCloud.OpenCopy(const LocalFile: string): boolean;
+var
+  Home: TCloudHome;
+begin
+  if (FWork <> cwNone) or not FindCloudHome(LocalFile, Home) then
+    Exit(False);
+  FOpenPath := Home.Path;
+  FOpenCopy := CloudLocalFile(Home);
+  Result := Start(cwOpen);
+end;
+
+function TDocumentCloud.Save: boolean;
+begin
+  if (FWork <> cwNone) or not IsOpen then
+    Exit(False);
+  FTarget := FHome;
+  Result := Start(cwSave);
+end;
+
+function TDocumentCloud.SaveAs(const Path, Version: string): boolean;
+begin
+  if FWork <> cwNone then
+    Exit(False);
+  FTarget := NewCloudDocument(FAccount, Path, Version);
+  // Over itself: from the version it is based on, so a change made elsewhere is kept
+  if IsOpen and (FTarget.Home.Origin = FHome.Home.Origin) and (FTarget.Home.User = FHome.Home.User) and (Path = FHome.Home.Path) then
+    FTarget := FHome;
+  Result := Start(cwSave);
+end;
+
+function TDocumentCloud.SaveAgain: boolean;
+begin
+  // Another document opened since must not go over that file
+  Result := (FTarget.Home.Path <> '') and (DocumentGeneration = FGeneration) and Start(cwSave);
+end;
+
+function TDocumentCloud.Start(Work: TCloudWork): boolean;
+begin
+  Result := FWork = cwNone;
+  if not Result then
+    Exit;
+  FWork := Work;
+  FCancelled := False;
+  if not FListing then
+    StartWork
+  else
+  begin
+    FListWanted := True;
+    FWorker.Stop;
+  end;
+end;
+
+procedure TDocumentCloud.Stop;
+begin
+  if FWork = cwNone then
+    Exit;
+  FCancelled := True;
+  FWorker.Stop;
+end;
+
+procedure TDocumentCloud.StartWork;
+begin
+  case FWork of
+    cwOpen: FWorker.Open(FOpenPath);
+    cwSave:
+    begin
+      FGeneration := DocumentGeneration;
+      FMoved := not IsOpen or (FHome.Home.Path <> FTarget.Home.Path);
+      StartSave;
+    end;
+    else
+      StartOther;
+  end;
+end;
+
+procedure TDocumentCloud.WorkerDone(const Outcome: TCloudResult);
+begin
+  if Outcome.Account.Origin <> '' then
+    FAccount := Outcome.Account;
+  if FListing then
+  begin
+    FListing := False;
+    if FCancelled and (FWork <> cwNone) then
+      EndWork(haAborted, '')
+    else if FWork <> cwNone then
+      StartWork
+    else if FListWanted then
+      StartList
+    else if Assigned(FOnListed) then
+      FOnListed(Outcome);
+    Exit;
+  end;
+  case FWork of
+    cwOpen: OpenDone(Outcome);
+    cwSave: SaveStep(Outcome);
+    else
+      OtherDone(Outcome);
+  end;
+end;
+
+procedure TDocumentCloud.OpenDone(const Outcome: TCloudResult);
+var
+  Before: TCloudDocument;
+  Home: TCloudHome;
+  Err: string;
+begin
+  if Outcome.Answer <> haDone then
+  begin
+    EndWork(Outcome.Answer, Outcome.Message);
+    Exit;
+  end;
+  // A file of the same path, but of whoever is signed in now
+  if (FOpenCopy <> '') and (Outcome.Opened.Document.LocalFile <> FOpenCopy) then
+  begin
+    Home := Default(TCloudHome);
+    FindCloudHome(FOpenCopy, Home);
+    EndWork(haRefused, Format(rsCloudOtherUser, [FOpenPath, Home.User, Home.Origin]));
+    Exit;
+  end;
+  // Known before the document tells the window of its new file
+  Before := FHome;
+  FHome := Outcome.Opened.Document;
+  if LoadOpened(Outcome.Opened, Err) then
+    EndWork(haDone, '')
+  else
+  begin
+    FHome := Before;
+    EndWork(haRefused, Err);
+  end;
+end;
+
+// The answer to the save of the document itself, which ends the work
+procedure TDocumentCloud.Settle(const Outcome: TCloudResult);
+begin
+  FTarget := Outcome.Document;
+  // Also when not done: whether it was saved may have to be asked first
+  if not FMoved and IsOpen then
+    FHome.UnsureHash := FTarget.UnsureHash;
+  // Unless another was opened meanwhile, as by an assistant
+  if (Outcome.Answer = haDone) and (DocumentGeneration = FGeneration) then
+  begin
+    FHome := FTarget;
+    FHome.LocalFile := CloudLocalFile(FTarget.Home);
+    TakeSaved;
+  end;
+  EndWork(Outcome.Answer, Outcome.Message, Outcome.Restored);
+end;
+
+procedure TDocumentCloud.EndWork(Answer: THostAnswer; const Message: string; Restored: boolean; Declined: boolean);
+var
+  Ended: TCloudEnd;
+begin
+  Ended := Default(TCloudEnd);
+  Ended.Work := FWork;
+  Ended.Answer := Answer;
+  Ended.Message := Message;
+  case FWork of
+    cwOpen: Ended.Path := FOpenPath;
+    cwSave: Ended.Path := FTarget.Home.Path;
+    else
+      Ended.Path := OtherPath;
+  end;
+  Ended.Restored := Restored;
+  Ended.Moved := FMoved and (FWork = cwSave);
+  Ended.Declined := Declined;
+  FWork := cwNone;
+  FText := '';
+  if Assigned(FOnEnded) then
+    FOnEnded(Ended);
+  if FListWanted and (FWork = cwNone) and not FListing then
+    StartList;
+end;
+
+end.
