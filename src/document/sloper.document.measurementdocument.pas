@@ -55,6 +55,7 @@ type
     FBefore, FDescription: string;
     FOnChange: TNotifyEvent;
     FLastRefusal: string;
+    FGeneration: integer;
     FOnRefused: TNotifyEvent;
     function GetModified: boolean;
     function GetCanUndo: boolean;
@@ -65,6 +66,8 @@ type
     procedure Restore(const Text: string);
     // Takes the file's text as the new base, keeping the set's edits
     procedure AdoptFile(const Text: string);
+    // Takes the file's new text in: Check says how. False when it cannot be read.
+    function TakeText(const Text: string; out Check: TMeasurementFileCheck; out ErrorMessage: string): boolean;
     function Merge(const FileText: string; const TakeTheirs: TStringArray; out MergedText: string; out Conflicts: TStringArray): boolean;
     function FreeKey: string;
     function GetMissing: TMissingMeasurementArray;
@@ -89,6 +92,11 @@ type
     // Written atomically. Refused when the open file has changed on disk
     // since it was read, until CheckFile has taken that change in.
     function Save(const AFileName: string; out ErrorMessage: string): boolean;
+    // For a file written for the document by something else: it is now
+    // AFileName, which holds Text. Edits made since Text was taken stay unsaved.
+    procedure SavedAs(const AFileName, Text: string);
+    // As CheckFile, with the file's new text given, so taken in at once
+    function TakeNewer(const Text: string; out Check: TMeasurementFileCheck; out ErrorMessage: string): boolean;
     // Call regularly. A file seen changing may still be being written, so it
     // has to read the same on two checks running before it is taken in.
     function CheckFile: TMeasurementFileCheck;
@@ -140,6 +148,11 @@ type
 
     property Measurements: TMeasurementSet read FSet;
     property FileName: string read FFileName;
+    // The file as last read or written
+    property BaseText: string read FBaseText;
+    // Goes up with each file opened or started, so work begun on one can tell
+    // that another has taken its place
+    property Generation: integer read FGeneration;
     property Conflicts: TStringArray read FConflicts;
     property PatternFile: string read FPatternFile;
     property Missing: TMissingMeasurementArray read GetMissing;
@@ -222,6 +235,7 @@ end;
 
 procedure TMeasurementDocument.New;
 begin
+  Inc(FGeneration);
   FSet.Clear;
   FFileName := '';
   FBaseText := '';
@@ -238,6 +252,7 @@ procedure TMeasurementDocument.TakeImported(Imported: TMeasurementSet);
 var
   Err: string;
 begin
+  Inc(FGeneration);
   FSet.LoadFromText(Imported.SaveToText, Err);
   FFileName := '';
   FBaseText := '';
@@ -295,6 +310,7 @@ begin
   finally
     FreeAndNil(Loaded);
   end;
+  Inc(FGeneration);
   FFileName := Path;
   FBaseText := Text;
   FPendingText := '';
@@ -320,8 +336,12 @@ begin
   end;
   Text := SnapshotText;
   Result := WriteTextFileAtomic(AFileName, Text, ErrorMessage);
-  if not Result then
-    Exit;
+  if Result then
+    SavedAs(AFileName, Text);
+end;
+
+procedure TMeasurementDocument.SavedAs(const AFileName, Text: string);
+begin
   FFileName := AFileName;
   FBaseText := Text;
   FPendingText := '';
@@ -373,9 +393,7 @@ end;
 
 function TMeasurementDocument.CheckFile: TMeasurementFileCheck;
 var
-  Text, MergedText, Err: string;
-  Readable: TMeasurementSet;
-  Found: TStringArray;
+  Text, Err: string;
 begin
   Result := fcSame;
   if (FFileName = '') or FChangeOpen or (Length(FConflicts) > 0) or not ReadTextFile(FFileName, Text, Err) or (Text = FBaseText) then
@@ -388,34 +406,57 @@ begin
     FPendingText := Text;
     Exit;
   end;
+  // A broken file is left for whoever is writing it to put right
+  TakeText(Text, Result, Err);
+end;
+
+function TMeasurementDocument.TakeNewer(const Text: string; out Check: TMeasurementFileCheck; out ErrorMessage: string): boolean;
+begin
+  Check := fcSame;
+  ErrorMessage := '';
+  // Found again below, from the newer text
+  FConflicts := nil;
+  Result := (Text = FBaseText) or TakeText(Text, Check, ErrorMessage);
+end;
+
+function TMeasurementDocument.TakeText(const Text: string; out Check: TMeasurementFileCheck; out ErrorMessage: string): boolean;
+var
+  MergedText: string;
+  Readable: TMeasurementSet;
+  Found: TStringArray;
+begin
+  Check := fcSame;
   FPendingText := '';
   Readable := TMeasurementSet.Create;
   try
-    // A broken file is left for whoever is writing it to put right
-    if not Readable.LoadFromText(Text, Err) then
-      Exit;
+    Result := Readable.LoadFromText(Text, ErrorMessage);
   finally
     FreeAndNil(Readable);
   end;
+  if not Result then
+    Exit;
   if not Modified then
   begin
     AdoptFile(Text);
-    FSet.LoadFromText(Text, Err);
+    FSet.LoadFromText(Text, ErrorMessage);
+    Check := fcReloaded;
     Changed;
-    Exit(fcReloaded);
+    Exit;
   end;
-  if not Merge(Text, nil, MergedText, Found) then
+  Result := Merge(Text, nil, MergedText, Found);
+  if not Result then
     Exit;
   if Length(Found) > 0 then
   begin
     FConflicts := Found;
     FConflictText := Text;
-    Exit(fcConflict);
+    Check := fcConflict;
+    Exit;
   end;
   AdoptFile(Text);
-  FSet.LoadFromText(MergedText, Err);
+  FSet.LoadFromText(MergedText, ErrorMessage);
+  Check := fcMerged;
   Changed;
-  Result := fcMerged;
 end;
 
 procedure TMeasurementDocument.ResolveConflicts(const TakeTheirs: TStringArray);

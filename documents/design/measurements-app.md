@@ -17,6 +17,7 @@ Measurement files are edited in their own application, `opensloper-measurements`
 - Every save of small edits re-reads the file just before writing, applies its changes and writes atomically, so a change made elsewhere is never overwritten; `ChangeMeasurementsInFile` makes every change or none.
 - Every app with a measurement file open watches it. A changed file must read the same on two checks before it is taken in, and one that does not parse is left alone. With no unsaved edits the app reloads; the measurements app with unsaved edits merges by key against the file as last read, asking only when a key changed on both sides. Saving over a file that changed since it was read is refused until the change has been taken in.
 - `TMeasurementDocument` keeps its own undo history of the file's text (`TTextHistory`, shared with the publish app); a change read from disk clears it.
+- A file in cloud storage has a copy on this computer, which is watched in the same way. A change made there from another computer is found on saving, and merged when the user chooses. See [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps).
 
 **From the CLI and the Automation API:** `measurements set`, `list` and `missing`, and `get_measurements`, `set_measurement` and `missing_measurements`, so a script or Claude can add a missing measurement. `missing` exits with 1 when something is missing, as `check` does.
 
@@ -43,7 +44,7 @@ Front, back and side outlines drawn by us (no third-party images, so no licence 
 
 ## Side tabs
 
-The panel beside the table is side tabs, on the desktop and the web: Files, with the examples, and Body, with the figure and the catalogue. See The Files tab in the [Design app](design-app.md) and in [Web version](web-version.md).
+The panel beside the table is side tabs, on the desktop and the web: Files, with the user's cloud storage and the examples, and Body, with the figure and the catalogue. See The Files tab in the [Design app](design-app.md) and in [Web version](web-version.md).
 
 ## Editing
 

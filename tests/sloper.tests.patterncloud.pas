@@ -26,32 +26,21 @@ unit Sloper.Tests.PatternCloud;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, Sloper.Document.PatternDocument, Sloper.Net.Host, Sloper.Net.CloudTask, Sloper.UI.PatternCloud,
-  Sloper.Tests.CloudFiles, Sloper.Tests.StandInStorage;
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Document.PatternDocument, Sloper.Net.Host, Sloper.Net.CloudTask,
+  Sloper.UI.DocumentCloud, Sloper.UI.PatternCloud,
+  Sloper.Tests.DocumentCloud;
 
 type
-  TTestPatternCloud = class(TCloudTestCase)
+  TTestPatternCloud = class(TDocumentCloudTestCase)
   private
-    FServer: TStandInStorage;
     FDocument: TPatternDocument;
     FCloud: TPatternCloud;
-    FEnded: TCloudEnd;
-    FEndCount, FListCount, FVariables: integer;
-    FListed: TCloudResult;
+    FVariables: integer;
     // The questions asked, and those answered with yes
     FAsked: string;
     FAgree: set of TCloudQuestion;
-    procedure Ended(const AEnded: TCloudEnd);
-    procedure Listed(const Outcome: TCloudResult);
     function Ask(Question: TCloudQuestion; const FileName: string): boolean;
-    procedure Wait;
-    procedure CheckEnd(const Msg: string; Expected: THostAnswer);
-    procedure Open(const Path: string);
-    procedure SaveAs(const Msg, Path: string; Expected: THostAnswer = haDone);
-    // Who is signed in, which saving needs to know
-    procedure SignIn;
     procedure AddChange;
-    function SetText(Waist: integer): string;
     function ScratchFile(const FileName: string): string;
     function WriteScratch(const FileName, Text: string): string;
     // The pattern's set is a file on this computer
@@ -105,18 +94,11 @@ const
 procedure TTestPatternCloud.SetUp;
 begin
   inherited SetUp;
-  FServer := TStandInStorage.Create;
-  FServer.Key := STAND_IN_KEY;
-  AssertTrue(SaveHostKey(FServer.Address, STAND_IN_KEY, FMessage));
   FDocument := TPatternDocument.Create;
   FCloud := TPatternCloud.Create(FDocument);
-  FCloud.Address := FServer.Address;
-  FCloud.OnEnded := @Ended;
-  FCloud.OnListed := @Listed;
+  Connect(FCloud);
   FCloud.OnAsk := @Ask;
   FCloud.OnWait := @Wait;
-  FEndCount := 0;
-  FListCount := 0;
   FVariables := 0;
   FAsked := '';
   FAgree := [];
@@ -126,22 +108,7 @@ procedure TTestPatternCloud.TearDown;
 begin
   FreeAndNil(FCloud);
   FreeAndNil(FDocument);
-  FreeAndNil(FServer);
-  FEnded := Default(TCloudEnd);
-  FListed := Default(TCloudResult);
   inherited TearDown;
-end;
-
-procedure TTestPatternCloud.Ended(const AEnded: TCloudEnd);
-begin
-  FEnded := AEnded;
-  Inc(FEndCount);
-end;
-
-procedure TTestPatternCloud.Listed(const Outcome: TCloudResult);
-begin
-  FListed := Outcome;
-  Inc(FListCount);
 end;
 
 function TTestPatternCloud.Ask(Question: TCloudQuestion; const FileName: string): boolean;
@@ -153,68 +120,12 @@ begin
   Result := Question in FAgree;
 end;
 
-procedure TTestPatternCloud.Wait;
-var
-  Started: QWord;
-begin
-  Started := GetTickCount64;
-  while (FCloud.Work <> cwNone) and (GetTickCount64 - Started < SOON_MS) do
-    CheckSynchronize(IDLE_MS);
-  AssertTrue('Ended in time', FCloud.Work = cwNone);
-end;
-
-procedure TTestPatternCloud.CheckEnd(const Msg: string; Expected: THostAnswer);
-var
-  ExpectedName, ActualName: string;
-begin
-  Wait;
-  WriteStr(ExpectedName, Expected);
-  WriteStr(ActualName, FEnded.Answer);
-  AssertEquals(Msg + ': ' + FEnded.Message, ExpectedName, ActualName);
-end;
-
-procedure TTestPatternCloud.Open(const Path: string);
-begin
-  AssertTrue('Opening', FCloud.Open(Path));
-  CheckEnd('Opened', haDone);
-end;
-
-procedure TTestPatternCloud.SaveAs(const Msg, Path: string; Expected: THostAnswer);
-begin
-  AssertTrue(Msg, FCloud.SaveAs(Path, ''));
-  CheckEnd(Msg, Expected);
-end;
-
-procedure TTestPatternCloud.SignIn;
-var
-  Started: QWord;
-begin
-  FCloud.List('');
-  Started := GetTickCount64;
-  while (FListCount = 0) and (GetTickCount64 - Started < SOON_MS) do
-    CheckSynchronize(IDLE_MS);
-  AssertEquals('Signed in', 'ada', FCloud.Account.User);
-end;
-
 procedure TTestPatternCloud.AddChange;
 begin
   FDocument.BeginChange('Variable');
   Inc(FVariables);
   FDocument.Pattern.AddVariable(Format('length%d', [FVariables]), '10');
   FDocument.EndChange;
-end;
-
-function TTestPatternCloud.SetText(Waist: integer): string;
-var
-  Measurements: TMeasurementSet;
-begin
-  Measurements := TMeasurementSet.Create;
-  try
-    Measurements.Add('waist', Waist, '');
-    Result := Measurements.SaveToText;
-  finally
-    FreeAndNil(Measurements);
-  end;
 end;
 
 function TTestPatternCloud.ScratchFile(const FileName: string): string;
@@ -248,7 +159,7 @@ begin
   AssertTrue('From the cloud', FCloud.IsOpen);
   AssertEquals(PATTERN_PATH, FCloud.OpenPath);
   AssertTrue('With its set', FCloud.SetInCloud and Assigned(FDocument.Measurements));
-  AssertFalse('Beside it', FCloud.MovesSet);
+  AssertFalse('Beside it', FCloud.SaveAsks);
   AssertFalse('Nothing to save', FDocument.Modified);
   FDocument.NewPattern;
   AssertFalse('Another pattern', FCloud.IsOpen);
@@ -329,13 +240,13 @@ begin
   SignIn;
   UseLocalSet(SetText(700));
   FAgree := [cqSaveSet];
-  AssertTrue('Asks', FCloud.MovesSet);
+  AssertTrue('Asks', FCloud.SaveAsks);
   SaveAs('Saved', PATTERN_PATH);
   AssertEquals('cqSaveSet:ada.slm', FAsked);
   AssertEquals('The set', SetText(700), FServer.TextOf(SET_PATH));
   CheckRecords('Plainly', PATTERN_PATH, SET_NAME);
   AssertTrue('Its set is the cloud''s', FCloud.SetInCloud);
-  AssertFalse('Beside it', FCloud.MovesSet);
+  AssertFalse('Beside it', FCloud.SaveAsks);
   AssertFalse('Saved', FDocument.Modified);
 end;
 

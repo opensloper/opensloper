@@ -29,7 +29,8 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Dialogs, Grids, ActnList, Sloper.Core.Catalogue,
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
-  Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing, fpjson;
+  Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing,
+  Sloper.UI.MeasurementCloud, Sloper.UI.CloudTab, fpjson;
 
 type
   TMeasurementsForm = class(TForm)
@@ -38,6 +39,12 @@ type
     FCatalogue: TCatalogue;
     FSide: TSideTabs;
     FFiles: TFilesPanel;
+    // The file's opening and saving in cloud storage, and its part of the
+    // Files tab
+    FCloud: TMeasurementCloud;
+    FCloudTab: TCloudTab;
+    // A copy of a cloud file on the command line, opened once the window is up
+    FFirstCopy: string;
     FFigure: TBodyFigure;
     FGroupBox: TComboBox;
     FSearchEdit: TEdit;
@@ -134,6 +141,7 @@ type
     function CommitCell(Column, Index: integer; const NewText: string): boolean;
     procedure ShowHeader;
     procedure HeaderDone(Sender: TObject);
+    procedure FinishTyping;
     procedure UnitChange(Sender: TObject);
     procedure BarFlowResize(Sender: TObject);
     procedure WatchTick(Sender: TObject);
@@ -174,6 +182,18 @@ type
     procedure ShowUserUnit;
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
     procedure StartAppLink(Data: PtrInt);
+    procedure CreateCloud;
+    procedure ShowHost;
+    procedure ShowCloudTab;
+    procedure SideTabChange(Sender: TObject);
+    procedure ShowFilesTab;
+    procedure CloudOpening;
+    procedure CloudOpened;
+    procedure CloudMerged;
+    function CloudReady(Waiting: boolean): boolean;
+    procedure CloudAccount;
+    procedure OpenFirstCopy(Data: PtrInt);
+    function DisplayName: string;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -245,7 +265,8 @@ implementation
 uses
   Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.FileLimits, Sloper.Core.AppPaths, Sloper.Core.RecentFiles,
   Sloper.Core.SeamlyFormat,
-  Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.API.Endpoint;
+  Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.API.Endpoint, Sloper.Core.Version, Sloper.Net.CloudFiles,
+  Sloper.UI.DocumentCloud;
 
 const
   SIDE_WIDTH = 466;
@@ -290,6 +311,7 @@ begin
   FStatus.Parent := Self;
   FStatus.SimplePanel := True;
   BuildSide;
+  CreateCloud;
   BuildHeader;
   BuildBar;
   // Under the table only, so that the list leaves the figure its height
@@ -302,6 +324,7 @@ begin
   BuildGrid;
   LoadCatalogue;
   RefreshAll;
+  ShowHost;
   FWatch := TTimer.Create(Self);
   FWatch.Interval := WATCH_MILLISECONDS;
   FWatch.OnTimer := @WatchTick;
@@ -323,6 +346,8 @@ destructor TMeasurementsForm.Destroy;
 begin
   FreeAndNil(FAppLink);
   Application.RemoveAsyncCalls(Self);
+  FreeAndNil(FCloudTab);
+  FreeAndNil(FCloud);
   FreeAndNil(FDocument);
   FreeAndNil(FCatalogue);
   inherited Destroy;
@@ -730,9 +755,19 @@ begin
       UsePatternPath(Path)
     else if SeamlyFileKind(Path, IsMultiSize) then
       ImportPath(Path)
+    else if InCloudFolder(Path) then
+    begin
+      FFirstCopy := Path;
+      Application.QueueAsyncCall(@OpenFirstCopy, 0);
+    end
     else
       OpenPath(Path);
   end;
+end;
+
+procedure TMeasurementsForm.OpenFirstCopy(Data: PtrInt);
+begin
+  OpenPath(FFirstCopy);
 end;
 
 procedure TMeasurementsForm.UsePatternPath(const Path: string);
@@ -1033,8 +1068,6 @@ begin
 end;
 
 procedure TMeasurementsForm.RefreshAll;
-var
-  FileTitle: string;
 begin
   RefreshGrid;
   RefreshEntries;
@@ -1058,10 +1091,7 @@ begin
   SetActionHint(FUndoAction);
   FRedoAction.Enabled := FDocument.CanRedo;
   RefreshCommands;
-  FileTitle := ExtractFileName(FDocument.FileName);
-  if FileTitle = '' then
-    FileTitle := rsUntitled;
-  Caption := Format(rsMeasurementsTitleFile, [FileTitle, MODIFIED_MARK[FDocument.Modified]]);
+  Caption := Format(rsMeasurementsTitleFile, [DisplayName, MODIFIED_MARK[FDocument.Modified]]);
 end;
 
 function TMeasurementsForm.HeaderPending: boolean;
@@ -1069,9 +1099,12 @@ begin
   Result := (FNameEdit.Text <> FDocument.Measurements.Name) or (FNotesEdit.Text <> FDocument.Measurements.Notes);
 end;
 
+// The grid's cell takes the text as it is typed, so it is the document's value
+// that tells
 function TMeasurementsForm.CellPending: boolean;
 begin
-  Result := Assigned(FGrid.Editor) and (FGrid.Cells[FGrid.Col, FGrid.Row] <> FGrid.Editor.Caption);
+  Result := FGrid.EditorMode and (RowIndex(FGrid.Row) >= 0) and
+    (FGrid.Cells[FGrid.Col, FGrid.Row] <> CellText(RowIndex(FGrid.Row), FGrid.Col));
 end;
 
 // A new, empty file has nothing to save or export, and the row and size
@@ -1080,12 +1113,18 @@ procedure TMeasurementsForm.RefreshCommands;
 var
   Index, Size: integer;
   Unsaved: boolean;
+  Suggested: string;
 begin
   Unsaved := FDocument.Modified or HeaderPending or CellPending;
   // An example just opened has no changes, but no file of the user's either
   if (FDocument.FileName = '') and (FDocument.Measurements.Count > 0) then
     Unsaved := True;
-  FSaveAction.Enabled := Unsaved;
+  // Save on this computer, while the file is kept in the cloud, saves it here
+  FSaveAction.Enabled := Unsaved or FCloud.IsOpen;
+  Suggested := ExtractFileName(FDocument.FileName);
+  if (Suggested = '') and Unsaved then
+    Suggested := rsUntitled;
+  FCloudTab.ShowDocument(Suggested, FDocument.Modified or HeaderPending or CellPending);
   FSaveAsAction.Enabled := Unsaved or (FDocument.FileName <> '');
   FExportAction.Enabled := FDocument.Measurements.Count > 0;
   FStopCheckAction.Enabled := FDocument.PatternFile <> '';
@@ -1219,6 +1258,24 @@ begin
     FDocument.SetNotes(FNotesEdit.Text);
 end;
 
+// Text still in a cell or a header field is an edit too. The grid gives a
+// cell's only when the user leaves it: neither its EditingDone nor hiding its
+// editor does.
+procedure TMeasurementsForm.FinishTyping;
+var
+  Column, Row: integer;
+begin
+  if CellPending then
+  begin
+    Column := FGrid.Col;
+    Row := FGrid.Row;
+    if not CommitCell(Column, RowIndex(Row), FGrid.Cells[Column, Row]) then
+      FGrid.Cells[Column, Row] := CellText(RowIndex(Row), Column);
+  end;
+  FGrid.EditorMode := False;
+  HeaderDone(Self);
+end;
+
 procedure TMeasurementsForm.HeaderChange(Sender: TObject);
 begin
   if not FRefreshing then
@@ -1273,6 +1330,7 @@ begin
   if not Result then
     Exit;
   PreferencesSavedElsewhere;
+  ShowHost;
   // Showing the table in another unit now would lose what is being typed
   if FAnswering or CellPending then
     FPreferencesPending := True
@@ -1283,7 +1341,7 @@ end;
 procedure TMeasurementsForm.WatchTick(Sender: TObject);
 begin
   // Taking in a change now would lose what is being typed
-  if FAnswering or CellPending then
+  if FAnswering or CellPending or (FCloud.Work <> cwNone) then
     Exit;
   if FPreferencesPending then
     ShowUserUnit;
@@ -1328,12 +1386,13 @@ end;
 
 function TMeasurementsForm.ConfirmDiscard: boolean;
 begin
-  // Text still in a cell or a header field is an edit too
-  FGrid.EditingDone;
-  HeaderDone(Self);
+  // A save under way is let finish
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
+  FinishTyping;
   if not FDocument.Modified then
     Exit(True);
-  case AskSaveChanges(ExtractFileName(FDocument.FileName)) of
+  case AskSaveChanges(DisplayName) of
     mrYes: Result := Save;
     mrNo: Result := True;
     else
@@ -1352,6 +1411,83 @@ begin
     SaveUserMeasurementsTab(FSide.KeptKey, Err);
 end;
 
+procedure TMeasurementsForm.CreateCloud;
+begin
+  FCloud := TMeasurementCloud.Create(FDocument);
+  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab.OnDiscard := @ConfirmDiscard;
+  FCloudTab.OnReady := @CloudReady;
+  FCloudTab.OnSaveHere := @SaveAs;
+  FCloudTab.OnOpening := @CloudOpening;
+  FCloudTab.OnOpened := @CloudOpened;
+  FCloudTab.OnMerged := @CloudMerged;
+  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnAccount := @CloudAccount;
+  FCloudTab.OnSay := @ShowStatus;
+  FCloudTab.OnName := @DisplayName;
+  FSide.OnActiveChange := @SideTabChange;
+  FSide.OnCollapsedChange := @SideTabChange;
+end;
+
+procedure TMeasurementsForm.ShowHost;
+begin
+  FCloudTab.SetHost(UserPreferences.HostAddress, MEASUREMENT_FILE_EXT);
+  ShowCloudTab;
+end;
+
+procedure TMeasurementsForm.ShowCloudTab;
+begin
+  FCloudTab.SetShown(not FSide.Collapsed and (FSide.ActiveKey = FILES_SECTION));
+end;
+
+procedure TMeasurementsForm.SideTabChange(Sender: TObject);
+begin
+  ShowCloudTab;
+end;
+
+procedure TMeasurementsForm.ShowFilesTab;
+begin
+  FSide.ActiveKey := FILES_SECTION;
+end;
+
+procedure TMeasurementsForm.CloudOpening;
+begin
+  // What it said was about the file open before
+  ShowStatus('');
+end;
+
+procedure TMeasurementsForm.CloudOpened;
+begin
+  ShowHeader;
+  FSide.GiveWay;
+end;
+
+procedure TMeasurementsForm.CloudMerged;
+begin
+  if Length(FDocument.Conflicts) > 0 then
+    AnswerConflicts;
+end;
+
+function TMeasurementsForm.CloudReady(Waiting: boolean): boolean;
+begin
+  FinishTyping;
+  Result := True;
+end;
+
+procedure TMeasurementsForm.CloudAccount;
+begin
+  TellApps(APP_LINK_PREFERENCES, FAppLink);
+end;
+
+function TMeasurementsForm.DisplayName: string;
+begin
+  Result := ExtractFileName(FDocument.FileName);
+  if Result = '' then
+    Result := rsUntitled
+  else if FCloud.IsOpen then
+    Result := Format(rsFileInCloud, [Result, FCloud.Account.StorageName]);
+end;
+
 procedure TMeasurementsForm.NewClick(Sender: TObject);
 begin
   if ConfirmDiscard then
@@ -1366,6 +1502,12 @@ procedure TMeasurementsForm.OpenPath(const Path: string);
 var
   Reason: string;
 begin
+  // The cloud has the newest, and is where it is saved
+  if InCloudFolder(Path) then
+  begin
+    FCloudTab.OpenCopy(Path);
+    Exit;
+  end;
   if FDocument.Open(Path, Reason) then
   begin
     FRecent.Remember(Path);
@@ -1421,7 +1563,7 @@ function TMeasurementsForm.SaveTo(const FileName: string): boolean;
 var
   Reason: string;
 begin
-  Result := FDocument.Save(FileName, Reason);
+  Result := FCloud.SaveHere(FileName, Reason);
   if Result then
   begin
     ShowStatus(Format(rsSaved, [FileName]));
@@ -1433,8 +1575,9 @@ end;
 
 function TMeasurementsForm.Save: boolean;
 begin
-  FGrid.EditingDone;
-  HeaderDone(Self);
+  if FCloud.IsOpen then
+    Exit(FCloudTab.Save);
+  FinishTyping;
   if FDocument.FileName = '' then
     Result := SaveAs
   else
@@ -1445,13 +1588,17 @@ function TMeasurementsForm.SaveAs: boolean;
 var
   Dialog: TSaveDialog;
 begin
-  FGrid.EditingDone;
-  HeaderDone(Self);
+  if FCloud.Work <> cwNone then
+    FCloudTab.Wait;
+  FinishTyping;
   Dialog := TSaveDialog.Create(Self);
   try
     Dialog.Filter := rsFilter;
     Dialog.DefaultExt := MEASUREMENT_EXTENSION;
-    Dialog.FileName := FDocument.FileName;
+    if FCloud.IsOpen then
+      Dialog.FileName := ExtractFileName(FDocument.FileName)
+    else
+      Dialog.FileName := FDocument.FileName;
     Dialog.Options := Dialog.Options + [ofOverwritePrompt];
     Result := Dialog.Execute and SaveTo(Dialog.FileName);
   finally
@@ -1459,9 +1606,13 @@ begin
   end;
 end;
 
+// The menu's and the toolbar's: on this computer
 procedure TMeasurementsForm.SaveClick(Sender: TObject);
 begin
-  Save;
+  if FCloud.IsOpen then
+    SaveAs
+  else
+    Save;
 end;
 
 procedure TMeasurementsForm.SaveAsClick(Sender: TObject);
@@ -1577,8 +1728,7 @@ var
   Reason: string;
   Lines: TStringList;
 begin
-  FGrid.EditingDone;
-  HeaderDone(Sender);
+  FinishTyping;
   if CurrentSize >= 0 then
     FDocument.Measurements.SelectSize(FDocument.Measurements.Sizes[CurrentSize]);
   Lines := nil;
@@ -1752,6 +1902,7 @@ procedure TMeasurementsForm.PreferencesApplied(const Preferences: TPreferences);
 begin
   FUnit := Preferences.MeasureUnit;
   FUnitBox.ItemIndex := Ord(FUnit);
+  ShowHost;
   RefreshAll;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;

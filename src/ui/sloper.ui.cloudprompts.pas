@@ -25,17 +25,18 @@ unit Sloper.UI.CloudPrompts;
 interface
 
 uses
-  Classes, SysUtils, Sloper.Net.Host, Sloper.UI.PatternCloud;
+  Classes, SysUtils, Sloper.Net.Host, Sloper.UI.DocumentCloud;
 
 type
   // What to do after a save that was not done
-  TSaveFailedChoice = (fcNothing, fcOpenThere, fcSignIn, fcTryAgain, fcSaveAsCloud, fcSaveAsHere);
+  TSaveFailedChoice = (fcNothing, fcOpenThere, fcMerge, fcSignIn, fcTryAgain, fcSaveAsCloud, fcSaveAsHere);
 
 // Waits until Cloud has nothing more to do than list, with a Stop button.
 // Text says what it is doing.
-procedure WaitForCloud(AOwner: TComponent; Cloud: TPatternCloud; const Text: string);
-// Why FileName was not saved, and what the user will do about it
-function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer): TSaveFailedChoice;
+procedure WaitForCloud(AOwner: TComponent; Cloud: TDocumentCloud; const Text: string);
+// Why FileName was not saved, and what the user will do about it. CanMerge: a
+// change made elsewhere can be taken in, so that is offered.
+function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer; CanMerge: boolean): TSaveFailedChoice;
 function AskCloudQuestion(Question: TCloudQuestion; const FileName: string): boolean;
 
 resourcestring
@@ -44,6 +45,9 @@ resourcestring
   rsCloudFailedSaveCloud = 'Save as in the cloud...';
   rsCloudFailedSaveHere = 'Save on this computer...';
   rsCloudFailedClose = 'Close';
+  rsCloudMerge = 'Merge';
+  rsCloudMergeOffer = '%s was not saved: it was changed in cloud storage since it was opened. Merge that change with yours ' +
+    'and save, or save yours as another file.';
   rsCloudCopySetHere = 'The pattern''s measurement file %s is in cloud storage. Save a copy beside the pattern on this computer?' +
     ' Without it the pattern is not saved here.';
   rsCloudFailedReason = '%s was not saved: %s';
@@ -62,19 +66,20 @@ const
   mrSignIn = 102;
   mrSaveCloud = 103;
   mrSaveHere = 104;
+  mrMerge = 105;
 
 type
   TWaitDialog = class(TForm)
   private
-    FCloud: TPatternCloud;
+    FCloud: TDocumentCloud;
     procedure Check(Sender: TObject);
     procedure StopClick(Sender: TObject);
     procedure MayClose(Sender: TObject; var CanClose: boolean);
   public
-    constructor CreateFor(AOwner: TComponent; ACloud: TPatternCloud; const What: string);
+    constructor CreateFor(AOwner: TComponent; ACloud: TDocumentCloud; const What: string);
   end;
 
-constructor TWaitDialog.CreateFor(AOwner: TComponent; ACloud: TPatternCloud; const What: string);
+constructor TWaitDialog.CreateFor(AOwner: TComponent; ACloud: TDocumentCloud; const What: string);
 var
   Message: TLabel;
   Buttons: TButtonRow;
@@ -129,7 +134,7 @@ begin
     FCloud.Stop;
 end;
 
-procedure WaitForCloud(AOwner: TComponent; Cloud: TPatternCloud; const Text: string);
+procedure WaitForCloud(AOwner: TComponent; Cloud: TDocumentCloud; const Text: string);
 var
   Dialog: TWaitDialog;
   Started: QWord;
@@ -148,14 +153,18 @@ begin
   end;
 end;
 
-function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer): TSaveFailedChoice;
+function AskSaveFailed(const FileName, Reason: string; Answer: THostAnswer; CanMerge: boolean): TSaveFailedChoice;
 var
   Text: string;
   First: integer;
   FirstCaption: string;
 begin
   case Answer of
-    haChanged: Text := Format(rsFileChangedThere, [FileName]);
+    haChanged:
+      if CanMerge then
+        Text := Format(rsCloudMergeOffer, [FileName])
+      else
+        Text := Format(rsFileChangedThere, [FileName]);
     haFolderGone: Text := Format(rsFileGone, [FileName]);
     else
       Text := Format(rsCloudFailedReason, [FileName, Reason]);
@@ -164,10 +173,16 @@ begin
   FirstCaption := rsCloudFailedSaveCloud;
   case Answer of
     haChanged:
-    begin
-      First := mrOpenThere;
-      FirstCaption := rsOpenThatVersion;
-    end;
+      if CanMerge then
+      begin
+        First := mrMerge;
+        FirstCaption := rsCloudMerge;
+      end
+      else
+      begin
+        First := mrOpenThere;
+        FirstCaption := rsOpenThatVersion;
+      end;
     haSignedOut:
     begin
       First := mrSignIn;
@@ -188,6 +203,7 @@ begin
       mrCancel, rsCloudFailedClose, 'IsCancel'], 0);
   case First of
     mrOpenThere: Result := fcOpenThere;
+    mrMerge: Result := fcMerge;
     mrSignIn: Result := fcSignIn;
     mrRetry: Result := fcTryAgain;
     mrSaveCloud: Result := fcSaveAsCloud;

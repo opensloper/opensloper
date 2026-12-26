@@ -14,7 +14,7 @@ Agreed, but not built.
 
 **General**
 
-- **Cloud storage in the measurements, publish and drape apps**, in the Files tab (#521), and what is left of it in the design app. The design is [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps). #503 needs only the sign-in, which is built.
+- **Cloud storage in the publish and drape apps**, in the Files tab (#521), and what is left of it in the design app. The design is [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps). #503 needs only the sign-in, which is built.
 - **Signing in to a host from the desktop** (#520): the host's address filled in in the downloads (`DEFAULT_HOST_ADDRESS`), once that host offers cloud storage.
 - **Translation**, for the community release (see Translation in the overview).
 

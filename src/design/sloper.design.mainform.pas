@@ -37,7 +37,7 @@ uses
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
   Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel,
-  Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.CloudBrowser, Sloper.Net.CloudTask, LMessages;
+  Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.DocumentCloud, Sloper.UI.CloudTab;
 
 type
 
@@ -149,12 +149,7 @@ type
     // The pattern's opening and saving in cloud storage, and its part of the
     // Files tab
     FCloud: TPatternCloud;
-    FCloudFiles: TCloudBrowser;
-    // A save waits for the user to sign in
-    FSaveOnceSignedIn: boolean;
-    // The last save or opening, for whoever waits for it
-    FCloudEnded: TCloudEnd;
-    FCloudWaiting: boolean;
+    FCloudTab: TCloudTab;
     FSideSplitter: TSplitter;
     FCanvasPanel: TPanel;
     FMaterials: TMaterialsPanel;
@@ -195,24 +190,15 @@ type
     procedure ShowHost;
     procedure ShowCloudTab;
     procedure ShowFilesTab;
-    procedure ShowSaveKeys;
     function AskCloud(Question: TCloudQuestion; const FileName: string): boolean;
-    procedure AppActivated(Sender: TObject);
-    procedure CloudListFolder(Sender: TObject; const Folder: string);
-    procedure CloudListed(const Outcome: TCloudResult);
-    procedure CloudOpen(Sender: TObject; const Path: string);
-    procedure CloudSave(Sender: TObject);
-    procedure CloudSaveAs(Sender: TObject; const Path, Version: string);
-    procedure CloudSignedIn(Sender: TObject);
-    procedure CloudEnded(const Ended: TCloudEnd);
-    procedure CloudWait;
-    function SaveInCloud(Started: boolean): boolean;
-    function SaveOutcome(const Ended: TCloudEnd): boolean;
-    procedure OpenFromCloud(const Path: string);
+    procedure CloudOpening;
+    procedure CloudOpened;
+    function CloudReady(Waiting: boolean): boolean;
+    procedure CloudSay(const Said: string);
+    procedure CloudAccount;
     function SaveHere(const FileName: string): boolean;
     function PatternFolder: string;
     function NeedsFilesHere(const Reason: string): boolean;
-    procedure FormShortCutKey(var Msg: TLMKey; var Handled: boolean);
     procedure SaveSettings;
     procedure ApplyPreferences;
     procedure EditPreferencesOn(Tab: TPreferencesTab);
@@ -538,9 +524,6 @@ resourcestring
   rsRolesHidden = '%s; %d kinds of line hidden';
   rsRoleHidden = '%s; 1 kind of line hidden';
   rsNoMeasurements = 'No measurement set';
-  rsCloudOpening = 'Opening...';
-  rsCloudSaving = 'Saving %s...';
-  rsCloudSaved = 'Saved %s in %s';
   rsCloudSetMissing = 'The pattern''s measurement file %s is not in its folder in cloud storage. ' +
     'Choose it with File > Measurements... and save.';
   rsCloudOpenThere = 'That is a copy of a file in cloud storage. Open it from the Files tab.';
@@ -548,8 +531,6 @@ resourcestring
     'with File > Save As...';
   rsCloudNotInDrape = 'The drape app cannot use files in cloud storage yet. Save the pattern on this computer first, ' +
     'with File > Save As...';
-  rsCloudNotInMeasurements = 'The measurements app cannot save files in cloud storage yet. Change the values in the ' +
-    'Measurements tab here, or save the pattern on this computer first, with File > Save As...';
 
   { TMainForm }
 
@@ -630,8 +611,6 @@ begin
   UpdateMenus;
   UpdateStatus;
   Application.AddOnDropFilesHandler(@SystemOpenFiles);
-  Application.AddOnActivateHandler(@AppActivated);
-  OnShortCut := @FormShortCutKey;
   CreateTour;
   // Without it, preferences changed in another app show only after a restart
   Application.QueueAsyncCall(@StartAppLink, 0);
@@ -830,7 +809,7 @@ begin
   FSideSplitter.Left := FSidePanel.Left - FSideSplitter.Width;
   FSideSplitter.Visible := Shown and not FSidePanel.Collapsed;
   FSideAction.Checked := Shown;
-  if Assigned(FCloudFiles) then
+  if Assigned(FCloudTab) then
     ShowCloudTab;
 end;
 
@@ -944,8 +923,6 @@ var
   Args: array of string;
 begin
   Args := [];
-  if NeedsFilesHere(rsCloudNotInMeasurements) then
-    Exit;
   // An example's or a tour's set is a file only once the pattern is saved
   if FDocument.MeasurementsInMemory and Assigned(FDocument.Measurements) and not Save then
     Exit;
@@ -1867,11 +1844,11 @@ end;
 procedure TMainForm.FormDestroy(Sender: TObject);
 begin
   Application.RemoveOnDropFilesHandler(@SystemOpenFiles);
-  Application.RemoveOnActivateHandler(@AppActivated);
   Application.RemoveAsyncCalls(Self);
   FreeAndNil(FAppLink);
   // Stops answering Claude before anything it would touch goes
   FreeAndNil(FAutomation);
+  FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
   SaveSettings;
   FreeAndNil(FSettings);
@@ -2129,7 +2106,6 @@ begin
   Unsaved := FDocument.Modified or (HasObjects and (FDocument.FileName = ''));
   // Save on this computer, while the pattern is kept in the cloud, saves it here
   FSaveAction.Enabled := Unsaved or FCloud.IsOpen;
-  ShowSaveKeys;
   FSaveAsAction.Enabled := Unsaved or (FDocument.FileName <> '');
   FExportDraftAction.Enabled := HasObjects;
   FPublishAction.Enabled := Length(FDocument.Pattern.PieceList) > 0;
@@ -2226,7 +2202,7 @@ function TMainForm.ConfirmDiscard: boolean;
 begin
   // A save under way is let finish
   if FCloud.Work = cwSave then
-    CloudWait;
+    FCloudTab.Wait;
   if not FMeasurements.ConfirmPending then
     Exit(False);
   if not FDocument.Modified then
@@ -2268,7 +2244,7 @@ var
   Err: string;
 begin
   if FCloud.IsOpen then
-    Exit(FMeasurements.ConfirmPending and SaveInCloud(FCloud.Save));
+    Exit(FCloudTab.Save);
   if (FDocument.FileName = '') or FCloud.SetInCloud then
     Exit(SaveAs);
   Result := FDocument.SaveToFile(FDocument.FileName, Err);
@@ -2282,7 +2258,7 @@ function TMainForm.SaveAs: boolean;
 begin
   // Beside the pattern when it has a file; a new one starts in the Documents folder
   if FCloud.Work <> cwNone then
-    CloudWait;
+    FCloudTab.Wait;
   SaveDialog.FileName := ExtractFileName(FDocument.FileName);
   if PatternFolder <> '' then
     SaveDialog.InitialDir := PatternFolder;
@@ -2317,16 +2293,18 @@ end;
 procedure TMainForm.CreateCloud;
 begin
   FCloud := TPatternCloud.Create(FDocument);
+  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
   FCloud.OnAsk := @AskCloud;
-  FCloud.OnListed := @CloudListed;
-  FCloud.OnEnded := @CloudEnded;
-  FCloud.OnWait := @CloudWait;
-  FCloudFiles := FFiles.AddCloud;
-  FCloudFiles.OnList := @CloudListFolder;
-  FCloudFiles.OnOpen := @CloudOpen;
-  FCloudFiles.OnSave := @CloudSave;
-  FCloudFiles.OnSaveAs := @CloudSaveAs;
-  FCloudFiles.OnSignedIn := @CloudSignedIn;
+  FCloud.OnWait := @FCloudTab.Wait;
+  FCloudTab.OnDiscard := @ConfirmDiscard;
+  FCloudTab.OnReady := @CloudReady;
+  FCloudTab.OnSaveHere := @SaveAs;
+  FCloudTab.OnOpening := @CloudOpening;
+  FCloudTab.OnOpened := @CloudOpened;
+  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnAccount := @CloudAccount;
+  FCloudTab.OnSay := @CloudSay;
+  FCloudTab.OnName := @DisplayName;
 end;
 
 function TMainForm.AskCloud(Question: TCloudQuestion; const FileName: string): boolean;
@@ -2336,15 +2314,13 @@ end;
 
 procedure TMainForm.ShowHost;
 begin
-  FCloud.Address := FPreferences.HostAddress;
-  FFiles.SetHost(FPreferences.HostAddress, PATTERN_FILE_EXT);
+  FCloudTab.SetHost(FPreferences.HostAddress, PATTERN_FILE_EXT);
   ShowCloudTab;
 end;
 
-// The host is asked only while the user sees its files
 procedure TMainForm.ShowCloudTab;
 begin
-  FCloudFiles.SetShown(FSidePanel.Visible and not FSidePanel.Collapsed and (FSidePanel.ActiveKey = FILES_SECTION));
+  FCloudTab.SetShown(FSidePanel.Visible and not FSidePanel.Collapsed and (FSidePanel.ActiveKey = FILES_SECTION));
 end;
 
 procedure TMainForm.ShowCloudFile;
@@ -2356,142 +2332,31 @@ begin
     Suggested := ExtractFileName(FDocument.FileName)
   else if FDocument.Pattern.ObjectCount > 0 then
     Suggested := rsUntitled;
-  FCloudFiles.ShowFile(FCloud.OpenPath, Suggested, FDocument.Modified);
+  FCloudTab.ShowDocument(Suggested, FDocument.Modified);
 end;
 
-// Back from the host's pages, the folder may have changed
-procedure TMainForm.AppActivated(Sender: TObject);
-begin
-  FCloudFiles.Refresh;
-end;
-
-procedure TMainForm.CloudListFolder(Sender: TObject; const Folder: string);
-begin
-  FCloud.List(Folder);
-end;
-
-procedure TMainForm.CloudListed(const Outcome: TCloudResult);
-begin
-  FCloudFiles.ShowListing(Outcome);
-end;
-
-procedure TMainForm.CloudOpen(Sender: TObject; const Path: string);
-begin
-  if ConfirmDiscard then
-    OpenFromCloud(Path);
-end;
-
-procedure TMainForm.OpenFromCloud(const Path: string);
+procedure TMainForm.CloudOpening;
 begin
   FTour.Finish;
-  if not FCloud.Open(Path) then
-    Exit;
-  CloudWait;
-  if FCloudEnded.Answer = haAborted then
-    Exit;
-  if FCloudEnded.Answer <> haDone then
-  begin
-    MessageDlg(Format(rsOpenFailed, [Path, FCloudEnded.Message]), mtError, [mbOK], 0);
-    Exit;
-  end;
+end;
+
+procedure TMainForm.CloudOpened;
+begin
   FCanvas.SelectNone;
   FCanvas.RestoreView;
   if FDocument.MeasurementError <> '' then
     MessageDlg(Format(rsCloudSetMissing, [ExtractFileName(FDocument.MeasurementPath)]), mtWarning, [mbOK], 0);
 end;
 
-// The tab's Save. The user can go on working, unless its measurement file has
-// to go with it.
-procedure TMainForm.CloudSave(Sender: TObject);
+// Edits to the set stay in its tab during a plain save, as on this computer
+function TMainForm.CloudReady(Waiting: boolean): boolean;
 begin
-  if FCloud.MovesSet then
-    Save
-  else if FCloud.Save then
-    StatusBar.Panels[PANEL_MESSAGE].Text := Format(rsCloudSaving, [DisplayName]);
+  Result := not Waiting or FMeasurements.ConfirmPending;
 end;
 
-procedure TMainForm.CloudSaveAs(Sender: TObject; const Path, Version: string);
+procedure TMainForm.CloudSay(const Said: string);
 begin
-  if FCloud.Work <> cwNone then
-    CloudWait;
-  if FMeasurements.ConfirmPending then
-    SaveInCloud(FCloud.SaveAs(Path, Version));
-end;
-
-// Waits for a save just started; True once it is done
-function TMainForm.SaveInCloud(Started: boolean): boolean;
-begin
-  if not Started then
-    Exit(False);
-  FCloudWaiting := True;
-  try
-    CloudWait;
-  finally
-    FCloudWaiting := False;
-  end;
-  Result := SaveOutcome(FCloudEnded);
-end;
-
-procedure TMainForm.CloudWait;
-begin
-  if FCloud.Work = cwOpen then
-    WaitForCloud(Self, FCloud, rsCloudOpening)
-  else
-    WaitForCloud(Self, FCloud, Format(rsCloudSaving, [DisplayName]));
-end;
-
-procedure TMainForm.CloudEnded(const Ended: TCloudEnd);
-begin
-  FCloudEnded := Ended;
-  // Edits to a set are answered where they were made
-  if (Ended.Work = cwSave) and not FCloudWaiting then
-    SaveOutcome(Ended);
-end;
-
-// Says how a save went and, when it was not done, does what the user chooses.
-// True once the pattern is saved somewhere.
-function TMainForm.SaveOutcome(const Ended: TCloudEnd): boolean;
-var
-  SavedName, Said: string;
-begin
-  Result := Ended.Answer = haDone;
-  SavedName := ExtractFileName(Ended.Path);
-  FCloudFiles.Refresh;
-  if Result then
-  begin
-    if Ended.Restored then
-      Said := Format(rsSavedPutBack, [SavedName])
-    else if Ended.Message <> '' then
-      Said := Ended.Message
-    else
-      Said := Format(rsCloudSaved, [SavedName, FCloud.Account.StorageName]);
-    StatusBar.Panels[PANEL_MESSAGE].Text := Said;
-    Exit;
-  end;
-  StatusBar.Panels[PANEL_MESSAGE].Text := '';
-  if Ended.Answer = haAborted then
-    Exit;
-  if Ended.Declined then
-  begin
-    MessageDlg(Ended.Message, mtInformation, [mbOK], 0);
-    Exit;
-  end;
-  case AskSaveFailed(SavedName, Ended.Message, Ended.Answer) of
-    fcOpenThere: OpenFromCloud(Ended.Path);
-    fcTryAgain: Result := SaveInCloud(FCloud.SaveAgain);
-    fcSaveAsHere: Result := SaveAs;
-    fcSaveAsCloud:
-    begin
-      ShowFilesTab;
-      FCloudFiles.AskName;
-    end;
-    fcSignIn:
-    begin
-      ShowFilesTab;
-      FSaveOnceSignedIn := True;
-      FCloudFiles.StartSignIn;
-    end;
-  end;
+  StatusBar.Panels[PANEL_MESSAGE].Text := Said;
 end;
 
 procedure TMainForm.ShowFilesTab;
@@ -2500,51 +2365,9 @@ begin
   FSidePanel.ActiveKey := FILES_SECTION;
 end;
 
-procedure TMainForm.CloudSignedIn(Sender: TObject);
+procedure TMainForm.CloudAccount;
 begin
   TellApps(APP_LINK_PREFERENCES, FAppLink);
-  if not FSaveOnceSignedIn then
-    Exit;
-  FSaveOnceSignedIn := False;
-  SaveInCloud(FCloud.SaveAgain);
-end;
-
-// While the pattern is kept in the cloud, the save keys save it there: the
-// menu and the toolbar, which are this computer's, let go of them
-procedure TMainForm.FormShortCutKey(var Msg: TLMKey; var Handled: boolean);
-var
-  Pressed: TShortCut;
-begin
-  if not FCloud.IsOpen then
-    Exit;
-  Pressed := KeyToShortCut(Msg.CharCode, KeyDataToShiftState(Msg.KeyData));
-  Handled := (Pressed = CommandShortCut(kcSave)) or (Pressed = CommandShortCut(kcSaveAs));
-  if Pressed = CommandShortCut(kcSave) then
-    CloudSave(nil)
-  else if Handled then
-  begin
-    ShowFilesTab;
-    FCloudFiles.AskName;
-  end;
-end;
-
-procedure TMainForm.ShowSaveKeys;
-var
-  SaveKey, SaveAsKey: TShortCut;
-begin
-  SaveKey := 0;
-  SaveAsKey := 0;
-  if not FCloud.IsOpen then
-  begin
-    SaveKey := CommandShortCut(kcSave);
-    SaveAsKey := CommandShortCut(kcSaveAs);
-  end;
-  if FSaveAction.ShortCut = SaveKey then
-    Exit;
-  FSaveAction.ShortCut := SaveKey;
-  FSaveAsAction.ShortCut := SaveAsKey;
-  SetActionHint(FSaveAction);
-  SetActionHint(FSaveAsAction);
 end;
 
 // The other apps cannot save to the cloud yet, so what they are to work on
