@@ -29,7 +29,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, Graphics, StdCtrls, ExtCtrls, Sloper.Net.Account, Sloper.Net.CloudSession, Sloper.Net.CloudTask, Sloper.Net.Storage,
-  Sloper.UI.Spacing;
+  Sloper.UI.Spacing, Sloper.UI.TitledFrame;
 
 type
   TCloudFolderEvent = procedure(Sender: TObject; const Folder: string) of object;
@@ -60,7 +60,7 @@ type
     FModified: boolean;
     FTask: TAccountTask;
     FTop: TPanel;
-    FOpenGroup, FListGroup: TGroupBox;
+    FOpenGroup, FListGroup: TTitledFrame;
     FStorage, FWho, FOpenState, FNotes: TLabel;
     FAccountRow, FFileRow, FFolderRow, FNameRow: TButtonRow;
     FConnect, FSignIn, FCode, FRetry, FSave, FSaveAs, FManageFile, FOpen, FManage: TButton;
@@ -72,7 +72,7 @@ type
     FOnSaveAs: TCloudSaveAsEvent;
     FOnSignedIn: TNotifyEvent;
     FOnIsOpen: TCloudPathCheck;
-    function AddGroup: TGroupBox;
+    function AddGroup: TTitledFrame;
     function AddRow(Host: TWinControl): TButtonRow;
     function AddButton(Row: TButtonRow; const ACaption: string; OnPress: TNotifyEvent): TButton;
     function AddText(Host: TWinControl): TLabel;
@@ -248,11 +248,10 @@ begin
 end;
 
 // A frame, whose title is a path
-function TCloudBrowser.AddGroup: TGroupBox;
+function TCloudBrowser.AddGroup: TTitledFrame;
 begin
-  Result := TGroupBox.Create(Self);
+  Result := TTitledFrame.Create(Self);
   Result.Parent := Self;
-  SpaceChildren(Result);
 end;
 
 function TCloudBrowser.AddRow(Host: TWinControl): TButtonRow;
@@ -508,7 +507,7 @@ begin
   if FOpenPath = '' then
     FOpenGroup.Caption := rsCloudNoFile
   else
-    FOpenGroup.Caption := StringReplace(FOpenPath, '&', '&&', [rfReplaceAll]);
+    FOpenGroup.Caption := FOpenPath;
   FOpenGroup.Hint := FOpenPath;
   if FModified then
     FOpenState.Caption := rsCloudFileNotSaved
@@ -531,7 +530,7 @@ begin
   if FFolder = '' then
     FListGroup.Caption := rsCloudFilesTop
   else
-    FListGroup.Caption := Format(rsCloudFilesIn, [StringReplace(FFolder, '&', '&&', [rfReplaceAll])]);
+    FListGroup.Caption := Format(rsCloudFilesIn, [FFolder]);
   FListGroup.Hint := FFolder;
   FFolderRow.Visible := not FChoosing;
   FOpen.Enabled := CanOpen;
