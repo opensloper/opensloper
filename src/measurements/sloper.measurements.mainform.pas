@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Dialogs, Grids, ActnList, Sloper.Core.Catalogue,
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
-  Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing,
+  Sloper.UI.SideTabs, Sloper.UI.ExamplesPanel, Sloper.UI.CloudBrowser, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing,
   Sloper.UI.MeasurementCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, Sloper.Core.Backups, Sloper.UI.WindowWork, fpjson;
 
 type
@@ -38,9 +38,10 @@ type
     FDocument: TMeasurementDocument;
     FCatalogue: TCatalogue;
     FSide: TSideTabs;
-    FFiles: TFilesPanel;
+    FCloudFiles: TCloudBrowser;
+    FExamples: TExamplesPanel;
     // The file's opening and saving in cloud storage, and its part of the
-    // Files tab
+    // Cloud tab
     FCloud: TMeasurementCloud;
     FCloudTab: TCloudTab;
     FVersions: TEarlierVersions;
@@ -125,6 +126,7 @@ type
     function CellPending: boolean;
     procedure HeaderChange(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
+    procedure ConnectClick(Sender: TObject);
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure AboutClick(Sender: TObject);
     procedure UserGuideClick(Sender: TObject);
@@ -175,7 +177,7 @@ type
     function Save: boolean;
     function SaveAs: boolean;
     procedure OpenPath(const Path: string);
-    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
+    procedure OpenExampleChosen(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     procedure ShowStatus(const AText: string);
     procedure ShowRefusal(const Reason: string);
@@ -188,7 +190,7 @@ type
     procedure ShowHost;
     procedure ShowCloudTab;
     procedure SideTabChange(Sender: TObject);
-    procedure ShowFilesTab;
+    procedure OpenCloudTab;
     procedure CloudOpening;
     procedure CloudOpened;
     procedure CloudMerged;
@@ -273,7 +275,8 @@ uses
 const
   SIDE_WIDTH = 466;
   // The side panel's tabs, as the settings keep them
-  FILES_SECTION = 'files';
+  CLOUD_SECTION = 'cloud';
+  EXAMPLES_SECTION = 'examples';
   BODY_SECTION = 'body';
   CATALOGUE_HEIGHT = 410;
   ENTRY_INFO_HEIGHT = 120;
@@ -576,11 +579,14 @@ begin
   FSide.Parent := Self;
   FSide.Align := alRight;
   FSide.Width := SIDE_WIDTH;
-  FFiles := TFilesPanel.Create(Self);
-  FFiles.Parent := FSide.AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab);
-  FFiles.Align := alClient;
-  FFiles.SetExamples(MeasurementExamples, rsMeasureExamplesHint);
-  FFiles.OnOpenExample := @FilesOpenExample;
+  FCloudFiles := TCloudBrowser.Create(Self);
+  FCloudFiles.Parent := FSide.AddSection(CLOUD_SECTION, rsIconTabCloud, aiCloudTab);
+  FCloudFiles.Align := alClient;
+  FExamples := TExamplesPanel.Create(Self);
+  FExamples.Parent := FSide.AddSection(EXAMPLES_SECTION, rsIconTabExamples, aiExamplesTab);
+  FExamples.Align := alClient;
+  FExamples.SetExamples(MeasurementExamples, rsMeasureExamplesHint);
+  FExamples.OnOpenExample := @OpenExampleChosen;
   Body := TPanel.Create(Self);
   Body.Parent := FSide.AddSection(BODY_SECTION, rsIconTabBody, aiBodyTab);
   Body.Align := alClient;
@@ -640,7 +646,7 @@ begin
   FFigure.OnHover := @FigureHover;
   // A first run starts with the examples, until a file is opened
   if UserMeasurementsTab = '' then
-    FSide.StartWith(FILES_SECTION, BODY_SECTION)
+    FSide.StartWith(EXAMPLES_SECTION, BODY_SECTION)
   else
     FSide.ActiveKey := UserMeasurementsTab;
 end;
@@ -1424,15 +1430,16 @@ procedure TMeasurementsForm.CreateCloud;
 begin
   FVersions := TEarlierVersions.Create(@ShowStatus, @UserPreferences);
   FCloud := TMeasurementCloud.Create(FDocument);
-  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
+  FCloudFiles.OnConnect := @ConnectClick;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
   FCloudTab.OnOpening := @CloudOpening;
   FCloudTab.OnOpened := @CloudOpened;
   FCloudTab.OnMerged := @CloudMerged;
-  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnShowTab := @OpenCloudTab;
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
@@ -1449,7 +1456,7 @@ end;
 
 procedure TMeasurementsForm.ShowCloudTab;
 begin
-  FCloudTab.SetShown(not FSide.Collapsed and (FSide.ActiveKey = FILES_SECTION));
+  FCloudTab.SetShown(not FSide.Collapsed and (FSide.ActiveKey = CLOUD_SECTION));
 end;
 
 procedure TMeasurementsForm.SideTabChange(Sender: TObject);
@@ -1457,9 +1464,9 @@ begin
   ShowCloudTab;
 end;
 
-procedure TMeasurementsForm.ShowFilesTab;
+procedure TMeasurementsForm.OpenCloudTab;
 begin
-  FSide.ActiveKey := FILES_SECTION;
+  FSide.ActiveKey := CLOUD_SECTION;
 end;
 
 procedure TMeasurementsForm.CloudOpening;
@@ -1532,7 +1539,7 @@ end;
 
 // An example opens as a new file with no name, so Save asks where. It is not a
 // recent file: the bundled one is never written to.
-procedure TMeasurementsForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+procedure TMeasurementsForm.OpenExampleChosen(Sender: TObject; const Example: TExample);
 var
   Reason: string;
 begin
@@ -1903,6 +1910,11 @@ end;
 procedure TMeasurementsForm.UserGuideClick(Sender: TObject);
 begin
   ShowUserGuide;
+end;
+
+procedure TMeasurementsForm.ConnectClick(Sender: TObject);
+begin
+  EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TMeasurementsForm.PreferencesClick(Sender: TObject);

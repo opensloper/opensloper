@@ -265,7 +265,10 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 
 **Side panel tabs** (`Sloper.UI.SideTabs`). A column of tab icons down the panel's left, as in Blender, with one tab open beside it under its title. Clicking the open tab's icon folds the panel to the column; any icon, or anything that opens a tab, opens it again. Layout is in the LCL-free `Sloper.UI.SideTabsLayout`. The other apps use the same control. Each app keeps its open tab in the settings by key (`sideTab`, `publishTab`, `drapeTab`, `measurementsTab`), not position, so reordering tabs never opens the wrong one. Every app's panel but the measurements app's ends with a **Problems** tab (`Sloper.UI.ProblemsPanel`, which knows no document), its icon at the foot showing the count.
 
-**The Files tab** (`Sloper.UI.FilesPanel`, issue #504) comes first in the side panel of each desktop app, as on the web (see The Files tab in [Web version](web-version.md)). The toolbar and the File menu are always this computer. The tab holds the examples. It also has the user's cloud storage above them, once a host is set in Preferences: [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps) (#521).
+**The Cloud and Examples tabs** come first in the side panel of each desktop app (issues #504, #549). The web apps have both in one tab (see The Files tab in [Web version](web-version.md)). The toolbar and the File menu are always this computer.
+
+- **Cloud** (`Sloper.UI.CloudBrowser`) has the user's cloud storage: [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps) (#521). With no host set it has only **Connect…**, which opens Preferences on its Cloud Storage page (`EditCloudPreferences`).
+- **Examples** (`Sloper.UI.ExamplesPanel`) has the user guide's examples and **Open**. The rest of this part is about them.
 
 - **The examples are bundled**, so they work offline. `docs/examples` stays the one source: the downloads ship a copy in `data/examples`, and the source tree reads `docs/examples` (`TAppPaths.ExampleDir`). Fit views are left out, as only the web viewer opens them.
 - Which examples each app lists is in the LCL-free `Sloper.Editor.Examples`, with the captions the web shows and the files each example reads. A test checks that every file is listed, and that each opens with no problems from a copy of only the files listed with it.
@@ -275,12 +278,12 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - Edit in Measurements App… saves such a pattern first, as Publish… does, since the set is not a file until then.
   - Publish and Drape need the files a layout or drape names. They ask for a folder, copy the example's files into it at the same places under `docs/examples`, and open the copy (`AskExampleCopy`, `CopyExampleFiles`). A file already there is kept, and the user is told of any that differs from the example's. The examples' own folder is refused.
 - Opening one asks before changes not saved are dropped.
-- With no open tab in the settings yet, an app starts with this tab open (`TSideTabs.StartWith`). It then gives way, as on the web (`GiveWay`):
+- With no open tab in the settings yet, an app starts with Examples open (`TSideTabs.StartWith`). It then gives way, as on the web (`GiveWay`):
   - In Design, to Properties, once a pattern opens or changes, a drawing tool is chosen or something is selected.
   - In Measurements, to Body, once a file is opened, imported or started with New.
   - In Publish and Drape, to Patterns, once a file is opened.
-  - A tab the user opens, this one included, stays. Closed before any of these, the app keeps no tab, so the next start is the same.
-- The desktop Measurements app has side tabs for it: Files, and Body, with the figure and the catalogue.
+  - A tab the user opens, Examples included, stays. Closed before any of these, the app keeps no tab, so the next start is the same.
+- The desktop Measurements app has side tabs for them, and Body, with the figure and the catalogue.
 
 **Editable lists** (`Sloper.UI.ListPanel`): a search box over a list, with the selection held by key. Values are edited in the grid where they fit a cell (F2, Enter or typing; Escape reverts); a refused value keeps its text with the cell red. Commits go by the row's key after the cell closes, in the LCL-free `Sloper.Editor.PanelEdits`. Materials is the exception, edited in a dialog, since colour and fill do not fit a cell.
 

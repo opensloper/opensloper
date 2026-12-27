@@ -29,7 +29,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
   Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs,
-  Sloper.UI.FilesPanel, Sloper.UI.LayoutCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
+  Sloper.UI.ExamplesPanel, Sloper.UI.CloudBrowser, Sloper.UI.LayoutCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
   Sloper.Core.Backups, Sloper.UI.WindowWork, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
   Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
@@ -40,7 +40,8 @@ type
     FPreview: TPreviewCanvas;
     // The side tabs; the rows being built go into FRowParent
     FTabs: TSideTabs;
-    FFiles: TFilesPanel;
+    FCloudFiles: TCloudBrowser;
+    FExamples: TExamplesPanel;
     // The layout and cloud storage, and the tab's part of it
     FCloud: TLayoutCloud;
     FCloudTab: TCloudTab;
@@ -136,6 +137,7 @@ type
     procedure RefreshControls;
     procedure RefreshCommands;
     procedure PreferencesClick(Sender: TObject);
+    procedure ConnectClick(Sender: TObject);
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure ProfilesClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
@@ -185,7 +187,7 @@ type
     procedure CloseAsked(Sender: TObject; var CanClose: boolean);
     function ConfirmDiscard: boolean;
     procedure OpenPath(const Path: string);
-    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
+    procedure OpenExampleChosen(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     function SaveLayout(const FileName: string): boolean;
     procedure CreateCloud;
@@ -195,7 +197,7 @@ type
     function CloudReady(Waiting: boolean): boolean;
     procedure CloudOpening;
     procedure ShowOpened;
-    procedure ShowFilesTab;
+    procedure OpenCloudTab;
     procedure CloudAccount;
     procedure OpenFirstCopy(Data: PtrInt);
     function DisplayName: string;
@@ -342,7 +344,8 @@ const
   CLAUDE_SECTION = 'claude';
   NOTES_SECTION = 'notes';
   PROBLEMS_SECTION = 'problems';
-  FILES_SECTION = 'files';
+  CLOUD_SECTION = 'cloud';
+  EXAMPLES_SECTION = 'examples';
   PATTERNS_SECTION = 'patterns';
   // A problem's key in the Problems tab: the placement or note it is about,
   // by index, after one of these
@@ -392,11 +395,14 @@ begin
   FTabs.OnCollapsedChange := @TabsCollapsedChange;
   // In the order they are used: patterns in, pieces placed, what goes on
   // the sheets, then output last, just above Problems
-  FFiles := TFilesPanel.Create(Self);
-  FFiles.Parent := FTabs.AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab);
-  FFiles.Align := alClient;
-  FFiles.SetExamples(LayoutExamples, rsPublishExamplesHint);
-  FFiles.OnOpenExample := @FilesOpenExample;
+  FCloudFiles := TCloudBrowser.Create(Self);
+  FCloudFiles.Parent := FTabs.AddSection(CLOUD_SECTION, rsIconTabCloud, aiCloudTab);
+  FCloudFiles.Align := alClient;
+  FExamples := TExamplesPanel.Create(Self);
+  FExamples.Parent := FTabs.AddSection(EXAMPLES_SECTION, rsIconTabExamples, aiExamplesTab);
+  FExamples.Align := alClient;
+  FExamples.SetExamples(LayoutExamples, rsPublishExamplesHint);
+  FExamples.OnOpenExample := @OpenExampleChosen;
   CreateCloud;
   FPatternsSide := FTabs.AddSection(PATTERNS_SECTION, rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
@@ -450,7 +456,7 @@ begin
   BuildNotesTab;
   // A first run starts with the examples, until a file is opened
   if UserPublishTab = '' then
-    FTabs.StartWith(FILES_SECTION, PATTERNS_SECTION)
+    FTabs.StartWith(EXAMPLES_SECTION, PATTERNS_SECTION)
   else
     FTabs.ActiveKey := UserPublishTab;
   ShowHost;
@@ -837,14 +843,15 @@ begin
   FVersions := TEarlierVersions.Create(@ShowStatus, @UserPreferences);
   FCloud := TLayoutCloud.Create(FDocument);
   FCloud.OnAsk := @AskLayoutQuestion;
-  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
+  FCloudFiles.OnConnect := @ConnectClick;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
   FCloudTab.OnOpening := @CloudOpening;
   FCloudTab.OnOpened := @ShowOpened;
-  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnShowTab := @OpenCloudTab;
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
@@ -860,7 +867,7 @@ end;
 
 procedure TPublishForm.ShowCloudTab;
 begin
-  FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = FILES_SECTION));
+  FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = CLOUD_SECTION));
 end;
 
 procedure TPublishForm.SideTabChange(Sender: TObject);
@@ -887,9 +894,9 @@ begin
   FTabs.GiveWay;
 end;
 
-procedure TPublishForm.ShowFilesTab;
+procedure TPublishForm.OpenCloudTab;
 begin
-  FTabs.ActiveKey := FILES_SECTION;
+  FTabs.ActiveKey := CLOUD_SECTION;
 end;
 
 procedure TPublishForm.CloudAccount;
@@ -1675,7 +1682,7 @@ end;
 
 // A copy opens, as the example names its files by path and the bundled ones
 // are never written to
-procedure TPublishForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+procedure TPublishForm.OpenExampleChosen(Sender: TObject; const Example: TExample);
 var
   Path: string;
 begin
@@ -1962,6 +1969,11 @@ begin
   FDocument.Layout.OutputProfiles := Outputs;
   DocumentChanged(FDocument);
   TellApps(APP_LINK_PREFERENCES, FAppLink);
+end;
+
+procedure TPublishForm.ConnectClick(Sender: TObject);
+begin
+  EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TPublishForm.PreferencesClick(Sender: TObject);

@@ -16,29 +16,25 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The Files tab, first in an app's side panel: the user guide's examples for
-// that app, which come with it. The toolbar and the File menu are for the
-// user's own files. Above the examples is the user's cloud storage, in an app
-// that calls ShowCloud and while a host is set (see The Files tab in the
-// design). The panel knows nothing of documents: the window opens what is chosen.
-unit Sloper.UI.FilesPanel;
+// The Examples tab in an app's side panel: the user guide's examples for that
+// app, which come with it. The panel knows nothing of documents: the window
+// opens what is chosen.
+unit Sloper.UI.ExamplesPanel;
 
 {$mode ObjFPC}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Editor.Examples, Sloper.UI.CloudBrowser;
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Sloper.Editor.Examples;
 
 type
   TExampleEvent = procedure(Sender: TObject; const Example: TExample) of object;
 
-  TFilesPanel = class(TPanel)
+  TExamplesPanel = class(TPanel)
   private
     FExamples: TExampleArray;
     FList: TListBox;
-    FExamplesGroup: TGroupBox;
-    FCloud: TCloudBrowser;
     FOpen: TButton;
     FOnOpenExample: TExampleEvent;
     procedure ListSelectionChange(Sender: TObject; User: boolean);
@@ -46,16 +42,10 @@ type
     procedure ListDoubleClick(Sender: TObject);
     procedure OpenClick(Sender: TObject);
     procedure OpenChosen;
-  protected
-    procedure Resize; override;
   public
     constructor Create(AOwner: TComponent); override;
     // The app's examples, and what the list's hint says of them
     procedure SetExamples(const Examples: TExampleArray; const AHint: string);
-    // Adds the cloud's part, for the window to connect; seen once it has a host
-    function AddCloud: TCloudBrowser;
-    // The host's address in the settings, '' for none, and the kind of file listed
-    procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
     // The user chose an example to open
     property OnOpenExample: TExampleEvent read FOnOpenExample write FOnOpenExample;
   end;
@@ -74,11 +64,7 @@ function AskExampleCopy(AOwner: TComponent; const Example: TExample; out Path: s
 implementation
 
 uses
-  LCLType, Math, Dialogs, Sloper.Core.AppPaths, Sloper.Editor.Captions, Sloper.UI.Spacing;
-
-const
-  EXAMPLES_MIN_HEIGHT96 = 130;
-  EXAMPLES_SHARE = 4;
+  LCLType, Dialogs, Sloper.Core.AppPaths, Sloper.UI.Spacing;
 
 function AskExampleCopy(AOwner: TComponent; const Example: TExample; out Path: string): boolean;
 var
@@ -103,23 +89,16 @@ begin
     MessageDlg(rsFilesKept + LineEnding + LineEnding + string.Join(LineEnding, Kept), mtInformation, [mbOK], 0);
 end;
 
-constructor TFilesPanel.Create(AOwner: TComponent);
+constructor TExamplesPanel.Create(AOwner: TComponent);
 var
-  Group: TGroupBox;
   Buttons: TButtonRow;
 begin
   inherited Create(AOwner);
   BevelOuter := bvNone;
   Caption := '';
   SpaceChildren(Self);
-  Group := TGroupBox.Create(Self);
-  Group.Parent := Self;
-  Group.Align := alClient;
-  Group.Caption := rsFilesExamples;
-  SpaceChildren(Group);
-  FExamplesGroup := Group;
   Buttons := TButtonRow.Create(Self);
-  Buttons.Parent := Group;
+  Buttons.Parent := Self;
   Buttons.Align := alBottom;
   FOpen := TButton.Create(Self);
   FOpen.Parent := Buttons;
@@ -128,7 +107,7 @@ begin
   FOpen.Enabled := False;
   FOpen.OnClick := @OpenClick;
   FList := TListBox.Create(Self);
-  FList.Parent := Group;
+  FList.Parent := Self;
   FList.Align := alClient;
   FList.ShowHint := True;
   FList.OnSelectionChange := @ListSelectionChange;
@@ -136,7 +115,7 @@ begin
   FList.OnDblClick := @ListDoubleClick;
 end;
 
-procedure TFilesPanel.SetExamples(const Examples: TExampleArray; const AHint: string);
+procedure TExamplesPanel.SetExamples(const Examples: TExampleArray; const AHint: string);
 var
   Example: TExample;
 begin
@@ -148,44 +127,12 @@ begin
   FOpen.Enabled := False;
 end;
 
-function TFilesPanel.AddCloud: TCloudBrowser;
-begin
-  FCloud := TCloudBrowser.Create(Self);
-  FCloud.Parent := Self;
-  FCloud.Align := alClient;
-  FCloud.Visible := False;
-  Result := FCloud;
-end;
-
-procedure TFilesPanel.SetHost(const Address, Extension: string; const AlsoOpens: string);
-begin
-  if Address = '' then
-  begin
-    FCloud.SetHost('', Extension);
-    FExamplesGroup.Align := alClient;
-  end
-  else
-  begin
-    FExamplesGroup.Align := alBottom;
-    Resize;
-    FCloud.SetHost(Address, Extension, AlsoOpens);
-  end;
-end;
-
-// The examples are few, so the cloud's files get most of the tab
-procedure TFilesPanel.Resize;
-begin
-  inherited Resize;
-  if Assigned(FExamplesGroup) and (FExamplesGroup.Align = alBottom) then
-    FExamplesGroup.Height := Max(Scale96ToFont(EXAMPLES_MIN_HEIGHT96), ClientHeight div EXAMPLES_SHARE);
-end;
-
-procedure TFilesPanel.ListSelectionChange(Sender: TObject; User: boolean);
+procedure TExamplesPanel.ListSelectionChange(Sender: TObject; User: boolean);
 begin
   FOpen.Enabled := FList.ItemIndex >= 0;
 end;
 
-procedure TFilesPanel.ListKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
+procedure TExamplesPanel.ListKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
 begin
   if (Key <> VK_RETURN) or (Shift <> []) then
     Exit;
@@ -194,18 +141,18 @@ begin
 end;
 
 // Not on the empty space under the last one
-procedure TFilesPanel.ListDoubleClick(Sender: TObject);
+procedure TExamplesPanel.ListDoubleClick(Sender: TObject);
 begin
   if FList.ItemAtPos(FList.ScreenToClient(Mouse.CursorPos), True) >= 0 then
     OpenChosen;
 end;
 
-procedure TFilesPanel.OpenClick(Sender: TObject);
+procedure TExamplesPanel.OpenClick(Sender: TObject);
 begin
   OpenChosen;
 end;
 
-procedure TFilesPanel.OpenChosen;
+procedure TExamplesPanel.OpenChosen;
 begin
   if (FList.ItemIndex >= 0) and Assigned(FOnOpenExample) then
     FOnOpenExample(Self, FExamples[FList.ItemIndex]);

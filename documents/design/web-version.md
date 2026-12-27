@@ -591,15 +591,15 @@ One home, not one in each place: with two, a Save would leave the other copy beh
 
 ### Cloud files in the desktop apps
 
-The design for opening and saving cloud files from the desktop apps' Files tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the Files tab of the four apps. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
+The design for opening and saving cloud files from the desktop apps' Cloud tab (issue #521). Built: the storage client, the working copies, opening and saving on a thread, and the Cloud tab of the four apps. It uses the storage API as it is, with the key from [Signing in from the desktop](#signing-in-from-the-desktop). A host that serves both needs nothing new; one with pages for the user's files can add their address (`manage`, below).
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
-**The tab.** Above the examples is the cloud's part, headed with the host's name for it.
+**The tab** is Cloud, first in the side panel, headed with the host's name for its storage. The examples have a tab of their own.
 
 | State | What it shows |
 | --- | --- |
-| No host set | No cloud part, and the app asks the network nothing |
+| No host set | **Connect…**, which opens Preferences on its Cloud Storage page. The app asks the network nothing |
 | Signed out | **Sign in…**, with **Stop** and **Use a code…** while it waits, as in Preferences |
 | Not reached | Why, and **Try again** |
 | Not offered | The host's own message |
@@ -715,7 +715,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
   - Opening another file closes the drape too, so it asks then as well. It comes after the question about changes not saved.
   - A fit view exported to this computer counts as saved.
   - It is not asked once the drape or its patterns have changed since the result, as no fit view can be made of it then. So changes made after draping and not saved lose the result unasked.
-- **Export Fit View…** goes on writing to this computer. The Files tab has **Save fit view…**, to the drape's folder, replacing one of that name after asking.
+- **Export Fit View…** goes on writing to this computer. The Cloud tab has **Save fit view…**, to the drape's folder, replacing one of that name after asking.
   - It is enabled as Export Fit View… is, while the drape is kept in the cloud, and asks about the body in the same way.
   - The folder is listed first, so a large file is sent only once. It gets no working copy, as no desktop app reads it.
   - Not saved, a dialog says why, with **Try again** (signed out, **Sign in…**), **Save on this computer…** and **Close**.
@@ -754,7 +754,7 @@ The design for opening and saving cloud files from the desktop apps' Files tab (
 | `Sloper.UI.SourcesCloud` | What the next two share: a document with the files it uses, a new one for a pattern there, and saving from the cloud to this computer |
 | `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | The publish app's and the drape app's: each gives its document, and the drape app's saves a fit view |
 | `Sloper.UI.CloudTab` | Connects those with the tab's part: its buttons, the save keys, waiting, what follows a save not done, Open Recent, and choosing a second file (`ChooseFile`). What differs between the apps goes through events |
-| `Sloper.UI.CloudBrowser` | The Files tab's part: the sign-in, the file open, and the list with Up. The dialog for a second file holds it too |
+| `Sloper.UI.CloudBrowser` | The Cloud tab's contents: the sign-in, the file open, and the list with Up. The dialog for a second file holds it too |
 | `Sloper.UI.CloudFileDialog` | The dialog for a second file |
 | `Sloper.UI.CloudPrompts` | The wait with Stop, the box for a save not done, and the questions about a measurement file |
 | `Sloper.Editor.KeepTogether` | Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |

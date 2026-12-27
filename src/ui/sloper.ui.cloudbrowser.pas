@@ -16,10 +16,11 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The user's cloud storage in the Files tab (issue #521), as the web's: who is
+// The user's cloud storage in the Cloud tab, as in the web's Files tab: who is
 // signed in, with the sign-in, the file open there with its Save buttons, and
 // a folder's list. It asks nothing of the host itself: the window lists,
-// opens and saves for it, and it is told the answers.
+// opens and saves for it, and it is told the answers. With no host set, it has
+// only Connect.
 unit Sloper.UI.CloudBrowser;
 
 {$mode ObjFPC}{$H+}
@@ -57,12 +58,12 @@ type
     FTask: TAccountTask;
     FWho, FOpenNow, FPlace, FNotes: TLabel;
     FAccountRow, FFileRow, FFolderRow, FNameRow: TButtonRow;
-    FSignIn, FCode, FRetry, FSave, FSaveAs, FManageFile, FUp, FOpen, FManage: TButton;
+    FConnect, FSignIn, FCode, FRetry, FSave, FSaveAs, FManageFile, FUp, FOpen, FManage: TButton;
     FName: TEdit;
     FList: TListBox;
     FOnList: TCloudFolderEvent;
     FOnOpen: TCloudPathEvent;
-    FOnSave: TNotifyEvent;
+    FOnSave, FOnConnect: TNotifyEvent;
     FOnSaveAs: TCloudSaveAsEvent;
     FOnSignedIn, FOnNotSignedIn: TNotifyEvent;
     FOnIsOpen: TCloudPathCheck;
@@ -78,6 +79,7 @@ type
     procedure ShowFolder;
     procedure ListFolder(const Folder: string);
     procedure OpenManage(const Path: string);
+    procedure ConnectClick(Sender: TObject);
     procedure SignInClick(Sender: TObject);
     procedure CodeClick(Sender: TObject);
     procedure RetryClick(Sender: TObject);
@@ -121,6 +123,8 @@ type
     procedure StartSignIn;
     // A button of the app's own after those for the file open
     function AddFileButton(const ACaption, AHint: string; OnPress: TNotifyEvent): TButton;
+    // No host is set, and the user asks to choose one
+    property OnConnect: TNotifyEvent read FOnConnect write FOnConnect;
     property OnList: TCloudFolderEvent read FOnList write FOnList;
     property OnOpen: TCloudPathEvent read FOnOpen write FOnOpen;
     property OnSave: TNotifyEvent read FOnSave write FOnSave;
@@ -136,6 +140,8 @@ type
 
 resourcestring
   rsCloudStorage = 'Cloud Storage';
+  rsCloudConnect = 'Connect...';
+  rsCloudConnectHint = 'Choose a site that keeps your files for you, and sign in to it';
   rsCloudLooking = 'Looking...';
   rsCloudFolderRow = '%s/';
 
@@ -154,6 +160,9 @@ begin
   // From the top down, the list taking what is left
   FWho := AddText;
   FAccountRow := AddRow;
+  FConnect := AddButton(FAccountRow, rsCloudConnect, @ConnectClick);
+  FConnect.Hint := rsCloudConnectHint;
+  FConnect.ShowHint := True;
   FSignIn := AddButton(FAccountRow, rsPreferencesCloudSignIn, @SignInClick);
   FCode := AddButton(FAccountRow, rsPreferencesCloudUseCode, @CodeClick);
   FCode.Hint := rsPreferencesCloudUseCodeHint;
@@ -258,11 +267,12 @@ begin
     FFolders := nil;
     FFiles := nil;
     FList.Items.Clear;
+    FWho.Caption := '';
+    FNotes.Caption := '';
     ShowNaming(False);
     if Assigned(FTask) then
       FTask.Cancel;
   end;
-  Visible := Address <> '';
   ShowState;
   Refresh;
 end;
@@ -397,11 +407,13 @@ begin
     FSignIn.Caption := rsPreferencesCloudStop
   else
     FSignIn.Caption := rsPreferencesCloudSignIn;
+  FConnect.Visible := FAddress = '';
+  FWho.Visible := FAddress <> '';
   FCode.Visible := Assigned(FTask);
-  FSignIn.Visible := FSignIn.Visible or Assigned(FTask);
-  FRetry.Visible := FRetry.Visible and not Assigned(FTask);
-  FAccountRow.Visible := FSignIn.Visible or FRetry.Visible;
-  FFileRow.Visible := (FSignedIn or (FOpenPath <> '')) and not FChoosing;
+  FSignIn.Visible := (FAddress <> '') and (FSignIn.Visible or Assigned(FTask));
+  FRetry.Visible := (FAddress <> '') and FRetry.Visible and not Assigned(FTask);
+  FAccountRow.Visible := FConnect.Visible or FSignIn.Visible or FRetry.Visible;
+  FFileRow.Visible := (FAddress <> '') and (FSignedIn or (FOpenPath <> '')) and not FChoosing;
   FOpenNow.Visible := FFileRow.Visible;
   if FOpenPath = '' then
     FOpenNow.Caption := Format(rsFilesNoneOpen, [StorageName])
@@ -640,6 +652,12 @@ begin
   Result := AddButton(FFileRow, ACaption, OnPress);
   Result.Hint := AHint;
   Result.ShowHint := True;
+end;
+
+procedure TCloudBrowser.ConnectClick(Sender: TObject);
+begin
+  if Assigned(FOnConnect) then
+    FOnConnect(Self);
 end;
 
 procedure TCloudBrowser.SignInClick(Sender: TObject);

@@ -17,7 +17,7 @@
 }
 // Backs up the work in one window that is not saved, and offers what a crash
 // left (issue #531): the keeper with its timer and the dialog, connected with
-// the window's document through its cloud and Files tab, which every app has.
+// the window's document through its cloud and Cloud tab, which every app has.
 // The design is in documents/design/backups.md.
 unit Sloper.UI.WindowWork;
 

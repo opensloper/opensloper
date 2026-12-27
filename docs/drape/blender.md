@@ -231,7 +231,7 @@ at it there, with no Blender and nothing to install.
   drape until you drape it again.
 
 For a drape [in cloud storage](../getting-started/cloud.md#drapes-and-blender),
-**Save fit view…** in the Files tab saves it beside the drape there.
+**Save fit view…** in the Cloud tab saves it beside the drape there.
 
 From the command line, `--fit-view` writes the same file from the last
 result, and `--without-body` leaves the body out:
@@ -246,7 +246,7 @@ With `--run`, it writes the file once Blender has finished.
 
 Each [example pattern](../getting-started/examples.md) and tutorial pattern
 in `docs/examples` has a drape file beside it, named like it, which File →
-Drape… in the design app opens. The drape app's **Files** tab has them too:
+Drape… in the design app opens. The drape app's **Examples** tab has them too:
 
 | Drape | How it is placed |
 | --- | --- |

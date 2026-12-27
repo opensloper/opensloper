@@ -26,7 +26,7 @@ site.
 You can also open the publish app on its own: File → Open… takes a layout, or
 a pattern to start a layout for.
 
-The **Files** tab has an example layout. Double-click it and choose a folder: the
+The **Examples** tab has an example layout. Double-click it and choose a folder: the
 layout is copied there with its pattern and measurement file, and opens. Files
 already in the folder are kept as they are.
 

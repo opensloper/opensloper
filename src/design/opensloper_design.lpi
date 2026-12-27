@@ -387,9 +387,9 @@
         <UnitName Value="Sloper.UI.SideTabsLayout"/>
       </Unit>
       <Unit>
-        <Filename Value="../ui/sloper.ui.filespanel.pas"/>
+        <Filename Value="../ui/sloper.ui.examplespanel.pas"/>
         <IsPartOfProject Value="True"/>
-        <UnitName Value="Sloper.UI.FilesPanel"/>
+        <UnitName Value="Sloper.UI.ExamplesPanel"/>
       </Unit>
       <Unit>
         <Filename Value="../ui/sloper.ui.cloudbrowser.pas"/>

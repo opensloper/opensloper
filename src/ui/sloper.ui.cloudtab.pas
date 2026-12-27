@@ -17,7 +17,7 @@
 }
 
 // Connects a window's document in cloud storage (TDocumentCloud) with the
-// cloud's part of its Files tab (issue #521): the tab's buttons, the save keys,
+// Cloud tab in its side panel: the tab's buttons, the save keys,
 // waiting, and what to do after a save that was not done. What differs between
 // the apps goes through events.
 unit Sloper.UI.CloudTab;
@@ -27,7 +27,7 @@ unit Sloper.UI.CloudTab;
 interface
 
 uses
-  Classes, SysUtils, Forms, Dialogs, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser, Sloper.UI.FilesPanel,
+  Classes, SysUtils, Forms, Dialogs, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser,
   Sloper.UI.RecentMenu, Sloper.Core.RecentFiles;
 
 type
@@ -42,7 +42,6 @@ type
   private
     FForm: TCustomForm;
     FCloud: TDocumentCloud;
-    FPanel: TFilesPanel;
     FFiles: TCloudBrowser;
     // The list of the dialog for a second file, while it is open
     FChooser: TCloudBrowser;
@@ -84,7 +83,7 @@ type
   public
     // The form and the rest are the window's, which frees this before Cloud.
     // The actions are its Save and Save As for this computer.
-    constructor Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
+    constructor Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TCloudBrowser; ASave, ASaveAs: TAction);
     destructor Destroy; override;
     // As TCloudBrowser.SetHost
     procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
@@ -123,7 +122,7 @@ type
     property OnOpened: TCloudNoticeEvent read FOnOpened write FOnOpened;
     // A change made elsewhere was taken in, perhaps with conflicts to answer
     property OnMerged: TCloudNoticeEvent read FOnMerged write FOnMerged;
-    // Brings the Files tab to the front
+    // Brings the Cloud tab to the front
     property OnShowTab: TCloudNoticeEvent read FOnShowTab write FOnShowTab;
     // The user signed in here, for the other apps to be told
     property OnAccount: TCloudNoticeEvent read FOnAccount write FOnAccount;
@@ -142,19 +141,19 @@ implementation
 
 uses
   Controls, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
-  Sloper.UI.Commands, Sloper.UI.CloudPrompts, Sloper.UI.CloudFileDialog;
+  Sloper.UI.Commands, Sloper.UI.Spacing, Sloper.UI.CloudPrompts, Sloper.UI.CloudFileDialog;
 
-constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TFilesPanel; ASave, ASaveAs: TAction);
+constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TCloudBrowser; ASave, ASaveAs: TAction);
 begin
   inherited Create;
   FForm := AForm;
   FCloud := ACloud;
-  FPanel := APanel;
+  FFiles := APanel;
+  FFiles.BorderSpacing.Around := ControlGap;
   FSaveAction := ASave;
   FSaveAsAction := ASaveAs;
   FCloud.OnListed := @Listed;
   FCloud.OnEnded := @WorkEnded;
-  FFiles := FPanel.AddCloud;
   FFiles.OnList := @ListFolder;
   FFiles.OnOpen := @OpenClick;
   FFiles.OnSave := @SaveClick;
@@ -183,7 +182,7 @@ begin
     FRecent.Host := Origin;
   FAddress := Address;
   FCloud.Address := Address;
-  FPanel.SetHost(Address, Extension, AlsoOpens);
+  FFiles.SetHost(Address, Extension, AlsoOpens);
 end;
 
 procedure TCloudTab.SetShown(Shown: boolean);

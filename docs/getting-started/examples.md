@@ -7,16 +7,17 @@ description: "Finished parametric sewing patterns to download and open: skirt an
 Finished patterns to download, open, try with other measurements, and take
 apart to see how they are drafted. Each works out with no problems.
 
-The apps come with them. In the design app, open the **Files** tab, first in
+The apps come with them. In the design app, open the **Examples** tab in
 the side panel, and double-click an example:
 
 - It opens as a new pattern with its measurements, so you can change it freely.
 - Save asks where to keep it, and puts its measurement file in the same folder.
 - The tab has the patterns of the [tutorials](../tutorials/index.md) too.
 
-The measurements app's **Files** tab has the measurement files. The publish and
+The measurements app's **Examples** tab has the measurement files. The publish and
 drape apps' have an example layout and drapes, which they copy to a folder you
-choose. You can also download the files here.
+choose. In the browser, the examples are in the **Files** tab. You can also
+download the files here.
 
 | Pattern | What it shows |
 | --- | --- |
