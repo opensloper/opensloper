@@ -1,6 +1,6 @@
 # Backups
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Being built (issue #531): the Preferences and earlier versions are there, and the design app keeps work not saved. The measurements, publish and drape apps do not yet.
+Part of the [OpenSloper design](../opensloper-design-document.md). Built in all four desktop apps (issue #531). The user guide does not describe it yet.
 
 The desktop apps keep two things in a backup folder:
 
@@ -54,7 +54,7 @@ The user's own file is never written to. Edits not yet applied, as a value half 
 **When it goes:**
 
 - The document is saved, or undone back to what was saved.
-- The user closes the window, or opens another file, and chooses not to save.
+- The user closes the window, or opens another file, and chooses not to save. A new layout or drape starts as not saved, so the window tells the documents apart by a number, not only by whether there is something to save.
 - For a cloud file, only once the cloud has answered that it is saved.
 
 **One file holds it all,** so it is replaced whole, and no crash leaves half of an old backup with half of a new one. Its members, after `format` and `version`:
@@ -63,7 +63,7 @@ The user's own file is never written to. Edits not yet applied, as a value half 
 | --- | --- |
 | `name` | What to call it: a file name, or a new document's title |
 | `file` | The path of the file it came from; left out for work never saved |
-| `base` | The SHA-1 of that file's text when it was read or last saved |
+| `base` | The SHA-1 of that file's text when it was read or last saved; left out when the file is only where the first save goes |
 | `cloud` | For a cloud file: its `host`, `user`, `path`, the `version` it is based on, and as `pending` the hash of a text perhaps saved |
 | `written` | When, in UTC, for the user to know it by |
 | `text` | The document's text |
@@ -78,7 +78,9 @@ The app is in the file's name, so each app reads only its own, and one that cann
 - Those on this computer are only named, as they are still there after a crash.
 - Those of a cloud file are kept in `files`, with the cloud's own text of the document. The next app to start deletes the working copies a crash left, so they would be lost.
 - So is a measurement set held only in memory, as an example's.
-- A pattern never saved may use a set from the cloud. Its `cloud` then names only whose storage it is, with an empty `path`.
+- A document never saved, or one on this computer, may use a file from the cloud. Its `cloud` then names only whose storage it is, with an empty `path`.
+- A layout or drape started for a pattern in the cloud has the `path` its first save is offered at, with an empty `version` and no `pending`.
+- A measurement file has one more: itself, as the work was based on it, for a file on this computer too. It is what a merge needs.
 
 ### Whose it is
 
@@ -101,7 +103,8 @@ At its start an app looks for work of its own kind whose lock is free. If there 
 
 Opened, it counts as not saved, and its backup stays until it is saved.
 
-- **Save goes to the file it came from.** If that file has changed since (`base`), the dialog says so, and the first Save asks before replacing it.
+- **Save goes to the file it came from.** If that file has changed since (`base`), the dialog says so, and the first Save asks before replacing it. The same for a file that has come where the first save goes.
+- **A measurement file merges instead.** What changed in the file since is merged by key, and a key changed in both is asked about, as when the app is open ([Measurements app](measurements-app.md)). When it is not known what the work was based on, as after a crash during a first save to the cloud, every difference is asked about.
 - **A cloud file** opens without asking the host. Its working copies are written again from `files`, each with its version, and the work is opened over them. A copy another window keeps is left, as it is as new or newer. So it opens offline too, and saving never goes over a change made elsewhere ([Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps)).
 - **A crash during a cloud save** may leave the file saved there. The backup written before the save records the hash of the text sent, so the next save finds out first, as after a lost answer.
 - **If it cannot be opened,** its backup stays, to be offered again.
@@ -144,6 +147,8 @@ Work goes on. The status bar says so once, with the reason, after what the save 
 | `Sloper.UI.EarlierVersions` | That handler: reads the preferences and keeps the version. It also checks a folder newly chosen |
 | `Sloper.UI.WorkKeeper` | One window's work: when to write it and when to delete it. No windows of its own, so tests drive it, with the clock given |
 | `Sloper.UI.WorkDialog` | The dialog that offers work left by a crash |
+| `Sloper.UI.WindowWork` | Connects the keeper, its timer and the dialog with a window, the same for the four apps |
+| `Sloper.UI.DocumentCloud` | Gives a window's document for a backup, with the files it uses, and opens one (`GetWork`, `OpenWork`). Each app's descendant adds what its kind of document needs |
 
 Each document gives its text without counting as saved, and opens a text for a place on the disk, counted as not saved.
 
@@ -154,7 +159,7 @@ One pull request each:
 1. `Sloper.Core.Backups`, with its tests (built).
 2. The Preferences section, and earlier versions in the four apps (built).
 3. Work not saved in the design app, with the dialog, for files on the computer and in the cloud (built).
-4. The same in the measurements, publish and drape apps.
+4. The same in the measurements, publish and drape apps (built).
 5. The user guide.
 
 Tests are in the issue. For a crash, a test starts a second program, ends it without warning, and looks at what is offered.

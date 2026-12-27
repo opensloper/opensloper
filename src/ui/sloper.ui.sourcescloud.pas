@@ -27,7 +27,7 @@ unit Sloper.UI.SourcesCloud;
 interface
 
 uses
-  SysUtils, Sloper.Core.PatternSources, Sloper.Editor.KeepTogether, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Net.CloudSession,
+  SysUtils, Sloper.Core.Backups, Sloper.Core.PatternSources, Sloper.Editor.KeepTogether, Sloper.Net.Host, Sloper.Net.CloudFiles, Sloper.Net.CloudSession,
   Sloper.Net.CloudTask,
   Sloper.UI.DocumentCloud;
 
@@ -72,11 +72,17 @@ type
     procedure SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray); virtual; abstract;
     // Why it was not saved, once its files were declined; %s is its name
     function NotSavedText: string; virtual; abstract;
+    function SnapshotText: string; virtual; abstract;
+    // The document's, as those of its class
+    function FileText: string; virtual; abstract;
+    function OpenUnsaved(const FileName, Text: string; ReplacesOther: boolean; out ErrorMessage: string): boolean; virtual; abstract;
     function LoadOpened(const Opened: TCloudOpened; out ErrorMessage: string): boolean; override;
     function OpenFirst(const Path: string): string; override;
     procedure StartSave; override;
     procedure SaveStep(const Outcome: TCloudResult); override;
     procedure TakeSaved; override;
+    function ReadWork(out Unsaved: TUnsavedWork): boolean; override;
+    function LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean; override;
   public
     destructor Destroy; override;
     function NewPath: string; override;
@@ -251,6 +257,7 @@ begin
   LocalFile := CloudLocalFile(FTarget.Home);
   FKeep.GetMoves(ExtractFileDir(LocalFile), FFromFiles, FToFiles);
   FText := TextFor(LocalFile, FFromFiles, FToFiles);
+  KeepWork;
   FWorker.Save(FTarget, FText);
 end;
 
@@ -290,6 +297,76 @@ end;
 procedure TSourcesCloud.TakeSaved;
 begin
   SavedAs(FHome.LocalFile, FText, FFromFiles, FToFiles);
+end;
+
+function TSourcesCloud.ReadWork(out Unsaved: TUnsavedWork): boolean;
+
+  // Where a file it uses is to be, once it is sent
+  function PlaceOf(const Path: string): string;
+  var
+    Index: integer;
+  begin
+    Result := Path;
+    if Sending then
+      for Index := 0 to High(FFromFiles) do
+        if SameFileName(FFromFiles[Index], ExpandFileName(Path)) then
+          Result := FToFiles[Index];
+  end;
+
+var
+  Place, Path: string;
+begin
+  Unsaved := Default(TUnsavedWork);
+  Result := not ChangeOpen;
+  if not Result then
+    Exit;
+  Unsaved.Cloud := WorkPlace;
+  if Unsaved.Cloud.Host <> '' then
+  begin
+    Place := CloudLocalFile(CloudHome(Unsaved.Cloud.Host, Unsaved.Cloud.User, Unsaved.Cloud.Path));
+    AddCopy(Unsaved, Place);
+  end
+  // With no version, so it is known to be new
+  else if NewPath <> '' then
+  begin
+    Unsaved.Cloud.Host := FNewHome.Origin;
+    Unsaved.Cloud.User := FNewHome.User;
+    Unsaved.Cloud.Path := FNewHome.Path;
+  end
+  else if (DocumentFile <> '') and not InCloudFolder(DocumentFile) then
+  begin
+    Unsaved.FileName := ExpandFileName(DocumentFile);
+    if FileText <> '' then
+      Unsaved.BaseHash := BackupHash(FileText);
+  end;
+  // As it is sent, but with what was changed since
+  if Sending then
+    Unsaved.Text := TextFor(Place, FFromFiles, FToFiles)
+  else
+    Unsaved.Text := SnapshotText;
+  for Path in UsedPaths do
+    AddCopy(Unsaved, PlaceOf(Path));
+end;
+
+function TSourcesCloud.LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean;
+var
+  HomeBefore: TCloudHome;
+  GenerationBefore: integer;
+begin
+  HomeBefore := FNewHome;
+  GenerationBefore := FNewGeneration;
+  // Known before the document tells the window of its new file
+  if (Unsaved.Cloud.Path <> '') and WorkNeverSaved(Unsaved) then
+  begin
+    FNewHome := FHome.Home;
+    FNewGeneration := DocumentGeneration + 1;
+    FHome := Default(TCloudDocument);
+  end;
+  Result := OpenUnsaved(FileName, Unsaved.Text, WorkFileChanged(Unsaved), ErrorMessage);
+  if Result then
+    Exit;
+  FNewHome := HomeBefore;
+  FNewGeneration := GenerationBefore;
 end;
 
 // Writes what FKeep says is to be written in Folder, on this computer

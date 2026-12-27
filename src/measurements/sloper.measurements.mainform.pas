@@ -30,7 +30,7 @@ uses
   Sloper.Core.Measurements, Sloper.Core.Units,
   Sloper.Document.MeasurementDocument, Sloper.Measurements.BodyFigure, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt,
   Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.API.AppLink, Sloper.Core.Settings, Sloper.UI.Spacing,
-  Sloper.UI.MeasurementCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, fpjson;
+  Sloper.UI.MeasurementCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, Sloper.Core.Backups, Sloper.UI.WindowWork, fpjson;
 
 type
   TMeasurementsForm = class(TForm)
@@ -44,6 +44,7 @@ type
     FCloud: TMeasurementCloud;
     FCloudTab: TCloudTab;
     FVersions: TEarlierVersions;
+    FWork: TWindowWork;
     // A copy of a cloud file on the command line, opened once the window is up
     FFirstCopy: string;
     FFigure: TBodyFigure;
@@ -332,6 +333,7 @@ begin
   OpenArguments;
   // Without it, preferences changed in another app show only after a restart
   Application.QueueAsyncCall(@StartAppLink, 0);
+  FWork.Offer;
 end;
 
 // Once the message loop runs and the window is up, so that the listener's
@@ -347,6 +349,7 @@ destructor TMeasurementsForm.Destroy;
 begin
   FreeAndNil(FAppLink);
   Application.RemoveAsyncCalls(Self);
+  FreeAndNil(FWork);
   FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
@@ -1149,6 +1152,7 @@ end;
 
 procedure TMeasurementsForm.DocumentChanged(Sender: TObject);
 begin
+  FWork.DocumentChanged;
   Application.QueueAsyncCall(@RefreshLater, 0);
 end;
 
@@ -1332,6 +1336,7 @@ begin
   if not Result then
     Exit;
   PreferencesSavedElsewhere;
+  FWork.PreferencesChanged;
   ShowHost;
   // Showing the table in another unit now would lose what is being typed
   if FAnswering or CellPending then
@@ -1409,8 +1414,10 @@ var
   Err: string;
 begin
   CanClose := ConfirmDiscard;
-  if CanClose then
-    SaveUserMeasurementsTab(FSide.KeptKey, Err);
+  if not CanClose then
+    Exit;
+  FWork.Closing;
+  SaveUserMeasurementsTab(FSide.KeptKey, Err);
 end;
 
 procedure TMeasurementsForm.CreateCloud;
@@ -1429,6 +1436,7 @@ begin
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
+  FWork := TWindowWork.Create(Self, baMeasurements, FCloud, FCloudTab);
   FSide.OnActiveChange := @SideTabChange;
   FSide.OnCollapsedChange := @SideTabChange;
 end;
@@ -1489,7 +1497,7 @@ begin
   if Result = '' then
     Result := rsUntitled
   else if FCloud.IsOpen then
-    Result := Format(rsFileInCloud, [Result, FCloud.Account.StorageName]);
+    Result := Format(rsFileInCloud, [Result, FCloud.StorageName]);
 end;
 
 procedure TMeasurementsForm.NewClick(Sender: TObject);
@@ -1907,6 +1915,7 @@ begin
   FUnit := Preferences.MeasureUnit;
   FUnitBox.ItemIndex := Ord(FUnit);
   ShowHost;
+  FWork.PreferencesChanged;
   RefreshAll;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;

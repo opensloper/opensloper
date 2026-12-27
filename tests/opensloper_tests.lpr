@@ -130,6 +130,8 @@ uses
   Sloper.Tests.CloudFiles,
   Sloper.Tests.Backups,
   Sloper.Tests.WorkKeeper,
+  Sloper.Tests.UnsavedWork,
+  Sloper.Tests.OtherWork,
   Sloper.Tests.DocumentCloud,
   Sloper.Tests.PatternCloud,
   Sloper.Tests.LayoutCloud,

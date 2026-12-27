@@ -25,7 +25,7 @@ unit Sloper.UI.MeasurementCloud;
 interface
 
 uses
-  SysUtils, Sloper.Document.MeasurementDocument, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud;
+  SysUtils, Sloper.Core.Backups, Sloper.Document.MeasurementDocument, Sloper.Net.Host, Sloper.Net.CloudSession, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud;
 
 type
   TMeasurementCloud = class(TDocumentCloud)
@@ -43,9 +43,12 @@ type
     procedure StartOther; override;
     procedure OtherDone(const Outcome: TCloudResult); override;
     procedure TakeSaved; override;
+    function ReadWork(out Unsaved: TUnsavedWork): boolean; override;
+    function LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean; override;
   public
     // The document is the window's, which frees this first
     constructor Create(ADocument: TMeasurementDocument);
+    function Modified: boolean; override;
     // The end of a merge may leave the document with conflicts to answer
     function CanMerge: boolean; override;
     // Saves on this computer, which is then the file's home
@@ -109,6 +112,7 @@ begin
     FTarget := FHome;
   end;
   FText := FDocument.SnapshotText;
+  KeepWork;
   FWorker.Save(FTarget, FText);
 end;
 
@@ -121,6 +125,62 @@ procedure TMeasurementCloud.TakeSaved;
 begin
   FVersionText := FText;
   FDocument.SavedAs(FHome.LocalFile, FText);
+end;
+
+function TMeasurementCloud.Modified: boolean;
+begin
+  Result := FDocument.Modified;
+end;
+
+// With the file as the work is based on it, here as in the cloud, so that what
+// was changed there since can be merged by key once it is open again
+function TMeasurementCloud.ReadWork(out Unsaved: TUnsavedWork): boolean;
+var
+  Base: TBackupFile;
+begin
+  Unsaved := Default(TUnsavedWork);
+  Result := not FDocument.ChangeOpen;
+  if not Result then
+    Exit;
+  Base := Default(TBackupFile);
+  // When the copy's change is newer than that, the version before it stays,
+  // with its own text
+  if IsOpen then
+    FindVersion;
+  Unsaved.Cloud := WorkPlace;
+  Unsaved.Name := FDocument.Measurements.Name;
+  Unsaved.Text := FDocument.SnapshotText;
+  if Unsaved.Cloud.Host <> '' then
+  begin
+    // On its way to another place, whose file it is not based on
+    if not IsOpen or (Sending and FMoved) then
+      Exit;
+    Base.Path := FHome.Home.Path;
+    Base.Version := FHome.Version;
+    Base.Text := FVersionText;
+  end
+  else if FDocument.FileName <> '' then
+  begin
+    Unsaved.FileName := ExpandFileName(FDocument.FileName);
+    Unsaved.BaseHash := BackupHash(FDocument.BaseText);
+    Base.Path := Unsaved.FileName;
+    Base.Text := FDocument.BaseText;
+  end
+  else
+    Exit;
+  Unsaved.Files := [Base];
+end;
+
+function TMeasurementCloud.LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean;
+var
+  BaseText: string;
+begin
+  BaseText := '';
+  if Length(Unsaved.Files) > 0 then
+    BaseText := Unsaved.Files[0].Text;
+  Result := FDocument.OpenUnsaved(FileName, Unsaved.Text, BaseText, ErrorMessage);
+  if Result then
+    FVersionText := BaseText;
 end;
 
 function TMeasurementCloud.CanMerge: boolean;

@@ -29,7 +29,8 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, Grids, fpjson, Sloper.Core.TextFields,
   Sloper.Core.Note, Sloper.API.AppLink, Sloper.Output.Layout, Sloper.Core.PatternSources, Sloper.Output.LayoutDocument, Sloper.Output.LayoutExport,
   Sloper.Publish.PreviewCanvas, Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs,
-  Sloper.UI.FilesPanel, Sloper.UI.LayoutCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
+  Sloper.UI.FilesPanel, Sloper.UI.LayoutCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
+  Sloper.Core.Backups, Sloper.UI.WindowWork, Sloper.Editor.Examples, Sloper.UI.SavePrompt,
   Sloper.UI.ProblemsPanel, Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
 
 type
@@ -44,6 +45,7 @@ type
     FCloud: TLayoutCloud;
     FCloudTab: TCloudTab;
     FVersions: TEarlierVersions;
+    FWork: TWindowWork;
     // A working copy given on the command line, opened once the window is up
     FFirstCopy: string;
     // Where the dialogs that write files start
@@ -466,6 +468,7 @@ begin
   // Without it, Publish… opens another window rather than this one, and
   // preferences changed in another app show only after a restart
   Application.QueueAsyncCall(@StartAppLink, 0);
+  FWork.Offer;
 end;
 
 // Once the message loop runs and the window is up, so that the listener's
@@ -483,6 +486,7 @@ begin
   FreeAndNil(FAppLink);
   // Stops a question in progress, which works on the document
   FAssistant.Host := nil;
+  FreeAndNil(FWork);
   FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
@@ -844,6 +848,7 @@ begin
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
+  FWork := TWindowWork.Create(Self, baPublish, FCloud, FCloudTab);
   FTabs.OnActiveChange := @SideTabChange;
 end;
 
@@ -901,7 +906,7 @@ function TPublishForm.DisplayName: string;
 begin
   Result := ExtractFileName(FDocument.Layout.FileName);
   if FCloud.IsOpen then
-    Result := Format(rsFileInCloud, [Result, FCloud.Account.StorageName]);
+    Result := Format(rsFileInCloud, [Result, FCloud.StorageName]);
 end;
 
 // The layout's name with Extension, beside it, but never in the folder of
@@ -1329,6 +1334,7 @@ end;
 
 procedure TPublishForm.DocumentChanged(Sender: TObject);
 begin
+  FWork.DocumentChanged;
   FPreview.Refresh;
   RefreshControls;
 end;
@@ -1652,6 +1658,7 @@ begin
     FAssistant.KeyChanged;
     DocumentChanged(FDocument);
     PreferencesSavedElsewhere;
+    FWork.PreferencesChanged;
     ShowHost;
     Exit(True);
   end;
@@ -1706,7 +1713,7 @@ begin
   if FDocument.Layout.FileName = '' then
     Result := SaveAs
   else
-    Result := SaveLayout(FDocument.Layout.FileName);
+    Result := (not FDocument.ReplacesOther or AskReplaceChanged(DisplayName)) and SaveLayout(FDocument.Layout.FileName);
 end;
 
 function TPublishForm.SaveAs: boolean;
@@ -1749,8 +1756,10 @@ var
   Err: string;
 begin
   CanClose := ConfirmDiscard;
-  if CanClose then
-    SaveUserPublishTab(FTabs.KeptKey, Err);
+  if not CanClose then
+    Exit;
+  FWork.Closing;
+  SaveUserPublishTab(FTabs.KeptKey, Err);
 end;
 
 procedure TPublishForm.OpenClick(Sender: TObject);
@@ -1966,6 +1975,7 @@ begin
   FDocument.Layout.Calibration := Preferences.Calibration;
   FAssistant.KeyChanged;
   ShowHost;
+  FWork.PreferencesChanged;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 

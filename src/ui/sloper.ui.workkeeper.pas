@@ -35,6 +35,7 @@ const
 
 type
   TKeeperCheck = function: boolean of object;
+  TKeeperNumber = function: integer of object;
   // The work as it is now; False in the middle of a change
   TKeeperGetWork = function(out Work: TUnsavedWork): boolean of object;
   TKeeperOpenWork = function(const Work: TUnsavedWork; out ErrorMessage: string): boolean of object;
@@ -49,6 +50,7 @@ type
     FBackup: TWorkBackup;
     FReadPreferences: TKeeperPreferences;
     FOnUnsaved: TKeeperCheck;
+    FOnGeneration: TKeeperNumber;
     FOnGetWork: TKeeperGetWork;
     FOnOpenWork: TKeeperOpenWork;
     FOnSay: TKeeperSay;
@@ -60,6 +62,10 @@ type
     FKeptIn: string;
     // The file that work taken over came from, until it is saved, and its base
     FTakenFile, FTakenBase: string;
+    // The document the work is in
+    FGeneration: integer;
+    // Work is being put in the window's document
+    FOpening: boolean;
     // One failed and it was said, and none was made since
     FFailing: boolean;
     function CurrentMoment: QWord;
@@ -75,7 +81,7 @@ type
     // work is saved, or backups are off.
     procedure KeepNow;
     // Call when the document changed, was saved or was replaced: the backup
-    // goes once nothing is left to save
+    // goes once nothing is left to save, or the work is another document's
     procedure DocumentChanged;
     // The user is done with the work: the backup goes, saved or not
     procedure Settled;
@@ -86,6 +92,8 @@ type
     function Open(const Found: TFoundWork; out ErrorMessage: string): boolean;
     // Whether the window has work that is not saved
     property OnUnsaved: TKeeperCheck read FOnUnsaved write FOnUnsaved;
+    // A number that changes with each document the window opens
+    property OnGeneration: TKeeperNumber read FOnGeneration write FOnGeneration;
     property OnGetWork: TKeeperGetWork read FOnGetWork write FOnGetWork;
     property OnOpenWork: TKeeperOpenWork read FOnOpenWork write FOnOpenWork;
     // Shows a line in the status bar
@@ -120,6 +128,8 @@ resourcestring
   rsWorkInCloud = '%s in cloud storage (%s)';
   rsWorkProblem = 'This backup cannot be opened: %s';
   rsWorkFileChanged = 'The file has been changed since. Save asks before replacing it.';
+  rsWorkFileMerges = 'The file has been changed since. Those changes are merged with this work once it is open.';
+  rsWorkFileThere = 'There is a file at %s already. Save asks before replacing it.';
   rsWorkFileGone = 'The file is no longer there. Save writes it again.';
 
 implementation
@@ -181,12 +191,12 @@ function FoundWorkPlace(const Found: TFoundWork): string;
 begin
   if Found.Problem <> '' then
     Result := Found.Paths[0]
+  else if WorkNeverSaved(Found.Work) then
+    Result := rsWorkNeverSaved
   else if Found.Work.Cloud.Path <> '' then
     Result := Format(rsWorkInCloud, [Found.Work.Cloud.Path, Found.Work.Cloud.Host])
-  else if Found.Work.FileName <> '' then
-    Result := Found.Work.FileName
   else
-    Result := rsWorkNeverSaved;
+    Result := Found.Work.FileName;
 end;
 
 function FoundWorkNote(const Found: TFoundWork): string;
@@ -194,8 +204,15 @@ begin
   if Found.Problem <> '' then
     Result := Format(rsWorkProblem, [Found.Problem])
   else if WorkFileChanged(Found.Work) then
-    Result := rsWorkFileChanged
-  else if (Found.Work.FileName <> '') and not FileExists(Found.Work.FileName) then
+  begin
+    if WorkNeverSaved(Found.Work) then
+      Result := Format(rsWorkFileThere, [Found.Work.FileName])
+    else if Found.App = baMeasurements then
+      Result := rsWorkFileMerges
+    else
+      Result := rsWorkFileChanged;
+  end
+  else if not WorkNeverSaved(Found.Work) and (Found.Work.FileName <> '') and not FileExists(Found.Work.FileName) then
     Result := rsWorkFileGone
   else
     Result := '';
@@ -226,6 +243,15 @@ end;
 
 procedure TWorkKeeper.DocumentChanged;
 begin
+  if FOpening then
+    Exit;
+  // One not saved may take the place of another, as a layout started for a
+  // pattern, and the user let the other go
+  if FOnGeneration() <> FGeneration then
+  begin
+    Settled;
+    FGeneration := FOnGeneration();
+  end;
   if not FOnUnsaved() then
     Settled
   else if FDue = 0 then
@@ -301,9 +327,11 @@ begin
   Result := False;
   if not FBackup.TakeOver(Found, Work, ErrorMessage) then
     Exit;
+  FOpening := True;
   try
     Result := FOnOpenWork(Work, ErrorMessage);
   finally
+    FOpening := False;
     // Let go of and not deleted, as it is all there is of the work
     if not Result then
     begin
@@ -314,6 +342,7 @@ begin
   end;
   if not Result then
     Exit;
+  FGeneration := FOnGeneration();
   FKept := Work;
   FKeptIn := FReadPreferences().BackupFolder;
   FTakenFile := Work.FileName;

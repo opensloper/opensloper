@@ -42,9 +42,13 @@ type
     function TextFor(const FileName: string; const FromFiles, ToFiles: TStringArray): string; override;
     procedure SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray); override;
     function NotSavedText: string; override;
+    function SnapshotText: string; override;
+    function FileText: string; override;
+    function OpenUnsaved(const FileName, Text: string; ReplacesOther: boolean; out ErrorMessage: string): boolean; override;
   public
     // The document is the window's, which frees this first
     constructor Create(ADocument: TLayoutDocument);
+    function Modified: boolean; override;
   end;
 
 implementation
@@ -107,6 +111,26 @@ end;
 procedure TLayoutCloud.SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray);
 begin
   FDocument.SavedAs(FileName, Text, FromFiles, ToFiles);
+end;
+
+function TLayoutCloud.SnapshotText: string;
+begin
+  Result := FDocument.Layout.SaveToText;
+end;
+
+function TLayoutCloud.FileText: string;
+begin
+  Result := FDocument.FileText;
+end;
+
+function TLayoutCloud.OpenUnsaved(const FileName, Text: string; ReplacesOther: boolean; out ErrorMessage: string): boolean;
+begin
+  Result := FDocument.OpenUnsaved(FileName, Text, ReplacesOther, ErrorMessage);
+end;
+
+function TLayoutCloud.Modified: boolean;
+begin
+  Result := FDocument.Modified;
 end;
 
 function TLayoutCloud.NotSavedText: string;

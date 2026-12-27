@@ -58,6 +58,8 @@ type
     procedure OtherDone(const Outcome: TCloudResult); override;
     function OtherPath: string; override;
     procedure TakeSaved; override;
+    function ReadWork(out Unsaved: TUnsavedWork): boolean; override;
+    function LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean; override;
   public
     // The document is the window's, which frees this first
     constructor Create(ADocument: TPatternDocument);
@@ -69,12 +71,7 @@ type
     // Saves the pattern on this computer, with a copy of a set that is in the
     // cloud beside it. Declined when the user does not want that.
     function SaveHere(const FileName: string; out ErrorMessage: string; out Declined: boolean): boolean;
-    // The pattern as a backup keeps it, with the files that would be gone after
-    // a crash. False in the middle of a change. Its name is the window's.
-    function GetWork(out Unsaved: TUnsavedWork): boolean;
-    // Opens work a backup kept, not saved, without asking the host. On failure
-    // the open pattern is unchanged.
-    function OpenWork(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
+    function Modified: boolean; override;
     property OnAsk: TCloudAskEvent read FOnAsk write FOnAsk;
     // Returns once Work is cwNone, with the window's messages handled meanwhile
     property OnWait: TCloudWaitEvent read FOnWait write FOnWait;
@@ -311,7 +308,12 @@ begin
   end;
 end;
 
-function TPatternCloud.GetWork(out Unsaved: TUnsavedWork): boolean;
+function TPatternCloud.Modified: boolean;
+begin
+  Result := FDocument.Modified;
+end;
+
+function TPatternCloud.ReadWork(out Unsaved: TUnsavedWork): boolean;
 var
   SetFile: string;
   Used: TBackupFile;
@@ -352,31 +354,17 @@ begin
     AddCopy(Unsaved, SetFile);
 end;
 
-function TPatternCloud.OpenWork(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
+function TPatternCloud.LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean;
 var
-  Before: TCloudDocument;
-  FileName, SetText: string;
+  SetText: string;
 begin
-  Result := False;
-  ErrorMessage := '';
-  if FWork <> cwNone then
-    Exit;
-  Before := FHome;
-  FileName := Unsaved.FileName;
   SetText := '';
-  if PutBack(Unsaved, ErrorMessage) then
-  begin
-    if Unsaved.Cloud.Path <> '' then
-      FileName := FHome.LocalFile
-    // The one file such work has is a set held in memory
-    else if (Unsaved.Cloud.Host = '') and (Length(Unsaved.Files) > 0) then
-      SetText := Unsaved.Files[0].Text;
-    Result := FDocument.OpenUnsaved(FileName, Unsaved.Text, SetText, ErrorMessage);
-  end;
+  // The one file such work has is a set held in memory
+  if (Unsaved.Cloud.Host = '') and (Length(Unsaved.Files) > 0) then
+    SetText := Unsaved.Files[0].Text;
+  Result := FDocument.OpenUnsaved(FileName, Unsaved.Text, SetText, ErrorMessage);
   if Result then
-    FDocument.ReplacesOther := WorkFileChanged(Unsaved)
-  else
-    FHome := Before;
+    FDocument.ReplacesOther := WorkFileChanged(Unsaved);
 end;
 
 // The set's file for a pattern in Folder on this computer, copied there when

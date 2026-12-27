@@ -51,12 +51,16 @@ type
     function TextFor(const FileName: string; const FromFiles, ToFiles: TStringArray): string; override;
     procedure SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray); override;
     function NotSavedText: string; override;
+    function SnapshotText: string; override;
+    function FileText: string; override;
+    function OpenUnsaved(const FileName, Text: string; ReplacesOther: boolean; out ErrorMessage: string): boolean; override;
     procedure StartOther; override;
     procedure OtherDone(const Outcome: TCloudResult); override;
     function OtherPath: string; override;
   public
     // The document is the window's, which frees this first
     constructor Create(ADocument: TDrapeDocument);
+    function Modified: boolean; override;
     // Saves Text as the fit view beside the open drape, over one there only
     // when OnReplace agrees; aborted when it does not. False when the drape is
     // not kept in the cloud, or other work is under way.
@@ -133,6 +137,26 @@ end;
 procedure TDrapeCloud.SavedAs(const FileName, Text: string; const FromFiles, ToFiles: TStringArray);
 begin
   FDocument.SavedAs(FileName, Text, FromFiles, ToFiles);
+end;
+
+function TDrapeCloud.SnapshotText: string;
+begin
+  Result := FDocument.Drape.SaveToText;
+end;
+
+function TDrapeCloud.FileText: string;
+begin
+  Result := FDocument.FileText;
+end;
+
+function TDrapeCloud.OpenUnsaved(const FileName, Text: string; ReplacesOther: boolean; out ErrorMessage: string): boolean;
+begin
+  Result := FDocument.OpenUnsaved(FileName, Text, ReplacesOther, ErrorMessage);
+end;
+
+function TDrapeCloud.Modified: boolean;
+begin
+  Result := FDocument.Modified;
 end;
 
 function TDrapeCloud.NotSavedText: string;
