@@ -126,6 +126,9 @@ function FindUnsavedWork(App: TBackupApp; const Chosen: string): TFoundWorkArray
 // Whether the file Work came from has other contents now than it was based on.
 // False when it is gone, or was never on this computer.
 function WorkFileChanged(const Work: TUnsavedWork): boolean;
+// Whether Path is on another computer, by its name: only to look at such a file
+// is to call on that computer, which a backup others changed could name
+function IsNetworkPath(const Path: string): boolean;
 // Whether Work is in no file yet: neither its FileName nor its place in the
 // cloud, which are then where its first save is offered
 function WorkNeverSaved(const Work: TUnsavedWork): boolean;
@@ -162,7 +165,7 @@ resourcestring
 implementation
 
 uses
-  fpjson, DateUtils, sha1, Sloper.Core.AppPaths, Sloper.Core.FileLimits, Sloper.Core.JSON, Sloper.Core.PrivateFiles;
+  fpjson, DateUtils, sha1, Sloper.Core.AppPaths, Sloper.Core.FileLimits, Sloper.Core.JSON, Sloper.Core.PrivateFiles, Sloper.Core.Version, Sloper.Core.DrapeFile;
 
 const
   BACKUP_FORMAT = 'opensloper-backup';
@@ -176,8 +179,10 @@ const
   APP_NAMES: array[TBackupApp] of string = ('design', 'measurements', 'publish', 'drape');
   BACKUP_EXTENSION = '.json';
   LOCK_EXTENSION = '.lock';
-  // WritePrivateFile's, left when the program ends half way
-  NEW_FILE_SUFFIX = '.new';
+  // Of the files each app saves, in their order
+  APP_FILE_EXTENSIONS: array[TBackupApp] of string = (PATTERN_FILE_EXT, MEASUREMENT_FILE_EXT, '.slayout', DRAPE_EXTENSION);
+  // No text's, so the file is known to be another than the work is based on
+  UNKNOWN_HASH = 'unknown';
   PROBE_FILE_NAME = 'write-test';
   // Of a random ID, in hex
   ID_LENGTH = 32;
@@ -304,7 +309,8 @@ begin
   Result := SHA1Print(SHA1String(Text));
 end;
 
-// Every file in Folder; none when it is not there
+// Every file in Folder; none when it is not there. No link, which another user
+// of a shared folder may have put there to a file of this one.
 function FilesIn(const Folder: string): TStringArray;
 var
   Found: TSearchRec;
@@ -313,7 +319,7 @@ begin
   if FindFirst(ConcatPaths([Folder, AllFilesMask]), faAnyFile, Found) = 0 then
   try
     repeat
-      if Found.Attr and faDirectory = 0 then
+      if (Found.Attr and faDirectory = 0) and not IsLink(ConcatPaths([Folder, Found.Name])) then
         Insert(Found.Name, Result, Length(Result));
     until FindNext(Found) <> 0;
   finally
@@ -457,12 +463,28 @@ begin
   end;
 end;
 
-function ReadWork(const Path: string; out Work: TUnsavedWork; out ErrorMessage: string): boolean;
+// In a shared folder others may have changed the backup, to name any file as the
+// one it came from. One this app would not have made is asked about before a
+// save replaces it, whatever the backup says; nothing of the work is lost.
+procedure DistrustOtherKind(App: TBackupApp; var Work: TUnsavedWork);
+begin
+  if (Work.FileName = '') or SameText(ExtractFileExt(Work.FileName), APP_FILE_EXTENSIONS[App]) then
+    Exit;
+  if Work.BaseHash <> '' then
+    Work.BaseHash := UNKNOWN_HASH;
+  // Its base text: with none, every difference is asked about
+  if App = baMeasurements then
+    Work.Files := [];
+end;
+
+function ReadWork(App: TBackupApp; const Path: string; out Work: TUnsavedWork; out ErrorMessage: string): boolean;
 var
   Text: string;
 begin
   Work := Default(TUnsavedWork);
   Result := ReadTextFileWithin(Path, BACKUP_MAX_BYTES, rsBackupKind, Text, ErrorMessage) and WorkFromText(Text, Work, ErrorMessage);
+  if Result then
+    DistrustOtherKind(App, Work);
 end;
 
 { Work not saved: finding it }
@@ -513,7 +535,7 @@ begin
   Result.App := App;
   Result.Id := Id;
   Insert(Path, Result.Paths, 0);
-  if ReadWork(Path, Result.Work, Result.Problem) then
+  if ReadWork(App, Path, Result.Work, Result.Problem) then
   begin
     Result.Work.Text := '';
     Result.Work.Files := [];
@@ -572,11 +594,17 @@ end;
 
 procedure FindIn(const Folder: string; App: TBackupApp; var List: TFoundWorkArray);
 var
-  Name, Id: string;
+  Name, Whole, Id: string;
   Found: TFoundWork;
 begin
   for Name in FilesIn(Folder) do
-    if IdInFileName(App, Name, Id) and LeftByCrash(Id) then
+    if IsHalfWritten(Name, Whole) then
+    begin
+      // Of no use, and it may hold measurements
+      if IdInFileName(App, Whole, Id) and LeftByCrash(Id) then
+        DeleteFile(ConcatPaths([Folder, Name]));
+    end
+    else if IdInFileName(App, Name, Id) and LeftByCrash(Id) then
     begin
       Found := ReadFound(App, Id, ConcatPaths([Folder, Name]));
       // Another window may have just discarded it
@@ -594,18 +622,17 @@ begin
   SortNewestFirst(Result);
 end;
 
-procedure DeleteBackupFile(const Path: string);
-begin
-  DeleteFile(Path);
-  DeleteFile(Path + NEW_FILE_SUFFIX);
-end;
-
 function WorkFileChanged(const Work: TUnsavedWork): boolean;
 var
   There, Err: string;
 begin
   // One that cannot be read may hold anything
   Result := (Work.FileName <> '') and FileExists(Work.FileName) and not (ReadTextFile(Work.FileName, There, Err) and (BackupHash(There) = Work.BaseHash));
+end;
+
+function IsNetworkPath(const Path: string): boolean;
+begin
+  Result := (Length(Path) >= 2) and (Path[1] in ['/', '\']) and (Path[2] in ['/', '\']);
 end;
 
 function WorkNeverSaved(const Work: TUnsavedWork): boolean;
@@ -703,7 +730,7 @@ begin
     // Also by another path, as through a link
     Same := (FPaths[Index] = Path) or IsSameFile(FPaths[Index], Path);
     if not Same then
-      DeleteBackupFile(FPaths[Index]);
+      DeletePrivateFile(FPaths[Index]);
     // One on a disk taken out does not exist either, and is forgotten: its
     // lock goes with this work, so it is never offered
     if Same or not FileExists(FPaths[Index]) then
@@ -731,7 +758,7 @@ var
   Path: string;
 begin
   for Path in FPaths do
-    DeleteBackupFile(Path);
+    DeletePrivateFile(Path);
   FPaths := [];
   if FLock = THandle(feInvalidHandle) then
     Exit;
@@ -756,7 +783,7 @@ begin
       ErrorMessage := rsBackupTaken;
       Exit(False);
     end;
-    if not ReadWork(Found.Paths[0], Work, ErrorMessage) then
+    if not ReadWork(FApp, Found.Paths[0], Work, ErrorMessage) then
     begin
       // The lock file stays, so the work can still be listed and discarded
       Taken.Release;
@@ -897,9 +924,13 @@ end;
 procedure DropOldest(const Store: TVersionStore; Count: integer; const Just: string);
 var
   Names: TStringArray;
-  Name: string;
+  Name, Whole: string;
   Excess: integer;
 begin
+  // What a crash left of one is of no use
+  for Name in FilesIn(Store.Folder) do
+    if IsHalfWritten(Name, Whole) and IsVersionName(Store, Whole) then
+      DeleteFile(ConcatPaths([Store.Folder, Name]));
   Names := VersionsIn(Store);
   Excess := Length(Names) - Count;
   for Name in Names do
@@ -984,6 +1015,7 @@ begin
     CountLeft(Tally, Format(rsFileWrite, [FromPath, SysErrorMessage(GetLastOSError)]));
 end;
 
+// No link, as in FilesIn
 function FoldersIn(const Folder: string): TStringArray;
 var
   Found: TSearchRec;
@@ -992,12 +1024,22 @@ begin
   if FindFirst(ConcatPaths([Folder, AllFilesMask]), faDirectory, Found) = 0 then
   try
     repeat
-      if (Found.Attr and faDirectory <> 0) and (Found.Name <> '.') and (Found.Name <> '..') then
+      if (Found.Attr and faDirectory <> 0) and (Found.Name <> '.') and (Found.Name <> '..') and not IsLink(ConcatPaths([Folder, Found.Name])) then
         Insert(Found.Name, Result, Length(Result));
     until FindNext(Found) <> 0;
   finally
     FindClose(Found);
   end;
+end;
+
+// Whether Name ends as VersionStore's folders do; any other is the user's
+function IsVersionFolderName(const Name: string): boolean;
+var
+  Index: integer;
+begin
+  Result := (Length(Name) > PATH_HASH_LENGTH) and (Name[Length(Name) - PATH_HASH_LENGTH] = '-');
+  for Index := Length(Name) - PATH_HASH_LENGTH + 1 to Length(Name) do
+    Result := Result and (Name[Index] in ['0'..'9', 'a'..'f']);
 end;
 
 procedure MoveVersions(const FromChosen, ToChosen: string; var Tally: TMoveTally);
@@ -1007,6 +1049,8 @@ begin
   FromRoot := ConcatPaths([BackupFolderIn(FromChosen), VERSIONS_FOLDER_NAME]);
   for Name in FoldersIn(FromRoot) do
   begin
+    if not IsVersionFolderName(Name) then
+      Continue;
     FromFolder := ConcatPaths([FromRoot, Name]);
     if MakeBackupFolder(ToChosen, [VERSIONS_FOLDER_NAME, Name], ToFolder, Err) then
       for FileName in FilesIn(FromFolder) do

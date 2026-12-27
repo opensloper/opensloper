@@ -611,6 +611,9 @@ begin
   Found.Work.BaseHash := 'x';
   AssertEquals(PathOf('gone.sloper'), FoundWorkPlace(Found));
   AssertEquals(rsWorkFileGone, FoundWorkNote(Found));
+  Found.Work.FileName := '\\server\share\shirt.sloper';
+  AssertEquals('Not looked at yet', rsWorkFileNetwork, FoundWorkNote(Found));
+  AssertEquals('Said where', Found.Work.FileName, FoundWorkPlace(Found));
   Found.Work.FileName := '';
   Found.Work.Cloud.Host := 'https://host.example';
   Found.Work.Cloud.Path := PATTERN_PATH;

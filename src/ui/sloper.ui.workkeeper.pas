@@ -132,6 +132,7 @@ resourcestring
   rsWorkFileChanged = 'The file has been changed since. Save asks before replacing it.';
   rsWorkFileMerges = 'The file has been changed since. Those changes are merged with this work once it is open.';
   rsWorkFileThere = 'There is a file at %s already. Save asks before replacing it.';
+  rsWorkFileNetwork = 'The file is on a network disk, and is looked at once this work is open. You are asked before a file changed since is replaced.';
   rsWorkFileGone = 'The file is no longer there. Save writes it again.';
 
 implementation
@@ -206,6 +207,9 @@ function FoundWorkNote(const Found: TFoundWork): string;
 begin
   if Found.Problem <> '' then
     Result := Format(rsWorkProblem, [Found.Problem])
+  // Not before the user has seen where it is, and chosen Open
+  else if IsNetworkPath(Found.Work.FileName) then
+    Result := rsWorkFileNetwork
   else if WorkFileChanged(Found.Work) then
   begin
     if WorkNeverSaved(Found.Work) then

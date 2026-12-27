@@ -80,6 +80,10 @@ function GetJSONId(Obj: TJSONObject; const Name: string; out Value: integer): bo
 function JSONItemId(Data: TJSONData; out Value: integer): boolean;
 function GetJSONBoolean(Obj: TJSONObject; const Name: string; out Value: boolean): boolean;
 
+const
+  // After the name of a file while WriteTextFileAtomic writes it
+  TEMP_SUFFIX = '.tmp';
+
 resourcestring
   rsJSONNotObject = 'The file does not contain a JSON object';
   rsJSONSyntax = 'The file is not valid JSON: %s';
@@ -94,7 +98,6 @@ uses
   Classes, SysUtils, Math, jsonparser;
 
 const
-  TEMP_SUFFIX = '.tmp';
   // \uXXXX
   UNICODE_ESCAPE_DIGITS = 4;
   UNICODE_ESCAPE_LENGTH = 6;

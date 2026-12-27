@@ -67,6 +67,8 @@ type
     procedure TestOpenWorkNotDiscarded;
     procedure TestUnreadable;
     procedure TestNewerVersionRefused;
+    procedure TestHalfWrittenGoes;
+    procedure TestOtherKindOfFileAskedAbout;
     procedure TestOddNamesPassedOver;
     procedure TestChosenFolder;
     procedure TestChosenFolderAway;
@@ -101,6 +103,7 @@ type
     {$ENDIF}
     procedure TestNone;
     procedure TestUsersFilesStay;
+    procedure TestHalfWrittenVersionGoes;
     procedure TestSameNameInTwoFolders;
     procedure TestLongName;
     procedure TestChosenFolderAway;
@@ -144,6 +147,10 @@ type
     procedure TestSameFolder;
     procedure TestSameFolderByALink;
     procedure TestIsSameFile;
+    procedure TestLinkNotFollowed;
+    {$IFDEF UNIX}
+    procedure TestFileLinkNotFollowed;
+    {$ENDIF}
     procedure TestFolderAway;
     procedure TestOldFolderAway;
     procedure TestCheckFolder;
@@ -161,6 +168,10 @@ const
   TIME_TOLERANCE = 1 / (24 * 60 * 60);
 
   { TBackupTestCase }
+
+const
+  // After the name of a private file while it is written
+  HALF_WRITTEN = {$IFDEF UNIX} '.new' {$ELSE} '.tmp' {$ENDIF};
 
 procedure TBackupTestCase.SetUp;
 begin
@@ -462,6 +473,43 @@ begin
   AssertEquals('Offered still', 1, Length(Found));
   AssertTrue(FMessage, DiscardUnsavedWork(List[0], FMessage));
   AssertEquals(0, Length(Found));
+end;
+
+// By a crash in the middle: it may hold measurements, and nothing reads it
+procedure TTestUnsavedWork.TestHalfWrittenGoes;
+var
+  Left: string;
+begin
+  Write('a.sloper', 'one');
+  Left := UnsavedFile(StandardBackupFolder) + HALF_WRITTEN;
+  WriteFile(Left, 'half');
+  AssertEquals('Open still', 0, Length(Found));
+  AssertTrue('Its window may be writing it', FileExists(Left));
+  Crash;
+  AssertEquals(1, Length(Found));
+  AssertFalse('Gone once its window is', FileExists(Left));
+  WriteFile(Left, 'half');
+  AssertTrue(FMessage, DiscardUnsavedWork(Found[0], FMessage));
+  AssertFalse('With its backup', FileExists(Left));
+end;
+
+// In a folder others can write to, a backup may be made to name any file, with
+// the right hash
+procedure TTestUnsavedWork.TestOtherKindOfFileAskedAbout;
+var
+  Kept, Taken: TUnsavedWork;
+begin
+  Kept := Work('letter', 'one');
+  Kept.FileName := PathOf('letter.txt');
+  WriteFile(Kept.FileName, 'mine');
+  Kept.BaseHash := BackupHash('mine');
+  AssertTrue(FMessage, FBackup.Write('', Kept, FMessage));
+  Crash;
+  AssertTrue('Said in the list', WorkFileChanged(Found[0].Work));
+  AssertTrue(FMessage, FBackup.TakeOver(Found[0], Taken, FMessage));
+  AssertEquals('Nothing is lost', 'one', Taken.Text);
+  AssertEquals(Kept.FileName, Taken.FileName);
+  AssertTrue('Save asks', WorkFileChanged(Taken));
 end;
 
 procedure TTestUnsavedWork.TestNewerVersionRefused;
@@ -779,6 +827,19 @@ begin
   AssertEquals('three', Texts);
   Save('five', 5, 0);
   AssertEquals('one', ReadFile(ConcatPaths([Folder, 'bodice good.sloper'])));
+end;
+
+procedure TTestEarlierVersions.TestHalfWrittenVersionGoes;
+var
+  Left: string;
+begin
+  Save('one', 1);
+  Save('two', 2);
+  Left := ConcatPaths([VersionFolder('', FFile), KeptVersions('', FFile)[0] + HALF_WRITTEN]);
+  WriteFile(Left, 'half');
+  Save('three', 3);
+  AssertFalse(FileExists(Left));
+  AssertEquals('one two', Texts);
 end;
 
 procedure TTestEarlierVersions.TestSameNameInTwoFolders;
@@ -1210,6 +1271,38 @@ begin
   AssertTrue(FMessage, MoveBackups(Link, FChosen, FMessage));
   AssertEquals(1, Length(KeptVersions(FChosen, FileName)));
 end;
+
+// Planted in a folder others can write to
+procedure TTestMoveBackups.TestLinkNotFollowed;
+var
+  Mine: string;
+begin
+  Mine := PathOf('documents');
+  WriteFile(ConcatPaths([Mine, 'letter.txt']), 'mine');
+  ForceDirectories(ConcatPaths([FChosen, 'opensloper-backups', 'versions']));
+  MakeLink(ConcatPaths([FChosen, 'opensloper-backups', 'versions', 'a.sloper-12345678']), Mine);
+  // Nor a folder the apps did not make
+  WriteFile(ConcatPaths([FChosen, 'opensloper-backups', 'versions', 'photos', 'b.txt']), 'mine');
+  MoveBackups(FChosen, '', FMessage);
+  AssertTrue('Not a backup, so not moved', FileExists(ConcatPaths([Mine, 'letter.txt'])));
+  AssertTrue('Nor this', FileExists(ConcatPaths([FChosen, 'opensloper-backups', 'versions', 'photos', 'b.txt'])));
+end;
+
+{$IFDEF UNIX}
+procedure TTestMoveBackups.TestFileLinkNotFollowed;
+var
+  Mine, Folder: string;
+begin
+  Mine := PathOf('secret.txt');
+  WriteFile(Mine, 'secret');
+  Folder := ConcatPaths(['opensloper-backups', 'versions', 'a.sloper-12345678']);
+  ForceDirectories(ConcatPaths([FChosen, Folder]));
+  AssertEquals(0, fpSymlink(pansichar(Mine), pansichar(ConcatPaths([FChosen, Folder, 'x']))));
+  MoveBackups(FChosen, '', FMessage);
+  AssertFalse('Not copied', FileExists(ConcatPaths([StandardBackupFolder, 'versions', 'a.sloper-12345678', 'x'])));
+end;
+
+{$ENDIF}
 
 procedure TTestMoveBackups.TestIsSameFile;
 var
