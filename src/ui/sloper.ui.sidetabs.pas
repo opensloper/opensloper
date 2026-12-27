@@ -168,7 +168,7 @@ type
 implementation
 
 uses
-  Math, Sloper.UI.Icons, Sloper.UI.SideTabsLayout;
+  Math, Sloper.UI.Icons, Sloper.UI.SideTabsLayout, Sloper.UI.Colours;
 
 const
   // At 96 pixels per inch
@@ -187,18 +187,7 @@ const
   OPEN_TINT = 0.18;
   HOT_TINT = 0.10;
 
-// From First towards Second by Amount, 0 to 1
-function Blend(First, Second: TColor; Amount: double): TColor;
-var
-  From, Towards: longint;
-begin
-  From := ColorToRGB(First);
-  Towards := ColorToRGB(Second);
-  Result := RGBToColor(Round(Red(From) + (Red(Towards) - Red(From)) * Amount), Round(Green(From) + (Green(Towards) - Green(From)) * Amount),
-    Round(Blue(From) + (Blue(Towards) - Blue(From)) * Amount));
-end;
-
-{ TSideTabSection }
+  { TSideTabSection }
 
 destructor TSideTabSection.Destroy;
 begin
