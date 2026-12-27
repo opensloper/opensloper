@@ -63,11 +63,13 @@ type
     procedure TestCrashTwice;
     procedure TestCannotBeOpened;
     procedure TestTurnedOff;
+    procedure TestOtherPreferenceWhileOff;
     procedure TestOtherFolder;
     procedure TestFailsOnce;
     procedure TestCloudOffline;
     procedure TestCloudChangedElsewhere;
     procedure TestCloudCrashDuringSave;
+    procedure TestCloudCrashAfterLostAnswer;
     procedure TestCloudSaveFails;
     procedure TestCloudFirstSaveFails;
     procedure TestCloudGoesOnceSaved;
@@ -385,6 +387,24 @@ begin
   Offered('Kept until it is saved', 1);
 end;
 
+// Only turning them off deletes it, not every change made while they are off
+procedure TTestWorkKeeper.TestOtherPreferenceWhileOff;
+begin
+  AddChange;
+  PassTime;
+  Crash;
+  Chosen.Backups := False;
+  Crash;
+  OpenOffered;
+  FKeeper.PreferencesChanged;
+  AssertTrue('Kept until it is saved', KeptText <> '');
+  Chosen.Backups := True;
+  FKeeper.PreferencesChanged;
+  Chosen.Backups := False;
+  FKeeper.PreferencesChanged;
+  AssertEquals('Turned off', '', KeptText);
+end;
+
 procedure TTestWorkKeeper.TestOtherFolder;
 begin
   AddChange;
@@ -465,6 +485,32 @@ begin
   AssertTrue('Kept before it is sent', KeptText <> '');
   Crash;
   FServer.Write(PATTERN_PATH, Sent);
+  OpenOffered;
+  AddChange;
+  AssertTrue(FCloud.Save);
+  CheckEnd('Its own save, not another''s', haDone);
+  AssertEquals(FDocument.SnapshotText, FServer.TextOf(PATTERN_PATH));
+end;
+
+// The save before this one arrived, though its answer did not, and this one
+// did not arrive: what is there is the user's own still
+procedure TTestWorkKeeper.TestCloudCrashAfterLostAnswer;
+var
+  First: string;
+begin
+  FServer.Write(PATTERN_PATH, FDocument.TextWithMeasurements(''));
+  Open(PATTERN_PATH);
+  AddChange;
+  First := FDocument.SnapshotText;
+  FServer.LoseAnswer := True;
+  AssertTrue(FCloud.Save);
+  Wait;
+  FServer.LoseAnswer := False;
+  AssertTrue('Lost', FEnded.Answer <> haDone);
+  AddChange;
+  AssertTrue(FCloud.Save);
+  Crash;
+  FServer.Write(PATTERN_PATH, First);
   OpenOffered;
   AddChange;
   AssertTrue(FCloud.Save);

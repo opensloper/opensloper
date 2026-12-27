@@ -535,7 +535,7 @@ end;
 function TDocumentCloud.WorkPlace: TBackupCloud;
 var
   Kept: TCloudDocument;
-  Err: string;
+  Hash, Err: string;
 begin
   Result := Default(TBackupCloud);
   if Sending then
@@ -549,8 +549,9 @@ begin
   Result.Path := Kept.Home.Path;
   Result.Version := Kept.Version;
   Result.PendingHash := Kept.UnsureHash;
-  if Sending and not TextHash(FText, Result.PendingHash, Err) then
-    Result.PendingHash := '';
+  // With the one before, which this save finds out about first
+  if Sending and TextHash(FText, Hash, Err) then
+    Result.PendingHash := AddHash(Kept.UnsureHash, Hash);
 end;
 
 procedure TDocumentCloud.AddCopy(var Unsaved: TUnsavedWork; const LocalFile: string);
