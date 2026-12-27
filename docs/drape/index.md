@@ -28,7 +28,7 @@ You can also open the drape app on its own: File → New from Pattern…
 (++ctrl+n++) starts a drape from a pattern, and File → Open… (++ctrl+o++) takes
 a drape file or a pattern.
 
-The **Files** tab has the [example drapes](blender.md#examples). Double-click one
+The **Examples** tab has the [example drapes](blender.md#examples). Double-click one
 and choose a folder: the drape is copied there with its pattern and measurement
 file, and opens. Files already in the folder are kept as they are.
 

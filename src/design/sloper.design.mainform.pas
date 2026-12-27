@@ -34,7 +34,8 @@ uses
   Sloper.UI.MeasurementsPanel, Sloper.UI.SuggestSeams, Sloper.UI.ConvertUnits, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt, Sloper.UI.Ruler,
   Sloper.UI.MaterialPanel, Sloper.UI.FeaturesPanel, Sloper.UI.MaterialDialog, Sloper.UI.RolesPanel, Sloper.Core.IconSet,
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
-  Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.Editor.Examples, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
+  Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.ExamplesPanel, Sloper.UI.CloudBrowser,
+  Sloper.Editor.Examples, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
   Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
   Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu, Sloper.Core.Tour, Sloper.Editor.Tour, Sloper.UI.TourAnchors, Sloper.UI.TourPanel,
   Sloper.UI.PatternPainter, Sloper.UI.PatternCloud, Sloper.UI.DocumentCloud, Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
@@ -146,9 +147,10 @@ type
     FRoleActions: array[TEdgeRole] of TAction;
     FRoleBox: TComboBox;
     FSidePanel: TSideTabs;
-    FFiles: TFilesPanel;
+    FCloudFiles: TCloudBrowser;
+    FExamples: TExamplesPanel;
     // The pattern's opening and saving in cloud storage, and its part of the
-    // Files tab
+    // Cloud tab
     FCloud: TPatternCloud;
     FCloudTab: TCloudTab;
     FVersions: TEarlierVersions;
@@ -185,14 +187,14 @@ type
     procedure TourUndo(Sender: TObject);
     procedure TourStarted(Sender: TObject);
     procedure SideTabChange(Sender: TObject);
-    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
+    procedure OpenExampleChosen(Sender: TObject; const Example: TExample);
     procedure CanvasAreaResize(Sender: TObject);
     procedure LoadSettings;
     procedure CreateCloud;
     procedure ShowCloudFile;
     procedure ShowHost;
     procedure ShowCloudTab;
-    procedure ShowFilesTab;
+    procedure OpenCloudTab;
     function AskCloud(Question: TCloudQuestion; const FileName: string): boolean;
     procedure CloudOpening;
     procedure CloudOpened;
@@ -206,6 +208,7 @@ type
     procedure EditPreferencesOn(Tab: TPreferencesTab);
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure PreferencesClick(Sender: TObject);
+    procedure ConnectClick(Sender: TObject);
     procedure AssistantKeyClick(Sender: TObject);
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
     procedure StartAppLink(Data: PtrInt);
@@ -339,7 +342,8 @@ uses
 
 const
   // The tabs' keys in the side panel, and in the settings
-  FILES_SECTION = 'files';
+  CLOUD_SECTION = 'cloud';
+  EXAMPLES_SECTION = 'examples';
   PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
   PROBLEMS_SECTION = 'problems';
@@ -528,7 +532,7 @@ resourcestring
   rsNoMeasurements = 'No measurement set';
   rsCloudSetMissing = 'The pattern''s measurement file %s is not in its folder in cloud storage. ' +
     'Choose it with File > Measurements... and save.';
-  rsCloudOpenThere = 'That is a copy of a file in cloud storage. Open it from the Files tab.';
+  rsCloudOpenThere = 'That is a copy of a file in cloud storage. Open it from the Cloud tab.';
 
   { TMainForm }
 
@@ -638,7 +642,7 @@ begin
   FRoles.SetPresets(FSettings.RolePresets);
   // A first run starts with the examples, until there is a pattern to work on
   if FSettings.SideTab = '' then
-    FSidePanel.StartWith(FILES_SECTION, PROPERTIES_SECTION)
+    FSidePanel.StartWith(EXAMPLES_SECTION, PROPERTIES_SECTION)
   else
     FSidePanel.ActiveKey := FSettings.SideTab;
 end;
@@ -697,6 +701,11 @@ begin
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
+procedure TMainForm.ConnectClick(Sender: TObject);
+begin
+  EditCloudPreferences(Self, @PreferencesApplied);
+end;
+
 procedure TMainForm.PreferencesClick(Sender: TObject);
 begin
   EditPreferencesOn(ptDesign);
@@ -752,9 +761,10 @@ begin
   FSidePanel.Parent := Self;
   FSidePanel.Align := alRight;
   FSidePanel.Width := Scale96ToForm(490);
-  FFiles := TFilesPanel(AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab, TFilesPanel.Create(Self)));
-  FFiles.SetExamples(PatternExamples, rsExamplesHint);
-  FFiles.OnOpenExample := @FilesOpenExample;
+  FCloudFiles := TCloudBrowser(AddSection(CLOUD_SECTION, rsIconTabCloud, aiCloudTab, TCloudBrowser.Create(Self)));
+  FExamples := TExamplesPanel(AddSection(EXAMPLES_SECTION, rsIconTabExamples, aiExamplesTab, TExamplesPanel.Create(Self)));
+  FExamples.SetExamples(PatternExamples, rsExamplesHint);
+  FExamples.OnOpenExample := @OpenExampleChosen;
   FProperties := TPropertiesPanel(AddSection(PROPERTIES_SECTION, rsTabProperties, aiPropertiesTab, TPropertiesPanel.Create(Self)));
   FProperties.Document := FDocument;
   FProperties.OnMessage := @ListPanelMessage;
@@ -2305,8 +2315,9 @@ procedure TMainForm.CreateCloud;
 begin
   FVersions := TEarlierVersions.Create(@CloudSay, @UserPreferences);
   FCloud := TPatternCloud.Create(FDocument);
-  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
+  FCloudFiles.OnConnect := @ConnectClick;
   FCloud.OnAsk := @AskCloud;
   FCloud.OnWait := @FCloudTab.Wait;
   FCloudTab.OnDiscard := @ConfirmDiscard;
@@ -2314,7 +2325,7 @@ begin
   FCloudTab.OnSaveHere := @SaveAs;
   FCloudTab.OnOpening := @CloudOpening;
   FCloudTab.OnOpened := @CloudOpened;
-  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnShowTab := @OpenCloudTab;
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @CloudSay;
   FCloudTab.OnName := @DisplayName;
@@ -2333,7 +2344,7 @@ end;
 
 procedure TMainForm.ShowCloudTab;
 begin
-  FCloudTab.SetShown(FSidePanel.Visible and not FSidePanel.Collapsed and (FSidePanel.ActiveKey = FILES_SECTION));
+  FCloudTab.SetShown(FSidePanel.Visible and not FSidePanel.Collapsed and (FSidePanel.ActiveKey = CLOUD_SECTION));
 end;
 
 procedure TMainForm.ShowCloudFile;
@@ -2376,10 +2387,10 @@ begin
   StatusBar.Panels[PANEL_MESSAGE].Text := Said;
 end;
 
-procedure TMainForm.ShowFilesTab;
+procedure TMainForm.OpenCloudTab;
 begin
   SetSideShown(True);
-  FSidePanel.ActiveKey := FILES_SECTION;
+  FSidePanel.ActiveKey := CLOUD_SECTION;
 end;
 
 procedure TMainForm.CloudAccount;
@@ -2405,7 +2416,7 @@ end;
 
 // An example opens as a new file with no name, so Save asks where. It is not a
 // recent file: the bundled one is never written to.
-procedure TMainForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+procedure TMainForm.OpenExampleChosen(Sender: TObject; const Example: TExample);
 var
   Err: string;
 begin

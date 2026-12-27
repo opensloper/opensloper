@@ -17,7 +17,7 @@
 }
 
 // Choosing a second file for a document kept in cloud storage (issue #521), as
-// a measurement file or a pattern to add: the Files tab's list, with a way to
+// a measurement file or a pattern to add: the Cloud tab's list, with a way to
 // this computer's files. The window lists for it, as for the tab.
 unit Sloper.UI.CloudFileDialog;
 

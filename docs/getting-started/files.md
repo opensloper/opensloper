@@ -50,7 +50,7 @@ window](../drape/index.md). Like a layout, it reads the patterns when it opens.
 ## Saving in the desktop apps
 
 Files are saved on your computer. With a site that keeps files for you set in
-Preferences, the **Files** tab opens and saves those too. See
+Preferences, the **Cloud** tab opens and saves those too. See
 [Files in cloud storage](cloud.md).
 
 The apps back up unsaved work and offer it after a crash. They also keep

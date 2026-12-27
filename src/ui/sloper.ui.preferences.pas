@@ -43,6 +43,8 @@ type
 // them to Applied. A file that cannot be written is reported, and the dialog
 // stays open.
 procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
+// The same, opened on the page for the host of cloud storage
+procedure EditCloudPreferences(AOwner: TComponent; Applied: TPreferencesApplied);
 // Asks for the code the host's page shows, as TAskCodeEvent says
 function AskSignInCode(const Problem: string; out Code: string): boolean;
 // Another app saved the preferences, or signed in or out: a dialog open in
@@ -132,7 +134,7 @@ resourcestring
   rsPreferencesCloudWaiting = 'Waiting for you to allow it in your browser...';
   rsPreferencesCloudSigningOut = 'Signing out...';
   rsPreferencesCloudNote = 'A site that keeps your files for you, such as example.com. You sign in on its own page in your ' +
-    'browser, once for all the apps, and it is told this computer''s name. Your files there are in each app''s Files tab.';
+    'browser, once for all the apps, and it is told this computer''s name. Your files there are in each app''s Cloud tab.';
   rsPreferencesBackup = 'Backup';
   rsPreferencesBackups = 'Back up open files automatically';
   rsPreferencesBackupVersions = 'Versions to keep';
@@ -208,7 +210,7 @@ type
     FBackupFolder: string;
     // As last read or saved
     FBackupFolderSaved: string;
-    FBackupPage: TTreeNode;
+    FCloudPage, FBackupPage: TTreeNode;
     FAccountButton, FCodeButton: TButton;
     FAccountLabel: TLabel;
     // The address in the settings file, as last read or saved
@@ -291,6 +293,7 @@ type
     procedure ReadAccountAgain;
     procedure ShowPreferences(const Preferences: TPreferences);
     procedure SelectApp(Tab: TPreferencesTab);
+    procedure SelectPage(Node: TTreeNode);
     function ReadPreferences: TPreferences;
     // Writes the key file when the key was changed; False with a message
     function SaveKey(out ErrorMessage: string): boolean;
@@ -403,8 +406,13 @@ end;
 
 procedure TPreferencesDialog.SelectApp(Tab: TPreferencesTab);
 begin
-  FTree.Selected := FAppNodes[Tab];
-  ShowPage(PageOf(FAppNodes[Tab]));
+  SelectPage(FAppNodes[Tab]);
+end;
+
+procedure TPreferencesDialog.SelectPage(Node: TTreeNode);
+begin
+  FTree.Selected := Node;
+  ShowPage(PageOf(Node));
 end;
 
 // Wide enough for the longest caption at its indent
@@ -508,6 +516,7 @@ begin
   AddNote(Group, rsPreferencesUnitNote);
   BuildClaudeGroup(Host);
   BuildCloudGroup(AddChildPage(AppNode, rsPreferencesCloud));
+  FCloudPage := AppNode.GetLastChild;
   BuildBackupGroup(AppNode);
 end;
 
@@ -1238,7 +1247,7 @@ begin
   SquareChange(nil);
 end;
 
-procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
+procedure RunPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; OnCloud: boolean; Applied: TPreferencesApplied);
 var
   Dialog: TPreferencesDialog;
 begin
@@ -1247,11 +1256,24 @@ begin
     Dialog.FApplied := Applied;
     OpenDialog := Dialog;
     Dialog.ShowPreferences(UserPreferences);
-    Dialog.SelectApp(FirstTab);
+    if OnCloud then
+      Dialog.SelectPage(Dialog.FCloudPage)
+    else
+      Dialog.SelectApp(FirstTab);
     Dialog.ShowModal;
   finally
     FreeAndNil(Dialog);
   end;
+end;
+
+procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
+begin
+  RunPreferences(AOwner, FirstTab, False, Applied);
+end;
+
+procedure EditCloudPreferences(AOwner: TComponent; Applied: TPreferencesApplied);
+begin
+  RunPreferences(AOwner, ptGeneral, True, Applied);
 end;
 
 end.

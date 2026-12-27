@@ -29,7 +29,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
-  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.UI.DrapeCloud,
+  Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.ExamplesPanel, Sloper.UI.CloudBrowser, Sloper.UI.DrapeCloud,
   Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, Sloper.Core.Backups, Sloper.UI.WindowWork,
   Sloper.Editor.Examples,
   Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
@@ -41,7 +41,8 @@ type
     FDocument: TDrapeDocument;
     FView: TDrapeCanvas;
     FTabs: TSideTabs;
-    FFiles: TFilesPanel;
+    FCloudFiles: TCloudBrowser;
+    FExamples: TExamplesPanel;
     FCloud: TDrapeCloud;
     FCloudTab: TCloudTab;
     FVersions: TEarlierVersions;
@@ -150,6 +151,7 @@ type
     procedure UndoClick(Sender: TObject);
     procedure RedoClick(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
+    procedure ConnectClick(Sender: TObject);
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure BlenderClick(Sender: TObject);
     procedure AgainClick(Sender: TObject);
@@ -205,7 +207,7 @@ type
     procedure CloseAsked(Sender: TObject; var CanClose: boolean);
     function ConfirmDiscard: boolean;
     procedure OpenPath(const Path: string);
-    procedure FilesOpenExample(Sender: TObject; const Example: TExample);
+    procedure OpenExampleChosen(Sender: TObject; const Example: TExample);
     procedure RecentOpen(Sender: TObject; const FileName: string);
     function SaveTo(const FileName: string): boolean;
     function Save: boolean;
@@ -217,7 +219,7 @@ type
     function CloudReady(Waiting: boolean): boolean;
     procedure CloudOpening;
     procedure ShowOpened;
-    procedure ShowFilesTab;
+    procedure OpenCloudTab;
     procedure CloudAccount;
     procedure OpenFirstCopy(Data: PtrInt);
     function DisplayName: string;
@@ -416,7 +418,8 @@ const
   PATTERN_EXTENSION = '.sloper';
   MODIFIED_MARK: array[boolean] of string = ('', '*');
   PROBLEMS_SECTION = 'problems';
-  FILES_SECTION = 'files';
+  CLOUD_SECTION = 'cloud';
+  EXAMPLES_SECTION = 'examples';
   PATTERNS_SECTION = 'patterns';
   PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
@@ -474,11 +477,14 @@ begin
   FColumnSplitter.Align := alRight;
   FColumnSplitter.Left := FTabs.Left - FColumnSplitter.Width;
   FTabs.OnCollapsedChange := @TabsCollapsedChange;
-  FFiles := TFilesPanel.Create(Self);
-  FFiles.Parent := FTabs.AddSection(FILES_SECTION, rsIconTabFiles, aiFilesTab);
-  FFiles.Align := alClient;
-  FFiles.SetExamples(DrapeExamples, rsDrapeExamplesHint);
-  FFiles.OnOpenExample := @FilesOpenExample;
+  FCloudFiles := TCloudBrowser.Create(Self);
+  FCloudFiles.Parent := FTabs.AddSection(CLOUD_SECTION, rsIconTabCloud, aiCloudTab);
+  FCloudFiles.Align := alClient;
+  FExamples := TExamplesPanel.Create(Self);
+  FExamples.Parent := FTabs.AddSection(EXAMPLES_SECTION, rsIconTabExamples, aiExamplesTab);
+  FExamples.Align := alClient;
+  FExamples.SetExamples(DrapeExamples, rsDrapeExamplesHint);
+  FExamples.OnOpenExample := @OpenExampleChosen;
   CreateCloud;
   FPatternsSide := FTabs.AddSection(PATTERNS_SECTION, rsTabPatterns, aiPatternsTab);
   FPiecesSide := FTabs.AddSection('pieces', rsTabPieces, aiPiecesTab);
@@ -508,7 +514,7 @@ begin
   BuildFitTab;
   // A first run starts with the examples, until a file is opened
   if UserDrapeTab = '' then
-    FTabs.StartWith(FILES_SECTION, PATTERNS_SECTION)
+    FTabs.StartWith(EXAMPLES_SECTION, PATTERNS_SECTION)
   else
     FTabs.ActiveKey := UserDrapeTab;
   ShowHost;
@@ -1435,14 +1441,15 @@ begin
   FCloud := TDrapeCloud.Create(FDocument);
   FCloud.OnAsk := @AskDrapeQuestion;
   FCloud.OnReplace := @AskReplaceFile;
-  FCloudTab := TCloudTab.Create(Self, FCloud, FFiles, FSaveAction, FSaveAsAction);
+  FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
+  FCloudFiles.OnConnect := @ConnectClick;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
   FCloudTab.OnOpening := @CloudOpening;
   FCloudTab.OnOpened := @ShowOpened;
-  FCloudTab.OnShowTab := @ShowFilesTab;
+  FCloudTab.OnShowTab := @OpenCloudTab;
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
@@ -1459,7 +1466,7 @@ end;
 
 procedure TDrapeForm.ShowCloudTab;
 begin
-  FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = FILES_SECTION));
+  FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = CLOUD_SECTION));
 end;
 
 procedure TDrapeForm.SideTabChange(Sender: TObject);
@@ -1482,9 +1489,9 @@ begin
   ShowStatus('');
 end;
 
-procedure TDrapeForm.ShowFilesTab;
+procedure TDrapeForm.OpenCloudTab;
 begin
-  FTabs.ActiveKey := FILES_SECTION;
+  FTabs.ActiveKey := CLOUD_SECTION;
 end;
 
 procedure TDrapeForm.CloudAccount;
@@ -1522,7 +1529,7 @@ end;
 
 // A copy opens, as the example names its files by path and the bundled ones
 // are never written to
-procedure TDrapeForm.FilesOpenExample(Sender: TObject; const Example: TExample);
+procedure TDrapeForm.OpenExampleChosen(Sender: TObject; const Example: TExample);
 var
   Path: string;
 begin
@@ -1610,6 +1617,11 @@ procedure TDrapeForm.RedoClick(Sender: TObject);
 begin
   FView.CancelDrag;
   FDocument.Redo;
+end;
+
+procedure TDrapeForm.ConnectClick(Sender: TObject);
+begin
+  EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TDrapeForm.PreferencesClick(Sender: TObject);

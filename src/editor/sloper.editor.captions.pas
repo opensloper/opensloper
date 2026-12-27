@@ -80,7 +80,7 @@ resourcestring
   rsPublishExamplesHint = 'Open an example layout';
   rsDrapeExamplesHint = 'Open an example drape from the user guide';
 
-  // Cloud storage, in the Files tab and round saving to it. The host's name for it is filled in.
+  // Cloud storage, in the web's Files tab and the desktop's Cloud tab, and round saving to it. The host's name for it is filled in.
   rsFileGone = '%s was not saved: its folder is no longer in cloud storage, as it was moved, renamed or deleted there. ' +
     'Save as to keep your work.';
   rsFileChangedThere = '%s was not saved: it was changed in cloud storage since it was opened. Open that version, ' +

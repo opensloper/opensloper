@@ -77,7 +77,7 @@ its measurement file beside itself, and would not find it.
 - To keep a version for good, copy it somewhere else, or rename it. The apps
   delete only names they gave.
 - Files in cloud storage have no earlier versions on this computer. The site
-  may keep some: choose **Manage file…** in the **Files** tab.
+  may keep some: choose **Manage file…** in the **Cloud** tab.
 - Exports, such as PDF and DXF files, are not kept.
 - **Deleting a file does not delete its earlier versions.** To remove them too,
   delete the file's folder in `versions`.

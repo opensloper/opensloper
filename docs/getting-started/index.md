@@ -91,7 +91,7 @@ Tools → Convert Pattern Units… changes it.
 ### Cloud storage
 
 Some sites keep your files for you. Set the site and sign in under
-Edit → Preferences → General → Cloud Storage, and each app's **Files** tab
+Edit → Preferences → General → Cloud Storage, and each app's **Cloud** tab
 opens and saves your files there. See [Files in cloud storage](cloud.md).
 
 ### Backup

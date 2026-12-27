@@ -16,13 +16,14 @@ app](files.md#saving-in-the-web-app).
 
 ## Sign in
 
-1. In Edit → Preferences → General → Cloud Storage, type the site's address
-   in **Host**, such as `example.com`.
+1. Choose **Connect…** in the **Cloud** tab, first in the side panel. It opens
+   Edit → Preferences → General → Cloud Storage. Type the site's address in
+   **Host**, such as `example.com`.
 2. Choose **Sign in…**. The site's own page opens in your browser. Sign in
    there if it asks, and allow OpenSloper on this computer.
 3. Go back to the app. Preferences says who is signed in.
 
-You sign in once for all the apps. Later, the Files tab has **Sign in…** too
+You sign in once for all the apps. Later, the Cloud tab has **Sign in…** too
 when you are signed out.
 
 The apps never see your password: the site gives this computer a key of its own,
@@ -45,10 +46,10 @@ and lists it under the computer's name.
   unlock it, and when the apps run in portable mode. To move the key to the
   store, sign out, then sign in again and unlock the store when asked.
 
-## The Files tab
+## The Cloud tab
 
-The **Files** tab is first in the side panel. Your folders in the cloud are
-above the examples, under the site's name for its storage.
+The **Cloud** tab is first in the side panel. It has your folders in the cloud,
+under the site's name for its storage.
 
 | To | Do |
 | --- | --- |
@@ -138,7 +139,7 @@ says so.
 what Blender makes is not kept there. The `.blend` file and the fit go when
 you close the drape.
 
-- **Save fit view…** in the drape app's Files tab saves how the garment fits,
+- **Save fit view…** in the drape app's Cloud tab saves how the garment fits,
   beside the drape. The [web drape viewer](../drape/viewer.md) opens it.
 - Closing a drape asks when its fit has not been saved. It cannot ask once
   you have changed the drape after draping it, as the fit is then of an

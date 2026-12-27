@@ -44,7 +44,7 @@ Front, back and side outlines drawn by us (no third-party images, so no licence 
 
 ## Side tabs
 
-The panel beside the table is side tabs, on the desktop and the web: Files, with the user's cloud storage and the examples, and Body, with the figure and the catalogue. See The Files tab in the [Design app](design-app.md) and in [Web version](web-version.md).
+The panel beside the table is side tabs: Body, with the figure and the catalogue, and before it those for files. On the desktop these are Cloud and Examples (see The Cloud and Examples tabs in the [Design app](design-app.md)). On the web both are in one, Files (see [Web version](web-version.md)).
 
 ## Editing
 

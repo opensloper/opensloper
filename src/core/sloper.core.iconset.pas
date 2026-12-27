@@ -58,7 +58,7 @@ type
     aiDependents,
     // The side panel's tabs, those the commands above do not already give
     aiPropertiesTab, aiObjectsTab, aiGarmentTab, aiVariablesTab, aiLinesTab, aiMaterialsTab,
-    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitMap, aiFilesTab, aiBodyTab);
+    aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitMap, aiCloudTab, aiExamplesTab, aiBodyTab);
 
 const
   APP_ICON_NAMES: array[TAppIcon] of string = ('file-plus', 'folder-open', 'device-floppy', 'file-pencil',
@@ -80,7 +80,7 @@ const
     'arrow-narrow-right', 'arrow-narrow-left',
     'alert-triangle', 'sitemap',
     'adjustments-horizontal', 'list-tree', 'shirt', 'variable', 'brush', 'texture',
-    'files', 'puzzle', 'id-badge', 'message-question', 'components', 'gauge', 'folders', 'man');
+    'files', 'puzzle', 'id-badge', 'message-question', 'components', 'gauge', 'cloud', 'folders', 'man');
 
 type
   // Where a command's icon shows: on the toolbar along the top, on the design
@@ -257,7 +257,10 @@ resourcestring
   rsIconIsolateText = 'Work on the selected piece alone, the rest shown faintly';
   rsIconBringToFrontText = 'Draw the selected pieces over the others';
   rsIconSendToBackText = 'Draw the selected pieces under the others';
+  // The web apps' tab, with both the next two in it
   rsIconTabFiles = 'Files';
+  rsIconTabCloud = 'Cloud';
+  rsIconTabExamples = 'Examples';
   rsIconTabBody = 'Body';
   rsIconTabProperties = 'Properties';
   rsIconTabObjects = 'Objects';
@@ -274,7 +277,8 @@ resourcestring
   rsIconTabInfo = 'Information Block';
   rsIconTabNotes = 'Notes';
   rsIconTabOutput = 'Output';
-  rsIconTabFilesText = 'Example files to open';
+  rsIconTabCloudText = 'Your files on a site that keeps them for you, to open and save';
+  rsIconTabExamplesText = 'The user guide''s examples, to open';
   rsIconTabBodyText = 'The body figure, and the standard measurements to add from the catalogue';
   rsIconTabPropertiesText = 'The selected object''s formulas and settings';
   rsIconTabObjectsText = 'Every object in the pattern, to find, filter and select';
@@ -476,7 +480,8 @@ begin
   Add(aiSuggestSeams, rsIconSuggestSeams, rsIconSuggestSeamsText);
 
   Start(saDesign, ipSideTabs, '');
-  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
+  Add(aiCloudTab, rsIconTabCloud, rsIconTabCloudText);
+  Add(aiExamplesTab, rsIconTabExamples, rsIconTabExamplesText);
   Add(aiPropertiesTab, rsIconTabProperties, rsIconTabPropertiesText);
   Add(aiObjectsTab, rsIconTabObjects, rsIconTabObjectsText);
   Add(aiGarmentTab, rsIconTabGarment, rsIconTabGarmentText);
@@ -551,7 +556,8 @@ begin
   Add(aiCheckPattern, rsIconCheck, rsIconCheckText);
 
   Start(saMeasurements, ipSideTabs, '');
-  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
+  Add(aiCloudTab, rsIconTabCloud, rsIconTabCloudText);
+  Add(aiExamplesTab, rsIconTabExamples, rsIconTabExamplesText);
   Add(aiBodyTab, rsIconTabBody, rsIconTabBodyText);
 
   Start(saMeasurements, ipMenu, rsIconMenuFile);
@@ -584,7 +590,8 @@ begin
   Add(aiExportMachineDXF, rsIconExportMachineDXF, rsIconExportMachineDXFText);
 
   Start(saPublish, ipSideTabs, '');
-  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
+  Add(aiCloudTab, rsIconTabCloud, rsIconTabCloudText);
+  Add(aiExamplesTab, rsIconTabExamples, rsIconTabExamplesText);
   Add(aiPatternsTab, rsIconTabPatterns, rsIconTabPatternsText);
   Add(aiPiecesTab, rsIconTabPieces, rsIconTabPiecesText);
   Add(aiMaterialsTab, rsIconTabMaterials, rsIconTabPublishMaterialsText);
@@ -621,7 +628,8 @@ begin
   AddKey(aiDelete, rsIconUnplace, kcUnplacePiece, rsIconUnplaceText);
 
   Start(saDrape, ipSideTabs, '');
-  Add(aiFilesTab, rsIconTabFiles, rsIconTabFilesText);
+  Add(aiCloudTab, rsIconTabCloud, rsIconTabCloudText);
+  Add(aiExamplesTab, rsIconTabExamples, rsIconTabExamplesText);
   Add(aiPatternsTab, rsIconTabPatterns, rsIconTabDrapePatternsText);
   Add(aiPiecesTab, rsIconTabPieces, rsIconTabDrapePiecesText);
   Add(aiPropertiesTab, rsIconTabProperties, rsIconTabDrapePropertiesText);

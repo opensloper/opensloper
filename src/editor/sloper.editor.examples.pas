@@ -16,7 +16,7 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The user guide's examples each desktop app lists in its Files tab, by their
+// The user guide's examples each desktop app lists in its Examples tab, by their
 // place in the examples folder (TAppPaths.ExampleDir), and the captions the
 // web apps show for them too (issue #504). The examples are never written to:
 // an app opens one as a new file, or copies it with the files it reads.
