@@ -62,7 +62,8 @@ type
     function GetCanRedo: boolean;
     function GetUndoDescription: string;
     procedure Changed;
-    function OpenContents(const Text, Path: string; out ErrorMessage: string): boolean;
+    // Base is the file as Text is based on it
+    function OpenContents(const Text, Path, Base: string; Unsaved: boolean; out ErrorMessage: string): boolean;
     procedure Restore(const Text: string);
     // Takes the file's text as the new base, keeping the set's edits
     procedure AdoptFile(const Text: string);
@@ -83,6 +84,12 @@ type
     function Open(const AFileName: string; out ErrorMessage: string): boolean;
     // Opens a set from a file's text, with no file to watch, as a browser gives it
     function OpenText(const Text: string; out ErrorMessage: string): boolean;
+    // Work that was not saved, as a backup kept it: opens Text as the file
+    // AFileName, which is not read, or as one never saved for ''. ABaseText is
+    // that file as the work was based on it, so what changed there since is
+    // merged as ever; '' when that is not known. It counts as not saved from
+    // the first notification on. On failure the open file is unchanged.
+    function OpenUnsaved(const AFileName, Text, ABaseText: string; out ErrorMessage: string): boolean;
     // The set as its file would hold it, without counting it as saved
     function SnapshotText: string;
     // Count the text written by the browser as saved, even if the set has changed since.
@@ -150,6 +157,8 @@ type
     property FileName: string read FFileName;
     // The file as last read or written
     property BaseText: string read FBaseText;
+    // A change is open, between BeginChange and EndChange
+    property ChangeOpen: boolean read FChangeOpen;
     // Goes up with each file opened or started, so work begun on one can tell
     // that another has taken its place
     property Generation: integer read FGeneration;
@@ -270,12 +279,17 @@ function TMeasurementDocument.Open(const AFileName: string; out ErrorMessage: st
 var
   Text: string;
 begin
-  Result := ReadTextFile(AFileName, Text, ErrorMessage) and OpenContents(Text, AFileName, ErrorMessage);
+  Result := ReadTextFile(AFileName, Text, ErrorMessage) and OpenContents(Text, AFileName, Text, False, ErrorMessage);
 end;
 
 function TMeasurementDocument.OpenText(const Text: string; out ErrorMessage: string): boolean;
 begin
-  Result := OpenContents(Text, '', ErrorMessage);
+  Result := OpenContents(Text, '', Text, False, ErrorMessage);
+end;
+
+function TMeasurementDocument.OpenUnsaved(const AFileName, Text, ABaseText: string; out ErrorMessage: string): boolean;
+begin
+  Result := OpenContents(Text, AFileName, ABaseText, True, ErrorMessage);
 end;
 
 function TMeasurementDocument.SnapshotText: string;
@@ -295,7 +309,7 @@ begin
   MarkTextSaved('');
 end;
 
-function TMeasurementDocument.OpenContents(const Text, Path: string; out ErrorMessage: string): boolean;
+function TMeasurementDocument.OpenContents(const Text, Path, Base: string; Unsaved: boolean; out ErrorMessage: string): boolean;
 var
   Loaded: TMeasurementSet;
 begin
@@ -312,13 +326,15 @@ begin
   end;
   Inc(FGeneration);
   FFileName := Path;
-  FBaseText := Text;
+  FBaseText := Base;
   FPendingText := '';
   FHistory.Clear;
   // A conflict belongs to the file it was found in
   FConflicts := nil;
   FConflictText := '';
-  FSavedText := FSet.SaveToText;
+  FSavedText := '';
+  if not Unsaved then
+    FSavedText := FSet.SaveToText;
   Changed;
   Result := True;
 end;
@@ -362,7 +378,8 @@ begin
     Base := TMeasurementSet.Create;
     Theirs := TMeasurementSet.Create;
     Merged := TMeasurementSet.Create;
-    Result := Base.LoadFromText(FBaseText, Err) and Theirs.LoadFromText(FileText, Err);
+    // With no base known, every difference is asked about
+    Result := ((FBaseText = '') or Base.LoadFromText(FBaseText, Err)) and Theirs.LoadFromText(FileText, Err);
     if not Result then
       Exit;
     MergeMeasurementSets(Base, FSet, Theirs, TakeTheirs, Merged, Conflicts);

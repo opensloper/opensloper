@@ -120,6 +120,13 @@ type
     // FHome is set, and it is still the document that was sent.
     procedure TakeSaved; virtual; abstract;
     procedure Settle(const Outcome: TCloudResult);
+    // The document as a backup keeps it, with the files that would be gone
+    // after a crash. False in the middle of a change. Its name may be left out.
+    function ReadWork(out Unsaved: TUnsavedWork): boolean; virtual; abstract;
+    // Opens it as the document of FileName, or as one never saved for '',
+    // counted as not saved from the first notification on. FHome is set. On
+    // failure the open document is unchanged.
+    function LoadWork(const Unsaved: TUnsavedWork; const FileName: string; out ErrorMessage: string): boolean; virtual; abstract;
     // Call once FText is set, just before it is sent
     procedure KeepWork;
     // The document itself is on its way, or its answer is awaited
@@ -132,7 +139,7 @@ type
     procedure AddCopy(var Unsaved: TUnsavedWork; const LocalFile: string);
     // Writes the working copies Unsaved holds again, where there are none, and
     // makes its place the document's. The host is not asked. FHome is
-    // changed: put it back if the document then cannot be opened.
+    // changed, also on failure.
     function PutBack(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
     function Start(Work: TCloudWork): boolean;
     procedure EndWork(Answer: THostAnswer; const Message: string; Restored: boolean = False; Declined: boolean = False);
@@ -168,6 +175,16 @@ type
     function CanMerge: boolean; virtual;
     function Merge: boolean;
     procedure Stop;
+    // Whether the document has changes that are not saved
+    function Modified: boolean; virtual; abstract;
+    // As DocumentGeneration
+    function Generation: integer;
+    // The document for a backup, and one a backup kept, opened as not saved
+    // without asking the host. On failure the open one is unchanged.
+    function GetWork(out Unsaved: TUnsavedWork): boolean;
+    function OpenWork(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
+    // What to call the storage the open document is in
+    function StorageName: string;
     // Whether the open document is kept in the cloud, and its path there
     function IsOpen: boolean;
     function OpenPath: string;
@@ -201,7 +218,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON;
+  Sloper.Core.JSON, Sloper.Editor.Captions;
 
 constructor TDocumentCloud.Create;
 begin
@@ -579,6 +596,51 @@ begin
   FHome.Version := Unsaved.Cloud.Version;
   FHome.LocalFile := CloudLocalFile(FHome.Home);
   FHome.UnsureHash := Unsaved.Cloud.PendingHash;
+end;
+
+function TDocumentCloud.Generation: integer;
+begin
+  Result := DocumentGeneration;
+end;
+
+function TDocumentCloud.GetWork(out Unsaved: TUnsavedWork): boolean;
+begin
+  Result := ReadWork(Unsaved);
+  if DocumentFile <> '' then
+    Unsaved.Name := ExtractFileName(DocumentFile)
+  else if Unsaved.Cloud.Path <> '' then
+    Unsaved.Name := ExtractFileName(SetDirSeparators(Unsaved.Cloud.Path))
+  else if Unsaved.Name = '' then
+    Unsaved.Name := rsUntitled;
+end;
+
+function TDocumentCloud.OpenWork(const Unsaved: TUnsavedWork; out ErrorMessage: string): boolean;
+var
+  Before: TCloudDocument;
+  FileName: string;
+begin
+  ErrorMessage := '';
+  if FWork <> cwNone then
+    Exit(False);
+  Before := FHome;
+  Result := PutBack(Unsaved, ErrorMessage);
+  if Result then
+  begin
+    FileName := Unsaved.FileName;
+    if Unsaved.Cloud.Path <> '' then
+      FileName := FHome.LocalFile;
+    Result := LoadWork(Unsaved, FileName, ErrorMessage);
+  end;
+  if not Result then
+    FHome := Before;
+end;
+
+function TDocumentCloud.StorageName: string;
+begin
+  Result := FAccount.StorageName;
+  // Work opened from a backup, before the host has been asked
+  if Result = '' then
+    Result := FHome.Home.Origin;
 end;
 
 function TDocumentCloud.WorkPath: string;

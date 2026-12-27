@@ -26,44 +26,26 @@ unit Sloper.Tests.WorkKeeper;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, Sloper.Core.Backups, Sloper.Core.Settings, Sloper.Document.PatternDocument,
-  Sloper.Net.Host, Sloper.UI.DocumentCloud, Sloper.UI.PatternCloud, Sloper.UI.WorkKeeper, Sloper.Tests.DocumentCloud;
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Core.Backups, Sloper.Document.PatternDocument,
+  Sloper.Net.Host, Sloper.UI.DocumentCloud, Sloper.UI.PatternCloud, Sloper.UI.WorkKeeper, Sloper.Tests.UnsavedWork;
 
 type
-  TTestWorkKeeper = class(TDocumentCloudTestCase)
+  TTestWorkKeeper = class(TUnsavedWorkTestCase)
   private
     FDocument: TPatternDocument;
     FCloud: TPatternCloud;
-    FKeeper: TWorkKeeper;
-    FMoment: QWord;
-    FSaid: string;
     FVariables: integer;
-    FRefuseWork: boolean;
     FAgree: boolean;
-    function Moment: QWord;
-    function Unsaved: boolean;
-    function GetWork(out Work: TUnsavedWork): boolean;
-    function OpenWork(const Work: TUnsavedWork; out ErrorMessage: string): boolean;
-    procedure Say(const Text: string);
     procedure Changed(Document: TPatternDocument; Changes: TDocumentChanges);
     function Ask(Question: TCloudQuestion; const FileName: string): boolean;
-    procedure StartWindow;
-    procedure EndWindow;
-    // The window goes, and another starts
-    procedure Crash;
     procedure AddChange;
-    procedure PassTime;
-    function PathOf(const Name: string): string;
     function WritePattern(const Name: string): string;
-    // What a crash left, which must be Count
-    function Offered(const Msg: string; Count: integer): TFoundWorkArray;
-    // The one work kept, though its window is open
-    function KeptText: string;
-    procedure OpenOffered;
     procedure CheckVariables(const Msg: string; Count: integer);
   protected
+    function App: TBackupApp; override;
+    function CreateDocument: TDocumentCloud; override;
+    procedure FreeDocument; override;
     procedure SetUp; override;
-    procedure TearDown; override;
   published
     procedure TestEveryFiveMinutes;
     procedure TestNothingChanged;
@@ -104,100 +86,36 @@ const
   SET_PATH = 'mine/ada.slm';
   SET_NAME = 'ada.slm';
 
-var
-  // What the user has chosen, as the keeper reads it with a plain function
-  Chosen: TPreferences;
-
-function ReadChosen: TPreferences;
-begin
-  Result := Chosen;
-end;
-
 procedure TTestWorkKeeper.SetUp;
 begin
   inherited SetUp;
-  UseBackupFolders(PathOf('standard'), PathOf('locks'));
-  Chosen := DefaultPreferences;
-  FMoment := 1000;
-  FSaid := '';
   FVariables := 0;
-  FRefuseWork := False;
   FAgree := False;
-  StartWindow;
 end;
 
-procedure TTestWorkKeeper.TearDown;
+function TTestWorkKeeper.App: TBackupApp;
 begin
-  EndWindow;
-  UseBackupFolders('', '');
-  Chosen := Default(TPreferences);
-  inherited TearDown;
+  Result := baDesign;
 end;
 
-procedure TTestWorkKeeper.StartWindow;
+function TTestWorkKeeper.CreateDocument: TDocumentCloud;
 begin
   FDocument := TPatternDocument.Create;
   FCloud := TPatternCloud.Create(FDocument);
-  Connect(FCloud);
   FCloud.OnAsk := @Ask;
   FCloud.OnWait := @Wait;
-  FKeeper := TWorkKeeper.Create(baDesign, @ReadChosen);
-  FKeeper.Clock := @Moment;
-  FKeeper.OnUnsaved := @Unsaved;
-  FKeeper.OnGetWork := @GetWork;
-  FKeeper.OnOpenWork := @OpenWork;
-  FKeeper.OnSay := @Say;
-  FCloud.OnKeepWork := @FKeeper.KeepNow;
   FDocument.AddListener(@Changed);
+  Result := FCloud;
 end;
 
-procedure TTestWorkKeeper.EndWindow;
+procedure TTestWorkKeeper.FreeDocument;
 begin
-  FreeAndNil(FCloud);
-  FreeAndNil(FKeeper);
   FreeAndNil(FDocument);
-end;
-
-procedure TTestWorkKeeper.Crash;
-begin
-  EndWindow;
-  StartWindow;
 end;
 
 procedure TTestWorkKeeper.Changed(Document: TPatternDocument; Changes: TDocumentChanges);
 begin
-  FKeeper.DocumentChanged;
-end;
-
-function TTestWorkKeeper.Moment: QWord;
-begin
-  Result := FMoment;
-end;
-
-function TTestWorkKeeper.Unsaved: boolean;
-begin
-  Result := FDocument.Modified;
-end;
-
-function TTestWorkKeeper.GetWork(out Work: TUnsavedWork): boolean;
-begin
-  Result := FCloud.GetWork(Work);
-  Work.Name := 'Work';
-end;
-
-function TTestWorkKeeper.OpenWork(const Work: TUnsavedWork; out ErrorMessage: string): boolean;
-begin
-  if FRefuseWork then
-  begin
-    ErrorMessage := 'Refused';
-    Exit(False);
-  end;
-  Result := FCloud.OpenWork(Work, ErrorMessage);
-end;
-
-procedure TTestWorkKeeper.Say(const Text: string);
-begin
-  FSaid := FSaid + Text;
+  DocumentChanged(Document);
 end;
 
 function TTestWorkKeeper.Ask(Question: TCloudQuestion; const FileName: string): boolean;
@@ -213,48 +131,10 @@ begin
   FDocument.EndChange;
 end;
 
-procedure TTestWorkKeeper.PassTime;
-begin
-  Inc(FMoment, KEEP_INTERVAL_MS);
-  FKeeper.Tick;
-end;
-
-function TTestWorkKeeper.PathOf(const Name: string): string;
-begin
-  Result := ConcatPaths([FFolder, Name]);
-end;
-
 function TTestWorkKeeper.WritePattern(const Name: string): string;
 begin
   Result := PathOf(Name);
   AssertTrue(FMessage, FDocument.SaveToFile(Result, FMessage));
-end;
-
-function TTestWorkKeeper.Offered(const Msg: string; Count: integer): TFoundWorkArray;
-begin
-  Result := FindUnsavedWork(baDesign, Chosen.BackupFolder);
-  AssertEquals(Msg, Count, Length(Result));
-end;
-
-function TTestWorkKeeper.KeptText: string;
-var
-  Found: TSearchRec;
-  Folder: string;
-begin
-  Result := '';
-  Folder := ConcatPaths([BackupFolderIn(Chosen.BackupFolder), 'unsaved']);
-  if FindFirst(ConcatPaths([Folder, '*.json']), faAnyFile, Found) = 0 then
-  begin
-    AssertTrue(FMessage, ReadTextFile(ConcatPaths([Folder, Found.Name]), Result, FMessage));
-    AssertTrue('Only one', FindNext(Found) <> 0);
-  end;
-  FindClose(Found);
-end;
-
-procedure TTestWorkKeeper.OpenOffered;
-begin
-  AssertTrue(FMessage, FKeeper.Open(Offered('Offered', 1)[0], FMessage));
-  AssertTrue('Not saved', FDocument.Modified);
 end;
 
 procedure TTestWorkKeeper.CheckVariables(const Msg: string; Count: integer);
@@ -680,11 +560,16 @@ begin
   AssertEquals(rsWorkNeverSaved, FoundWorkPlace(Found));
   AssertEquals('', FoundWorkNote(Found));
   Found.Work.FileName := PathOf('gone.sloper');
+  AssertEquals('Only where it would go', rsWorkNeverSaved, FoundWorkPlace(Found));
+  AssertEquals('', FoundWorkNote(Found));
+  Found.Work.BaseHash := 'x';
   AssertEquals(PathOf('gone.sloper'), FoundWorkPlace(Found));
   AssertEquals(rsWorkFileGone, FoundWorkNote(Found));
   Found.Work.FileName := '';
   Found.Work.Cloud.Host := 'https://host.example';
   Found.Work.Cloud.Path := PATTERN_PATH;
+  AssertEquals('Not there yet', rsWorkNeverSaved, FoundWorkPlace(Found));
+  Found.Work.Cloud.Version := '1';
   AssertEquals('mine/shirt.sloper in cloud storage (https://host.example)', FoundWorkPlace(Found));
   Found.Problem := 'Broken';
   Found.Paths := ['x.json'];

@@ -35,6 +35,8 @@ type
     FDrape: TDrape;
     FHistory: TTextHistory;
     FSavedText: string;
+    FFileText: string;
+    FReplacesOther: boolean;
     FChangeOpen: boolean;
     FGeneration: integer;
     FBefore, FDescription: string;
@@ -53,6 +55,9 @@ type
     procedure Restore(const Text: string);
     procedure Changed;
     function MovedText(const Text: string): string;
+    // Puts Text, as of FileName, in the document, with its sources from disk.
+    // On failure the open one is unchanged. Changed is not called.
+    function LoadAt(const FileName, Text: string; out ErrorMessage: string): boolean;
   public
     constructor Create;
     destructor Destroy; override;
@@ -61,6 +66,11 @@ type
     // An empty file, with no name, as the app starts
     procedure NewEmpty;
     function Open(const FileName: string; out ErrorMessage: string): boolean;
+    // Work that was not saved, as a backup kept it: opens Text as the drape of
+    // FileName, which is not read, or as one with no file for ''. It counts as
+    // not saved from the first notification on. On failure the open drape is
+    // unchanged.
+    function OpenUnsaved(const FileName, Text: string; AReplacesOther: boolean; out ErrorMessage: string): boolean;
     // In another folder, the paths its files are recorded by lead from there
     function Save(const FileName: string; out ErrorMessage: string): boolean;
     // The text to save it as in FileName, where each of FromFiles, which it
@@ -98,6 +108,12 @@ type
     property OnRefused: TNotifyEvent read FOnRefused write FOnRefused;
     // A change is open, as during a drag
     property ChangeOpen: boolean read FChangeOpen;
+    // The file's contents as this document last read or wrote them; '' for a
+    // drape not saved yet, or opened by OpenUnsaved and not saved since
+    property FileText: string read FFileText;
+    // As OpenUnsaved was told, until the next save, New or Open: the file has
+    // other contents than the work was based on, so ask before a save there
+    property ReplacesOther: boolean read FReplacesOther;
     // Counts the files it has held: New and Open add one, so what an
     // assistant learned about the one before is known to be stale
     property Generation: integer read FGeneration;
@@ -140,6 +156,8 @@ begin
   FDrape.LoadSources;
   FDrape.GuessPlacements;
   FHistory.Clear;
+  FFileText := '';
+  FReplacesOther := False;
   // Not saved yet, so closing it asks
   FSavedText := '';
   Changed;
@@ -151,20 +169,54 @@ begin
   FDrape.Clear;
   FDrape.FileName := '';
   FHistory.Clear;
+  FFileText := '';
+  FReplacesOther := False;
   FSavedText := FDrape.SaveToText;
   Changed;
 end;
 
 function TDrapeDocument.Open(const FileName: string; out ErrorMessage: string): boolean;
+var
+  Text: string;
 begin
-  Inc(FGeneration);
-  Result := FDrape.LoadFromFile(FileName, ErrorMessage);
+  Result := ReadTextFile(FileName, Text, ErrorMessage) and LoadAt(FileName, Text, ErrorMessage);
   if not Result then
     Exit;
-  FDrape.LoadSources;
-  FHistory.Clear;
+  FFileText := Text;
   FSavedText := FDrape.SaveToText;
   Changed;
+end;
+
+function TDrapeDocument.OpenUnsaved(const FileName, Text: string; AReplacesOther: boolean; out ErrorMessage: string): boolean;
+begin
+  Result := LoadAt(FileName, Text, ErrorMessage);
+  if not Result then
+    Exit;
+  FReplacesOther := AReplacesOther;
+  FSavedText := '';
+  Changed;
+end;
+
+function TDrapeDocument.LoadAt(const FileName, Text: string; out ErrorMessage: string): boolean;
+var
+  Checked: TDrape;
+begin
+  // One that cannot be read would leave nothing of the open one
+  Checked := TDrape.Create;
+  try
+    Result := Checked.LoadFromText(Text, ErrorMessage);
+  finally
+    FreeAndNil(Checked);
+  end;
+  if not Result then
+    Exit;
+  Inc(FGeneration);
+  Result := FDrape.LoadFromText(Text, ErrorMessage);
+  FDrape.FileName := FileName;
+  FDrape.LoadSources;
+  FHistory.Clear;
+  FFileText := '';
+  FReplacesOther := False;
 end;
 
 function TDrapeDocument.Save(const FileName: string; out ErrorMessage: string): boolean;
@@ -223,6 +275,8 @@ begin
   end
   else
     FDrape.FileName := FileName;
+  FFileText := Text;
+  FReplacesOther := False;
   FSavedText := Text;
   FHistory.EndMerging;
   Changed;

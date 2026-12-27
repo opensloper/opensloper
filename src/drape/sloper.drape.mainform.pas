@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Menus, Spin, Dialogs, ActnList, CheckLst, fpjson, Sloper.API.AppLink,
   Sloper.Core.PatternSources, Sloper.Core.DrapeFile, Sloper.Core.DrapePlacement, Sloper.Core.Seam, Sloper.Document.DrapeDocument, Sloper.Drape.View,
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.UI.FilesPanel, Sloper.UI.DrapeCloud,
-  Sloper.UI.EarlierVersions, Sloper.UI.CloudTab,
+  Sloper.UI.EarlierVersions, Sloper.UI.CloudTab, Sloper.Core.Backups, Sloper.UI.WindowWork,
   Sloper.Editor.Examples,
   Sloper.UI.SavePrompt, Sloper.UI.ProblemsPanel,
   Sloper.UI.AssistantPanel, Sloper.UI.Spacing, Sloper.Core.Settings;
@@ -45,6 +45,7 @@ type
     FCloud: TDrapeCloud;
     FCloudTab: TCloudTab;
     FVersions: TEarlierVersions;
+    FWork: TWindowWork;
     // The working copy given on the command line, until the window is up
     FFirstCopy: string;
     // Where on this computer a file was last saved, for one from the cloud
@@ -524,6 +525,7 @@ begin
   else if (ParamCount >= 1) and FileExists(ParamStr(1)) then
     OpenPath(ParamStr(1));
   Application.QueueAsyncCall(@StartAppLink, 0);
+  FWork.Offer;
 end;
 
 // Once the message loop runs and the window is up, so that the listener's
@@ -543,6 +545,7 @@ begin
   FAssistant.Host := nil;
   // The view reads the document while it goes
   FView.Document := nil;
+  FreeAndNil(FWork);
   FreeAndNil(FVersions);
   FreeAndNil(FCloudTab);
   FreeAndNil(FCloud);
@@ -1021,6 +1024,7 @@ end;
 
 procedure TDrapeForm.DocumentChanged(Sender: TObject);
 begin
+  FWork.DocumentChanged;
   FView.Invalidate;
   RefreshControls;
   RefreshFitChanged;
@@ -1442,6 +1446,7 @@ begin
   FCloudTab.OnAccount := @CloudAccount;
   FCloudTab.OnSay := @ShowStatus;
   FCloudTab.OnName := @DisplayName;
+  FWork := TWindowWork.Create(Self, baDrape, FCloud, FCloudTab);
   FSaveFitButton := FCloudTab.AddFileButton(rsSaveFitView, rsSaveFitViewHint, @SaveFitViewClick);
   FTabs.OnActiveChange := @SideTabChange;
 end;
@@ -1496,7 +1501,7 @@ function TDrapeForm.DisplayName: string;
 begin
   Result := ExtractFileName(FDocument.Drape.FileName);
   if FCloud.IsOpen then
-    Result := Format(rsFileInCloud, [Result, FCloud.Account.StorageName]);
+    Result := Format(rsFileInCloud, [Result, FCloud.StorageName]);
 end;
 
 // Suggested is beside the drape, but never in the folder of the copies of
@@ -1555,7 +1560,7 @@ begin
   if FDocument.Drape.FileName = '' then
     Result := SaveAs
   else
-    Result := SaveTo(FDocument.Drape.FileName);
+    Result := (not FDocument.ReplacesOther or AskReplaceChanged(DisplayName)) and SaveTo(FDocument.Drape.FileName);
 end;
 
 function TDrapeForm.SaveAs: boolean;
@@ -1616,6 +1621,7 @@ procedure TDrapeForm.PreferencesApplied(const Preferences: TPreferences);
 begin
   FAssistant.KeyChanged;
   ShowHost;
+  FWork.PreferencesChanged;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
@@ -2269,6 +2275,7 @@ begin
   begin
     FAssistant.KeyChanged;
     PreferencesSavedElsewhere;
+    FWork.PreferencesChanged;
     ShowHost;
     Exit(True);
   end;
@@ -2288,8 +2295,10 @@ var
   Err: string;
 begin
   CanClose := ConfirmDiscard;
-  if CanClose then
-    SaveUserDrapeTab(FTabs.KeptKey, Err);
+  if not CanClose then
+    Exit;
+  FWork.Closing;
+  SaveUserDrapeTab(FTabs.KeptKey, Err);
 end;
 
 function TDrapeForm.ConfirmDiscard: boolean;

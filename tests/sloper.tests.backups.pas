@@ -1156,5 +1156,8 @@ begin
 end;
 
 initialization
-  RegisterTests([TTestUnsavedWork, TTestEarlierVersions, TTestVersionsOnSave, TTestMoveBackups]);
+  RegisterTest(TTestUnsavedWork);
+  RegisterTest(TTestEarlierVersions);
+  RegisterTest(TTestVersionsOnSave);
+  RegisterTest(TTestMoveBackups);
 end.

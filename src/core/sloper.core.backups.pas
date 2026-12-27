@@ -57,7 +57,8 @@ type
     Name: string;
     // Full path of the file it came from; '' for work never saved, or from the cloud
     FileName: string;
-    // BackupHash of that file's text when it was read or last saved
+    // BackupHash of that file's text when it was read or last saved; '' when
+    // it is only where the first save goes
     BaseHash: string;
     Cloud: TBackupCloud;
     // Local time
@@ -124,6 +125,9 @@ function FindUnsavedWork(App: TBackupApp; const Chosen: string): TFoundWorkArray
 // Whether the file Work came from has other contents now than it was based on.
 // False when it is gone, or was never on this computer.
 function WorkFileChanged(const Work: TUnsavedWork): boolean;
+// Whether Work is in no file yet: neither its FileName nor its place in the
+// cloud, which are then where its first save is offered
+function WorkNeverSaved(const Work: TUnsavedWork): boolean;
 // Deletes Found for good. False when another window has it.
 function DiscardUnsavedWork(const Found: TFoundWork; out ErrorMessage: string): boolean;
 
@@ -595,6 +599,14 @@ var
 begin
   // One that cannot be read may hold anything
   Result := (Work.FileName <> '') and FileExists(Work.FileName) and not (ReadTextFile(Work.FileName, There, Err) and (BackupHash(There) = Work.BaseHash));
+end;
+
+function WorkNeverSaved(const Work: TUnsavedWork): boolean;
+begin
+  if Work.Cloud.Path <> '' then
+    Result := (Work.Cloud.Version = '') and (Work.Cloud.PendingHash = '')
+  else
+    Result := (Work.FileName = '') or (Work.BaseHash = '');
 end;
 
 function DiscardUnsavedWork(const Found: TFoundWork; out ErrorMessage: string): boolean;

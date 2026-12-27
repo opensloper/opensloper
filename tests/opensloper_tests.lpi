@@ -426,6 +426,16 @@
         <UnitName Value="Sloper.Tests.WorkKeeper"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.unsavedwork.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.UnsavedWork"/>
+      </Unit>
+      <Unit>
+        <Filename Value="sloper.tests.otherwork.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.OtherWork"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.patterncloud.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.PatternCloud"/>

@@ -29,7 +29,7 @@ uses
 
 resourcestring
   rsSaveChanges = 'Save the changes to %s?';
-  rsReplaceChanged = '%s has been changed since the work you opened from a backup was begun. Replace it?';
+  rsReplaceChanged = '%s is not as it was when the work you opened from a backup was begun. Replace it?';
 
 // Yes, No or Cancel: mrYes to save first, mrNo to discard, anything else to
 // stay. DocName is the file shown; an empty name is shown as Untitled.

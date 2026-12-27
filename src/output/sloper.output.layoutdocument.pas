@@ -35,6 +35,8 @@ type
     FLayout: TLayout;
     FHistory: TTextHistory;
     FSavedText: string;
+    FFileText: string;
+    FReplacesOther: boolean;
     FChangeOpen: boolean;
     FGeneration: integer;
     FBefore, FDescription: string;
@@ -53,6 +55,9 @@ type
     procedure Restore(const Text: string);
     procedure Changed;
     function MovedText(const Text: string): string;
+    // Puts Text, as of FileName, in the document, with its sources from disk.
+    // On failure the open one is unchanged. Changed is not called.
+    function LoadAt(const FileName, Text: string; out ErrorMessage: string): boolean;
   public
     constructor Create;
     destructor Destroy; override;
@@ -61,6 +66,11 @@ type
     procedure NewForPattern(const PatternFile: string);
     // Opens a layout file from disk, and its sources from disk too
     function Open(const FileName: string; out ErrorMessage: string): boolean;
+    // Work that was not saved, as a backup kept it: opens Text as the layout of
+    // FileName, which is not read, or as one with no file for ''. It counts as
+    // not saved from the first notification on. On failure the open layout is
+    // unchanged.
+    function OpenUnsaved(const FileName, Text: string; AReplacesOther: boolean; out ErrorMessage: string): boolean;
     // Opens a layout from its file's text, with no file name, reading its
     // sources from SourceFiles, as the browser does. A source whose file is
     // missing gets a problem naming it (MissingFile); once SourceFiles has
@@ -155,6 +165,12 @@ type
     property OnRefused: TNotifyEvent read FOnRefused write FOnRefused;
     // A change is open, as during a drag
     property ChangeOpen: boolean read FChangeOpen;
+    // The file's contents as this document last read or wrote them; '' for a
+    // layout not saved yet, or opened by OpenUnsaved and not saved since
+    property FileText: string read FFileText;
+    // As OpenUnsaved was told, until the next save, New or Open: the file has
+    // other contents than the work was based on, so ask before a save there
+    property ReplacesOther: boolean read FReplacesOther;
     // Counts the files it has held: New and Open add one, so what an
     // assistant learned about the one before is known to be stale
     property Generation: integer read FGeneration;
@@ -224,22 +240,56 @@ begin
   FLayout.PlaceNewPieces;
   FLayout.UseDefaultTitle;
   FHistory.Clear;
+  FFileText := '';
+  FReplacesOther := False;
   // Not saved yet, so closing it asks
   FSavedText := '';
   Changed;
 end;
 
 function TLayoutDocument.Open(const FileName: string; out ErrorMessage: string): boolean;
+var
+  Text: string;
 begin
-  Inc(FGeneration);
-  FLayout.ReadSourcesFromDisk;
-  Result := FLayout.LoadFromFile(FileName, ErrorMessage);
+  Result := ReadTextFile(FileName, Text, ErrorMessage) and LoadAt(FileName, Text, ErrorMessage);
   if not Result then
     Exit;
-  FLayout.LoadSources;
-  FHistory.Clear;
+  FFileText := Text;
   FSavedText := FLayout.SaveToText;
   Changed;
+end;
+
+function TLayoutDocument.OpenUnsaved(const FileName, Text: string; AReplacesOther: boolean; out ErrorMessage: string): boolean;
+begin
+  Result := LoadAt(FileName, Text, ErrorMessage);
+  if not Result then
+    Exit;
+  FReplacesOther := AReplacesOther;
+  FSavedText := '';
+  Changed;
+end;
+
+function TLayoutDocument.LoadAt(const FileName, Text: string; out ErrorMessage: string): boolean;
+var
+  Checked: TLayout;
+begin
+  // One that cannot be read would leave nothing of the open one
+  Checked := TLayout.Create;
+  try
+    Result := Checked.LoadFromText(Text, ErrorMessage);
+  finally
+    FreeAndNil(Checked);
+  end;
+  if not Result then
+    Exit;
+  Inc(FGeneration);
+  FLayout.ReadSourcesFromDisk;
+  Result := FLayout.LoadFromText(Text, ErrorMessage);
+  FLayout.FileName := FileName;
+  FLayout.LoadSources;
+  FHistory.Clear;
+  FFileText := '';
+  FReplacesOther := False;
 end;
 
 function TLayoutDocument.OpenText(const Text: string; out ErrorMessage: string): boolean;
@@ -252,6 +302,8 @@ begin
     Exit;
   FLayout.LoadSources;
   FHistory.Clear;
+  FFileText := '';
+  FReplacesOther := False;
   FSavedText := FLayout.SaveToText;
   Changed;
 end;
@@ -312,6 +364,8 @@ begin
   end
   else
     FLayout.FileName := FileName;
+  FFileText := Text;
+  FReplacesOther := False;
   MarkSaved(Text);
 end;
 
