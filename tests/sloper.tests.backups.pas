@@ -36,6 +36,8 @@ type
     function PathOf(const Name: string): string;
     procedure WriteFile(const Path, Text: string);
     function ReadFile(const Path: string): string;
+    // Another path to Folder: a link, on Windows a junction
+    procedure MakeLink(const Link, Folder: string);
   end;
 
   TTestUnsavedWork = class(TBackupTestCase)
@@ -69,9 +71,7 @@ type
     procedure TestChosenFolder;
     procedure TestChosenFolderAway;
     procedure TestChosenFolderBack;
-    {$IFDEF UNIX}
     procedure TestSameFolderByALink;
-    {$ENDIF}
     procedure TestFailedWriteKeepsTheLast;
     procedure TestNothingLeftWhenNotWritten;
     procedure TestPrivate;
@@ -142,6 +142,8 @@ type
     procedure TestOpenWorkStays;
     procedure TestNothingReplaced;
     procedure TestSameFolder;
+    procedure TestSameFolderByALink;
+    procedure TestIsSameFile;
     procedure TestFolderAway;
     procedure TestOldFolderAway;
     procedure TestCheckFolder;
@@ -150,7 +152,7 @@ type
 implementation
 
 uses
-  {$IFDEF UNIX} BaseUnix, {$ENDIF} DateUtils, Sloper.Core.JSON, Sloper.Core.PrivateFiles, Sloper.Core.Measurements, Sloper.Core.Settings, Sloper.Document.DrapeDocument,
+  {$IFDEF UNIX} BaseUnix, {$ELSE} process, {$ENDIF} DateUtils, Sloper.Core.JSON, Sloper.Core.PrivateFiles, Sloper.Core.Measurements, Sloper.Core.Settings, Sloper.Document.DrapeDocument,
   Sloper.Document.MeasurementDocument, Sloper.Editor.PanelEdits, Sloper.Net.CloudFiles, Sloper.Output.LayoutDocument;
 
 const
@@ -168,6 +170,19 @@ begin
   ForceDirectories(FChosen);
   UseBackupFolders(PathOf('standard'), PathOf('locks'));
 end;
+
+procedure TBackupTestCase.MakeLink(const Link, Folder: string);
+{$IFDEF UNIX}
+begin
+  AssertEquals(0, fpSymlink(pansichar(Folder), pansichar(Link)));
+end;
+{$ELSE}
+var
+  Output: string;
+begin
+  AssertTrue(Output, RunCommand('cmd', ['/c', 'mklink', '/J', Link, Folder], Output));
+end;
+{$ENDIF}
 
 procedure TBackupTestCase.TearDown;
 begin
@@ -511,14 +526,13 @@ begin
   AssertEquals('Both go', '', UnsavedFile(BackupFolderIn(FChosen)) + UnsavedFile(StandardBackupFolder));
 end;
 
-{$IFDEF UNIX}
 // Another path to the folder it is in already
 procedure TTestUnsavedWork.TestSameFolderByALink;
 var
   Link: string;
 begin
   Link := PathOf('link');
-  AssertEquals(0, fpSymlink(pansichar(FChosen), pansichar(Link)));
+  MakeLink(Link, FChosen);
   Write('a.sloper', 'one', FChosen);
   Write('a.sloper', 'two', Link);
   AssertTrue('Still there', UnsavedFile(BackupFolderIn(FChosen)) <> '');
@@ -526,7 +540,6 @@ begin
   AssertEquals('Then it goes', '', UnsavedFile(BackupFolderIn(FChosen)));
 end;
 
-{$ENDIF}
 
 procedure TTestUnsavedWork.TestFailedWriteKeepsTheLast;
 var
@@ -785,6 +798,7 @@ procedure TTestEarlierVersions.TestLongName;
 const
   // Two bytes
   LETTER: string = 'é';
+  CUT_AT = {$IFDEF WINDOWS} 60 {$ELSE} 180 {$ENDIF};
 var
   Name: string;
   Index: integer;
@@ -796,8 +810,8 @@ begin
   Save('one', 1);
   Save('two', 2);
   AssertEquals('one', Texts);
-  // Cut to 180 bytes, never inside a letter
-  AssertEquals(LETTER + ' 2026', Copy(KeptVersions('', FFile)[0], 179, 7));
+  // Never inside a letter
+  AssertEquals(LETTER + ' 2026', Copy(KeptVersions('', FFile)[0], CUT_AT - Length(LETTER) + 1, 7));
 end;
 
 procedure TTestEarlierVersions.TestChosenFolderAway;
@@ -1179,6 +1193,38 @@ begin
   AssertTrue(FMessage, KeepVersion(FChosen, FileName, 'two', 5, Now, FMessage));
   AssertTrue(FMessage, MoveBackups(FChosen, IncludeTrailingPathDelimiter(FChosen), FMessage));
   AssertEquals(1, Length(KeptVersions(FChosen, FileName)));
+end;
+
+// Nothing is to be moved, and nothing may be deleted as moved
+procedure TTestMoveBackups.TestSameFolderByALink;
+var
+  FileName, Link: string;
+begin
+  FileName := PathOf('a.sloper');
+  Link := PathOf('link');
+  MakeLink(Link, FChosen);
+  WriteFile(FileName, 'one');
+  AssertTrue(FMessage, KeepVersion(FChosen, FileName, 'two', 5, Now, FMessage));
+  AssertTrue(FMessage, MoveBackups(FChosen, Link, FMessage));
+  AssertEquals(1, Length(KeptVersions(FChosen, FileName)));
+  AssertTrue(FMessage, MoveBackups(Link, FChosen, FMessage));
+  AssertEquals(1, Length(KeptVersions(FChosen, FileName)));
+end;
+
+procedure TTestMoveBackups.TestIsSameFile;
+var
+  Link: string;
+begin
+  Link := PathOf('link');
+  MakeLink(Link, FChosen);
+  WriteFile(ConcatPaths([FChosen, 'one']), 'text');
+  WriteFile(ConcatPaths([FChosen, 'two']), 'text');
+  AssertTrue('A folder', IsSameFile(FChosen, IncludeTrailingPathDelimiter(FChosen)));
+  AssertTrue('By a link', IsSameFile(FChosen, Link));
+  AssertTrue('A file in it', IsSameFile(ConcatPaths([FChosen, 'one']), ConcatPaths([Link, 'one'])));
+  AssertFalse('Another with the same text', IsSameFile(ConcatPaths([FChosen, 'one']), ConcatPaths([Link, 'two'])));
+  AssertFalse('Another folder', IsSameFile(FChosen, FFolder));
+  AssertFalse('Not there', IsSameFile(PathOf('nowhere'), PathOf('nowhere')));
 end;
 
 procedure TTestMoveBackups.TestFolderAway;
