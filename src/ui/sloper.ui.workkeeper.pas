@@ -60,6 +60,8 @@ type
     // What the backup holds, and the folder chosen when it was made
     FKept: TUnsavedWork;
     FKeptIn: string;
+    // As last known, to tell when the user turns them off
+    FBackupsOn: boolean;
     // The file that work taken over came from, until it is saved, and its base
     FTakenFile, FTakenBase: string;
     // The document the work is in
@@ -162,6 +164,7 @@ begin
   inherited Create;
   FApp := AnApp;
   FReadPreferences := AReadPreferences;
+  FBackupsOn := FReadPreferences().Backups;
   FBackup := TWorkBackup.Create(AnApp);
 end;
 
@@ -281,6 +284,7 @@ begin
     FDue := CurrentMoment + KEEP_INTERVAL_MS;
     Exit;
   end;
+  FBackupsOn := True;
   // In the middle of a change: at the next tick
   if not FOnGetWork(Work) then
   begin
@@ -310,13 +314,17 @@ end;
 procedure TWorkKeeper.PreferencesChanged;
 var
   Preferences: TPreferences;
+  TurnedOff: boolean;
 begin
+  Preferences := FReadPreferences();
+  TurnedOff := FBackupsOn and not Preferences.Backups;
+  FBackupsOn := Preferences.Backups;
   if not FBackup.HasBackup then
     Exit;
-  Preferences := FReadPreferences();
-  if not Preferences.Backups then
+  // Work opened while they are off keeps its backup at any other change
+  if TurnedOff then
     DropBackup
-  else if Preferences.BackupFolder <> FKeptIn then
+  else if Preferences.Backups and (Preferences.BackupFolder <> FKeptIn) then
     KeepNow;
 end;
 

@@ -255,6 +255,7 @@ type
     procedure ShowBackupFolder(const Folder: string);
     procedure BackupChooseClick(Sender: TObject);
     procedure BackupStandardClick(Sender: TObject);
+    procedure ReadBackupFolderAgain;
     // False, said and with its page shown, when backups cannot be kept in a folder newly chosen
     function BackupFolderUsable: boolean;
     procedure MoveToBackupFolder(const Folder: string);
@@ -739,6 +740,20 @@ begin
   ShowBackupFolder('');
 end;
 
+// Another app may have saved one since: OK here must not put the old one back.
+// One chosen here and not applied yet stays.
+procedure TPreferencesDialog.ReadBackupFolderAgain;
+var
+  Current: string;
+begin
+  Current := UserPreferences.BackupFolder;
+  if Current = FBackupFolderSaved then
+    Exit;
+  if FBackupFolder = FBackupFolderSaved then
+    ShowBackupFolder(Current);
+  FBackupFolderSaved := Current;
+end;
+
 // One set before is not refused, or no other preference could be changed
 // while its disk is out
 function TPreferencesDialog.BackupFolderUsable: boolean;
@@ -890,8 +905,10 @@ end;
 
 procedure PreferencesSavedElsewhere;
 begin
-  if Assigned(OpenDialog) then
-    OpenDialog.ReadAccountAgain;
+  if not Assigned(OpenDialog) then
+    Exit;
+  OpenDialog.ReadBackupFolderAgain;
+  OpenDialog.ReadAccountAgain;
 end;
 
 // A key saved is not written again at the next Apply
@@ -909,6 +926,7 @@ var
   Preferences: TPreferences;
   Reason: string;
 begin
+  ReadBackupFolderAgain;
   if not BackupFolderUsable then
     Exit(False);
   Preferences := ReadPreferences;

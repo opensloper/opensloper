@@ -64,7 +64,7 @@ The user's own file is never written to. Edits not yet applied, as a value half 
 | `name` | What to call it: a file name, or a new document's title |
 | `file` | The path of the file it came from; left out for work never saved |
 | `base` | The SHA-1 of that file's text when it was read or last saved; left out when the file is only where the first save goes |
-| `cloud` | For a cloud file: its `host`, `user`, `path`, the `version` it is based on, and as `pending` the hash of a text perhaps saved |
+| `cloud` | For a cloud file: its `host`, `user`, `path`, the `version` it is based on, and as `pending` the hash of each text perhaps saved, with a space between |
 | `written` | When, in UTC, for the user to know it by |
 | `text` | The document's text |
 | `files` | For each file it uses that would be gone after a crash: its `path`, `text`, and `version` in the cloud |
@@ -106,7 +106,7 @@ Opened, it counts as not saved, and its backup stays until it is saved.
 - **Save goes to the file it came from.** If that file has changed since (`base`), the dialog says so, and the first Save asks before replacing it. The same for a file that has come where the first save goes.
 - **A measurement file merges instead.** What changed in the file since is merged by key, and a key changed in both is asked about, as when the app is open ([Measurements app](measurements-app.md)). When it is not known what the work was based on, as after a crash during a first save to the cloud, every difference is asked about.
 - **A cloud file** opens without asking the host. Its working copies are written again from `files`, each with its version, and the work is opened over them. A copy another window keeps is left, as it is as new or newer. So it opens offline too, and saving never goes over a change made elsewhere ([Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps)).
-- **A crash during a cloud save** may leave the file saved there. The backup written before the save records the hash of the text sent, so the next save finds out first, as after a lost answer.
+- **A crash during a cloud save** may leave the file saved there. The backup written before the save records the hash of the text sent, with that of an earlier save whose answer never came, so the next save finds out first, as after a lost answer.
 - **If it cannot be opened,** its backup stays, to be offered again.
 - **An assistant's save** over a file changed since is asked about too.
 - Work that cannot be read is listed with the reason, and can be discarded.
@@ -118,7 +118,7 @@ When a save replaces a file with other text, the text replaced is kept first. Th
 - **What counts as a save:** Save and Save as in the four apps, also when Save as replaces a different file, and also when an assistant saves. Exports are not kept.
 - **The Save of the design app's Measurements tab** is a save as any other.
 - **An assistant sets measurements** one value at a time, each written at once, which would push out every older version in a few steps. So a version is kept only before the first since the pattern was opened, and again when another save or program has changed the file since.
-- **Named** after the file, with the time of the save. A text already kept as the newest is not kept again, so a failed save tried again pushes nothing out.
+- **Named** after the file, with the time of the save, or just after the newest one kept when the clock has gone back. So the names are always in the order of the saves. A text already kept as the newest is not kept again, so a failed save tried again pushes nothing out.
 - **Only files the apps named are counted or deleted.** A version the user renames stays.
 - **Files are told apart by their full path.** A file renamed or moved starts anew, and its older versions stay under the old name.
 - **A lower number** is taken up at each file's next save. 0 keeps none, and deletes that file's then.
@@ -131,6 +131,7 @@ There is no command to restore one. Each is the file as it was, so the user copi
 - **Turned off,** no backups are made. The backups of work in the open windows are deleted. Work opened from a backup while they are off keeps that one until it is saved.
 - Earlier versions stay, as the user may still want them. So does work a crash left, which is still offered at the next start.
 - **Another folder:** the app with Preferences open moves the earlier versions and any work left by a crash. Each open window writes its own work to the new folder, then deletes the old one.
+- Preferences open in a second app takes up a folder saved in the first, unless another was chosen there.
 - What cannot be moved stays where it is, and the app says so. A file of the same name there is never replaced.
 
 ## When a backup fails

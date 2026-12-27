@@ -69,6 +69,9 @@ type
     procedure TestChosenFolder;
     procedure TestChosenFolderAway;
     procedure TestChosenFolderBack;
+    {$IFDEF UNIX}
+    procedure TestSameFolderByALink;
+    {$ENDIF}
     procedure TestFailedWriteKeepsTheLast;
     procedure TestNothingLeftWhenNotWritten;
     procedure TestPrivate;
@@ -92,6 +95,10 @@ type
     procedure TestSaveTriedAgain;
     procedure TestTwoInOneSecond;
     procedure TestClockSetBack;
+    procedure TestClockStaysBack;
+    {$IFDEF WINDOWS}
+    procedure TestOtherCapitals;
+    {$ENDIF}
     procedure TestNone;
     procedure TestUsersFilesStay;
     procedure TestSameNameInTwoFolders;
@@ -504,6 +511,23 @@ begin
   AssertEquals('Both go', '', UnsavedFile(BackupFolderIn(FChosen)) + UnsavedFile(StandardBackupFolder));
 end;
 
+{$IFDEF UNIX}
+// Another path to the folder it is in already
+procedure TTestUnsavedWork.TestSameFolderByALink;
+var
+  Link: string;
+begin
+  Link := PathOf('link');
+  AssertEquals(0, fpSymlink(pansichar(FChosen), pansichar(Link)));
+  Write('a.sloper', 'one', FChosen);
+  Write('a.sloper', 'two', Link);
+  AssertTrue('Still there', UnsavedFile(BackupFolderIn(FChosen)) <> '');
+  FBackup.Delete;
+  AssertEquals('Then it goes', '', UnsavedFile(BackupFolderIn(FChosen)));
+end;
+
+{$ENDIF}
+
 procedure TTestUnsavedWork.TestFailedWriteKeepsTheLast;
 var
   Taken: TUnsavedWork;
@@ -686,6 +710,39 @@ begin
   AssertTrue('The one just replaced is there', Pos('three', Texts) > 0);
   AssertEquals(2, Length(KeptVersions('', FFile)));
 end;
+
+// As in the hour after summer time ends: each save is still newer than the last
+procedure TTestEarlierVersions.TestClockStaysBack;
+begin
+  Save('one', 10, 3);
+  Save('two', 20, 3);
+  Save('three', 30, 3);
+  Save('four', 40, 3);
+  AssertEquals('one two three', Texts);
+  Save('five', 5, 3);
+  AssertEquals('two three four', Texts);
+  Save('six', 6, 3);
+  AssertEquals('three four five', Texts);
+  AssertTrue(FMessage, KeepVersion('', FFile, 'seven', 3, At(7), FMessage));
+  AssertTrue(FMessage, KeepVersion('', FFile, 'seven', 3, At(8), FMessage));
+  AssertEquals('Tried again', 'four five six', Texts);
+end;
+
+{$IFDEF WINDOWS}
+// One file there, so its versions are counted together
+procedure TTestEarlierVersions.TestOtherCapitals;
+begin
+  Save('one', 1);
+  Save('two', 2);
+  Save('three', 3);
+  FFile := PathOf('BODICE.Sloper');
+  Save('four', 4, 2);
+  AssertEquals('two three', Texts);
+  Save('five', 5, 0);
+  AssertEquals('', Texts);
+end;
+
+{$ENDIF}
 
 procedure TTestEarlierVersions.TestNone;
 begin

@@ -48,7 +48,8 @@ type
     Version: string;
     // The working copy's path, once there is one
     LocalFile: string;
-    // The hash of a text sent with no answer, so perhaps saved; '' for none
+    // The hash of each text sent with no answer, so perhaps saved, with a
+    // space between; '' for none
     UnsureHash: string;
   end;
 
@@ -122,6 +123,9 @@ type
     property Account: TCloudAccount read FAccount;
   end;
 
+// Whether Hashes, as in UnsureHash, has Hash, and Hashes with it
+function HasHash(const Hashes, Hash: string): boolean;
+function AddHash(const Hashes, Hash: string): string;
 // A document to save for the first time: at Path, over Version of the file
 // there when the user agreed to replace it
 function NewCloudDocument(const Account: TCloudAccount; const Path: string; const Version: string = ''): TCloudDocument;
@@ -481,6 +485,19 @@ begin
     ErrorMessage := Format(rsCloudOtherUser, [Home.Path, Home.User, Home.Origin]);
 end;
 
+function HasHash(const Hashes, Hash: string): boolean;
+begin
+  Result := (Hash <> '') and (Pos(' ' + Hash + ' ', ' ' + Hashes + ' ') > 0);
+end;
+
+function AddHash(const Hashes, Hash: string): string;
+begin
+  if HasHash(Hashes, Hash) then
+    Result := Hashes
+  else
+    Result := Trim(Hashes + ' ' + Hash);
+end;
+
 // After a save with no answer: whether the cloud took it. haDone when that is
 // known; Saved when it has the very text Hash is of, to be saved now.
 function TCloudSession.SettleUnsure(var Document: TCloudDocument; const Hash: string; out Saved: boolean;
@@ -504,7 +521,7 @@ begin
   begin
     if not TextHash(Text, Found, ErrorMessage) then
       Exit(haRefused);
-    if Found = Document.UnsureHash then
+    if HasHash(Document.UnsureHash, Found) then
     begin
       Document.Version := Version;
       Saved := Found = Hash;

@@ -48,7 +48,8 @@ type
     User, Path: string;
     // The version the work is based on
     Version: string;
-    // Of a text sent to be saved, whose answer has not come; '' for none
+    // Of each text sent to be saved whose answer has not come, with a space
+    // between; '' for none
     PendingHash: string;
   end;
 
@@ -682,6 +683,7 @@ function TWorkBackup.WriteIn(const Chosen, Text: string; out ErrorMessage: strin
 var
   Folder, Path: string;
   Index: integer;
+  Same: boolean;
 begin
   Result := MakeBackupFolder(Chosen, [UNSAVED_FOLDER_NAME], Folder, ErrorMessage);
   if not Result then
@@ -692,11 +694,13 @@ begin
     Exit;
   for Index := High(FPaths) downto 0 do
   begin
-    if FPaths[Index] <> Path then
+    // Also by another path, as through a link
+    Same := (FPaths[Index] = Path) or IsSameFile(FPaths[Index], Path);
+    if not Same then
       DeleteBackupFile(FPaths[Index]);
     // One on a disk taken out does not exist either, and is forgotten: its
     // lock goes with this work, so it is never offered
-    if (FPaths[Index] = Path) or not FileExists(FPaths[Index]) then
+    if Same or not FileExists(FPaths[Index]) then
       System.Delete(FPaths, Index, 1);
   end;
   Insert(Path, FPaths, 0);
@@ -804,14 +808,41 @@ begin
   Result := Store.Stem + ' ' + FormatDateTime(STAMP_FORMAT, Moment) + Store.Extension;
 end;
 
+// The time in a name VersionName gave
+function StampIn(const Store: TVersionStore; const Name: string): string;
+begin
+  Result := Copy(Name, Length(Name) - Length(Store.Extension) - Length(STAMP_SHAPE) + 1, Length(STAMP_SHAPE));
+end;
+
+function TryStampToDateTime(const Stamp: string; out Moment: TDateTime): boolean;
+
+  function Part(Index, Count: integer): word;
+  begin
+    Result := StrToIntDef(Copy(Stamp, Index, Count), 0);
+  end;
+
+begin
+  Result := TryEncodeDateTime(Part(1, 4), Part(6, 2), Part(9, 2), Part(12, 2), Part(15, 2), Part(18, 2), 0, Moment);
+end;
+
+function IsSameName(const First, Second: string): boolean;
+begin
+  {$IFDEF WINDOWS}
+  // The file may have been saved with other capitals, as in VersionStore
+  Result := UnicodeSameText(UTF8Decode(First), UTF8Decode(Second));
+  {$ELSE}
+  Result := First = Second;
+  {$ENDIF}
+end;
+
 // Whether VersionName gave Name. One the user renamed to keep it is theirs.
 function IsVersionName(const Store: TVersionStore; const Name: string): boolean;
 var
   Stamp: string;
   Index: integer;
 begin
-  Stamp := Copy(Name, Length(Store.Stem) + 2, Length(STAMP_SHAPE));
-  Result := (Length(Stamp) = Length(STAMP_SHAPE)) and (Name = Store.Stem + ' ' + Stamp + Store.Extension);
+  Stamp := StampIn(Store, Name);
+  Result := (Length(Stamp) = Length(STAMP_SHAPE)) and IsSameName(Name, Store.Stem + ' ' + Stamp + Store.Extension);
   if Result then
     for Index := 1 to Length(Stamp) do
       if STAMP_SHAPE[Index] = '0' then
@@ -831,7 +862,7 @@ begin
     if IsVersionName(Store, Name) then
     begin
       Place := Length(Result);
-      while (Place > 0) and (CompareStr(Result[Place - 1], Name) > 0) do
+      while (Place > 0) and (CompareStr(StampIn(Store, Result[Place - 1]), StampIn(Store, Name)) > 0) do
         Dec(Place);
       Insert(Name, Result, Place);
     end;
@@ -842,8 +873,21 @@ begin
   Result := VersionsIn(VersionStore(Chosen, FileName));
 end;
 
-// Leaves Count versions. Just is never the one to go, even when the clock was
-// set back and it sorts first.
+// Moment, or just after the newest version when the clock was set back, as when
+// summer time ends: the order of the names is the order of the saves
+function VersionMoment(const Store: TVersionStore; Moment: TDateTime): TDateTime;
+var
+  Names: TStringArray;
+  Newest: TDateTime;
+begin
+  Result := Moment;
+  Names := VersionsIn(Store);
+  if (Length(Names) > 0) and TryStampToDateTime(StampIn(Store, Names[High(Names)]), Newest) and (Newest >= RecodeMilliSecond(Moment, 0)) then
+    Result := IncSecond(Newest);
+end;
+
+// Leaves Count versions. Just is never the one to go, even when it sorts first,
+// as after a name whose time cannot be read.
 procedure DropOldest(const Store: TVersionStore; Count: integer; const Just: string);
 var
   Names: TStringArray;
@@ -894,8 +938,9 @@ begin
   begin
     if not MakeBackupFolder(Chosen, [VERSIONS_FOLDER_NAME, ExtractFileName(Store.Folder)], Folder, ErrorMessage) then
       Exit(False);
+    Moment := VersionMoment(Store, Moment);
     Name := VersionName(Store, Moment);
-    // Two saves in one second
+    // Something else has the name
     while FileExists(ConcatPaths([Folder, Name])) do
     begin
       Moment := IncSecond(Moment);
