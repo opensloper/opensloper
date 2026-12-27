@@ -126,7 +126,7 @@ type
     function CellPending: boolean;
     procedure HeaderChange(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
-    procedure ConnectClick(Sender: TObject);
+    function Connect: boolean;
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure AboutClick(Sender: TObject);
     procedure UserGuideClick(Sender: TObject);
@@ -1432,7 +1432,8 @@ begin
   FCloud := TMeasurementCloud.Create(FDocument);
   FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
-  FCloudFiles.OnConnect := @ConnectClick;
+  FCloudTab.SideTabs := FSide;
+  FCloudTab.OnConnect := @Connect;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
@@ -1912,9 +1913,9 @@ begin
   ShowUserGuide;
 end;
 
-procedure TMeasurementsForm.ConnectClick(Sender: TObject);
+function TMeasurementsForm.Connect: boolean;
 begin
-  EditCloudPreferences(Self, @PreferencesApplied);
+  Result := EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TMeasurementsForm.PreferencesClick(Sender: TObject);

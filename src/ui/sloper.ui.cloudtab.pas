@@ -28,7 +28,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Dialogs, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser,
-  Sloper.UI.RecentMenu, Sloper.Core.RecentFiles;
+  Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.Core.RecentFiles;
 
 type
   TCloudCheckEvent = function: boolean of object;
@@ -47,13 +47,13 @@ type
     FChooser: TCloudBrowser;
     FAddress: string;
     FSaveAction, FSaveAsAction: TAction;
-    FSaveOnceSignedIn: boolean;
     // How the last work ended, for whoever waits for it
     FEnded: TCloudEnd;
     FWaiting: boolean;
     FRecent: TRecentMenu;
     FOpeningRecent: boolean;
-    FOnDiscard, FOnSaveHere: TCloudCheckEvent;
+    FSide: TSideTabs;
+    FOnDiscard, FOnSaveHere, FOnConnect: TCloudCheckEvent;
     FOnReady: TCloudReadyEvent;
     FOnOpening, FOnOpened, FOnMerged, FOnShowTab, FOnAccount: TCloudNoticeEvent;
     FOnSay: TCloudSayEvent;
@@ -67,8 +67,8 @@ type
     procedure OpenClick(Sender: TObject; const Path: string);
     procedure SaveClick(Sender: TObject);
     procedure SaveAsClick(Sender: TObject; const Path, Version: string);
-    procedure SignedIn(Sender: TObject);
-    procedure NotSignedIn(Sender: TObject);
+    procedure ConnectClick(Sender: TObject);
+    procedure StateChanged(Sender: TObject);
     procedure ChooserSignedIn(Sender: TObject);
     procedure WorkEnded(const Ended: TCloudEnd);
     procedure ShortCutKey(var Msg: TLMKey; var Handled: boolean);
@@ -106,12 +106,16 @@ type
     procedure Wait;
     // As TCloudBrowser.AddFileButton
     function AddFileButton(const ACaption, AHint: string; OnPress: TNotifyEvent): TButton;
-    // Shows the tab and signs in there
-    procedure SignIn;
+    // Shows the tab and Preferences, where the user signs in: whether they did
+    function SignIn: boolean;
     // How the last work ended
     property Ended: TCloudEnd read FEnded;
     // The app's Open Recent, which then lists files in the cloud too
     property RecentFiles: TRecentMenu read FRecent write SetRecent;
+    // The side panel the tab is in, whose title says who is signed in
+    property SideTabs: TSideTabs read FSide write FSide;
+    // Opens Preferences on the host: whether the user is signed in after
+    property OnConnect: TCloudCheckEvent read FOnConnect write FOnConnect;
     // Whether changes to the open document may be dropped
     property OnDiscard: TCloudCheckEvent read FOnDiscard write FOnDiscard;
     // Settles what is typed and not in the document yet; False stops the save
@@ -124,7 +128,7 @@ type
     property OnMerged: TCloudNoticeEvent read FOnMerged write FOnMerged;
     // Brings the Cloud tab to the front
     property OnShowTab: TCloudNoticeEvent read FOnShowTab write FOnShowTab;
-    // The user signed in here, for the other apps to be told
+    // The user signed in, in the dialog for a second file, for the other apps to be told
     property OnAccount: TCloudNoticeEvent read FOnAccount write FOnAccount;
     property OnSay: TCloudSayEvent read FOnSay write FOnSay;
     // What the window calls its document
@@ -132,6 +136,7 @@ type
   end;
 
 resourcestring
+  rsCloudTabOf = 'Cloud - %s';
   rsCloudOpening = 'Opening...';
   rsCloudSaving = 'Saving %s...';
   rsCloudSaved = 'Saved %s in %s';
@@ -140,7 +145,7 @@ resourcestring
 implementation
 
 uses
-  Controls, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
+  Controls, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
   Sloper.UI.Commands, Sloper.UI.Spacing, Sloper.UI.CloudPrompts, Sloper.UI.CloudFileDialog;
 
 constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TCloudBrowser; ASave, ASaveAs: TAction);
@@ -158,8 +163,8 @@ begin
   FFiles.OnOpen := @OpenClick;
   FFiles.OnSave := @SaveClick;
   FFiles.OnSaveAs := @SaveAsClick;
-  FFiles.OnSignedIn := @SignedIn;
-  FFiles.OnNotSignedIn := @NotSignedIn;
+  FFiles.OnConnect := @ConnectClick;
+  FFiles.OnState := @StateChanged;
   FFiles.OnIsOpen := @FCloud.IsOpenAt;
   FForm.OnShortCut := @ShortCutKey;
   Application.AddOnActivateHandler(@AppActivated);
@@ -285,10 +290,25 @@ begin
   Result := FFiles.AddFileButton(ACaption, AHint, OnPress);
 end;
 
-procedure TCloudTab.SignIn;
+function TCloudTab.SignIn: boolean;
 begin
   FOnShowTab;
-  FFiles.StartSignIn;
+  Result := FOnConnect();
+end;
+
+procedure TCloudTab.ConnectClick(Sender: TObject);
+begin
+  FOnConnect();
+end;
+
+procedure TCloudTab.StateChanged(Sender: TObject);
+begin
+  if not Assigned(FSide) then
+    Exit;
+  if FFiles.UserName = '' then
+    FSide.SetSectionCaption(FFiles.Parent, rsIconTabCloud)
+  else
+    FSide.SetSectionCaption(FFiles.Parent, Format(rsCloudTabOf, [FFiles.UserName]));
 end;
 
 procedure TCloudTab.OpenClick(Sender: TObject; const Path: string);
@@ -543,26 +563,9 @@ begin
     fcSaveAsHere: Result := FOnSaveHere();
     fcSaveAsCloud: AskName;
     fcSignIn:
-    begin
-      FSaveOnceSignedIn := True;
-      SignIn;
-    end;
+      if SignIn then
+        Result := SaveAgain;
   end;
-end;
-
-// So that signing in later, for something else, does not save
-procedure TCloudTab.NotSignedIn(Sender: TObject);
-begin
-  FSaveOnceSignedIn := False;
-end;
-
-procedure TCloudTab.SignedIn(Sender: TObject);
-begin
-  FOnAccount;
-  if not FSaveOnceSignedIn then
-    Exit;
-  FSaveOnceSignedIn := False;
-  SaveAgain;
 end;
 
 end.

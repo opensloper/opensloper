@@ -137,7 +137,7 @@ type
     procedure RefreshControls;
     procedure RefreshCommands;
     procedure PreferencesClick(Sender: TObject);
-    procedure ConnectClick(Sender: TObject);
+    function Connect: boolean;
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure ProfilesClick(Sender: TObject);
     procedure AboutClick(Sender: TObject);
@@ -845,7 +845,8 @@ begin
   FCloud.OnAsk := @AskLayoutQuestion;
   FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
-  FCloudFiles.OnConnect := @ConnectClick;
+  FCloudTab.SideTabs := FTabs;
+  FCloudTab.OnConnect := @Connect;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
@@ -1971,9 +1972,9 @@ begin
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
-procedure TPublishForm.ConnectClick(Sender: TObject);
+function TPublishForm.Connect: boolean;
 begin
-  EditCloudPreferences(Self, @PreferencesApplied);
+  Result := EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TPublishForm.PreferencesClick(Sender: TObject);

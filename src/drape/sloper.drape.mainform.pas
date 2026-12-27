@@ -151,7 +151,7 @@ type
     procedure UndoClick(Sender: TObject);
     procedure RedoClick(Sender: TObject);
     procedure PreferencesClick(Sender: TObject);
-    procedure ConnectClick(Sender: TObject);
+    function Connect: boolean;
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure BlenderClick(Sender: TObject);
     procedure AgainClick(Sender: TObject);
@@ -1443,7 +1443,8 @@ begin
   FCloud.OnReplace := @AskReplaceFile;
   FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
-  FCloudFiles.OnConnect := @ConnectClick;
+  FCloudTab.SideTabs := FTabs;
+  FCloudTab.OnConnect := @Connect;
   FCloudTab.OnDiscard := @ConfirmDiscard;
   FCloudTab.OnReady := @CloudReady;
   FCloudTab.OnSaveHere := @SaveAs;
@@ -1619,9 +1620,9 @@ begin
   FDocument.Redo;
 end;
 
-procedure TDrapeForm.ConnectClick(Sender: TObject);
+function TDrapeForm.Connect: boolean;
 begin
-  EditCloudPreferences(Self, @PreferencesApplied);
+  Result := EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TDrapeForm.PreferencesClick(Sender: TObject);

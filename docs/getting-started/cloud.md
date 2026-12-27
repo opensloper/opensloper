@@ -23,8 +23,8 @@ app](files.md#saving-in-the-web-app).
    there if it asks, and allow OpenSloper on this computer.
 3. Go back to the app. Preferences says who is signed in.
 
-You sign in once for all the apps. Later, the Cloud tab has **Sign in…** too
-when you are signed out.
+You sign in once for all the apps. Later, when you are signed out, the
+Cloud tab has **Connect…** again.
 
 The apps never see your password: the site gives this computer a key of its own,
 and lists it under the computer's name.
@@ -48,13 +48,18 @@ and lists it under the computer's name.
 
 ## The Cloud tab
 
-The **Cloud** tab is first in the side panel. It has your folders in the cloud,
-under the site's name for its storage.
+The **Cloud** tab is first in the side panel. Its title
+says who is signed in. Under it is the site's name for its storage, then:
+
+- **The file you have open,** with its folder and name as the title, or **No
+  File** when none from the cloud is open. It says whether your changes are
+  saved.
+- **Your files,** with the folder shown as the title. `Files: /` is the top.
 
 | To | Do |
 | --- | --- |
-| Open a folder or a file | Double-click it |
-| Go back up a folder | **Up** |
+| Open a folder or a file | Double-click it, or choose it and click **Open** |
+| Go back up a folder | Open **..**, first in the list |
 | Save the file you have open | **Save**, or ++ctrl+s++ |
 | Save it under another name | **Save as…**, or ++ctrl+shift+s++, in the folder shown |
 | See earlier versions, move or delete it | **Manage file…**, which opens the site's own page |
