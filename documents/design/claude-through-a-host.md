@@ -7,6 +7,7 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 - **The web apps** get a Claude tab, which always goes through the host.
 - **The desktop apps** choose between the user's own key, as now, and the host.
 - The apps name no particular service. A host turns it on, and without one nothing changes.
+- **A host need not have an assistant.** Cloud storage, signing in and everything else work the same without it ([A host without an assistant](#a-host-without-an-assistant)).
 
 ## The three ways to use an assistant
 
@@ -123,17 +124,39 @@ The web sends the site's cookies and `X-CSRFToken`. The desktop sends its key as
 | --- | --- | --- | --- |
 | 401 | `signed_out` | Not signed in, or the key was revoked | Offers to sign in |
 | 403 | `not_offered` | The host does not offer this user Claude | Turns the question box off |
+| 404 | Any | The host has no assistant there any more | As `not_offered` |
 | 429 | `used_up` | The share is used, with `resets` | Says when it starts again. Does not try again |
 | 429 | `too_many` | Too many requests at once, with `Retry-After` | Tries again, up to three times |
 | 503 | `busy` | Claude or the host is busy, with `Retry-After` if known | Tries again, up to three times |
-| 503 | `unavailable` | Claude is not available | Does not try again |
+| 503 | `unavailable` | The host cannot offer Claude for now | Does not try again by itself. Offers **Try again** |
 | 413 | `too_large` | The conversation is too long | Points to New Conversation |
 | 422 | `invalid` | The request is not one the host takes | Shows the message |
 
 - An unknown code is treated by its status: 429 and 5xx are tried again, others are not.
 - A `Retry-After` over 60 seconds is not waited for. The app shows the message.
 
+### A host without an assistant
+
+A host may offer cloud storage and no assistant, or have one that cannot be used for a time. The apps never take it for granted.
+
+| The host | How the app knows | The web apps | The desktop apps |
+| --- | --- | --- | --- |
+| Has no assistant | No `assistant` in its file | No Claude tab | The host's choice is off, and says that the host does not offer Claude |
+| Does not offer it to this user | 403 `not_offered`, from `usage` or `messages` | The tab shows the host's message, with the question box off | The same, and says that a key of one's own can be used |
+| Cannot offer it for now | 503 `unavailable`, or no answer | The tab shows the message, with **Try again** | The same, and says that a key of one's own can be used |
+| Has stopped offering it | No `assistant` any more, or 404 from its address | As for one not offered. The tab is gone when the page is next opened | The host's choice is off, and says so |
+
+- **Nothing else is affected.** Files, signing in and settings do not wait for the assistant or fail with it. The apps ask for `usage` only once the Claude tab is opened.
+- **The user's key and MCP** never need a host, so they work whatever the host offers.
+- **The desktop reads the host's file again** when the Claude tab or Preferences opens, on a thread, as what a host offers can change after signing in. Without an answer, it goes by the last one it had while it is open.
+- **A choice of the host is kept** when the host cannot be used, so it works again by itself when the host does. The tab says why it cannot be used, and never changes to the key by itself.
+- **A question under way** when the assistant goes away ends as any refused one: the conversation and the changes made stay.
+- The host's own message is shown when it gives one, else the app's.
+
 ### What a host must do
+
+This is for a host that has an assistant.
+
 
 - **Keep its key to itself.** No answer, error or header gives it away. Anthropic's own error text is not passed on before a stream starts, as it can describe the host's account.
 - **Choose** the model, effort, `max_tokens`, betas and refusal fallbacks. It refuses a request that names any of them, or any member not in the table.
@@ -177,6 +200,7 @@ After Stop or a lost connection there is no Continue, and the history is kept as
 | State | The tab |
 | --- | --- |
 | No `assistant` in `storage.json` | Not there |
+| Not offered to this user, or not for now | Shows the host's message ([A host without an assistant](#a-host-without-an-assistant)) |
 | Signed out | Offers **Sign in…**. Work in progress is kept, as for cloud storage |
 | Offline | Says it needs a connection. The rest of the app works |
 | Used up | Says when the share starts again. The conversation stays |
@@ -205,7 +229,7 @@ After Stop or a lost connection there is no Continue, and the history is kept as
 
 It is one setting, shown in two places:
 
-- **In the Claude tab,** a drop-down list above the question box, when both can be used, or when the one chosen cannot and the other can. When only the one chosen can be used, its name is there as text. With neither, the tab says how to set up each, with a button that opens Preferences.
+- **In the Claude tab,** a drop-down list above the question box, when both can be used, or when the one chosen cannot and the other can. When only the one chosen can be used, its name is there as text. With neither, the tab says how to set up a key, and the host too when it offers Claude, with a button that opens Preferences.
 - **In Preferences → General,** beside the key's box, always with both choices. One that cannot be used yet says what it needs. Signing in stays where it is.
 
 How it behaves:
@@ -234,6 +258,7 @@ Before the first question the tab says what is sent, and to whom: to the host by
 
 - **The steps,** in the test program: the tests there now, driven as steps; the append-only check; each way an answer is cut off, with Continue; each refusal.
 - **A stand-in assistant server,** answering from a script as `fakeCloud.ts` does for storage, for the web's tests and the desktop's. No test calls Claude.
+- **Hosts without an assistant:** each row of [A host without an assistant](#a-host-without-an-assistant), with cloud files opening and saving as usual.
 - **What is sent:** no key, folder, file name, model or limit in a request to a host, and the user's own key in none.
 
 ## In steps
