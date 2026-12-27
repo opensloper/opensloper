@@ -39,6 +39,8 @@ backups/
 - **Private:** folders are mode `0700` and files `0600`, as measurements are personal data. A disk without these modes, as a USB stick, keeps none.
 - **Written whole:** through a temporary file and a rename, so a crash or a full disk leaves the backup before it.
 - **A chosen folder that is away**, as a stick taken out, is not made again at its path. Work not saved then goes to the standard folder, and the apps look in both at start. Earlier versions are not kept until it is back.
+- **A chosen folder may be shared,** so what is in it is not trusted. No link in it is followed, and only folders named as the apps name theirs are moved. A backup that names a file of a kind the app does not save has Save ask first, whatever its `base` says. A file on a network disk is not looked at before the user chooses **Open**.
+- **Half written:** what a crash leaves of a backup is deleted at the app's next start, and that of a version at the file's next save.
 - **A portable install** has the standard folder in its own `user/`, so nothing is left on the computer.
 
 ## Work not saved

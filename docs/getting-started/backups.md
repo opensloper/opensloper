@@ -79,6 +79,8 @@ its measurement file beside itself, and would not find it.
 - Files in cloud storage have no earlier versions on this computer. The site
   may keep some: choose **Manage file…** in the **Files** tab.
 - Exports, such as PDF and DXF files, are not kept.
+- **Deleting a file does not delete its earlier versions.** To remove them too,
+  delete the file's folder in `versions`.
 
 ## Change the settings
 
@@ -96,7 +98,11 @@ share them.
   over it.
 - **In another folder,** the apps make a folder of their own,
   `opensloper-backups`. The backups you have are moved there.
-- Backups can hold body measurements, so choose a folder others cannot see.
+- Backups can hold body measurements, so choose a folder others cannot see or
+  change.
+- **Files on a USB stick or an encrypted disk** are backed up in the same folder,
+  so copies of them stay on this computer. To avoid that, choose a folder on
+  that disk, or turn backups off.
 
 ## Where backups are kept
 

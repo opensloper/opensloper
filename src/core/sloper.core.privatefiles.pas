@@ -32,6 +32,12 @@ function WritePrivateFile(const Path, Text: string; out ErrorMessage: string): b
 // Makes Folder, whose parent is there, or makes one that is there private.
 // False when something else has its name, a link too.
 function MakePrivateFolder(const Folder: string; out ErrorMessage: string): boolean;
+// Deletes the file at Path, with what a program that ended while writing it left
+procedure DeletePrivateFile(const Path: string);
+// Whether Name is what such a program left, and of which file
+function IsHalfWritten(const Name: string; out FileName: string): boolean;
+// A link, or on Windows a junction, whatever it leads to
+function IsLink(const Path: string): boolean;
 // Whether both name one file or folder that is there, however they are written
 function IsSameFile(const First, Second: string): boolean;
 // Deletes Folder with all in it; a link, Folder too, but not what it leads to.
@@ -56,12 +62,13 @@ uses
 const
   LOCK_RETRY_MS = 20;
   {$IFDEF UNIX}
-  NEW_FILE_SUFFIX = '.new';
+  HALF_WRITTEN_SUFFIX = '.new';
   PRIVATE_FILE_MODE = &600;
   PRIVATE_FOLDER_MODE = &700;
   // Closed in a program this one starts; not in FPC's BaseUnix
   CLOSE_ON_EXEC = 1;
   {$ELSE}
+  HALF_WRITTEN_SUFFIX = TEMP_SUFFIX;
   // Not in SysUtils without a warning: a link or a junction
   REPARSE_POINT = $400;
   {$ENDIF}
@@ -94,7 +101,7 @@ var
   Written: boolean;
 begin
   ErrorMessage := '';
-  NewPath := Path + NEW_FILE_SUFFIX;
+  NewPath := Path + HALF_WRITTEN_SUFFIX;
   // Left by a program that ended half way
   DeleteFile(NewPath);
   Handle := fpOpen(NewPath, O_WRONLY or O_CREAT or O_EXCL, PRIVATE_FILE_MODE);
@@ -115,6 +122,20 @@ begin
   Result := WriteTextFileAtomic(Path, Text, ErrorMessage);
 end;
 {$ENDIF}
+
+procedure DeletePrivateFile(const Path: string);
+begin
+  DeleteFile(Path);
+  DeleteFile(Path + HALF_WRITTEN_SUFFIX);
+end;
+
+function IsHalfWritten(const Name: string; out FileName: string): boolean;
+begin
+  Result := Name.EndsWith(HALF_WRITTEN_SUFFIX);
+  FileName := '';
+  if Result then
+    FileName := Copy(Name, 1, Length(Name) - Length(HALF_WRITTEN_SUFFIX));
+end;
 
 function MakePrivateFolder(const Folder: string; out ErrorMessage: string): boolean;
 {$IFDEF UNIX}
@@ -195,7 +216,6 @@ begin
 end;
 {$ENDIF}
 
-// A link, or on Windows a junction, whatever it leads to
 function IsLink(const Path: string): boolean;
 {$IFDEF UNIX}
 var
