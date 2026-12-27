@@ -1,6 +1,6 @@
 # Backups
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Built in all four desktop apps (issue #531). The user guide does not describe it yet.
+Part of the [OpenSloper design](../opensloper-design-document.md). Built in all four desktop apps (issue #531).
 
 The desktop apps keep two things in a backup folder:
 
@@ -160,6 +160,6 @@ One pull request each:
 2. The Preferences section, and earlier versions in the four apps (built).
 3. Work not saved in the design app, with the dialog, for files on the computer and in the cloud (built).
 4. The same in the measurements, publish and drape apps (built).
-5. The user guide.
+5. The user guide (built): `docs/getting-started/backups.md`.
 
 Tests are in the issue. For a crash, a test starts a second program, ends it without warning, and looks at what is offered.
