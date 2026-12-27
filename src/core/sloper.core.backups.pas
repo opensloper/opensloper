@@ -187,8 +187,14 @@ const
   TAKE_OVER_WAIT_MS = 500;
   // Letters of the path's hash that tell files of one name apart
   PATH_HASH_LENGTH = 8;
+  {$IFDEF WINDOWS}
+  // A whole path takes 260 letters there, and the name is in it twice: as its
+  // folder's and as the version's
+  STEM_MAX_BYTES = 60;
+  {$ELSE}
   // Most disks take 255 bytes in a name, which also holds the time
   STEM_MAX_BYTES = 180;
+  {$ENDIF}
   EXTENSION_MAX_BYTES = 20;
   STAMP_FORMAT = 'yyyy-mm-dd hh-nn-ss';
   // The same, a digit for each 0

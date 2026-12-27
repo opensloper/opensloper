@@ -51,7 +51,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.JSON;
+  {$IFDEF WINDOWS} Windows, {$ENDIF} SysUtils, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sloper.Core.JSON;
 
 const
   LOCK_RETRY_MS = 20;
@@ -148,6 +148,38 @@ begin
 end;
 {$ENDIF}
 
+{$IFDEF WINDOWS}
+// Opened to ask about, not to read, so one in use elsewhere opens too; a link
+// or a junction opens what it leads to
+function OpenToAsk(const Path: string): THandle;
+begin
+  Result := CreateFileW(pwidechar(UTF8Decode(ExpandFileName(Path))), 0, FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE, nil,
+    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+end;
+
+// Whether the disk says that both are one file; False too when it gives its
+// files no numbers, as some network disks do
+function HasSameNumber(const First, Second: string): boolean;
+var
+  FirstHandle, SecondHandle: THandle;
+  FirstInfo, SecondInfo: BY_HANDLE_FILE_INFORMATION;
+begin
+  FirstHandle := OpenToAsk(First);
+  SecondHandle := OpenToAsk(Second);
+  // Both are open while they are compared, as a number may be used again once
+  // its file is gone
+  Result := (FirstHandle <> THandle(feInvalidHandle)) and (SecondHandle <> THandle(feInvalidHandle)) and
+    GetFileInformationByHandle(FirstHandle, @FirstInfo) and GetFileInformationByHandle(SecondHandle, @SecondInfo) and
+    ((FirstInfo.nFileIndexHigh or FirstInfo.nFileIndexLow) <> 0) and (FirstInfo.dwVolumeSerialNumber = SecondInfo.dwVolumeSerialNumber) and
+    (FirstInfo.nFileIndexHigh = SecondInfo.nFileIndexHigh) and (FirstInfo.nFileIndexLow = SecondInfo.nFileIndexLow);
+  if FirstHandle <> THandle(feInvalidHandle) then
+    FileClose(FirstHandle);
+  if SecondHandle <> THandle(feInvalidHandle) then
+    FileClose(SecondHandle);
+end;
+
+{$ENDIF}
+
 function IsSameFile(const First, Second: string): boolean;
 {$IFDEF UNIX}
 var
@@ -158,7 +190,8 @@ begin
 end;
   {$ELSE}
 begin
-  Result := (FileGetAttr(First) <> -1) and UnicodeSameText(UTF8Decode(ExpandFileName(First)), UTF8Decode(ExpandFileName(Second)));
+  Result := (FileGetAttr(First) <> -1) and UnicodeSameText(UTF8Decode(ExpandFileName(First)), UTF8Decode(ExpandFileName(Second)))
+  {$IFDEF WINDOWS} or HasSameNumber(First, Second) {$ENDIF};
 end;
 {$ENDIF}
 

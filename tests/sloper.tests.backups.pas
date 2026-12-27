@@ -798,6 +798,7 @@ procedure TTestEarlierVersions.TestLongName;
 const
   // Two bytes
   LETTER: string = 'é';
+  CUT_AT = {$IFDEF WINDOWS} 60 {$ELSE} 180 {$ENDIF};
 var
   Name: string;
   Index: integer;
@@ -809,8 +810,8 @@ begin
   Save('one', 1);
   Save('two', 2);
   AssertEquals('one', Texts);
-  // Cut to 180 bytes, never inside a letter
-  AssertEquals(LETTER + ' 2026', Copy(KeptVersions('', FFile)[0], 179, 7));
+  // Never inside a letter
+  AssertEquals(LETTER + ' 2026', Copy(KeptVersions('', FFile)[0], CUT_AT - Length(LETTER) + 1, 7));
 end;
 
 procedure TTestEarlierVersions.TestChosenFolderAway;
