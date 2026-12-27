@@ -595,15 +595,22 @@ The design for opening and saving cloud files from the desktop apps' Cloud tab (
 
 **What stays the same as on the web:** the toolbar and the File menu are this computer, the tab is the cloud, and each file has one home. The rules are in [The Files tab](#the-files-tab); this part has only what differs.
 
-**The tab** is Cloud, first in the side panel, headed with the host's name for its storage. The examples have a tab of their own.
+**The tab** is Cloud, first in the side panel (issue #549). The examples have a tab of their own. Signing in is only in Preferences, so every app does it in one place.
 
 | State | What it shows |
 | --- | --- |
-| No host set | **Connect…**, which opens Preferences on its Cloud Storage page. The app asks the network nothing |
-| Signed out | **Sign in…**, with **Stop** and **Use a code…** while it waits, as in Preferences |
-| Not reached | Why, and **Try again** |
-| Not offered | The host's own message |
-| Signed in | Who is signed in; the file open, with **Save**, **Save as…** and **Manage file…**; the folder, with Up, its folders and the files the app opens, and **Open** |
+| No host set | Only **Connect…**, which opens Preferences on its Cloud Storage page. The app asks the network nothing |
+| Signed out | Only **Connect…** |
+| Not reached | Why, with **Connect…** and **Try again** |
+| Not offered | The host's own message, with the same buttons |
+| Signed in | The title names the account, as `Cloud - ada@example.com`. Then the host's name for its storage with **Manage files…**, and two frames |
+
+The frames:
+
+- **The file open**, titled with its path, or **No File**. It has whether the changes are saved, **Save**, **Save as…** and **Manage file…**, and in Drape **Save fit view…**.
+- **The list**, titled with the folder: `Files: /`, or `Files: ./patterns`. It has **Open**, then the folder's folders and the files the app opens. In a folder the first row is `..`, which goes up. A double-click or **Open** works on every row.
+
+About the tab:
 
 - The key is read, and the host asked, only when the tab first shows. A system's key store may ask the user to unlock it then.
 - The folder is listed again after a save, and on coming back to the window with the tab open. The apps do not ask in between.
@@ -667,7 +674,7 @@ The design for opening and saving cloud files from the desktop apps' Cloud tab (
   - Nor do the files that go with it, and nothing is asked about them.
   - A layout or drape started for a cloud pattern is first saved to the storage the pattern is in.
   - Save as over a file of the same path in the other account asks before replacing it.
-- **Sign in…** after a save not done saves once signed in. Not if the sign-in was stopped, or the file was saved on this computer meanwhile.
+- **Sign in…** after a save not done opens Preferences on its Cloud Storage page, and saves when that closes with the user signed in. Not if another document was opened meanwhile.
 - **Measurement files** have one more step, as on disk they are read again just before each write:
   - Edits in Design's Measurements tab are made by key on the newest version, and tried again when it changed in between, three times at most.
   - In the Measurements app a file changed elsewhere can be taken in, which merges by key and asks only where both changed ([Measurements app](measurements-app.md)). Its dialog has **Merge** in place of Open that version.
@@ -690,7 +697,7 @@ The design for opening and saving cloud files from the desktop apps' Cloud tab (
 **Choosing a second file,** as a measurement file, a pattern to add or one to import variables from: for a file whose home is the cloud, a dialog with the same list as the tab, and **On this computer…**. For any other file it is the system's dialog, as now.
 
 - A layout or a drape started for a cloud pattern counts as kept there.
-- It lists the one kind of file, and starts in the document's folder. Signed out, it has **Sign in…**.
+- It lists the one kind of file, and starts in the document's folder. Signed out, it has **Sign in…**, with **Stop** and **Use a code…** while it waits, so choosing the file can go on.
 - The file is read at its newest version, with those it names, as opening reads it.
 - One from another folder is used from there until the next save, which asks to put a copy beside the document. A pattern variables are imported from is only read.
 
@@ -726,7 +733,7 @@ The design for opening and saving cloud files from the desktop apps' Cloud tab (
 
 - `storage` is the host's name for its storage. The menu shows it, before the host is asked anything.
 - It is listed once it is opened or saved there, and not while another host is set. A layout or a drape only started for a cloud pattern is not listed until it is saved.
-- Chosen signed out, it says so and shows the tab with **Sign in…**. Another user's is refused, with whose it is.
+- Chosen signed out, it says so and shows the tab with **Connect…**. Another user's is refused, with whose it is.
 - One no longer there is taken off the list, as on disk. One that could not be reached stays.
 
 **Recovery.** The desktop apps back up work not saved, for files in the cloud as on the computer, and offer it after a crash. It opens again without the host ([Backups](backups.md)).
@@ -754,7 +761,7 @@ The design for opening and saving cloud files from the desktop apps' Cloud tab (
 | `Sloper.UI.SourcesCloud` | What the next two share: a document with the files it uses, a new one for a pattern there, and saving from the cloud to this computer |
 | `Sloper.UI.LayoutCloud`, `Sloper.UI.DrapeCloud` | The publish app's and the drape app's: each gives its document, and the drape app's saves a fit view |
 | `Sloper.UI.CloudTab` | Connects those with the tab's part: its buttons, the save keys, waiting, what follows a save not done, Open Recent, and choosing a second file (`ChooseFile`). What differs between the apps goes through events |
-| `Sloper.UI.CloudBrowser` | The Cloud tab's contents: the sign-in, the file open, and the list with Up. The dialog for a second file holds it too |
+| `Sloper.UI.CloudBrowser` | The Cloud tab's contents: the sign-in, the file open, and the list. The dialog for a second file holds its list, with a sign-in |
 | `Sloper.UI.CloudFileDialog` | The dialog for a second file |
 | `Sloper.UI.CloudPrompts` | The wait with Stop, the box for a save not done, and the questions about a measurement file |
 | `Sloper.Editor.KeepTogether` | Which files go with a layout's or a drape's save, and under what names. It is given what the folder has, so it needs no network |
@@ -766,7 +773,7 @@ The design for opening and saving cloud files from the desktop apps' Cloud tab (
 - A plain Save goes on while the user works. One that has to ask about the files that go with it, Save as and Open wait, with a Stop button once they take longer than a moment.
 - Ctrl+S and Ctrl+Shift+S are the cloud's while the pattern's home is there. The menu and the toolbar then show no keys.
 - Merge saves too, once the questions are answered. It is offered only for a save to where the file is open from.
-- A working copy given on the command line is opened from the cloud. One of an account not signed in is refused, with who it belongs to; signed out, the tab with Sign in… is shown.
+- A working copy given on the command line is opened from the cloud. One of an account not signed in is refused, with who it belongs to; signed out, the tab with Connect… is shown.
 - Whether a pattern changed during a save is told by comparing its text with the text sent.
 
 - Text both the web and the desktop show moves to `Sloper.Editor.Captions`, so it is written once.

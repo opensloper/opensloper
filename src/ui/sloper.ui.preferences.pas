@@ -43,8 +43,9 @@ type
 // them to Applied. A file that cannot be written is reported, and the dialog
 // stays open.
 procedure EditPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; Applied: TPreferencesApplied);
-// The same, opened on the page for the host of cloud storage
-procedure EditCloudPreferences(AOwner: TComponent; Applied: TPreferencesApplied);
+// The same, opened on the page for the host of cloud storage: whether the user
+// is signed in there when it closes
+function EditCloudPreferences(AOwner: TComponent; Applied: TPreferencesApplied): boolean;
 // Asks for the code the host's page shows, as TAskCodeEvent says
 function AskSignInCode(const Problem: string; out Code: string): boolean;
 // Another app saved the preferences, or signed in or out: a dialog open in
@@ -1247,7 +1248,8 @@ begin
   SquareChange(nil);
 end;
 
-procedure RunPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; OnCloud: boolean; Applied: TPreferencesApplied);
+// Whether the user is signed in to the host when it closes
+function RunPreferences(AOwner: TComponent; FirstTab: TPreferencesTab; OnCloud: boolean; Applied: TPreferencesApplied): boolean;
 var
   Dialog: TPreferencesDialog;
 begin
@@ -1261,6 +1263,7 @@ begin
     else
       Dialog.SelectApp(FirstTab);
     Dialog.ShowModal;
+    Result := Dialog.FSignedIn;
   finally
     FreeAndNil(Dialog);
   end;
@@ -1271,9 +1274,9 @@ begin
   RunPreferences(AOwner, FirstTab, False, Applied);
 end;
 
-procedure EditCloudPreferences(AOwner: TComponent; Applied: TPreferencesApplied);
+function EditCloudPreferences(AOwner: TComponent; Applied: TPreferencesApplied): boolean;
 begin
-  RunPreferences(AOwner, ptGeneral, True, Applied);
+  Result := RunPreferences(AOwner, ptGeneral, True, Applied);
 end;
 
 end.

@@ -208,7 +208,7 @@ type
     procedure EditPreferencesOn(Tab: TPreferencesTab);
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure PreferencesClick(Sender: TObject);
-    procedure ConnectClick(Sender: TObject);
+    function Connect: boolean;
     procedure AssistantKeyClick(Sender: TObject);
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
     procedure StartAppLink(Data: PtrInt);
@@ -701,9 +701,9 @@ begin
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
-procedure TMainForm.ConnectClick(Sender: TObject);
+function TMainForm.Connect: boolean;
 begin
-  EditCloudPreferences(Self, @PreferencesApplied);
+  Result := EditCloudPreferences(Self, @PreferencesApplied);
 end;
 
 procedure TMainForm.PreferencesClick(Sender: TObject);
@@ -2317,7 +2317,8 @@ begin
   FCloud := TPatternCloud.Create(FDocument);
   FCloudTab := TCloudTab.Create(Self, FCloud, FCloudFiles, FSaveAction, FSaveAsAction);
   FCloudTab.RecentFiles := FRecent;
-  FCloudFiles.OnConnect := @ConnectClick;
+  FCloudTab.SideTabs := FSidePanel;
+  FCloudTab.OnConnect := @Connect;
   FCloud.OnAsk := @AskCloud;
   FCloud.OnWait := @FCloudTab.Wait;
   FCloudTab.OnDiscard := @ConfirmDiscard;
