@@ -15,7 +15,6 @@ Agreed, but not built.
 **General**
 
 - **Claude in the web apps, and through a host in the desktop apps** (#503). In the desktop apps it needs only the sign-in, which is built.
-- **Backups in the desktop apps** (#531): built in all four; the user guide does not describe them yet (see [Backups](backups.md)).
 - **Signing in to a host from the desktop** (#520): the host's address filled in in the downloads (`DEFAULT_HOST_ADDRESS`), once that host offers cloud storage.
 - **Translation**, for the community release (see Translation in the overview).
 

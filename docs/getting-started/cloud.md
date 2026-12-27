@@ -153,8 +153,8 @@ you close the drape.
 - **Copies on your computer.** While a cloud file is open, the apps keep a
   copy of it in their cache folder, which only you can read. The copies are
   deleted when the last window with a cloud file closes.
-- **Work not saved is not kept** if an app stops unexpectedly, for a file in
-  the cloud or on your computer. Save often.
+- **If an app stops unexpectedly,** it offers your unsaved work at the next
+  start, even offline. See [Backups](backups.md).
 - **File → Open Recent** lists files in the cloud too, with the site's name for
   its storage. Only those of the site set in Preferences are shown.
 - **Claude** cannot save a cloud file for you. Save it yourself.

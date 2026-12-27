@@ -29,7 +29,7 @@ To run OpenSloper from a USB stick or a folder of its own, leaving nothing on
 the computer, unpack the `.zip` (Windows) or `.tar.gz` (Linux) and put an
 empty file named `portable.ini` beside the programs. On macOS, put it beside
 `OpenSloper.app`. The apps then keep everything they write beside it: your
-settings, recent files and cache in a `user` folder, and patterns in
+settings, recent files, backups and cache in a `user` folder, and patterns in
 `documents` unless you save them elsewhere. Recent files kept on the stick
 are found again when it gets another drive letter. Your Claude API key, if you
 enter one, is kept in `user` too, and so is the key from signing in to cloud
@@ -93,6 +93,12 @@ Tools → Convert Pattern Units… changes it.
 Some sites keep your files for you. Set the site and sign in under
 Edit → Preferences → General → Cloud Storage, and each app's **Files** tab
 opens and saves your files there. See [Files in cloud storage](cloud.md).
+
+### Backup
+
+The desktop apps back up unsaved work and keep earlier versions of your files.
+Edit → Preferences → General → Backup turns this off, or changes the folder and
+the number of versions. See [Backups](backups.md).
 
 ### In the web apps
 
