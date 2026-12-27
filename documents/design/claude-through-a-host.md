@@ -1,0 +1,249 @@
+# Claude in the web apps and through a host
+
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #503), not built yet. What is built is under The Claude tabs in [Automation API](automation-api.md#the-claude-tabs).
+
+A user can ask Claude about the open pattern without an Anthropic API key, when the host they are signed in to offers it:
+
+- **The web apps** get a Claude tab, which always goes through the host.
+- **The desktop apps** choose between the user's own key, as now, and the host.
+- The apps name no particular service. A host turns it on, and without one nothing changes.
+
+## The three ways to use an assistant
+
+| Way | Where the user talks to it | Who pays for Claude | Where it works |
+| --- | --- | --- | --- |
+| **The user's own assistant**, over MCP | In that assistant, such as Claude Code or Claude Desktop | The user, through their assistant | The open design window, or pattern files through `opensloper-cli serve`. Built, and not changed here |
+| **The user's Anthropic API key** | The Claude tab | The user, by Anthropic's bill for the key | The desktop apps. Built |
+| **A host** the user is signed in to | The Claude tab | The host, which limits each user's use | The web and desktop apps. Planned here |
+
+- MCP is separate from the other two. It has its own switch (**Assistance → Allow Assistants to Connect**) and can be used beside either.
+- For the Claude tab the user chooses between the key and the host, in the tab or in Preferences ([The desktop apps](#the-desktop-apps)).
+- The web apps have the host only, as they never ask for a key.
+
+## Decisions
+
+| Question | Decision | Why |
+| --- | --- | --- |
+| Where the conversation's loop runs | In Pascal, for the desktop and the web, as steps that never wait | One set of rules for the history, the tools and the limits, with one set of tests |
+| What the app sends to the host | The instructions, tools and conversation. No model, effort or limit | The host pays, so it chooses |
+| What the host sends back | The Messages API's own stream, unchanged | `Sloper.Assistant.Stream` reads both |
+| Where the user chooses key or host | In the Claude tab and in Preferences, one setting shown in both | It is found where it is used, and beside the key and the sign-in |
+| Old pictures of the draft | Stay in the conversation. Nothing sent is ever changed | See [The history is only added to](#the-history-is-only-added-to) |
+| The model with the user's own key | `claude-opus-5-6`, fixed, effort still `high` | The current Opus at the same price as `claude-opus-5-5`. It needs the history rule built first |
+| Web tools that write files or measurements | Left out | A page cannot write files unasked |
+
+## The conversation in steps
+
+`TAssistantConversation.Ask` now waits: for each request, and between tries. The engine runs in a Web Worker and cannot wait on the network. So the loop becomes a machine the caller drives, and only the caller waits.
+
+| Step | The caller gives | The conversation answers |
+| --- | --- | --- |
+| Ask, or Continue | The question | A request to send |
+| Data | A piece of the answer, as it arrives | The text to show |
+| End | The HTTP status, or that the connection failed | What to do next |
+| Tool | Nothing | The tool that ran, and what to do next |
+| Stop | Nothing | The question is ended |
+
+What to do next is one of: send this request, wait so many seconds and send it again, run the next tool, or finished, with the reason.
+
+- **The desktop** drives it from its worker thread, with `TAssistantTransport` as now. `Ask` stays, as a loop over the steps, so the panel and its tests change little.
+- **The web** drives it from the page (`ui/assistant.ts`), with `fetch`. The engine answers `editor_assistant_` methods for the steps.
+- The conversation no longer uses the transport's unit, so the engine does not take in OpenSSL.
+- Each tool is a step of its own, so the web page redraws between tools and Stop takes effect between them.
+- The page decodes the answer as UTF-8 across its pieces before giving it to the engine, as a piece can end inside a character.
+
+The loop in TypeScript was rejected. It would be a second copy of the rules most easily got wrong: rebuilding blocks, fallbacks, unfinished tools and stopping.
+
+## The history is only added to
+
+Current models tie Claude's reasoning to everything sent before it: the instructions, the tools and each message. If any of that changes, the API drops the reasoning after it or refuses the request. It also loses the prompt cache from there on.
+
+The app now breaks this in two places, which change first:
+
+- **Old pictures.** Only the last three are kept, and older ones become a note. Instead all stay as sent. Read from the cache, they cost little.
+- **Let AI assistants read the measurements.** A change takes effect at the next question, with different tools. Instead it starts a new conversation. Turning it off then also stops values already read from being sent again.
+
+It follows that:
+
+- Choosing the other of own key and host starts a new conversation, as reasoning can be tied to the account that made it.
+- A conversation too long to send ends with a message that says so and points to **New Conversation**.
+- A test compares each request with the one before it: the instructions, tools and earlier messages must be the same.
+
+The one exception is the API's own rule for a turn that holds a fallback, which is applied before the turn is first sent back.
+
+## The host's side
+
+### Turning it on
+
+| Where | For | Member |
+| --- | --- | --- |
+| `storage.json` | The web apps | `assistant`, optional: the assistant API's address |
+| `/.well-known/opensloper.json` | The desktop apps | `assistant`, optional: the same |
+
+- The address ends in `/`, and is on the host's own origin with no query or fragment, as `api` is. Otherwise it is left out, and the rest of the file still counts.
+- It needs the storage API beside it, as `session` gives the user and the `X-CSRFToken` value.
+- Without it the web apps show no Claude tab, and the desktop's Preferences does not offer the host.
+
+### The assistant API
+
+The web sends the site's cookies and `X-CSRFToken`. The desktop sends its key as `Authorization: Bearer`, the one it has for storage. The app follows no redirect.
+
+| Request | Answer |
+| --- | --- |
+| `GET usage` | The state of the user's use, below |
+| `POST messages` with `{"app", "system", "tools", "messages"}` | The answer as a stream, or a refusal |
+
+`app` is `design`, `publish` or `drape`. The other three are as the Messages API takes them.
+
+**The state of use:**
+
+| Member | Value |
+| --- | --- |
+| `available` | Whether the user can ask now |
+| `left` | The share left, from 0 to 1. Left out when there is no limit |
+| `resets` | When the share starts again, as an ISO 8601 time in UTC. Left out when it does not |
+| `error`, `message` | When `available` is `false`: the refusal's code, from the table below, and the host's message |
+
+**The answer** is `200` with `Content-Type: text/event-stream` and `Cache-Control: no-store`. It holds the Messages API's events in order, unchanged, `ping` included.
+
+- The host sends each event as it comes, with nothing on the way holding them back. The app takes 60 seconds of silence as a lost connection.
+- **The host's own limit.** When the host ends an answer at its own time or length limit, it sends one last event of its own and closes the stream:
+
+  ```
+  event: host_end
+  data: {"type": "host_end", "reason": "time", "message": "..."}
+  ```
+
+  `reason` is `time` or `length`. `message` is optional.
+- A stream that ends with neither `message_stop` nor `host_end` is a lost connection.
+
+**Refusals** come before the stream, as a status with `{"error", "message"}`, as the storage API's do. The app shows `message` as it is, as plain text.
+
+| Status | `error` | When | The app |
+| --- | --- | --- | --- |
+| 401 | `signed_out` | Not signed in, or the key was revoked | Offers to sign in |
+| 403 | `not_offered` | The host does not offer this user Claude | Turns the question box off |
+| 429 | `used_up` | The share is used, with `resets` | Says when it starts again. Does not try again |
+| 429 | `too_many` | Too many requests at once, with `Retry-After` | Tries again, up to three times |
+| 503 | `busy` | Claude or the host is busy, with `Retry-After` if known | Tries again, up to three times |
+| 503 | `unavailable` | Claude is not available | Does not try again |
+| 413 | `too_large` | The conversation is too long | Points to New Conversation |
+| 422 | `invalid` | The request is not one the host takes | Shows the message |
+
+- An unknown code is treated by its status: 429 and 5xx are tried again, others are not.
+- A `Retry-After` over 60 seconds is not waited for. The app shows the message.
+
+### What a host must do
+
+- **Keep its key to itself.** No answer, error or header gives it away. Anthropic's own error text is not passed on before a stream starts, as it can describe the host's account.
+- **Choose** the model, effort, `max_tokens`, betas and refusal fallbacks. It refuses a request that names any of them, or any member not in the table.
+- **Pass the rest on unchanged:** `system`, `tools` and `messages`, with every block, empty thinking included. It adds nothing inside them.
+- **Turn prompt caching on** with the request's own `cache_control`. A question makes many requests with the same start, so without it each costs many times more.
+- **Keep to one model and one account** through a conversation where it can. A change loses Claude's reasoning so far.
+- **Ask the API to drop reasoning it cannot use** (`prefix_mismatch_behavior` of `drop_block`) rather than refuse the request.
+- **Limit** each user's use, requests at once and the request's size. The endpoint is a way to Claude for anyone signed in, whatever their app sends, so the limits are what protects the host.
+- **Stop Anthropic's answer** when the app closes the connection, so a stopped question costs no more.
+- **Say on its authorize page** that the key also lets the app use Claude on the user's share, when it offers that.
+
+## Stopping at a limit, and Continue
+
+Three things end a question before Claude has finished:
+
+- the host's `host_end`;
+- the model's own length limit (`max_tokens`);
+- the question's 40 requests.
+
+The tab then keeps the text and the changes made, says "This is taking longer than usual. Your changes so far are kept.", and offers **Continue**.
+
+What goes in the history from an answer cut off part-way:
+
+- Finished blocks, and text as far as it came.
+- No unfinished tool call and no unfinished reasoning. Neither can be sent back.
+- No reasoning left at the end with nothing after it.
+- A finished tool call is not run. It is answered as not run.
+- An answer with nothing left is not kept at all.
+
+**Continue** adds a note to Claude: the answer was cut off at a limit, carry on from there, and a tool answered as not run did not run. It has 40 requests of its own. Asking something else instead of Continue works too.
+
+After Stop or a lost connection there is no Continue, and the history is kept as now.
+
+## The web apps
+
+**The tab** is last in the side panel, as the desktop's: the conversation, the question box, **Ask**, **Stop**, **New Conversation**, and the share left. It has one thing more, **Let Claude read the measurements**.
+
+- It starts as `assistantMeasurements` in the host's settings, on when there is none.
+- A change starts a new conversation and lasts for the session. The web apps store nothing in the browser for it.
+
+| State | The tab |
+| --- | --- |
+| No `assistant` in `storage.json` | Not there |
+| Signed out | Offers **Sign in…**. Work in progress is kept, as for cloud storage |
+| Offline | Says it needs a connection. The rest of the app works |
+| Used up | Says when the share starts again. The conversation stays |
+
+**Tools** run in the engine on the open pattern. The list and instructions come from the same tables as the desktop's.
+
+- **Left out besides `open`:** `save`, `export`, `use_measurements` and `set_measurement`. Claude says which value to change, and the user changes it in the Measurements tab.
+- `import_variables` takes text only, as the engine has no files.
+- The instructions have a paragraph for the web, saying that the user saves and changes measurements.
+- **Pictures.** The engine has no PNG drawing, so it gives the draft as SVG. The page draws that as a PNG of the size asked for, and gives it back as the tool's result.
+- **The selection and view** for `ui_state` come from the page with each tool step.
+- **While the user drags,** the page holds the next tool until the drag ends.
+- Each change is one undo step labelled `Claude: …`, and the canvas follows as after any edit.
+- New or Open ends the conversation, and so does closing the page.
+
+**Design comes first.** Publish follows with the layout server's tools. Measurements and the drape viewer have no tab, as the desktop's Measurements has none.
+
+## The desktop apps
+
+**Claude uses** chooses what the Claude tabs go through:
+
+| Choice | Can be used when |
+| --- | --- |
+| My Anthropic API key | A key is set, in Preferences or `ANTHROPIC_API_KEY` |
+| The host, by its name | The user is signed in to a host with `assistant` |
+
+It is one setting, shown in two places:
+
+- **In the Claude tab,** a drop-down list above the question box, when both can be used, or when the one chosen cannot and the other can. When only the one chosen can be used, its name is there as text. With neither, the tab says how to set up each, with a button that opens Preferences.
+- **In Preferences → General,** beside the key's box, always with both choices. One that cannot be used yet says what it needs. Signing in stays where it is.
+
+How it behaves:
+
+- A change in the tab is stored at once, and one in Preferences with OK or Apply. Either reaches the apps already open.
+- A change starts a new conversation ([The history is only added to](#the-history-is-only-added-to)). With one under way, the tab asks first. The list is off while Claude is answering.
+- A change from another window never ends a conversation: that tab goes on as it was until **New Conversation**.
+- It is stored as `assistantThrough`, `key` or `host`, in the shared settings.
+- With no choice stored, the user's own key is used when there is one, else the host when it offers Claude.
+- **The tab never changes over by itself.** With the host chosen and the user signed out, or the share used up, it says so and leaves the choice to the user, as the two are paid for differently.
+- **The key goes to Anthropic alone,** and the host's key to the host alone. Each has its own transport, and `ANTHROPIC_BASE_URL` changes only the first.
+- Used up, the tab also says that a key of one's own can be chosen instead.
+
+The tools stay as they are, saving and exporting included.
+
+## Privacy
+
+Before the first question the tab says what is sent, and to whom: to the host by its name and on to Anthropic, or to Anthropic alone with the user's own key.
+
+- Folders and the measurement file's name are never sent, as now.
+- The host's name is shown as plain text.
+- The apps keep no copy of a conversation after the window or page closes.
+- What the host keeps is the host's to say, on its own pages.
+
+## Tests
+
+- **The steps,** in the test program: the tests there now, driven as steps; the append-only check; each way an answer is cut off, with Continue; each refusal.
+- **A stand-in assistant server,** answering from a script as `fakeCloud.ts` does for storage, for the web's tests and the desktop's. No test calls Claude.
+- **What is sent:** no key, folder, file name, model or limit in a request to a host, and the user's own key in none.
+
+## In steps
+
+Each is a pull request.
+
+1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`.
+2. The conversation in steps. Nothing changes for the user.
+3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key.
+4. The web Design app's tab.
+5. The web Publish app's tab.
+6. The host in the desktop apps, with the choice in the Claude tab and in Preferences.
+7. The user guide, with the three ways to use an assistant and how to choose.
