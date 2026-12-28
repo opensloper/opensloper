@@ -113,9 +113,11 @@ resourcestring
   rsPreferencesNotSaved = 'The preferences could not be saved: %s';
   rsPreferencesClaude = 'AI assistants';
   rsPreferencesClaudeKey = 'Anthropic API key';
-  rsPreferencesClaudeNote = 'Every app''s Claude tab uses this key, billed to its account. It sends your questions and ' +
-    'what you have open to Anthropic: a pattern''s names, formulas and drawings, or a layout''s or a drape''s pieces and ' +
-    'images. Folders and the measurement file''s name are never sent. The key is kept in a file only you can read.';
+  rsPreferencesClaudeNote = 'Every app''s Claude tab goes through what is chosen here. Your questions and what you have open ' +
+    'are sent: a pattern''s names, formulas and drawings, or a layout''s or a drape''s pieces and images. With your own key ' +
+    'they go to Anthropic, billed to the key''s account. Through a host they go to the host, and from there to Anthropic, on ' +
+    'the share it gives you. Folders and the measurement file''s name are never sent. The key is kept in a file only you ' +
+    'can read, and never goes to a host.';
   rsPreferencesClaudeMeasurements = 'Let AI assistants read the measurements';
   rsPreferencesClaudeMeasurementsNote = 'Off, the design app''s Claude tab and any AI assistant connected to its window can neither ' +
     'read nor change the measurement values. The pattern''s points and lengths are still sent, and they are worked out ' +
@@ -156,7 +158,8 @@ implementation
 uses
   SysUtils, Math, LCLIntf, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls, Spin, ButtonPanel, Buttons, Dialogs, Sloper.Core.Measurements,
   Sloper.Core.Units, Sloper.Core.Draft, Sloper.Editor.PropertyText, Sloper.UI.Spacing, Sloper.UI.MaterialGrid,
-  Sloper.Assistant.Key, Sloper.Core.Backups, Sloper.Net.Account, Sloper.UI.EarlierVersions, Sloper.Output.BlenderRun, Types;
+  Sloper.Assistant.Key, Sloper.Assistant.HostAccess, Sloper.Assistant.Choice, Sloper.Core.Backups, Sloper.Net.Account,
+  Sloper.UI.EarlierVersions, Sloper.Output.BlenderRun, Types;
 
 const
   // The page's width; the tree's is added
@@ -176,6 +179,8 @@ const
   DRAPE_FRAMES_INCREMENT = 10;
   // The lines kept for who is signed in, so the page does not move as it changes
   ACCOUNT_LINES = 3;
+  // The same for what each way to Claude needs
+  NEEDS_LINES = 2;
   UNIT_CAPTIONS: array[TMeasureUnit] of string = (rsPreferencesUnitMillimetre, rsPreferencesUnitCentimetre, rsPreferencesUnitInch);
   DASH_CAPTIONS: array[TRoleDashStyle] of string = (rsPreferencesRoleDefault, rsPreferencesRoleSolid, rsPreferencesRoleDashed,
     rsPreferencesRoleDotted, rsPreferencesRoleDashDot);
@@ -219,8 +224,14 @@ type
     FSignedIn: boolean;
     // What is running, nil for nothing; it frees itself
     FAccountTask: TAccountTask;
-    // As it was, since no box here shows it
-    FAssistantThrough: TAssistantThrough;
+    FThroughBox: TComboBox;
+    FNeedsLabel: TLabel;
+    // The choice made, atUnset for none, and as last read or saved
+    FAssistantThrough, FThroughSaved: TAssistantThrough;
+    // What is known of the key and the host's assistant
+    FWays: TAssistantWays;
+    // Asking the host; nil for not. It frees itself.
+    FLooking: THostAssistantTask;
     FAccountAction: TAccountAction;
     // The sign-in under way asks for a code
     FCodeAsked: boolean;
@@ -255,6 +266,13 @@ type
     procedure RoleResetClick(Sender: TObject);
     procedure BuildGarmentGroup(Host: TScrollBox);
     procedure BuildClaudeGroup(Host: TScrollBox);
+    // Asks the host whether it offers Claude, on a thread
+    procedure LookForAssistant;
+    procedure AssistantFound(const Found: THostAssistant);
+    procedure ShowThrough;
+    procedure ThroughChange(Sender: TObject);
+    procedure KeyEditChange(Sender: TObject);
+    procedure ReadThroughAgain;
     procedure BuildCloudGroup(Host: TScrollBox);
     procedure BuildBackupGroup(AppNode: TTreeNode);
     procedure ShowBackupFolder(const Folder: string);
@@ -642,15 +660,25 @@ end;
 procedure TPreferencesDialog.BuildClaudeGroup(Host: TScrollBox);
 var
   Group: TGroupBox;
+  Rows: TPanel;
   Source: TKeySource;
 begin
   Group := AddGroup(Host, rsPreferencesClaude);
+  Rows := AddRows(Group);
+  FThroughBox := TComboBox.Create(Self);
+  FThroughBox.Style := csDropDownList;
+  FThroughBox.OnChange := @ThroughChange;
+  AddRow(Rows, rsThroughUses, FThroughBox);
   FKeyEdit := TEdit.Create(Self);
   FKeyEdit.PasswordChar := '*';
   FKeyShown := AssistantKey(Source);
   FKeyEdit.Text := FKeyShown;
   FKeyEdit.Enabled := Source <> ksEnvironment;
-  AddRow(AddRows(Group), rsPreferencesClaudeKey, FKeyEdit);
+  FKeyEdit.OnChange := @KeyEditChange;
+  AddRow(Rows, rsPreferencesClaudeKey, FKeyEdit);
+  FNeedsLabel := AddNote(Group, '');
+  // It holds the host's own text
+  FNeedsLabel.ShowAccelChar := False;
   if Source = ksEnvironment then
     AddNote(Group, rsPreferencesClaudeFromEnvironment);
   AddNote(Group, rsPreferencesClaudeNote);
@@ -658,6 +686,75 @@ begin
   FShareMeasurementsBox.Caption := rsPreferencesClaudeMeasurements;
   StackIn(Group, FShareMeasurementsBox);
   AddNote(Group, rsPreferencesClaudeMeasurementsNote);
+end;
+
+procedure TPreferencesDialog.LookForAssistant;
+begin
+  if Assigned(FLooking) then
+    FLooking.Forget;
+  FLooking := nil;
+  if FWays.Address <> Trim(FHostEdit.Text) then
+  begin
+    FWays.Address := Trim(FHostEdit.Text);
+    FWays.Found := Default(THostAssistant);
+    FWays.Looked := False;
+  end;
+  if FWays.Address <> '' then
+    FLooking := THostAssistantTask.Create(FWays.Address, False, @AssistantFound);
+  ShowThrough;
+end;
+
+procedure TPreferencesDialog.AssistantFound(const Found: THostAssistant);
+begin
+  FLooking := nil;
+  FWays.Found := LatestAnswer(FWays.Found, Found);
+  FWays.Looked := True;
+  ShowThrough;
+end;
+
+// Both are always listed, with what one that cannot be used needs below.
+// Without a choice made, the list shows what is used now and none is stored.
+procedure TPreferencesDialog.ShowThrough;
+var
+  Through: TAssistantThrough;
+begin
+  FWays.HasKey := Trim(FKeyEdit.Text) <> '';
+  FWays.Choice := FAssistantThrough;
+  FThroughBox.Items.BeginUpdate;
+  try
+    FThroughBox.Items.Clear;
+    for Through in [atKey, atHost] do
+      FThroughBox.Items.Add(ThroughCaption(Through, FWays));
+  finally
+    FThroughBox.Items.EndUpdate;
+  end;
+  FThroughBox.ItemIndex := Ord(ViewAssistant(FWays).Through) - Ord(atKey);
+  FNeedsLabel.Caption := AssistantNeeds(FWays);
+end;
+
+procedure TPreferencesDialog.ThroughChange(Sender: TObject);
+begin
+  if FThroughBox.ItemIndex >= 0 then
+    FAssistantThrough := TAssistantThrough(FThroughBox.ItemIndex + Ord(atKey));
+end;
+
+procedure TPreferencesDialog.KeyEditChange(Sender: TObject);
+begin
+  ShowThrough;
+end;
+
+// As the backup folder's: a Claude tab in another window stores its choice at once
+procedure TPreferencesDialog.ReadThroughAgain;
+var
+  Current: TAssistantThrough;
+begin
+  Current := UserPreferences.AssistantThrough;
+  if Current = FThroughSaved then
+    Exit;
+  if FAssistantThrough = FThroughSaved then
+    FAssistantThrough := Current;
+  FThroughSaved := Current;
+  ShowThrough;
 end;
 
 procedure TPreferencesDialog.BuildCloudGroup(Host: TScrollBox);
@@ -796,6 +893,8 @@ begin
   // It may still wait for the network, so it is left to end by itself
   if Assigned(FAccountTask) then
     FAccountTask.Forget;
+  if Assigned(FLooking) then
+    FLooking.Forget;
   inherited Destroy;
 end;
 
@@ -889,6 +988,7 @@ begin
   FSignedIn := Status.SignedIn;
   FAccountLabel.Caption := Status.Text;
   ShowAccount;
+  LookForAssistant;
   if (Task = acSignIn) and Status.SignedIn then
     if SaveUserHostAddress(Trim(FHostEdit.Text), Reason) then
       FHostShown := Trim(FHostEdit.Text)
@@ -920,6 +1020,7 @@ begin
   if not Assigned(OpenDialog) then
     Exit;
   OpenDialog.ReadBackupFolderAgain;
+  OpenDialog.ReadThroughAgain;
   OpenDialog.ReadAccountAgain;
 end;
 
@@ -939,6 +1040,7 @@ var
   Reason: string;
 begin
   ReadBackupFolderAgain;
+  ReadThroughAgain;
   if not BackupFolderUsable then
     Exit(False);
   Preferences := ReadPreferences;
@@ -948,6 +1050,7 @@ begin
   if Result then
   begin
     FHostShown := Preferences.HostAddress;
+    FThroughSaved := Preferences.AssistantThrough;
     FApplied(Preferences);
     MoveToBackupFolder(Preferences.BackupFolder);
   end
@@ -1128,6 +1231,7 @@ procedure TPreferencesDialog.DoShow;
 begin
   inherited DoShow;
   FAccountLabel.Constraints.MinHeight := ACCOUNT_LINES * Canvas.TextHeight(rsPreferencesCloud);
+  FNeedsLabel.Constraints.MinHeight := NEEDS_LINES * Canvas.TextHeight(rsPreferencesCloud);
   FitContents;
   MoveToDefaultPosition;
 end;
@@ -1148,6 +1252,7 @@ begin
   FShadeBox.Checked := Preferences.GarmentShading;
   FShareMeasurementsBox.Checked := Preferences.AssistantMeasurements;
   FAssistantThrough := Preferences.AssistantThrough;
+  FThroughSaved := FAssistantThrough;
   FLightEdit.Value := Preferences.GarmentLightAngle;
   FStrengthEdit.Value := Preferences.GarmentShadeStrength * 100;
   FBlenderEdit.Text := Preferences.BlenderProgram;
@@ -1156,6 +1261,8 @@ begin
   FFramesEdit.Value := Preferences.DrapeFrames;
   FHostShown := Preferences.HostAddress;
   FHostEdit.Text := FHostShown;
+  FWays.Address := FHostShown;
+  ShowThrough;
   FBackupsBox.Checked := Preferences.Backups;
   FVersionsEdit.Value := Preferences.BackupVersions;
   FBackupFolderSaved := Preferences.BackupFolder;

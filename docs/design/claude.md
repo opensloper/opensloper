@@ -32,8 +32,8 @@ data retention).
    The publish and drape apps' Claude tabs use the same key, so you set it
    once, in any of the apps.
    If the `ANTHROPIC_API_KEY` environment variable is set, that key is used
-   instead. Until there is a key, the Claude tab's question box and buttons
-   are off, and **Assistance → Ask Claude** with them.
+   instead. Until there is a key, the Claude tab says how to set one up, and
+   its question box and **Ask** are off.
 2. Choose **Assistance → Ask Claude**, or open the **Claude** tab, type your
    question and press ++enter++ (++shift+enter++ starts a new line), or click
    **Ask**.

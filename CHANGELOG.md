@@ -44,6 +44,7 @@ Changed, Fixed and Removed under each version.
 - When Claude reaches a limit before it has finished, in the length of an answer or the number of steps, the desktop apps' Claude tabs offer **Continue**, which has it carry on from there. What it had written and changed so far stays (#503).
 - The web Design app has a **Claude** tab, last in the side panel, on a site that offers Claude: ask it to draft or change the pattern, or why something is wrong. No Anthropic API key is needed; the site limits how much you can use, and the tab shows how much is left. Each change is one step you can undo. Claude cannot save files or change measurements there, and **Let Claude read the measurements** keeps the measurement values back (#503).
 - The web Publish app has a **Claude** tab too, on a site that offers Claude: ask it to arrange the layout, or why something is wrong. Each change is one step you can undo. Claude cannot save, export or print (#503).
+- The desktop apps' Claude tabs can go through a site you are signed in to that offers Claude, with no Anthropic API key of your own. **Claude uses**, above the question box when you have both and in **Edit → Preferences → General**, chooses between the site and your own key, and never changes by itself. Through a site, the tab shows how much of your share is left, or why it cannot be used. Your key only ever goes to Anthropic. **Assistance → Ask Claude** opens the tab without a key too, and the tab says how to set Claude up (#503).
 
 ## 0.15.0 — 2026-12-21
 
