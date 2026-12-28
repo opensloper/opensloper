@@ -162,6 +162,7 @@ await copyFile('src/ui/sidePanel.css', join(PUBLISH, 'sidePanel.css'));
 await copyFile('src/ui/printDialog.css', join(PUBLISH, 'printDialog.css'));
 await copyFile('src/ui/cloudDialog.css', join(PUBLISH, 'cloudDialog.css'));
 await copyFile('src/ui/filesPanel.css', join(PUBLISH, 'filesPanel.css'));
+await copyFile('src/ui/assistantPanel.css', join(PUBLISH, 'assistantPanel.css'));
 await copyFile('src/ui/saveFailedDialog.css', join(PUBLISH, 'saveFailedDialog.css'));
 await copyFile('src/ui/help.css', join(PUBLISH, 'help.css'));
 await copyFile(ENGINE, join(PUBLISH, 'engine_lib.wasm'));

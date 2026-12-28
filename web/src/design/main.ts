@@ -634,11 +634,13 @@ class DesignApp {
     const cloud = storage?.cloud;
     if (cloud?.assistant !== undefined) {
       const assistant = new AssistantPanel(
-        this.document,
-        cloud,
-        cloud.assistant,
-        (preferences ?? DEFAULT_PREFERENCES).assistantMeasurements,
         {
+          methods: 'editor_assistant_',
+          document: this.document,
+          welcome: STRINGS.claudeWelcome,
+          privacy: (host, measurements) =>
+            measurements ? STRINGS.claudePrivacyShared(host) : STRINGS.claudePrivacyWithheld(host),
+          measurements: (preferences ?? DEFAULT_PREFERENCES).assistantMeasurements,
           ui: () => ({
             file: this.document.fileName,
             selection: this.selected,
@@ -647,6 +649,8 @@ class DesignApp {
           }),
           busy: () => this.canvas.busy,
         },
+        cloud,
+        cloud.assistant,
       );
       side.addSection('claude', STRINGS.tabClaude, ICONS.claudeTab, assistant);
     }

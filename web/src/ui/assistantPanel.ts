@@ -4,15 +4,25 @@
 // assistant. There only where the host offers one. As
 // Sloper.UI.AssistantPanel, which is the desktop's.
 import { booleanField, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
-import { Assistant, type AssistantDocument, type Finish } from './assistant.ts';
+import { Assistant, type AssistantDocument, type AssistantMethods, type Finish } from './assistant.ts';
 import { AssistantClient } from './assistantClient.ts';
 import { makeButton, signInLink, type CloudHost } from './cloudBrowser.ts';
 import type { SideTabContent } from './sideTabs.ts';
 import { STRINGS } from './strings.ts';
 import { drawSvg, toBase64 } from './svgPicture.ts';
 
-export interface AssistantWindow {
-  // As ui_state gives it: file, selection, labels and view
+// What the tab is in an app: what Claude works on and what the tab says of it
+export interface AssistantApp {
+  methods: AssistantMethods;
+  document: AssistantDocument;
+  // What to ask
+  welcome: string;
+  // What is sent, and to whom
+  privacy(host: string, measurements: boolean): string;
+  // Whether Claude may read the measurements as the app opens; undefined
+  // where no tool reads them, and there is nothing to choose
+  measurements: boolean | undefined;
+  // The window for the tools: as ui_state gives it, in Design
   ui(): object;
   // The user is in the middle of a drag
   busy(): boolean;
@@ -39,7 +49,7 @@ function when(resets: string): string {
 
 export class AssistantPanel implements SideTabContent {
   readonly element: HTMLElement;
-  private readonly document: AssistantDocument;
+  private readonly app: AssistantApp;
   private readonly client: AssistantClient;
   private readonly assistant: Assistant;
   private readonly hostName: string;
@@ -64,11 +74,11 @@ export class AssistantPanel implements SideTabContent {
   // Turns of asking for the use, so a late answer is dropped
   private asked = 0;
 
-  constructor(document: AssistantDocument, host: CloudHost, api: URL, measurements: boolean, view: AssistantWindow) {
-    this.document = document;
+  constructor(app: AssistantApp, host: CloudHost, api: URL) {
+    this.app = app;
     this.hostName = host.name;
     this.client = new AssistantClient(api, host.client);
-    this.assistant = new Assistant(document, this.client, {
+    this.assistant = new Assistant(app.methods, app.document, this.client, {
       text: (text) => {
         this.say(text);
       },
@@ -78,8 +88,8 @@ export class AssistantPanel implements SideTabContent {
       tool: (name) => {
         this.add('claude-tool', STRINGS.claudeTool(name).trim());
       },
-      ui: () => view.ui(),
-      busy: () => view.busy(),
+      ui: () => app.ui(),
+      busy: () => app.busy(),
       draw: async (svg, width, height) => toBase64(await drawSvg(svg, width, height)),
     });
     const make = window.document.createElement.bind(window.document);
@@ -129,7 +139,7 @@ export class AssistantPanel implements SideTabContent {
     buttons.append(this.askButton, this.stopButton, this.continueButton, this.newButton);
     this.measurements = make('input');
     this.measurements.type = 'checkbox';
-    this.measurements.checked = measurements;
+    this.measurements.checked = app.measurements ?? true;
     this.measurements.addEventListener('change', () => {
       if (this.fresh) {
         this.showOpening();
@@ -137,6 +147,7 @@ export class AssistantPanel implements SideTabContent {
     });
     const label = make('label');
     label.className = 'claude-measurements';
+    label.hidden = app.measurements === undefined;
     label.title = STRINGS.claudeReadMeasurementsHint;
     label.append(this.measurements, STRINGS.claudeReadMeasurements);
     this.element.append(this.transcript, state, this.question, buttons, label);
@@ -175,7 +186,7 @@ export class AssistantPanel implements SideTabContent {
   private async readUse(): Promise<void> {
     const turn = ++this.asked;
     const answered = await this.client.use();
-    const use = 'lost' in answered ? undefined : await this.document.read('editor_assistant_use', answered);
+    const use = 'lost' in answered ? undefined : await this.app.document.read(`${this.app.methods}use`, answered);
     if (turn !== this.asked || this.assistant.running) {
       return;
     }
@@ -232,13 +243,8 @@ export class AssistantPanel implements SideTabContent {
   private showOpening(): void {
     this.fresh = true;
     this.transcript.replaceChildren();
-    this.add('claude-opening', STRINGS.claudeWelcome);
-    this.add(
-      'claude-opening',
-      this.measurements.checked
-        ? STRINGS.claudePrivacyShared(this.hostName)
-        : STRINGS.claudePrivacyWithheld(this.hostName),
-    );
+    this.add('claude-opening', this.app.welcome);
+    this.add('claude-opening', this.app.privacy(this.hostName, this.measurements.checked));
   }
 
   // A paragraph of its own. The text is the user's, Claude's or the host's, so never markup

@@ -61,8 +61,6 @@ type
   end;
 
 resourcestring
-  rsLayoutWelcome = 'Ask Claude to arrange the layout, or why something is wrong: "pack the pieces on 150 cm material", ' +
-    '"why does the front overlap the facing?". Each change is one step you can undo. Claude cannot save, export or print.';
   rsLayoutPrivacy = 'What goes to Anthropic: your questions, the layout''s settings and notes, its pieces'' names, places ' +
     'and sizes, and images of the sheet. File names are sent; folders, the measurement files and their values are never ' +
     'sent, though the pieces'' sizes are worked out from them.';
@@ -76,7 +74,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Assistant.Conversation, SysUtils, Sloper.UI.Automation;
+  Sloper.Assistant.Conversation, SysUtils, Sloper.Editor.Captions, Sloper.UI.Automation;
 
 constructor TLayoutAssistantHost.Create(ADocument: TLayoutDocument);
 begin

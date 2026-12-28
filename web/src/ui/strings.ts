@@ -303,6 +303,8 @@ export const STRINGS = {
   claudeWelcome: 'Sloper.Editor.Captions.rsAssistantWelcome',
   claudePrivacyShared: (host: string): string => fill('Sloper.API.WebText.rsClaudePrivacyShared', host),
   claudePrivacyWithheld: (host: string): string => fill('Sloper.API.WebText.rsClaudePrivacyWithheld', host),
+  claudeLayoutWelcome: 'Sloper.Editor.Captions.rsLayoutWelcome',
+  claudePrivacyLayout: (host: string): string => fill('Sloper.API.WebText.rsClaudePrivacyLayout', host),
   claudeQuestion: 'Sloper.API.WebText.rsClaudeQuestion',
   claudeAsk: 'Sloper.Editor.Captions.rsAssistantSend',
   claudeStop: 'Sloper.Editor.Captions.rsAssistantStop',

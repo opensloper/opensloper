@@ -296,6 +296,8 @@ resourcestring
   rsAssistantNew = 'New Conversation';
   rsAssistantWelcome = 'Ask Claude to draft or change the pattern, or why something is wrong: "add 2 cm ease at the hip", ' +
     '"why is point C invalid?". Each change is one step you can undo.';
+  rsLayoutWelcome = 'Ask Claude to arrange the layout, or why something is wrong: "pack the pieces on 150 cm material", ' +
+    '"why does the front overlap the facing?". Each change is one step you can undo. Claude cannot save, export or print.';
   rsAssistantYou = 'You: %s';
   rsAssistantClaude = 'Claude: ';
   rsAssistantTool = '  › %s';

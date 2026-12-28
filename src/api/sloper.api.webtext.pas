@@ -369,6 +369,9 @@ resourcestring
   rsClaudePrivacyWithheld = 'What goes to %s, and from there to Anthropic: your questions and the pattern''s names, ' +
     'formulas, values and drawings. The measurement values are kept back, but the pattern''s sizes are worked out from them. Folders and ' +
     'the measurement file''s name are never sent.';
+  rsClaudePrivacyLayout = 'What goes to %s, and from there to Anthropic: your questions, the layout''s settings and ' +
+    'notes, its pieces'' names, places and sizes, and images of the sheet. File names are sent; folders, the ' +
+    'measurement files and their values are never sent, though the pieces'' sizes are worked out from them.';
   rsClaudeQuestion = 'Your question';
   rsClaudeReadMeasurements = 'Let Claude read the measurements';
   rsClaudeReadMeasurementsHint = 'Lasts until the page is closed. A change starts a new conversation at your next question.';
@@ -648,6 +651,7 @@ begin
     Sloper.Editor.Captions.rsAssistantYou, Sloper.Editor.Captions.rsAssistantClaude,
     Sloper.Editor.Captions.rsAssistantTool, Sloper.Editor.Captions.rsAssistantProblem,
     Sloper.API.WebText.rsClaudePrivacyShared, Sloper.API.WebText.rsClaudePrivacyWithheld,
+    Sloper.Editor.Captions.rsLayoutWelcome, Sloper.API.WebText.rsClaudePrivacyLayout,
     Sloper.API.WebText.rsClaudeQuestion, Sloper.API.WebText.rsClaudeReadMeasurements,
     Sloper.API.WebText.rsClaudeReadMeasurementsHint, Sloper.API.WebText.rsClaudeLeft,
     Sloper.API.WebText.rsClaudeLeftResets, Sloper.API.WebText.rsClaudeResets, Sloper.API.WebText.rsClaudeOffline,

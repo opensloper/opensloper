@@ -56,6 +56,8 @@ type
     constructor Create(ADocument: TLayoutDocument);
     // Runs a method; raises EApiError when it is refused. The reply is the caller's.
     function CallMethod(const Method: string; Params: TJSONObject): TJSONData;
+    // What render draws, for a web page to draw itself
+    function SheetSVG: string;
     // Starts each undo step's name, as "Claude: "
     property ChangePrefix: string read FChangePrefix write FChangePrefix;
   end;
@@ -459,6 +461,11 @@ begin
   Insert(Numbers, Result, RPos('</svg>', Result));
 end;
 
+function TLayoutApiServer.SheetSVG: string;
+begin
+  Result := NumberedSheet(FDocument.Layout);
+end;
+
 function TLayoutApiServer.DoRender(Params: TJSONObject): TJSONData;
 var
   Width: integer;
@@ -467,7 +474,7 @@ var
 begin
   if not WholeParam(Params, 'width', Width) then
     Width := DEFAULT_RENDER_WIDTH;
-  if not SVGToPNG(NumberedSheet(FDocument.Layout), Width, Png, Err) then
+  if not SVGToPNG(SheetSVG, Width, Png, Err) then
     raise EApiError.Create(RPC_REFUSED, Err);
   Result := TJSONObject.Create(['format', 'png', 'width', Width, 'png', EncodeStringBase64(Png)]);
 end;

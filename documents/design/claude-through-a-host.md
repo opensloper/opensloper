@@ -55,7 +55,7 @@ What to do next is one of: send this request, wait so many seconds and send it a
 
 ### The engine's methods
 
-Built. `TAssistantSession` answers them, with the conversation and an API server of its own on the page's pattern. `TAssistantEditorServer` adds it to the editor's methods, in the web engine only, as the API's units do not know the assistant. They are not MCP tools.
+Built. `TAssistantSession` answers them, with the conversation. What Claude works on is its `TAssistantWork`: `TPatternWork`, the pattern open in Design, or `TLayoutWork`, the layout open in Publish, each with an API server of its own, its tools and its instructions. Publish's methods have the same names after `publish_assistant_`, so each app has a conversation of its own. `TAssistantEditorServer` adds it to the editor's methods, in the web engine only, as the API's units do not know the assistant. They are not MCP tools.
 
 | Method `editor_assistant_…` | Takes | Is for |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Built. `TAssistantSession` answers them, with the conversation and an API server
 | `receive` | `text`, a piece of the answer | The `text` to show |
 | `end` | `status`, and for a refusal `text` and `retryAfter` in seconds | The answer has ended |
 | `lost` | `reason` | No answer, or a lost connection |
-| `tool` | `ui`: the file, selection, labels and view | Runs one tool |
+| `tool` | `ui`, in Design: the file, selection, labels and view | Runs one tool |
 | `picture` | `png` in base64, or `error` | The picture the page drew |
 | `stop`, `clear` | Nothing | Stop, and New Conversation |
 | `use` | `status`, `text` of the host's answer to `GET usage` | The user's use |
@@ -226,7 +226,7 @@ After Stop or a lost connection there is no Continue, not even when the question
 
 ## The web apps
 
-Built in Design (`ui/assistantPanel.ts`).
+Built in Design and Publish (`ui/assistantPanel.ts`).
 
 **The tab** is last in the side panel, as the desktop's: the conversation, the question box, **Ask**, **Stop**, **New Conversation**, and the share left. It has one thing more, **Let Claude read the measurements**.
 
@@ -256,7 +256,14 @@ Built in Design (`ui/assistantPanel.ts`).
 - Each change is one undo step labelled `Claude: …`, and the canvas follows as after any edit.
 - New or Open ends the conversation, and so does closing the page.
 
-**Design comes first.** Publish follows with the layout server's tools. Measurements and the drape viewer have no tab, as the desktop's Measurements has none.
+**In Publish** the tab is the same, but for these:
+
+- The tools are the layout server's, as the desktop's. None saves, exports or prints, so none is left out and the instructions are the desktop's.
+- No tool reads the measurements, so there is no **Let Claude read the measurements**.
+- `render` always gives a picture of the sheet, which the page draws.
+- Opening or starting another layout ends the conversation.
+
+Measurements and the drape viewer have no tab, as the desktop's Measurements has none.
 
 ## The desktop apps
 
@@ -309,6 +316,6 @@ Each is a pull request.
 2. The conversation in steps. Nothing changes for the user. Built.
 3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key. Built.
 4. The web Design app's tab, in two parts: the engine's methods, then the tab. Built.
-5. The web Publish app's tab.
+5. The web Publish app's tab. Built.
 6. The host in the desktop apps, with the choice in the Claude tab and in Preferences.
 7. The user guide, with the three ways to use an assistant and how to choose.
