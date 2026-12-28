@@ -35,7 +35,7 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 
 ## The conversation in steps
 
-`TAssistantConversation.Ask` now waits: for each request, and between tries. The engine runs in a Web Worker and cannot wait on the network. So the loop becomes a machine the caller drives, and only the caller waits.
+Built (step 2 below), but for Continue and the web's side. The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
 
 | Step | The caller gives | The conversation answers |
 | --- | --- | --- |
@@ -47,9 +47,9 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 
 What to do next is one of: send this request, wait so many seconds and send it again, run the next tool, or finished, with the reason.
 
-- **The desktop** drives it from its worker thread, with `TAssistantTransport` as now. `Ask` stays, as a loop over the steps, so the panel and its tests change little.
+- **The desktop** drives it from its worker thread, with `TAssistantTransport`. `TAssistantAsker` adds that to the conversation, and its `Ask` is a loop over the steps.
 - **The web** drives it from the page (`ui/assistant.ts`), with `fetch`. The engine answers `editor_assistant_` methods for the steps.
-- The conversation no longer uses the transport's unit, so the engine does not take in OpenSSL.
+- The conversation does not use the transport's unit, so the engine does not take in OpenSSL.
 - Each tool is a step of its own, so the web page redraws between tools and Stop takes effect between them.
 - The page decodes the answer as UTF-8 across its pieces before giving it to the engine, as a piece can end inside a character.
 
@@ -266,7 +266,7 @@ Before the first question the tab says what is sent, and to whom: to the host by
 Each is a pull request.
 
 1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`. Built.
-2. The conversation in steps. Nothing changes for the user.
+2. The conversation in steps. Nothing changes for the user. Built.
 3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key.
 4. The web Design app's tab.
 5. The web Publish app's tab.

@@ -66,20 +66,17 @@ type
     property OnText: TAssistantTextEvent read FOnText write FOnText;
   end;
 
-  // A stream the HTTP client writes the response into: complete events go to
-  // the assembler, and each write checks for a cancel, raising EAbort
-  TEventSink = class(TStream)
+  // Splits the response into its events, however it is cut into pieces, and
+  // gives each complete one to the assembler
+  TEventReader = class
   private
     FAssembler: TMessageAssembler;
     FBuffer: rawbytestring;
     FEventName, FData: string;
-    FCancelled: PBoolean;
     procedure Line(const Text: string);
   public
-    constructor Create(AAssembler: TMessageAssembler; ACancelled: PBoolean);
-    function Write(const Buffer; Count: longint): longint; override;
-    function Read(var Buffer; Count: longint): longint; override;
-    function Seek(const Offset: int64; Origin: TSeekOrigin): int64; override;
+    constructor Create(AAssembler: TMessageAssembler);
+    procedure Add(const Piece: rawbytestring);
   end;
 
 // After a refusal part-way through, the API rules for sending it back: before
@@ -279,14 +276,13 @@ begin
   end;
 end;
 
-constructor TEventSink.Create(AAssembler: TMessageAssembler; ACancelled: PBoolean);
+constructor TEventReader.Create(AAssembler: TMessageAssembler);
 begin
   inherited Create;
   FAssembler := AAssembler;
-  FCancelled := ACancelled;
 end;
 
-procedure TEventSink.Line(const Text: string);
+procedure TEventReader.Line(const Text: string);
 begin
   if Text = '' then
   begin
@@ -306,19 +302,12 @@ begin
   end;
 end;
 
-function TEventSink.Write(const Buffer; Count: longint): longint;
+procedure TEventReader.Add(const Piece: rawbytestring);
 var
   EndAt: integer;
   Text: string;
 begin
-  if Assigned(FCancelled) and FCancelled^ then
-    raise EAbort.Create('');
-  if Count > 0 then
-  begin
-    SetLength(Text, Count);
-    Move(Buffer, Text[1], Count);
-    FBuffer := FBuffer + Text;
-  end;
+  FBuffer := FBuffer + Piece;
   EndAt := Pos(LINE_END, FBuffer);
   while EndAt > 0 do
   begin
@@ -329,17 +318,6 @@ begin
     Line(Text);
     EndAt := Pos(LINE_END, FBuffer);
   end;
-  Result := Count;
-end;
-
-function TEventSink.Read(var Buffer; Count: longint): longint;
-begin
-  Result := 0;
-end;
-
-function TEventSink.Seek(const Offset: int64; Origin: TSeekOrigin): int64;
-begin
-  Result := 0;
 end;
 
 end.

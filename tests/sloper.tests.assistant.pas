@@ -27,7 +27,7 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry, fpjson, Sloper.Tests.TestCase, Sloper.Assistant.Http,
-  Sloper.Assistant.Conversation;
+  Sloper.Assistant.Conversation, Sloper.Assistant.Asker;
 
 type
   // Answers each Post with the next scripted reply: a status and a body,
@@ -41,7 +41,7 @@ type
     CancelOn: integer;
     // The Retry-After given with an answer that is not a success
     RetryAfterSeconds: integer;
-    Conversation: TAssistantConversation;
+    Conversation: TAssistantAsker;
     constructor Create;
     destructor Destroy; override;
     procedure Reply(Status: integer; const Body: string);
@@ -51,7 +51,7 @@ type
   TTestAssistant = class(TOSTestCase)
   private
     FTransport: TScriptedTransport;
-    FConversation: TAssistantConversation;
+    FConversation: TAssistantAsker;
     FToolCalls: string;
     FShown: string;
     function RunTool(const ToolName: string; Input: TJSONObject; out IsError: boolean): TJSONArray;
@@ -120,6 +120,14 @@ type
     procedure TestLargePictureNotSent;
     // A failure as the API's error, the same text the MCP server gives
     procedure TestToolFailureContent;
+    // The steps with no transport: the caller sends, waits and runs each tool
+    procedure TestStepsToAnAnswer;
+    procedure TestStepWaitsBeforeATryAgain;
+    procedure TestStepStopBetweenTools;
+    // A step out of its place changes nothing
+    procedure TestStepOutOfPlace;
+    // A tool that raises leaves the question to the next one, history whole
+    procedure TestToolRaising;
     procedure TestSystemPrompt;
     procedure TestKeyFile;
     // A key file that cannot be removed says why, naming the file
@@ -260,7 +268,7 @@ end;
 procedure TTestAssistant.SetUp;
 begin
   FTransport := TScriptedTransport.Create;
-  FConversation := TAssistantConversation.Create(FTransport);
+  FConversation := TAssistantAsker.Create(FTransport);
   FTransport.Conversation := FConversation;
   FConversation.RetryDelayMs := 0;
   FConversation.OnTool := @RunTool;
@@ -278,6 +286,8 @@ function TTestAssistant.RunTool(const ToolName: string; Input: TJSONObject; out 
 begin
   FToolCalls := FToolCalls + ToolName + Input.AsJSON + ';';
   IsError := ToolName = 'fails';
+  if ToolName = 'raises' then
+    raise EInvalidOperation.Create('no window');
   // As the user pressing Stop while the tool runs
   if ToolName = 'stop' then
     FConversation.Cancel;
@@ -805,7 +815,7 @@ const
   OVERLOADED = '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}';
 
 // The content of the tool_result blocks of the last message
-function LastResults(Conversation: TAssistantConversation): TJSONArray;
+function LastResults(Conversation: TAssistantAsker): TJSONArray;
 begin
   Result := Conversation.Messages.Objects[Conversation.Messages.Count - 1].Arrays['content'];
 end;
@@ -988,14 +998,14 @@ end;
 procedure TTestAssistant.TestCreateForAnotherApp;
 var
   Transport: TScriptedTransport;
-  Conversation: TAssistantConversation;
+  Conversation: TAssistantAsker;
   Problem: string;
   Sent: TJSONObject;
   Evaluate: TApiMethod;
 begin
   AssertTrue(FindApiMethod('evaluate', Evaluate));
   Transport := TScriptedTransport.Create;
-  Conversation := TAssistantConversation.CreateFor(Transport, [Evaluate], 'Lay out the pieces.');
+  Conversation := TAssistantAsker.CreateFor(Transport, [Evaluate], 'Lay out the pieces.');
   try
     Transport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
     AssertTrue(Problem, Conversation.Ask('Hello', Problem));
@@ -1043,6 +1053,140 @@ begin
   AssertEquals(2, FConversation.Messages.Count);
   FConversation.Clear;
   AssertEquals('a new conversation', 0, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestStepsToAnAnswer;
+var
+  Conversation: TAssistantConversation;
+  Sent: TJSONObject;
+  Err: string;
+begin
+  Conversation := TAssistantConversation.Create;
+  try
+    Conversation.OnTool := @RunTool;
+    Conversation.OnText := @Shown;
+    AssertTrue('nothing asked', Conversation.Step = asFinished);
+    AssertTrue('send', Conversation.Start('Check') = asSend);
+    AssertTrue(Conversation.Request, ParseJSONObject(Conversation.Request, Sent, Err));
+    try
+      AssertEquals('Check', Sent.Arrays['messages'].Objects[0].Get('content', ''));
+    finally
+      FreeAndNil(Sent);
+    end;
+    Conversation.Receive(Start + TextBlock(0, 'Look') + ToolBlock(1, 'toolu_1', 'evaluate', '{}', '') +
+      ToolBlock(2, 'toolu_2', 'list_objects', '{}', '') + 'event: message_del');
+    AssertEquals('shown as it comes', 'Look', FShown);
+    Conversation.Receive(Copy(Finish('tool_use'), Length('event: message_del') + 1, MaxInt));
+    AssertTrue('first tool', Conversation.EndAnswer(200) = asTool);
+    AssertEquals('none run yet', '', FToolCalls);
+    AssertTrue('second tool', Conversation.RunTool = asTool);
+    AssertEquals('one at a time', 'evaluate{};', FToolCalls);
+    AssertEquals('results wait for the last', 2, Conversation.Messages.Count);
+    AssertTrue('send the results', Conversation.RunTool = asSend);
+    AssertEquals('results in one message', 2, Conversation.Messages.Objects[2].Arrays['content'].Count);
+    Conversation.Receive(Start + TextBlock(0, 'Fine') + Finish('end_turn'));
+    AssertTrue('ended', Conversation.EndAnswer(200) = asFinished);
+    AssertTrue('answered', Conversation.Answered);
+    AssertEquals('', Conversation.Problem);
+  finally
+    FreeAndNil(Conversation);
+  end;
+end;
+
+procedure TTestAssistant.TestStepWaitsBeforeATryAgain;
+const
+  DELAY_MS = 2000;
+var
+  Conversation: TAssistantConversation;
+begin
+  Conversation := TAssistantConversation.Create;
+  try
+    Conversation.RetryDelayMs := DELAY_MS;
+    Conversation.Start('Hello');
+    AssertTrue('busy', Conversation.EndAnswer(529, 'busy') = asWait);
+    AssertEquals('first', DELAY_MS, Conversation.WaitMs);
+    AssertTrue('busy again', Conversation.EndAnswer(529, 'busy') = asWait);
+    AssertEquals('longer', 2 * DELAY_MS, Conversation.WaitMs);
+    AssertTrue('a third time', Conversation.EndAnswer(429, 'busy', 7) = asWait);
+    AssertEquals('as the server says', 7000, Conversation.WaitMs);
+    AssertTrue('given up', Conversation.EndAnswer(529, 'busy') = asFinished);
+    AssertFalse('not answered', Conversation.Answered);
+    AssertEquals('taken back', 0, Conversation.Messages.Count);
+    Conversation.Start('Again');
+    Conversation.EndAnswer(529, 'busy');
+    Conversation.Receive(Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+    AssertTrue('ended', Conversation.EndAnswer(200) = asFinished);
+    AssertTrue('answered after a wait', Conversation.Answered);
+  finally
+    FreeAndNil(Conversation);
+  end;
+end;
+
+procedure TTestAssistant.TestStepStopBetweenTools;
+var
+  Conversation: TAssistantConversation;
+  Results: TJSONArray;
+begin
+  Conversation := TAssistantConversation.Create;
+  try
+    Conversation.OnTool := @RunTool;
+    Conversation.Start('Check');
+    Conversation.Receive(Start + ToolBlock(0, 'toolu_1', 'evaluate', '{}', '') + ToolBlock(1, 'toolu_2', 'delete', '{}', '') +
+      Finish('tool_use'));
+    Conversation.EndAnswer(200);
+    Conversation.RunTool;
+    AssertTrue('ended', Conversation.Stop = asFinished);
+    AssertEquals(rsAssistantStopped, Conversation.Problem);
+    AssertEquals('the second not run', 'evaluate{};', FToolCalls);
+    Results := Conversation.Messages.Objects[2].Arrays['content'];
+    AssertEquals('both answered', 2, Results.Count);
+    AssertFalse('the first ran', Results.Objects[0].Get('is_error', False));
+    AssertEquals(rsAssistantStoppedTool, Results.Objects[1].Get('content', ''));
+  finally
+    FreeAndNil(Conversation);
+  end;
+end;
+
+procedure TTestAssistant.TestStepOutOfPlace;
+var
+  Conversation: TAssistantConversation;
+begin
+  Conversation := TAssistantConversation.Create;
+  try
+    Conversation.Receive(Start);
+    AssertTrue('no answer awaited', Conversation.EndAnswer(200) = asFinished);
+    AssertTrue('no connection', Conversation.ConnectionLost('gone') = asFinished);
+    AssertTrue('no tool', Conversation.RunTool = asFinished);
+    AssertTrue('nothing to stop', Conversation.Stop = asFinished);
+    AssertEquals('no message', 0, Conversation.Messages.Count);
+    Conversation.Start('Hello');
+    AssertTrue('no tool yet', Conversation.RunTool = asSend);
+    Conversation.Clear;
+    AssertTrue('cleared', Conversation.Step = asFinished);
+  finally
+    FreeAndNil(Conversation);
+  end;
+end;
+
+procedure TTestAssistant.TestToolRaising;
+var
+  Problem: string;
+  Raised: boolean;
+begin
+  FTransport.Reply(200, Start + ToolBlock(0, 'toolu_1', 'raises', '{}', '') + Finish('tool_use'));
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  Raised := False;
+  try
+    FConversation.Ask('Do it', Problem);
+  except
+    on EInvalidOperation do
+      Raised := True;
+  end;
+  AssertTrue('raised to the caller', Raised);
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  AssertEquals('the tool answered as stopped', 'toolu_1',
+    FConversation.Messages.Objects[2].Arrays['content'].Objects[0].Get('tool_use_id', ''));
+  AssertEquals('question, tool, results with the next question, answer', 4, FConversation.Messages.Count);
 end;
 
 procedure TTestAssistant.TestSystemPrompt;

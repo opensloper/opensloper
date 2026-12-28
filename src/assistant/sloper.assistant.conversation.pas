@@ -18,7 +18,9 @@
 
 // A conversation with Claude about the open pattern: each question is sent
 // with the history, and Claude's tool calls, the Automation API methods, are
-// run until it answers. The history is only added to, pictures included, and
+// run until it answers. It is a machine of steps which never waits: the caller
+// sends each request, waits and gives the answer back, so it can run on a
+// thread (Sloper.Assistant.Asker) or where nothing may wait. The history is only added to, pictures included, and
 // each assistant message goes back exactly as it came: Claude's reasoning is
 // tied to all that was sent before it, and lost if any of that changes. The
 // tools and the system prompt are made from the program's own tables and stay
@@ -31,19 +33,38 @@ unit Sloper.Assistant.Conversation;
 interface
 
 uses
-  Classes, SysUtils, fpjson, Sloper.API.Methods, Sloper.Assistant.Http, Sloper.Assistant.Stream;
+  Classes, SysUtils, fpjson, Sloper.API.Methods, Sloper.Assistant.Stream;
 
 type
+  // What the caller does next: send Request and give the answer as it comes;
+  // the same after waiting WaitMs; run the next tool; or nothing, as the
+  // question has ended
+  TAssistantStep = (asSend, asWait, asTool, asFinished);
+
   // Runs one tool and gives the tool_result content; in the window, on the main thread
   TAssistantToolEvent = function(const ToolName: string; Input: TJSONObject; out IsError: boolean): TJSONArray of object;
   TAssistantNoteEvent = procedure(const Text: string) of object;
 
   TAssistantConversation = class
   private
-    FTransport: TAssistantTransport;
     FMessages, FTools: TJSONArray;
     FSystem: string;
-    FCancelled: boolean;
+    FStep: TAssistantStep;
+    FAnswered: boolean;
+    FProblem: string;
+    FWaitMs: integer;
+    // Requests this question has made, and tries of the one under way
+    FRequests, FTries: integer;
+    // The answer as it arrives; kept while its tools run
+    FAssembler: TMessageAssembler;
+    FReader: TEventReader;
+    // The answer's content, in the history, with the next block to look at for
+    // a tool and the results so far; the results are nil unless tools are running
+    FContent, FResults: TJSONArray;
+    FNextBlock: integer;
+    // The user turn the question joined, or nil, and the blocks added to it
+    FJoined: TJSONArray;
+    FJoinedBlocks: integer;
     FRetryDelayMs: integer;
     FSharesMeasurements: boolean;
     // The tools offered; the pattern's unless made for another app's
@@ -51,29 +72,52 @@ type
     FOnText: TAssistantTextEvent;
     FOnTool: TAssistantToolEvent;
     FOnNote: TAssistantNoteEvent;
-    function RequestBody: string;
-    // One request, retried while the API is busy; False with a message
-    function Exchange(Assembler: TMessageAssembler; out Problem: string): boolean;
-    function RunTools(Content: TJSONArray; Assembler: TMessageAssembler): TJSONArray;
-    function StoppedResults(Content: TJSONArray): TJSONArray;
-    procedure Wait(Milliseconds: integer);
+    procedure ExpectAnswer;
+    procedure DropAnswer;
+    function Finish(Answered: boolean; const Problem: string): TAssistantStep;
+    // The request came to nothing
+    function RequestFailed(const Problem: string): TAssistantStep;
+    // The answer is whole: into the history, and on to its tools
+    function TakeAnswer: TAssistantStep;
+    // Moves to the next tool_use of the answer; False when there is none
+    function FindTool: boolean;
+    function ToolResult(Use: TJSONObject): TJSONObject;
+    // Answers the tools not run as stopped, so the history stays whole
+    procedure StopTools;
     procedure SetSharesMeasurements(Value: boolean);
   public
-    // Takes over Transport; the tools and instructions are the design app's
-    constructor Create(ATransport: TAssistantTransport);
+    // The tools and instructions are the design app's
+    constructor Create;
     // For another app, as the publish and drape apps: its own methods as
     // tools and its own instructions
-    constructor CreateFor(ATransport: TAssistantTransport; const AMethods: TApiMethodArray; const ASystem: string);
+    constructor CreateFor(const AMethods: TApiMethodArray; const ASystem: string);
     destructor Destroy; override;
-    // Sends the user's message and runs Claude's tool calls until it answers;
-    // False with the reason when it stopped short
-    function Ask(const UserText: string; out Problem: string): boolean;
-    // From any thread: the request in progress stops at the next event
-    procedure Cancel;
+    // Asks a question. A step that does not fit where the conversation is,
+    // here and below, changes nothing.
+    function Start(const UserText: string): TAssistantStep;
+    // The body of the request to send, at asSend and after an asWait
+    function Request: string;
+    // A piece of a successful answer, as it arrives; cut anywhere
+    procedure Receive(const Piece: rawbytestring);
+    // The answer has ended, with its HTTP status; for one that is not a
+    // success, its text and the server's Retry-After in seconds, or 0
+    function EndAnswer(Status: integer; const ErrorText: string = ''; RetryAfter: integer = 0): TAssistantStep;
+    // The server could not be reached, or the connection was lost
+    function ConnectionLost(const Reason: string): TAssistantStep;
+    // Runs one tool, through OnTool
+    function RunTool: TAssistantStep;
+    // The user stopped the question
+    function Stop: TAssistantStep;
     // Starts a new conversation
     procedure Clear;
+    property Step: TAssistantStep read FStep;
+    // At asWait
+    property WaitMs: integer read FWaitMs;
+    // At asFinished: whether Claude answered, or why it stopped short
+    property Answered: boolean read FAnswered;
+    property Problem: string read FProblem;
     property Messages: TJSONArray read FMessages;
-    // Between retries; tests set 0
+    // Between retries, unless the server says how long; tests set 0
     property RetryDelayMs: integer read FRetryDelayMs write FRetryDelayMs;
     // False leaves out the tools that read or write measurement values; True
     // unless set. A change starts a new conversation, as the tools are other
@@ -168,7 +212,6 @@ const
   RETRIES = 3;
   DEFAULT_RETRY_MS = 2000;
   MS_PER_SECOND = 1000;
-  WAIT_STEP_MS = 100;
   HTTP_OK_LOW = 200;
   HTTP_OK_HIGH = 299;
   // How the API's message starts when the history has outgrown the model
@@ -281,10 +324,10 @@ begin
   Result := TJSONArray.Create([TJSONObject.Create(['type', 'text', 'text', FailureText(Failure)])]);
 end;
 
-constructor TAssistantConversation.Create(ATransport: TAssistantTransport);
+constructor TAssistantConversation.Create;
 begin
   inherited Create;
-  FTransport := ATransport;
+  FStep := asFinished;
   FMessages := TJSONArray.Create;
   FSharesMeasurements := True;
   FMethods := ApiMethods;
@@ -293,9 +336,9 @@ begin
   FRetryDelayMs := DEFAULT_RETRY_MS;
 end;
 
-constructor TAssistantConversation.CreateFor(ATransport: TAssistantTransport; const AMethods: TApiMethodArray; const ASystem: string);
+constructor TAssistantConversation.CreateFor(const AMethods: TApiMethodArray; const ASystem: string);
 begin
-  Create(ATransport);
+  Create;
   FMethods := AMethods;
   FreeAndNil(FTools);
   FTools := AssistantToolsFor(FMethods, FSharesMeasurements);
@@ -314,27 +357,26 @@ end;
 
 destructor TAssistantConversation.Destroy;
 begin
+  DropAnswer;
+  FreeAndNil(FResults);
   FreeAndNil(FMessages);
   FreeAndNil(FTools);
-  FreeAndNil(FTransport);
   inherited Destroy;
-end;
-
-procedure TAssistantConversation.Cancel;
-begin
-  FCancelled := True;
-  // A request waiting on the server ends now, not when data next comes
-  FTransport.Abort;
 end;
 
 procedure TAssistantConversation.Clear;
 begin
+  DropAnswer;
+  FreeAndNil(FResults);
+  FContent := nil;
+  FJoined := nil;
+  FStep := asFinished;
   FMessages.Clear;
 end;
 
 // Automatic caching puts the breakpoint on the last block, so the tools, the
 // system prompt and the history before this turn are read from the cache
-function TAssistantConversation.RequestBody: string;
+function TAssistantConversation.Request: string;
 var
   Body: TJSONObject;
 begin
@@ -353,99 +395,6 @@ begin
   end;
 end;
 
-procedure TAssistantConversation.Wait(Milliseconds: integer);
-var
-  Waited: integer;
-begin
-  Waited := 0;
-  while (Waited < Milliseconds) and not FCancelled do
-  begin
-    Sleep(WAIT_STEP_MS);
-    Inc(Waited, WAIT_STEP_MS);
-  end;
-end;
-
-function TAssistantConversation.Exchange(Assembler: TMessageAssembler; out Problem: string): boolean;
-var
-  Sink: TEventSink;
-  Status, RetryAfter, Attempt: integer;
-  ErrorText, Body: string;
-  Reply: TJSONObject;
-begin
-  Problem := '';
-  Body := RequestBody;
-  for Attempt := 0 to RETRIES do
-  begin
-    Sink := TEventSink.Create(Assembler, @FCancelled);
-    try
-      try
-        Status := FTransport.Post(Body, Sink, ErrorText, RetryAfter);
-      except
-        on EAbort do
-        begin
-          Problem := rsAssistantStopped;
-          Exit(False);
-        end;
-        on Failure: Exception do
-        begin
-          // Stop shuts the connection down, which fails the request
-          if FCancelled then
-            Problem := rsAssistantStopped
-          else
-            Problem := Format(rsAssistantNetwork, [Failure.Message]);
-          Exit(False);
-        end;
-      end;
-    finally
-      FreeAndNil(Sink);
-    end;
-    if (Status >= HTTP_OK_LOW) and (Status <= HTTP_OK_HIGH) then
-    begin
-      Result := (Assembler.ErrorText = '') and Assembler.Finished;
-      if Assembler.ErrorText <> '' then
-        Problem := Assembler.ErrorText
-      else if not Result then
-        Problem := rsAssistantCutOff;
-      Exit;
-    end;
-    if Status = HTTP_UNAUTHORIZED then
-    begin
-      Problem := rsAssistantNoKey;
-      Exit(False);
-    end;
-    // Only an answer that came to nothing is retried
-    if ((Status = HTTP_TOO_MANY) or (Status >= HTTP_SERVER_ERROR)) and (Attempt < RETRIES) and not FCancelled then
-    begin
-      if Assigned(FOnNote) then
-        FOnNote(rsAssistantBusy);
-      if RetryAfter > 0 then
-        Wait(RetryAfter * MS_PER_SECOND)
-      else
-        Wait(FRetryDelayMs shl Attempt);
-      if FCancelled then
-      begin
-        Problem := rsAssistantStopped;
-        Exit(False);
-      end;
-      Continue;
-    end;
-    // The API's own message says what was wrong
-    if ParseJSONObject(ErrorText, Reply, Problem) then
-    try
-      if Assigned(Reply.Find('error')) and (Reply.Find('error').JSONType = jtObject) then
-        ErrorText := Reply.Objects['error'].Get('message', ErrorText);
-    finally
-      FreeAndNil(Reply);
-    end;
-    if (Status = HTTP_TOO_LARGE) or ((Status = HTTP_BAD_REQUEST) and AnsiStartsText(PROMPT_TOO_LONG, ErrorText)) then
-      Problem := rsAssistantConversationTooLong
-    else
-      Problem := Format(rsAssistantHttp, [Status, ErrorText]);
-    Exit(False);
-  end;
-  Result := False;
-end;
-
 // What Claude is told when a tool's input did not parse: {"INVALID_JSON": the input}
 function InvalidJSONText(const Raw: string): string;
 var
@@ -459,163 +408,240 @@ begin
   end;
 end;
 
-// A tool_result for each tool_use, all in one user message as the API wants
-function TAssistantConversation.RunTools(Content: TJSONArray; Assembler: TMessageAssembler): TJSONArray;
-var
-  Index: integer;
-  Use, Input: TJSONObject;
-  Output: TJSONArray;
-  IsError: boolean;
-  ToolResult: TJSONObject;
+procedure TAssistantConversation.DropAnswer;
 begin
-  Result := TJSONArray.Create;
-  for Index := 0 to Content.Count - 1 do
-  begin
-    if (Content.Items[Index].JSONType <> jtObject) or (Content.Objects[Index].Get('type', '') <> 'tool_use') then
-      Continue;
-    Use := Content.Objects[Index];
-    ToolResult := TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Use.Get('id', '')]);
-    Result.Add(ToolResult);
-    if FCancelled then
-    begin
-      ToolResult.Add('content', rsAssistantStoppedTool);
-      ToolResult.Add('is_error', True);
-      Continue;
-    end;
-    if Assembler.InvalidInput(Use.Get('id', '')) <> '' then
-    begin
-      ToolResult.Add('content', InvalidJSONText(Assembler.InvalidInput(Use.Get('id', ''))));
-      ToolResult.Add('is_error', True);
-      Continue;
-    end;
-    Input := nil;
-    if Assigned(Use.Find('input')) and (Use.Find('input').JSONType = jtObject) then
-      Input := Use.Objects['input'];
-    if not Assigned(Input) then
-    begin
-      ToolResult.Add('content', rsAssistantBadInput);
-      ToolResult.Add('is_error', True);
-      Continue;
-    end;
-    IsError := False;
-    if not Assigned(FOnTool) then
-    begin
-      ToolResult.Add('content', rsAssistantBadInput);
-      ToolResult.Add('is_error', True);
-      Continue;
-    end;
-    Output := FOnTool(Use.Get('name', ''), Input, IsError);
-    ToolResult.Add('content', Output);
-    if IsError then
-      ToolResult.Add('is_error', True);
-  end;
+  FreeAndNil(FReader);
+  FreeAndNil(FAssembler);
 end;
 
-function TAssistantConversation.StoppedResults(Content: TJSONArray): TJSONArray;
-var
-  Index: integer;
+procedure TAssistantConversation.ExpectAnswer;
 begin
-  Result := TJSONArray.Create;
-  for Index := 0 to Content.Count - 1 do
-    if (Content.Items[Index].JSONType = jtObject) and (Content.Objects[Index].Get('type', '') = 'tool_use') then
-      Result.Add(TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Content.Objects[Index].Get('id', ''),
-        'content', rsAssistantStoppedTool, 'is_error', True]));
+  DropAnswer;
+  FAssembler := TMessageAssembler.Create;
+  FAssembler.OnText := FOnText;
+  FReader := TEventReader.Create(FAssembler);
 end;
 
-function TAssistantConversation.Ask(const UserText: string; out Problem: string): boolean;
-var
-  Step, Added: integer;
-  Assembler: TMessageAssembler;
-  Content, Results, Joined: TJSONArray;
-  StopReason: string;
+function TAssistantConversation.Finish(Answered: boolean; const Problem: string): TAssistantStep;
 begin
-  Problem := '';
-  FCancelled := False;
+  // Before the answer goes: Problem may be its own error text
+  FProblem := Problem;
+  FAnswered := Answered;
+  DropAnswer;
+  FContent := nil;
+  FJoined := nil;
+  FStep := asFinished;
+  Result := FStep;
+end;
+
+function TAssistantConversation.Start(const UserText: string): TAssistantStep;
+begin
+  // As after a tool that raised, whose question never ended
+  if FStep <> asFinished then
+    Stop;
   // A question that did not finish ends the history on a user turn, its
   // tools' results, which really ran; the next question joins that turn
   // saying so, as two user turns in a row would be read as one request
-  Joined := nil;
+  FJoined := nil;
+  FJoinedBlocks := 0;
   if (FMessages.Count > 0) and (FMessages.Objects[FMessages.Count - 1].Get('role', '') = 'user') and
     (FMessages.Objects[FMessages.Count - 1].Find('content') is TJSONArray) then
-    Joined := TJSONArray(FMessages.Objects[FMessages.Count - 1].Find('content'));
-  Added := 0;
-  if Assigned(Joined) then
+    FJoined := TJSONArray(FMessages.Objects[FMessages.Count - 1].Find('content'));
+  if Assigned(FJoined) then
   begin
-    Joined.Add(TJSONObject.Create(['type', 'text', 'text', rsAssistantPreviousStopped]));
-    Joined.Add(TJSONObject.Create(['type', 'text', 'text', UserText]));
-    Added := 2;
+    FJoined.Add(TJSONObject.Create(['type', 'text', 'text', rsAssistantPreviousStopped]));
+    FJoined.Add(TJSONObject.Create(['type', 'text', 'text', UserText]));
+    FJoinedBlocks := 2;
   end
   else
     FMessages.Add(TJSONObject.Create(['role', 'user', 'content', UserText]));
-  for Step := 1 to ASSISTANT_MAX_STEPS do
+  FAnswered := False;
+  FProblem := '';
+  FRequests := 1;
+  FTries := 1;
+  ExpectAnswer;
+  FStep := asSend;
+  Result := FStep;
+end;
+
+procedure TAssistantConversation.Receive(const Piece: rawbytestring);
+begin
+  if FStep in [asSend, asWait] then
+    FReader.Add(Piece);
+end;
+
+function TAssistantConversation.RequestFailed(const Problem: string): TAssistantStep;
+begin
+  // Nothing was done, so the question is taken back: the history is as it
+  // was, and a question the user stopped is not asked again
+  if (FRequests = 1) and Assigned(FJoined) then
+    while FJoinedBlocks > 0 do
+    begin
+      FJoined.Delete(FJoined.Count - 1);
+      Dec(FJoinedBlocks);
+    end
+  else if FRequests = 1 then
+    FMessages.Delete(FMessages.Count - 1);
+  Result := Finish(False, Problem);
+end;
+
+function TAssistantConversation.EndAnswer(Status: integer; const ErrorText: string; RetryAfter: integer): TAssistantStep;
+var
+  Reply: TJSONObject;
+  Said, Err: string;
+begin
+  if not (FStep in [asSend, asWait]) then
+    Exit(FStep);
+  if (Status >= HTTP_OK_LOW) and (Status <= HTTP_OK_HIGH) then
   begin
-    Assembler := TMessageAssembler.Create;
-    try
-      Assembler.OnText := FOnText;
-      if not Exchange(Assembler, Problem) then
-      begin
-        // Nothing was done, so the question is taken back: the history is
-        // as it was, and a question the user stopped is not asked again
-        if (Step = 1) and Assigned(Joined) then
-          while Added > 0 do
-          begin
-            Joined.Delete(Joined.Count - 1);
-            Dec(Added);
-          end
-        else if Step = 1 then
-          FMessages.Delete(FMessages.Count - 1);
-        Exit(False);
-      end;
-      StopReason := Assembler.StopReason;
-      Content := Assembler.TakeContent;
-      DropBeforeFallback(Content);
-      FMessages.Add(TJSONObject.Create(['role', 'assistant', 'content', Content]));
-      case StopReason of
-        'tool_use':
-        begin
-          Results := RunTools(Content, Assembler);
-          FMessages.Add(TJSONObject.Create(['role', 'user', 'content', Results]));
-          if FCancelled then
-          begin
-            Problem := rsAssistantStopped;
-            Exit(False);
-          end;
-        end;
-        'end_turn', 'stop_sequence': Exit(True);
-        'refusal', 'max_tokens', 'model_context_window_exceeded':
-        begin
-          // A cut-off turn's tools never run, but the history stays whole
-          Results := StoppedResults(Content);
-          if Results.Count > 0 then
-            FMessages.Add(TJSONObject.Create(['role', 'user', 'content', Results]))
-          else
-            FreeAndNil(Results);
-          if StopReason = 'refusal' then
-            Problem := rsAssistantDeclined
-          else if StopReason = 'model_context_window_exceeded' then
-            Problem := rsAssistantConversationTooLong
-          else
-            Problem := rsAssistantTooLong;
-          Exit(False);
-        end;
-        else
-        begin
-          // A stop reason this loop does not know: the turn ends, and its
-          // tools, not run, are answered as stopped so the history stays valid
-          Results := StoppedResults(Content);
-          if Results.Count > 0 then
-            FMessages.Add(TJSONObject.Create(['role', 'user', 'content', Results]))
-          else
-            FreeAndNil(Results);
-          Exit(True);
-        end;
-      end;
-    finally
-      FreeAndNil(Assembler);
-    end;
+    if FAssembler.ErrorText <> '' then
+      Exit(RequestFailed(FAssembler.ErrorText));
+    if not FAssembler.Finished then
+      Exit(RequestFailed(rsAssistantCutOff));
+    Exit(TakeAnswer);
   end;
-  Problem := Format(rsAssistantTooManySteps, [ASSISTANT_MAX_STEPS]);
+  if Status = HTTP_UNAUTHORIZED then
+    Exit(RequestFailed(rsAssistantNoKey));
+  // Only an answer that came to nothing is retried
+  if ((Status = HTTP_TOO_MANY) or (Status >= HTTP_SERVER_ERROR)) and (FTries <= RETRIES) then
+  begin
+    if RetryAfter > 0 then
+      FWaitMs := RetryAfter * MS_PER_SECOND
+    else
+      FWaitMs := FRetryDelayMs shl (FTries - 1);
+    Inc(FTries);
+    ExpectAnswer;
+    FStep := asWait;
+    if Assigned(FOnNote) then
+      FOnNote(rsAssistantBusy);
+    Exit(FStep);
+  end;
+  // The API's own message says what was wrong
+  Said := ErrorText;
+  if ParseJSONObject(ErrorText, Reply, Err) then
+  try
+    if Assigned(Reply.Find('error')) and (Reply.Find('error').JSONType = jtObject) then
+      Said := Reply.Objects['error'].Get('message', ErrorText);
+  finally
+    FreeAndNil(Reply);
+  end;
+  if (Status = HTTP_TOO_LARGE) or ((Status = HTTP_BAD_REQUEST) and AnsiStartsText(PROMPT_TOO_LONG, Said)) then
+    Result := RequestFailed(rsAssistantConversationTooLong)
+  else
+    Result := RequestFailed(Format(rsAssistantHttp, [Status, Said]));
+end;
+
+function TAssistantConversation.ConnectionLost(const Reason: string): TAssistantStep;
+begin
+  if not (FStep in [asSend, asWait]) then
+    Exit(FStep);
+  Result := RequestFailed(Format(rsAssistantNetwork, [Reason]));
+end;
+
+function TAssistantConversation.TakeAnswer: TAssistantStep;
+begin
+  FContent := FAssembler.TakeContent;
+  DropBeforeFallback(FContent);
+  FMessages.Add(TJSONObject.Create(['role', 'assistant', 'content', FContent]));
+  FResults := TJSONArray.Create;
+  FNextBlock := 0;
+  if (FAssembler.StopReason = 'tool_use') and FindTool then
+  begin
+    FStep := asTool;
+    Exit(FStep);
+  end;
+  // A cut-off turn's tools never run, nor those of a stop reason unknown
+  // here, which ends the question
+  StopTools;
+  case FAssembler.StopReason of
+    'refusal': Result := Finish(False, rsAssistantDeclined);
+    'max_tokens': Result := Finish(False, rsAssistantTooLong);
+    'model_context_window_exceeded': Result := Finish(False, rsAssistantConversationTooLong);
+    else
+      Result := Finish(True, '');
+  end;
+end;
+
+function TAssistantConversation.FindTool: boolean;
+begin
+  while FNextBlock < FContent.Count do
+  begin
+    if (FContent.Items[FNextBlock].JSONType = jtObject) and (FContent.Objects[FNextBlock].Get('type', '') = 'tool_use') then
+      Exit(True);
+    Inc(FNextBlock);
+  end;
   Result := False;
+end;
+
+// The tool_result for Use, once it has run or been refused
+function TAssistantConversation.ToolResult(Use: TJSONObject): TJSONObject;
+var
+  Id: string;
+  Output: TJSONArray;
+  IsError: boolean;
+begin
+  Id := Use.Get('id', '');
+  if FAssembler.InvalidInput(Id) <> '' then
+    Exit(TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Id, 'content', InvalidJSONText(FAssembler.InvalidInput(Id)),
+      'is_error', True]));
+  if not Assigned(FOnTool) or not Assigned(Use.Find('input')) or (Use.Find('input').JSONType <> jtObject) then
+    Exit(TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Id, 'content', rsAssistantBadInput, 'is_error', True]));
+  IsError := False;
+  Output := FOnTool(Use.Get('name', ''), Use.Objects['input'], IsError);
+  Result := TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Id, 'content', Output]);
+  if IsError then
+    Result.Add('is_error', True);
+end;
+
+function TAssistantConversation.RunTool: TAssistantStep;
+begin
+  if FStep <> asTool then
+    Exit(FStep);
+  FResults.Add(ToolResult(FContent.Objects[FNextBlock]));
+  Inc(FNextBlock);
+  if FindTool then
+    Exit(FStep);
+  // A result for each tool_use, all in one user message as the API wants
+  StopTools;
+  if FRequests >= ASSISTANT_MAX_STEPS then
+    Exit(Finish(False, Format(rsAssistantTooManySteps, [ASSISTANT_MAX_STEPS])));
+  Inc(FRequests);
+  FTries := 1;
+  ExpectAnswer;
+  FStep := asSend;
+  Result := FStep;
+end;
+
+procedure TAssistantConversation.StopTools;
+begin
+  while FindTool do
+  begin
+    FResults.Add(TJSONObject.Create(['type', 'tool_result', 'tool_use_id', FContent.Objects[FNextBlock].Get('id', ''),
+      'content', rsAssistantStoppedTool, 'is_error', True]));
+    Inc(FNextBlock);
+  end;
+  if FResults.Count > 0 then
+  begin
+    // The history's now
+    FMessages.Add(TJSONObject.Create(['role', 'user', 'content', FResults]));
+    FResults := nil;
+  end
+  else
+    FreeAndNil(FResults);
+end;
+
+function TAssistantConversation.Stop: TAssistantStep;
+begin
+  case FStep of
+    asSend, asWait: Result := RequestFailed(rsAssistantStopped);
+    asTool:
+    begin
+      StopTools;
+      Result := Finish(False, rsAssistantStopped);
+    end;
+    else
+      Result := FStep;
+  end;
 end;
 
 end.
