@@ -67,6 +67,7 @@ type
     FApi: TApiServer;
     FWindowState: TApiWindowState;
     function ConfirmWrite(const Path: string): boolean;
+    function ConfirmRead(const Path: string): boolean;
   public
     constructor Create(ADocument: TPatternDocument);
     destructor Destroy; override;
@@ -408,11 +409,17 @@ begin
   FApi.OpensFiles := False;
   FApi.WithholdsFiles := True;
   FApi.OnConfirmWrite := @ConfirmWrite;
+  FApi.OnConfirmRead := @ConfirmRead;
 end;
 
 function TPatternAssistantHost.ConfirmWrite(const Path: string): boolean;
 begin
   Result := ConfirmAssistantWrite(FDocument, rsAssistantWho, Path);
+end;
+
+function TPatternAssistantHost.ConfirmRead(const Path: string): boolean;
+begin
+  Result := ConfirmAssistantRead(FDocument, rsAssistantWho, Path);
 end;
 
 function TPatternAssistantHost.CallTool(const ToolName: string; Input: TJSONObject; SharesMeasurements: boolean): TJSONData;

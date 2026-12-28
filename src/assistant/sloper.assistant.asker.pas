@@ -55,9 +55,13 @@ type
 implementation
 
 const
+  HTTP_OK = 200;
   WAIT_STEP_MS = 100;
 
 type
+  // Ends a request whose answer cannot be read
+  EBadAnswer = class(Exception);
+
   // A stream the transport writes the answer into: each piece goes to the
   // conversation, unless the user has stopped it, which raises EAbort
   TAnswerSink = class(TStream)
@@ -89,6 +93,8 @@ begin
     Move(Buffer, Piece[1], Count);
   end;
   FAsker.Receive(Piece);
+  if FAsker.BadAnswer then
+    raise EBadAnswer.Create('');
   Result := Count;
 end;
 
@@ -153,6 +159,12 @@ begin
       on EAbort do
       begin
         Stop;
+        Exit;
+      end;
+      // The conversation knows what was wrong with it
+      on EBadAnswer do
+      begin
+        EndAnswer(HTTP_OK, '', 0);
         Exit;
       end;
       on Failure: Exception do

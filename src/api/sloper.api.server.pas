@@ -54,8 +54,11 @@ type
     function HandleLine(const Line: string): string; virtual; abstract;
   end;
 
-  // Asked before a file is written; False refuses the call
-  TApiConfirmWrite = function(const Path: string): boolean of object;
+  // Asked before a file is read or written; False refuses the call
+  TApiConfirmFile = function(const Path: string): boolean of object;
+  // What to ask the user before an assistant writes a file: nothing, or
+  // because it is outside the pattern's folder, or another file already there
+  TApiFileQuestion = (fqNone, fqOutside, fqReplace);
   // The design window's state for ui_state
   TApiWindowState = function: TJSONObject of object;
 
@@ -67,7 +70,7 @@ type
     FOpensFiles: boolean;
     FWithholdsFiles: boolean;
     FSharesMeasurements: boolean;
-    FOnConfirmWrite: TApiConfirmWrite;
+    FOnConfirmWrite, FOnConfirmRead: TApiConfirmFile;
     FOnWindowState: TApiWindowState;
     // The call's change was opened by Reference, to give a repeat point its
     // ID; the method's own BeginChange takes it over
@@ -75,6 +78,10 @@ type
     // The document's Generation when the client last heard from it
     FGeneration: integer;
     procedure ConfirmWrite(const Path: string);
+    procedure ConfirmRead(const Path: string);
+    // Refuses, for a client that files are withheld from, a file that is not
+    // in FormatWanted, as the reason it could not be read would quote it
+    procedure CheckReadable(const Path, FormatWanted: string);
     // As a reply gives them: in full, or with WithholdsFiles the pattern by
     // its file name alone and the measurement file not at all
     function ShownPatternPath(const Path: string): string;
@@ -206,10 +213,18 @@ type
     // False refuses get_measurements and set_measurement, as the user chose
     // in the preferences; True unless set
     property SharesMeasurements: boolean read FSharesMeasurements write FSharesMeasurements;
-    property OnConfirmWrite: TApiConfirmWrite read FOnConfirmWrite write FOnConfirmWrite;
+    property OnConfirmWrite: TApiConfirmFile read FOnConfirmWrite write FOnConfirmWrite;
+    // Before a pattern to import from or a layout to export is read
+    property OnConfirmRead: TApiConfirmFile read FOnConfirmRead write FOnConfirmRead;
     // Answers ui_state; without it ui_state is refused
     property OnWindowState: TApiWindowState read FOnWindowState write FOnWindowState;
   end;
+
+// Whether Path is in the folder of the pattern open in Document. Only the
+// names are compared: looking for the file could already sign in to a network
+// share that the path names.
+function BesidePattern(Document: TPatternDocument; const Path: string): boolean;
+function WriteQuestion(Document: TPatternDocument; const Path: string): TApiFileQuestion;
 
 // An object as a selection lists it: its id, name and type
 function NodeReference(Node: TEvalNode): TJSONObject;
@@ -324,6 +339,8 @@ resourcestring
   rsApiOpenInWindow = 'Patterns are opened in the design window, not through the API; this works on the pattern open there';
   rsApiMeasurementsInWindow = 'The measurement file is chosen in the design window, not through the API';
   rsApiWriteDeclined = 'The user did not allow writing %s';
+  rsApiReadDeclined = 'The user did not allow reading %s';
+  rsApiNotReadable = '%s could not be read as a pattern or layout file';
   rsApiPatternReplaced = 'Another pattern is open now, so IDs and names from before may mean other objects; ' +
     'look again with ui_state and list_objects';
   rsApiExportExists = '%s already exists; give "overwrite": true to replace it';
@@ -718,6 +735,39 @@ begin
   FDocument.BeginChange(FChangePrefix + Description, CheckLocks);
 end;
 
+// Whether the file is of the format wanted, by its "format" member
+function IsFileOf(const Path, FormatWanted: string): boolean;
+var
+  Text, Err, FormatName: string;
+  Root: TJSONObject;
+begin
+  Result := False;
+  if not ReadTextFile(Path, Text, Err) or not ParseJSONObject(Text, Root, Err) then
+    Exit;
+  try
+    Result := GetJSONString(Root, 'format', FormatName) and (FormatName = FormatWanted);
+  finally
+    FreeAndNil(Root);
+  end;
+end;
+
+function BesidePattern(Document: TPatternDocument; const Path: string): boolean;
+begin
+  Result := (Document.FileName <> '') and SameFileName(ExtractFileDir(ExpandFileName(Document.FileName)),
+    ExtractFileDir(ExpandFileName(Path)));
+end;
+
+function WriteQuestion(Document: TPatternDocument; const Path: string): TApiFileQuestion;
+begin
+  if not BesidePattern(Document, Path) then
+    Result := fqOutside
+  else if SameFileName(ExpandFileName(Path), ExpandFileName(Document.FileName)) or
+    SameFileName(ExpandFileName(Path), ExpandFileName(Document.MeasurementPath)) or not FileExists(Path) then
+    Result := fqNone
+  else
+    Result := fqReplace;
+end;
+
 procedure TApiServer.EndChange;
 begin
   FDocument.EndChange;
@@ -739,6 +789,18 @@ begin
   else
     Shown := ExtractFileName(Path);
   raise EApiError.Create(RPC_REFUSED, Format(rsApiWriteDeclined, [Shown]));
+end;
+
+procedure TApiServer.ConfirmRead(const Path: string);
+begin
+  if Assigned(FOnConfirmRead) and not FOnConfirmRead(ExpandFileName(Path)) then
+    raise EApiError.Create(RPC_REFUSED, Format(rsApiReadDeclined, [ShownPatternPath(Path)]));
+end;
+
+procedure TApiServer.CheckReadable(const Path, FormatWanted: string);
+begin
+  if FWithholdsFiles and not IsFileOf(Path, FormatWanted) then
+    raise EApiError.Create(RPC_REFUSED, Format(rsApiNotReadable, [ExtractFileName(Path)]));
 end;
 
 function TApiServer.ShownPatternPath(const Path: string): string;
@@ -1098,32 +1160,6 @@ begin
   end;
 end;
 
-// Whether the file holds a pattern, by its "format" member
-function IsPatternFile(const Path: string): boolean;
-var
-  Text, Err, FormatName: string;
-  Root: TJSONObject;
-begin
-  Result := False;
-  if not ReadTextFile(Path, Text, Err) or not ParseJSONObject(Text, Root, Err) then
-    Exit;
-  try
-    Result := GetJSONString(Root, 'format', FormatName) and (FormatName = PATTERN_FORMAT);
-  finally
-    FreeAndNil(Root);
-  end;
-end;
-
-// A client may be steered by text in a shared pattern, so the API writes only
-// .sloper files and replaces only a file that already holds a pattern
-procedure CheckPatternTarget(const Path: string);
-begin
-  if not SameText(ExtractFileExt(Path), PATTERN_FILE_EXT) then
-    raise EApiError.Create(RPC_REFUSED, Format(rsApiSaveExtension, [ExtractFileName(Path)]));
-  if FileExists(Path) and not IsPatternFile(Path) then
-    raise EApiError.Create(RPC_REFUSED, Format(rsApiNotAPattern, [ExtractFileName(Path)]));
-end;
-
 // Checks a file's text as opensloper-cli validate --json does; the document
 // is not touched
 function TApiServer.DoValidate(Params: TJSONObject): TJSONData;
@@ -1142,9 +1178,12 @@ begin
     TJSONObject(Result).Add('problems', TJSONArray.Create([Err]));
 end;
 
+// A client may be steered by text in a shared pattern, so the API writes only
+// .sloper files and replaces only a file that already holds a pattern
 function TApiServer.DoSave(Params: TJSONObject): TJSONData;
 var
   Err, Path, Text: string;
+  Outside: boolean;
 begin
   if BooleanParam(Params, 'text') then
   begin
@@ -1160,8 +1199,16 @@ begin
     Path := FDocument.FileName;
   if Path = '' then
     raise EApiError.Create(RPC_REFUSED, rsApiNoFileName);
-  CheckPatternTarget(Path);
-  ConfirmWrite(Path);
+  if not SameText(ExtractFileExt(Path), PATTERN_FILE_EXT) then
+    raise EApiError.Create(RPC_REFUSED, Format(rsApiSaveExtension, [ExtractFileName(Path)]));
+  // Outside the pattern's folder, asked before the file is looked for
+  Outside := not BesidePattern(FDocument, Path);
+  if Outside then
+    ConfirmWrite(Path);
+  if FileExists(Path) and not IsFileOf(Path, PATTERN_FORMAT) then
+    raise EApiError.Create(RPC_REFUSED, Format(rsApiNotAPattern, [ExtractFileName(Path)]));
+  if not Outside then
+    ConfirmWrite(Path);
   if not FDocument.SaveToFile(Path, Err) then
     raise EApiError.Create(RPC_REFUSED, Err);
   Result := DocumentInfo;
@@ -1616,6 +1663,11 @@ begin
   Text := OptionalString(Params, 'text');
   if (Path = '') = not HasText then
     raise EApiError.Create(RPC_INVALID_PARAMS, rsApiPathOrText);
+  if not HasText then
+  begin
+    ConfirmRead(Path);
+    CheckReadable(Path, PATTERN_FORMAT);
+  end;
   BeginChange(rsApiImportVariablesChange);
   if HasText then
     Done := ImportVariablesFromText(FDocument.Pattern, Text, Imported, Reason)
@@ -3277,6 +3329,7 @@ var
   Chosen: TExportFormat;
   Layout: TLayout;
   Reply: TJSONObject;
+  Outside: boolean;
 begin
   LayoutFile := RequireString(Params, 'layout');
   Target := RequireString(Params, 'path');
@@ -3285,11 +3338,18 @@ begin
   // So an export cannot be written over a file of another kind
   if not SameText(ExtractFileExt(Target), EXPORT_EXTENSIONS[Chosen]) then
     raise EApiError.Create(RPC_REFUSED, Format(rsApiExportExtension, [EXPORT_NAMES[Chosen], EXPORT_EXTENSIONS[Chosen]]));
+  // As for save
+  Outside := not BesidePattern(FDocument, Target);
+  if Outside then
+    ConfirmWrite(Target);
   // Nor over one of the same kind that may not be an export: a client steered
   // by a shared pattern could otherwise replace any PDF it can name
   if FileExists(Target) and not BooleanParam(Params, 'overwrite') then
     raise EApiError.Create(RPC_REFUSED, Format(rsApiExportExists, [Target]));
-  ConfirmWrite(Target);
+  if not Outside then
+    ConfirmWrite(Target);
+  ConfirmRead(LayoutFile);
+  CheckReadable(LayoutFile, LAYOUT_FORMAT);
   Layout := TLayout.Create;
   try
     if not Layout.LoadFromFile(LayoutFile, Err) then

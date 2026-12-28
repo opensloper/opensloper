@@ -42,7 +42,7 @@ type
     FFinished: boolean;
     // For each block, whether its end came
     FEnded: array of boolean;
-    FHostEnded: boolean;
+    FHostEnded, FBroken: boolean;
     FHostMessage: string;
     FInvalidInputs: TStringList;
     FOnText: TAssistantTextEvent;
@@ -53,6 +53,9 @@ type
   public
     constructor Create;
     destructor Destroy; override;
+    // Ends the answer as one that cannot be read: ErrorText says so, and
+    // whatever else comes is left out
+    procedure Refuse;
     // One event's data; unknown events are ignored
     procedure Event(const EventName, Data: string);
     // The content, which the caller takes over
@@ -67,12 +70,14 @@ type
     // message_stop came: the message is whole. A stream that ends without it
     // was cut off, and its blocks may be part-written
     property Finished: boolean read FFinished;
+    // Refuse was called, so no more of it is wanted
+    property Broken: boolean read FBroken;
     // The host ended the answer at a limit of its own, before it was whole
     property HostEnded: boolean read FHostEnded;
     // The host's words for it, or ''
     property HostMessage: string read FHostMessage;
     property Model: string read FModel;
-    // An error event's message, or ''
+    // An error event's message on one line, or ''
     property ErrorText: string read FErrorText;
     // Text as it streams, for showing
     property OnText: TAssistantTextEvent read FOnText write FOnText;
@@ -84,12 +89,20 @@ type
   private
     FAssembler: TMessageAssembler;
     FBuffer: rawbytestring;
+    FTaken: int64;
     FEventName, FData: string;
     procedure Line(const Text: string);
   public
     constructor Create(AAssembler: TMessageAssembler);
     procedure Add(const Piece: rawbytestring);
   end;
+
+const
+  // The longest answer taken, in bytes as streamed: far over what a model writes
+  ANSWER_LIMIT = 32 * 1024 * 1024;
+
+resourcestring
+  rsAssistantBadAnswer = 'The answer could not be read, so it was stopped.';
 
 // After a refusal part-way through, the API rules for sending it back: before
 // the last fallback block, thinking, tool_use and unpaired server tool blocks
@@ -173,13 +186,19 @@ begin
   Result := FContent.Objects[Index];
 end;
 
+procedure TMessageAssembler.Refuse;
+begin
+  FBroken := True;
+  FErrorText := rsAssistantBadAnswer;
+end;
+
 procedure TMessageAssembler.Event(const EventName, Data: string);
 var
   Item: TJSONObject;
   Err, EventType: string;
   Part: TJSONData;
 begin
-  if not ParseJSONObject(Data, Item, Err) then
+  if FBroken or not ParseJSONObject(Data, Item, Err) then
     Exit;
   try
     EventType := Item.Get('type', EventName);
@@ -212,6 +231,7 @@ begin
           FErrorText := TJSONObject(Part).Get('message', Data)
         else
           FErrorText := Data;
+        FErrorText := HostText(FErrorText);
       end;
     end;
   finally
@@ -228,8 +248,12 @@ begin
   Started := Event.Find('content_block');
   if not Assigned(Started) or (Started.JSONType <> jtObject) then
     Exit;
-  while FContent.Count < Index do
-    FContent.Add(TJSONObject.Create);
+  // Blocks come in order, so a gap would only be filled up for nothing
+  if (Index < 0) or (Index > FContent.Count) then
+  begin
+    Refuse;
+    Exit;
+  end;
   if Index < FContent.Count then
     FContent.Delete(Index);
   FContent.Insert(Index, Started.Clone);
@@ -363,6 +387,14 @@ var
   EndAt: integer;
   Text: string;
 begin
+  Inc(FTaken, Length(Piece));
+  if FTaken > ANSWER_LIMIT then
+  begin
+    FBuffer := '';
+    if not FAssembler.Broken then
+      FAssembler.Refuse;
+    Exit;
+  end;
   FBuffer := FBuffer + Piece;
   EndAt := Pos(LINE_END, FBuffer);
   while EndAt > 0 do

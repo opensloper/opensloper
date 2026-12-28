@@ -31,9 +31,10 @@ type
     FServer: TApiServer;
     FFolder, FPatternPath, FCopyPath, FSetPath: string;
     FReply: TJSONObject;
-    FAskedToWrite: string;
+    FAskedToWrite, FAskedToRead: string;
     // An OnConfirmWrite that keeps the path and says no
     function DeclineWrite(const Path: string): boolean;
+    function DeclineRead(const Path: string): boolean;
     // A window state naming the pattern's file in full
     function WindowWithFile: TJSONObject;
     procedure WriteFiles;
@@ -181,6 +182,12 @@ type
     procedure TestCopyAndPaste;
     procedure TestAddVariable;
     procedure TestImportVariables;
+    procedure TestReadAsks;
+    // What another file holds is not told by why it could not be read
+    procedure TestUnreadableFileNotQuoted;
+    // Looking whether a file is there can sign in to a network share
+    procedure TestWriteOutsideAsksFirst;
+    procedure TestWriteQuestion;
     procedure TestAddIsOneUndoStep;
     procedure TestAddRefusals;
     procedure TestRefusedAddLeavesNoChangeOpen;
@@ -1306,6 +1313,95 @@ begin
   AssertEquals('the file is not written', Before, After);
   Call('missing_measurements');
   AssertEquals('only keys, so still answered', 0, TJSONArray(Answer.Find('missing')).Count);
+end;
+
+function TTestAPI.DeclineRead(const Path: string): boolean;
+begin
+  FAskedToRead := Path;
+  Result := False;
+end;
+
+procedure TTestAPI.TestReadAsks;
+begin
+  OpenTestPattern;
+  FServer.WithholdsFiles := True;
+  FServer.OnConfirmRead := @DeclineRead;
+  Call('import_variables', Format('{"path": %s}', [AsJSONString(FPatternPath)]));
+  AssertEquals('import', RPC_REFUSED, ErrorCode);
+  AssertEquals(ExpandFileName(FPatternPath), FAskedToRead);
+  AssertEquals(Format(rsApiReadDeclined, [ExtractFileName(FPatternPath)]), ErrorText);
+  AssertFalse('no change open', FServer.Document.ChangeOpen);
+  FAskedToRead := '';
+  Call('export', Format('{"layout": %s, "path": %s}', [AsJSONString(ConcatPaths([FFolder, 'a.slayout'])),
+    AsJSONString(ConcatPaths([FFolder, 'a.pdf']))]));
+  AssertEquals('export', RPC_REFUSED, ErrorCode);
+  AssertEquals(ExpandFileName(ConcatPaths([FFolder, 'a.slayout'])), FAskedToRead);
+end;
+
+procedure TTestAPI.TestUnreadableFileNotQuoted;
+var
+  Notes, Err: string;
+begin
+  OpenTestPattern;
+  FServer.WithholdsFiles := True;
+  Notes := ConcatPaths([FFolder, 'notes.txt']);
+  try
+    AssertTrue(WriteTextFile(Notes, 'SECRET_TOKEN=abc', Err));
+    Call('import_variables', Format('{"path": %s}', [AsJSONString(Notes)]));
+    AssertEquals(RPC_REFUSED, ErrorCode);
+    AssertEquals(Format(rsApiNotReadable, ['notes.txt']), ErrorText);
+    Call('export', Format('{"layout": %s, "path": %s}', [AsJSONString(Notes), AsJSONString(ConcatPaths([FFolder, 'a.pdf']))]));
+    AssertEquals(RPC_REFUSED, ErrorCode);
+    AssertEquals(Format(rsApiNotReadable, ['notes.txt']), ErrorText);
+  finally
+    DeleteFile(Notes);
+  end;
+end;
+
+procedure TTestAPI.TestWriteOutsideAsksFirst;
+var
+  Folder, Target, Err: string;
+begin
+  OpenTestPattern;
+  FServer.OnConfirmWrite := @DeclineWrite;
+  Folder := ConcatPaths([FFolder, 'other']);
+  Target := ConcatPaths([Folder, 'notes.sloper']);
+  AssertTrue(ForceDirectories(Folder));
+  try
+    AssertTrue(WriteTextFile(Target, 'Not a pattern', Err));
+    Call('save', Format('{"path": %s}', [AsJSONString(Target)]));
+    AssertEquals(ExpandFileName(Target), FAskedToWrite);
+    AssertEquals('nothing said of the file', Format(rsApiWriteDeclined, [Target]), ErrorText);
+    AssertTrue(DeleteFile(Target));
+    Target := ConcatPaths([Folder, 'a.pdf']);
+    AssertTrue(WriteTextFile(Target, 'An export', Err));
+    Call('export', Format('{"layout": "a.slayout", "path": %s}', [AsJSONString(Target)]));
+    AssertEquals(ExpandFileName(Target), FAskedToWrite);
+    AssertEquals(Format(rsApiWriteDeclined, [Target]), ErrorText);
+  finally
+    DeleteFile(Target);
+    RemoveDir(Folder);
+  end;
+end;
+
+procedure TTestAPI.TestWriteQuestion;
+var
+  Another, Err: string;
+begin
+  AssertTrue('never saved', WriteQuestion(FServer.Document, FPatternPath) = fqOutside);
+  OpenTestPattern;
+  Another := ConcatPaths([FFolder, 'another.sloper']);
+  AssertTrue('the pattern', WriteQuestion(FServer.Document, FPatternPath) = fqNone);
+  AssertTrue('its measurements', WriteQuestion(FServer.Document, FSetPath) = fqNone);
+  AssertTrue('a new file', WriteQuestion(FServer.Document, Another) = fqNone);
+  try
+    AssertTrue(WriteTextFile(Another, '{}', Err));
+    AssertTrue('a file there', WriteQuestion(FServer.Document, Another) = fqReplace);
+  finally
+    DeleteFile(Another);
+  end;
+  AssertTrue('a folder up', WriteQuestion(FServer.Document, ConcatPaths([FFolder, '..', 'a.sloper'])) = fqOutside);
+  AssertTrue('a network share', WriteQuestion(FServer.Document, PathDelim + PathDelim + ConcatPaths(['host', 'share', 'a.sloper'])) = fqOutside);
 end;
 
 function TTestAPI.DeclineWrite(const Path: string): boolean;

@@ -46,6 +46,7 @@ Changed, Fixed and Removed under each version.
 - The web Publish app has a **Claude** tab too, on a site that offers Claude: ask it to arrange the layout, or why something is wrong. Each change is one step you can undo. Claude cannot save, export or print (#503).
 - The desktop apps' Claude tabs can go through a site you are signed in to that offers Claude, with no Anthropic API key of your own. **Claude uses**, above the question box when you have both and in **Edit → Preferences → General**, chooses between the site and your own key, and never changes by itself. Through a site, the tab shows how much of your share is left, or why it cannot be used. Your key only ever goes to Anthropic. **Assistance → Ask Claude** opens the tab without a key too, and the tab says how to set Claude up (#503).
 - When a site is down for a moment, as when it restarts, the desktop apps say that it cannot answer for now, where they said it does not offer cloud storage (#503).
+- Assistants ask before they read a file outside the pattern's folder, and before they replace any file but the open pattern and its measurements (#503).
 
 ## 0.15.0 — 2026-12-21
 
