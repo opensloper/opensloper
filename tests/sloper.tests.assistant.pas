@@ -128,6 +128,19 @@ type
     procedure TestStepOutOfPlace;
     // A tool that raises leaves the question to the next one, history whole
     procedure TestToolRaising;
+    // An answer cut off at a limit: what is kept of it, and Continue
+    procedure TestCutAnswerKeepsWhatIsWhole;
+    procedure TestCutAnswerWithNothingLeft;
+    procedure TestCutAtTheLengthLimit;
+    procedure TestCarryOn;
+    procedure TestNoCarryOnUnlessCut;
+    procedure TestAnotherQuestionInsteadOfCarryOn;
+    // Through a host: it chooses the model and limits, so none is named
+    procedure TestHostRequest;
+    procedure TestHostRefusals;
+    procedure TestHostTriesAgain;
+    procedure TestHostChangeStartsAfresh;
+    procedure TestHostUse;
     procedure TestSystemPrompt;
     procedure TestKeyFile;
     // A key file that cannot be removed says why, naming the file
@@ -158,7 +171,7 @@ type
 implementation
 
 uses
-  Math, base64, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sockets, ssockets, Sloper.Core.JSON, Sloper.Assistant.Stream,
+  Math, base64, Sloper.Assistant.HostAnswers, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sockets, ssockets, Sloper.Core.JSON, Sloper.Assistant.Stream,
   Sloper.Assistant.Key, Sloper.API.Methods, Sloper.API.Rpc, Sloper.API.Server, Sloper.API.MCP, Sloper.Tests.TlsServer;
 
 const
@@ -808,7 +821,12 @@ begin
   for Index := 1 to ASSISTANT_MAX_STEPS do
     FTransport.Reply(200, Start + ToolBlock(0, 'toolu_' + IntToStr(Index), 'evaluate', '{}', '') + Finish('tool_use'));
   AssertFalse(FConversation.Ask('Loop', Problem));
-  AssertEquals(Format(rsAssistantTooManySteps, [ASSISTANT_MAX_STEPS]), Problem);
+  AssertEquals(rsAssistantLimit, Problem);
+  FTransport.Reply(200, Start + TextBlock(0, 'Done') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.AskOn(Problem));
+  AssertEquals('one more request', ASSISTANT_MAX_STEPS + 1, FTransport.Requests.Count);
+  AssertEquals('the note joins the last results', 2 * ASSISTANT_MAX_STEPS + 2, FConversation.Messages.Count);
+  AssertEquals(rsAssistantCarryOn, FConversation.Messages.Objects[2 * ASSISTANT_MAX_STEPS].Arrays['content'].Objects[1].Get('text', ''));
 end;
 
 const
@@ -982,7 +1000,8 @@ var
 begin
   FTransport.Reply(200, Start + TextBlock(0, 'A long answer') + Finish('max_tokens'));
   AssertFalse(FConversation.Ask('Explain', Problem));
-  AssertEquals(rsAssistantTooLong, Problem);
+  AssertEquals(rsAssistantLimit, Problem);
+  AssertTrue('can be carried on', FConversation.Outcome = aoLimit);
   AssertEquals('question and answer, no results', 2, FConversation.Messages.Count);
 end;
 
@@ -1187,6 +1206,252 @@ begin
   AssertEquals('the tool answered as stopped', 'toolu_1',
     FConversation.Messages.Objects[2].Arrays['content'].Objects[0].Get('tool_use_id', ''));
   AssertEquals('question, tool, results with the next question, answer', 4, FConversation.Messages.Count);
+end;
+
+const
+  THOUGHT = '{"type":"content_block_start","index":%d,"content_block":{"type":"thinking","thinking":"","signature":"%s"}}';
+
+function HostEnd(const Message: string): string;
+begin
+  Result := Sse('host_end', Format('{"type":"host_end","reason":"time","message":"%s"}', [Message]));
+end;
+
+function BlockStart(const Data: string; const Values: array of const): string;
+begin
+  Result := Sse('content_block_start', Format(Data, Values));
+end;
+
+function BlockStop(Index: integer): string;
+begin
+  Result := Sse('content_block_stop', Format('{"type":"content_block_stop","index":%d}', [Index]));
+end;
+
+// The types of a message's blocks, in order
+function BlockTypes(Message: TJSONObject): string;
+var
+  Index: integer;
+begin
+  Result := '';
+  for Index := 0 to Message.Arrays['content'].Count - 1 do
+    Result := Result + Message.Arrays['content'].Objects[Index].Get('type', '') + ' ';
+end;
+
+procedure TTestAssistant.TestCutAnswerKeepsWhatIsWhole;
+var
+  Problem: string;
+  Results: TJSONArray;
+begin
+  // Whole reasoning, text and tool, then a tool that never ended
+  FTransport.Reply(200, Start + BlockStart(THOUGHT, [0, 's']) + BlockStop(0) + TextBlock(1, 'First') +
+    ToolBlock(2, 'toolu_1', 'evaluate', '{}', '') + StringReplace(ToolBlock(3, 'toolu_2', 'delete', '{"na', 'me"'),
+    BlockStop(3), '', []) + HostEnd('Out of time'));
+  AssertFalse(FConversation.Ask('Check', Problem));
+  AssertEquals('the host''s words', 'Out of time', Problem);
+  AssertTrue('can be carried on', FConversation.Outcome = aoLimit);
+  AssertEquals('no tool ran', '', FToolCalls);
+  AssertEquals('question, answer, results', 3, FConversation.Messages.Count);
+  AssertEquals('thinking text tool_use ', BlockTypes(FConversation.Messages.Objects[1]));
+  Results := LastResults(FConversation);
+  AssertEquals('one result', 1, Results.Count);
+  AssertEquals('toolu_1', Results.Objects[0].Get('tool_use_id', ''));
+  AssertEquals(rsAssistantNotRun, Results.Objects[0].Get('content', ''));
+  FConversation.Clear;
+  // Text as far as it came; the reasoning after it has nothing to go with
+  FTransport.Reply(200, Start + StringReplace(TextBlock(0, 'Half a sen'), BlockStop(0), '', []) +
+    BlockStart(THOUGHT, [1, 's']) + BlockStop(1) + BlockStart(THOUGHT, [2, '']) + HostEnd(''));
+  AssertFalse(FConversation.Ask('Explain', Problem));
+  AssertEquals('the app''s words', rsAssistantLimit, Problem);
+  AssertEquals('text ', BlockTypes(FConversation.Messages.Objects[1]));
+  AssertEquals('no results', 2, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestCutAnswerWithNothingLeft;
+var
+  Problem: string;
+  Turn: TJSONArray;
+begin
+  FTransport.Reply(200, Start + BlockStart(THOUGHT, [0, '']) + HostEnd(''));
+  FTransport.Reply(200, Start + TextBlock(0, 'Done') + Finish('end_turn'));
+  AssertFalse(FConversation.Ask('Check', Problem));
+  AssertEquals('the question alone', 1, FConversation.Messages.Count);
+  AssertTrue(Problem, FConversation.AskOn(Problem));
+  AssertEquals('one user turn, then the answer', 2, FConversation.Messages.Count);
+  Turn := FConversation.Messages.Objects[0].Arrays['content'];
+  AssertEquals('question and note', 2, Turn.Count);
+  AssertEquals('Check', Turn.Objects[0].Get('text', ''));
+  AssertEquals(rsAssistantCarryOn, Turn.Objects[1].Get('text', ''));
+end;
+
+procedure TTestAssistant.TestCutAtTheLengthLimit;
+var
+  Problem: string;
+begin
+  // The API ends the blocks here too, with a tool's input part-written
+  FTransport.Reply(200, Start + TextBlock(0, 'Adding') + ToolBlock(1, 'toolu_1', 'add_point', '{"na', 'me"') + Finish('max_tokens'));
+  AssertFalse(FConversation.Ask('Add', Problem));
+  AssertEquals(rsAssistantLimit, Problem);
+  AssertEquals('text ', BlockTypes(FConversation.Messages.Objects[1]));
+  AssertEquals('no results', 2, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestCarryOn;
+var
+  Problem: string;
+  Before, After: TJSONObject;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'First') + HostEnd(''));
+  FTransport.Reply(200, Start + TextBlock(0, 'then') + Finish('end_turn'));
+  AssertFalse(FConversation.Ask('Explain', Problem));
+  AssertTrue(Problem, FConversation.AskOn(Problem));
+  AssertEquals('', Problem);
+  AssertEquals('question, part, note, rest', 4, FConversation.Messages.Count);
+  AssertEquals(rsAssistantCarryOn, FConversation.Messages.Objects[2].Get('content', ''));
+  Before := Request(0);
+  After := Request(1);
+  try
+    AssertEquals('only added to', Before.Arrays['messages'].Items[0].AsJSON, After.Arrays['messages'].Items[0].AsJSON);
+  finally
+    FreeAndNil(Before);
+    FreeAndNil(After);
+  end;
+end;
+
+procedure TTestAssistant.TestNoCarryOnUnlessCut;
+var
+  Problem: string;
+begin
+  AssertFalse('nothing asked', FConversation.AskOn(Problem));
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  // Neither whole nor ended by the host: a lost connection
+  FTransport.Reply(200, Start + TextBlock(0, 'Hal'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  FConversation.AskOn(Problem);
+  AssertEquals('answered, so not carried on', 1, FTransport.Requests.Count);
+  AssertFalse(FConversation.Ask('Again', Problem));
+  AssertEquals(rsAssistantCutOff, Problem);
+  FConversation.AskOn(Problem);
+  AssertEquals('nor after a lost connection', 2, FTransport.Requests.Count);
+end;
+
+procedure TTestAssistant.TestAnotherQuestionInsteadOfCarryOn;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'First') + HostEnd(''));
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertFalse(FConversation.Ask('Explain', Problem));
+  AssertTrue(Problem, FConversation.Ask('Something else', Problem));
+  AssertEquals('Something else', FConversation.Messages.Objects[2].Get('content', ''));
+  AssertTrue(FConversation.Outcome = aoAnswered);
+end;
+
+procedure TTestAssistant.TestHostRequest;
+var
+  Problem, Names: string;
+  Sent: TJSONObject;
+  Index: integer;
+begin
+  FConversation.HostApp := 'design';
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  Sent := Request(0);
+  try
+    Names := '';
+    for Index := 0 to Sent.Count - 1 do
+      Names := Names + Sent.Names[Index] + ' ';
+    AssertEquals('no model or limit', 'app system tools messages ', Names);
+    AssertEquals('design', Sent.Get('app', ''));
+  finally
+    FreeAndNil(Sent);
+  end;
+end;
+
+procedure TTestAssistant.TestHostRefusals;
+
+  procedure Check(Status: integer; const Body: string; Outcome: TAssistantOutcome; const Said: string);
+  var
+    Problem: string;
+    Before: integer;
+  begin
+    Before := FTransport.Requests.Count;
+    FTransport.Reply(Status, Body);
+    AssertFalse(Body, FConversation.Ask('Hello', Problem));
+    AssertEquals(Body + ' message', Said, Problem);
+    AssertTrue(Body + ' outcome', FConversation.Outcome = Outcome);
+    AssertEquals(Body + ' not sent again', Before + 1, FTransport.Requests.Count);
+    AssertEquals(Body + ' taken back', 0, FConversation.Messages.Count);
+  end;
+
+begin
+  FConversation.HostApp := 'design';
+  Check(401, '{"error":"signed_out","message":"Sign in"}', aoSignedOut, 'Sign in');
+  Check(401, '', aoSignedOut, rsAssistantHostSignedOut);
+  Check(403, '{"error":"not_offered"}', aoNotOffered, rsAssistantHostNotOffered);
+  Check(403, '<html>', aoFailed, Format(rsAssistantHostRefused, [403]));
+  Check(404, '<html>', aoNotOffered, rsAssistantHostNotOffered);
+  Check(429, '{"error":"used_up","message":"All used","resets":"2026-12-29T06:30:00Z"}', aoUsedUp, 'All used');
+  AssertTrue('says when', FConversation.HasResets);
+  AssertEquals('in UTC', '2026-12-29 06:30', FormatDateTime('yyyy-mm-dd hh:nn', FConversation.Resets));
+  Check(503, '{"error":"unavailable"}', aoUnavailable, rsAssistantHostUnavailable);
+  AssertFalse('of the last refusal alone', FConversation.HasResets);
+  Check(413, '{"error":"too_large","message":"Too big"}', aoTooLong, rsAssistantConversationTooLong);
+  Check(422, '{"error":"invalid","message":"No\ntools"}', aoFailed, 'No tools');
+  Check(418, '{"error":"new_code","message":"Tea"}', aoFailed, 'Tea');
+  FTransport.RetryAfterSeconds := LONGEST_RETRY_AFTER + 1;
+  Check(503, '{"error":"busy","message":"Back in an hour"}', aoFailed, 'Back in an hour');
+end;
+
+procedure TTestAssistant.TestHostTriesAgain;
+var
+  Problem: string;
+  Index: integer;
+begin
+  FConversation.HostApp := 'design';
+  FTransport.Reply(429, '{"error":"too_many"}');
+  FTransport.Reply(503, '{"error":"busy"}');
+  FTransport.Reply(502, '<html>');
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  AssertEquals('three times more', 4, FTransport.Requests.Count);
+  for Index := 1 to 4 do
+    FTransport.Reply(503, '{"error":"busy","message":"Busy"}');
+  AssertFalse(FConversation.Ask('Again', Problem));
+  AssertEquals('Busy', Problem);
+  AssertEquals('then given up', 8, FTransport.Requests.Count);
+  FTransport.Reply(0, '');
+  AssertFalse(FConversation.Ask('Again', Problem));
+  AssertEquals(Format(rsAssistantHostNetwork, ['connection reset']), Problem);
+end;
+
+procedure TTestAssistant.TestHostChangeStartsAfresh;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'Hi') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Hello', Problem));
+  FConversation.HostApp := 'design';
+  AssertEquals('a new conversation', 0, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestHostUse;
+var
+  Use: TAssistantUse;
+begin
+  AssertTrue(ReadAssistantUse('{"available":true,"left":0.25,"resets":"2026-12-29T06:30:00Z"}', Use));
+  AssertTrue('available', Use.Available and Use.HasLeft and Use.HasResets);
+  AssertEquals('left', 0.25, Use.Left, 1E-9);
+  AssertTrue(ReadAssistantUse('{"available":true}', Use));
+  AssertFalse('no limit', Use.HasLeft or Use.HasResets);
+  AssertTrue(ReadAssistantUse('{"available":true,"left":7}', Use));
+  AssertEquals('no more than all', 1.0, Use.Left, 1E-9);
+  AssertTrue(ReadAssistantUse('{"available":false,"left":0,"error":"used_up","message":"All used"}', Use));
+  AssertTrue('used up', not Use.Available and (Use.Outcome = aoUsedUp));
+  AssertEquals('All used', Use.Message);
+  AssertTrue(ReadAssistantUse('{"available":false,"error":"new_code"}', Use));
+  AssertTrue('for now', Use.Outcome = aoUnavailable);
+  AssertEquals(rsAssistantHostUnavailable, Use.Message);
+  AssertFalse('no state', ReadAssistantUse('{}', Use));
+  AssertFalse('no JSON', ReadAssistantUse('<html>', Use));
 end;
 
 procedure TTestAssistant.TestSystemPrompt;

@@ -154,7 +154,7 @@ type
 implementation
 
 uses
-  fphttpclient, Sloper.Core.JSON, Sloper.Net.KeyStore, Sloper.Tests.TlsServer;
+  Sloper.Core.HostText, fphttpclient, Sloper.Core.JSON, Sloper.Net.KeyStore, Sloper.Tests.TlsServer;
 
 const
   // Enough for the stand-in host, and short to wait out in a test; ms

@@ -123,9 +123,6 @@ function HostOrigin(const Address: string; out Origin, ErrorMessage: string): bo
 function HostUrl(const Origin, Address: string; out Url: string): boolean;
 // Text for an address's query or a form: all but letters, digits and -._~ as %XX
 function EncodeParameter(const Text: string): string;
-// Text from the host or a request, to show on one line: no control
-// characters, and not over-long
-function HostText(const Text: string): string;
 
 resourcestring
   rsHostNoAddress = 'Enter the host''s address, such as example.com';
@@ -143,7 +140,7 @@ resourcestring
 implementation
 
 uses
-  fpjson, fphttpclient, Sloper.Core.JSON;
+  fpjson, fphttpclient, Sloper.Core.HostText, Sloper.Core.JSON;
 
 const
   DISCOVERY_PATH = '/.well-known/opensloper.json';
@@ -161,8 +158,6 @@ const
   // here are a few hundred
   ANSWER_LIMIT = 256 * 1024;
   KEY_LIMIT = 4096;
-  // The longest text of the host's shown, in bytes
-  TEXT_LIMIT = 500;
   FORM_TYPE = 'application/x-www-form-urlencoded';
   NOT_OFFERED = 'not_offered';
   WRONG_CODE = 'invalid_grant';
@@ -236,24 +231,6 @@ begin
       Result := Result + Letter
     else
       Result := Result + '%' + IntToHex(Ord(Letter), 2);
-end;
-
-function HostText(const Text: string): string;
-var
-  Index, Last: integer;
-begin
-  Result := Text;
-  for Index := 1 to Length(Result) do
-    if Result[Index] in [#0..#31, #127] then
-      Result[Index] := ' ';
-  Result := Trim(Result);
-  if Length(Result) <= TEXT_LIMIT then
-    Exit;
-  // Not inside a UTF-8 character: the first byte left out must start one
-  Last := TEXT_LIMIT;
-  while (Last > 0) and (Ord(Result[Last + 1]) and $C0 = $80) do
-    Dec(Last);
-  Result := Copy(Result, 1, Last) + '…';
 end;
 
 // Splits an address into its origin, in lower case and without the port that

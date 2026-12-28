@@ -40,6 +40,10 @@ type
     FPartialInputs: TStringList;
     FStopReason, FModel, FErrorText: string;
     FFinished: boolean;
+    // For each block, whether its end came
+    FEnded: array of boolean;
+    FHostEnded: boolean;
+    FHostMessage: string;
     FInvalidInputs: TStringList;
     FOnText: TAssistantTextEvent;
     procedure StartBlock(Event: TJSONObject);
@@ -53,12 +57,20 @@ type
     procedure Event(const EventName, Data: string);
     // The content, which the caller takes over
     function TakeContent: TJSONArray;
+    // The same for an answer cut off at a limit, with only what can be sent
+    // back: finished blocks, and text as far as it came. No unfinished tool
+    // call or reasoning, and no reasoning at the end with nothing after it.
+    function TakeCutContent: TJSONArray;
     // The raw input of a tool_use whose input was not valid JSON, or ''
     function InvalidInput(const ToolUseId: string): string;
     property StopReason: string read FStopReason;
     // message_stop came: the message is whole. A stream that ends without it
     // was cut off, and its blocks may be part-written
     property Finished: boolean read FFinished;
+    // The host ended the answer at a limit of its own, before it was whole
+    property HostEnded: boolean read FHostEnded;
+    // The host's words for it, or ''
+    property HostMessage: string read FHostMessage;
     property Model: string read FModel;
     // An error event's message, or ''
     property ErrorText: string read FErrorText;
@@ -87,7 +99,7 @@ procedure DropBeforeFallback(Content: TJSONArray);
 implementation
 
 uses
-  StrUtils, Sloper.Core.JSON;
+  StrUtils, Sloper.Core.HostText, Sloper.Core.JSON;
 
 const
   LINE_END = #10;
@@ -113,6 +125,40 @@ function TMessageAssembler.TakeContent: TJSONArray;
 begin
   Result := FContent;
   FContent := TJSONArray.Create;
+end;
+
+function TMessageAssembler.TakeCutContent: TJSONArray;
+
+  function Whole(Index: integer): boolean;
+  var
+    Item: TJSONObject;
+  begin
+    Item := Block(Index);
+    if not Assigned(Item) then
+      Exit(False);
+    case Item.Get('type', '') of
+      '': Result := False;
+      // The API takes no empty text
+      'text': Result := Trim(Item.Get('text', '')) <> '';
+      'thinking': Result := FEnded[Index] and (Item.Get('signature', '') <> '');
+      'tool_use': Result := FEnded[Index] and (InvalidInput(Item.Get('id', '')) = '');
+      else
+        Result := FEnded[Index];
+    end;
+  end;
+
+var
+  Index: integer;
+begin
+  SetLength(FEnded, FContent.Count);
+  for Index := FContent.Count - 1 downto 0 do
+    if not Whole(Index) then
+      FContent.Delete(Index);
+  DropBeforeFallback(FContent);
+  while (FContent.Count > 0) and AnsiMatchStr(FContent.Objects[FContent.Count - 1].Get('type', ''),
+      ['thinking', 'redacted_thinking', FALLBACK_TYPE]) do
+    FContent.Delete(FContent.Count - 1);
+  Result := TakeContent;
 end;
 
 function TMessageAssembler.InvalidInput(const ToolUseId: string): string;
@@ -148,6 +194,11 @@ begin
       'content_block_delta': Delta(Item);
       'content_block_stop': StopBlock(Item);
       'message_stop': FFinished := True;
+      'host_end':
+      begin
+        FHostEnded := True;
+        FHostMessage := HostText(Item.Get('message', ''));
+      end;
       'message_delta':
       begin
         Part := Item.Find('delta');
@@ -229,7 +280,12 @@ var
 begin
   Index := Event.Get('index', -1);
   Target := Block(Index);
-  if not Assigned(Target) or (Target.Get('type', '') <> 'tool_use') then
+  if not Assigned(Target) then
+    Exit;
+  if Length(FEnded) < FContent.Count then
+    SetLength(FEnded, FContent.Count);
+  FEnded[Index] := True;
+  if Target.Get('type', '') <> 'tool_use' then
     Exit;
   Raw := FPartialInputs.Values[IntToStr(Index)];
   if Trim(Raw) = '' then

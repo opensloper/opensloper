@@ -35,6 +35,8 @@ type
     // Sends the request and gives the answer to the conversation
     procedure Send;
     procedure Wait(Milliseconds: integer);
+    // The steps, until the question has ended
+    function Drive(out Reason: string): boolean;
   public
     // Takes over Transport; the tools and instructions are the design app's
     constructor Create(ATransport: TAssistantTransport);
@@ -44,6 +46,8 @@ type
     // Sends the user's message and runs Claude's tool calls until it answers;
     // False with the reason when it stopped short
     function Ask(const UserText: string; out Reason: string): boolean;
+    // Carries on a question cut off at a limit, as Ask does a new one
+    function AskOn(out Reason: string): boolean;
     // From any thread: the request in progress stops at the next event
     procedure Cancel;
   end;
@@ -171,6 +175,18 @@ function TAssistantAsker.Ask(const UserText: string; out Reason: string): boolea
 begin
   FCancelled := False;
   Start(UserText);
+  Result := Drive(Reason);
+end;
+
+function TAssistantAsker.AskOn(out Reason: string): boolean;
+begin
+  FCancelled := False;
+  CarryOn;
+  Result := Drive(Reason);
+end;
+
+function TAssistantAsker.Drive(out Reason: string): boolean;
+begin
   while Step <> asFinished do
   begin
     if Step = asWait then

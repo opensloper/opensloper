@@ -67,6 +67,9 @@ which certificates it trusts and whether the API answers; it sends no key.
   the draft as a picture to check the shape of what it made.
 - **Stop** ends the answer in progress; changes already made stay, each one
   undoable.
+- A long piece of work can reach a limit before Claude has finished. The tab
+  then says that it is taking longer than usual, and **Continue** takes the
+  place of **Stop**: click it to have Claude carry on, or ask something else.
 - **New Conversation** starts afresh. Claude remembers the conversation until
   then, so you can say "now do the same on the back". When a conversation
   becomes too long to go on, the tab says so; start a new one, and the changes
