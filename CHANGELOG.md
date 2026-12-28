@@ -38,6 +38,9 @@ Changed, Fixed and Removed under each version.
 - The desktop apps keep earlier versions of your files. When you save over a pattern, measurement file, layout or drape on this computer, the version it replaces is kept in a backup folder, 5 for each file. **Edit → Preferences → General → Backup** turns this off, or changes the number (0 to 10) or the folder. To use an earlier version, copy it beside the original and open it there (#531).
 - The desktop apps back up work you have not saved, every 5 minutes while there are changes and just before each save to cloud storage. If the app or the computer stops, it offers the work when you next start it, to open or discard. The backup is made on this computer, so it works offline too, and your own file is changed only when you save. **Edit → Preferences → General → Backup** turns it off (#531).
 - A layout or drape that cannot be read no longer empties the one you have open in the desktop apps (#531).
+- The desktop apps' Claude tabs use Claude Opus 5.6, where they used Opus 5.5. Anthropic keeps what is sent to it for 30 days, and may refuse an account set to keep no data (#503).
+- In a long conversation in the Claude tab, Claude keeps every picture of the draft it has looked at, and its own reasoning, where it kept the last three pictures. A conversation too long to go on says so and points to **New Conversation** (#503).
+- Changing **Let AI assistants read the measurements** starts a new conversation in the Claude tab at your next question, so values Claude has already read are not sent again (#503).
 
 ## 0.15.0 — 2026-12-21
 

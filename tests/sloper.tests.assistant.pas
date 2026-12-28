@@ -107,10 +107,17 @@ type
     procedure TestCreateForAnotherApp;
     procedure TestMeasurementsNotShared;
     procedure TestClear;
-    // Only the last few images of the draft stay in the history
-    procedure TestOldImagesDropped;
+    // Each request repeats the one before it and adds to its end: an edited
+    // history loses Claude its reasoning, or is refused
+    procedure TestHistoryOnlyAddedTo;
+    // Whether the API says so by status, by message or by stop reason
+    procedure TestTooLongSaid;
+    // What was read before the choice is not sent again after it
+    procedure TestSharingChangedStartsAfresh;
     // A tool's reply as content: a PNG as an image, an SVG as text, else JSON
     procedure TestToolContent;
+    // One too large would have every later request refused, as it stays in the history
+    procedure TestLargePictureNotSent;
     // A failure as the API's error, the same text the MCP server gives
     procedure TestToolFailureContent;
     procedure TestSystemPrompt;
@@ -143,7 +150,7 @@ type
 implementation
 
 uses
-  Math, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sockets, ssockets, Sloper.Core.JSON, Sloper.Assistant.Stream,
+  Math, base64, {$IFDEF UNIX} BaseUnix, {$ENDIF} Sockets, ssockets, Sloper.Core.JSON, Sloper.Assistant.Stream,
   Sloper.Assistant.Key, Sloper.API.Methods, Sloper.API.Rpc, Sloper.API.Server, Sloper.API.MCP, Sloper.Tests.TlsServer;
 
 const
@@ -155,7 +162,7 @@ begin
   Result := 'event: ' + EventName + #10 + 'data: ' + Data + #10#10;
 end;
 
-function Start(const Model: string = 'claude-opus-5-5'): string;
+function Start(const Model: string = ASSISTANT_MODEL): string;
 begin
   Result := Sse('message_start', '{"type":"message_start","message":{"id":"msg_1","model":"' + Model + '"}}');
 end;
@@ -620,23 +627,64 @@ begin
   end;
 end;
 
-procedure TTestAssistant.TestOldImagesDropped;
+procedure TTestAssistant.TestHistoryOnlyAddedTo;
 var
   Problem: string;
-  Index: integer;
-  Last: TJSONObject;
+  Index, Message: integer;
+  Earlier, Later: TJSONObject;
 begin
-  for Index := 1 to 4 do
+  for Index := 1 to 5 do
     FTransport.Reply(200, Start + ToolBlock(0, 'toolu_' + IntToStr(Index), 'render', '{}', '') + Finish('tool_use'));
   FTransport.Reply(200, Start + TextBlock(0, 'Looks right') + Finish('end_turn'));
-  AssertTrue(Problem, FConversation.Ask('Draw it four times', Problem));
-  Last := Request(4);
-  try
-    AssertEquals('the first image dropped', 'text image image image ', ResultKinds(Last.Arrays['messages']));
-  finally
-    FreeAndNil(Last);
+  FTransport.Reply(200, Start + TextBlock(0, 'Yes') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('Draw it five times', Problem));
+  AssertTrue(Problem, FConversation.Ask('Is it right?', Problem));
+  AssertEquals('every picture stays', 'image image image image image ', ResultKinds(FConversation.Messages));
+  AssertEquals('requests', 7, FTransport.Requests.Count);
+  for Index := 1 to FTransport.Requests.Count - 1 do
+  begin
+    Earlier := Request(Index - 1);
+    Later := Request(Index);
+    try
+      AssertEquals('instructions', Earlier.Get('system', ''), Later.Get('system', ''));
+      AssertEquals('tools', Earlier.Arrays['tools'].AsJSON, Later.Arrays['tools'].AsJSON);
+      AssertTrue('added to', Later.Arrays['messages'].Count > Earlier.Arrays['messages'].Count);
+      for Message := 0 to Earlier.Arrays['messages'].Count - 1 do
+        AssertEquals(Format('request %d, message %d', [Index, Message]), Earlier.Arrays['messages'].Items[Message].AsJSON,
+          Later.Arrays['messages'].Items[Message].AsJSON);
+    finally
+      FreeAndNil(Earlier);
+      FreeAndNil(Later);
+    end;
   end;
-  AssertEquals('so is the history', 'text image image image ', ResultKinds(FConversation.Messages));
+end;
+
+procedure TTestAssistant.TestTooLongSaid;
+var
+  Problem: string;
+begin
+  FTransport.Reply(413, '{"type":"error","error":{"type":"request_too_large","message":"Request exceeds the maximum size"}}');
+  FTransport.Reply(400, '{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 1000001 tokens > 1000000 maximum"}}');
+  FTransport.Reply(200, Start + TextBlock(0, 'So') + Finish('model_context_window_exceeded'));
+  AssertFalse(FConversation.Ask('One', Problem));
+  AssertEquals('by status', rsAssistantConversationTooLong, Problem);
+  AssertFalse(FConversation.Ask('Two', Problem));
+  AssertEquals('by message', rsAssistantConversationTooLong, Problem);
+  AssertEquals('questions taken back', 0, FConversation.Messages.Count);
+  AssertFalse(FConversation.Ask('Three', Problem));
+  AssertEquals('by stop reason', rsAssistantConversationTooLong, Problem);
+end;
+
+procedure TTestAssistant.TestSharingChangedStartsAfresh;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + TextBlock(0, 'The waist is 700') + Finish('end_turn'));
+  AssertTrue(Problem, FConversation.Ask('How big is the waist?', Problem));
+  FConversation.SharesMeasurements := True;
+  AssertEquals('no change', 2, FConversation.Messages.Count);
+  FConversation.SharesMeasurements := False;
+  AssertEquals('a new conversation', 0, FConversation.Messages.Count);
 end;
 
 procedure TTestAssistant.TestToolContent;
@@ -670,6 +718,51 @@ begin
     FreeAndNil(Content);
     FreeAndNil(Output);
   end;
+end;
+
+// The start of a PNG, as base64: its signature and its header's sizes
+function PngStart(Width, Height: longword): string;
+var
+  Header: rawbytestring;
+begin
+  Header := #$89'PNG'#13#10#26#10#0#0#0#13'IHDR' + StringOfChar(#0, 2 * SizeOf(longword));
+  Width := NtoBE(Width);
+  Height := NtoBE(Height);
+  Move(Width, Header[17], SizeOf(Width));
+  Move(Height, Header[21], SizeOf(Height));
+  Result := EncodeStringBase64(Header);
+end;
+
+procedure TTestAssistant.TestLargePictureNotSent;
+
+// What ToolContent refuses the picture with; empty when it is sent
+  function Refusal(Width, Height: longword): string;
+  var
+    Output: TJSONObject;
+    Content: TJSONArray;
+  begin
+    Result := '';
+    Content := nil;
+    Output := TJSONObject.Create(['png', PngStart(Width, Height)]);
+    try
+      try
+        Content := ToolContent(Output);
+        AssertEquals('image', Content.Objects[0].Get('type', ''));
+      except
+        on Failure: EApiError do
+          Result := Failure.Message;
+      end;
+    finally
+      FreeAndNil(Content);
+      FreeAndNil(Output);
+    end;
+  end;
+
+begin
+  AssertEquals('at the limit', '', Refusal(ASSISTANT_MAX_PICTURE, ASSISTANT_MAX_PICTURE));
+  AssertEquals('too wide', Format(rsAssistantPictureTooLarge, [ASSISTANT_MAX_PICTURE + 1, 10, ASSISTANT_MAX_PICTURE]),
+    Refusal(ASSISTANT_MAX_PICTURE + 1, 10));
+  AssertEquals('too tall', Format(rsAssistantPictureTooLarge, [1200, 9000, ASSISTANT_MAX_PICTURE]), Refusal(1200, 9000));
 end;
 
 procedure TTestAssistant.TestToolFailureContent;

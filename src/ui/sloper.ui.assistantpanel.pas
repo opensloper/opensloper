@@ -187,6 +187,7 @@ resourcestring
   rsAssistantAnotherPattern = 'Another file is open now, so this question was stopped: what Claude knew was about the ' +
     'one open before.';
   rsAssistantNewForPattern = '(Another file is open, so this is a new conversation.)';
+  rsAssistantNewForMeasurements = '(Whether Claude may read the measurements was changed, so this is a new conversation.)';
 
 implementation
 
@@ -564,17 +565,23 @@ begin
     FreeAndNil(FConversation);
     Append(LineEnding + LineEnding + rsAssistantNewForPattern);
   end;
+  // The tools are other ones now, and values already read are not sent again
+  if Assigned(FConversation) and (FConversation.SharesMeasurements <> FSharesMeasurements) then
+  begin
+    FreeAndNil(FConversation);
+    Append(LineEnding + LineEnding + rsAssistantNewForMeasurements);
+  end;
   if not Assigned(FConversation) then
   begin
     FTransport := THttpsTransport.Create(Key);
     FConversation := TAssistantConversation.CreateFor(FTransport, FHost.Methods, FHost.SystemPrompt);
+    FConversation.SharesMeasurements := FSharesMeasurements;
     FGeneration := FHost.Generation;
     FHost.Restart;
   end;
-  // The key and the measurements choice as Preferences has them now, so a
-  // change works at once; no request is running between questions
+  // The key as Preferences has it now, so a change works at once; no request
+  // is running between questions
   FTransport.Key := Key;
-  FConversation.SharesMeasurements := FSharesMeasurements;
   FInput.Clear;
   Append(LineEnding + LineEnding + Format(rsAssistantYou, [Question]) + LineEnding + LineEnding + rsAssistantClaude);
   FWorkerDone := False;
