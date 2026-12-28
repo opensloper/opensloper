@@ -192,7 +192,10 @@ type
     function SaveLayout(const FileName: string): boolean;
     procedure CreateCloud;
     procedure ShowHost;
+    // Tells the Cloud and Claude tabs whether they are open
     procedure ShowCloudTab;
+    procedure SetUpAssistant(OnCloud: boolean);
+    procedure AssistantThroughChanged(Sender: TObject);
     procedure SideTabChange(Sender: TObject);
     function CloudReady(Waiting: boolean): boolean;
     procedure CloudOpening;
@@ -414,6 +417,8 @@ begin
   FAssistant.Parent := FTabs.AddSection(CLAUDE_SECTION, rsTabClaude, aiClaudeTab);
   FAssistant.Align := alClient;
   FAssistant.Host := TLayoutAssistantHost.Create(FDocument);
+  FAssistant.OnSetUp := @SetUpAssistant;
+  FAssistant.OnThroughChanged := @AssistantThroughChanged;
   // At the foot of the column, as in every app
   FProblemsSide := FTabs.AddSection(PROBLEMS_SECTION, rsTabProblems, aiProblems, True);
   FProblemsList := TProblemsPanel.Create(Self);
@@ -869,6 +874,21 @@ end;
 procedure TPublishForm.ShowCloudTab;
 begin
   FCloudTab.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = CLOUD_SECTION));
+  FAssistant.SetShown(not FTabs.Collapsed and (FTabs.ActiveKey = CLAUDE_SECTION));
+end;
+
+procedure TPublishForm.SetUpAssistant(OnCloud: boolean);
+begin
+  if OnCloud then
+    Connect
+  else
+    EditPreferences(Self, ptGeneral, @PreferencesApplied);
+end;
+
+// The other windows read it from the settings
+procedure TPublishForm.AssistantThroughChanged(Sender: TObject);
+begin
+  TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
 procedure TPublishForm.SideTabChange(Sender: TObject);

@@ -22,7 +22,9 @@
 // drape apps their own (see Sloper.UI.AssistantHosts). A host says which. The
 // conversation runs on a thread of its own, so the window stays usable; each
 // tool call comes back to the main thread and is one undo step labelled
-// "Claude: ...", as in live editing.
+// "Claude: ...", as in live editing. Questions go through the user's own
+// Anthropic key or the host they are signed in to, as chosen in the list above
+// the question; Sloper.Assistant.Choice says what can be used and what to say.
 unit Sloper.UI.AssistantPanel;
 
 {$mode ObjFPC}{$H+}
@@ -30,9 +32,9 @@ unit Sloper.UI.AssistantPanel;
 interface
 
 uses
-  Classes, SysUtils, Controls, ExtCtrls, StdCtrls, fpjson, Sloper.Document.PatternDocument, Sloper.API.Server,
-  Sloper.API.Methods, Sloper.Assistant.HostAnswers, Sloper.Assistant.Conversation, Sloper.Assistant.Asker,
-  Sloper.Assistant.Http, Sloper.UI.Spacing;
+  Classes, SysUtils, Controls, ExtCtrls, StdCtrls, fpjson, Sloper.Core.Settings, Sloper.Document.PatternDocument,
+  Sloper.API.Server, Sloper.API.Methods, Sloper.Assistant.HostAnswers, Sloper.Assistant.HostAccess, Sloper.Assistant.Choice,
+  Sloper.Assistant.Conversation, Sloper.Assistant.Asker, Sloper.Assistant.Http, Sloper.UI.Spacing;
 
 type
   TAssistantPanel = class;
@@ -41,6 +43,8 @@ type
   // and what the tab says before the first question. The panel owns it.
   TAssistantHost = class
   public
+    // The app's name, as a cloud storage host's assistant is told it
+    function App: string; virtual; abstract;
     // Something is open to work on
     function Ready: boolean; virtual; abstract;
     // Changes when the window opens another file, whose IDs and indexes are
@@ -48,8 +52,8 @@ type
     function Generation: integer; virtual; abstract;
     function Methods: TApiMethodArray; virtual; abstract;
     function SystemPrompt: string; virtual; abstract;
-    // The opening text, and what goes to Anthropic
-    function Welcome(SharesMeasurements: boolean): string; virtual; abstract;
+    // The opening text, and what goes to Recipient
+    function Welcome(SharesMeasurements: boolean; const Recipient: string): string; virtual; abstract;
     // A new conversation starts on the file as it is now
     procedure Restart; virtual;
     // On the main thread. Raises EApiError when refused; the reply is the caller's.
@@ -66,11 +70,12 @@ type
   public
     constructor Create(ADocument: TPatternDocument);
     destructor Destroy; override;
+    function App: string; override;
     function Ready: boolean; override;
     function Generation: integer; override;
     function Methods: TApiMethodArray; override;
     function SystemPrompt: string; override;
-    function Welcome(SharesMeasurements: boolean): string; override;
+    function Welcome(SharesMeasurements: boolean; const Recipient: string): string; override;
     procedure Restart; override;
     function CallTool(const ToolName: string; Input: TJSONObject; SharesMeasurements: boolean): TJSONData; override;
     property WindowState: TApiWindowState read FWindowState write FWindowState;
@@ -101,13 +106,18 @@ type
     destructor Destroy; override;
   end;
 
+  // Opens Preferences on the API key, or on signing in to a host
+  TAssistantSetUp = procedure(OnCloud: boolean) of object;
+
   TAssistantPanel = class(TPanel)
   private
     FDocument: TPatternDocument;
     FHost: TAssistantHost;
     FConversation: TAssistantAsker;
     // The conversation's, which owns it; given the key at each question
-    FTransport: THttpsTransport;
+    FTransport: TStreamedTransport;
+    // The host's assistant the conversation goes to, '' with the user's own key
+    FConversationUrl: string;
     FWorker: TAssistantWorker;
     // The worker answered and is ending; freed before the next question
     FWorkerDone: boolean;
@@ -117,9 +127,26 @@ type
     FTranscript, FInput: TMemo;
     FSendButton, FStopButton, FContinueButton, FNewButton: TButton;
     FButtons: TButtonRow;
+    // Above the question: what Claude uses, and the share left or what is wrong
+    FThroughPanel: TPanel;
+    FThroughLabel, FStateLabel: TLabel;
+    FThroughBox: TComboBox;
+    FStateButtons: TButtonRow;
+    FRetryButton, FSignInButton, FSetUpButton: TButton;
     FWindowState: TApiWindowState;
-    // An API key is set, in Preferences or ANTHROPIC_API_KEY
-    FHasKey: boolean;
+    // What is known of the key and the host, and what that comes to
+    FWays: TAssistantWays;
+    FView: TAssistantView;
+    // As stored in the settings
+    FStored: TAssistantThrough;
+    // What the conversation on screen goes through, which a change in another
+    // window leaves alone; atUnset with nothing asked
+    FHeld: TAssistantThrough;
+    FShown: boolean;
+    // Asking the host; nil for not. It frees itself.
+    FLooking: THostAssistantTask;
+    FOnSetUp: TAssistantSetUp;
+    FOnThroughChanged: TNotifyEvent;
     // The transcript is still the opening text, with nothing asked
     FFresh: boolean;
     FSharesMeasurements: boolean;
@@ -129,6 +156,21 @@ type
     procedure SetHost(Value: TAssistantHost);
     procedure SetWindowState(Value: TApiWindowState);
     function HostReady: boolean;
+    // Asks the host whether Claude can be used there, on a thread
+    procedure Look;
+    procedure Looked(const Found: THostAssistant);
+    // Works out what can be used now, and shows it
+    procedure ShowThrough;
+    function NeitherUsable: boolean;
+    procedure ShowEnd(Data: PtrInt);
+    procedure StackThrough;
+    procedure ThroughChange(Sender: TObject);
+    procedure RetryClick(Sender: TObject);
+    procedure SignInClick(Sender: TObject);
+    procedure SetUpClick(Sender: TObject);
+    // The host refused the question, or its use has changed
+    procedure HostAsked;
+    procedure StartConversation(const Key: string);
     // The key to ask with; '' with the reason shown when there is none
     function KeyToAsk: string;
     // Ends a conversation that another file or a change of the measurements
@@ -157,12 +199,17 @@ type
     procedure ShowText(const AText: string);
     procedure ShowNote(const AText: string);
     procedure QuestionDone(Answered: boolean; const Problem: string);
-    // Reads again whether a key is set, after Preferences; without one the
-    // question and buttons are off and the panel says where to set it
+    // Reads the key, the host and the choice between them again, after
+    // Preferences; when neither can be used, the panel says how to set one up
     procedure KeyChanged;
+    // The tab is opened or closed; the host is asked only while it is open
+    procedure SetShown(Value: boolean);
     // Puts the cursor in the question, when one can be asked
     procedure FocusQuestion;
-    property HasKey: boolean read FHasKey;
+    // The user wants to set up a key or sign in to a host
+    property OnSetUp: TAssistantSetUp read FOnSetUp write FOnSetUp;
+    // The user chose what Claude uses, and it is stored, for the other apps
+    property OnThroughChanged: TNotifyEvent read FOnThroughChanged write FOnThroughChanged;
     // The design app's: works on the pattern; nil stops any conversation in progress
     property Document: TPatternDocument read FDocument write SetDocument;
     // Another app's: what the tab works on, which the panel takes over; nil
@@ -176,13 +223,19 @@ type
   end;
 
 resourcestring
-  rsAssistantPrivacyShared = 'What goes to Anthropic: your questions, the pattern''s names, formulas, values and drawings, ' +
+  rsAssistantPrivacyShared = 'What goes to %s: your questions, the pattern''s names, formulas, values and drawings, ' +
     'and the measurement values, which Claude can also change. Folders and the measurement file''s name are never sent. ' +
     'To keep the measurement values back, turn off "Let AI assistants read the measurements" in Edit → Preferences, General.';
-  rsAssistantPrivacyWithheld = 'What goes to Anthropic: your questions and the pattern''s names, formulas, values and ' +
+  rsAssistantPrivacyWithheld = 'What goes to %s: your questions and the pattern''s names, formulas, values and ' +
     'drawings. The measurement values are kept back, as set in Edit → Preferences, but the pattern''s sizes are worked ' +
     'out from them. Folders and the measurement file''s name are never sent.';
-  rsAssistantNoKeyYet = 'Claude needs your Anthropic API key. Set it in Edit → Preferences, General.';
+  rsAssistantTryAgain = 'Try again';
+  rsAssistantSignIn = 'Sign in...';
+  rsAssistantSetUp = 'Preferences...';
+  rsAssistantThroughTitle = 'What Claude Uses';
+  rsAssistantThroughAsk = 'Changing what Claude uses starts a new conversation. Start one now? The changes made so far stay.';
+  rsAssistantThroughNotSaved = 'The choice could not be saved: %s';
+  rsAssistantNewForHost = '(The host has changed, so this is a new conversation.)';
   // Who asks to write a file
   rsAssistantWho = 'Claude';
   rsAssistantNoPattern = 'Nothing is open';
@@ -190,10 +243,11 @@ resourcestring
 implementation
 
 uses
-  LCLType, Sloper.Editor.Captions, Sloper.Assistant.Key, Sloper.UI.Automation;
+  LCLType, Forms, Dialogs, Sloper.Editor.Captions, Sloper.Assistant.Key, Sloper.UI.Automation;
 
 const
   INPUT_HEIGHT96 = 64;
+  APP_DESIGN = 'design';
 
 constructor TAssistantWorker.Create(APanel: TAssistantPanel; AConversation: TAssistantAsker; const AQuestion: string);
 begin
@@ -311,6 +365,11 @@ begin
   inherited Destroy;
 end;
 
+function TPatternAssistantHost.App: string;
+begin
+  Result := APP_DESIGN;
+end;
+
 function TPatternAssistantHost.Ready: boolean;
 begin
   Result := Assigned(FDocument);
@@ -331,12 +390,13 @@ begin
   Result := AssistantSystemPrompt;
 end;
 
-function TPatternAssistantHost.Welcome(SharesMeasurements: boolean): string;
+function TPatternAssistantHost.Welcome(SharesMeasurements: boolean; const Recipient: string): string;
 begin
   if SharesMeasurements then
-    Result := rsAssistantWelcome + LineEnding + LineEnding + rsAssistantPrivacyShared
+    Result := rsAssistantPrivacyShared
   else
-    Result := rsAssistantWelcome + LineEnding + LineEnding + rsAssistantPrivacyWithheld;
+    Result := rsAssistantPrivacyWithheld;
+  Result := rsAssistantWelcome + LineEnding + LineEnding + Format(Result, [Recipient]);
 end;
 
 // The API server for the document, starting from its pattern as it is now
@@ -379,13 +439,23 @@ end;
 
 procedure TAssistantPanel.Build;
 
-  function NewButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
+  function NewButton(Row: TButtonRow; const ACaption: string; AHandler: TNotifyEvent): TButton;
   begin
     Result := TButton.Create(Self);
-    Result.Parent := FButtons;
+    Result.Parent := Row;
     Result.Caption := ACaption;
     Result.AutoSize := True;
     Result.OnClick := AHandler;
+  end;
+
+  // The names of hosts are their own text, so an & is one
+  function NewText: TLabel;
+  begin
+    Result := TLabel.Create(Self);
+    Result.Parent := FThroughPanel;
+    Result.Align := alTop;
+    Result.WordWrap := True;
+    Result.ShowAccelChar := False;
   end;
 
 begin
@@ -400,17 +470,37 @@ begin
   FButtons := TButtonRow.Create(Self);
   FButtons.Parent := Self;
   FButtons.Align := alBottom;
-  FSendButton := NewButton(rsAssistantSend, @SendClick);
-  FStopButton := NewButton(rsAssistantStop, @StopClick);
+  FSendButton := NewButton(FButtons, rsAssistantSend, @SendClick);
+  FStopButton := NewButton(FButtons, rsAssistantStop, @StopClick);
   // In Stop's place, once an answer was cut off at a limit
-  FContinueButton := NewButton(rsAssistantContinue, @ContinueClick);
+  FContinueButton := NewButton(FButtons, rsAssistantContinue, @ContinueClick);
   FContinueButton.Visible := False;
   // A fresh start is apart from the conversation's own buttons
-  FNewButton := NewButton(rsAssistantNew, @NewClick);
+  FNewButton := NewButton(FButtons, rsAssistantNew, @NewClick);
   FNewButton.Align := alRight;
   FNewButton.Constraints.MinWidth := CommonButtonWidth;
   // The buttons below the input: bottom-aligned controls stack by their Top
   FButtons.Top := FInput.Top + FInput.Height + 1;
+  FThroughPanel := TPanel.Create(Self);
+  FThroughPanel.BevelOuter := bvNone;
+  FThroughPanel.AutoSize := True;
+  FThroughPanel.Parent := Self;
+  FThroughPanel.Align := alBottom;
+  FThroughPanel.Top := -1;
+  SpaceBetween(FThroughPanel);
+  FThroughLabel := NewText;
+  FThroughBox := TComboBox.Create(Self);
+  FThroughBox.Parent := FThroughPanel;
+  FThroughBox.Align := alTop;
+  FThroughBox.Style := csDropDownList;
+  FThroughBox.OnChange := @ThroughChange;
+  FStateLabel := NewText;
+  FStateButtons := TButtonRow.Create(Self);
+  FStateButtons.Parent := FThroughPanel;
+  FStateButtons.Align := alTop;
+  FRetryButton := NewButton(FStateButtons, rsAssistantTryAgain, @RetryClick);
+  FSignInButton := NewButton(FStateButtons, rsAssistantSignIn, @SignInClick);
+  FSetUpButton := NewButton(FStateButtons, rsAssistantSetUp, @SetUpClick);
   FTranscript := TMemo.Create(Self);
   FTranscript.Parent := Self;
   FTranscript.Align := alClient;
@@ -420,15 +510,25 @@ begin
   KeyChanged;
 end;
 
-// What to ask, or where to set the key first
-procedure TAssistantPanel.ShowOpening;
+function TAssistantPanel.NeitherUsable: boolean;
 begin
-  if not FHasKey then
-    FTranscript.Text := rsAssistantNoKeyYet
+  Result := not FView.Usable and not FView.OtherUsable and not FView.Waiting;
+end;
+
+// What to ask and what is sent, or how to set Claude up first. Set only when
+// it changes, so it does not flicker or lose a selection.
+procedure TAssistantPanel.ShowOpening;
+var
+  Opening: string;
+begin
+  if NeitherUsable then
+    Opening := AssistantSetUpText(FWays)
   else if Assigned(FHost) then
-    FTranscript.Text := FHost.Welcome(FSharesMeasurements)
+    Opening := FHost.Welcome(FSharesMeasurements, AssistantRecipient(FView.Through, FWays))
   else
-    FTranscript.Text := rsAssistantWelcome;
+    Opening := rsAssistantWelcome;
+  if not FFresh or (FTranscript.Text <> Opening) then
+    FTranscript.Text := Opening;
   FFresh := True;
 end;
 
@@ -444,14 +544,172 @@ end;
 procedure TAssistantPanel.KeyChanged;
 var
   Source: TKeySource;
+  Preferences: TPreferences;
 begin
-  FHasKey := AssistantKey(Source) <> '';
+  Preferences := UserPreferences;
+  FStored := Preferences.AssistantThrough;
+  FWays.HasKey := AssistantKey(Source) <> '';
+  if Preferences.HostAddress <> FWays.Address then
+  begin
+    FWays.Address := Preferences.HostAddress;
+    FWays.Found := Default(THostAssistant);
+    FWays.Looked := False;
+  end;
   if not Assigned(FTranscript) then
     Exit;
+  ShowThrough;
+  if FShown then
+    Look;
+end;
+
+procedure TAssistantPanel.SetShown(Value: boolean);
+begin
+  if Value = FShown then
+    Exit;
+  FShown := Value;
+  if FShown then
+    Look;
+end;
+
+// What is on screen stays until the answer comes
+procedure TAssistantPanel.Look;
+begin
+  if Assigned(FLooking) then
+    FLooking.Forget;
+  FLooking := nil;
+  if FWays.Address = '' then
+    Exit;
+  FLooking := THostAssistantTask.Create(FWays.Address, True, @Looked);
+end;
+
+procedure TAssistantPanel.Looked(const Found: THostAssistant);
+begin
+  FLooking := nil;
+  FWays.Found := LatestAnswer(FWays.Found, Found);
+  FWays.Looked := True;
+  ShowThrough;
+end;
+
+procedure TAssistantPanel.ShowThrough;
+var
+  Captions: array[atKey..atHost] of string;
+  Through: TAssistantThrough;
+  Before: integer;
+begin
+  FWays.Choice := FHeld;
+  if FHeld = atUnset then
+    FWays.Choice := FStored;
+  FView := ViewAssistant(FWays);
+  for Through in [atKey, atHost] do
+    Captions[Through] := ThroughCaption(Through, FWays);
+  if (FThroughBox.Items.Count = 0) or (FThroughBox.Items[1] <> Captions[atHost]) then
+  begin
+    FThroughBox.Items.Clear;
+    for Through in [atKey, atHost] do
+      FThroughBox.Items.Add(Captions[Through]);
+  end;
+  FThroughBox.ItemIndex := Ord(FView.Through) - Ord(atKey);
+  FThroughBox.Visible := FView.ShowsList;
+  if FView.ShowsList then
+    FThroughLabel.Caption := rsThroughUses
+  else
+    FThroughLabel.Caption := Format(rsThroughUsesOnly, [Captions[FView.Through]]);
+  FThroughLabel.Visible := FView.Usable or FView.OtherUsable;
+  FStateLabel.Caption := FView.State;
+  // The opening text says already to sign in
+  FStateLabel.Visible := (FView.State <> '') and not (FFresh and NeitherUsable and FView.CanSignIn);
+  FRetryButton.Visible := FView.CanRetry;
+  FSignInButton.Visible := FView.CanSignIn;
+  FSetUpButton.Visible := FView.CanSetKey;
+  FStateButtons.Visible := FView.CanRetry or FView.CanSignIn or FView.CanSetKey;
+  if FStateButtons.Visible then
+    FStateButtons.MatchWidths;
+  Before := FThroughPanel.Height;
+  StackThrough;
+  // More to say here leaves the conversation less room, and its end stays in view
+  if not FFresh and (FThroughPanel.Height <> Before) then
+    Application.QueueAsyncCall(@ShowEnd, 0);
   // A conversation stays on screen; only the opening text changes
   if FFresh or (FTranscript.Text = '') then
     ShowOpening;
   UpdateButtons;
+end;
+
+// Once the transcript has its new size
+procedure TAssistantPanel.ShowEnd(Data: PtrInt);
+begin
+  // It scrolls only when the cursor moves, and it is at the end already
+  FTranscript.SelStart := 0;
+  FTranscript.SelStart := Length(FTranscript.Text);
+end;
+
+// Top-aligned controls stack by their tops, which one that was hidden has lost
+procedure TAssistantPanel.StackThrough;
+var
+  Index, Below: integer;
+begin
+  FThroughPanel.DisableAlign;
+  try
+    Below := 0;
+    for Index := 0 to FThroughPanel.ControlCount - 1 do
+    begin
+      FThroughPanel.Controls[Index].Top := Below;
+      Inc(Below, FThroughPanel.Controls[Index].Height + 1);
+    end;
+  finally
+    FThroughPanel.EnableAlign;
+  end;
+  FThroughPanel.Visible := FThroughLabel.Visible or FStateLabel.Visible or FStateButtons.Visible;
+  // Above the question, once shown again
+  if FThroughPanel.Top > FInput.Top then
+    FThroughPanel.Top := FInput.Top - 1;
+end;
+
+// Claude's reasoning cannot go from one to the other, nor what one was sent,
+// so a change starts a new conversation
+procedure TAssistantPanel.ThroughChange(Sender: TObject);
+var
+  Chosen: TAssistantThrough;
+  Reason: string;
+begin
+  if FThroughBox.ItemIndex < 0 then
+    Exit;
+  Chosen := TAssistantThrough(FThroughBox.ItemIndex + Ord(atKey));
+  if (Chosen = FView.Through) or Running then
+    Exit;
+  if not FFresh and (MessageDlg(rsAssistantThroughTitle, rsAssistantThroughAsk, mtConfirmation,
+    [mbYes, mbNo], 0) <> mrYes) then
+  begin
+    ShowThrough;
+    Exit;
+  end;
+  if not SaveUserAssistantThrough(Chosen, Reason) then
+  begin
+    MessageDlg(Format(rsAssistantThroughNotSaved, [Reason]), mtError, [mbOK], 0);
+    ShowThrough;
+    Exit;
+  end;
+  FStored := Chosen;
+  NewClick(nil);
+  if Assigned(FOnThroughChanged) then
+    FOnThroughChanged(Self);
+end;
+
+procedure TAssistantPanel.RetryClick(Sender: TObject);
+begin
+  Look;
+end;
+
+procedure TAssistantPanel.SignInClick(Sender: TObject);
+begin
+  if Assigned(FOnSetUp) then
+    FOnSetUp(True);
+end;
+
+procedure TAssistantPanel.SetUpClick(Sender: TObject);
+begin
+  if Assigned(FOnSetUp) then
+    FOnSetUp(False);
 end;
 
 procedure TAssistantPanel.FocusQuestion;
@@ -462,7 +720,12 @@ end;
 
 destructor TAssistantPanel.Destroy;
 begin
+  Application.RemoveAsyncCalls(Self);
+  // Ends a question, which asks the host once more
   Host := nil;
+  // It may still wait for the network, so it is left to end by itself
+  if Assigned(FLooking) then
+    FLooking.Forget;
   FreeAndNil(FConversation);
   inherited Destroy;
 end;
@@ -518,7 +781,7 @@ procedure TAssistantPanel.UpdateButtons;
 begin
   if not Assigned(FSendButton) then
     Exit;
-  FSendButton.Enabled := FHasKey and not Running and HostReady;
+  FSendButton.Enabled := FView.CanAsk and not Running and HostReady;
   FStopButton.Enabled := Running;
   if FContinueButton.Visible <> CanContinue then
   begin
@@ -526,9 +789,10 @@ begin
     FContinueButton.Visible := CanContinue;
     FButtons.MatchWidths;
   end;
-  FNewButton.Enabled := FHasKey and not Running;
+  FNewButton.Enabled := not Running and (FView.Usable or not FFresh);
   // A question in progress keeps going if the key is removed meanwhile
-  FInput.Enabled := FHasKey or Running;
+  FInput.Enabled := FView.CanType or Running;
+  FThroughBox.Enabled := not Running;
   FInput.ReadOnly := Running;
 end;
 
@@ -553,13 +817,15 @@ function TAssistantPanel.KeyToAsk: string;
 var
   Source: TKeySource;
 begin
+  if FView.Through = atHost then
+    Exit(FWays.Found.Key);
   Result := AssistantKey(Source);
   if Result <> '' then
     Exit;
   // Removed since the panel last looked; the opening text says so already
   KeyChanged;
   if not FFresh then
-    Append(LineEnding + LineEnding + rsAssistantNoKeyYet);
+    Append(LineEnding + LineEnding + AssistantSetUpText(FWays));
 end;
 
 procedure TAssistantPanel.DropOutdated;
@@ -575,11 +841,17 @@ begin
     FreeAndNil(FConversation);
     Append(LineEnding + LineEnding + rsAssistantNewForMeasurements);
   end;
+  // What was said to one host is not sent to another
+  if Assigned(FConversation) and (FView.Through = atHost) and (FConversationUrl <> FWays.Found.Url) then
+  begin
+    FreeAndNil(FConversation);
+    Append(LineEnding + LineEnding + rsAssistantNewForHost);
+  end;
 end;
 
 function TAssistantPanel.CanContinue: boolean;
 begin
-  Result := FHasKey and HostReady and not Running and Assigned(FConversation) and (FConversation.Outcome = aoLimit);
+  Result := FView.CanAsk and HostReady and not Running and Assigned(FConversation) and (FConversation.Outcome = aoLimit);
 end;
 
 // Question '' carries on the last one
@@ -594,12 +866,32 @@ begin
   UpdateButtons;
 end;
 
+// Each way has a transport of its own, so neither key can go to the other
+procedure TAssistantPanel.StartConversation(const Key: string);
+begin
+  FHeld := FView.Through;
+  FConversationUrl := '';
+  if FHeld = atHost then
+  begin
+    FConversationUrl := FWays.Found.Url;
+    FTransport := THostTransport.Create(Key, FConversationUrl);
+  end
+  else
+    FTransport := THttpsTransport.Create(Key);
+  FConversation := TAssistantAsker.CreateFor(FTransport, FHost.Methods, FHost.SystemPrompt);
+  if FHeld = atHost then
+    FConversation.HostApp := FHost.App;
+  FConversation.SharesMeasurements := FSharesMeasurements;
+  FGeneration := FHost.Generation;
+  FHost.Restart;
+end;
+
 procedure TAssistantPanel.SendClick(Sender: TObject);
 var
   Question, Key: string;
 begin
   Question := Trim(FInput.Text);
-  if (Question = '') or Running or not HostReady then
+  if (Question = '') or Running or not HostReady or not FView.CanAsk then
     Exit;
   Key := KeyToAsk;
   if Key = '' then
@@ -608,13 +900,7 @@ begin
   StopWorker;
   DropOutdated;
   if not Assigned(FConversation) then
-  begin
-    FTransport := THttpsTransport.Create(Key);
-    FConversation := TAssistantAsker.CreateFor(FTransport, FHost.Methods, FHost.SystemPrompt);
-    FConversation.SharesMeasurements := FSharesMeasurements;
-    FGeneration := FHost.Generation;
-    FHost.Restart;
-  end;
+    StartConversation(Key);
   FInput.Clear;
   Append(LineEnding + LineEnding + Format(rsAssistantYou, [Question]));
   RunQuestion(Question, Key);
@@ -650,8 +936,10 @@ begin
     Exit;
   StopWorker;
   FreeAndNil(FConversation);
-  ShowOpening;
-  UpdateButtons;
+  // The choice as stored now, which another window may have changed
+  FHeld := atUnset;
+  FFresh := True;
+  ShowThrough;
 end;
 
 // Enter asks; Shift+Enter starts a new line
@@ -684,6 +972,26 @@ begin
   // The worker is still inside this call, so it is freed later, by StopWorker
   FWorkerDone := True;
   UpdateButtons;
+  if FHeld = atHost then
+    HostAsked;
+end;
+
+// A refusal says why nothing more can be asked; otherwise the share left is
+// asked for, which also finds out that the host has signed the user out
+procedure TAssistantPanel.HostAsked;
+begin
+  if not (FConversation.Outcome in [aoNotOffered, aoUsedUp, aoUnavailable]) then
+  begin
+    Look;
+    Exit;
+  end;
+  FWays.Found.HasUse := True;
+  FWays.Found.Use := Default(TAssistantUse);
+  FWays.Found.Use.Outcome := FConversation.Outcome;
+  FWays.Found.Use.Message := FConversation.Problem;
+  FWays.Found.Use.HasResets := FConversation.HasResets;
+  FWays.Found.Use.Resets := FConversation.Resets;
+  ShowThrough;
 end;
 
 // The reply as tool_result content: a PNG as an image, so Claude sees the

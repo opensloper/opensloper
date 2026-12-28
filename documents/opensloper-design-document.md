@@ -12,7 +12,7 @@ The design of OpenSloper and the reasons behind it. This file covers what every 
 | [Automation API and command line](design/automation-api.md) | The CLI, the JSON-RPC API, MCP, live editing, the Claude tabs, safety, PNG drawing |
 | [Web version](design/web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, hosted as static files |
 | [Tours](design/tours.md) | The guided tours: the tour file, the bubble, Show me and its allowlist, and the tutorial page as its source |
-| [Claude through a host](design/claude-through-a-host.md) | The planned Claude tab in the web apps, and Claude through a host in the desktop apps: the host's API, the conversation in steps, Continue |
+| [Claude through a host](design/claude-through-a-host.md) | The Claude tab in the web apps, and Claude through a host in the desktop apps: the host's API, the conversation in steps, Continue |
 | [Backups](design/backups.md) | Backups in the desktop apps: earlier versions of files, and work not saved, offered after a crash |
 | [Data standards](design/data-standards.md) | Standards every file meets: limits on text, lists and file size, and checking one file on its own |
 | [Open items](design/open-items.md) | Roadmap, to do, open questions and future ideas |
@@ -134,8 +134,8 @@ The dialog has a tree on the left and one page on the right:
 | Item | Setting | Stored as |
 | --- | --- | --- |
 | General | Unit (mm, cm, in) for new patterns and the measurements app's display; never changes an existing pattern | `measureUnit` |
+| General | What the Claude tabs go through: the user's key or the host | `assistantThrough` |
 | General | Anthropic API key (kept in its own file) and whether assistants may read measurements | `assistantMeasurements` |
-| Not in the dialog yet (#503) | What the Claude tabs go through: the user's key or the host | `assistantThrough` |
 | General → Cloud Storage | The host; signing in and out, which happen at once (see [Signing in from the desktop](design/web-version.md#signing-in-from-the-desktop)) | `hostAddress` |
 | General → Backup | Whether to keep backups, the versions to keep of each file (0 to 10) and the folder (see [Backups](design/backups.md)) | `backups`, `backupVersions`, `backupFolder` |
 | Design → Grid Spacing | Grid spacing per unit, in that unit's own numbers (5 mm, 0.5 cm, ⅛ in) | `gridSteps` |
@@ -263,12 +263,12 @@ Not started; planned for the community release. Already in place: user text is i
 
 ## Privacy
 
-Measurement files hold body measurements, and file and folder names often name the client, so they are personal data. Everything stays on the user's machine except what an assistant reads: the Claude tabs send their questions and tool results to Anthropic's API, and an assistant connected to the design window sends what it reads to its own service. A user who signs in to a cloud storage host sends it this computer's name, and Preferences then asks it who is signed in. Nothing else is sent: no telemetry, no update checks.
+Measurement files hold body measurements, and file and folder names often name the client, so they are personal data. Everything stays on the user's machine except what an assistant reads: the Claude tabs send their questions and tool results to Anthropic's API, or to the host the user has chosen, which passes them on to Anthropic, and an assistant connected to the design window sends what it reads to its own service. A user who signs in to a cloud storage host sends it this computer's name, and Preferences then asks it who is signed in. Nothing else is sent: no telemetry, no update checks.
 
 The rule is that **no name is sent beside the measurements** (measurements without a name are not personal data under Singapore's PDPA, which this was checked against):
 
 - **Files withheld.** The window's API servers (`WithholdsFiles` on `TApiServer`) name a pattern by its file name alone and the measurement file not at all, also inside error messages. `opensloper-cli serve` on its own gives full paths, since it opens only what its client names.
 - **Measurements kept back, if the user chooses.** Preferences → General → **Let AI assistants read the measurements** (on by default) turned off refuses `get_measurements` and `set_measurement` and leaves them out of the Claude tab's tools. Computed points and renders still derive from the measurements, which the note in Preferences says.
-- **Said before it is sent.** Each Claude tab's opening text says what goes to Anthropic, and the user guide has a Privacy section.
+- **Said before it is sent.** Each Claude tab's opening text says what is sent and to whom, and the user guide has a Privacy section.
 
 A pattern's own text (a note reading "Jane Smith's bodice") is sent as written; the user guide says to keep names out of patterns Claude will read.

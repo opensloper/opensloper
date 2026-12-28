@@ -37,11 +37,12 @@ type
   public
     constructor Create(ADocument: TLayoutDocument);
     destructor Destroy; override;
+    function App: string; override;
     function Ready: boolean; override;
     function Generation: integer; override;
     function Methods: TApiMethodArray; override;
     function SystemPrompt: string; override;
-    function Welcome(SharesMeasurements: boolean): string; override;
+    function Welcome(SharesMeasurements: boolean; const Recipient: string): string; override;
     function CallTool(const ToolName: string; Input: TJSONObject; SharesMeasurements: boolean): TJSONData; override;
   end;
 
@@ -52,22 +53,23 @@ type
   public
     constructor Create(ADocument: TDrapeDocument);
     destructor Destroy; override;
+    function App: string; override;
     function Ready: boolean; override;
     function Generation: integer; override;
     function Methods: TApiMethodArray; override;
     function SystemPrompt: string; override;
-    function Welcome(SharesMeasurements: boolean): string; override;
+    function Welcome(SharesMeasurements: boolean; const Recipient: string): string; override;
     function CallTool(const ToolName: string; Input: TJSONObject; SharesMeasurements: boolean): TJSONData; override;
   end;
 
 resourcestring
-  rsLayoutPrivacy = 'What goes to Anthropic: your questions, the layout''s settings and notes, its pieces'' names, places ' +
+  rsLayoutPrivacy = 'What goes to %s: your questions, the layout''s settings and notes, its pieces'' names, places ' +
     'and sizes, and images of the sheet. File names are sent; folders, the measurement files and their values are never ' +
     'sent, though the pieces'' sizes are worked out from them.';
   rsDrapeWelcome = 'Ask Claude to place the pieces round the body, or why something is wrong: "wrap the back round to ' +
     'the back of the body", "which seams are left open?". Each change is one step you can undo. Claude cannot save or ' +
     'run Blender.';
-  rsDrapePrivacy = 'What goes to Anthropic: your questions, the pieces'' names and placements, the drape''s problems, and ' +
+  rsDrapePrivacy = 'What goes to %s: your questions, the pieces'' names and placements, the drape''s problems, and ' +
     'images of the body and pieces. File names are sent; folders, the measurement files and their values are never ' +
     'sent, though the body''s shape and the pieces'' sizes are worked out from them.';
 
@@ -75,6 +77,10 @@ implementation
 
 uses
   Sloper.Assistant.Conversation, SysUtils, Sloper.Editor.Captions, Sloper.UI.Automation;
+
+const
+  APP_PUBLISH = 'publish';
+  APP_DRAPE = 'drape';
 
 constructor TLayoutAssistantHost.Create(ADocument: TLayoutDocument);
 begin
@@ -88,6 +94,11 @@ destructor TLayoutAssistantHost.Destroy;
 begin
   FreeAndNil(FServer);
   inherited Destroy;
+end;
+
+function TLayoutAssistantHost.App: string;
+begin
+  Result := APP_PUBLISH;
 end;
 
 function TLayoutAssistantHost.Ready: boolean;
@@ -110,9 +121,9 @@ begin
   Result := LayoutSystemPrompt;
 end;
 
-function TLayoutAssistantHost.Welcome(SharesMeasurements: boolean): string;
+function TLayoutAssistantHost.Welcome(SharesMeasurements: boolean; const Recipient: string): string;
 begin
-  Result := rsLayoutWelcome + LineEnding + LineEnding + rsLayoutPrivacy;
+  Result := rsLayoutWelcome + LineEnding + LineEnding + Format(rsLayoutPrivacy, [Recipient]);
 end;
 
 function TLayoutAssistantHost.CallTool(const ToolName: string; Input: TJSONObject; SharesMeasurements: boolean): TJSONData;
@@ -132,6 +143,11 @@ destructor TDrapeAssistantHost.Destroy;
 begin
   FreeAndNil(FServer);
   inherited Destroy;
+end;
+
+function TDrapeAssistantHost.App: string;
+begin
+  Result := APP_DRAPE;
 end;
 
 function TDrapeAssistantHost.Ready: boolean;
@@ -154,9 +170,9 @@ begin
   Result := DrapeSystemPrompt;
 end;
 
-function TDrapeAssistantHost.Welcome(SharesMeasurements: boolean): string;
+function TDrapeAssistantHost.Welcome(SharesMeasurements: boolean; const Recipient: string): string;
 begin
-  Result := rsDrapeWelcome + LineEnding + LineEnding + rsDrapePrivacy;
+  Result := rsDrapeWelcome + LineEnding + LineEnding + Format(rsDrapePrivacy, [Recipient]);
 end;
 
 function TDrapeAssistantHost.CallTool(const ToolName: string; Input: TJSONObject; SharesMeasurements: boolean): TJSONData;

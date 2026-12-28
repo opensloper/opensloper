@@ -107,7 +107,7 @@ type
     FAutomation: TAutomation;
     // Claude in the side panel, with the user's own API key
     FAssistant: TAssistantPanel;
-    FAutomationAction, FDisconnectAssistantAction, FAskClaudeAction: TAction;
+    FAutomationAction, FDisconnectAssistantAction: TAction;
     FSettings: TAppSettings;
     // The clipboard format of copied objects, registered on first use
     FFragmentFormat: TClipboardFormat;
@@ -193,7 +193,10 @@ type
     procedure CreateCloud;
     procedure ShowCloudFile;
     procedure ShowHost;
+    // Tells the Cloud and Claude tabs whether they are open
     procedure ShowCloudTab;
+    procedure SetUpAssistant(OnCloud: boolean);
+    procedure AssistantThroughChanged(Sender: TObject);
     procedure OpenCloudTab;
     function AskCloud(Question: TCloudQuestion; const FileName: string): boolean;
     procedure CloudOpening;
@@ -303,7 +306,6 @@ type
     procedure DisconnectAssistantClick(Sender: TObject);
     procedure AskClaudeClick(Sender: TObject);
     // Ask Claude and the Claude tab follow whether an API key is set
-    procedure AssistantKeyChanged;
     procedure AutomationChanged(Sender: TObject);
     procedure StartAutomation;
     // For ui_state: the file, the selection, the label mode and the view
@@ -697,7 +699,7 @@ begin
   ShowHost;
   FWork.PreferencesChanged;
   // The key is saved with them
-  AssistantKeyChanged;
+  FAssistant.KeyChanged;
   TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
@@ -729,7 +731,7 @@ begin
   FWork.PreferencesChanged;
   PreferencesSavedElsewhere;
   // Another design window may have saved the key with them
-  AssistantKeyChanged;
+  FAssistant.KeyChanged;
 end;
 
 procedure TMainForm.SetLabelMode(Mode: TLabelMode);
@@ -800,6 +802,8 @@ begin
   FAssistant := TAssistantPanel(AddSection(CLAUDE_SECTION, rsTabClaude, aiClaudeTab, TAssistantPanel.Create(Self)));
   FAssistant.Document := FDocument;
   FAssistant.WindowState := @UIStateJSON;
+  FAssistant.OnSetUp := @SetUpAssistant;
+  FAssistant.OnThroughChanged := @AssistantThroughChanged;
   // At the foot of the column, as in every app
   FProblemsList := TProblemsPanel(AddSection(PROBLEMS_SECTION, rsTabProblems, aiProblems, TProblemsPanel.Create(Self), True));
   FProblemsList.OnSelect := @ProblemSelect;
@@ -1553,29 +1557,22 @@ begin
   MenuAssistance := TMenuItem.Create(MainMenu);
   MenuAssistance.Caption := rsMenuAssistance;
   MainMenu.Items.Insert(MainMenu.Items.IndexOf(MenuHelp), MenuAssistance);
-  FAskClaudeAction := MenuAction(rsMenuAssistanceAskClaude, @AskClaudeClick);
+  MenuAction(rsMenuAssistanceAskClaude, @AskClaudeClick);
   MenuAction(rsMenuAssistanceApiKey, @AssistantKeyClick);
   MenuAssistance.Add(NewLine);
   FAutomationAction := MenuAction(rsMenuAssistanceAllow, @AutomationClick);
   FAutomationAction.AutoCheck := False;
   FDisconnectAssistantAction := MenuAction(rsMenuAssistanceDisconnect, @DisconnectAssistantClick);
   FDisconnectAssistantAction.Enabled := False;
-  AssistantKeyChanged;
 end;
 
-// Opens the Claude tab with the cursor in the question
+// Opens the Claude tab with the cursor in the question. When there is none to
+// ask, the tab says how to set Claude up.
 procedure TMainForm.AskClaudeClick(Sender: TObject);
 begin
   SetSideShown(True);
   FSidePanel.ActiveKey := CLAUDE_SECTION;
   FAssistant.FocusQuestion;
-end;
-
-procedure TMainForm.AssistantKeyChanged;
-begin
-  FAssistant.KeyChanged;
-  if Assigned(FAskClaudeAction) then
-    FAskClaudeAction.Enabled := FAssistant.HasKey;
 end;
 
 procedure TMainForm.MarkingClick(Sender: TObject);
@@ -2346,6 +2343,21 @@ end;
 procedure TMainForm.ShowCloudTab;
 begin
   FCloudTab.SetShown(FSidePanel.Visible and not FSidePanel.Collapsed and (FSidePanel.ActiveKey = CLOUD_SECTION));
+  FAssistant.SetShown(FSidePanel.Visible and not FSidePanel.Collapsed and (FSidePanel.ActiveKey = CLAUDE_SECTION));
+end;
+
+procedure TMainForm.SetUpAssistant(OnCloud: boolean);
+begin
+  if OnCloud then
+    Connect
+  else
+    EditPreferencesOn(ptGeneral);
+end;
+
+// The other windows read it from the settings
+procedure TMainForm.AssistantThroughChanged(Sender: TObject);
+begin
+  TellApps(APP_LINK_PREFERENCES, FAppLink);
 end;
 
 procedure TMainForm.ShowCloudFile;
