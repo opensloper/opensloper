@@ -464,6 +464,7 @@ begin
   FSettings.Preferences.GarmentLightAngle := 45;
   FSettings.Preferences.GarmentShadeStrength := 0.8;
   FSettings.Preferences.AssistantMeasurements := False;
+  FSettings.Preferences.AssistantThrough := atHost;
   FSettings.Preferences.BlenderProgram := '/opt/blender/blender';
   FSettings.Preferences.HostAddress := 'example.com';
   FSettings.Preferences.Backups := False;
@@ -484,6 +485,7 @@ begin
     AssertNear('light', 45, Other.Preferences.GarmentLightAngle);
     AssertNear('strength', 0.8, Other.Preferences.GarmentShadeStrength);
     AssertFalse('measurements kept from Claude', Other.Preferences.AssistantMeasurements);
+    AssertTrue('Claude through the host', Other.Preferences.AssistantThrough = atHost);
     AssertEquals('Blender', '/opt/blender/blender', Other.Preferences.BlenderProgram);
     AssertEquals('Host', 'example.com', Other.Preferences.HostAddress);
     AssertFalse('backups', Other.Preferences.Backups);
@@ -550,7 +552,8 @@ begin
   AssertNear('strength over 1', DEFAULT_GARMENT_SHADE_STRENGTH, FSettings.Preferences.GarmentShadeStrength);
   AssertNear('angle taken round', 315, FSettings.Preferences.GarmentLightAngle);
   AssertTrue(Err, FSettings.LoadFromText('{"format": "opensloper-settings", "version": 1, "drapeSpacing": 0.5,' +
-    ' "drapeFrames": 0}', Err));
+    ' "drapeFrames": 0, "assistantThrough": "other"}', Err));
+  AssertTrue('unknown: no choice', FSettings.Preferences.AssistantThrough = atUnset);
   AssertNear('spacing too fine', DEFAULT_DRAPE_SPACING, FSettings.Preferences.DrapeSpacing);
   AssertEquals('no frames', DEFAULT_DRAPE_FRAMES, FSettings.Preferences.DrapeFrames);
   AssertEquals('Blender found when needed', '', FSettings.Preferences.BlenderProgram);
@@ -575,6 +578,10 @@ begin
     AssertFalse('rulers kept', FSettings.ShowRulers);
     AssertTrue('unit', FSettings.Preferences.MeasureUnit = muCentimetre);
     AssertNear('across', 1.01, FSettings.Preferences.Calibration.X);
+    AssertTrue(Err, SaveAssistantThroughToFile(FileName, atKey, Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertTrue('Claude through the key', FSettings.Preferences.AssistantThrough = atKey);
+    AssertNear('the others kept', 1.01, FSettings.Preferences.Calibration.X);
   finally
     DeleteFile(FileName);
   end;

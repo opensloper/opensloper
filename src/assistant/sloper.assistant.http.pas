@@ -16,8 +16,10 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// How the assistant reaches the Claude API: a POST of the request body with
-// the response streamed into a sink. Raw HTTPS (Sloper.Net.Https), since
+// How the assistant reaches Claude: a POST of the request body with the
+// response streamed into a sink, to the Claude API with the user's own key,
+// or to a host with the key for it. Each has a transport of its own, so
+// neither key can reach the other's server. Raw HTTPS (Sloper.Net.Https), since
 // Pascal has no Anthropic SDK; tests put a transport of their own in its
 // place. No LCL dependency.
 unit Sloper.Assistant.Http;
@@ -27,7 +29,7 @@ unit Sloper.Assistant.Http;
 interface
 
 uses
-  Classes, SysUtils, Sloper.Net.Https;
+  Classes, SysUtils, fphttpclient, Sloper.Net.Https;
 
 type
   TAssistantTransport = class
@@ -40,16 +42,19 @@ type
     procedure Abort; virtual;
   end;
 
-  THttpsTransport = class(TAssistantTransport)
+  // Over a secure connection, following no redirect
+  TStreamedTransport = class(TAssistantTransport)
   private
     FKey: string;
     FUrl: string;
     FConnection: TSecureConnection;
     function GetTrustedFile: string;
     procedure SetTrustedFile(const AValue: string);
+  protected
+    // The key's, and any other the server needs
+    procedure AddHeaders(Client: TFPHTTPClient); virtual; abstract;
   public
-    // Posts to Url, or to MessagesUrl when it is ''
-    constructor Create(const AKey: string; const AUrl: string = '');
+    constructor Create(const AKey, AUrl: string);
     destructor Destroy; override;
     function Post(const Body: string; Sink: TStream; out ErrorText: string; out RetryAfter: integer): integer; override;
     // Shuts the connection's socket down, so a read waiting on a server that
@@ -60,6 +65,24 @@ type
     property TrustedFile: string read GetTrustedFile write SetTrustedFile;
     // Read at each Post; not while one runs
     property Key: string read FKey write FKey;
+  end;
+
+  // To the Claude API, with the user's own Anthropic key
+  THttpsTransport = class(TStreamedTransport)
+  protected
+    procedure AddHeaders(Client: TFPHTTPClient); override;
+  public
+    // Posts to Url, or to MessagesUrl when it is ''
+    constructor Create(const AKey: string; const AUrl: string = '');
+  end;
+
+  // To a host's assistant, with the user's key for that host. AUrl is the
+  // assistant API's address, ending in /, as THostClient.Find gives it.
+  THostTransport = class(TStreamedTransport)
+  protected
+    procedure AddHeaders(Client: TFPHTTPClient); override;
+  public
+    constructor Create(const AKey, AUrl: string);
   end;
 
 // The Messages endpoint: ANTHROPIC_BASE_URL, as the SDKs take it for a proxy, or the API's own
@@ -80,7 +103,7 @@ const
 implementation
 
 uses
-  fphttpclient;
+  Math;
 
 const
   DEFAULT_BASE_URL = 'https://api.anthropic.com';
@@ -89,6 +112,9 @@ const
   // Pings come every few seconds while Claude thinks, so a minute of silence
   // means the connection is gone; ms
   READ_TIMEOUT_MS = 60000;
+  // The most kept of a refusal, in bytes; a real one is a few hundred
+  ERROR_LIMIT = 64 * 1024;
+  HOST_MESSAGES = 'messages';
   HTTP_OK_LOW = 200;
   HTTP_OK_HIGH = 299;
 
@@ -111,11 +137,13 @@ var
 begin
   if (FClient.ResponseStatusCode >= HTTP_OK_LOW) and (FClient.ResponseStatusCode <= HTTP_OK_HIGH) then
     Exit(FSink.Write(Buffer, Count));
-  SetLength(Text, Count);
-  if Count > 0 then
-    Move(Buffer, Text[1], Count);
-  FError := FError + Text;
   Result := Count;
+  if (Count <= 0) or (Length(FError) >= ERROR_LIMIT) then
+    Exit;
+  Text := '';
+  SetLength(Text, Min(Count, ERROR_LIMIT - Length(FError)));
+  Move(Buffer, Text[1], Length(Text));
+  FError := FError + Text;
 end;
 
 function TStatusSplitter.Read(var Buffer; Count: longint): longint;
@@ -178,36 +206,60 @@ end;
 
 constructor THttpsTransport.Create(const AKey: string; const AUrl: string);
 begin
+  if AUrl = '' then
+    inherited Create(AKey, MessagesUrl)
+  else
+    inherited Create(AKey, AUrl);
+end;
+
+procedure THttpsTransport.AddHeaders(Client: TFPHTTPClient);
+begin
+  Client.AddHeader('x-api-key', Key);
+  Client.AddHeader('anthropic-version', API_VERSION);
+  Client.AddHeader('anthropic-beta', API_BETAS);
+end;
+
+constructor THostTransport.Create(const AKey, AUrl: string);
+begin
+  inherited Create(AKey, AUrl + HOST_MESSAGES);
+end;
+
+procedure THostTransport.AddHeaders(Client: TFPHTTPClient);
+begin
+  Client.AddHeader('Accept', 'text/event-stream');
+  Client.AddHeader('Authorization', 'Bearer ' + Key);
+end;
+
+constructor TStreamedTransport.Create(const AKey, AUrl: string);
+begin
   inherited Create;
   FConnection := TSecureConnection.Create;
   FKey := AKey;
   FUrl := AUrl;
-  if FUrl = '' then
-    FUrl := MessagesUrl;
 end;
 
-destructor THttpsTransport.Destroy;
+destructor TStreamedTransport.Destroy;
 begin
   FreeAndNil(FConnection);
   inherited Destroy;
 end;
 
-function THttpsTransport.GetTrustedFile: string;
+function TStreamedTransport.GetTrustedFile: string;
 begin
   Result := FConnection.TrustedFile;
 end;
 
-procedure THttpsTransport.SetTrustedFile(const AValue: string);
+procedure TStreamedTransport.SetTrustedFile(const AValue: string);
 begin
   FConnection.TrustedFile := AValue;
 end;
 
-procedure THttpsTransport.Abort;
+procedure TStreamedTransport.Abort;
 begin
   FConnection.Abort;
 end;
 
-function THttpsTransport.Post(const Body: string; Sink: TStream; out ErrorText: string; out RetryAfter: integer): integer;
+function TStreamedTransport.Post(const Body: string; Sink: TStream; out ErrorText: string; out RetryAfter: integer): integer;
 var
   Client: TFPHTTPClient;
   Splitter: TStatusSplitter;
@@ -224,9 +276,7 @@ begin
     Splitter.FSink := Sink;
     Client.IOTimeout := READ_TIMEOUT_MS;
     Client.AddHeader('content-type', 'application/json');
-    Client.AddHeader('x-api-key', FKey);
-    Client.AddHeader('anthropic-version', API_VERSION);
-    Client.AddHeader('anthropic-beta', API_BETAS);
+    AddHeaders(Client);
     Client.RequestBody := Request;
     try
       FConnection.Send(Client, 'POST', FUrl, Splitter);

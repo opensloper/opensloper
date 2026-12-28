@@ -292,6 +292,14 @@ How it behaves:
 
 The tools stay as they are, saving and exporting included.
 
+**Under it.** Built, and not used by a window yet:
+
+- `Sloper.Assistant.HostAccess` finds the host's assistant: its state, its name, the user's use, and the address and key to ask with. `THostAssistantTask` does so on a thread. Only the Claude tab asks for the use.
+- A key the host answers 401 to is removed, as in the other checks of an account.
+- `THostTransport` asks the host, and `THttpsTransport` asks Anthropic. They share the streaming, and neither follows a redirect.
+- Of a refusal, 64 KB is kept at most.
+- `AssistantThroughNow` says what is used when no choice is stored.
+
 ## Privacy
 
 Before the first question the tab says what is sent, and to whom: to the host by its name and on to Anthropic, or to Anthropic alone with the user's own key.
@@ -304,7 +312,7 @@ Before the first question the tab says what is sent, and to whom: to the host by
 ## Tests
 
 - **The steps,** in the test program: the tests there now, driven as steps; the append-only check; each way an answer is cut off, with Continue; each refusal.
-- **A stand-in assistant server,** answering from a script as `fakeCloud.ts` does for storage. The web's is `fakeAssistant.ts`; the desktop's comes with step 6. No test calls Claude.
+- **A stand-in assistant server,** answering from a script as `fakeCloud.ts` does for storage. The web's is `fakeAssistant.ts`; the desktop's is `TStandInAssistant`, in `Sloper.Tests.HostAssistant`. No test calls Claude.
 - **Hosts without an assistant:** each row of [A host without an assistant](#a-host-without-an-assistant), with cloud files opening and saving as usual.
 - **What is sent:** no key, folder, file name, model or limit in a request to a host, and the user's own key in none.
 
@@ -317,5 +325,5 @@ Each is a pull request.
 3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key. Built.
 4. The web Design app's tab, in two parts: the engine's methods, then the tab. Built.
 5. The web Publish app's tab. Built.
-6. The host in the desktop apps, with the choice in the Claude tab and in Preferences.
+6. The host in the desktop apps, in two parts: finding and asking the host's assistant, and the setting (built); then the choice in the Claude tab and in Preferences.
 7. The user guide, with the three ways to use an assistant and how to choose.

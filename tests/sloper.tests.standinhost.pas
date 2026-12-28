@@ -40,7 +40,7 @@ type
     FDiscovery, FTokenAnswer: string;
     FTokenStatus: integer;
     FMovedTo, FUser: string;
-    FLoseAfter: integer;
+    FLoseAfter, FRetryAfter: integer;
     FNotOffered, FStall, FLoseAnswer: boolean;
     procedure Idle(Sender: TObject);
     procedure Connected(Sender: TObject; Data: TSocketStream);
@@ -53,6 +53,8 @@ type
     // The storage API's, Request being what follows its address. Here only the
     // session; called on the host's thread.
     function StorageAnswer(const Method, Request, Headers, Body: string; out Status: integer): string; virtual;
+    // The same for the assistant API; here there is none
+    function AssistantAnswer(const Method, Request, Headers, Body: string; out Status: integer): string; virtual;
     procedure Execute; override;
   public
     constructor Create;
@@ -80,6 +82,8 @@ type
     property LoseAnswer: boolean read FLoseAnswer write FLoseAnswer;
     // The same for every request after this many; 0 for none
     property LoseAfter: integer read FLoseAfter write FLoseAfter;
+    // Sent as Retry-After, in seconds, when over 0
+    property RetryAfter: integer read FRetryAfter write FRetryAfter;
     // Who the key belongs to; ada at first
     property User: string read FUser write FUser;
   end;
@@ -103,6 +107,7 @@ const
   READ_MS = 2000;
   LINE_BREAK = #13#10;
   STORAGE_PATH = '/storage/';
+  ASSISTANT_PATH = '/assistant/';
   HOST_DISCOVERY = '{"name": "Stand-in Files", "api": "/storage/", "authorize": "/authorize", "token": "/token", "revoke": "/revoke", ' +
     '"typed_code": true, "later": 1}';
 
@@ -237,6 +242,12 @@ begin
   Result := '{}';
 end;
 
+function TStandInHost.AssistantAnswer(const Method, Request, Headers, Body: string; out Status: integer): string;
+begin
+  Status := 404;
+  Result := '{}';
+end;
+
 function TStandInHost.Answer(const Method, Path, Headers, Body: string; out Status: integer): string;
 begin
   Status := 200;
@@ -255,6 +266,8 @@ begin
     Result := ExchangeAnswer(Body, Status)
   else if Path.StartsWith(STORAGE_PATH) then
     Result := StorageAnswer(Method, Copy(Path, Length(STORAGE_PATH) + 1, Length(Path)), Headers, Body, Status)
+  else if Path.StartsWith(ASSISTANT_PATH) then
+    Result := AssistantAnswer(Method, Copy(Path, Length(ASSISTANT_PATH) + 1, Length(Path)), Headers, Body, Status)
   else if (Method = 'POST') and (Path = '/revoke') then
   begin
     if FormValue(Body, 'token') = FKey then
@@ -271,7 +284,7 @@ end;
 procedure TStandInHost.Connected(Sender: TObject; Data: TSocketStream);
 var
   Buffer: array[0..4095] of byte;
-  Received, Headers, Body, Reply: string;
+  Received, Headers, Body, Reply, Extra: string;
   Parts: TStringArray;
   Count, HeadersEnd, LengthAt, BodyLength, Status: integer;
 begin
@@ -308,8 +321,11 @@ begin
     Reply := Answer(Parts[0], Parts[1], Headers, Body, Status);
     if FLoseAnswer or ((FLoseAfter > 0) and (RequestCount > FLoseAfter)) then
       Exit;
+    Extra := '';
+    if FRetryAfter > 0 then
+      Extra := 'Retry-After: ' + IntToStr(FRetryAfter) + LINE_BREAK;
     Reply := Format('HTTP/1.1 %d Answer', [Status]) + LINE_BREAK + 'Content-Length: ' + IntToStr(Length(Reply)) + LINE_BREAK +
-      'Location: ' + FMovedTo + Parts[1] + LINE_BREAK + 'Connection: close' + LINE_BREAK + LINE_BREAK + Reply;
+      'Location: ' + FMovedTo + Parts[1] + LINE_BREAK + Extra + 'Connection: close' + LINE_BREAK + LINE_BREAK + Reply;
     try
       Data.WriteBuffer(Reply[1], Length(Reply));
     except

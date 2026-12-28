@@ -390,9 +390,10 @@ The web apps use the site's own cookies, which a desktop app does not have. It g
 | `revoke` | Where a key is revoked |
 | `typed_code` | Optional: `true` when the authorize page can show a code to type (The typed code, below) |
 | `manage` | Optional: the host's page for the user's files, as in `storage.json`. No app uses it yet (#521) |
+| `assistant` | Optional: the assistant API's address, ending in `/` ([Claude through a host](claude-through-a-host.md)) |
 
 - The first five are needed. An address may be relative to the host's.
-- Each address must be on the host's own origin, and have no query or fragment. Otherwise the app takes the host as not offering cloud storage, as it does when the file is missing or malformed. A `manage` that breaks this is only left out.
+- Each address must be on the host's own origin, and have no query or fragment. Otherwise the app takes the host as not offering cloud storage, as it does when the file is missing or malformed. A `manage` or `assistant` that breaks this is only left out.
 - An unknown member is left alone, so more can be added later.
 - It is a file of its own, not `storage.json`, as that belongs to a web app's page and a host need not serve the web apps.
 
