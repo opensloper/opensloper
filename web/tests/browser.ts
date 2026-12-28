@@ -126,6 +126,27 @@ export async function bodyData(page: Page, name: string): Promise<string> {
 }
 
 // The publish app with every file its layout needs read, and every piece placed
+// The keys pressed in the element that the app took for itself, of those that
+// copy or would delete what is selected in the drawing
+export async function keysTaken(page: Page, selector: string): Promise<string[]> {
+  await page.evaluate(() => {
+    document.body.dataset.taken = '';
+    window.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented) {
+        document.body.dataset.taken += `${event.key},`;
+      }
+    });
+  });
+  await page.click(selector);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Delete');
+  await page.keyboard.down('Control');
+  await page.keyboard.press('c');
+  await page.keyboard.up('Control');
+  const taken = await page.evaluate(() => document.body.dataset.taken ?? '');
+  return taken.split(',').filter((key) => key !== '');
+}
+
 export async function waitForNoProblems(page: Page): Promise<void> {
   await page
     .waitForFunction(() => document.querySelector('#problem-count')?.textContent === 'No problems', {

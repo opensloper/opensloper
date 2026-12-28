@@ -99,6 +99,7 @@ export class AssistantPanel implements SideTabContent {
     this.transcript.className = 'claude-transcript';
     this.transcript.setAttribute('role', 'log');
     this.transcript.tabIndex = 0;
+    this.transcript.addEventListener('keydown', keepOwnKeys);
     const state = make('div');
     state.className = 'claude-state';
     this.status = make('span');
@@ -321,8 +322,9 @@ export class AssistantPanel implements SideTabContent {
     if (finish.outcome !== 'answered' && finish.message !== '') {
       this.add('claude-note', STRINGS.claudeProblem(finish.message));
     }
-    // Never answered, it is not in the conversation: back in the box to ask again
-    if (!finish.begun && finish.outcome !== 'answered' && this.question.value === '') {
+    // Never answered, it is not in the conversation: back in the box to ask
+    // again. One cut off at a limit is in it, for Continue.
+    if (!finish.begun && finish.outcome !== 'answered' && !this.canContinue && this.question.value === '') {
       this.question.value = question;
     }
     if (stateOf(finish.outcome) === 'ready') {
@@ -347,6 +349,15 @@ export class AssistantPanel implements SideTabContent {
       .catch((error: unknown) => {
         this.add('claude-note', STRINGS.claudeProblem(error instanceof Error ? error.message : String(error)));
       });
+  }
+}
+
+// Text is read and copied in the conversation, so copying is the browser's, and
+// Delete is not for what is selected in the drawing
+function keepOwnKeys(event: KeyboardEvent): void {
+  const copies = (event.ctrlKey || event.metaKey) && ['c', 'x'].includes(event.key.toLowerCase());
+  if (copies || event.key === 'Delete' || event.key === 'Backspace') {
+    event.stopPropagation();
   }
 }
 

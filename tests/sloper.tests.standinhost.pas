@@ -38,7 +38,7 @@ type
     FRequests: TStringList;
     FChallenge, FRedirectUri, FCode, FKey: string;
     FDiscovery, FTokenAnswer: string;
-    FTokenStatus: integer;
+    FTokenStatus, FDiscoveryStatus: integer;
     FMovedTo, FUser: string;
     FLoseAfter, FRetryAfter: integer;
     FNotOffered, FStall, FLoseAnswer: boolean;
@@ -70,6 +70,7 @@ type
     property Key: string read FKey write FKey;
     // Sent in place of the usual ones, when not ''
     property Discovery: string read FDiscovery write FDiscovery;
+    property DiscoveryStatus: integer read FDiscoveryStatus write FDiscoveryStatus;
     property TokenAnswer: string read FTokenAnswer write FTokenAnswer;
     property TokenStatus: integer read FTokenStatus write FTokenStatus;
     // When not '', every request but the discovery is redirected there
@@ -256,6 +257,8 @@ begin
     Result := FDiscovery;
     if Result = '' then
       Result := HOST_DISCOVERY;
+    if FDiscoveryStatus <> 0 then
+      Status := FDiscoveryStatus;
   end
   else if FMovedTo <> '' then
   begin

@@ -77,6 +77,7 @@ type
     procedure TestUnavailable;
     procedure TestUsedUp;
     procedure TestNotReached;
+    procedure TestHostInTrouble;
     procedure TestTask;
     procedure TestForgottenTaskSaysNothing;
     procedure TestQuestion;
@@ -91,7 +92,7 @@ implementation
 
 uses
   testregistry, fpjson, Sloper.Core.JSON, Sloper.Core.Settings, Sloper.Net.KeyStore, Sloper.Assistant.Http,
-  Sloper.Assistant.HostAnswers, Sloper.API.Methods, Sloper.Assistant.Conversation;
+  Sloper.Assistant.HostAnswers, Sloper.Assistant.Choice, Sloper.API.Methods, Sloper.Assistant.Conversation;
 
 const
   SOON_MS = 10000;
@@ -348,6 +349,30 @@ begin
   CheckState('signed in', hsSignedIn, Found);
   AssertTrue(Found.Use.Outcome = aoUnavailable);
   AssertEquals('kept still', STAND_IN_KEY, KeptKey);
+end;
+
+// A host that restarts, or its proxy meanwhile, says nothing of what it offers
+procedure TTestHostAssistant.TestHostInTrouble;
+const
+  STATUSES: array[0..2] of integer = (502, 503, 429);
+var
+  Known, Found: THostAssistant;
+  Status: integer;
+begin
+  SignIn;
+  Known := Look;
+  for Status in STATUSES do
+  begin
+    FHost.DiscoveryStatus := Status;
+    Found := Look;
+    CheckState(Format('not known, %d', [Status]), hsNotReached, Found);
+    AssertTrue('says why: ' + Found.Message, Pos(IntToStr(Status), Found.Message) > 0);
+    CheckState('what was known stays', hsSignedIn, LatestAnswer(Known, Found));
+  end;
+  AssertEquals('kept', STAND_IN_KEY, KeptKey);
+  // One that has no such file offers nothing
+  FHost.DiscoveryStatus := 404;
+  CheckState('no file', hsNone, Look);
 end;
 
 procedure TTestHostAssistant.TestTask;
