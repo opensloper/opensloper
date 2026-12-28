@@ -8,7 +8,16 @@ import assert from 'node:assert/strict';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import { ASSISTANT, cutOff, FakeAssistant, says, trailsOff, usesTool } from './fakeAssistant.ts';
-import { launchBrowser, openExample, serveApp, TIMEOUT_MS, waitFor, waitForData, watchProblems } from './browser.ts';
+import {
+  keysTaken,
+  launchBrowser,
+  openExample,
+  serveApp,
+  TIMEOUT_MS,
+  waitFor,
+  waitForData,
+  watchProblems,
+} from './browser.ts';
 
 const TAB = '[data-tab="claude"]';
 const cloud = new FakeCloud();
@@ -55,6 +64,10 @@ async function ask(page: Page, question: string): Promise<void> {
 
 async function shown(page: Page, selector: string): Promise<boolean> {
   return page.$eval(selector, (element) => element instanceof HTMLElement && element.offsetParent !== null);
+}
+
+async function typed(page: Page): Promise<string> {
+  return page.$eval('.claude-question', (each) => (each instanceof HTMLTextAreaElement ? each.value : ''));
 }
 
 async function transcript(page: Page): Promise<string> {
@@ -146,6 +159,19 @@ try {
   await waitForIdle(page);
   assert.ok((assistant.requests.at(-1) ?? '').includes('First half'));
 
+  // Cut off before Claude said anything: the question is in the conversation, so it is not in the box again
+  assistant.script.push(cutOff(''), says('At last'));
+  await ask(page, 'Think hard');
+  await page.waitForSelector('.claude-continue:not([hidden])', { timeout: TIMEOUT_MS });
+  assert.equal(await typed(page), '');
+  await page.click('.claude-continue');
+  await waitForText(page, '.claude-transcript', 'At last');
+  await waitForIdle(page);
+  assert.equal((assistant.requests.at(-1) ?? '').split('Think hard').length, 2, 'asked once');
+
+  // Keys pressed in the conversation are not the canvas's
+  assert.deepEqual(await keysTaken(page, '.claude-transcript'), []);
+
   // Markup in an answer is text
   assistant.script.push(says('<b id=bad>bold</b>'));
   await ask(page, 'Bold');
@@ -174,9 +200,7 @@ try {
   await page.waitForSelector('.claude-panel[data-state="usedUp"]', { timeout: TIMEOUT_MS });
   await waitForText(page, '.claude-state', 'All <i>used</i> It starts again ');
   const box = '.claude-question';
-  const typed = async (): Promise<string> =>
-    page.$eval(box, (each) => (each instanceof HTMLTextAreaElement ? each.value : ''));
-  assert.equal(await typed(), 'One more');
+  assert.equal(await typed(page), 'One more');
   await page.click('.claude-retry');
   await page.waitForSelector('.claude-panel[data-state="ready"]', { timeout: TIMEOUT_MS });
 

@@ -65,7 +65,8 @@ type
     haExists,
     // Any other refusal, or an answer that breaks the spec
     haRefused,
-    // Offline, no secure connection, or no answer in time
+    // Offline, no secure connection, no answer in time, or a host in trouble
+    // when asked what it offers
     haNotReached,
     // Abort was called
     haAborted
@@ -135,6 +136,7 @@ resourcestring
   rsHostNotSecure = '%s is not a secure address: it must start with https://';
   rsHostNotOffering = '%s does not offer cloud storage to the desktop apps';
   rsHostNotReached = '%s could not be reached: %s';
+  rsHostTrouble = '%s cannot answer for now (HTTP status %d)';
   rsHostNoAnswer = 'the connection closed without an answer';
   rsHostRefused = '%s refused the request: %s';
   rsHostRefusedStatus = '%s refused the request (HTTP status %d)';
@@ -171,6 +173,8 @@ const
   HTTP_BAD_REQUEST = 400;
   HTTP_UNAUTHORIZED = 401;
   HTTP_FORBIDDEN = 403;
+  HTTP_TOO_MANY = 429;
+  HTTP_SERVER_ERROR = 500;
 
 type
   EAnswerTooLong = class(Exception);
@@ -520,6 +524,12 @@ begin
   Result := Send(HostRequest('GET', Info.Origin + DISCOVERY_PATH), Status, Text, ErrorMessage);
   if Result <> haDone then
     Exit;
+  // The host, or a proxy before it while it restarts, says nothing of what it offers
+  if (Status = HTTP_TOO_MANY) or (Status >= HTTP_SERVER_ERROR) then
+  begin
+    ErrorMessage := Format(rsHostTrouble, [ShownHost(Info.Origin), Status]);
+    Exit(haNotReached);
+  end;
   Result := haRefused;
   if (Status = HTTP_OK) and ParseJSONObject(Text, Answer, Err) then
   try

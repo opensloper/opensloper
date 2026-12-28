@@ -9,6 +9,7 @@ import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import { ASSISTANT, FakeAssistant, says, usesTool } from './fakeAssistant.ts';
 import {
+  keysTaken,
   launchBrowser,
   openExample,
   serveApp,
@@ -100,6 +101,9 @@ try {
   if (process.env.PICTURE !== undefined) {
     await page.screenshot({ path: process.env.PICTURE });
   }
+
+  // Keys pressed in the conversation are not the sheet's
+  assert.deepEqual(await keysTaken(page, '.claude-transcript'), []);
 
   // Another layout, and the next question starts a new conversation
   await openExample(page, EXAMPLE);

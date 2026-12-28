@@ -181,6 +181,7 @@ A host may offer cloud storage and no assistant, or have one that cannot be used
 - **Nothing else is affected.** Files, signing in and settings do not wait for the assistant or fail with it. The apps ask for `usage` only once the Claude tab is opened.
 - **The user's key and MCP** never need a host, so they work whatever the host offers.
 - **The desktop reads the host's file again** when the Claude tab or Preferences opens, on a thread, as what a host offers can change after signing in. Without an answer, it goes by the last one it had while it is open.
+- **A 429 or 5xx in place of the host's file** counts as no answer, as it says nothing of what the host offers.
 - **A choice of the host is kept** when the host cannot be used, so it works again by itself when the host does. The tab says why it cannot be used, and never changes to the key by itself.
 - **A question under way** when the assistant goes away ends as any refused one: the conversation and the changes made stay.
 - The host's own message is shown when it gives one, else the app's.
