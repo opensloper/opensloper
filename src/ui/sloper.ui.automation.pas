@@ -71,7 +71,6 @@ function ConfirmAssistantWrite(Document: TPatternDocument; const Who, Path: stri
 
 resourcestring
   // Undo steps of the in-app Claude, and of an assistant connected
-  rsClaudeChange = 'Claude: ';
   rsConnectedChange = 'Assistant: ';
   rsConnectedWho = 'An assistant';
   rsConnectedConsentTitle = 'AI Assistant';

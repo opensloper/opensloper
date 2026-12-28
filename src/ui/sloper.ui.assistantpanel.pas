@@ -196,10 +196,6 @@ resourcestring
   rsAssistantTool = '  › %s';
   rsAssistantProblem = '(%s)';
   rsAssistantNoPattern = 'Nothing is open';
-  rsAssistantAnotherPattern = 'Another file is open now, so this question was stopped: what Claude knew was about the ' +
-    'one open before.';
-  rsAssistantNewForPattern = '(Another file is open, so this is a new conversation.)';
-  rsAssistantNewForMeasurements = '(Whether Claude may read the measurements was changed, so this is a new conversation.)';
 
 implementation
 

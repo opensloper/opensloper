@@ -1782,7 +1782,7 @@ my %allowed = (
   'src/output'   => [qw(Core Output)],
   'src/cli'      => [qw(Core Document Output API Net Assistant CLI Docs)],
   'src/docs'     => [qw(Core Editor API CLI Docs)],
-  'src/assistant' => [qw(Core API Net Assistant)],
+  'src/assistant' => [qw(Core Document API Net Assistant)],
   'src/net'      => [qw(Core API Net)],
 );
 my %no_lcl = map { $_ => 1 } qw(src/core src/document src/editor src/api src/output src/cli src/docs src/assistant src/net web/engine web/engine/stubs);

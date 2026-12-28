@@ -1,6 +1,6 @@
 # Web engine (spike)
 
-The OpenSloper engine (`src/core`, `src/document`, `src/api` and `src/output`,
+The OpenSloper engine (`src/core`, `src/document`, `src/api`, `src/output` and `src/assistant`,
 with Clipper2) compiled to WebAssembly for `wasm32-wasip1`, as planned under
 `documents/design/web-version.md`, whose Spike results
 say what it showed. It is built twice from the same units:

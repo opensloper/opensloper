@@ -76,7 +76,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.UI.Automation;
+  Sloper.Assistant.Conversation, SysUtils, Sloper.UI.Automation;
 
 constructor TLayoutAssistantHost.Create(ADocument: TLayoutDocument);
 begin

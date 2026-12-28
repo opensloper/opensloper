@@ -35,7 +35,7 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 
 ## The conversation in steps
 
-Built (steps 2 and 3 below), but for the web's side. The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
+Built (steps 2 to 4 below), but for the web's page. The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
 
 | Step | The caller gives | The conversation answers |
 | --- | --- | --- |
@@ -48,10 +48,40 @@ Built (steps 2 and 3 below), but for the web's side. The engine runs in a Web Wo
 What to do next is one of: send this request, wait so many seconds and send it again, run the next tool, or finished, with the reason.
 
 - **The desktop** drives it from its worker thread, with `TAssistantTransport`. `TAssistantAsker` adds that to the conversation, and its `Ask` is a loop over the steps.
-- **The web** drives it from the page (`ui/assistant.ts`), with `fetch`. The engine answers `editor_assistant_` methods for the steps.
+- **The web** drives it from the page (`ui/assistant.ts`), with `fetch`. The engine answers `editor_assistant_` methods for the steps ([The engine's methods](#the-engines-methods)).
 - The conversation does not use the transport's unit, so the engine does not take in OpenSSL.
 - Each tool is a step of its own, so the web page redraws between tools and Stop takes effect between them.
 - The page decodes the answer as UTF-8 across its pieces before giving it to the engine, as a piece can end inside a character.
+
+### The engine's methods
+
+Built. `TAssistantSession` answers them, with the conversation and an API server of its own on the page's pattern. `TAssistantEditorServer` adds it to the editor's methods, in the web engine only, as the API's units do not know the assistant. They are not MCP tools.
+
+| Method `editor_assistant_…` | Takes | Is for |
+| --- | --- | --- |
+| `start` | `question`, `measurements` | Ask |
+| `continue` | `measurements` | Continue |
+| `receive` | `text`, a piece of the answer | The `text` to show |
+| `end` | `status`, and for a refusal `text` and `retryAfter` in seconds | The answer has ended |
+| `lost` | `reason` | No answer, or a lost connection |
+| `tool` | `ui`: the file, selection, labels and view | Runs one tool |
+| `picture` | `png` in base64, or `error` | The picture the page drew |
+| `stop`, `clear` | Nothing | Stop, and New Conversation |
+| `use` | `status`, `text` of the host's answer to `GET usage` | The user's use |
+
+All but `receive` and `use` answer with the `step` the conversation is at:
+
+| `step` | With it |
+| --- | --- |
+| `send` | `request`, the body to post |
+| `wait` | `waitMs`. Then the same body is posted again |
+| `tool` | `tool`, the name of the next one |
+| `picture` | `svg`, to draw `width` by `height` pixels |
+| `finished` | `outcome`, `message`, and `resets` when the host says |
+
+- `note` comes with any of them, when there is something to tell the user: a busy host, or why this is a new conversation.
+- `measurements` is whether Claude may read them. A change starts a new conversation at the next question.
+- A tool that was not offered is refused, whatever Claude asks for.
 
 The loop in TypeScript was rejected. It would be a second copy of the rules most easily got wrong: rebuilding blocks, fallbacks, unfinished tools and stopping.
 
@@ -134,6 +164,7 @@ The web sends the site's cookies and `X-CSRFToken`. The desktop sends its key as
 
 - An unknown code is treated by its status: 429 and 5xx are tried again, others are not. 401 is signed out and 413 too long, whatever the code.
 - `Sloper.Assistant.HostAnswers` reads the refusals and the state of use. It is built, and has no networking, so the web engine can use it.
+- A 403 with a code not in the table is an ordinary failure, not `not_offered`, as it can be about one request.
 - A `Retry-After` over 60 seconds is not waited for. The app shows the message.
 
 ### A host without an assistant
@@ -191,7 +222,7 @@ What goes in the history from an answer cut off part-way:
 
 **Continue** adds a note to Claude: the answer was cut off at a limit, carry on from there, and a tool answered as not run did not run. It has 40 requests of its own. Asking something else instead of Continue works too.
 
-After Stop or a lost connection there is no Continue, and the history is kept as now.
+After Stop or a lost connection there is no Continue, not even when the question lost was itself a Continue, and the history is kept as now.
 
 ## The web apps
 
@@ -271,7 +302,9 @@ Each is a pull request.
 1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`. Built.
 2. The conversation in steps. Nothing changes for the user. Built.
 3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key. Built.
-4. The web Design app's tab.
+4. The web Design app's tab, in two parts:
+   - the engine's methods. Built;
+   - the tab.
 5. The web Publish app's tab.
 6. The host in the desktop apps, with the choice in the Claude tab and in Preferences.
 7. The user guide, with the three ways to use an assistant and how to choose.
