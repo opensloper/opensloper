@@ -31,7 +31,7 @@ interface
 
 uses
   Classes, SysUtils, Controls, ExtCtrls, StdCtrls, fpjson, Sloper.Document.PatternDocument, Sloper.API.Server,
-  Sloper.API.Methods, Sloper.Assistant.Conversation, Sloper.Assistant.Http;
+  Sloper.API.Methods, Sloper.Assistant.Conversation, Sloper.Assistant.Asker, Sloper.Assistant.Http;
 
 type
   TAssistantPanel = class;
@@ -79,7 +79,7 @@ type
   TAssistantWorker = class(TThread)
   private
     FPanel: TAssistantPanel;
-    FConversation: TAssistantConversation;
+    FConversation: TAssistantAsker;
     FQuestion, FProblem, FText: string;
     FAnswered: boolean;
     FLock: TRTLCriticalSection;
@@ -96,7 +96,7 @@ type
   protected
     procedure Execute; override;
   public
-    constructor Create(APanel: TAssistantPanel; AConversation: TAssistantConversation; const AQuestion: string);
+    constructor Create(APanel: TAssistantPanel; AConversation: TAssistantAsker; const AQuestion: string);
     destructor Destroy; override;
   end;
 
@@ -104,7 +104,7 @@ type
   private
     FDocument: TPatternDocument;
     FHost: TAssistantHost;
-    FConversation: TAssistantConversation;
+    FConversation: TAssistantAsker;
     // The conversation's, which owns it; given the key at each question
     FTransport: THttpsTransport;
     FWorker: TAssistantWorker;
@@ -197,7 +197,7 @@ uses
 const
   INPUT_HEIGHT96 = 64;
 
-constructor TAssistantWorker.Create(APanel: TAssistantPanel; AConversation: TAssistantConversation; const AQuestion: string);
+constructor TAssistantWorker.Create(APanel: TAssistantPanel; AConversation: TAssistantAsker; const AQuestion: string);
 begin
   FPanel := APanel;
   FConversation := AConversation;
@@ -574,7 +574,7 @@ begin
   if not Assigned(FConversation) then
   begin
     FTransport := THttpsTransport.Create(Key);
-    FConversation := TAssistantConversation.CreateFor(FTransport, FHost.Methods, FHost.SystemPrompt);
+    FConversation := TAssistantAsker.CreateFor(FTransport, FHost.Methods, FHost.SystemPrompt);
     FConversation.SharesMeasurements := FSharesMeasurements;
     FGeneration := FHost.Generation;
     FHost.Restart;
