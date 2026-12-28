@@ -76,7 +76,7 @@ void test('an answer goes to the engine as it comes, and its text to the tab', a
   const engine = new FakeEngine({ step: 'send', request: 'body' });
   const said: string[] = [];
   const client = host(OK, ['one', 'two']);
-  const assistant = new Assistant(engine, client, events({ text: (text) => said.push(text) }));
+  const assistant = new Assistant('editor_assistant_', engine, client, events({ text: (text) => said.push(text) }));
   const finish = await assistant.ask('Hello', false);
   assert.deepEqual(engine.calls[0], ['start', { question: 'Hello', measurements: false }]);
   assert.deepEqual(engine.methods, ['start', 'receive', 'receive', 'end']);
@@ -90,7 +90,12 @@ void test('a wait sends the same body again, after saying why', async () => {
   const notes: string[] = [];
   const engine = new FakeEngine({ step: 'send', request: 'body' }, { step: 'wait', waitMs: 5, note: 'Busy' });
   const client = host({ status: 503, text: '{}', retryAfter: 1 });
-  const finish = await new Assistant(engine, client, events({ note: (text) => notes.push(text) })).ask('Hello', true);
+  const finish = await new Assistant(
+    'editor_assistant_',
+    engine,
+    client,
+    events({ note: (text) => notes.push(text) }),
+  ).ask('Hello', true);
   assert.deepEqual(client.sent, ['body', 'body']);
   assert.deepEqual(notes, ['Busy']);
   assert.equal(finish.begun, false, 'nothing was said, so the question can go back in the box');
@@ -99,7 +104,7 @@ void test('a wait sends the same body again, after saying why', async () => {
 void test('a tool waits for the user to let go, then runs with the window as it is', async () => {
   let looks = 0;
   const engine = new FakeEngine({ step: 'tool', tool: 'add_point' });
-  await new Assistant(engine, host(OK), events({ busy: () => ++looks < 3 })).ask('Draw', true);
+  await new Assistant('editor_assistant_', engine, host(OK), events({ busy: () => ++looks < 3 })).ask('Draw', true);
   assert.equal(looks, 3);
   assert.deepEqual(engine.calls[1], ['tool', { ui: { file: 'a.sloper' } }]);
 });
@@ -113,7 +118,7 @@ void test('a picture is drawn for Claude, or why not is said', async () => {
     draws += 1;
     return draws === 1 ? Promise.resolve('UE5H') : Promise.reject(new Error('No canvas'));
   };
-  await new Assistant(engine, host(OK), events({ draw })).ask('Look', true);
+  await new Assistant('editor_assistant_', engine, host(OK), events({ draw })).ask('Look', true);
   assert.deepEqual(engine.calls.slice(1), [
     ['picture', { png: 'UE5H' }],
     ['picture', { error: 'No canvas' }],
@@ -122,7 +127,7 @@ void test('a picture is drawn for Claude, or why not is said', async () => {
 
 void test('Stop ends a wait, a held tool and an answer', async () => {
   const waiting = new FakeEngine({ step: 'wait', waitMs: 60_000 });
-  const first = new Assistant(waiting, host(OK), events());
+  const first = new Assistant('editor_assistant_', waiting, host(OK), events());
   const ended = first.ask('Hello', true);
   setTimeout(() => {
     first.stop();
@@ -131,7 +136,7 @@ void test('Stop ends a wait, a held tool and an answer', async () => {
   assert.deepEqual(waiting.methods, ['start', 'stop']);
 
   const held = new FakeEngine({ step: 'tool', tool: 'add_point' });
-  const second = new Assistant(held, host(OK), events({ busy: () => true }));
+  const second = new Assistant('editor_assistant_', held, host(OK), events({ busy: () => true }));
   const dropped = second.ask('Hello', true);
   setTimeout(() => {
     second.stop();
@@ -142,7 +147,7 @@ void test('Stop ends a wait, a held tool and an answer', async () => {
 
 void test('a lost connection is said to the engine', async () => {
   const engine = new FakeEngine({ step: 'send', request: 'body' });
-  await new Assistant(engine, host({ lost: 'gone' }), events()).ask('Hello', true);
+  await new Assistant('editor_assistant_', engine, host({ lost: 'gone' }), events()).ask('Hello', true);
   assert.deepEqual(engine.calls[1], ['lost', { reason: 'gone' }]);
 });
 

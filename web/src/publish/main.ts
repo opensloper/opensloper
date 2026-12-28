@@ -36,6 +36,7 @@ import { baseName, downloadBlob, downloadText, splitExtension } from '../ui/down
 import { fetchExampleFile } from '../ui/examples.ts';
 import { PreviewCanvas } from '../ui/previewCanvas.ts';
 import { ProblemsPanel } from '../ui/problemsPanel.ts';
+import { AssistantPanel } from '../ui/assistantPanel.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { helpBox, parseAbout } from '../ui/help.ts';
@@ -75,6 +76,7 @@ const ICONS = {
   infoTab: 'id-badge',
   notesTab: 'notes',
   outputTab: 'printer',
+  claudeTab: 'sparkles',
   problemsTab: 'alert-triangle',
 } as const;
 
@@ -417,6 +419,23 @@ class PublishApp {
     });
     // Last of the tabs, as on the desktop, where it sits just above Problems
     this.side.addSection('output', STRINGS.tabOutput, ICONS.outputTab, this.output);
+    const cloud = storage?.cloud;
+    if (cloud?.assistant !== undefined) {
+      const assistant = new AssistantPanel(
+        {
+          methods: 'publish_assistant_',
+          document: this.document,
+          welcome: STRINGS.claudeLayoutWelcome,
+          privacy: (host) => STRINGS.claudePrivacyLayout(host),
+          measurements: undefined,
+          ui: () => ({}),
+          busy: () => this.preview.busy,
+        },
+        cloud,
+        cloud.assistant,
+      );
+      this.side.addSection('claude', STRINGS.tabClaude, ICONS.claudeTab, assistant);
+    }
     this.problems = new ProblemsPanel({
       choose: (key) => {
         if (key.startsWith(PLACEMENT_KEY)) {

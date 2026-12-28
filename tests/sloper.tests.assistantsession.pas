@@ -16,7 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The editor_assistant_ methods, as the web engine serves them to its Claude tab
+// The editor_assistant_ and publish_assistant_ methods, as the web engine
+// serves them to the Design and Publish apps' Claude tabs
 unit Sloper.Tests.AssistantSession;
 
 {$mode ObjFPC}{$H+}
@@ -31,6 +32,10 @@ type
   private
     FServer: TAssistantEditorServer;
     FReply: TJSONObject;
+    // The Claude tab's methods called: Design's, but for the layout tests
+    FPrefix: string;
+    // Opens a layout in the Publish app with its pieces placed
+    procedure OpenLayout;
     // Calls it and gives its result; Params is freed
     function Call(const Method: string; Params: TJSONObject = nil): TJSONObject;
     function ErrorMessage: string;
@@ -62,12 +67,19 @@ type
     procedure TestUse;
     procedure TestOutOfPlace;
     procedure TestClear;
+    procedure TestLayoutRequest;
+    procedure TestLayoutChanged;
+    procedure TestLayoutPicture;
+    procedure TestAnotherLayoutEndsTheConversation;
+    // One conversation in each app, apart
+    procedure TestAppsApart;
   end;
 
 implementation
 
 uses
-  SysUtils, base64, Sloper.Core.JSON, Sloper.Assistant.Conversation, Sloper.Assistant.HostAnswers, Sloper.Assistant.Session;
+  SysUtils, base64, Sloper.Core.JSON, Sloper.Assistant.Conversation, Sloper.API.LayoutServer, Sloper.Assistant.HostAnswers,
+  Sloper.Assistant.Session, Sloper.Assistant.Work;
 
 function Sse(const Data: string): string;
 begin
@@ -88,6 +100,7 @@ end;
 procedure TTestAssistantSession.SetUp;
 begin
   FServer := TAssistantEditorServer.Create;
+  FPrefix := ASSISTANT_METHOD_PREFIX;
 end;
 
 procedure TTestAssistantSession.TearDown;
@@ -120,7 +133,7 @@ end;
 
 function TTestAssistantSession.Ask(const Question: string; SharesMeasurements: boolean): TJSONObject;
 begin
-  Result := Call('editor_assistant_start', TJSONObject.Create(['question', Question, 'measurements', SharesMeasurements]));
+  Result := Call(FPrefix + 'start', TJSONObject.Create(['question', Question, 'measurements', SharesMeasurements]));
 end;
 
 procedure TTestAssistantSession.AddRectangle(const Width, Height: string);
@@ -135,10 +148,10 @@ end;
 
 function TTestAssistantSession.UseTool(const ToolName, Input: string): TJSONObject;
 begin
-  Call('editor_assistant_receive', TJSONObject.Create(['text', Sse(Format('{"type":"content_block_start","index":0,' +
+  Call(FPrefix + 'receive', TJSONObject.Create(['text', Sse(Format('{"type":"content_block_start","index":0,' +
     '"content_block":{"type":"tool_use","id":"t1","name":"%s","input":%s}}', [ToolName, Input])) +
     Sse('{"type":"content_block_stop","index":0}') + Ending('tool_use')]));
-  Result := Call('editor_assistant_end', TJSONObject.Create(['status', 200]));
+  Result := Call(FPrefix + 'end', TJSONObject.Create(['status', 200]));
   AssertEquals('tool', Result.Get('step', ''));
   AssertEquals(ToolName, Result.Get('tool', ''));
 end;
@@ -164,7 +177,7 @@ function TTestAssistantSession.ToolAnswer(Params: TJSONObject): string;
 var
   Content: TJSONObject;
 begin
-  Content := LastContent(Call('editor_assistant_tool', Params).Get('request', ''));
+  Content := LastContent(Call(FPrefix + 'tool', Params).Get('request', ''));
   try
     Result := Content.Get('text', '');
   finally
@@ -413,6 +426,96 @@ begin
   Ask('First');
   AssertEquals('none', Call('editor_assistant_clear').Get('outcome', ''));
   AssertEquals(0, Pos('First', Ask('Second').Get('request', '')));
+end;
+
+procedure TTestAssistantSession.OpenLayout;
+var
+  Pattern: string;
+  Corner: integer;
+begin
+  Call('editor_new', TJSONObject.Create(['units', 'mm']));
+  Corner := Call('add_point', TJSONObject.Create(['type', 'freePoint', 'x', '0', 'y', '0'])).Get('id', 0);
+  Call('add_rectangle', TJSONObject.Create(['corner', Corner, 'width', '200', 'height', '100', 'role', 'outline']));
+  Call('create_piece', TJSONObject.Create(['x', 100, 'y', 50, 'name', 'Flap']));
+  AssertTrue('a piece ' + FReply.AsJSON, Assigned(FReply.Find('result')));
+  Pattern := Call('save', TJSONObject.Create(['text', True])).Get('text', '');
+  Call('publish_open', TJSONObject.Create(['pattern', 'flap.sloper', 'files', TJSONArray.Create([TJSONObject.Create(['path',
+    'flap.sloper', 'text', Pattern])])]));
+  AssertEquals('placed', 1, Call('publish_state').Get('placed', 0));
+  FPrefix := LAYOUT_ASSISTANT_METHOD_PREFIX;
+end;
+
+procedure TTestAssistantSession.TestLayoutRequest;
+var
+  Body: TJSONObject;
+  Tools: TJSONArray;
+  Err: string;
+begin
+  OpenLayout;
+  AssertTrue(ParseJSONObject(Ask('Pack it').Get('request', ''), Body, Err));
+  try
+    AssertEquals('publish', Body.Get('app', ''));
+    AssertTrue('the publish app''s instructions', Pos('publish app', Body.Get('system', '')) > 0);
+    Tools := Body.Arrays['tools'];
+    AssertEquals('the layout''s tools', Length(LayoutMethods), Tools.Count);
+  finally
+    FreeAndNil(Body);
+  end;
+end;
+
+procedure TTestAssistantSession.TestLayoutChanged;
+var
+  State: TJSONObject;
+begin
+  OpenLayout;
+  Ask('Note it');
+  UseTool('add_note', '{"text":"Cut two","x":10,"y":10}');
+  AssertTrue('its answer', Pos('index', ToolAnswer) > 0);
+  State := Call('publish_state');
+  AssertEquals(1, State.Arrays['notes'].Count);
+  AssertEquals('one undo step, labelled', 'Claude: Add note', State.Get('undo', ''));
+  Call('publish_undo');
+  AssertEquals('undone', 0, Call('publish_state').Arrays['notes'].Count);
+  UseTool('add_point', '{"type":"freePoint","x":"0","y":"0"}');
+  AssertTrue('not the pattern''s tools', Pos(Format(rsAssistantNotOffered, ['add_point']), ToolAnswer) > 0);
+end;
+
+procedure TTestAssistantSession.TestLayoutPicture;
+var
+  Answer: TJSONObject;
+begin
+  OpenLayout;
+  Ask('Look');
+  UseTool('render', '{"width":600}');
+  Answer := Call('publish_assistant_tool');
+  AssertEquals('picture', Answer.Get('step', ''));
+  AssertEquals(600, Answer.Get('width', 0));
+  AssertTrue('the sheet with the piece''s index', Pos('>0</text>', Answer.Get('svg', '')) > 0);
+  AssertEquals('send', Call('publish_assistant_picture', TJSONObject.Create(['png', EncodeStringBase64('a picture')])).Get('step', ''));
+end;
+
+procedure TTestAssistantSession.TestAnotherLayoutEndsTheConversation;
+var
+  Answer: TJSONObject;
+begin
+  OpenLayout;
+  Ask('Pack it');
+  UseTool('pack', '{}');
+  OpenLayout;
+  Answer := Call('publish_assistant_tool');
+  AssertEquals('stopped', Answer.Get('outcome', ''));
+  AssertEquals(rsAssistantAnotherPattern, Answer.Get('note', ''));
+end;
+
+procedure TTestAssistantSession.TestAppsApart;
+begin
+  OpenLayout;
+  Ask('About the layout');
+  FPrefix := ASSISTANT_METHOD_PREFIX;
+  AssertEquals(0, Pos('About the layout', Ask('About the pattern').Get('request', '')));
+  AssertEquals('stopped', Call('editor_assistant_stop').Get('outcome', ''));
+  FPrefix := LAYOUT_ASSISTANT_METHOD_PREFIX;
+  UseTool('pack', '{}');
 end;
 
 initialization

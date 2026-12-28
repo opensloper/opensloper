@@ -199,6 +199,8 @@ type
     function DoFeatureApply(Params: TJSONObject): TJSONData;
   protected
     function DispatchMethod(const Method: string; Params: TJSONObject): TJSONData; override;
+    // The Publish app's server, made when first asked for
+    function PublishServer: TPublishApiServer;
   public
     procedure AfterConstruction; override;
     destructor Destroy; override;
@@ -2977,6 +2979,16 @@ begin
   Result := PreferencesToJSON(FPreferences);
 end;
 
+function TEditorApiServer.PublishServer: TPublishApiServer;
+begin
+  if not Assigned(FPublish) then
+  begin
+    FPublish := TPublishApiServer.Create;
+    FPublish.Calibration := FPreferences.Calibration;
+  end;
+  Result := FPublish;
+end;
+
 destructor TEditorApiServer.Destroy;
 begin
   if Assigned(Document) then
@@ -4142,14 +4154,7 @@ begin
         Result := FTour.Handle(Method, Params);
       end
       else if StartsStr(PUBLISH_PREFIX, Method) then
-      begin
-        if not Assigned(FPublish) then
-        begin
-          FPublish := TPublishApiServer.Create;
-          FPublish.Calibration := FPreferences.Calibration;
-        end;
-        Result := FPublish.CallMethod(Method, Params);
-      end
+        Result := PublishServer.CallMethod(Method, Params)
       else if StartsStr(MEASUREMENTS_PREFIX, Method) then
       begin
         if not Assigned(FMeasurements) then

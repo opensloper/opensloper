@@ -43,6 +43,7 @@ Changed, Fixed and Removed under each version.
 - Changing **Let AI assistants read the measurements** starts a new conversation in the Claude tab at your next question, so values Claude has already read are not sent again (#503).
 - When Claude reaches a limit before it has finished, in the length of an answer or the number of steps, the desktop apps' Claude tabs offer **Continue**, which has it carry on from there. What it had written and changed so far stays (#503).
 - The web Design app has a **Claude** tab, last in the side panel, on a site that offers Claude: ask it to draft or change the pattern, or why something is wrong. No Anthropic API key is needed; the site limits how much you can use, and the tab shows how much is left. Each change is one step you can undo. Claude cannot save files or change measurements there, and **Let Claude read the measurements** keeps the measurement values back (#503).
+- The web Publish app has a **Claude** tab too, on a site that offers Claude: ask it to arrange the layout, or why something is wrong. Each change is one step you can undo. Claude cannot save, export or print (#503).
 
 ## 0.15.0 — 2026-12-21
 

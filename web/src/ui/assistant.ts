@@ -1,6 +1,5 @@
 // A question to Claude, from the page's side: the engine keeps the
-// conversation and says what to do next (editor_assistant_,
-// Sloper.Assistant.Session), and this does it. It sends the request, waits,
+// conversation and says what to do next (Sloper.Assistant.Session), and this does it. It sends the request, waits,
 // lets the next tool run, or draws a picture, until the engine says the
 // question is finished. As TAssistantAsker on the desktop.
 import { numberField, stringField, type JsonRecord } from '../engine/replies.ts';
@@ -8,6 +7,9 @@ import type { AssistantClient } from './assistantClient.ts';
 
 // How often it looks whether the user has let go of a drag
 const BUSY_POLL_MS = 100;
+
+// Whose conversation it is: Design's, about the pattern, or Publish's, about the layout
+export type AssistantMethods = 'editor_assistant_' | 'publish_assistant_';
 
 export interface AssistantDocument {
   read(method: string, params?: object): Promise<JsonRecord>;
@@ -38,13 +40,20 @@ export interface Finish {
 }
 
 export class Assistant {
+  private readonly methods: AssistantMethods;
   private readonly document: AssistantDocument;
   private readonly client: Pick<AssistantClient, 'ask' | 'prepare'>;
   private readonly events: AssistantEvents;
   // The question under way
   private stopping: AbortController | undefined;
 
-  constructor(document: AssistantDocument, client: Pick<AssistantClient, 'ask' | 'prepare'>, events: AssistantEvents) {
+  constructor(
+    methods: AssistantMethods,
+    document: AssistantDocument,
+    client: Pick<AssistantClient, 'ask' | 'prepare'>,
+    events: AssistantEvents,
+  ) {
+    this.methods = methods;
     this.document = document;
     this.client = client;
     this.events = events;
@@ -69,7 +78,7 @@ export class Assistant {
   }
 
   async clear(): Promise<void> {
-    await this.document.read('editor_assistant_clear');
+    await this.document.read(`${this.methods}clear`);
   }
 
   private async run(method: string, params: object): Promise<Finish> {
@@ -81,7 +90,7 @@ export class Assistant {
     let request = '';
     try {
       await this.client.prepare();
-      let state = await this.document.read(`editor_assistant_${method}`, params);
+      let state = await this.document.read(`${this.methods}${method}`, params);
       for (;;) {
         const step = stringField(state, 'step');
         this.showNote(state);
@@ -95,7 +104,7 @@ export class Assistant {
         }
         if (signal.aborted) {
           // oxlint-disable-next-line no-await-in-loop
-          state = await this.document.read('editor_assistant_stop');
+          state = await this.document.read(`${this.methods}stop`);
         } else if (step === 'send') {
           request = stringField(state, 'request') ?? '';
           // Each step waits for the one before it
@@ -115,11 +124,11 @@ export class Assistant {
           await this.whenFree(signal);
           if (!signal.aborted) {
             // oxlint-disable-next-line no-await-in-loop
-            state = await this.document.call('editor_assistant_tool', { ui: this.events.ui() });
+            state = await this.document.call(`${this.methods}tool`, { ui: this.events.ui() });
           }
         } else if (step === 'picture') {
           // oxlint-disable-next-line no-await-in-loop
-          state = await this.document.read('editor_assistant_picture', await this.picture(state));
+          state = await this.document.read(`${this.methods}picture`, await this.picture(state));
         } else {
           throw new Error(`an unknown step: ${String(step)}`);
         }
@@ -141,7 +150,7 @@ export class Assistant {
     const answered = await this.client.ask(
       request,
       async (text) => {
-        const shown = stringField(await this.document.read('editor_assistant_receive', { text }), 'text') ?? '';
+        const shown = stringField(await this.document.read(`${this.methods}receive`, { text }), 'text') ?? '';
         if (shown !== '') {
           begun();
           this.events.text(shown);
@@ -150,11 +159,11 @@ export class Assistant {
       signal,
     );
     if (signal.aborted) {
-      return this.document.read('editor_assistant_stop');
+      return this.document.read(`${this.methods}stop`);
     }
     return 'lost' in answered
-      ? this.document.read('editor_assistant_lost', { reason: answered.lost })
-      : this.document.read('editor_assistant_end', answered);
+      ? this.document.read(`${this.methods}lost`, { reason: answered.lost })
+      : this.document.read(`${this.methods}end`, answered);
   }
 
   // What cannot be drawn is said to Claude, who goes on without it

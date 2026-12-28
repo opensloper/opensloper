@@ -359,6 +359,11 @@ export class PreviewCanvas {
     this.spaceDown = down;
   }
 
+  // The user is in the middle of a drag, which a change would break
+  get busy(): boolean {
+    return this.mode !== 'idle';
+  }
+
   // As the desktop's Delete: not while something is held, as the drag would
   // lose what it moves
   removeSelected(): void {

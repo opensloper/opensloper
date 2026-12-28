@@ -16,7 +16,7 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The editor's methods with those of the Claude tab, for the web engine. The
+// The editor's methods with those of the Claude tabs, for the web engine. The
 // API's own units do not know the assistant, so it is added here. No LCL
 // dependency.
 unit Sloper.Assistant.EditorServer;
@@ -31,7 +31,7 @@ uses
 type
   TAssistantEditorServer = class(TEditorApiServer)
   private
-    FSession: TAssistantSession;
+    FPatternSession, FLayoutSession: TAssistantSession;
   protected
     function DispatchMethod(const Method: string; Params: TJSONObject): TJSONData; override;
   public
@@ -41,20 +41,30 @@ type
 implementation
 
 uses
-  SysUtils, StrUtils;
+  SysUtils, StrUtils, Sloper.Assistant.Work;
 
 function TAssistantEditorServer.DispatchMethod(const Method: string; Params: TJSONObject): TJSONData;
 begin
-  if not StartsStr(ASSISTANT_METHOD_PREFIX, Method) then
-    Exit(inherited DispatchMethod(Method, Params));
-  if not Assigned(FSession) then
-    FSession := TAssistantSession.Create(Document);
-  Result := FSession.Handle(Method, Params);
+  if StartsStr(ASSISTANT_METHOD_PREFIX, Method) then
+  begin
+    if not Assigned(FPatternSession) then
+      FPatternSession := TAssistantSession.Create(TPatternWork.Create(Document), ASSISTANT_METHOD_PREFIX);
+    Result := FPatternSession.Handle(Method, Params);
+  end
+  else if StartsStr(LAYOUT_ASSISTANT_METHOD_PREFIX, Method) then
+  begin
+    if not Assigned(FLayoutSession) then
+      FLayoutSession := TAssistantSession.Create(TLayoutWork.Create(PublishServer.Document), LAYOUT_ASSISTANT_METHOD_PREFIX);
+    Result := FLayoutSession.Handle(Method, Params);
+  end
+  else
+    Result := inherited DispatchMethod(Method, Params);
 end;
 
 destructor TAssistantEditorServer.Destroy;
 begin
-  FreeAndNil(FSession);
+  FreeAndNil(FPatternSession);
+  FreeAndNil(FLayoutSession);
   inherited Destroy;
 end;
 

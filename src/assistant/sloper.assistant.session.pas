@@ -16,8 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// The web Design app's conversation with Claude, as the editor_assistant_
-// methods. The page sends each request to the host, gives the answer back as
+// A web app's conversation with Claude, as the editor_assistant_ methods in
+// the Design app and the publish_assistant_ ones in the Publish app. The page sends each request to the host, gives the answer back as
 // it comes and draws the pictures; the conversation, the tools and the rules
 // for both stay here. Not MCP tools. No LCL dependency and no networking.
 
@@ -35,8 +35,8 @@
 //   receive   `text`, a piece of the answer; answers with the `text` to show
 //   end       `status`, and for a refusal `text` and `retryAfter`, in seconds
 //   lost      `reason`; no answer, or the connection was lost
-//   tool      `ui`, the window as ui_state gives it: `file`, `selection` (IDs),
-//             `labels` and `view`
+//   tool      `ui`, in the Design app the window as ui_state gives it: `file`,
+//             `selection` (IDs), `labels` and `view`
 //   picture   `png` as base64, or `error`, why it could not be drawn
 //   stop, clear (New Conversation)
 //   use       `status` and `text`, the host's answer about the user's use;
@@ -48,37 +48,35 @@ unit Sloper.Assistant.Session;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Document.PatternDocument, Sloper.API.Server, Sloper.API.Methods, Sloper.Assistant.Conversation;
+  SysUtils, fpjson, Sloper.API.Server, Sloper.API.Methods, Sloper.Assistant.Conversation, Sloper.Assistant.Work;
 
 const
   ASSISTANT_METHOD_PREFIX = 'editor_assistant_';
+  LAYOUT_ASSISTANT_METHOD_PREFIX = 'publish_assistant_';
 
 type
   TAssistantSession = class
   private
-    FDocument: TPatternDocument;
-    FApi: TApiServer;
+    FWork: TAssistantWork;
+    FPrefix: string;
     FMethods: TApiMethodArray;
     FConversation: TAssistantConversation;
-    // The document's Generation the conversation began on
+    // The work's Generation the conversation began on
     FGeneration: integer;
-    // The window, as the call under way gave it; not owned
-    FWindow: TJSONObject;
     // The page is drawing a picture for the tool
     FPicturing: boolean;
     FText, FNote: string;
     procedure Shown(const Text: string);
     procedure Noted(const Text: string);
-    function WindowState: TJSONObject;
     function Offered(const ToolName: string): boolean;
     procedure DropConversation;
-    // Ends a conversation that another pattern or a change of the
+    // Ends a conversation that another file or a change of the
     // measurements choice has made out of date
     procedure DropOutdated(SharesMeasurements: boolean);
     procedure RequireConversation;
     function State: TJSONObject;
     // Claude asked for a PNG, which the engine cannot draw: the page does
-    function AskForPicture(Input: TJSONObject): TJSONObject;
+    function AskForPicture(Input: TJSONObject; const Svg: string): TJSONObject;
     function DoStart(Params: TJSONObject): TJSONData;
     function DoContinue(Params: TJSONObject): TJSONData;
     function DoReceive(Params: TJSONObject): TJSONData;
@@ -87,19 +85,14 @@ type
     function DoPicture(Params: TJSONObject): TJSONData;
     function DoUse(Params: TJSONObject): TJSONData;
   public
-    constructor Create(ADocument: TPatternDocument);
+    // The work is freed with the session; Prefix starts its methods' names
+    constructor Create(AWork: TAssistantWork; const APrefix: string);
     destructor Destroy; override;
-    // The answer to an editor_assistant_ method; EApiError when it is refused
+    // The answer to one of its methods; EApiError when it is refused
     function Handle(const Method: string; Params: TJSONObject): TJSONData;
   end;
 
-// The API's methods Claude is offered in the web app: none that opens or
-// writes files, or changes the measurements
-function WebAssistantMethods: TApiMethodArray;
-
 resourcestring
-  rsAssistantWeb = 'The user works in the web app, in their browser. You cannot save or export the pattern, or change a ' +
-    'measurement: say which measurement to change and to what, and the user does it in the Measurements tab.';
   rsAssistantNotAsked = 'Nothing has been asked yet';
   rsAssistantNoMethod = 'Unknown method: %s';
   rsAssistantNoPicture = 'No picture was asked for';
@@ -110,17 +103,14 @@ resourcestring
 implementation
 
 uses
-  Classes, StrUtils, DateUtils, Math, Sloper.Core.JSON, Sloper.Core.Units, Sloper.Core.Evaluator, Sloper.API.Rpc,
+  DateUtils, Math, Sloper.Core.JSON, Sloper.API.Rpc,
   Sloper.Assistant.HostAnswers;
 
 const
-  WEB_LEFT_OUT: array[0..4] of string = ('open', 'save', 'export', 'use_measurements', 'set_measurement');
-  HOST_APP_DESIGN = 'design';
   STEP_NAMES: array[TAssistantStep] of string = ('send', 'wait', 'tool', 'finished');
   STEP_PICTURE = 'picture';
   OUTCOME_NAMES: array[TAssistantOutcome] of string = ('none', 'answered', 'failed', 'stopped', 'limit', 'tooLong', 'signedOut',
     'notOffered', 'usedUp', 'unavailable');
-  RENDER_TOOL = 'render';
   PICTURE_FORMAT = 'png';
   PICTURE_WIDTH = 1600;
   PICTURE_MIN_WIDTH = 16;
@@ -130,39 +120,18 @@ const
   HTTP_OK_LOW = 200;
   HTTP_OK_HIGH = 299;
 
-function WebAssistantMethods: TApiMethodArray;
-var
-  Method, Kept: TApiMethod;
-  Param: TApiParam;
-begin
-  Result := nil;
-  for Method in ApiMethods do
-  begin
-    if AnsiMatchStr(Method.Name, WEB_LEFT_OUT) then
-      Continue;
-    Kept := Method;
-    // The engine has no files, so a pattern to import from comes as text
-    if Method.Name = 'import_variables' then
-    begin
-      Kept.Params := nil;
-      for Param in Method.Params do
-        if Param.Name <> 'path' then
-          Insert(Param, Kept.Params, Length(Kept.Params));
-    end;
-    Insert(Kept, Result, Length(Result));
-  end;
-end;
-
-constructor TAssistantSession.Create(ADocument: TPatternDocument);
+constructor TAssistantSession.Create(AWork: TAssistantWork; const APrefix: string);
 begin
   inherited Create;
-  FDocument := ADocument;
-  FMethods := WebAssistantMethods;
+  FWork := AWork;
+  FPrefix := APrefix;
+  FMethods := FWork.Methods;
 end;
 
 destructor TAssistantSession.Destroy;
 begin
   DropConversation;
+  FreeAndNil(FWork);
   inherited Destroy;
 end;
 
@@ -174,32 +143,6 @@ end;
 procedure TAssistantSession.Noted(const Text: string);
 begin
   FNote := Text;
-end;
-
-function TAssistantSession.WindowState: TJSONObject;
-var
-  Selection: TJSONArray;
-  Key: string;
-  Node: TEvalNode;
-  Item: TJSONEnum;
-begin
-  if not Assigned(FWindow) then
-    raise EApiError.Create(RPC_REFUSED, Format(rsApiMissingParam, ['ui']));
-  Selection := TJSONArray.Create;
-  if FWindow.Find('selection') is TJSONArray then
-    for Item in FWindow.Arrays['selection'] do
-    begin
-      Key := '';
-      if Item.Value.JSONType in [jtNumber, jtString] then
-        Key := Item.Value.AsString;
-      Node := FDocument.Pattern.FindNode(Key);
-      if Assigned(Node) then
-        Selection.Add(NodeReference(Node));
-    end;
-  Result := TJSONObject.Create(['file', FWindow.Get('file', ''), 'modified', FDocument.Modified, 'units',
-    MEASURE_UNIT_NAMES[FDocument.Pattern.Units], 'selection', Selection, 'labels', FWindow.Get('labels', '')]);
-  if FWindow.Find('view') is TJSONObject then
-    Result.Add('view', FWindow.Objects['view'].Clone);
 end;
 
 function TAssistantSession.Offered(const ToolName: string): boolean;
@@ -216,14 +159,13 @@ procedure TAssistantSession.DropConversation;
 begin
   FPicturing := False;
   FreeAndNil(FConversation);
-  FreeAndNil(FApi);
 end;
 
 procedure TAssistantSession.DropOutdated(SharesMeasurements: boolean);
 begin
   if not Assigned(FConversation) then
     Exit;
-  if FGeneration <> FDocument.Generation then
+  if FGeneration <> FWork.Generation then
     FNote := rsAssistantNewForPattern
   else if FConversation.SharesMeasurements <> SharesMeasurements then
     FNote := rsAssistantNewForMeasurements
@@ -275,18 +217,13 @@ begin
   DropOutdated(SharesMeasurements);
   if not Assigned(FConversation) then
   begin
-    FApi := TApiServer.CreateFor(FDocument);
-    FApi.ChangePrefix := rsClaudeChange;
-    FApi.OpensFiles := False;
-    FApi.WithholdsFiles := True;
-    FApi.SharesMeasurements := SharesMeasurements;
-    FApi.OnWindowState := @WindowState;
-    FConversation := TAssistantConversation.CreateFor(FMethods, AssistantSystemPrompt + LineEnding + LineEnding + rsAssistantWeb);
-    FConversation.HostApp := HOST_APP_DESIGN;
+    FWork.Restart(SharesMeasurements);
+    FConversation := TAssistantConversation.CreateFor(FMethods, FWork.SystemPrompt);
+    FConversation.HostApp := FWork.App;
     FConversation.SharesMeasurements := SharesMeasurements;
     FConversation.OnText := @Shown;
     FConversation.OnNote := @Noted;
-    FGeneration := FDocument.Generation;
+    FGeneration := FWork.Generation;
   end;
   FConversation.Start(Question);
   Result := State;
@@ -320,12 +257,9 @@ begin
   Result := State;
 end;
 
-function TAssistantSession.AskForPicture(Input: TJSONObject): TJSONObject;
+function TAssistantSession.AskForPicture(Input: TJSONObject; const Svg: string): TJSONObject;
 var
   Width, Height: integer;
-  Params: TJSONObject;
-  Output: TJSONData;
-  Svg: string;
   Box: TStringArray;
   BoxWidth, BoxHeight: double;
   Formats: TFormatSettings;
@@ -336,18 +270,6 @@ begin
   if Assigned(Input.Find('width')) and (not GetJSONInteger(Input, 'width', Width) or not InRange(Width, PICTURE_MIN_WIDTH,
     ASSISTANT_MAX_PICTURE)) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsAssistantPictureWidth, [PICTURE_MIN_WIDTH, ASSISTANT_MAX_PICTURE]));
-  Output := nil;
-  Params := TJSONObject(Input.Clone);
-  try
-    Params.Strings['format'] := 'svg';
-    if Assigned(Params.Find('width')) then
-      Params.Delete('width');
-    Output := FApi.CallMethod(RENDER_TOOL, Params);
-    Svg := TJSONObject(Output).Get('svg', '');
-  finally
-    FreeAndNil(Output);
-    FreeAndNil(Params);
-  end;
   // Its shape, from the viewBox: x, y, width and height
   Box := Copy(Svg, Pos(VIEW_BOX, Svg) + Length(VIEW_BOX), VIEW_BOX_LENGTH).Split(['"'])[0].Split([' ']);
   if (Length(Box) <> 4) or not TryStrToFloat(Box[2], BoxWidth, Formats) or not TryStrToFloat(Box[3], BoxHeight, Formats) or
@@ -363,14 +285,14 @@ end;
 
 function TAssistantSession.DoTool(Params: TJSONObject): TJSONData;
 var
-  Use, Input: TJSONObject;
+  Use, Input, Window: TJSONObject;
   Output: TJSONData;
-  ToolName: string;
+  ToolName, Svg: string;
 begin
   FPicturing := False;
-  // A call still pending when the user opened another pattern would act on it
+  // A call still pending when the user opened another file would act on it
   // with what Claude learned from the one before; the question stops
-  if FGeneration <> FDocument.Generation then
+  if FGeneration <> FWork.Generation then
   begin
     FConversation.Stop;
     FNote := rsAssistantAnotherPattern;
@@ -385,26 +307,23 @@ begin
   end;
   ToolName := Use.Get('name', '');
   Input := Use.Objects['input'];
+  Window := nil;
   if Params.Find('ui') is TJSONObject then
-    FWindow := Params.Objects['ui'];
+    Window := Params.Objects['ui'];
   try
+    if not Offered(ToolName) then
+      raise EApiError.Create(RPC_METHOD_NOT_FOUND, Format(rsAssistantNotOffered, [ToolName]));
+    if FWork.Picture(ToolName, Input, Svg) then
+      Exit(AskForPicture(Input, Svg));
+    Output := FWork.CallTool(ToolName, Input, Window);
     try
-      if not Offered(ToolName) then
-        raise EApiError.Create(RPC_METHOD_NOT_FOUND, Format(rsAssistantNotOffered, [ToolName]));
-      if (ToolName = RENDER_TOOL) and (OptionalString(Input, 'format') = PICTURE_FORMAT) then
-        Exit(AskForPicture(Input));
-      Output := FApi.CallMethod(ToolName, Input);
-      try
-        FConversation.AnswerTool(ToolContent(Output), False);
-      finally
-        FreeAndNil(Output);
-      end;
-    except
-      on Failure: Exception do
-        FConversation.AnswerTool(ToolFailureContent(Failure), True);
+      FConversation.AnswerTool(ToolContent(Output), False);
+    finally
+      FreeAndNil(Output);
     end;
-  finally
-    FWindow := nil;
+  except
+    on Failure: Exception do
+      FConversation.AnswerTool(ToolFailureContent(Failure), True);
   end;
   Result := State;
 end;
@@ -472,7 +391,7 @@ var
 begin
   FText := '';
   FNote := '';
-  Step := Copy(Method, Length(ASSISTANT_METHOD_PREFIX) + 1, MaxInt);
+  Step := Copy(Method, Length(FPrefix) + 1, MaxInt);
   case Step of
     'start': Exit(DoStart(Params));
     'continue': Exit(DoContinue(Params));
