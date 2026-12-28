@@ -241,6 +241,7 @@ File watching is dropped on the web. File formats do not change.
   - Read only: the apps never send settings back. A change made in an app, such as Show in or the Rulers button, lasts for the session, and the next open starts from the host's settings again.
   - Settings are changed only on the host's own page. Keeping changes made in the web apps would mean storing them in the browser (cookies or the like), which needs the user's agreement before the apps are used.
   - The service worker answers only for the app's own files, so it never keeps the answer.
+- **Claude.** An optional `assistant` in `storage.json` gives the address of the host's assistant, and Design then has a Claude tab ([Claude in the web apps and through a host](claude-through-a-host.md)). Without it there is no tab.
 - **Same origin.** Requests carry the site's own cookies, so its sign-in serves the apps, and the page's `connect-src 'self'` already allows them. Each request that changes something sends the `X-CSRFToken` header with the token `session` gives. A desktop app has no cookies, and sends a key instead ([Signing in from the desktop](#signing-in-from-the-desktop)).
 - **Paths** are relative to the top of the user's cloud storage, with `/`, no `.` or `..` parts and no leading `/`, as the references between files are. So a pattern finds its measurement file by the path it records, as on disk, and the files move between cloud storage, the desktop and the web unchanged.
 - **Versions** are opaque strings that change with every write. A write names the version it was based on, and is refused when that is no longer the latest, so a change made elsewhere is never lost.
@@ -285,6 +286,7 @@ The user's settings, at the address `settings` gives: `GET` answers a JSON objec
 | `roleStyles` | By edge role (`construction`, `outline`, `placement`, `stitch`, `fold`, `cut`, `skive`, `edgeFinish`), each `{"color", "dash", "width"}`: `#RRGGBB`; `default`, `solid`, `dash`, `dot` or `dashDot`; pixels from 0.1 to 8. Each is optional, and one left out keeps the role's own | Edges on the Design canvas |
 | `calibrationX`, `calibrationY` | Both or neither, each 0.5 to 2; default 1 | Printing at true size, in Design and Publish |
 | `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` | `true` or `false`; degrees, 135 the upper left; 0 to 1. Defaults `true`, 135 and 0.5 | The Garment tab's lighting |
+| `assistantMeasurements` | `true` or `false`; default `true` | Whether Claude may read the measurements, as Design's Claude tab starts |
 
 The desktop-only ones (`blenderProgram`, `drapeSpacing`, `drapeFrames`) and the rest of the desktop's file are left alone.
 

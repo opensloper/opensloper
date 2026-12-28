@@ -548,11 +548,13 @@ resourcestring
     'settings file is: an unknown key is left, and a value out of range, or text that is not a JSON object, keeps ' +
     'its default. Without text, the defaults.';
   rsEditorPreferencesText = 'A JSON object with the settings file''s names: `measureUnit`, `gridSteps`, `roleStyles`, ' +
-    '`calibrationX` and `calibrationY`, `garmentShading`, `garmentLightAngle` and `garmentShadeStrength`';
+    '`calibrationX` and `calibrationY`, `garmentShading`, `garmentLightAngle`, `garmentShadeStrength` and ' +
+    '`assistantMeasurements`';
   rsEditorPreferencesReturns = 'The preferences as checked: `measureUnit` (mm, cm or in); `gridSteps`, the grid''s step ' +
     'in each unit''s own numbers, by unit; `roleStyles`, by role, each with `color` (#RRGGBB, empty for the role''s own), ' +
     '`dash` (default, solid, dash, dot or dashDot) and `width` (pixels, 0 for the role''s own); `calibrationX`, ' +
-    '`calibrationY`; `garmentShading`, `garmentLightAngle` (degrees) and `garmentShadeStrength` (0 to 1)';
+    '`calibrationY`; `garmentShading`, `garmentLightAngle` (degrees) and `garmentShadeStrength` (0 to 1); ' +
+    '`assistantMeasurements`, whether Claude may read the measurements';
   rsEditorAbout = 'Help > About and User Guide: the version, and where the user guide and the source code are';
   rsEditorAboutReturns = '`version`, `guide` (the user guide''s address) and `source` (the source code''s)';
   rsEditorMeasurementsSave = 'Makes the unsaved edits to the measurement set and gives the file''s new contents back ' +
@@ -2963,7 +2965,8 @@ begin
   Result := TJSONObject.Create(['measureUnit', MEASURE_UNIT_NAMES[Preferences.MeasureUnit], 'gridSteps', Steps, 'roleStyles',
     Styles, 'calibrationX', ReportFloat(Preferences.Calibration.X), 'calibrationY', ReportFloat(Preferences.Calibration.Y),
     'garmentShading', Preferences.GarmentShading, 'garmentLightAngle', ReportFloat(Preferences.GarmentLightAngle),
-    'garmentShadeStrength', ReportFloat(Preferences.GarmentShadeStrength)]);
+    'garmentShadeStrength', ReportFloat(Preferences.GarmentShadeStrength), 'assistantMeasurements',
+    Preferences.AssistantMeasurements]);
 end;
 
 function TEditorApiServer.DoPreferences(Params: TJSONObject): TJSONData;

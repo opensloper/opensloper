@@ -25,6 +25,8 @@ export class FakeCloud {
   // names it: the text and the status, 401 when signed out
   settings: string | undefined;
   settingsStatus = 200;
+  // The assistant API's address, which storage.json names when given (fakeAssistant.ts)
+  assistant: string | undefined;
   // Whether storage.json is answered, or held open as by a stalled host
   configAnswered = true;
   // How the settings are answered: at once, never, or as an endless stream
@@ -97,6 +99,7 @@ export class FakeCloud {
         signIn: SIGN_IN,
         ...(this.manage === undefined ? {} : { manage: this.manage }),
         ...(this.settings === undefined ? {} : { settings: SETTINGS }),
+        ...(this.assistant === undefined ? {} : { assistant: this.assistant }),
       });
       return true;
     }

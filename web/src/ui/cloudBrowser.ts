@@ -19,6 +19,8 @@ export interface CloudHost {
   name: string;
   signIn: URL;
   manage: URL | undefined;
+  // The host's assistant API, when it has one
+  assistant: URL | undefined;
 }
 
 export interface CloudBrowserEvents {
@@ -59,6 +61,20 @@ export function makeButton(caption: string, className: string, action: () => voi
   return button;
 }
 
+// To the host's sign-in page in a new tab, which comes back to the app; hidden until it is wanted
+export function signInLink(host: CloudHost): HTMLAnchorElement {
+  const link = document.createElement('a');
+  link.className = 'cloud-sign-in';
+  link.textContent = STRINGS.cloudSignIn;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.hidden = true;
+  const next = new URL(host.signIn);
+  next.searchParams.set('next', window.location.pathname);
+  link.href = next.href;
+  return link;
+}
+
 export class CloudBrowser {
   // Who is signed in, the folder shown and its list, for the owner to place
   readonly who: HTMLElement;
@@ -93,15 +109,7 @@ export class CloudBrowser {
     this.who.className = 'cloud-who';
     this.status = make('span');
     this.status.className = 'cloud-status';
-    this.signInLink = make('a');
-    this.signInLink.className = 'cloud-sign-in';
-    this.signInLink.textContent = STRINGS.cloudSignIn;
-    this.signInLink.target = '_blank';
-    this.signInLink.rel = 'noopener';
-    this.signInLink.hidden = true;
-    const next = new URL(host.signIn);
-    next.searchParams.set('next', window.location.pathname);
-    this.signInLink.href = next.href;
+    this.signInLink = signInLink(host);
     this.retryButton = makeButton(STRINGS.cloudTryAgain, 'cloud-retry', () => {
       this.run(this.refresh());
     });

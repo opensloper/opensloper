@@ -289,6 +289,17 @@ resourcestring
   rsTourWayToolNoKey = 'The %s tool';
   rsTourWayCommand = '%s, in the tools down the left';
   rsTourWayMenu = '%s → %s';
+  // The Claude tab
+  rsAssistantSend = 'Ask';
+  rsAssistantStop = 'Stop';
+  rsAssistantContinue = 'Continue';
+  rsAssistantNew = 'New Conversation';
+  rsAssistantWelcome = 'Ask Claude to draft or change the pattern, or why something is wrong: "add 2 cm ease at the hip", ' +
+    '"why is point C invalid?". Each change is one step you can undo.';
+  rsAssistantYou = 'You: %s';
+  rsAssistantClaude = 'Claude: ';
+  rsAssistantTool = '  › %s';
+  rsAssistantProblem = '(%s)';
 
 implementation
 
