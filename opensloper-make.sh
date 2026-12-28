@@ -1505,11 +1505,23 @@ EOF
 
 # The macOS disk image: the bundle beside a link to Applications to drag it to
 package_dmg() {
-  local folder=$1 name=$2
+  local folder=$1 name=$2 try
   ln -s /Applications "$folder/Applications"
-  rm -f "release/dist/$name.dmg"
-  hdiutil create -quiet -volname "OpenSloper $VERSION" -srcfolder "$folder" -fs HFS+ -format UDZO \
-    "release/dist/$name.dmg"
+  # hdiutil can fail for a moment while macOS still uses the image it makes
+  # ("Resource busy"), so it gets three tries, and its errors are shown
+  for try in 1 2 3; do
+    rm -f "release/dist/$name.dmg"
+    if hdiutil create -volname "OpenSloper $VERSION" -srcfolder "$folder" -fs HFS+ -format UDZO \
+      "release/dist/$name.dmg"; then
+      break
+    fi
+    if [ "$try" -eq 3 ]; then
+      echo "hdiutil could not make release/dist/$name.dmg" >&2
+      return 1
+    fi
+    echo "hdiutil failed (try $try of 3), trying again" >&2
+    sleep $((try * 5))
+  done
   rm "$folder/Applications"
   echo "release/dist/$name.dmg"
 }
