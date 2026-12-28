@@ -22,7 +22,9 @@ variable**, so you can look at what it did and undo any of it.
 
 Claude needs an Anthropic API key, which you get from the
 [Claude Console](https://platform.claude.com). Requests are billed to that key's
-account.
+account. The Claude tab uses the model Claude Opus 5.6. Anthropic keeps what is
+sent to it for 30 days, and may refuse an account set to keep no data (zero
+data retention).
 
 1. Choose **Assistance → Anthropic API Key…** (**Edit → Preferences →
    General**) and paste the key into **Anthropic API key**. It is
@@ -66,7 +68,9 @@ which certificates it trusts and whether the API answers; it sends no key.
 - **Stop** ends the answer in progress; changes already made stay, each one
   undoable.
 - **New Conversation** starts afresh. Claude remembers the conversation until
-  then, so you can say "now do the same on the back".
+  then, so you can say "now do the same on the back". When a conversation
+  becomes too long to go on, the tab says so; start a new one, and the changes
+  made so far stay.
 - Claude does not open other patterns, and saves only when you ask. It asks
   before writing a file outside the pattern's folder. While you are dragging,
   it waits.
@@ -91,8 +95,9 @@ The measurement values themselves are sent when Claude asks for them, so it
 can say which measurement a problem comes from or add a missing one. To keep
 them back, turn off **Let AI assistants read the measurements** in
 **Edit → Preferences → General**. Claude then cannot read or change them, though it still
-sees the pattern's points and lengths, which are worked out from them. The
-setting applies to any AI assistant connected to the window too (see
+sees the pattern's points and lengths, which are worked out from them. A
+change of this setting starts a new conversation at your next question, so
+values Claude has already read are not sent again. The setting applies to any AI assistant connected to the window too (see
 [Privacy](../scripting/index.md#privacy) under Scripting). The Claude tab says
 which way it is set before you ask your first question.
 

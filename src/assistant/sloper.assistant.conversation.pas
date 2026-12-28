@@ -18,10 +18,12 @@
 
 // A conversation with Claude about the open pattern: each question is sent
 // with the history, and Claude's tool calls, the Automation API methods, are
-// run until it answers. The history only grows, and each assistant message
-// goes back exactly as it came, as the API requires of thinking blocks. The
-// tools and the system prompt are made from the program's own tables and do
-// not change, so the prompt cache holds across turns. No LCL dependency.
+// run until it answers. The history is only added to, pictures included, and
+// each assistant message goes back exactly as it came: Claude's reasoning is
+// tied to all that was sent before it, and lost if any of that changes. The
+// tools and the system prompt are made from the program's own tables and stay
+// the same for the whole conversation, so the prompt cache holds across turns.
+// No LCL dependency.
 unit Sloper.Assistant.Conversation;
 
 {$mode ObjFPC}{$H+}
@@ -50,7 +52,6 @@ type
     FOnTool: TAssistantToolEvent;
     FOnNote: TAssistantNoteEvent;
     function RequestBody: string;
-    procedure DropOldImages;
     // One request, retried while the API is busy; False with a message
     function Exchange(Assembler: TMessageAssembler; out Problem: string): boolean;
     function RunTools(Content: TJSONArray; Assembler: TMessageAssembler): TJSONArray;
@@ -74,8 +75,9 @@ type
     property Messages: TJSONArray read FMessages;
     // Between retries; tests set 0
     property RetryDelayMs: integer read FRetryDelayMs write FRetryDelayMs;
-    // False leaves out the tools that read or write measurement values, from
-    // the next request on; True unless set
+    // False leaves out the tools that read or write measurement values; True
+    // unless set. A change starts a new conversation, as the tools are other
+    // ones and values already read must not be sent again
     property SharesMeasurements: boolean read FSharesMeasurements write SetSharesMeasurements;
     property OnText: TAssistantTextEvent read FOnText write FOnText;
     property OnTool: TAssistantToolEvent read FOnTool write FOnTool;
@@ -83,15 +85,16 @@ type
   end;
 
 const
-  ASSISTANT_MODEL = 'claude-opus-5-5';
+  ASSISTANT_MODEL = 'claude-opus-5-6';
   // Drafting is work where a wrong formula costs more than tokens
   ASSISTANT_EFFORT = 'high';
   // Room for long answers; streamed, so no request timeout
   ASSISTANT_MAX_TOKENS = 64000;
   // Requests one question may make before it stops and asks the user
   ASSISTANT_MAX_STEPS = 40;
-  // Images of the draft kept in the history; Claude can render again
-  ASSISTANT_KEPT_IMAGES = 3;
+  // Pixels a picture may have each way: the API refuses a request with more
+  // than 20 pictures when one of them is larger
+  ASSISTANT_MAX_PICTURE = 3000;
 
 // The Automation API methods as tools for the Messages API; without
 // SharesMeasurements, none that reads or writes measurement values
@@ -101,7 +104,8 @@ function AssistantToolsFor(const Methods: TApiMethodArray; SharesMeasurements: b
 // The instructions, formula syntax and object properties
 function AssistantSystemPrompt: string;
 // A method's reply as tool_result content: render's PNG as an image, so
-// Claude sees the draft; its SVG, or any other reply as JSON, as text
+// Claude sees the draft; its SVG, or any other reply as JSON, as text. Raises
+// EApiError for a picture too large to send.
 function ToolContent(Output: TJSONData): TJSONArray;
 // A failed call as tool_result content, as the MCP server gives it
 function ToolFailureContent(Failure: Exception): TJSONArray;
@@ -127,14 +131,17 @@ resourcestring
   rsAssistantProperties = 'Properties formulas can read, by object type: %s.';
   rsAssistantDeclined = 'Claude declined this request.';
   rsAssistantTooLong = 'The answer was cut off at its length limit.';
+  rsAssistantConversationTooLong = 'This conversation has become too long to go on. Choose New Conversation to start afresh; ' +
+    'the changes made so far stay.';
   rsAssistantTooManySteps = 'Claude stopped after %d steps; ask it to continue if it is not finished.';
   rsAssistantStopped = 'Stopped.';
   rsAssistantCutOff = 'The answer was cut off before it finished; ask again';
-  rsAssistantImageDropped = '(An earlier image of the draft, dropped to save space; render again to see it.)';
   rsAssistantPreviousStopped = '(The request above did not finish: the user stopped it, or it failed. Do not carry it ' +
     'on unless they ask again.)';
   rsAssistantStoppedTool = 'The user stopped this before the tool ran.';
   rsAssistantBadInput = 'The tool''s input was not valid JSON, so it was not run.';
+  rsAssistantPictureTooLarge = 'The picture is %d by %d pixels, and at most %d each way can be sent. Render it again with ' +
+    'a smaller width, or only a region.';
   rsAssistantNoKey = 'The API key was not accepted. Check it in Edit → Preferences.';
   rsAssistantHttp = 'The Claude API answered %d: %s';
   rsAssistantNetwork = 'The Claude API could not be reached: %s';
@@ -143,7 +150,8 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Sloper.Core.JSON, Sloper.Core.Formula, Sloper.Core.FormulaLexer, Sloper.Core.OperationInfo, Sloper.API.MCP;
+  StrUtils, base64, Sloper.Core.JSON, Sloper.Core.Formula, Sloper.Core.FormulaLexer, Sloper.Core.OperationInfo, Sloper.API.Rpc,
+  Sloper.API.Server, Sloper.API.MCP;
 
 const
   // Tools that make no sense in the window: patterns are opened there by the user
@@ -151,6 +159,8 @@ const
   // Tools that give or change measurement values, left out when the user keeps them private
   MEASUREMENT_TOOLS: array[0..1] of string = ('get_measurements', 'set_measurement');
   HTTP_UNAUTHORIZED = 401;
+  HTTP_TOO_LARGE = 413;
+  HTTP_BAD_REQUEST = 400;
   HTTP_TOO_MANY = 429;
   HTTP_SERVER_ERROR = 500;
   // Overloaded
@@ -161,6 +171,15 @@ const
   WAIT_STEP_MS = 100;
   HTTP_OK_LOW = 200;
   HTTP_OK_HIGH = 299;
+  // How the API's message starts when the history has outgrown the model
+  PROMPT_TOO_LONG = 'prompt is too long';
+  // A PNG's signature and the start of its header, and where in them each part is
+  PNG_HEADER_SIZE = 24;
+  PNG_HEADER_BASE64 = 32;
+  PNG_HEADER_TYPE = 'IHDR';
+  PNG_TYPE_INDEX = 13;
+  PNG_WIDTH_INDEX = 17;
+  PNG_HEIGHT_INDEX = 21;
 
 function AssistantTools(SharesMeasurements: boolean): TJSONArray;
 begin
@@ -222,15 +241,37 @@ begin
     LineEnding + Format(rsAssistantProperties, [Properties]);
 end;
 
+// Zero for data that does not start as a PNG does
+procedure ReadPngSize(const Base64: string; out Width, Height: longword);
+var
+  Header: rawbytestring;
+begin
+  Width := 0;
+  Height := 0;
+  Header := DecodeStringBase64(Copy(Base64, 1, PNG_HEADER_BASE64));
+  if (Length(Header) < PNG_HEADER_SIZE) or (Copy(Header, PNG_TYPE_INDEX, Length(PNG_HEADER_TYPE)) <> PNG_HEADER_TYPE) then
+    Exit;
+  Move(Header[PNG_WIDTH_INDEX], Width, SizeOf(Width));
+  Move(Header[PNG_HEIGHT_INDEX], Height, SizeOf(Height));
+  Width := BEtoN(Width);
+  Height := BEtoN(Height);
+end;
+
 function ToolContent(Output: TJSONData): TJSONArray;
 var
   Kind: TToolOutputKind;
   Text: string;
+  Width, Height: longword;
 begin
   ReadToolOutput(Output, Kind, Text);
   if Kind = tokImage then
+  begin
+    ReadPngSize(Text, Width, Height);
+    if (Width > ASSISTANT_MAX_PICTURE) or (Height > ASSISTANT_MAX_PICTURE) then
+      raise EApiError.Create(RPC_REFUSED, Format(rsAssistantPictureTooLarge, [Width, Height, ASSISTANT_MAX_PICTURE]));
     Result := TJSONArray.Create([TJSONObject.Create(['type', 'image', 'source', TJSONObject.Create(['type', 'base64',
-      'media_type', TOOL_IMAGE_MIME_TYPE, 'data', Text])])])
+      'media_type', TOOL_IMAGE_MIME_TYPE, 'data', Text])])]);
+  end
   else
     Result := TJSONArray.Create([TJSONObject.Create(['type', 'text', 'text', Text])]);
 end;
@@ -268,6 +309,7 @@ begin
   FSharesMeasurements := Value;
   FreeAndNil(FTools);
   FTools := AssistantToolsFor(FMethods, FSharesMeasurements);
+  Clear;
 end;
 
 destructor TAssistantConversation.Destroy;
@@ -308,39 +350,6 @@ begin
     Body.Extract('messages');
     Body.Extract('tools');
     FreeAndNil(Body);
-  end;
-end;
-
-// Each image of the draft is sent again with every later request, so only
-// the last few stay; older ones become a note. Done as an image is added,
-// so the cached start of the history changes only then.
-procedure TAssistantConversation.DropOldImages;
-var
-  Kept, Index, Block, Item: integer;
-  Content, Inner: TJSONArray;
-begin
-  Kept := 0;
-  for Index := FMessages.Count - 1 downto 0 do
-  begin
-    if not (FMessages.Objects[Index].Find('content') is TJSONArray) then
-      Continue;
-    Content := FMessages.Objects[Index].Arrays['content'];
-    for Block := Content.Count - 1 downto 0 do
-    begin
-      if (Content.Items[Block].JSONType <> jtObject) or (Content.Objects[Block].Get('type', '') <> 'tool_result') or not
-        (Content.Objects[Block].Find('content') is TJSONArray) then
-        Continue;
-      Inner := Content.Objects[Block].Arrays['content'];
-      for Item := Inner.Count - 1 downto 0 do
-        if (Inner.Items[Item].JSONType = jtObject) and (Inner.Objects[Item].Get('type', '') = 'image') then
-          if Kept < ASSISTANT_KEPT_IMAGES then
-            Inc(Kept)
-          else
-          begin
-            Inner.Delete(Item);
-            Inner.Insert(Item, TJSONObject.Create(['type', 'text', 'text', rsAssistantImageDropped]));
-          end;
-    end;
   end;
 end;
 
@@ -428,7 +437,10 @@ begin
     finally
       FreeAndNil(Reply);
     end;
-    Problem := Format(rsAssistantHttp, [Status, ErrorText]);
+    if (Status = HTTP_TOO_LARGE) or ((Status = HTTP_BAD_REQUEST) and AnsiStartsText(PROMPT_TOO_LONG, ErrorText)) then
+      Problem := rsAssistantConversationTooLong
+    else
+      Problem := Format(rsAssistantHttp, [Status, ErrorText]);
     Exit(False);
   end;
   Result := False;
@@ -563,7 +575,6 @@ begin
         begin
           Results := RunTools(Content, Assembler);
           FMessages.Add(TJSONObject.Create(['role', 'user', 'content', Results]));
-          DropOldImages;
           if FCancelled then
           begin
             Problem := rsAssistantStopped;
@@ -581,6 +592,8 @@ begin
             FreeAndNil(Results);
           if StopReason = 'refusal' then
             Problem := rsAssistantDeclined
+          else if StopReason = 'model_context_window_exceeded' then
+            Problem := rsAssistantConversationTooLong
           else
             Problem := rsAssistantTooLong;
           Exit(False);

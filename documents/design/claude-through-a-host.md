@@ -1,6 +1,6 @@
 # Claude in the web apps and through a host
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #503), not built yet. What is built is under The Claude tabs in [Automation API](automation-api.md#the-claude-tabs).
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #503); the steps built so far are marked at the end. What is built is under The Claude tabs in [Automation API](automation-api.md#the-claude-tabs).
 
 A user can ask Claude about the open pattern without an Anthropic API key, when the host they are signed in to offers it:
 
@@ -59,10 +59,10 @@ The loop in TypeScript was rejected. It would be a second copy of the rules most
 
 Current models tie Claude's reasoning to everything sent before it: the instructions, the tools and each message. If any of that changes, the API drops the reasoning after it or refuses the request. It also loses the prompt cache from there on.
 
-The app now breaks this in two places, which change first:
+This much is built, in the desktop's Claude tabs (step 1 below):
 
-- **Old pictures.** Only the last three are kept, and older ones become a note. Instead all stay as sent. Read from the cache, they cost little.
-- **Let AI assistants read the measurements.** A change takes effect at the next question, with different tools. Instead it starts a new conversation. Turning it off then also stops values already read from being sent again.
+- **Old pictures.** All stay as sent. Read from the cache, they cost little. One over 3000 pixels either way is never sent, as the API refuses it once a request has more than 20; Claude is asked to render a smaller one.
+- **Let AI assistants read the measurements.** A change starts a new conversation at the next question, as the tools are different. Turning it off then also stops values already read from being sent again.
 
 It follows that:
 
@@ -265,7 +265,7 @@ Before the first question the tab says what is sent, and to whom: to the host by
 
 Each is a pull request.
 
-1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`.
+1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`. Built.
 2. The conversation in steps. Nothing changes for the user.
 3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key.
 4. The web Design app's tab.
