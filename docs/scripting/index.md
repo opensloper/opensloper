@@ -227,8 +227,9 @@ don't like, let it connect to the design window:
 
 Each change the assistant makes appears at once and is one step on the undo
 history, labelled *Assistant*, such as **Edit → Undo Assistant: Add
-variable**. It cannot open another pattern in the window, waits while you are
-dragging, and asks before it writes a file outside the pattern's folder.
+variable**. It cannot open another pattern in the window, and waits while you
+are dragging. It asks before it reads or writes a file outside the pattern's
+folder, and before it replaces any file but the pattern and its measurements.
 `ui_state` tells it what you have selected and which part of the draft is in
 view, so you can say "move the selected point" or "look at this area". Click
 *Assistant connected* in the status bar, or choose **Assistance → Disconnect

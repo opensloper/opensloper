@@ -151,9 +151,10 @@ which certificates it trusts and whether the API answers; it sends no key.
   then, so you can say "now do the same on the back". When a conversation
   becomes too long to go on, the tab says so; start a new one, and the changes
   made so far stay.
-- Claude does not open other patterns, and saves only when you ask. It asks
-  before writing a file outside the pattern's folder. While you are dragging,
-  it waits.
+- Claude does not open other patterns, and saves only when you ask. While you
+  are dragging, it waits.
+- Claude asks before it reads or writes a file outside the pattern's folder,
+  and before it replaces any file but the pattern and its measurements.
 - In the web app, Claude cannot save or export files, or change a measurement.
   It says which value to change, and you change it in the Measurements tab.
 

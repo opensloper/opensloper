@@ -291,7 +291,7 @@ How it behaves:
 - **The key goes to Anthropic alone,** and the host's key to the host alone. Each has its own transport, and `ANTHROPIC_BASE_URL` changes only the first.
 - Used up, the tab also says that a key of one's own can be chosen instead.
 
-The tools stay as they are, saving and exporting included.
+The tools stay as they are, saving and exporting included. A host answers in Claude's place, so the questions about files protect against it too ([Safety](automation-api.md#safety)).
 
 - A conversation with one host is not sent to another. After a change of host, the next question starts a new one, and the tab says so.
 
@@ -301,6 +301,7 @@ The tools stay as they are, saving and exporting included.
 - A key the host answers 401 to is removed, as in the other checks of an account.
 - `THostTransport` asks the host, and `THttpsTransport` asks Anthropic. They share the streaming, and neither follows a redirect.
 - Of a refusal, 64 KB is kept at most.
+- An answer over 32 MB, or with a block out of its order, is stopped as one that cannot be read, so a host cannot fill the memory.
 - `AssistantThroughNow` says what is used when no choice is stored.
 - `Sloper.Assistant.Choice` works out what the tab and Preferences show: what can be used, whether there is a list, what to say, and what to offer (**Try again**, **Sign in…**, **Preferences…**). Without an answer from the host, `LatestAnswer` keeps what it last said.
 - `Sloper.UI.AssistantPanel` and Preferences ask the host when they open, and the tab after each question through the host. A tab that is not open asks nothing.

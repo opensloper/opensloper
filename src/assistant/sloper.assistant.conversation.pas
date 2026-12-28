@@ -101,6 +101,7 @@ type
     // Answers the tools not run with why, so the history stays whole
     procedure CloseTools(const Reason: string);
     function GetAnswered: boolean;
+    function GetBadAnswer: boolean;
     procedure SetHostApp(const Value: string);
     procedure SetSharesMeasurements(Value: boolean);
   public
@@ -120,6 +121,8 @@ type
     function Request: string;
     // A piece of a successful answer, as it arrives; cut anywhere
     procedure Receive(const Piece: rawbytestring);
+    // What came cannot be read, so the rest need not be waited for
+    property BadAnswer: boolean read GetBadAnswer;
     // The answer has ended, with its HTTP status; for one that is not a
     // success, its text and the server's Retry-After in seconds, or 0
     function EndAnswer(Status: integer; const ErrorText: string = ''; RetryAfter: integer = 0): TAssistantStep;
@@ -560,6 +563,11 @@ begin
   else
     FMessages.Add(TJSONObject.Create(['role', 'user', 'content', rsAssistantCarryOn]));
   Result := Begun;
+end;
+
+function TAssistantConversation.GetBadAnswer: boolean;
+begin
+  Result := Assigned(FAssembler) and FAssembler.Broken;
 end;
 
 procedure TAssistantConversation.Receive(const Piece: rawbytestring);

@@ -44,6 +44,7 @@ type
     function HandleRequest(const Line: string): string;
     procedure ClientChanged(Connected: boolean);
     function ConfirmWrite(const Path: string): boolean;
+    function ConfirmRead(const Path: string): boolean;
     // Asks the user, once a connection or once a session
     function Allowed: boolean;
     procedure Changed;
@@ -66,8 +67,11 @@ type
   end;
 
 // Asks before Who (Claude in the side panel, or an assistant connected)
-// writes Path outside the folder of the pattern open in Document
+// writes Path outside the folder of the pattern open in Document, or in place
+// of another file there
 function ConfirmAssistantWrite(Document: TPatternDocument; const Who, Path: string): boolean;
+// Asks before Who reads Path outside that folder
+function ConfirmAssistantRead(Document: TPatternDocument; const Who, Path: string): boolean;
 
 resourcestring
   // Undo steps of the in-app Claude, and of an assistant connected
@@ -82,11 +86,14 @@ resourcestring
   rsConnectedDenied = 'The user did not allow the assistant to work on this pattern';
   rsAssistantWriteTitle = '%s wants to write a file';
   rsAssistantWrite = '%s wants to write' + LineEnding + '%s' + LineEnding + 'outside the pattern''s folder. Allow it?';
+  rsAssistantReplace = '%s wants to replace the file' + LineEnding + '%s' + LineEnding + 'Allow it?';
+  rsAssistantReadTitle = '%s wants to read a file';
+  rsAssistantRead = '%s wants to read' + LineEnding + '%s' + LineEnding + 'outside the pattern''s folder. Allow it?';
 
 implementation
 
 uses
-  Controls, Dialogs, fpjson, Sloper.Core.JSON, Sloper.UI.PatternCloud, Sloper.UI.SavePrompt;
+  Controls, Dialogs, fpjson, Sloper.Core.HostText, Sloper.Core.JSON, Sloper.UI.PatternCloud, Sloper.UI.SavePrompt;
 
 constructor TAutomation.Create(ADocument: TPatternDocument; AWindowState: TApiWindowState);
 begin
@@ -97,6 +104,7 @@ begin
   // What it reads goes on to Claude, or another assistant (see Privacy in the design)
   FApi.WithholdsFiles := True;
   FApi.OnConfirmWrite := @ConfirmWrite;
+  FApi.OnConfirmRead := @ConfirmRead;
   FApi.OnWindowState := AWindowState;
 end;
 
@@ -200,7 +208,19 @@ begin
   Changed;
 end;
 
-// Writing beside the pattern is what saving it means; anywhere else is asked
+// The path is the assistant's words, so it is shown on one line
+function AskAboutFile(const Title, Question, Who, Path: string): boolean;
+begin
+  Result := QuestionDlg(Format(Title, [Who]), Format(Question, [Who, HostText(Path)]), mtWarning, [mrYes, mrNo,
+    'IsDefault'], 0) = mrYes;
+end;
+
+function ConfirmAssistantRead(Document: TPatternDocument; const Who, Path: string): boolean;
+begin
+  Result := BesidePattern(Document, Path) or AskAboutFile(rsAssistantReadTitle, rsAssistantRead, Who, Path);
+end;
+
+// Saving the pattern, and a new file beside it, are not asked about
 function ConfirmAssistantWrite(Document: TPatternDocument; const Who, Path: string): boolean;
 var
   PatternFile, Reason: string;
@@ -210,15 +230,22 @@ begin
   PatternFile := Document.FileName;
   if Document.ReplacesOther and SameFileName(ExpandFileName(PatternFile), Path) then
     Exit(AskReplaceChanged(ExtractFileName(Path)));
-  if (PatternFile <> '') and SameFileName(ExtractFileDir(ExpandFileName(PatternFile)), ExtractFileDir(Path)) then
-    Exit(True);
-  Result := QuestionDlg(Format(rsAssistantWriteTitle, [Who]), Format(rsAssistantWrite, [Who, Path]), mtWarning,
-    [mrYes, mrNo, 'IsDefault'], 0) = mrYes;
+  case WriteQuestion(Document, Path) of
+    fqOutside: Result := AskAboutFile(rsAssistantWriteTitle, rsAssistantWrite, Who, Path);
+    fqReplace: Result := AskAboutFile(rsAssistantWriteTitle, rsAssistantReplace, Who, Path);
+    else
+      Result := True;
+  end;
 end;
 
 function TAutomation.ConfirmWrite(const Path: string): boolean;
 begin
   Result := ConfirmAssistantWrite(FApi.Document, rsConnectedWho, Path);
+end;
+
+function TAutomation.ConfirmRead(const Path: string): boolean;
+begin
+  Result := ConfirmAssistantRead(FApi.Document, rsConnectedWho, Path);
 end;
 
 end.

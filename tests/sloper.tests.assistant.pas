@@ -96,6 +96,10 @@ type
     procedure TestNetworkFailure;
     procedure TestStopShutsTheConnection;
     procedure TestStreamErrorSaid;
+    procedure TestStreamErrorCleaned;
+    // A block out of its order would be made room for, however far on it is
+    procedure TestBlockOutOfOrder;
+    procedure TestAnswerTooLong;
     procedure TestStopInAToolStopsTheRest;
     procedure TestToolInputNotAnObject;
     procedure TestNoToolHandler;
@@ -1263,6 +1267,57 @@ begin
   AssertEquals('the app''s words', rsAssistantLimit, Problem);
   AssertEquals('text ', BlockTypes(FConversation.Messages.Objects[1]));
   AssertEquals('no results', 2, FConversation.Messages.Count);
+end;
+
+procedure TTestAssistant.TestStreamErrorCleaned;
+var
+  Problem: string;
+begin
+  FTransport.Reply(200, Start + Sse('error', '{"type":"error","error":{"message":"One\nTwo' + StringOfChar('x', 2000) + '"}}'));
+  AssertFalse(FConversation.Ask('Hello', Problem));
+  AssertEquals('on one line', 1, Pos('One Two', Problem));
+  AssertTrue('cut short', Length(Problem) < 600);
+end;
+
+procedure TTestAssistant.TestBlockOutOfOrder;
+const
+  INDEXES: array[0..1] of integer = (1000, -1);
+var
+  Index: integer;
+  Problem: string;
+begin
+  for Index in INDEXES do
+  begin
+    FTransport.Reply(200, Start + TextBlock(Index, 'Far on') + Finish('end_turn'));
+    AssertFalse(Format('block %d', [Index]), FConversation.Ask('Hello', Problem));
+    AssertEquals(rsAssistantBadAnswer, Problem);
+    AssertEquals('the question is taken back', 0, FConversation.Messages.Count);
+  end;
+end;
+
+procedure TTestAssistant.TestAnswerTooLong;
+const
+  PIECE_SIZE = 1024 * 1024;
+var
+  Assembler: TMessageAssembler;
+  Reader: TEventReader;
+  Piece: rawbytestring;
+  Count: integer;
+begin
+  Reader := nil;
+  Assembler := TMessageAssembler.Create;
+  try
+    Reader := TEventReader.Create(Assembler);
+    Piece := ':' + StringOfChar(' ', PIECE_SIZE - 2) + #10;
+    for Count := 1 to ANSWER_LIMIT div PIECE_SIZE do
+      Reader.Add(Piece);
+    AssertEquals('as long as may be', '', Assembler.ErrorText);
+    Reader.Add(Piece);
+    AssertEquals(rsAssistantBadAnswer, Assembler.ErrorText);
+  finally
+    FreeAndNil(Reader);
+    FreeAndNil(Assembler);
+  end;
 end;
 
 procedure TTestAssistant.TestCutAnswerWithNothingLeft;
