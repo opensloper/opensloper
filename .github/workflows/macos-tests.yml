@@ -33,7 +33,10 @@ env:
 jobs:
   test:
     name: Tests on macOS arm64
-    runs-on: macos-latest
+    # Not macos-latest, as the release uses: jobs for it can wait until GitHub
+    # gives up for want of a Mac. GitHub retires older images, so move this on
+    # when macos-15 goes
+    runs-on: macos-15
     env:
       LAZARUS_ZIP: lazarus-darwin-aarch64-4.8.zip
       FPC_DMG: fpc-3.2.4rc1a.intelarm64-macosx.dmg
