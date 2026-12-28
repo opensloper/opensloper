@@ -4040,6 +4040,7 @@ begin
   AssertNear('grid step', 5, Answer.Objects['gridSteps'].Floats['mm'], TOLERANCE);
   AssertNear('not calibrated', 1, Answer.Floats['calibrationX'], TOLERANCE);
   AssertTrue('shaded', Answer.Booleans['garmentShading']);
+  AssertTrue('Claude reads the measurements', Answer.Booleans['assistantMeasurements']);
   Stitch := Answer.Objects['roleStyles'].Objects['stitch'];
   AssertEquals('the role''s own colour', '', Stitch.Strings['color']);
   AssertEquals('default', Stitch.Strings['dash']);
@@ -4053,7 +4054,8 @@ begin
 
   Call('editor_preferences', TextParams('{"measureUnit": "in", "gridSteps": {"in": 0.25, "cm": 5000},' +
     ' "roleStyles": {"stitch": {"color": "#112233", "dash": "dashDot", "width": 3}}, "calibrationX": 1.02,' +
-    ' "calibrationY": 0.98, "garmentShading": false, "garmentLightAngle": 400}'));
+    ' "calibrationY": 0.98, "garmentShading": false, "garmentLightAngle": 400,' +
+    ' "assistantMeasurements": false}'));
   AssertEquals('in', Answer.Strings['measureUnit']);
   AssertNear('grid step', 0.25, Answer.Objects['gridSteps'].Floats['in'], TOLERANCE);
   AssertNear('out of range: the default', 0.5, Answer.Objects['gridSteps'].Floats['cm'], TOLERANCE);
@@ -4064,6 +4066,7 @@ begin
   AssertNear('across', 1.02, Answer.Floats['calibrationX'], TOLERANCE);
   AssertNear('down', 0.98, Answer.Floats['calibrationY'], TOLERANCE);
   AssertFalse('unshaded', Answer.Booleans['garmentShading']);
+  AssertFalse('measurements kept back', Answer.Booleans['assistantMeasurements']);
   AssertNear('taken round', 40, Answer.Floats['garmentLightAngle'], TOLERANCE);
   Call('editor_garment');
   Plain := Answer.Strings['svg'];

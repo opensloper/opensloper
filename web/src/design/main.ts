@@ -23,6 +23,7 @@ import { baseName, downloadText, splitExtension } from '../ui/download.ts';
 import { pathFromAddress, readAddressed } from '../ui/openFromAddress.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
 import { keepOffline } from '../ui/offline.ts';
+import { AssistantPanel } from '../ui/assistantPanel.ts';
 import { FeaturesPanel } from '../ui/featuresPanel.ts';
 import { GarmentPanel } from '../ui/garmentPanel.ts';
 import { LatestOnly } from '../ui/latestOnly.ts';
@@ -118,6 +119,7 @@ const ICONS = {
   variablesTab: 'variable',
   measurementsTab: 'ruler-measure',
   featuresTab: 'components',
+  claudeTab: 'sparkles',
   materialsTab: 'texture',
   garmentTab: 'shirt',
   problemsTab: 'alert-triangle',
@@ -629,6 +631,25 @@ class DesignApp {
     side.addSection('materials', STRINGS.tabMaterials, ICONS.materialsTab, this.materials);
     this.features = new FeaturesPanel(this.document, { message: showMessage, failed: showFailure });
     side.addSection('features', STRINGS.tabFeatures, ICONS.featuresTab, this.features);
+    const cloud = storage?.cloud;
+    if (cloud?.assistant !== undefined) {
+      const assistant = new AssistantPanel(
+        this.document,
+        cloud,
+        cloud.assistant,
+        (preferences ?? DEFAULT_PREFERENCES).assistantMeasurements,
+        {
+          ui: () => ({
+            file: this.document.fileName,
+            selection: this.selected,
+            labels: this.canvas.labels,
+            view: this.canvas.region,
+          }),
+          busy: () => this.canvas.busy,
+        },
+      );
+      side.addSection('claude', STRINGS.tabClaude, ICONS.claudeTab, assistant);
+    }
     this.problems = new ProblemsPanel({
       choose: (key) => {
         this.showProblem(this.problemSubject(key));

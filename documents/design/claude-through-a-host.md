@@ -35,7 +35,7 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 
 ## The conversation in steps
 
-Built (steps 2 to 4 below), but for the web's page. The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
+Built (steps 2 to 4 below). The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
 
 | Step | The caller gives | The conversation answers |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Built (steps 2 to 4 below), but for the web's page. The engine runs in a Web Wor
 What to do next is one of: send this request, wait so many seconds and send it again, run the next tool, or finished, with the reason.
 
 - **The desktop** drives it from its worker thread, with `TAssistantTransport`. `TAssistantAsker` adds that to the conversation, and its `Ask` is a loop over the steps.
-- **The web** drives it from the page (`ui/assistant.ts`), with `fetch`. The engine answers `editor_assistant_` methods for the steps ([The engine's methods](#the-engines-methods)).
+- **The web** drives it from the page (`ui/assistant.ts`), with `fetch` (`ui/assistantClient.ts`). The engine answers `editor_assistant_` methods for the steps ([The engine's methods](#the-engines-methods)).
 - The conversation does not use the transport's unit, so the engine does not take in OpenSSL.
 - Each tool is a step of its own, so the web page redraws between tools and Stop takes effect between them.
 - The page decodes the answer as UTF-8 across its pieces before giving it to the engine, as a piece can end inside a character.
@@ -226,6 +226,8 @@ After Stop or a lost connection there is no Continue, not even when the question
 
 ## The web apps
 
+Built in Design (`ui/assistantPanel.ts`).
+
 **The tab** is last in the side panel, as the desktop's: the conversation, the question box, **Ask**, **Stop**, **New Conversation**, and the share left. It has one thing more, **Let Claude read the measurements**.
 
 - It starts as `assistantMeasurements` in the host's settings, on when there is none.
@@ -238,6 +240,10 @@ After Stop or a lost connection there is no Continue, not even when the question
 | Signed out | Offers **Sign in…**. Work in progress is kept, as for cloud storage |
 | Offline | Says it needs a connection. The rest of the app works |
 | Used up | Says when the share starts again. The conversation stays |
+
+- `usage` is asked for when the tab is opened, after each question, and with **Try again**. When nothing can be asked, it is asked for again as the window gets the focus back, so signing in on the host's page is seen.
+- A question that Claude never began to answer goes back in the question box.
+- The question box takes Enter to ask and Shift+Enter for a new line, as the desktop's.
 
 **Tools** run in the engine on the open pattern. The list and instructions come from the same tables as the desktop's.
 
@@ -291,7 +297,7 @@ Before the first question the tab says what is sent, and to whom: to the host by
 ## Tests
 
 - **The steps,** in the test program: the tests there now, driven as steps; the append-only check; each way an answer is cut off, with Continue; each refusal.
-- **A stand-in assistant server,** answering from a script as `fakeCloud.ts` does for storage, for the web's tests and the desktop's. No test calls Claude.
+- **A stand-in assistant server,** answering from a script as `fakeCloud.ts` does for storage. The web's is `fakeAssistant.ts`; the desktop's comes with step 6. No test calls Claude.
 - **Hosts without an assistant:** each row of [A host without an assistant](#a-host-without-an-assistant), with cloud files opening and saving as usual.
 - **What is sent:** no key, folder, file name, model or limit in a request to a host, and the user's own key in none.
 
@@ -302,9 +308,7 @@ Each is a pull request.
 1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`. Built.
 2. The conversation in steps. Nothing changes for the user. Built.
 3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key. Built.
-4. The web Design app's tab, in two parts:
-   - the engine's methods. Built;
-   - the tab.
+4. The web Design app's tab, in two parts: the engine's methods, then the tab. Built.
 5. The web Publish app's tab.
 6. The host in the desktop apps, with the choice in the Claude tab and in Preferences.
 7. The user guide, with the three ways to use an assistant and how to choose.

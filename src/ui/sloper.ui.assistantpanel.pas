@@ -176,12 +176,6 @@ type
   end;
 
 resourcestring
-  rsAssistantSend = 'Ask';
-  rsAssistantStop = 'Stop';
-  rsAssistantContinue = 'Continue';
-  rsAssistantNew = 'New Conversation';
-  rsAssistantWelcome = 'Ask Claude to draft or change the pattern, or why something is wrong: "add 2 cm ease at the hip", ' +
-    '"why is point C invalid?". Each change is one step you can undo.';
   rsAssistantPrivacyShared = 'What goes to Anthropic: your questions, the pattern''s names, formulas, values and drawings, ' +
     'and the measurement values, which Claude can also change. Folders and the measurement file''s name are never sent. ' +
     'To keep the measurement values back, turn off "Let AI assistants read the measurements" in Edit → Preferences, General.';
@@ -189,18 +183,14 @@ resourcestring
     'drawings. The measurement values are kept back, as set in Edit → Preferences, but the pattern''s sizes are worked ' +
     'out from them. Folders and the measurement file''s name are never sent.';
   rsAssistantNoKeyYet = 'Claude needs your Anthropic API key. Set it in Edit → Preferences, General.';
-  rsAssistantYou = 'You: %s';
-  rsAssistantClaude = 'Claude: ';
   // Who asks to write a file
   rsAssistantWho = 'Claude';
-  rsAssistantTool = '  › %s';
-  rsAssistantProblem = '(%s)';
   rsAssistantNoPattern = 'Nothing is open';
 
 implementation
 
 uses
-  LCLType, Sloper.Assistant.Key, Sloper.UI.Automation;
+  LCLType, Sloper.Editor.Captions, Sloper.Assistant.Key, Sloper.UI.Automation;
 
 const
   INPUT_HEIGHT96 = 64;

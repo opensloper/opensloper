@@ -58,6 +58,9 @@ export interface CloudConfig {
   manage: URL | undefined;
   // Where the host gives the user's settings, when it keeps them (userSettings.ts)
   settings: URL | undefined;
+  // The assistant API's address, ending in /, when the host has one
+  // (documents/design/claude-through-a-host.md)
+  assistant: URL | undefined;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -79,6 +82,12 @@ function sameOrigin(address: unknown): URL | undefined {
   } catch {
     return undefined;
   }
+}
+
+// The assistant API's address, with nothing after the / its requests are added to
+function assistantAddress(value: unknown): URL | undefined {
+  const url = sameOrigin(value);
+  return url !== undefined && url.pathname.endsWith('/') && !/[?#]/u.test(url.href) ? url : undefined;
 }
 
 // The host's storage.json, read once for the page
@@ -122,7 +131,7 @@ async function fetchCloudConfig(): Promise<CloudConfig | undefined> {
   // Optional, and left out when they name another origin
   const manage = sameOrigin(data.manage);
   const settings = sameOrigin(data.settings);
-  return { api, name, signIn, manage, settings };
+  return { api, name, signIn, manage, settings, assistant: assistantAddress(data.assistant) };
 }
 
 export type Session = { state: 'in'; user: string } | { state: 'out' } | { state: 'unreachable' };
@@ -173,6 +182,11 @@ export class CloudClient {
 
   constructor(api: URL) {
     this.api = api;
+  }
+
+  // What a request that changes something sends, once session has given it
+  get token(): string | undefined {
+    return this.csrfToken;
   }
 
   async session(): Promise<Session> {
@@ -311,7 +325,13 @@ export class CloudStorage implements Storage {
     this.signIn = config.signIn;
     this.client = new CloudClient(config.api);
     this.local = local;
-    this.cloud = { client: this.client, name: config.name, signIn: config.signIn, manage: config.manage };
+    this.cloud = {
+      client: this.client,
+      name: config.name,
+      signIn: config.signIn,
+      manage: config.manage,
+      assistant: config.assistant,
+    };
     this.dialog = new CloudDialog(this.cloud);
   }
 

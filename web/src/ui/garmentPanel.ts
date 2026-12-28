@@ -12,6 +12,7 @@ import { downloadBlob, downloadText } from './download.ts';
 import { LatestOnly } from './latestOnly.ts';
 import type { SideTabContent } from './sideTabs.ts';
 import { STRINGS } from './strings.ts';
+import { drawSvg } from './svgPicture.ts';
 
 export interface GarmentPanelEvents {
   // The piece under the pointer, by ID, or '' when it leaves one
@@ -499,33 +500,10 @@ export class GarmentPanel implements SideTabContent {
     const drawnWidth = viewBox[2] ?? 1;
     const drawnHeight = viewBox[3] ?? 1;
     const height = Math.max(1, Math.round((width * drawnHeight) / Math.max(drawnWidth, 1)));
-    const url = URL.createObjectURL(new Blob([this.svgText], { type: 'image/svg+xml' }));
-    try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const canvas = window.document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      if (context === null) {
-        throw new Error(STRINGS.garmentPNGFailed);
-      }
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, width, height);
-      context.drawImage(image, 0, 0, width, height);
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, 'image/png');
-      });
-      if (blob === null) {
-        throw new Error(STRINGS.garmentPNGFailed);
-      }
-      const name = this.fileName('png');
-      downloadBlob(name, blob);
-      this.events.message(STRINGS.garmentExported(name));
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const blob = await drawSvg(this.svgText, width, height);
+    const name = this.fileName('png');
+    downloadBlob(name, blob);
+    this.events.message(STRINGS.garmentExported(name));
   }
 }
 

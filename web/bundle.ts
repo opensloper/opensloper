@@ -128,6 +128,7 @@ await copyFile('src/ui/listPanel.css', 'out/design/listPanel.css');
 await copyFile('src/ui/printDialog.css', 'out/design/printDialog.css');
 await copyFile('src/ui/cloudDialog.css', 'out/design/cloudDialog.css');
 await copyFile('src/ui/filesPanel.css', 'out/design/filesPanel.css');
+await copyFile('src/ui/assistantPanel.css', 'out/design/assistantPanel.css');
 await copyFile('src/ui/saveFailedDialog.css', 'out/design/saveFailedDialog.css');
 await copyFile('src/ui/deleteDialog.css', 'out/design/deleteDialog.css');
 await copyFile('src/ui/seamsDialog.css', 'out/design/seamsDialog.css');

@@ -178,7 +178,7 @@ resourcestring
   rsGarmentPNGWidth = 'Width in pixels';
   rsGarmentExportButton = 'Export';
   rsGarmentExported = 'Downloaded %s';
-  rsGarmentPNGFailed = 'The browser could not draw the Garment view as PNG';
+  rsGarmentPNGFailed = 'The browser could not draw the picture as PNG';
   rsMaterialCutList = 'Cut list';
   rsMaterialEdit = 'Edit…';
   rsMaterialsWidth = 'Width';
@@ -362,6 +362,22 @@ resourcestring
   rsHelpBox = 'Help…';
   rsHelpBoxHint = 'The user guide, and the version and licence';
   rsAboutSource = 'Source code on GitHub';
+  // The Claude tab, through a host
+  rsClaudePrivacyShared = 'What goes to %s, and from there to Anthropic: your questions, the pattern''s names, ' +
+    'formulas, values and drawings, and the measurement values. Folders and the measurement file''s name are never sent. To keep the ' +
+    'measurement values back, turn off "Let Claude read the measurements" below.';
+  rsClaudePrivacyWithheld = 'What goes to %s, and from there to Anthropic: your questions and the pattern''s names, ' +
+    'formulas, values and drawings. The measurement values are kept back, but the pattern''s sizes are worked out from them. Folders and ' +
+    'the measurement file''s name are never sent.';
+  rsClaudeQuestion = 'Your question';
+  rsClaudeReadMeasurements = 'Let Claude read the measurements';
+  rsClaudeReadMeasurementsHint = 'Lasts until the page is closed. A change starts a new conversation at your next question.';
+  rsClaudeLeft = '%d%% of your share of Claude is left.';
+  rsClaudeLeftResets = '%d%% of your share of Claude is left. It starts again %s.';
+  rsClaudeResets = 'It starts again %s.';
+  rsClaudeOffline = 'Claude needs a connection to the internet. The rest of the app works without one.';
+  rsClaudeNoAnswer = '%s cannot be reached.';
+  rsClaudeSilent = 'nothing was heard for a while';
 
 // Every resourcestring the web apps show, in the order web/src/ui/strings.ts
 // names them; reading them here keeps them in the engine, which the linker
@@ -625,7 +641,17 @@ begin
     Sloper.Core.IconSet.rsIconFitBodyText, Sloper.Editor.Captions.rsFitMapStretchTitle, Sloper.Editor.Captions.rsFitMapEaseTitle,
     Sloper.Editor.Captions.rsFitLegendStretchLow, Sloper.Editor.Captions.rsFitLegendStretchMiddle,
     Sloper.Editor.Captions.rsFitLegendStretchHigh, Sloper.Editor.Captions.rsFitLegendEaseLow,
-    Sloper.Editor.Captions.rsFitLegendEaseMiddle, Sloper.Editor.Captions.rsFitLegendEaseHigh];
+    Sloper.Editor.Captions.rsFitLegendEaseMiddle, Sloper.Editor.Captions.rsFitLegendEaseHigh,
+    Sloper.Core.IconSet.rsIconTabClaude, Sloper.Editor.Captions.rsAssistantSend,
+    Sloper.Editor.Captions.rsAssistantStop, Sloper.Editor.Captions.rsAssistantContinue,
+    Sloper.Editor.Captions.rsAssistantNew, Sloper.Editor.Captions.rsAssistantWelcome,
+    Sloper.Editor.Captions.rsAssistantYou, Sloper.Editor.Captions.rsAssistantClaude,
+    Sloper.Editor.Captions.rsAssistantTool, Sloper.Editor.Captions.rsAssistantProblem,
+    Sloper.API.WebText.rsClaudePrivacyShared, Sloper.API.WebText.rsClaudePrivacyWithheld,
+    Sloper.API.WebText.rsClaudeQuestion, Sloper.API.WebText.rsClaudeReadMeasurements,
+    Sloper.API.WebText.rsClaudeReadMeasurementsHint, Sloper.API.WebText.rsClaudeLeft,
+    Sloper.API.WebText.rsClaudeLeftResets, Sloper.API.WebText.rsClaudeResets, Sloper.API.WebText.rsClaudeOffline,
+    Sloper.API.WebText.rsClaudeNoAnswer, Sloper.API.WebText.rsClaudeSilent];
 end;
 
 end.

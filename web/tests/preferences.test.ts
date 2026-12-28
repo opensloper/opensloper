@@ -17,6 +17,8 @@ void test('an answer is read', () => {
   assert.deepEqual(preferences.gridSteps, { mm: 10, cm: 1, in: 0.25 });
   assert.deepEqual(preferences.roleStyles.get('stitch'), { color: '#112233', dash: 'dot', width: 3 });
   assert.deepEqual(preferences.roleStyles.get('fold'), { color: '', dash: 'default', width: 0 });
+  assert.equal(parsePreferences({ assistantMeasurements: false }).assistantMeasurements, false);
+  assert.equal(preferences.assistantMeasurements, true, 'Claude reads the measurements unless told not to');
 });
 
 void test('what is missing or odd keeps its default', () => {

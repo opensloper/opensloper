@@ -621,6 +621,18 @@ export class PatternCanvas implements CanvasToolHost {
     }
   }
 
+  // The user is in the middle of a drag or a box, which a change would break
+  get busy(): boolean {
+    return this.mode !== 'idle';
+  }
+
+  // The part of the draft in view, in mm
+  get region(): { minX: number; minY: number; maxX: number; maxY: number } {
+    const first = this.view.toModel({ x: 0, y: 0 });
+    const last = this.view.toModel({ x: this.element.clientWidth, y: this.element.clientHeight });
+    return { minX: first.x, minY: first.y, maxX: last.x, maxY: last.y };
+  }
+
   // Escape: drops a drag, then the tool's step, then the selection
   cancel(): void {
     if (this.mode === 'dragging' || this.mode === 'starting') {

@@ -1,9 +1,9 @@
 // The user's preferences the web apps use, as editor_preferences gives them
 // once the engine has checked them as the desktop does (Sloper.Core.Settings):
 // the unit for new patterns and measurement tables, the grid's step in each
-// unit and each edge role's look on the canvas. The engine keeps the rest
+// unit, each edge role's look on the canvas and whether Claude may read the measurements. The engine keeps the rest
 // (the Garment tab's lighting and the printer calibration) itself.
-import { isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
+import { booleanField, isRecord, numberField, stringField, type JsonRecord } from '../engine/replies.ts';
 import { DEFAULT_GRID_STEPS, MEASURE_UNITS, type MeasureUnit } from './rulerTicks.ts';
 
 // As TRoleDashStyle, by DASH_STYLE_NAMES
@@ -24,12 +24,15 @@ export interface Preferences {
   gridSteps: Readonly<Record<MeasureUnit, number>>;
   // By role name; a role left out keeps its own look
   roleStyles: ReadonlyMap<string, RoleStyle>;
+  // Whether Claude may read the measurements
+  assistantMeasurements: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   measureUnit: 'mm',
   gridSteps: DEFAULT_GRID_STEPS,
   roleStyles: new Map(),
+  assistantMeasurements: true,
 };
 
 // The dashes BGRABitmap draws the desktop's pen styles with, in line widths,
@@ -70,5 +73,6 @@ export function parsePreferences(result: JsonRecord): Preferences {
       width: numberField(style, 'width') ?? 0,
     });
   }
-  return { measureUnit, gridSteps, roleStyles };
+  const assistantMeasurements = booleanField(result, 'assistantMeasurements') ?? true;
+  return { measureUnit, gridSteps, roleStyles, assistantMeasurements };
 }
