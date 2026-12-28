@@ -1,6 +1,6 @@
 # Claude in the web apps and through a host
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #503); the steps built so far are marked at the end. What is built is under The Claude tabs in [Automation API](automation-api.md#the-claude-tabs).
+Part of the [OpenSloper design](../opensloper-design-document.md). Built (issue #503). The conversation itself is under The Claude tabs in [Automation API](automation-api.md#the-claude-tabs).
 
 A user can ask Claude about the open pattern without an Anthropic API key, when the host they are signed in to offers it:
 
@@ -15,7 +15,7 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 | --- | --- | --- | --- |
 | **The user's own assistant**, over MCP | In that assistant, such as Claude Code or Claude Desktop | The user, through their assistant | The open design window, or pattern files through `opensloper-cli serve`. Built, and not changed here |
 | **The user's Anthropic API key** | The Claude tab | The user, by Anthropic's bill for the key | The desktop apps. Built |
-| **A host** the user is signed in to | The Claude tab | The host, which limits each user's use | The web and desktop apps. Planned here |
+| **A host** the user is signed in to | The Claude tab | The host, which limits each user's use | The web and desktop apps. Built |
 
 - MCP is separate from the other two. It has its own switch (**Assistance → Allow Assistants to Connect**) and can be used beside either.
 - For the Claude tab the user chooses between the key and the host, in the tab or in Preferences ([The desktop apps](#the-desktop-apps)).
@@ -331,4 +331,4 @@ Each is a pull request.
 4. The web Design app's tab, in two parts: the engine's methods, then the tab. Built.
 5. The web Publish app's tab. Built.
 6. The host in the desktop apps, in two parts: finding and asking the host's assistant, and the setting; then the choice in the Claude tab and in Preferences. Built.
-7. The user guide, with the three ways to use an assistant and how to choose.
+7. The user guide, with the three ways to use an assistant and how to choose. Built.

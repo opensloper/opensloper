@@ -105,9 +105,8 @@ Problems. Nothing is ever written back to a pattern.
 
 The **Claude** tab lets you ask Claude to place the pieces in your own words:
 "wrap the back round to the back of the body", "which seams are left open?".
-It uses the Anthropic API key set in
-**Edit → Preferences → General**, the same key as the design app's Claude tab (see
-[Asking Claude](../design/claude.md#setting-it-up)).
+It uses your own Anthropic API key or a site that offers Claude, as the design
+app's Claude tab does (see [Asking Claude](../design/claude.md#setting-it-up)).
 
 Claude places, turns, flips, aligns, freezes and strengthens pieces, guesses
 placements, attaches edges, takes the figure's arms away or gives them back
@@ -116,7 +115,7 @@ you drape it in Blender, Claude can read how it fitted, as the Fit tab shows.
 Each change is one step on the undo history. It cannot save the drape, change
 a pattern or run Blender.
 
-Sent to Anthropic: your questions, the pieces' names and placements, the
+Sent to Anthropic, through the site when you use one: your questions, the pieces' names and placements, the
 drape's problems, and pictures of the body and pieces. Patterns are named by
 their file names; folders, the measurement files' names and their values are
 never sent, though the body's shape and the pieces' sizes are worked out from

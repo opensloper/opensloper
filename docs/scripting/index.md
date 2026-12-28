@@ -236,7 +236,8 @@ Assistant**, to stop it; turn **Allow Assistants to Connect** off to stop
 listening.
 
 To ask Claude without setting up MCP, use the Claude tab in the design window
-instead (see [Asking Claude](../design/claude.md)).
+instead. [Three ways to use an
+assistant](../design/claude.md#three-ways-to-use-an-assistant) compares the two.
 
 ### Privacy
 

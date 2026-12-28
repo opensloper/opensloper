@@ -12,7 +12,7 @@ The design of OpenSloper and the reasons behind it, a file per app and the Autom
 | [Automation API and command line](automation-api.md) | The CLI, the JSON-RPC API, MCP, live editing, the Claude tabs, safety, PNG drawing |
 | [Web version](web-version.md) | The planned browser version: the engine in WebAssembly, a TypeScript editor, hosted as static files |
 | [Tours](tours.md) | The planned guided tours: the tour file, the bubble, Show me and its allowlist |
-| [Claude through a host](claude-through-a-host.md) | The planned Claude tab in the web apps, and Claude through a host in the desktop apps: the host's API, the conversation in steps, Continue |
+| [Claude through a host](claude-through-a-host.md) | The Claude tab in the web apps, and Claude through a host in the desktop apps: the host's API, the conversation in steps, Continue |
 | [Backups](backups.md) | Backups in the desktop apps: earlier versions of files, and work not saved, offered after a crash |
 | [Data standards](data-standards.md) | Standards every file meets: limits on text, lists and file size, and checking one file on its own |
 | [Open items](open-items.md) | Roadmap, to do, open questions and future ideas |
