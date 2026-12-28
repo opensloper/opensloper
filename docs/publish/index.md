@@ -91,7 +91,8 @@ both.
   you, those in the cloud; see [Saving in the web
   app](../getting-started/files.md#saving-in-the-web-app).
 - The keys are the desktop's.
-- The other tabs are the desktop's, but there is no Claude tab.
+- The other tabs are the desktop's. The **Claude** tab is there only on a site
+  that [offers Claude](../design/claude.md#through-a-site).
 - **Print…** opens the PDF in the browser's viewer, or downloads it. Print
   the cover first and check its test square.
 - Export writes PDF, SVG and DXF-AAMA. Machine DXF is on the desktop only.

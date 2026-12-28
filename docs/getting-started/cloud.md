@@ -67,6 +67,9 @@ says who is signed in. Under it is the site's name for its storage, then:
 
 The two Manage buttons are there only when the site has such pages.
 
+Some sites offer Claude too, and the Claude tab can then [go through the
+site](../design/claude.md#through-a-site).
+
 Each app lists the files it works on:
 
 | App | Opens |

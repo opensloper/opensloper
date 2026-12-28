@@ -14,7 +14,6 @@ Agreed, but not built.
 
 **General**
 
-- **Claude in the web apps, and through a host in the desktop apps** (#503). See [Claude through a host](claude-through-a-host.md).
 - **Signing in to a host from the desktop** (#520): the host's address filled in in the downloads (`DEFAULT_HOST_ADDRESS`), once that host offers cloud storage.
 - **Translation**, for the community release (see Translation in the overview).
 
