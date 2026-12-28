@@ -35,7 +35,7 @@ A user can ask Claude about the open pattern without an Anthropic API key, when 
 
 ## The conversation in steps
 
-Built (step 2 below), but for Continue and the web's side. The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
+Built (steps 2 and 3 below), but for the web's side. The engine runs in a Web Worker and cannot wait on the network. So the loop (`TAssistantConversation`) is a machine the caller drives, and only the caller waits.
 
 | Step | The caller gives | The conversation answers |
 | --- | --- | --- |
@@ -132,7 +132,8 @@ The web sends the site's cookies and `X-CSRFToken`. The desktop sends its key as
 | 413 | `too_large` | The conversation is too long | Points to New Conversation |
 | 422 | `invalid` | The request is not one the host takes | Shows the message |
 
-- An unknown code is treated by its status: 429 and 5xx are tried again, others are not.
+- An unknown code is treated by its status: 429 and 5xx are tried again, others are not. 401 is signed out and 413 too long, whatever the code.
+- `Sloper.Assistant.HostAnswers` reads the refusals and the state of use. It is built, and has no networking, so the web engine can use it.
 - A `Retry-After` over 60 seconds is not waited for. The app shows the message.
 
 ### A host without an assistant
@@ -170,13 +171,15 @@ This is for a host that has an assistant.
 
 ## Stopping at a limit, and Continue
 
+Built, in the desktop's Claude tabs.
+
 Three things end a question before Claude has finished:
 
 - the host's `host_end`;
 - the model's own length limit (`max_tokens`);
 - the question's 40 requests.
 
-The tab then keeps the text and the changes made, says "This is taking longer than usual. Your changes so far are kept.", and offers **Continue**.
+The tab then keeps the text and the changes made, says "This is taking longer than usual. Your changes so far are kept.", and offers **Continue**, in the place of **Stop**. The host's own message is shown instead when `host_end` has one.
 
 What goes in the history from an answer cut off part-way:
 
@@ -267,7 +270,7 @@ Each is a pull request.
 
 1. The history is only added to, with the desktop's model moved to `claude-opus-5-6`. Built.
 2. The conversation in steps. Nothing changes for the user. Built.
-3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key.
+3. The host's answers in Pascal: refusals, `host_end`, the share, and Continue in the desktop's tab with the user's own key. Built.
 4. The web Design app's tab.
 5. The web Publish app's tab.
 6. The host in the desktop apps, with the choice in the Claude tab and in Preferences.

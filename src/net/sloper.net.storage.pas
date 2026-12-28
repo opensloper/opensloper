@@ -95,7 +95,7 @@ resourcestring
 implementation
 
 uses
-  fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.Version, Sloper.Core.DrapeFile;
+  Sloper.Core.HostText, fpjson, Sloper.Core.JSON, Sloper.Core.FileLimits, Sloper.Core.Version, Sloper.Core.DrapeFile;
 
 type
   TStorageKind = record

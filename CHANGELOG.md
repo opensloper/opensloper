@@ -41,6 +41,7 @@ Changed, Fixed and Removed under each version.
 - The desktop apps' Claude tabs use Claude Opus 5.6, where they used Opus 5.5. Anthropic keeps what is sent to it for 30 days, and may refuse an account set to keep no data (#503).
 - In a long conversation in the Claude tab, Claude keeps every picture of the draft it has looked at, and its own reasoning, where it kept the last three pictures. A conversation too long to go on says so and points to **New Conversation** (#503).
 - Changing **Let AI assistants read the measurements** starts a new conversation in the Claude tab at your next question, so values Claude has already read are not sent again (#503).
+- When Claude reaches a limit before it has finished, in the length of an answer or the number of steps, the desktop apps' Claude tabs offer **Continue**, which has it carry on from there. What it had written and changed so far stays (#503).
 
 ## 0.15.0 — 2026-12-21
 

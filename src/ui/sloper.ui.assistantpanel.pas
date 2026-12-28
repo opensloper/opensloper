@@ -31,7 +31,8 @@ interface
 
 uses
   Classes, SysUtils, Controls, ExtCtrls, StdCtrls, fpjson, Sloper.Document.PatternDocument, Sloper.API.Server,
-  Sloper.API.Methods, Sloper.Assistant.Conversation, Sloper.Assistant.Asker, Sloper.Assistant.Http;
+  Sloper.API.Methods, Sloper.Assistant.HostAnswers, Sloper.Assistant.Conversation, Sloper.Assistant.Asker,
+  Sloper.Assistant.Http, Sloper.UI.Spacing;
 
 type
   TAssistantPanel = class;
@@ -75,7 +76,7 @@ type
     property WindowState: TApiWindowState read FWindowState write FWindowState;
   end;
 
-  // Runs one question; its events come back to the panel on the main thread
+  // Runs one question, or carries on the last for ''; its events come back to the panel on the main thread
   TAssistantWorker = class(TThread)
   private
     FPanel: TAssistantPanel;
@@ -114,7 +115,8 @@ type
     // window ends the conversation, whose IDs belong to that file
     FGeneration: integer;
     FTranscript, FInput: TMemo;
-    FSendButton, FStopButton, FNewButton: TButton;
+    FSendButton, FStopButton, FContinueButton, FNewButton: TButton;
+    FButtons: TButtonRow;
     FWindowState: TApiWindowState;
     // An API key is set, in Preferences or ANTHROPIC_API_KEY
     FHasKey: boolean;
@@ -127,7 +129,16 @@ type
     procedure SetHost(Value: TAssistantHost);
     procedure SetWindowState(Value: TApiWindowState);
     function HostReady: boolean;
+    // The key to ask with; '' with the reason shown when there is none
+    function KeyToAsk: string;
+    // Ends a conversation that another file or a change of the measurements
+    // choice has made out of date, saying so
+    procedure DropOutdated;
+    // The last question was cut off at a limit
+    function CanContinue: boolean;
+    procedure RunQuestion(const Question, Key: string);
     procedure SendClick(Sender: TObject);
+    procedure ContinueClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
     procedure NewClick(Sender: TObject);
     procedure InputKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
@@ -167,6 +178,7 @@ type
 resourcestring
   rsAssistantSend = 'Ask';
   rsAssistantStop = 'Stop';
+  rsAssistantContinue = 'Continue';
   rsAssistantNew = 'New Conversation';
   rsAssistantWelcome = 'Ask Claude to draft or change the pattern, or why something is wrong: "add 2 cm ease at the hip", ' +
     '"why is point C invalid?". Each change is one step you can undo.';
@@ -192,7 +204,7 @@ resourcestring
 implementation
 
 uses
-  LCLType, Sloper.Assistant.Key, Sloper.UI.Automation, Sloper.UI.Spacing;
+  LCLType, Sloper.Assistant.Key, Sloper.UI.Automation;
 
 const
   INPUT_HEIGHT96 = 64;
@@ -218,7 +230,10 @@ end;
 procedure TAssistantWorker.Execute;
 begin
   try
-    FAnswered := FConversation.Ask(FQuestion, FProblem);
+    if FQuestion = '' then
+      FAnswered := FConversation.AskOn(FProblem)
+    else
+      FAnswered := FConversation.Ask(FQuestion, FProblem);
   except
     on Failure: Exception do
     begin
@@ -377,13 +392,11 @@ begin
 end;
 
 procedure TAssistantPanel.Build;
-var
-  Buttons: TButtonRow;
 
   function NewButton(const ACaption: string; AHandler: TNotifyEvent): TButton;
   begin
     Result := TButton.Create(Self);
-    Result.Parent := Buttons;
+    Result.Parent := FButtons;
     Result.Caption := ACaption;
     Result.AutoSize := True;
     Result.OnClick := AHandler;
@@ -398,17 +411,20 @@ begin
   FInput.WordWrap := True;
   FInput.ScrollBars := ssAutoVertical;
   FInput.OnKeyDown := @InputKeyDown;
-  Buttons := TButtonRow.Create(Self);
-  Buttons.Parent := Self;
-  Buttons.Align := alBottom;
+  FButtons := TButtonRow.Create(Self);
+  FButtons.Parent := Self;
+  FButtons.Align := alBottom;
   FSendButton := NewButton(rsAssistantSend, @SendClick);
   FStopButton := NewButton(rsAssistantStop, @StopClick);
+  // In Stop's place, once an answer was cut off at a limit
+  FContinueButton := NewButton(rsAssistantContinue, @ContinueClick);
+  FContinueButton.Visible := False;
   // A fresh start is apart from the conversation's own buttons
   FNewButton := NewButton(rsAssistantNew, @NewClick);
   FNewButton.Align := alRight;
   FNewButton.Constraints.MinWidth := CommonButtonWidth;
   // The buttons below the input: bottom-aligned controls stack by their Top
-  Buttons.Top := FInput.Top + FInput.Height + 1;
+  FButtons.Top := FInput.Top + FInput.Height + 1;
   FTranscript := TMemo.Create(Self);
   FTranscript.Parent := Self;
   FTranscript.Align := alClient;
@@ -518,6 +534,12 @@ begin
     Exit;
   FSendButton.Enabled := FHasKey and not Running and HostReady;
   FStopButton.Enabled := Running;
+  if FContinueButton.Visible <> CanContinue then
+  begin
+    FStopButton.Visible := not CanContinue;
+    FContinueButton.Visible := CanContinue;
+    FButtons.MatchWidths;
+  end;
   FNewButton.Enabled := FHasKey and not Running;
   // A question in progress keeps going if the key is removed meanwhile
   FInput.Enabled := FHasKey or Running;
@@ -541,25 +563,21 @@ begin
   Append(LineEnding + Format(rsAssistantTool, [AText]) + LineEnding);
 end;
 
-procedure TAssistantPanel.SendClick(Sender: TObject);
+function TAssistantPanel.KeyToAsk: string;
 var
-  Question, Key: string;
   Source: TKeySource;
 begin
-  Question := Trim(FInput.Text);
-  if (Question = '') or Running or not HostReady then
+  Result := AssistantKey(Source);
+  if Result <> '' then
     Exit;
-  Key := AssistantKey(Source);
-  if Key = '' then
-  begin
-    // Removed since the panel last looked; the opening text says so already
-    KeyChanged;
-    if not FFresh then
-      Append(LineEnding + LineEnding + rsAssistantNoKeyYet);
-    Exit;
-  end;
-  FFresh := False;
-  StopWorker;
+  // Removed since the panel last looked; the opening text says so already
+  KeyChanged;
+  if not FFresh then
+    Append(LineEnding + LineEnding + rsAssistantNoKeyYet);
+end;
+
+procedure TAssistantPanel.DropOutdated;
+begin
   if Assigned(FConversation) and (FGeneration <> FHost.Generation) then
   begin
     FreeAndNil(FConversation);
@@ -571,6 +589,38 @@ begin
     FreeAndNil(FConversation);
     Append(LineEnding + LineEnding + rsAssistantNewForMeasurements);
   end;
+end;
+
+function TAssistantPanel.CanContinue: boolean;
+begin
+  Result := FHasKey and HostReady and not Running and Assigned(FConversation) and (FConversation.Outcome = aoLimit);
+end;
+
+// Question '' carries on the last one
+procedure TAssistantPanel.RunQuestion(const Question, Key: string);
+begin
+  // The key as Preferences has it now, so a change works at once; no request
+  // is running between questions
+  FTransport.Key := Key;
+  Append(LineEnding + LineEnding + rsAssistantClaude);
+  FWorkerDone := False;
+  FWorker := TAssistantWorker.Create(Self, FConversation, Question);
+  UpdateButtons;
+end;
+
+procedure TAssistantPanel.SendClick(Sender: TObject);
+var
+  Question, Key: string;
+begin
+  Question := Trim(FInput.Text);
+  if (Question = '') or Running or not HostReady then
+    Exit;
+  Key := KeyToAsk;
+  if Key = '' then
+    Exit;
+  FFresh := False;
+  StopWorker;
+  DropOutdated;
   if not Assigned(FConversation) then
   begin
     FTransport := THttpsTransport.Create(Key);
@@ -579,14 +629,27 @@ begin
     FGeneration := FHost.Generation;
     FHost.Restart;
   end;
-  // The key as Preferences has it now, so a change works at once; no request
-  // is running between questions
-  FTransport.Key := Key;
   FInput.Clear;
-  Append(LineEnding + LineEnding + Format(rsAssistantYou, [Question]) + LineEnding + LineEnding + rsAssistantClaude);
-  FWorkerDone := False;
-  FWorker := TAssistantWorker.Create(Self, FConversation, Question);
-  UpdateButtons;
+  Append(LineEnding + LineEnding + Format(rsAssistantYou, [Question]));
+  RunQuestion(Question, Key);
+end;
+
+procedure TAssistantPanel.ContinueClick(Sender: TObject);
+var
+  Key: string;
+begin
+  if not CanContinue then
+    Exit;
+  Key := KeyToAsk;
+  if Key = '' then
+    Exit;
+  StopWorker;
+  DropOutdated;
+  // Out of date, there is nothing left to carry on
+  if Assigned(FConversation) then
+    RunQuestion('', Key)
+  else
+    UpdateButtons;
 end;
 
 procedure TAssistantPanel.StopClick(Sender: TObject);
@@ -602,6 +665,7 @@ begin
   StopWorker;
   FreeAndNil(FConversation);
   ShowOpening;
+  UpdateButtons;
 end;
 
 // Enter asks; Shift+Enter starts a new line

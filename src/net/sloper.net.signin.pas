@@ -123,7 +123,7 @@ resourcestring
 implementation
 
 uses
-  {$IFDEF UNIX} Unix, {$ENDIF} Sockets, ssockets, base64, Sloper.API.Endpoint, Sloper.Net.Https;
+  Sloper.Core.HostText, {$IFDEF UNIX} Unix, {$ENDIF} Sockets, ssockets, base64, Sloper.API.Endpoint, Sloper.Net.Https;
 
 const
   LOOPBACK_ADDRESS = '127.0.0.1';
