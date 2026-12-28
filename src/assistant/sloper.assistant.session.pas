@@ -117,8 +117,6 @@ const
   VIEW_BOX = 'viewBox="';
   // Longer than any box is written
   VIEW_BOX_LENGTH = 200;
-  HTTP_OK_LOW = 200;
-  HTTP_OK_HIGH = 299;
 
 constructor TAssistantSession.Create(AWork: TAssistantWork; const APrefix: string);
 begin
@@ -356,28 +354,11 @@ var
   Status: integer;
   Text: string;
   Use: TAssistantUse;
-  Refusal: THostRefusal;
 begin
   if not GetJSONInteger(Params, 'status', Status) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['status']));
   Text := OptionalString(Params, 'text');
-  if not InRange(Status, HTTP_OK_LOW, HTTP_OK_HIGH) then
-  begin
-    Refusal := ReadHostRefusal(Status, Text, 0);
-    Use := Default(TAssistantUse);
-    Use.Outcome := Refusal.Outcome;
-    // Nothing else the host can say is about this user or for good
-    if not (Use.Outcome in [aoSignedOut, aoNotOffered, aoUsedUp]) then
-      Use.Outcome := aoUnavailable;
-    Use.Message := Refusal.Message;
-    Use.HasResets := Refusal.HasResets;
-    Use.Resets := Refusal.Resets;
-  end
-  else if not ReadAssistantUse(Text, Use) then
-  begin
-    Use.Outcome := aoUnavailable;
-    Use.Message := rsAssistantHostUnavailable;
-  end;
+  Use := ReadUseAnswer(Status, Text);
   Result := TJSONObject.Create(['available', Use.Available, 'outcome', OUTCOME_NAMES[Use.Outcome], 'message', Use.Message]);
   if Use.HasLeft then
     TJSONObject(Result).Add('left', Use.Left);

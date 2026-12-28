@@ -67,6 +67,10 @@ type
   // Screen overrides. An empty colour and zero width keep the role's defaults.
   TRoleDisplayStyles = array[TEdgeRole] of TRoleDisplayStyle;
 
+  // What the Claude tabs go through: the user's own Anthropic key, or the
+  // host they are signed in to. Unset until the user chooses.
+  TAssistantThrough = (atUnset, atKey, atHost);
+
   // What the user sets in Preferences
   TPreferences = record
     // For new patterns and the measurements app. The drafting app's rulers,
@@ -85,6 +89,7 @@ type
     // Whether Claude, in the window or connected to it, may read and change
     // the measurement values (see Privacy in the design)
     AssistantMeasurements: boolean;
+    AssistantThrough: TAssistantThrough;
     // The drape app's Blender: its program, '' to find it; the mesh spacing
     // (mm) and the frames it simulates
     BlenderProgram: string;
@@ -101,6 +106,7 @@ type
 
 const
   DASH_STYLE_NAMES: array[TRoleDashStyle] of string = ('default', 'solid', 'dash', 'dot', 'dashDot');
+  ASSISTANT_THROUGH_NAMES: array[TAssistantThrough] of string = ('', 'key', 'host');
   // The host filled in for a new user. None until a host offers the desktop
   // apps cloud storage, or Sign in… would lead nowhere (issue #520)
   DEFAULT_HOST_ADDRESS = '';
@@ -228,6 +234,9 @@ function SaveUserPreferences(const Preferences: TPreferences; out ErrorMessage: 
 function SavePreferencesToFile(const FileName: string; const Preferences: TPreferences; out ErrorMessage: string): boolean;
 // The same for the host's address alone, which signing in keeps at once
 function SaveUserHostAddress(const Address: string; out ErrorMessage: string): boolean;
+// The same for what the Claude tabs go through
+function SaveUserAssistantThrough(Through: TAssistantThrough; out ErrorMessage: string): boolean;
+function SaveAssistantThroughToFile(const FileName: string; Through: TAssistantThrough; out ErrorMessage: string): boolean;
 // The same for role presets
 function SaveUserRolePresets(const Presets: TRolePresetArray; out ErrorMessage: string): boolean;
 function SaveRolePresetsToFile(const FileName: string; const Presets: TRolePresetArray; out ErrorMessage: string): boolean;
@@ -286,6 +295,7 @@ begin
   Result.GarmentLightAngle := DEFAULT_GARMENT_LIGHT_ANGLE;
   Result.GarmentShadeStrength := DEFAULT_GARMENT_SHADE_STRENGTH;
   Result.AssistantMeasurements := True;
+  Result.AssistantThrough := atUnset;
   Result.BlenderProgram := '';
   Result.DrapeSpacing := DEFAULT_DRAPE_SPACING;
   Result.DrapeFrames := DEFAULT_DRAPE_FRAMES;
@@ -569,6 +579,7 @@ var
   TextValue: string;
   Number: double;
   Whole: integer;
+  Through: TAssistantThrough;
   AUnit: TMeasureUnit;
   Flag: boolean;
 begin
@@ -587,6 +598,10 @@ begin
     Preferences.GarmentShadeStrength := Number;
   if GetJSONBoolean(Obj, 'assistantMeasurements', Flag) then
     Preferences.AssistantMeasurements := Flag;
+  if GetJSONString(Obj, 'assistantThrough', TextValue) then
+    for Through := atKey to atHost do
+      if TextValue = ASSISTANT_THROUGH_NAMES[Through] then
+        Preferences.AssistantThrough := Through;
   if GetJSONString(Obj, 'blenderProgram', TextValue) then
     Preferences.BlenderProgram := TextValue;
   if GetJSONNumber(Obj, 'drapeSpacing', Number) and (Number >= MIN_DRAPE_SPACING) and (Number <= MAX_DRAPE_SPACING) then
@@ -660,6 +675,8 @@ begin
     Obj.Add('garmentLightAngle', JSONFloat(Preferences.GarmentLightAngle));
     Obj.Add('garmentShadeStrength', JSONFloat(Preferences.GarmentShadeStrength));
     Obj.Add('assistantMeasurements', Preferences.AssistantMeasurements);
+    if Preferences.AssistantThrough <> atUnset then
+      Obj.Add('assistantThrough', ASSISTANT_THROUGH_NAMES[Preferences.AssistantThrough]);
     if Preferences.BlenderProgram <> '' then
       Obj.Add('blenderProgram', Preferences.BlenderProgram);
     Obj.Add('drapeSpacing', JSONFloat(Preferences.DrapeSpacing));
@@ -832,6 +849,27 @@ begin
       Exit(False);
     Settings.Preferences.HostAddress := Address;
     Result := Settings.SaveToFile(TAppPaths.SettingsFile, ErrorMessage);
+  finally
+    FreeAndNil(Settings);
+  end;
+end;
+
+function SaveUserAssistantThrough(Through: TAssistantThrough; out ErrorMessage: string): boolean;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Result := SaveAssistantThroughToFile(TAppPaths.SettingsFile, Through, ErrorMessage);
+end;
+
+function SaveAssistantThroughToFile(const FileName: string; Through: TAssistantThrough; out ErrorMessage: string): boolean;
+var
+  Settings: TAppSettings;
+begin
+  Settings := TAppSettings.Create;
+  try
+    if not Settings.LoadFromFile(FileName, ErrorMessage) then
+      Exit(False);
+    Settings.Preferences.AssistantThrough := Through;
+    Result := Settings.SaveToFile(FileName, ErrorMessage);
   finally
     FreeAndNil(Settings);
   end;

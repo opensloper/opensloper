@@ -71,6 +71,10 @@ function ReadHostRefusal(Status: integer; const Text: string; RetryAfter: intege
 // The answer to a request for the state of use; False when it breaks the spec
 function ReadAssistantUse(const Text: string; out Use: TAssistantUse): boolean;
 
+// The same, for an answer of any status: a refusal, or one that breaks the
+// spec, is a use that is not available, with why
+function ReadUseAnswer(Status: integer; const Text: string): TAssistantUse;
+
 const
   // A longer Retry-After is not waited for, in seconds
   LONGEST_RETRY_AFTER = 60;
@@ -95,6 +99,8 @@ type
   end;
 
 const
+  HTTP_OK_LOW = 200;
+  HTTP_OK_HIGH = 299;
   HTTP_UNAUTHORIZED = 401;
   HTTP_NOT_FOUND = 404;
   HTTP_TOO_LARGE = 413;
@@ -217,6 +223,30 @@ begin
   finally
     FreeAndNil(Answer);
   end;
+end;
+
+function ReadUseAnswer(Status: integer; const Text: string): TAssistantUse;
+var
+  Refusal: THostRefusal;
+begin
+  if InRange(Status, HTTP_OK_LOW, HTTP_OK_HIGH) then
+  begin
+    if not ReadAssistantUse(Text, Result) then
+    begin
+      Result.Outcome := aoUnavailable;
+      Result.Message := rsAssistantHostUnavailable;
+    end;
+    Exit;
+  end;
+  Refusal := ReadHostRefusal(Status, Text, 0);
+  Result := Default(TAssistantUse);
+  Result.Outcome := Refusal.Outcome;
+  // Nothing else the host can say is about this user or for good
+  if not (Result.Outcome in [aoSignedOut, aoNotOffered, aoUsedUp]) then
+    Result.Outcome := aoUnavailable;
+  Result.Message := Refusal.Message;
+  Result.HasResets := Refusal.HasResets;
+  Result.Resets := Refusal.Resets;
 end;
 
 end.

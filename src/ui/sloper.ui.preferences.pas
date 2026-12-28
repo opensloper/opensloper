@@ -219,6 +219,8 @@ type
     FSignedIn: boolean;
     // What is running, nil for nothing; it frees itself
     FAccountTask: TAccountTask;
+    // As it was, since no box here shows it
+    FAssistantThrough: TAssistantThrough;
     FAccountAction: TAccountAction;
     // The sign-in under way asks for a code
     FCodeAsked: boolean;
@@ -1145,6 +1147,7 @@ begin
   FCalibrationYEdit.Value := Preferences.Calibration.Y;
   FShadeBox.Checked := Preferences.GarmentShading;
   FShareMeasurementsBox.Checked := Preferences.AssistantMeasurements;
+  FAssistantThrough := Preferences.AssistantThrough;
   FLightEdit.Value := Preferences.GarmentLightAngle;
   FStrengthEdit.Value := Preferences.GarmentShadeStrength * 100;
   FBlenderEdit.Text := Preferences.BlenderProgram;
@@ -1183,6 +1186,7 @@ begin
     Result.Calibration := NoCalibration;
   Result.GarmentShading := FShadeBox.Checked;
   Result.AssistantMeasurements := FShareMeasurementsBox.Checked;
+  Result.AssistantThrough := FAssistantThrough;
   Result.GarmentLightAngle := FLightEdit.Value;
   Result.GarmentShadeStrength := EnsureRange(FStrengthEdit.Value / 100, 0, 1);
   Result.BlenderProgram := Trim(FBlenderEdit.Text);

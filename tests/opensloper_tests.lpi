@@ -391,6 +391,11 @@
         <UnitName Value="Sloper.Tests.AssistantSession"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.hostassistant.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.HostAssistant"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.keystore.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.KeyStore"/>

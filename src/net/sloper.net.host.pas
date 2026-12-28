@@ -41,6 +41,8 @@ type
     ApiUrl, AuthorizeUrl, TokenUrl, RevokeUrl: string;
     // The host's page for the user's files; '' when it gives none
     ManageUrl: string;
+    // The assistant API's, ending in /; '' when the host has no assistant
+    AssistantUrl: string;
     // Its page can show a code to type, for an app the browser cannot come back to
     TypedCode: boolean;
   end;
@@ -98,6 +100,9 @@ type
     function Exchange(const Info: THostInfo; const Code, Verifier, RedirectUri: string; out Key, ErrorMessage: string): THostAnswer;
     // Who the key belongs to
     function Session(const Info: THostInfo; const Key: string; out User, ErrorMessage: string): THostAnswer;
+    // The state of the user's use of the host's assistant, as it came:
+    // haDone for any answer, whatever its Status
+    function AssistantUse(const Info: THostInfo; const Key: string; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
     // Done also for a key the host does not know
     function Revoke(const Info: THostInfo; const Key: string; out ErrorMessage: string): THostAnswer;
     // Ends the request in progress; every request after it answers haAborted, until Reset
@@ -524,6 +529,8 @@ begin
       Info.StorageName := HostText(Info.StorageName);
       // Optional, and left out when it is not on the host
       ReadUrl('manage', Info.ManageUrl);
+      if not ReadUrl('assistant', Info.AssistantUrl) or not Info.AssistantUrl.EndsWith('/') then
+        Info.AssistantUrl := '';
       // Optional, and so False unless it is true
       if not GetJSONBoolean(Answer, 'typed_code', Info.TypedCode) then
         Info.TypedCode := False;
@@ -592,6 +599,11 @@ begin
     FreeAndNil(Answer);
   end;
   Result := Refusal(Status, Url, Text, ErrorMessage);
+end;
+
+function THostClient.AssistantUse(const Info: THostInfo; const Key: string; out Status: integer; out Text, ErrorMessage: string): THostAnswer;
+begin
+  Result := Send(HostRequest('GET', Info.AssistantUrl + 'usage', Key), Status, Text, ErrorMessage);
 end;
 
 function THostClient.Revoke(const Info: THostInfo; const Key: string; out ErrorMessage: string): THostAnswer;

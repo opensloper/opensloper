@@ -135,6 +135,7 @@ The dialog has a tree on the left and one page on the right:
 | --- | --- | --- |
 | General | Unit (mm, cm, in) for new patterns and the measurements app's display; never changes an existing pattern | `measureUnit` |
 | General | Anthropic API key (kept in its own file) and whether assistants may read measurements | `assistantMeasurements` |
+| Not in the dialog yet (#503) | What the Claude tabs go through: the user's key or the host | `assistantThrough` |
 | General → Cloud Storage | The host; signing in and out, which happen at once (see [Signing in from the desktop](design/web-version.md#signing-in-from-the-desktop)) | `hostAddress` |
 | General → Backup | Whether to keep backups, the versions to keep of each file (0 to 10) and the folder (see [Backups](design/backups.md)) | `backups`, `backupVersions`, `backupFolder` |
 | Design → Grid Spacing | Grid spacing per unit, in that unit's own numbers (5 mm, 0.5 cm, ⅛ in) | `gridSteps` |
