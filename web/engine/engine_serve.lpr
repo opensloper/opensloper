@@ -25,13 +25,13 @@ program engine_serve;
 uses
   Sloper.Core.CodePage,
   SysUtils,
-  Sloper.API.EditorServer;
+  Sloper.Assistant.EditorServer;
 
 var
-  Server: TEditorApiServer;
+  Server: TAssistantEditorServer;
   Line, Reply: string;
 begin
-  Server := TEditorApiServer.Create;
+  Server := TAssistantEditorServer.Create;
   try
     while not EOF(Input) do
     begin

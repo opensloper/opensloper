@@ -125,6 +125,7 @@ uses
   Sloper.Tests.Automation,
   Sloper.Tests.AppLink,
   Sloper.Tests.Assistant,
+  Sloper.Tests.AssistantSession,
   Sloper.Tests.SignIn,
   Sloper.Tests.Storage,
   Sloper.Tests.CloudFiles,

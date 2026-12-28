@@ -92,7 +92,12 @@ type
     function TakeCutAnswer(const Said: string): TAssistantStep;
     // Moves to the next tool_use of the answer; False when there is none
     function FindTool: boolean;
-    function ToolResult(Use: TJSONObject): TJSONObject;
+    // The next tool's input did not parse, or is no object
+    function BadInput(out Said: string): boolean;
+    function GetTool: TJSONObject;
+    function GetToolName: string;
+    // Adds the tool's result, and goes on to the next or sends them all
+    function ToolDone(Output: TJSONData; IsError: boolean): TAssistantStep;
     // Answers the tools not run with why, so the history stays whole
     procedure CloseTools(const Reason: string);
     function GetAnswered: boolean;
@@ -122,11 +127,19 @@ type
     function ConnectionLost(const Reason: string): TAssistantStep;
     // Runs one tool, through OnTool
     function RunTool: TAssistantStep;
+    // Or, for a caller that cannot run it at once: what Tool answered, which
+    // is taken over
+    function AnswerTool(Output: TJSONArray; IsError: boolean): TAssistantStep;
     // The user stopped the question
     function Stop: TAssistantStep;
     // Starts a new conversation
     procedure Clear;
     property Step: TAssistantStep read FStep;
+    // At asTool: the tool_use to run next, with its name and input; nil when
+    // its input is no good, which RunTool answers
+    property Tool: TJSONObject read GetTool;
+    // Its name, even then; '' when no tool is due
+    property ToolName: string read GetToolName;
     // At asWait
     property WaitMs: integer read FWaitMs;
     // At asFinished: whether Claude answered, or why it stopped short
@@ -215,6 +228,12 @@ resourcestring
   rsAssistantNoKey = 'The API key was not accepted. Check it in Edit → Preferences.';
   rsAssistantHttp = 'The Claude API answered %d: %s';
   rsAssistantNetwork = 'The Claude API could not be reached: %s';
+  // Put before each change's description in the undo history
+  rsClaudeChange = 'Claude: ';
+  rsAssistantAnotherPattern = 'Another file is open now, so this question was stopped: what Claude knew was about the ' +
+    'one open before.';
+  rsAssistantNewForPattern = '(Another file is open, so this is a new conversation.)';
+  rsAssistantNewForMeasurements = '(Whether Claude may read the measurements was changed, so this is a new conversation.)';
   rsAssistantBusy = 'The Claude API is busy; trying again';
   rsAssistantHostNetwork = 'The host could not be reached: %s';
   rsAssistantHostBusy = 'Claude is busy; trying again';
@@ -691,31 +710,75 @@ begin
   Result := False;
 end;
 
-// The tool_result for Use, once it has run or been refused
-function TAssistantConversation.ToolResult(Use: TJSONObject): TJSONObject;
+function TAssistantConversation.BadInput(out Said: string): boolean;
 var
-  Id: string;
-  Output: TJSONArray;
-  IsError: boolean;
+  Use: TJSONObject;
+  Raw: string;
 begin
-  Id := Use.Get('id', '');
-  if FAssembler.InvalidInput(Id) <> '' then
-    Exit(TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Id, 'content', InvalidJSONText(FAssembler.InvalidInput(Id)),
-      'is_error', True]));
-  if not Assigned(FOnTool) or not Assigned(Use.Find('input')) or (Use.Find('input').JSONType <> jtObject) then
-    Exit(TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Id, 'content', rsAssistantBadInput, 'is_error', True]));
-  IsError := False;
-  Output := FOnTool(Use.Get('name', ''), Use.Objects['input'], IsError);
-  Result := TJSONObject.Create(['type', 'tool_result', 'tool_use_id', Id, 'content', Output]);
-  if IsError then
-    Result.Add('is_error', True);
+  Said := '';
+  Use := FContent.Objects[FNextBlock];
+  Raw := FAssembler.InvalidInput(Use.Get('id', ''));
+  if Raw <> '' then
+    Said := InvalidJSONText(Raw)
+  else if not Assigned(Use.Find('input')) or (Use.Find('input').JSONType <> jtObject) then
+    Said := rsAssistantBadInput;
+  Result := Said <> '';
+end;
+
+function TAssistantConversation.GetTool: TJSONObject;
+var
+  Said: string;
+begin
+  if (FStep <> asTool) or BadInput(Said) then
+    Exit(nil);
+  Result := FContent.Objects[FNextBlock];
+end;
+
+function TAssistantConversation.GetToolName: string;
+begin
+  Result := '';
+  if FStep = asTool then
+    Result := FContent.Objects[FNextBlock].Get('name', '');
 end;
 
 function TAssistantConversation.RunTool: TAssistantStep;
+var
+  Use: TJSONObject;
+  Said: string;
+  Output: TJSONArray;
+  IsError: boolean;
 begin
   if FStep <> asTool then
     Exit(FStep);
-  FResults.Add(ToolResult(FContent.Objects[FNextBlock]));
+  if BadInput(Said) then
+    Exit(ToolDone(TJSONString.Create(Said), True));
+  if not Assigned(FOnTool) then
+    Exit(ToolDone(TJSONString.Create(rsAssistantBadInput), True));
+  Use := FContent.Objects[FNextBlock];
+  IsError := False;
+  Output := FOnTool(Use.Get('name', ''), Use.Objects['input'], IsError);
+  Result := ToolDone(Output, IsError);
+end;
+
+function TAssistantConversation.AnswerTool(Output: TJSONArray; IsError: boolean): TAssistantStep;
+var
+  Owned: TJSONArray;
+begin
+  if FStep = asTool then
+    Exit(ToolDone(Output, IsError));
+  Owned := Output;
+  FreeAndNil(Owned);
+  Result := FStep;
+end;
+
+function TAssistantConversation.ToolDone(Output: TJSONData; IsError: boolean): TAssistantStep;
+var
+  Answer: TJSONObject;
+begin
+  Answer := TJSONObject.Create(['type', 'tool_result', 'tool_use_id', FContent.Objects[FNextBlock].Get('id', ''), 'content', Output]);
+  if IsError then
+    Answer.Add('is_error', True);
+  FResults.Add(Answer);
   Inc(FNextBlock);
   if FindTool then
     Exit(FStep);
