@@ -1398,6 +1398,34 @@ class OpenSloper:
             "none": none,
         })
 
+    def replace_in_outline(
+        self,
+        target: int | str,
+        edges: list[int | str],
+        *,
+        otherWay: bool | None = None,
+    ) -> Any:
+        """Puts redrawn edges in a piece's outline, in place of the edges between the same two
+        corners. The piece keeps its allowances, notches, grainline, markings, cut, material and
+        seams. The old edges stay in the pattern.
+
+        Args:
+            target: The piece, by its ID or its name.
+            edges: The new edges, in any order. They join end to end, between two corners of the
+                outline.
+            otherWay: Replace the longer way round the outline between the two corners. Default
+                false, the shorter.
+
+        Returns:
+            The piece, as `get_object` gives it, with `replaced`, the IDs of the edges taken out of
+            its outline, and `dropped`, a sentence for each notch, line of stitch holes or dart cap
+            that could not stay.
+        """
+        return self._send("replace_in_outline", _target(target), {
+            "edges": edges,
+            "otherWay": otherWay,
+        })
+
     def set_dart_cap(
         self,
         target: int | str,

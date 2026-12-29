@@ -239,6 +239,17 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - A gap in a piece is allowed, and said, as the next edge is moved after. The piece is valid again once it closes.
   - **Grips** (`Sloper.Editor.EndGrips`): when one edge alone is selected, a square just inside each end, so pressing the end still drags its point. A drop makes a point as the Line tool does, from the other end. Nothing changes until the drop, which is one undo step. The edge itself is not snapped to.
   - Properties has Start and End rows, for the keyboard and for points that lie on each other.
+- **Replacing in the outline** (#575, `TPattern.ReplaceInOutline` in `Sloper.Core.OutlineReplace`) puts redrawn edges in a piece's outline. The API has `replace_in_outline`; the Design apps do not have it yet.
+  - The new edges, in any order, join end to end between two corners of the outline. An end elsewhere on the outline is refused: the edge there is split first.
+  - The outline between the two corners is replaced the shorter way round, or the longer with `OtherWay`. The piece keeps its ID, and the old edges stay in the pattern.
+  - **Role, allowance and allowance ends** go to the new edges when all the old ones have the same. Otherwise the new edges keep their role and take the piece's allowance.
+  - **Notches along an edge** keep their distance from the end of the replaced edges that their position is measured from.
+    - The formula is kept, with the lengths of the edges between put in, as `FollowSplit` does.
+    - A notch past the new edges' length is taken off, as is one on a point no longer on the outline.
+  - **Seams** take the new edges in place of the old. Refused when a seam sews only some of the old edges, as there is no telling which new edges it sews.
+  - **The fold** moves only when one straight edge replaces it alone.
+  - **Stitch holes and dart caps** move when one edge replaces one, and are taken off otherwise.
+  - `TOutlineReplaced.Dropped` says what was taken off, for the message.
 - **Merging points** (`TPattern.MergePoints`) keeps one definition and moves every user to it; **breaking a point** (`TPattern.BreakPoint`) gives each edge its own point at an offset of 0, 0.
 - **Labels** are hidden by default and appear when they help (View → Labels: Contextual, All or None; N shows all). They print only when turned on. Notes stay where they are put, and a label moves out of their way: `Sloper.Core.LabelPlacement` tries each label round its point, along its line or above and below its piece's middle, and keeps the first place clear of notes, points and the labels placed before it (pieces' first, then points', then lines'), or the least covered. The canvas and the draft SVG place them alike; the SVG also keeps them inside the drawing.
 - **Zoom tool** (Z), as Inkscape's. The publish preview has the same as View → Zoom Area.

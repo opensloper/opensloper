@@ -102,6 +102,15 @@ type
   TEvalNodeMap = specialize TDictionary<string, TEvalNode>;
   TKeySet = specialize TDictionary<string, boolean>;
 
+  // What putting new edges in a piece's outline did (see
+  // Sloper.Core.OutlineReplace)
+  TOutlineReplaced = record
+    // The edges taken out of the outline, in the order it runs
+    OldKeys: TStringArray;
+    // What could not stay on the new edges, each as a sentence for the user
+    Dropped: TStringArray;
+  end;
+
   TPattern = class
   private
     FMeasurements: TMeasurementSet;
@@ -292,6 +301,10 @@ type
     // and otherwise leaves the edge out, as a dart's legs are not sewn to
     // what the edge was.
     function ReplaceInPath(Piece: TPieceObject; const EdgeId: string; const Run: TPiecePath; SeamsTakeRun: boolean): boolean;
+    // The edges, which join end to end between two corners of the piece's
+    // outline, take the place of the outline between them (see
+    // Sloper.Core.OutlineReplace)
+    function ReplaceInOutline(Piece: TPieceObject; const EdgeIds: array of string; OtherWay: boolean; out Made: TOutlineReplaced): boolean;
     // A cap on the dart whose legs are these two edges, neighbours in the
     // piece's path, pressed towards the first leg or the second; dpNone takes
     // the cap off
@@ -670,7 +683,7 @@ implementation
 
 uses
   Math, StrUtils, Sloper.Core.FormulaLexer, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge,
-  Sloper.Core.Reconnect, Sloper.Core.CurveNodes, Sloper.Core.UnitCheck, Sloper.Core.FileLimits;
+  Sloper.Core.Reconnect, Sloper.Core.CurveNodes, Sloper.Core.OutlineReplace, Sloper.Core.UnitCheck, Sloper.Core.FileLimits;
 
 const
   CHAIN_TOLERANCE = 0.01;
@@ -3171,6 +3184,12 @@ begin
         TSeamObject(FObjects[Index]).RemoveEntry(Piece.Key, EdgeId);
   KeepInputsBefore(Piece);
   Result := True;
+end;
+
+function TPattern.ReplaceInOutline(Piece: TPieceObject; const EdgeIds: array of string; OtherWay: boolean;
+  out Made: TOutlineReplaced): boolean;
+begin
+  Result := Sloper.Core.OutlineReplace.ReplaceInOutline(Self, Piece, EdgeIds, OtherWay, Made);
 end;
 
 function TPattern.SetDartCap(Piece: TPieceObject; const FirstId, SecondId: string; Press: TDartPress): boolean;

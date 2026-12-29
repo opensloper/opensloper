@@ -111,6 +111,11 @@
         <UnitName Value="Sloper.Tests.Reconnect"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.outlinereplace.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.OutlineReplace"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.curvenodes.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.CurveNodes"/>
