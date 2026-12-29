@@ -195,6 +195,8 @@ jobs:
     env:
       LAZARUS_ZIP: lazarus-darwin-aarch64-4.8.zip
       FPC_DMG: fpc-3.2.4rc1a.intelarm64-macosx.dmg
+      OPENSSL_VERSION: 3.5.10
+      OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
     steps:
       - uses: actions/checkout@v7
         with:
@@ -275,6 +277,35 @@ jobs:
           echo '-k-ld_classic' >> ~/.fpc.cfg
           cat ~/.fpc.cfg
 
+      # The OpenSSL the download ships. Homebrew's is built for the runner's own
+      # macOS, so this one is built for the earliest the download is for,
+      # MACOS_MINIMUM in opensloper-make.sh, which checks it. No modules are
+      # loaded from outside it, and its configuration folder is one that only
+      # the system could make. A change to how it is built needs a new key.
+      - name: Restore OpenSSL
+        id: openssl
+        uses: actions/cache@v6
+        with:
+          path: openssl-macos
+          key: openssl-macos11-arm64-${{ env.OPENSSL_VERSION }}
+
+      - name: Build OpenSSL
+        if: steps.openssl.outputs.cache-hit != 'true'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          prefix="$PWD/openssl-macos"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 --retry-delay 10 -O \
+            "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz"
+          echo "$OPENSSL_SHA256  openssl-$OPENSSL_VERSION.tar.gz" | shasum -a 256 -c
+          tar xzf "openssl-$OPENSSL_VERSION.tar.gz"
+          cd "openssl-$OPENSSL_VERSION"
+          ./Configure darwin64-arm64-cc shared no-apps no-docs no-module no-tests \
+            --prefix="$prefix" --libdir=lib --openssldir=/System/Library/OpenSSL
+          make -j"$(sysctl -n hw.ncpu)"
+          make install_dev
+
       - name: Build
         run: ./opensloper-make.sh build --lazarusdir="$RUNNER_TEMP/lazarus" --compiler="$(command -v fpc)"
 
@@ -284,7 +315,7 @@ jobs:
           path: release/site_offline
 
       - name: Package
-        run: ./opensloper-make.sh package
+        run: OPENSSL_PREFIX="$PWD/openssl-macos" ./opensloper-make.sh package
 
       - name: Try the download
         run: |

@@ -1218,6 +1218,13 @@ cmd_devdocs() {
 # first of /mingw64/bin, the openssl on PATH and C:/Program Files/OpenSSL*
 # that has them), on macOS the dylibs of OPENSSL_PREFIX
 # (default Homebrew's openssl@3). Linux uses the system's OpenSSL.
+# Homebrew builds its OpenSSL for the Mac's own macOS, so package stops on a
+# Mac later than MACOS_MINIMUM unless OPENSSL_PREFIX names one built for that
+# version, as the release workflow makes.
+
+# The earliest macOS the download runs on, as its Info.plist, the release notes
+# (release.yml) and docs/getting-started/index.md say
+MACOS_MINIMUM=11.0
 
 # The bundle's file types: the design app opens them all, and hands
 # measurement files, layouts and drape files to the apps beside it
@@ -1411,12 +1418,36 @@ copy_openssl_macos() {
   install_name_tool -id @loader_path/libssl.3.dylib "$frameworks/libssl.3.dylib"
   crypto=$(otool -L "$frameworks/libssl.3.dylib" | awk 'NR > 1 && /libcrypto/ {print $1; exit}')
   install_name_tool -change "$crypto" @loader_path/libcrypto.3.dylib "$frameworks/libssl.3.dylib"
-  if otool -L "$frameworks"/*.dylib | grep -E '/opt/homebrew|/usr/local/(opt|Cellar)'; then
+  # otool names each file on a line of its own, and its libraries indented
+  if otool -L "$frameworks"/*.dylib | grep -E '^[[:space:]]' | grep -vE '^[[:space:]]+(@loader_path|/usr/lib|/System)/'; then
     echo "The bundled OpenSSL still names libraries outside the bundle" >&2
     exit 1
   fi
-  # Homebrew builds for the runner's macOS, which may be later than the bundle's minimum
-  echo "Bundled OpenSSL needs macOS $(otool -l "$frameworks/libssl.3.dylib" | awk '/minos/ {print $2; exit}')"
+}
+
+# Stops when a program or library in the bundle needs a later macOS than
+# MACOS_MINIMUM, or does not say which it needs
+check_macos_minimum() {
+  local bundle=$1 file needs failed=
+  for file in "$bundle"/Contents/MacOS/* "$bundle"/Contents/Frameworks/*; do
+    # LC_BUILD_VERSION has the version as minos, the older LC_VERSION_MIN_MACOSX as version
+    needs=$(otool -l "$file" | awk '
+      $1 == "cmd" {command = $2}
+      command == "LC_BUILD_VERSION" && $1 == "minos" && !found {print $2; found = 1}
+      command == "LC_VERSION_MIN_MACOSX" && $1 == "version" && !found {print $2; found = 1}')
+    echo "$(basename "$file") needs macOS ${needs:-(not stated)}"
+    if ! awk -v needs="$needs" -v minimum="$MACOS_MINIMUM" 'BEGIN {
+      split(needs, n, "."); split(minimum, m, ".")
+      exit !(needs != "" && (n[1] + 0 < m[1] + 0 || (n[1] + 0 == m[1] + 0 && n[2] + 0 <= m[2] + 0)))
+    }'; then
+      echo "$(basename "$file") must run on macOS $MACOS_MINIMUM, the earliest the download is for" >&2
+      failed=yes
+    fi
+  done
+  if [ -n "$failed" ]; then
+    echo "For OpenSSL, set OPENSSL_PREFIX to one built with MACOSX_DEPLOYMENT_TARGET=$MACOS_MINIMUM" >&2
+    exit 1
+  fi
 }
 
 # The offline user guide, into a download's data folder
@@ -1602,6 +1633,7 @@ cmd_package() {
       copy_examples "$bundle/Contents/Resources/data"
       fetch_ca_bundle "$bundle/Contents/Resources/data"
       copy_openssl_macos "$bundle"
+      check_macos_minimum "$bundle"
       if command -v rsvg-convert >/dev/null && command -v iconutil >/dev/null; then
         iconset="$stage/OpenSloper.iconset"
         mkdir -p "$iconset"
@@ -1630,7 +1662,7 @@ cmd_package() {
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>${VERSION%+dev}</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>$MACOS_MINIMUM</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleDocumentTypes</key>
   <array>
