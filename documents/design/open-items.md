@@ -4,7 +4,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md). Everything no
 
 ## Roadmap
 
-1. **Web version**: the engine in WebAssembly under a TypeScript editor (see [Web version](web-version.md)). The Design, Publish and Measurements apps are a beta at opensloper.com/design/, /publish/ and /measurements/. The drape viewer at /drape/ is experimental, as draping is (#451). The web Publish app has every side panel tab but Claude's; its Patterns tab records an added file by its name rather than its path from the layout. Machine DXF stays a desktop export. The web editor's Save as into another folder keeps the measurement file's path as the pattern recorded it, where the desktop works it out again from the new place; the editor could do so when a granted folder holds both files.
+1. **Web version**: the engine in WebAssembly under a TypeScript editor (see [Web version](web-version.md)). The Design, Publish and Measurements apps are a beta at opensloper.com/design/, /publish/ and /measurements/. The drape viewer at /drape/ is experimental, as draping is (#451). The web Publish app has every side panel tab; its Patterns tab records an added file by its name rather than its path from the layout. Machine DXF stays a desktop export. The web editor's Save as into another folder keeps the measurement file's path as the pattern recorded it, where the desktop works it out again from the new place; the editor could do so when a granted folder holds both files.
 
 A community release follows once the apps prove easy to use.
 
@@ -38,7 +38,7 @@ Agreed, but not built.
 - **Attaching points** (a strap's end, a button) as well as edges.
 - **The user's own body**: a mesh from MakeHuman / MPFB, a scan or a modelling app.
   - For a real person, scaling it so its height matches `height` is enough.
-  - A game or film character is often stylised, so the body can also be measured to make a measurement set (see **Measure from mesh** under Future ideas), using the same mesh loader.
+  - A game or film character is often stylised, so the body would also need measuring to make a measurement set. That is put off (#208, see **Measure from mesh** under Future ideas); it would use the same mesh loader.
   - The pattern then fits the character, and the character's own mesh is the collision body in Blender.
 - **UVs for game assets.** Texture coordinates are the piece's frame in metres. An export option sets them otherwise: `--uv=frame|grain|packed|udim` on `opensloper-cli drape`, and in the drape app's Preferences.
   - `grain` turns each piece's UVs so its grainline runs along V, so a fabric texture follows the grain.
@@ -103,9 +103,11 @@ Outside the roadmap; each is taken up only when the core is solid or the communi
 | Base patterns for artists | A small set of blocks (tee, trousers, hoodie, skirt, jacket) with drapes ready to place, in `docs/examples/`. Game artists rarely draft from scratch: Marvelous Designer's template garments are what they start from now |
 | More facings | An all-in-one neck and armhole facing (two runs, one piece) and understitching lines, when people ask for them. |
 | Other generated bodies | Optional bodies with a realistic shape and a skeleton, from MakeHuman's CC0 base mesh or the Anny parametric body (Apache 2.0), beside the lofted body, which stays the default as it needs nothing extra. The body's shape settings are fitted to a measurement set by measuring girths as in Measure from mesh and changing the settings until they match. Zones then come from the skeleton instead of the rings. The model files are data, downloaded on request, not linked code. Animated bodies, so a drape can follow a walk, would come after this |
-| Measure from mesh | Measure a body mesh (a scan, MakeHuman / MPFB, a game character) into a measurement file, in the measurements app. Making the scan is left to the user. See **Measure from mesh** below |
+| Measure from mesh | Measure a body mesh (a scan, MakeHuman / MPFB, a game character) into a measurement file, in the measurements app. Making the scan is left to the user. Not planned for now (#208, closed); it may be taken up much later. See **Measure from mesh** below |
 
 ### Measure from mesh
+
+Not planned for now: #208 is closed, and is opened again if this is taken up. The design is kept for then.
 
 Belongs in the measurements app, as *File → Measure from Mesh*, since its result is a measurement file and information flows one way (measurements → patterns → layouts). It sits beside the `.vit` and `.smis` imports and reports in the same way.
 
