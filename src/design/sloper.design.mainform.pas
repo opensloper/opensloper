@@ -287,6 +287,7 @@ type
     procedure RemoveNodeClick(Sender: TObject);
     procedure CornerNodeClick(Sender: TObject);
     procedure SmoothNodeClick(Sender: TObject);
+    procedure ReplaceOutlineClick(Sender: TObject);
     procedure ConvertPointClick(Sender: TObject);
     procedure MarkingClick(Sender: TObject);
     procedure RemoveMarkingClick(Sender: TObject);
@@ -493,6 +494,8 @@ resourcestring
   rsMenuToolsRemoveNode = '&Remove Node';
   rsMenuToolsCornerNode = '&Corner Node';
   rsMenuToolsSmoothNode = 'S&mooth Node';
+  rsMenuToolsReplaceInOutline = 'Re&place in Outline';
+  rsMenuToolsReplaceOtherWay = 'Replace Other &Way Round';
   rsMenuToolsMerge = 'Merge &Points';
   rsMenuToolsBreak = '&Break Point';
   rsMenuToolsChangeTo = '&Change To';
@@ -1473,6 +1476,11 @@ begin
   FCommands.AddMenuItem(SubMenu, Keep(scRemoveNode, FCommands.NewAction(rsMenuToolsRemoveNode, aiRemoveNode, @RemoveNodeClick)));
   FCommands.AddMenuItem(SubMenu, Keep(scCornerNode, FCommands.NewAction(rsMenuToolsCornerNode, aiCornerNode, @CornerNodeClick)));
   FCommands.AddMenuItem(SubMenu, Keep(scSmoothNode, FCommands.NewAction(rsMenuToolsSmoothNode, aiSmoothNode, @SmoothNodeClick)));
+  SubMenu.Add(NewLine);
+  FCommands.AddMenuItem(SubMenu, Keep(scReplaceInOutline, FCommands.NewAction(rsMenuToolsReplaceInOutline, aiReplaceInOutline,
+    @ReplaceOutlineClick, 0, Ord(False))));
+  FCommands.AddMenuItem(SubMenu, Keep(scReplaceOtherWay, FCommands.NewAction(rsMenuToolsReplaceOtherWay, aiReplaceInOutline,
+    @ReplaceOutlineClick, 0, Ord(True))));
   SubMenu := AddSubmenu(rsMenuToolsOffset);
   OffsetAction := Keep(scOffsetLeft, FCommands.NewAction(rsMenuToolsOffsetLeft, aiOffsetLeft, @OffsetClick, 0, Ord(osLeft)));
   AddShortItem(SubMenu, OffsetAction, rsMenuOffsetLeft);
@@ -1620,6 +1628,12 @@ end;
 procedure TMainForm.SmoothNodeClick(Sender: TObject);
 begin
   FCanvas.CornerNodeSelection(False);
+end;
+
+procedure TMainForm.ReplaceOutlineClick(Sender: TObject);
+begin
+  FCanvas.ReplaceOutlineSelection(TComponent(Sender).Tag = Ord(True));
+  FCanvas.SetFocus;
 end;
 
 procedure TMainForm.RemoveNodeClick(Sender: TObject);

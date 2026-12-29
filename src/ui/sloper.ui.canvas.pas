@@ -270,6 +270,7 @@ type
     procedure InsertNodeSelection;
     procedure RemoveNodeSelection;
     procedure CornerNodeSelection(Corner: boolean);
+    procedure ReplaceOutlineSelection(OtherWay: boolean);
     // Merges the selected points into one, as one undo step, and selects it
     // The first selected point to Conversion, from the other selected objects
     procedure ConvertPointSelection(Conversion: TPointConversion);
@@ -1217,6 +1218,12 @@ procedure TPatternCanvas.CornerNodeSelection(Corner: boolean);
 begin
   if Assigned(FDocument) then
     ApplyEdit(Sloper.Editor.SelectionEdits.CornerNodeSelection(FDocument, FSelection, Corner));
+end;
+
+procedure TPatternCanvas.ReplaceOutlineSelection(OtherWay: boolean);
+begin
+  if Assigned(FDocument) then
+    ApplyEdit(Sloper.Editor.SelectionEdits.ReplaceOutlineSelection(FDocument, FSelection, OtherWay));
 end;
 
 procedure TPatternCanvas.RemoveNodeSelection;

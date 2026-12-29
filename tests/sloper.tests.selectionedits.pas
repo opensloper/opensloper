@@ -58,6 +58,10 @@ type
     procedure TestInsertNodeNeedsCurveAndPoint;
     procedure TestRemoveNode;
     procedure TestCornerNode;
+    procedure TestReplaceInOutline;
+    procedure TestReplaceOtherWay;
+    procedure TestReplaceInOutlineNeedsPieceAndEdges;
+    procedure TestReplaceInOutlineSaysWhatWasDropped;
     procedure TestInsertNodeAtPlace;
     procedure TestSplitAtPlace;
     procedure TestDeleteDetaches;
@@ -112,7 +116,8 @@ type
 implementation
 
 uses
-  Sloper.Core.CurveNodes, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Editor.DeleteChoice, Sloper.Core.PieceDetect,
+  Sloper.Core.CurveNodes, Sloper.Core.OutlineReplace, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
+  Sloper.Editor.DeleteChoice, Sloper.Core.PieceDetect,
   Sloper.Core.Transform, Sloper.Core.TypeChange,
   Sloper.Core.Units;
 
@@ -370,6 +375,73 @@ begin
   AssertFalse('at an end', Edit.Done);
   AssertEquals(Format(rsSelectionSplitNearEnd, ['Line_B_C']), Edit.Message);
   AssertFalse(FDocument.ChangeOpen);
+end;
+
+procedure TTestSelectionEdits.TestReplaceInOutline;
+var
+  Edit: TSelectionEdit;
+  Upper, Lower: string;
+begin
+  Upper := Pattern.AddLine(FA, FE).Key;
+  Lower := Pattern.AddLine(FE, FB).Key;
+  Pattern.Evaluate;
+  Edit := RunSelectionCommand(FDocument, [Lower, FPiece, Upper], scReplaceInOutline, erConstruction);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertFalse('the selection stays', Edit.Reselect);
+  AssertEquals(Format(rsSelectionReplaced, ['Line_A_B', Piece.DisplayName]), Edit.Message);
+  AssertTrue('in the outline', (Piece.PathIndexOf(Upper) >= 0) and (Piece.PathIndexOf(Lower) >= 0));
+  AssertEquals(-1, Piece.PathIndexOf(FAB));
+  AssertTrue('a guide now', Edge(FAB).Role = erConstruction);
+  AssertOneStep('replace', Edit, rsSelectionReplaceInOutline);
+end;
+
+procedure TTestSelectionEdits.TestReplaceOtherWay;
+var
+  Edit: TSelectionEdit;
+  Upper, Lower: string;
+begin
+  Upper := Pattern.AddLine(FA, FE).Key;
+  Lower := Pattern.AddLine(FE, FB).Key;
+  Pattern.Evaluate;
+  Edit := RunSelectionCommand(FDocument, [FPiece, Upper, Lower], scReplaceOtherWay, erConstruction);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals('the other three went', 3, Length(Piece.Path));
+  AssertTrue(Piece.PathIndexOf(FAB) >= 0);
+end;
+
+procedure TTestSelectionEdits.TestReplaceInOutlineNeedsPieceAndEdges;
+var
+  Upper: string;
+begin
+  Upper := Pattern.AddLine(FA, FE).Key;
+  Pattern.Evaluate;
+  AssertRefused('no piece', ReplaceOutlineSelection(FDocument, [Upper], False), rsSelectionPickPieceAndNewEdges);
+  AssertRefused('no edge', ReplaceOutlineSelection(FDocument, [FPiece], False), rsSelectionPickPieceAndNewEdges);
+  AssertRefused('a point too', ReplaceOutlineSelection(FDocument, [FPiece, Upper, FA], False), rsSelectionPickPieceAndNewEdges);
+  AssertRefused('ends inside', ReplaceOutlineSelection(FDocument, [FPiece, Upper], False),
+    Format(rsReplaceOffCorner, ['Line_A_E', Piece.DisplayName]));
+end;
+
+// Either way round from A to C is 200 long, and the diagonal 141: of the
+// notches 90 along its edges, the diagonal has room for the nearer
+procedure TTestSelectionEdits.TestReplaceInOutlineSaysWhatWasDropped;
+var
+  Edit: TSelectionEdit;
+  Diagonal, EdgeKey: string;
+  Index: integer;
+  Said: boolean;
+begin
+  for EdgeKey in TStringArray.Create(FAB, FBC, FCD, FDA) do
+    AssertTrue(Pattern.LastError, Pattern.AddEdgeNotch(Piece, EdgeKey, '90'));
+  Diagonal := Pattern.AddLine(FA, FC).Key;
+  Pattern.Evaluate;
+  Edit := ReplaceOutlineSelection(FDocument, [FPiece, Diagonal], False);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals('one taken off', 3, Length(Piece.Notches));
+  Said := False;
+  for Index := 1 to 4 do
+    Said := Said or Edit.Message.StartsWith(Format(rsReplaceNotchDropped, [Index]) + '. ');
+  AssertTrue(Edit.Message, Said);
 end;
 
 procedure TTestSelectionEdits.TestInsertNodeAtPlace;

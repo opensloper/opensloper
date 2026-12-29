@@ -30,7 +30,8 @@ uses
 
 // The edges, in any order, have to join end to end between two corners of the
 // outline. Of the two ways round the outline between those, the shorter is
-// replaced, or with OtherWay the longer. The old edges stay in the pattern.
+// replaced, or with OtherWay the longer. The old edges stay in the
+// pattern, as construction lines unless another piece uses them.
 // False with the reason in the pattern's LastError, and nothing changed.
 function ReplaceInOutline(Pattern: TPattern; Piece: TPieceObject; const EdgeIds: array of string; OtherWay: boolean;
   out Made: TOutlineReplaced): boolean;
@@ -548,6 +549,26 @@ begin
   end;
 end;
 
+// The old edges are only guides now, unless a piece still reads them; a
+// locked one stays as it is
+procedure RetireOldEdges(Pattern: TPattern; const Plan: TReplacePlan);
+var
+  Key: string;
+  Each: TPieceObject;
+  Edge: TEdgeObject;
+  InUse: boolean;
+begin
+  for Key in Plan.OldKeys do
+  begin
+    Edge := EdgeOf(Pattern, Key);
+    InUse := False;
+    for Each in Pattern.PieceList do
+      InUse := InUse or HasKey(Each.InputKeys, Key);
+    if not InUse and not Pattern.IsLocked(Edge) then
+      Pattern.SetEdgeRole(Edge, erConstruction);
+  end;
+end;
+
 function ReplaceInOutline(Pattern: TPattern; Piece: TPieceObject; const EdgeIds: array of string; OtherWay: boolean;
   out Made: TOutlineReplaced): boolean;
 var
@@ -574,6 +595,7 @@ begin
   if not MoveNotches(Pattern, Piece, Plan, Made) then
     Exit(False);
   MoveEdgeSettings(Pattern, Piece, Plan, Made);
+  RetireOldEdges(Pattern, Plan);
   for Index := 0 to Pattern.ObjectCount - 1 do
     if Pattern.Objects[Index] is TSeamObject then
       TSeamObject(Pattern.Objects[Index]).ReplaceEntries(Piece.Key, Plan.OldKeys, Plan.NewKeys);

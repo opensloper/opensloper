@@ -239,9 +239,11 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - A gap in a piece is allowed, and said, as the next edge is moved after. The piece is valid again once it closes.
   - **Grips** (`Sloper.Editor.EndGrips`): when one edge alone is selected, a square just inside each end, so pressing the end still drags its point. A drop makes a point as the Line tool does, from the other end. Nothing changes until the drop, which is one undo step. The edge itself is not snapped to.
   - Properties has Start and End rows, for the keyboard and for points that lie on each other.
-- **Replacing in the outline** (#575, `TPattern.ReplaceInOutline` in `Sloper.Core.OutlineReplace`) puts redrawn edges in a piece's outline. The API has `replace_in_outline`; the Design apps do not have it yet.
+- **Replacing in the outline** (#575, `TPattern.ReplaceInOutline` in `Sloper.Core.OutlineReplace`) puts redrawn edges in a piece's outline.
+  - Tools → Edge has Replace in Outline and Replace Other Way Round (`ReplaceOutlineSelection`), in both apps and their right-click menus, for one piece selected with the new edges. The selection stays, so after an undo the other way can be chosen at once. The API has `replace_in_outline`.
   - The new edges, in any order, join end to end between two corners of the outline. An end elsewhere on the outline is refused: the edge there is split first.
-  - The outline between the two corners is replaced the shorter way round, or the longer with `OtherWay`. The piece keeps its ID, and the old edges stay in the pattern.
+  - The outline between the two corners is replaced the shorter way round, or the longer with `OtherWay`. The piece keeps its ID.
+  - The old edges stay in the pattern as construction lines. One that another piece uses, or that is locked, keeps its role.
   - **Role, allowance and allowance ends** go to the new edges when all the old ones have the same. Otherwise the new edges keep their role and take the piece's allowance.
   - **Notches along an edge** keep their distance from the end of the replaced edges that their position is measured from.
     - The formula is kept, with the lengths of the edges between put in, as `FollowSplit` does.

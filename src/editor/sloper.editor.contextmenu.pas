@@ -122,7 +122,7 @@ function CommandGroup(Command: TSelectionCommand): TContextGroup;
 begin
   case Command of
     scArc: Result := cgTools;
-    scSplitEdge..scSmoothNode: Result := cgEdge;
+    scSplitEdge..scReplaceOtherWay: Result := cgEdge;
     scOffsetLeft..scOffsetOutside: Result := cgOffset;
     scMergePoints..scRepeat: Result := cgPoints;
     scMarkHole..scRemoveMarking: Result := cgMarkings;
