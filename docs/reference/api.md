@@ -596,6 +596,18 @@ Puts a piece on the fold of one of its straight edges, or takes it off.
 
 Returns: The piece, as `get_object` gives it.
 
+### `replace_in_outline`
+
+Puts redrawn edges in a piece's outline, in place of the edges between the same two corners. The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `id` or `name` | number or text | yes | The piece, by its ID or its name |
+| `edges` | list of IDs or names | yes | The new edges, in any order. They join end to end, between two corners of the outline |
+| `otherWay` | true or false |  | Replace the longer way round the outline between the two corners. Default false, the shorter |
+
+Returns: The piece, as `get_object` gives it, with `replaced`, the IDs of the edges taken out of its outline, and `dropped`, a sentence for each notch, line of stitch holes or dart cap that could not stay.
+
 ### `set_dart_cap`
 
 Gives a dart a cap: its seam allowance across the edge shaped as the dart lies folded, so it sews into the seam. The dart is two neighbouring edges of the piece meeting at its point.

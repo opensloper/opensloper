@@ -20,9 +20,9 @@ Agreed, but not built.
 **Design app**
 
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
-  - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
-    - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
-    - `TPattern.ReplaceInPath`, which the Dart feature uses, does most of it.
+  - **Editing a piece's outline** (#575). Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
+    - The core and the API's `replace_in_outline` are built (see Replacing in the outline in [Design app](design-app.md)).
+    - Left: **Replace in Outline** in the Design app, on the desktop and the web together, and the user guide.
 - **How CAD items are built.**
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
   - Each CAD item ships in both apps in the same PR, or the PR says what the web still lacks.

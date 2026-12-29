@@ -284,6 +284,12 @@ resourcestring
     'cutting lines meet, or mirror, their allowance reflected in the edge, as a hem''s ends are so it lies flat turned up.';
   rsApiAllowanceEndEdge = 'An edge of the piece';
   rsApiAllowanceEnd = 'plain or mirror';
+  rsApiReplaceInOutline = 'Puts redrawn edges in a piece''s outline, in place of the edges between the same two corners. ' +
+    'The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern.';
+  rsApiReplaceEdges = 'The new edges, in any order. They join end to end, between two corners of the outline';
+  rsApiReplaceOtherWay = 'Replace the longer way round the outline between the two corners. Default false, the shorter';
+  rsApiReplaceReturns = 'The piece, as `get_object` gives it, with `replaced`, the IDs of the edges taken out of its outline, and ' +
+    '`dropped`, a sentence for each notch, line of stitch holes or dart cap that could not stay';
   rsApiSetDartCap = 'Gives a dart a cap: its seam allowance across the edge shaped as the dart lies folded, so it sews ' +
     'into the seam. The dart is two neighbouring edges of the piece meeting at its point.';
   rsApiDartCapFirst = 'One leg of the dart';
@@ -882,6 +888,11 @@ begin
   PieceTarget;
   P('edge', apReference, False, rsApiFoldEdge);
   P('none', apFlag, False, rsApiFoldNone);
+  Method('replace_in_outline', agPieces, rsApiReplaceInOutline, rsApiReplaceReturns);
+  ForTours;
+  PieceTarget;
+  P('edges', apReferences, True, rsApiReplaceEdges);
+  P('otherWay', apFlag, False, rsApiReplaceOtherWay);
   Method('set_dart_cap', agPieces, rsApiSetDartCap, rsApiReturnsPiece);
   ForTours;
   PieceTarget;

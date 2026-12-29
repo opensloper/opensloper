@@ -203,8 +203,15 @@ type
     // The edge at PathIndex becomes the run of edges, in order: an override
     // it had goes to each of them, and later overrides move up
     procedure ReplacePathEdge(PathIndex: integer; const Run: TPiecePath);
+    // Count edges round the path from PathIndex become the run, in order; the
+    // path may start at another of its edges after. The run's allowances of
+    // their own go, and every other edge keeps its own.
+    procedure ReplacePathRun(PathIndex, Count: integer; const Run: TPiecePath);
     procedure SetAllowanceEnd(PathIndex: integer; Value: TAllowanceEnd);
     procedure SetNotchEdge(Index: integer; const AEdgeKey: string);
+    procedure SetMarkingEdge(Index: integer; const AEdgeKey: string);
+    // The dart's leg OldKey is the edge NewKey instead
+    procedure SetDartLeg(Index: integer; const OldKey, NewKey: string);
     // Clears the old grainline's field, if any. gkAngle adds its field;
     // gkPoints takes the two point keys.
     procedure SetGrainKind(AKind: TGrainKind; const AStartKey: string = ''; const AEndKey: string = '');
@@ -1212,6 +1219,49 @@ begin
     end;
 end;
 
+procedure TPieceObject.ReplacePathRun(PathIndex, Count: integer; const Run: TPiecePath);
+var
+  Index, First, Total: integer;
+  NewPath: TPiecePath;
+  Texts, NewTexts: TStringArray;
+
+  procedure Add(const Entry: TPieceEdge; const OverrideText: string);
+  begin
+    SetLength(NewPath, Length(NewPath) + 1);
+    NewPath[High(NewPath)] := Entry;
+    SetLength(NewTexts, Length(NewTexts) + 1);
+    NewTexts[High(NewTexts)] := OverrideText;
+  end;
+
+begin
+  Total := Length(FPath);
+  Texts := nil;
+  SetLength(Texts, Total);
+  for Index := 0 to Total - 1 do
+    if HasOverride(Index) then
+    begin
+      Texts[Index] := Field(OverrideField(Index)).StoredText;
+      RemoveOverride(Index);
+    end;
+  NewPath := nil;
+  NewTexts := nil;
+  // A run past the path's end takes edges from its start too
+  First := Max(0, PathIndex + Count - Total);
+  for Index := First to PathIndex - 1 do
+    Add(FPath[Index], Texts[Index]);
+  for Index := 0 to High(Run) do
+    Add(Run[Index], '');
+  for Index := PathIndex + Count to Total - 1 do
+    Add(FPath[Index], Texts[Index]);
+  FPath := NewPath;
+  for Index := 0 to High(FPath) do
+    if NewTexts[Index] <> '' then
+    begin
+      AddOverride(Index);
+      Field(OverrideField(Index)).ParseStored(NewTexts[Index]);
+    end;
+end;
+
 procedure TPieceObject.SetAllowanceEnd(PathIndex: integer; Value: TAllowanceEnd);
 begin
   FPath[PathIndex].AllowanceEnd := Value;
@@ -1220,6 +1270,19 @@ end;
 procedure TPieceObject.SetNotchEdge(Index: integer; const AEdgeKey: string);
 begin
   FNotches[Index].EdgeKey := AEdgeKey;
+end;
+
+procedure TPieceObject.SetMarkingEdge(Index: integer; const AEdgeKey: string);
+begin
+  FMarkings[Index].EdgeKey := AEdgeKey;
+end;
+
+procedure TPieceObject.SetDartLeg(Index: integer; const OldKey, NewKey: string);
+begin
+  if FDarts[Index].FirstKey = OldKey then
+    FDarts[Index].FirstKey := NewKey
+  else if FDarts[Index].SecondKey = OldKey then
+    FDarts[Index].SecondKey := NewKey;
 end;
 
 function TPieceObject.OverridePathIndex(const FieldName: string): integer;

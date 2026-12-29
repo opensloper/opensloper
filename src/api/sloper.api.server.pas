@@ -128,6 +128,7 @@ type
     function DoFeatureFacing(Params: TJSONObject): TJSONData;
     function DoFeatureButtons(Params: TJSONObject): TJSONData;
     function DoSetAllowanceEnd(Params: TJSONObject): TJSONData;
+    function DoReplaceInOutline(Params: TJSONObject): TJSONData;
     function DoSetDartCap(Params: TJSONObject): TJSONData;
     function DoCreatePiece(Params: TJSONObject): TJSONData;
     function DoSetEdgeAllowance(Params: TJSONObject): TJSONData;
@@ -278,6 +279,7 @@ resourcestring
   rsApiSplit = 'Split edge';
   rsApiInsertZipChange = 'Insert Zip';
   rsApiInsertDartChange = 'Insert Dart';
+  rsApiReplaceInOutlineChange = 'Replace in outline';
   rsApiDartCapChange = 'Change dart cap';
   rsApiInsertHemChange = 'Insert Hem';
   rsApiInsertFacingChange = 'Insert Facing';
@@ -2262,6 +2264,32 @@ begin
   Result := AddedNode(Piece);
 end;
 
+function TApiServer.DoReplaceInOutline(Params: TJSONObject): TJSONData;
+var
+  Piece: TPieceObject;
+  Edges: TStringArray;
+  OtherWay: boolean;
+  Made: TOutlineReplaced;
+  Replaced, Dropped: TJSONArray;
+  Text: string;
+begin
+  Piece := TargetPiece(Params);
+  Edges := ReferenceList(Params, 'edges', False);
+  OtherWay := Assigned(Params.Find('otherWay')) and BooleanParam(Params, 'otherWay');
+  BeginChange(rsApiReplaceInOutlineChange);
+  if not FDocument.Pattern.ReplaceInOutline(Piece, Edges, OtherWay, Made) then
+    RefuseChange;
+  Result := AddedNode(Piece);
+  Replaced := TJSONArray.Create;
+  TJSONObject(Result).Add('replaced', Replaced);
+  for Text in Made.OldKeys do
+    Replaced.Add(StrToInt(Text));
+  Dropped := TJSONArray.Create;
+  TJSONObject(Result).Add('dropped', Dropped);
+  for Text in Made.Dropped do
+    Dropped.Add(Text);
+end;
+
 function TApiServer.DoSetDartCap(Params: TJSONObject): TJSONData;
 var
   Piece: TPieceObject;
@@ -3462,6 +3490,7 @@ begin
     'feature_facing': Result := DoFeatureFacing(Params);
     'feature_buttons': Result := DoFeatureButtons(Params);
     'set_allowance_end': Result := DoSetAllowanceEnd(Params);
+    'replace_in_outline': Result := DoReplaceInOutline(Params);
     'set_dart_cap': Result := DoSetDartCap(Params);
     'create_piece': Result := DoCreatePiece(Params);
     'set_edge_allowance': Result := DoSetEdgeAllowance(Params);

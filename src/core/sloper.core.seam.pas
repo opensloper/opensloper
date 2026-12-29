@@ -64,6 +64,11 @@ type
     // The piece's edge, split, becomes its parts, given in the order the
     // piece's path runs; each side takes them in its own direction
     procedure SplitEntry(const PieceKey, EdgeKey: string; const PathOrder: array of string);
+    // How many of the piece's edges each side has
+    procedure CountEntries(const PieceKey: string; const EdgeKeys: array of string; out OnSideA, OnSideB: integer);
+    // The piece's edges OldKeys, all on one side, become the edges NewKeys,
+    // given in the order the piece's path runs
+    procedure ReplaceEntries(const PieceKey: string; const OldKeys, NewKeys: array of string);
     // The piece's edge leaves the seam, on whichever side it is
     procedure RemoveEntry(const PieceKey, EdgeKey: string);
     // The piece's two edges become one edge, where the first of them was
@@ -276,6 +281,35 @@ procedure TSeamObject.SplitEntry(const PieceKey, EdgeKey: string; const PathOrde
 begin
   SplitIn(FSideA, True);
   SplitIn(FSideB, FReversed);
+end;
+
+procedure TSeamObject.CountEntries(const PieceKey: string; const EdgeKeys: array of string; out OnSideA, OnSideB: integer);
+
+  function CountIn(const Side: TSeamSide): integer;
+  var
+    Entry: TSeamEntry;
+    EdgeKey: string;
+  begin
+    Result := 0;
+    for Entry in Side do
+      for EdgeKey in EdgeKeys do
+        if (Entry.PieceKey = PieceKey) and (Entry.EdgeKey = EdgeKey) then
+          Inc(Result);
+  end;
+
+begin
+  OnSideA := CountIn(FSideA);
+  OnSideB := CountIn(FSideB);
+end;
+
+procedure TSeamObject.ReplaceEntries(const PieceKey: string; const OldKeys, NewKeys: array of string);
+var
+  Index: integer;
+begin
+  // The first of them holds the place for the new edges
+  for Index := 1 to High(OldKeys) do
+    JoinEntries(PieceKey, OldKeys[0], OldKeys[Index], OldKeys[0]);
+  SplitEntry(PieceKey, OldKeys[0], NewKeys);
 end;
 
 procedure TSeamObject.RemoveEntry(const PieceKey, EdgeKey: string);

@@ -82,6 +82,7 @@ uses
   Sloper.Tests.MergePoints,
   Sloper.Tests.DeleteInUse,
   Sloper.Tests.Reconnect,
+  Sloper.Tests.OutlineReplace,
   Sloper.Tests.CurveNodes,
   Sloper.Tests.EndGrips,
   Sloper.Tests.TransformPlace,

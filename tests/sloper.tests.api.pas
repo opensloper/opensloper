@@ -103,6 +103,7 @@ type
     procedure TestRenameRefused;
     procedure TestDeleteRefusedWhileUsed;
     procedure TestDeleteInUse;
+    procedure TestReplaceInOutline;
     procedure TestReconnectEdge;
     procedure TestCurveNodes;
     procedure TestCornerNodes;
@@ -1023,6 +1024,34 @@ begin
   Call('add_edge', '{"type": "curvePath", "nodes": [{"point": "P", "angle": 0, "angleIn": 5, "lengthOut": 30}, ' +
     '{"point": "Q", "angle": 270, "lengthIn": 30}]}');
   AssertFalse('no corner at an end', Assigned(Answer.Objects['formulas'].Find('node1.angleIn')));
+end;
+
+procedure TTestAPI.TestReplaceInOutline;
+var
+  Edges: TJSONArray;
+  Top, Before: string;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "O", "x": 0, "y": 0}');
+  Call('add_rectangle', '{"corner": "O", "width": 100, "height": 300, "role": "outline"}');
+  Edges := TJSONArray(FReply.Find('result'));
+  Top := IntToStr(Edges.Objects[0].Get('id', 0));
+  Call('create_piece', '{"x": 50, "y": 150, "name": "Front"}');
+  Call('add_notch', Format('{"name": "Front", "edge": %s, "position": 95}', [Top]));
+  Call('get_object', Format('{"id": %s}', [Top]));
+  Before := Answer.AsJSON;
+  Call('add_edge', '{"type": "curve", "name": "NewTop", "start": "O", "end": "A", "angle1": -10, "length1": 30, "angle2": 190, "length2": 30}');
+  AssertEquals('valid', Answer.Get('state', ''));
+  Call('replace_in_outline', '{"name": "Front", "edges": []}');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Call('replace_in_outline', '{"name": "Front", "edges": ["NewTop"]}');
+  AssertEquals('valid', Answer.Get('state', ''));
+  AssertEquals('[' + Top + ']', StringReplace(Answer.Find('replaced').AsJSON, ' ', '', [rfReplaceAll]));
+  AssertEquals('nothing dropped', 0, Answer.Find('dropped').Count);
+  Call('get_object', Format('{"id": %s}', [Top]));
+  AssertEquals('the old edge is as it was', Before, Answer.AsJSON);
+  Call('undo');
+  Call('replace_in_outline', '{"name": "Front", "edges": ["NewTop"], "otherWay": true}');
+  AssertEquals('the other three', 3, Answer.Find('replaced').Count);
 end;
 
 procedure TTestAPI.TestReconnectEdge;
