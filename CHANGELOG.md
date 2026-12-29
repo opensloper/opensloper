@@ -11,6 +11,8 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
+## Unreleased
+
 ## 0.16.0 — 2026-12-28
 
 - In the web Design app, **Open**, **Save** and **Save as…** in the toolbar are always for this computer. A new **Files** tab, first in the side panel, has the examples and, on a site with cloud storage, the cloud's own Open, Save, Save as… and Manage file…, with its folders. The title says when the pattern open is in the cloud. Ctrl+S saves a pattern to where it was opened from or last saved to. A pattern from the cloud saved on this computer offers a copy of its measurement file too (#504).
