@@ -59,6 +59,8 @@ type
     procedure TestAllowancesThatDiffer;
     procedure TestOtherAllowancesStayWithTheirEdges;
     procedure TestRole;
+    procedure TestSharedOldEdgeKeepsRole;
+    procedure TestLockedOldEdgeStays;
     procedure TestMarkingLineBecomesOutline;
     procedure TestNotchKeepsFormula;
     procedure TestNotchOnReversedEdge;
@@ -307,6 +309,34 @@ begin
   Added := Line(FCorners[1], FCorners[2]);
   Replace([Added]);
   AssertTrue(TEdgeObject(FPattern.FindNode(Added)).Role = erOutline);
+  AssertTrue('the old edge is a guide', TEdgeObject(FPattern.FindNode(FOld[1])).Role = erConstruction);
+end;
+
+// Another piece has the edge in its outline, or marked on it
+procedure TTestOutlineReplace.TestSharedOldEdgeKeepsRole;
+var
+  Shared: TPiecePath;
+  Far1, Far2: string;
+begin
+  Far1 := AddPoint('Far1', 200, 0).Key;
+  Far2 := AddPoint('Far2', 200, 200).Key;
+  Shared := nil;
+  SetLength(Shared, 4);
+  Shared[0].EdgeKey := Line(FCorners[1], Far1);
+  Shared[1].EdgeKey := Line(Far1, Far2);
+  Shared[2].EdgeKey := Line(Far2, FCorners[2]);
+  Shared[3].EdgeKey := FOld[1];
+  Shared[3].Reversed := True;
+  FPattern.Evaluate;
+  Check(FPattern.AddPiece('Next', Shared, '10'));
+  Replace([Line(FCorners[1], FCorners[2])]);
+  AssertTrue(TEdgeObject(FPattern.FindNode(FOld[1])).Role = erOutline);
+end;
+
+procedure TTestOutlineReplace.TestLockedOldEdgeStays;
+begin
+  AssertTrue(FPattern.SetLocked(FPattern.FindNode(FOld[1]), True));
+  Replace([Line(FCorners[1], FCorners[2])]);
   AssertTrue(TEdgeObject(FPattern.FindNode(FOld[1])).Role = erOutline);
 end;
 

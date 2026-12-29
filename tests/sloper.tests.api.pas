@@ -1029,7 +1029,7 @@ end;
 procedure TTestAPI.TestReplaceInOutline;
 var
   Edges: TJSONArray;
-  Top, Before: string;
+  Top: string;
 begin
   Call('add_point', '{"type": "freePoint", "name": "O", "x": 0, "y": 0}');
   Call('add_rectangle', '{"corner": "O", "width": 100, "height": 300, "role": "outline"}');
@@ -1037,8 +1037,6 @@ begin
   Top := IntToStr(Edges.Objects[0].Get('id', 0));
   Call('create_piece', '{"x": 50, "y": 150, "name": "Front"}');
   Call('add_notch', Format('{"name": "Front", "edge": %s, "position": 95}', [Top]));
-  Call('get_object', Format('{"id": %s}', [Top]));
-  Before := Answer.AsJSON;
   Call('add_edge', '{"type": "curve", "name": "NewTop", "start": "O", "end": "A", "angle1": -10, "length1": 30, "angle2": 190, "length2": 30}');
   AssertEquals('valid', Answer.Get('state', ''));
   Call('replace_in_outline', '{"name": "Front", "edges": []}');
@@ -1048,7 +1046,7 @@ begin
   AssertEquals('[' + Top + ']', StringReplace(Answer.Find('replaced').AsJSON, ' ', '', [rfReplaceAll]));
   AssertEquals('nothing dropped', 0, Answer.Find('dropped').Count);
   Call('get_object', Format('{"id": %s}', [Top]));
-  AssertEquals('the old edge is as it was', Before, Answer.AsJSON);
+  AssertEquals('the old edge is a guide', 'construction', Answer.Get('role', ''));
   Call('undo');
   Call('replace_in_outline', '{"name": "Front", "edges": ["NewTop"], "otherWay": true}');
   AssertEquals('the other three', 3, Answer.Find('replaced').Count);

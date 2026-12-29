@@ -25,6 +25,35 @@ since it does not print: often an edge added after its piece was made, or one
 left out of the piece by mistake. Make the piece again to take it in, or set
 the edge to Construction if it is only a guide.
 
+## Redraw part of the outline
+
+You can swap edges of a piece for new ones without making the piece again. It
+keeps its allowances, notches, grainline, markings, cut, material and seams.
+
+1. Draw the new edges with the Line or Curve tool, between two corners of the
+   piece's outline. To start or end partway along an edge, split that edge there
+   first.
+2. Select the piece, then add the new edges with ++shift++ and a click.
+3. Choose Tools → Edge → Replace in Outline, or right-click for the same
+   command. In the web app it is in the Tools box.
+
+The two corners decide which edges go. An outline runs both ways between them,
+and the shorter way is replaced. If that is the wrong part, undo and choose
+**Replace Other Way Round**.
+
+| What | What happens to it |
+| --- | --- |
+| Old edges | They stay as construction lines, unless another piece uses them. Delete them if nothing else needs them |
+| Allowance, mirrored ends and line type | The new edges take them from the old ones. Where the old edges differ from each other, the new ones have the piece's allowance |
+| Notches | Each stays the same distance along the outline. One that no longer fits is taken off |
+| Seams | The new edges are sewn in place of the old. The seam's **Difference** shows if the length has changed |
+| Fold | One straight edge can replace a fold edge; anything else is refused |
+| Stitch holes and dart caps | They stay when one edge replaces one, and are taken off otherwise |
+
+The status bar says what was taken off, if anything, and what was replaced. If a seam sews
+only some of the edges you are replacing, the change is refused: replace that
+part on its own, or delete the seam first.
+
 ## Seam allowance
 
 A new piece starts with the allowance in its properties; type a formula to

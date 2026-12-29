@@ -1407,7 +1407,8 @@ class OpenSloper:
     ) -> Any:
         """Puts redrawn edges in a piece's outline, in place of the edges between the same two
         corners. The piece keeps its allowances, notches, grainline, markings, cut, material and
-        seams. The old edges stay in the pattern.
+        seams. The old edges stay in the pattern, as construction lines unless another piece uses
+        them.
 
         Args:
             target: The piece, by its ID or its name.

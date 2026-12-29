@@ -1232,6 +1232,37 @@ try {
   await chooseTool(page, 'Piece');
   await clickAt(page, box, 130, 375);
   await waitForData(page, 'undo', 'Add piece');
+  const newPiece = await bodyData(page, 'selection');
+  // Two lines over its top edge take that edge's place, and undo puts it back
+  await chooseTool(page, 'Line');
+  await clickAt(page, box, 60, 300);
+  await clickAt(page, box, 130, 275);
+  await waitForData(page, 'undo', 'Add line');
+  await clickAt(page, box, 200, 300);
+  await page.waitForFunction(() => document.body.dataset.selection !== '', { timeout: TIMEOUT_MS });
+  await page.keyboard.press('Escape');
+  await chooseTool(page, 'Select');
+  await clickAt(page, box, 130, 375);
+  await waitForData(page, 'selection', newPiece);
+  await page.keyboard.down('Shift');
+  await clickAt(page, box, 95, 287);
+  await clickAt(page, box, 165, 287);
+  await page.keyboard.up('Shift');
+  await page.waitForFunction(() => document.body.dataset.selection?.split(' ').length === 3, { timeout: TIMEOUT_MS });
+  await page.select('#selection-command', 'replaceInOutline');
+  await waitForData(page, 'undo', 'Replace in outline');
+  await page.waitForFunction(() => document.querySelector('#status')?.textContent.startsWith('Replaced ') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  for (const step of ['Add line', 'Add line', 'Add piece']) {
+    // oxlint-disable-next-line no-await-in-loop
+    await pressWithMod(page, 'z');
+    // oxlint-disable-next-line no-await-in-loop
+    await waitForData(page, 'undo', step);
+  }
+  await page.keyboard.press('Escape');
+  await clickAt(page, box, 130, 375);
+  await waitForData(page, 'selection', newPiece);
   // The Pieces box: the piece isolated and, with nothing selected, Escape shows
   // everything again; hidden and brought back; none an undo step
   const viewNote = async (text: string): Promise<void> => {

@@ -598,7 +598,7 @@ Returns: The piece, as `get_object` gives it.
 
 ### `replace_in_outline`
 
-Puts redrawn edges in a piece's outline, in place of the edges between the same two corners. The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern.
+Puts redrawn edges in a piece's outline, in place of the edges between the same two corners. The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern, as construction lines unless another piece uses them.
 
 | Parameter | Value | Required | Description |
 | --- | --- | --- | --- |

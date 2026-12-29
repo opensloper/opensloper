@@ -285,7 +285,8 @@ resourcestring
   rsApiAllowanceEndEdge = 'An edge of the piece';
   rsApiAllowanceEnd = 'plain or mirror';
   rsApiReplaceInOutline = 'Puts redrawn edges in a piece''s outline, in place of the edges between the same two corners. ' +
-    'The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern.';
+    'The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern, as ' +
+    'construction lines unless another piece uses them.';
   rsApiReplaceEdges = 'The new edges, in any order. They join end to end, between two corners of the outline';
   rsApiReplaceOtherWay = 'Replace the longer way round the outline between the two corners. Default false, the shorter';
   rsApiReplaceReturns = 'The piece, as `get_object` gives it, with `replaced`, the IDs of the edges taken out of its outline, and ' +

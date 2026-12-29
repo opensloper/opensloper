@@ -61,6 +61,7 @@ type
     procedure TestCopiedEdgeDoesNotChange;
     procedure TestPiece;
     procedure TestPieceAndEdge;
+    procedure TestPieceAndNewEdge;
     procedure TestPlacementLineAttaches;
     procedure TestLockedOffersUnlock;
     procedure TestPasteOnlyOnNothing;
@@ -344,6 +345,22 @@ begin
   AssertTrue(Pattern.LastError, Pattern.AddStitchMarking(Pattern.FindNode(FPiece) as TPieceObject, FAB, '4', '1'));
   Pattern.Evaluate;
   AssertTrue('now one to remove', Offers(Menu([FPiece, FAB], FAB), scRemoveMarking));
+end;
+
+procedure TTestContextMenu.TestPieceAndNewEdge;
+var
+  Diagonal: string;
+  M: TContextMenu;
+begin
+  Diagonal := Pattern.AddLine(FA, FC).Key;
+  Pattern.Evaluate;
+  M := Menu([FPiece, Diagonal], Diagonal);
+  AssertTrue('replace', Offers(M, scReplaceInOutline));
+  AssertTrue('the other way', Offers(M, scReplaceOtherWay));
+  M := Menu([FPiece, FAB], FAB);
+  AssertFalse('in the outline already', Offers(M, scReplaceInOutline));
+  M := Menu([Diagonal], Diagonal);
+  AssertFalse('no piece', Offers(M, scReplaceInOutline));
 end;
 
 procedure TTestContextMenu.TestPlacementLineAttaches;
