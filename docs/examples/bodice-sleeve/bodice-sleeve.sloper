@@ -862,10 +862,10 @@
     },
     {
       "id": 83,
-      "type": "betweenPoint",
+      "type": "alongEdgePoint",
       "name": "AH",
-      "a": 74,
-      "b": 75,
+      "edge": 76,
+      "from": "start",
       "mode": "ratio",
       "value": "0.5"
     },
@@ -874,9 +874,9 @@
       "type": "offsetPoint",
       "name": "AI",
       "base": 83,
-      "mode": "cartesian",
-      "dx": "0",
-      "dy": "{80}.y - {83}.y + @arm_length"
+      "mode": "polar",
+      "length": "@arm_length - ({83}.y - {80}.y)",
+      "angle": "270"
     },
     {
       "id": 85,
@@ -927,7 +927,7 @@
       "edge": 87,
       "from": "start",
       "mode": "ratio",
-      "value": "(@shoulder_to_elbow - {83}.y + {80}.y) / (@arm_length - {83}.y + {80}.y)"
+      "value": "(@shoulder_to_elbow - ({83}.y - {80}.y)) / (@arm_length - ({83}.y - {80}.y))"
     },
     {
       "id": 91,
@@ -936,7 +936,7 @@
       "edge": 88,
       "from": "start",
       "mode": "ratio",
-      "value": "(@shoulder_to_elbow - {83}.y + {80}.y) / (@arm_length - {83}.y + {80}.y)"
+      "value": "(@shoulder_to_elbow - ({83}.y - {80}.y)) / (@arm_length - ({83}.y - {80}.y))"
     },
     {
       "id": 93,
@@ -1077,10 +1077,10 @@
       "type": "note",
       "name": "Note3",
       "anchor": {
-        "point": 80
+        "point": 83
       },
-      "dx": "-3.5",
-      "dy": "5",
+      "dx": "-4",
+      "dy": "-6",
       "text": "Ease the cap into the armhole\nby {={73}} cm",
       "size": 10,
       "print": true,

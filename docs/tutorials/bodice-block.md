@@ -906,5 +906,6 @@ Notes put instructions on the pattern, and print with their piece.
   a bodice block whose armholes are each one curve path.
 - Change `bust_ease` or the dart's share of `shaping`, and watch both pieces
   and the seams follow.
+- Add a sleeve that fits the armhole, in [A sleeve block](bodice-sleeve.md).
 - Read [Seams](../design/pieces.md#seams) and
   [Notes and callouts](../design/notes.md) for more on the last two steps.

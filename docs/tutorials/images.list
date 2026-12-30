@@ -12,6 +12,9 @@ bodice-3-armhole.svg examples/bodice-block/bodice-block.sloper Line_D_E
 bodice-4-dart.svg examples/bodice-block/bodice-block.sloper Line_M_E
 bodice-5-front.svg examples/bodice-block/bodice-block.sloper Line_AB_U
 bodice-6-pieces.svg examples/bodice-block/bodice-block.sloper -
+sleeve-1-cap.svg examples/bodice-sleeve/bodice-sleeve.sloper First_front_cap
+sleeve-2-outline.svg examples/bodice-sleeve/bodice-sleeve.sloper AM
+sleeve-3-pieces.svg examples/bodice-sleeve/bodice-sleeve.sloper -
 tote-1-body.svg examples/tote-bag/tote-bag.sloper Line_H_A
 tote-2-marks.svg examples/tote-bag/tote-bag.sloper Line_Q_N
 tote-3-lining.svg examples/tote-bag/tote-bag.sloper Line_H_A_t1
