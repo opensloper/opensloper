@@ -357,16 +357,16 @@ const
   STATUSES: array[0..2] of integer = (502, 503, 429);
 var
   Known, Found: THostAssistant;
-  Status: integer;
+  HttpStatus: integer;
 begin
   SignIn;
   Known := Look;
-  for Status in STATUSES do
+  for HttpStatus in STATUSES do
   begin
-    FHost.DiscoveryStatus := Status;
+    FHost.DiscoveryStatus := HttpStatus;
     Found := Look;
-    CheckState(Format('not known, %d', [Status]), hsNotReached, Found);
-    AssertTrue('says why: ' + Found.Message, Pos(IntToStr(Status), Found.Message) > 0);
+    CheckState(Format('not known, %d', [HttpStatus]), hsNotReached, Found);
+    AssertTrue('says why: ' + Found.Message, Pos(IntToStr(HttpStatus), Found.Message) > 0);
     CheckState('what was known stays', hsSignedIn, LatestAnswer(Known, Found));
   end;
   AssertEquals('kept', STAND_IN_KEY, KeptKey);

@@ -1423,13 +1423,13 @@ end;
 
 procedure TTestAssistant.TestHostRefusals;
 
-  procedure Check(Status: integer; const Body: string; Outcome: TAssistantOutcome; const Said: string);
+  procedure Check(HttpStatus: integer; const Body: string; Outcome: TAssistantOutcome; const Said: string);
   var
     Problem: string;
     Before: integer;
   begin
     Before := FTransport.Requests.Count;
-    FTransport.Reply(Status, Body);
+    FTransport.Reply(HttpStatus, Body);
     AssertFalse(Body, FConversation.Ask('Hello', Problem));
     AssertEquals(Body + ' message', Said, Problem);
     AssertTrue(Body + ' outcome', FConversation.Outcome = Outcome);

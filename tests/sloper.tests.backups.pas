@@ -644,7 +644,7 @@ const
   STEP_MS = 10;
 var
   Child: TPid;
-  Status: cint;
+  ExitStatus: cint;
   Waited: integer;
 begin
   Child := fpFork;
@@ -667,8 +667,8 @@ begin
     AssertEquals('Open there', 0, Length(Found));
   finally
     fpKill(Child, SIGKILL);
-    Status := 0;
-    fpWaitPid(Child, Status, 0);
+    ExitStatus := 0;
+    fpWaitPid(Child, ExitStatus, 0);
   end;
   AssertEquals('Offered', 1, Length(Found));
 end;
