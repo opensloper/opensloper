@@ -132,6 +132,50 @@
         600
       ],
       "description": "Waist to knee, at the side"
+    },
+    {
+      "key": "arm_length",
+      "values": [
+        580,
+        585,
+        590,
+        595,
+        600
+      ],
+      "description": "Shoulder tip to wrist, arm straight"
+    },
+    {
+      "key": "shoulder_to_elbow",
+      "values": [
+        335,
+        338,
+        341,
+        344,
+        347
+      ],
+      "description": "Shoulder tip to the elbow"
+    },
+    {
+      "key": "upper_arm_circumference",
+      "values": [
+        265,
+        280,
+        295,
+        310,
+        325
+      ],
+      "description": "Around the fullest part of the upper arm"
+    },
+    {
+      "key": "wrist_circumference",
+      "values": [
+        155,
+        160,
+        165,
+        170,
+        175
+      ],
+      "description": "Around the wrist"
     }
   ]
 }
