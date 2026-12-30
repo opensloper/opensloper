@@ -1,0 +1,1253 @@
+{
+  "format": "pattern",
+  "version": 1,
+  "units": "cm",
+  "notes": "A close, short-sleeved T-shirt for a stretch knit, with no darts: a front and a back cut on the fold, a pair of sleeves and a neckband. The neckband is drafted from the neckline and the knit's stretch.",
+  "measurementFile": "../measurements/size-table.slm",
+  "identity": "cd1ddbf9-88eb-4b86-850c-317cd9b08d3f",
+  "nextId": 106,
+  "variables": [
+    {
+      "id": 1,
+      "name": "bust_ease",
+      "formula": "2",
+      "description": "Ease added round the bust"
+    },
+    {
+      "id": 2,
+      "name": "hip_ease",
+      "formula": "2",
+      "description": "Ease added round the hem, at the hips"
+    },
+    {
+      "id": 3,
+      "name": "sleeve_ease",
+      "formula": "7",
+      "description": "Ease added round the upper arm"
+    },
+    {
+      "id": 4,
+      "name": "stretch",
+      "formula": "40",
+      "description": "How far the neckband's knit stretches, in percent: 10 cm that pulls out to 14 cm is 40"
+    },
+    {
+      "id": 5,
+      "name": "neck_open",
+      "formula": "2",
+      "description": "How far the neckline is cut in along the shoulder from the base of the neck"
+    },
+    {
+      "id": 6,
+      "name": "band_width",
+      "formula": "2",
+      "description": "Width of the finished neckband, folded double"
+    },
+    {
+      "id": 7,
+      "name": "shirt_length",
+      "formula": "@neck_back_to_waist + @waist_to_hip_side",
+      "description": "From the back neck to the hem"
+    },
+    {
+      "id": 8,
+      "name": "sleeve_length",
+      "formula": "20",
+      "description": "From the shoulder to the sleeve's hem"
+    },
+    {
+      "id": 9,
+      "name": "hem_depth",
+      "formula": "2.5",
+      "description": "How deep the hems are turned up"
+    },
+    {
+      "id": 10,
+      "name": "half_width",
+      "formula": "(@bust_circumference + {1}) / 4",
+      "description": "Width of each half piece at the underarm"
+    },
+    {
+      "id": 11,
+      "name": "half_hem",
+      "formula": "(@hip_circumference + {2}) / 4",
+      "description": "Width of each half piece at the hem"
+    },
+    {
+      "id": 12,
+      "name": "scye_depth",
+      "formula": "@bust_circumference / 8 + 9.5",
+      "description": "From the back neck down to the underarm"
+    },
+    {
+      "id": 13,
+      "name": "neck_width",
+      "formula": "@neck_circumference / 5 - 0.2",
+      "description": "From the centre to the base of the neck"
+    },
+    {
+      "id": 77,
+      "name": "band_share",
+      "formula": "1 / (1 + {4} / 100 * 0.4)",
+      "description": "The neckband's length as a share of the neckline: sewn on, it is pulled out by 0.4 of what it can stretch"
+    }
+  ],
+  "objects": [
+    {
+      "id": 14,
+      "type": "freePoint",
+      "name": "Back_neck_level",
+      "x": "0",
+      "y": "0"
+    },
+    {
+      "id": 15,
+      "type": "offsetPoint",
+      "name": "Back_neck_base",
+      "base": 14,
+      "mode": "polar",
+      "length": "{13}",
+      "angle": "0"
+    },
+    {
+      "id": 16,
+      "type": "offsetPoint",
+      "name": "Back_neck_point",
+      "base": 15,
+      "mode": "polar",
+      "length": "2",
+      "angle": "90"
+    },
+    {
+      "id": 17,
+      "type": "offsetPoint",
+      "name": "Back_shoulder_tip",
+      "base": 16,
+      "mode": "polar",
+      "length": "@shoulder_length",
+      "angle": "340"
+    },
+    {
+      "id": 18,
+      "type": "line",
+      "name": "Back_shoulder_line",
+      "start": 16,
+      "end": 17,
+      "role": "construction"
+    },
+    {
+      "id": 19,
+      "type": "alongEdgePoint",
+      "name": "Back_neck_edge",
+      "edge": 18,
+      "from": "start",
+      "mode": "length",
+      "value": "{5}"
+    },
+    {
+      "id": 20,
+      "type": "line",
+      "name": "Back_shoulder",
+      "start": 19,
+      "end": 17,
+      "role": "outline"
+    },
+    {
+      "id": 21,
+      "type": "offsetPoint",
+      "name": "Back_neck",
+      "base": 14,
+      "mode": "polar",
+      "length": "1",
+      "angle": "270"
+    },
+    {
+      "id": 22,
+      "type": "curve",
+      "name": "Back_neckline",
+      "start": 21,
+      "end": 19,
+      "angle1": "0",
+      "length1": "{13} * 0.6",
+      "angle2": "{20}.angle + 270",
+      "length2": "2",
+      "role": "outline"
+    },
+    {
+      "id": 23,
+      "type": "offsetPoint",
+      "name": "Back_chest_level",
+      "base": 14,
+      "mode": "polar",
+      "length": "{12} * 0.55",
+      "angle": "270"
+    },
+    {
+      "id": 24,
+      "type": "offsetPoint",
+      "name": "Back_armhole_point",
+      "base": 23,
+      "mode": "polar",
+      "length": "@across_back / 2",
+      "angle": "0"
+    },
+    {
+      "id": 25,
+      "type": "offsetPoint",
+      "name": "Back_underarm_level",
+      "base": 14,
+      "mode": "polar",
+      "length": "{12}",
+      "angle": "270"
+    },
+    {
+      "id": 26,
+      "type": "offsetPoint",
+      "name": "Back_underarm",
+      "base": 25,
+      "mode": "polar",
+      "length": "{10}",
+      "angle": "0"
+    },
+    {
+      "id": 27,
+      "type": "curve",
+      "name": "Back_armhole_top",
+      "start": 17,
+      "end": 24,
+      "angle1": "{20}.angle - 90",
+      "length1": "3",
+      "angle2": "90",
+      "length2": "3",
+      "role": "outline"
+    },
+    {
+      "id": 28,
+      "type": "curve",
+      "name": "Back_armhole_bottom",
+      "start": 24,
+      "end": 26,
+      "angle1": "270",
+      "length1": "{12} / 4",
+      "angle2": "180",
+      "length2": "({10} - @across_back / 2) * 0.6",
+      "role": "outline"
+    },
+    {
+      "id": 29,
+      "type": "offsetPoint",
+      "name": "Back_waist_level",
+      "base": 14,
+      "mode": "polar",
+      "length": "@neck_back_to_waist",
+      "angle": "270"
+    },
+    {
+      "id": 30,
+      "type": "offsetPoint",
+      "name": "Back_waist",
+      "base": 29,
+      "mode": "polar",
+      "length": "{10} - 1",
+      "angle": "0"
+    },
+    {
+      "id": 31,
+      "type": "offsetPoint",
+      "name": "Back_hem_centre",
+      "base": 14,
+      "mode": "polar",
+      "length": "{7}",
+      "angle": "270"
+    },
+    {
+      "id": 32,
+      "type": "offsetPoint",
+      "name": "Back_hem_side",
+      "base": 31,
+      "mode": "polar",
+      "length": "{11}",
+      "angle": "0"
+    },
+    {
+      "id": 33,
+      "type": "curve",
+      "name": "Back_side_top",
+      "start": 26,
+      "end": 30,
+      "angle1": "270",
+      "length1": "(@neck_back_to_waist - {12}) / 3",
+      "angle2": "90",
+      "length2": "(@neck_back_to_waist - {12}) / 3",
+      "role": "outline"
+    },
+    {
+      "id": 34,
+      "type": "curve",
+      "name": "Back_side_bottom",
+      "start": 30,
+      "end": 32,
+      "angle1": "270",
+      "length1": "({7} - @neck_back_to_waist) / 3",
+      "angle2": "90",
+      "length2": "({7} - @neck_back_to_waist) / 3",
+      "role": "outline"
+    },
+    {
+      "id": 35,
+      "type": "line",
+      "name": "Back_centre",
+      "start": 21,
+      "end": 31,
+      "role": "outline"
+    },
+    {
+      "id": 36,
+      "type": "line",
+      "name": "Back_hem",
+      "start": 31,
+      "end": 32,
+      "role": "outline"
+    },
+    {
+      "id": 37,
+      "type": "freePoint",
+      "name": "Front_neck_level",
+      "x": "{11} * 2 + 10",
+      "y": "0"
+    },
+    {
+      "id": 38,
+      "type": "offsetPoint",
+      "name": "Front_neck_base",
+      "base": 37,
+      "mode": "polar",
+      "length": "{13}",
+      "angle": "180"
+    },
+    {
+      "id": 39,
+      "type": "offsetPoint",
+      "name": "Front_neck_point",
+      "base": 38,
+      "mode": "polar",
+      "length": "2",
+      "angle": "90"
+    },
+    {
+      "id": 40,
+      "type": "offsetPoint",
+      "name": "Front_shoulder_tip",
+      "base": 39,
+      "mode": "polar",
+      "length": "@shoulder_length",
+      "angle": "200"
+    },
+    {
+      "id": 41,
+      "type": "line",
+      "name": "Front_shoulder_line",
+      "start": 39,
+      "end": 40,
+      "role": "construction"
+    },
+    {
+      "id": 42,
+      "type": "alongEdgePoint",
+      "name": "Front_neck_edge",
+      "edge": 41,
+      "from": "start",
+      "mode": "length",
+      "value": "{5}"
+    },
+    {
+      "id": 43,
+      "type": "line",
+      "name": "Front_shoulder",
+      "start": 42,
+      "end": 40,
+      "role": "outline"
+    },
+    {
+      "id": 44,
+      "type": "offsetPoint",
+      "name": "Front_neck",
+      "base": 37,
+      "mode": "polar",
+      "length": "{13} + 3",
+      "angle": "270"
+    },
+    {
+      "id": 45,
+      "type": "curve",
+      "name": "Front_neckline",
+      "start": 44,
+      "end": 42,
+      "angle1": "180",
+      "length1": "{13} * 0.7",
+      "angle2": "{43}.angle + 90",
+      "length2": "{13} * 0.6",
+      "role": "outline"
+    },
+    {
+      "id": 46,
+      "type": "offsetPoint",
+      "name": "Front_chest_level",
+      "base": 37,
+      "mode": "polar",
+      "length": "{12} * 0.55",
+      "angle": "270"
+    },
+    {
+      "id": 47,
+      "type": "offsetPoint",
+      "name": "Front_armhole_point",
+      "base": 46,
+      "mode": "polar",
+      "length": "@across_chest / 2",
+      "angle": "180"
+    },
+    {
+      "id": 48,
+      "type": "offsetPoint",
+      "name": "Front_underarm_level",
+      "base": 37,
+      "mode": "polar",
+      "length": "{12}",
+      "angle": "270"
+    },
+    {
+      "id": 49,
+      "type": "offsetPoint",
+      "name": "Front_underarm",
+      "base": 48,
+      "mode": "polar",
+      "length": "{10}",
+      "angle": "180"
+    },
+    {
+      "id": 50,
+      "type": "curve",
+      "name": "Front_armhole_top",
+      "start": 40,
+      "end": 47,
+      "angle1": "{43}.angle + 90",
+      "length1": "3",
+      "angle2": "90",
+      "length2": "3",
+      "role": "outline"
+    },
+    {
+      "id": 51,
+      "type": "curve",
+      "name": "Front_armhole_bottom",
+      "start": 47,
+      "end": 49,
+      "angle1": "270",
+      "length1": "{12} / 4",
+      "angle2": "0",
+      "length2": "({10} - @across_chest / 2) * 0.6",
+      "role": "outline"
+    },
+    {
+      "id": 52,
+      "type": "offsetPoint",
+      "name": "Front_waist_level",
+      "base": 37,
+      "mode": "polar",
+      "length": "@neck_back_to_waist",
+      "angle": "270"
+    },
+    {
+      "id": 53,
+      "type": "offsetPoint",
+      "name": "Front_waist",
+      "base": 52,
+      "mode": "polar",
+      "length": "{10} - 1",
+      "angle": "180"
+    },
+    {
+      "id": 54,
+      "type": "offsetPoint",
+      "name": "Front_hem_centre",
+      "base": 37,
+      "mode": "polar",
+      "length": "{7}",
+      "angle": "270"
+    },
+    {
+      "id": 55,
+      "type": "offsetPoint",
+      "name": "Front_hem_side",
+      "base": 54,
+      "mode": "polar",
+      "length": "{11}",
+      "angle": "180"
+    },
+    {
+      "id": 56,
+      "type": "curve",
+      "name": "Front_side_top",
+      "start": 49,
+      "end": 53,
+      "angle1": "270",
+      "length1": "(@neck_back_to_waist - {12}) / 3",
+      "angle2": "90",
+      "length2": "(@neck_back_to_waist - {12}) / 3",
+      "role": "outline"
+    },
+    {
+      "id": 57,
+      "type": "curve",
+      "name": "Front_side_bottom",
+      "start": 53,
+      "end": 55,
+      "angle1": "270",
+      "length1": "({7} - @neck_back_to_waist) / 3",
+      "angle2": "90",
+      "length2": "({7} - @neck_back_to_waist) / 3",
+      "role": "outline"
+    },
+    {
+      "id": 58,
+      "type": "line",
+      "name": "Front_centre",
+      "start": 44,
+      "end": 54,
+      "role": "outline"
+    },
+    {
+      "id": 59,
+      "type": "line",
+      "name": "Front_hem",
+      "start": 54,
+      "end": 55,
+      "role": "outline"
+    },
+    {
+      "id": 60,
+      "type": "freePoint",
+      "name": "Sleeve_back",
+      "x": "{11} * 2 + 20",
+      "y": "{12}"
+    },
+    {
+      "id": 61,
+      "type": "offsetPoint",
+      "name": "Sleeve_front",
+      "base": 60,
+      "mode": "polar",
+      "length": "@upper_arm_circumference + {3}",
+      "angle": "0"
+    },
+    {
+      "id": 62,
+      "type": "line",
+      "name": "Biceps",
+      "start": 60,
+      "end": 61,
+      "role": "construction"
+    },
+    {
+      "id": 63,
+      "type": "circleCirclePoint",
+      "name": "First_cap_top",
+      "centreA": 60,
+      "centreB": 61,
+      "pick": 1,
+      "radiusA": "({27}.length + {28}.length) / 1.04",
+      "radiusB": "({50}.length + {51}.length) / 1.04"
+    },
+    {
+      "id": 64,
+      "type": "curve",
+      "name": "First_back_cap",
+      "start": 60,
+      "end": 63,
+      "angle1": "0",
+      "length1": "({63}.x - {60}.x) * 0.5",
+      "angle2": "180",
+      "length2": "({63}.x - {60}.x) * 0.55",
+      "role": "construction"
+    },
+    {
+      "id": 65,
+      "type": "curve",
+      "name": "First_front_cap",
+      "start": 63,
+      "end": 61,
+      "angle1": "0",
+      "length1": "({61}.x - {63}.x) * 0.5",
+      "angle2": "180",
+      "length2": "({61}.x - {63}.x) * 0.6",
+      "role": "construction"
+    },
+    {
+      "id": 66,
+      "type": "circleCirclePoint",
+      "name": "Cap_top",
+      "centreA": 60,
+      "centreB": 61,
+      "pick": 1,
+      "radiusA": "({27}.length + {28}.length) / 1.04 * ({27}.length + {28}.length) / {64}.length",
+      "radiusB": "({50}.length + {51}.length) / 1.04 * ({50}.length + {51}.length) / {65}.length"
+    },
+    {
+      "id": 67,
+      "type": "curve",
+      "name": "Back_cap",
+      "start": 60,
+      "end": 66,
+      "angle1": "0",
+      "length1": "({66}.x - {60}.x) * 0.5",
+      "angle2": "180",
+      "length2": "({66}.x - {60}.x) * 0.55",
+      "role": "outline"
+    },
+    {
+      "id": 68,
+      "type": "curve",
+      "name": "Front_cap",
+      "start": 66,
+      "end": 61,
+      "angle1": "0",
+      "length1": "({61}.x - {66}.x) * 0.5",
+      "angle2": "180",
+      "length2": "({61}.x - {66}.x) * 0.6",
+      "role": "outline"
+    },
+    {
+      "id": 69,
+      "type": "offsetPoint",
+      "name": "Sleeve_back_level",
+      "base": 60,
+      "mode": "polar",
+      "length": "{8} - ({60}.y - {66}.y)",
+      "angle": "270"
+    },
+    {
+      "id": 70,
+      "type": "offsetPoint",
+      "name": "Sleeve_front_level",
+      "base": 61,
+      "mode": "polar",
+      "length": "{8} - ({60}.y - {66}.y)",
+      "angle": "270"
+    },
+    {
+      "id": 71,
+      "type": "line",
+      "name": "Sleeve_hem_level",
+      "start": 69,
+      "end": 70,
+      "role": "construction"
+    },
+    {
+      "id": 72,
+      "type": "alongEdgePoint",
+      "name": "Sleeve_hem_back",
+      "edge": 71,
+      "from": "start",
+      "mode": "length",
+      "value": "1.5"
+    },
+    {
+      "id": 73,
+      "type": "alongEdgePoint",
+      "name": "Sleeve_hem_front",
+      "edge": 71,
+      "from": "start",
+      "mode": "length",
+      "value": "{71}.length - 1.5"
+    },
+    {
+      "id": 74,
+      "type": "line",
+      "name": "Back_underarm_seam",
+      "start": 60,
+      "end": 72,
+      "role": "outline"
+    },
+    {
+      "id": 75,
+      "type": "line",
+      "name": "Front_underarm_seam",
+      "start": 61,
+      "end": 73,
+      "role": "outline"
+    },
+    {
+      "id": 76,
+      "type": "line",
+      "name": "Sleeve_hem",
+      "start": 72,
+      "end": 73,
+      "role": "outline"
+    },
+    {
+      "id": 78,
+      "type": "freePoint",
+      "name": "Band_front",
+      "x": "{37}.x - {11}",
+      "y": "{7} + 10"
+    },
+    {
+      "id": 79,
+      "type": "offsetPoint",
+      "name": "Band_back",
+      "base": 78,
+      "mode": "polar",
+      "length": "({45}.length + {22}.length) * {77}",
+      "angle": "0"
+    },
+    {
+      "id": 80,
+      "type": "offsetPoint",
+      "name": "Band_front_edge",
+      "base": 78,
+      "mode": "polar",
+      "length": "{6} * 2",
+      "angle": "270"
+    },
+    {
+      "id": 81,
+      "type": "offsetPoint",
+      "name": "Band_back_edge",
+      "base": 79,
+      "mode": "polar",
+      "length": "{6} * 2",
+      "angle": "270"
+    },
+    {
+      "id": 82,
+      "type": "offsetPoint",
+      "name": "Band_fold_front",
+      "base": 78,
+      "mode": "polar",
+      "length": "{6}",
+      "angle": "270"
+    },
+    {
+      "id": 83,
+      "type": "offsetPoint",
+      "name": "Band_fold_back",
+      "base": 79,
+      "mode": "polar",
+      "length": "{6}",
+      "angle": "270"
+    },
+    {
+      "id": 84,
+      "type": "line",
+      "name": "Band_centre_front",
+      "start": 78,
+      "end": 80,
+      "role": "outline"
+    },
+    {
+      "id": 85,
+      "type": "line",
+      "name": "Band_centre_back",
+      "start": 79,
+      "end": 81,
+      "role": "outline"
+    },
+    {
+      "id": 86,
+      "type": "line",
+      "name": "Band_top",
+      "start": 78,
+      "end": 79,
+      "role": "outline"
+    },
+    {
+      "id": 87,
+      "type": "line",
+      "name": "Band_bottom",
+      "start": 80,
+      "end": 81,
+      "role": "outline"
+    },
+    {
+      "id": 94,
+      "type": "line",
+      "name": "Band_fold",
+      "start": 82,
+      "end": 83,
+      "role": "fold"
+    },
+    {
+      "id": 91,
+      "type": "piece",
+      "name": "Neckband",
+      "path": [
+        {
+          "edge": 86,
+          "reversed": false
+        },
+        {
+          "edge": 85,
+          "reversed": false
+        },
+        {
+          "edge": 87,
+          "reversed": true
+        },
+        {
+          "edge": 84,
+          "reversed": true
+        }
+      ],
+      "allowance": "1",
+      "grainline": {
+        "angle": "90"
+      },
+      "notches": [
+        {
+          "edge": 87,
+          "position": "{45}.length * {77}"
+        }
+      ],
+      "markings": [
+        {
+          "kind": "line",
+          "edge": 94
+        }
+      ],
+      "cut": {
+        "count": 1,
+        "mirrored": false
+      },
+      "foldEdge": 84,
+      "material": 93
+    },
+    {
+      "id": 95,
+      "type": "offsetEdge",
+      "edges": [
+        {
+          "edge": 36,
+          "reversed": true
+        }
+      ],
+      "side": "right",
+      "distance": "{9} - 0.3",
+      "role": "stitch"
+    },
+    {
+      "id": 96,
+      "type": "offsetEdge",
+      "edge": 59,
+      "side": "right",
+      "distance": "{9} - 0.3",
+      "role": "stitch"
+    },
+    {
+      "id": 88,
+      "type": "piece",
+      "name": "Back",
+      "path": [
+        {
+          "edge": 27,
+          "reversed": false
+        },
+        {
+          "edge": 28,
+          "reversed": false
+        },
+        {
+          "edge": 33,
+          "reversed": false
+        },
+        {
+          "edge": 34,
+          "reversed": false
+        },
+        {
+          "edge": 36,
+          "reversed": true,
+          "allowanceEnd": "mirror",
+          "allowance": "{9}"
+        },
+        {
+          "edge": 35,
+          "reversed": true
+        },
+        {
+          "edge": 22,
+          "reversed": false
+        },
+        {
+          "edge": 20,
+          "reversed": false
+        }
+      ],
+      "allowance": "1",
+      "grainline": {
+        "angle": "90"
+      },
+      "notches": [
+        {
+          "point": 24
+        },
+        {
+          "edge": 28,
+          "position": "1"
+        },
+        {
+          "edge": 34,
+          "position": "{34}.length"
+        }
+      ],
+      "markings": [
+        {
+          "kind": "line",
+          "edge": 95
+        }
+      ],
+      "cut": {
+        "count": 1,
+        "mirrored": false
+      },
+      "foldEdge": 35,
+      "material": 93
+    },
+    {
+      "id": 89,
+      "type": "piece",
+      "name": "Front",
+      "path": [
+        {
+          "edge": 45,
+          "reversed": true
+        },
+        {
+          "edge": 58,
+          "reversed": false
+        },
+        {
+          "edge": 59,
+          "reversed": false,
+          "allowanceEnd": "mirror",
+          "allowance": "{9}"
+        },
+        {
+          "edge": 57,
+          "reversed": true
+        },
+        {
+          "edge": 56,
+          "reversed": true
+        },
+        {
+          "edge": 51,
+          "reversed": true
+        },
+        {
+          "edge": 50,
+          "reversed": true
+        },
+        {
+          "edge": 43,
+          "reversed": true
+        }
+      ],
+      "allowance": "1",
+      "grainline": {
+        "angle": "90"
+      },
+      "notches": [
+        {
+          "point": 47
+        },
+        {
+          "edge": 57,
+          "position": "{57}.length"
+        }
+      ],
+      "markings": [
+        {
+          "kind": "line",
+          "edge": 96
+        }
+      ],
+      "cut": {
+        "count": 1,
+        "mirrored": false
+      },
+      "foldEdge": 58,
+      "material": 93
+    },
+    {
+      "id": 97,
+      "type": "offsetEdge",
+      "edges": [
+        {
+          "edge": 76,
+          "reversed": true
+        }
+      ],
+      "side": "right",
+      "distance": "{9} - 0.3",
+      "role": "stitch"
+    },
+    {
+      "id": 90,
+      "type": "piece",
+      "name": "Sleeve",
+      "path": [
+        {
+          "edge": 68,
+          "reversed": false
+        },
+        {
+          "edge": 75,
+          "reversed": false
+        },
+        {
+          "edge": 76,
+          "reversed": true,
+          "allowanceEnd": "mirror",
+          "allowance": "{9}"
+        },
+        {
+          "edge": 74,
+          "reversed": true
+        },
+        {
+          "edge": 67,
+          "reversed": false
+        }
+      ],
+      "allowance": "1",
+      "grainline": {
+        "angle": "90"
+      },
+      "notches": [
+        {
+          "point": 66
+        },
+        {
+          "edge": 68,
+          "position": "{68}.length - {51}.length"
+        },
+        {
+          "edge": 67,
+          "position": "{28}.length"
+        },
+        {
+          "edge": 67,
+          "position": "{28}.length - 1"
+        },
+        {
+          "edge": 75,
+          "position": "{75}.length"
+        },
+        {
+          "edge": 74,
+          "position": "{74}.length"
+        }
+      ],
+      "markings": [
+        {
+          "kind": "line",
+          "edge": 97
+        }
+      ],
+      "cut": {
+        "count": 2,
+        "mirrored": true
+      },
+      "material": 93
+    },
+    {
+      "id": 98,
+      "type": "seam",
+      "name": "Shoulder_seam",
+      "sideA": [
+        {
+          "piece": 89,
+          "edge": 43
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 88,
+          "edge": 20
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 99,
+      "type": "seam",
+      "name": "Side_seam",
+      "sideA": [
+        {
+          "piece": 89,
+          "edge": 56
+        },
+        {
+          "piece": 89,
+          "edge": 57
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 88,
+          "edge": 33
+        },
+        {
+          "piece": 88,
+          "edge": 34
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 100,
+      "type": "seam",
+      "name": "Back_armhole_seam",
+      "sideA": [
+        {
+          "piece": 88,
+          "edge": 27
+        },
+        {
+          "piece": 88,
+          "edge": 28
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 90,
+          "edge": 67
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 101,
+      "type": "seam",
+      "name": "Front_armhole_seam",
+      "sideA": [
+        {
+          "piece": 89,
+          "edge": 51
+        },
+        {
+          "piece": 89,
+          "edge": 50
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 90,
+          "edge": 68
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 102,
+      "type": "seam",
+      "name": "Underarm_seam",
+      "sideA": [
+        {
+          "piece": 90,
+          "edge": 75
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 90,
+          "edge": 74
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 103,
+      "type": "seam",
+      "name": "Neckband_seam",
+      "sideA": [
+        {
+          "piece": 91,
+          "edge": 87
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 89,
+          "edge": 45
+        },
+        {
+          "piece": 88,
+          "edge": 22
+        }
+      ],
+      "reversed": false,
+      "ease": "({45}.length + {22}.length) * (1 - {77})",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 104,
+      "type": "seam",
+      "name": "Neckband_join",
+      "sideA": [
+        {
+          "piece": 91,
+          "edge": 85
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 91,
+          "edge": 85
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 105,
+      "type": "note",
+      "name": "Note",
+      "anchor": {
+        "piece": 91
+      },
+      "dx": "1",
+      "dy": "-1",
+      "text": "Stretch to fit the neckline",
+      "size": 10,
+      "print": true
+    }
+  ],
+  "materials": [
+    {
+      "id": 92,
+      "name": "Main",
+      "color": "#5B8DB8",
+      "fill": "tint"
+    },
+    {
+      "id": 93,
+      "name": "Jersey",
+      "color": "#6F9E8B",
+      "fill": "tint",
+      "fabric": "jersey"
+    }
+  ]
+}
