@@ -59,6 +59,26 @@
       "key": "waist_to_knee",
       "value": 575,
       "description": "Waist to knee, at the side"
+    },
+    {
+      "key": "arm_length",
+      "value": 588,
+      "description": "Shoulder tip to wrist, arm straight"
+    },
+    {
+      "key": "shoulder_to_elbow",
+      "value": 340,
+      "description": "Shoulder tip to the elbow"
+    },
+    {
+      "key": "upper_arm_circumference",
+      "value": 285,
+      "description": "Around the fullest part of the upper arm"
+    },
+    {
+      "key": "wrist_circumference",
+      "value": 162,
+      "description": "Around the wrist"
     }
   ]
 }

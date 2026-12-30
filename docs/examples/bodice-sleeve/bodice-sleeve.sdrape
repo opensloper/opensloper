@@ -1,0 +1,65 @@
+{
+  "format": "drape",
+  "version": 1,
+  "units": "mm",
+  "name": "Bodice and sleeve block",
+  "nextId": 2,
+  "sources": [
+    {
+      "id": 1,
+      "pattern": "bodice-sleeve.sloper"
+    }
+  ],
+  "body": {
+    "kind": "measurements"
+  },
+  "gap": 20,
+  "placements": [
+    {
+      "source": 1,
+      "piece": 64,
+      "copy": 1,
+      "position": [
+        -125,
+        -150,
+        1225
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": 1,
+      "piece": 63,
+      "copy": 1,
+      "position": [
+        -125,
+        150,
+        1225
+      ],
+      "rotation": [
+        0,
+        0,
+        180
+      ]
+    },
+    {
+      "source": 1,
+      "piece": 92,
+      "copy": 1,
+      "zone": "arm_right_front",
+      "level": "#elbow - 80",
+      "around": -90.0
+    },
+    {
+      "source": 1,
+      "piece": 92,
+      "copy": 2,
+      "zone": "arm_left_front",
+      "level": "#elbow - 80",
+      "around": 90.0
+    }
+  ]
+}
