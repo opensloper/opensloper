@@ -283,6 +283,7 @@ export const STRINGS = {
     ['bodice-block/bodice-buttons.sloper', 'Sloper.Editor.Examples.rsExampleBodiceButtons'],
     ['bodice-curve-paths/bodice-curve-paths.sloper', 'Sloper.Editor.Examples.rsExampleBodiceCurvePaths'],
     ['bodice-sleeve/bodice-sleeve.sloper', 'Sloper.Editor.Examples.rsExampleBodiceSleeve'],
+    ['t-shirt/t-shirt.sloper', 'Sloper.Editor.Examples.rsExampleTShirt'],
     ['circle-skirt/circle-skirt.sloper', 'Sloper.Editor.Examples.rsExampleCircleSkirt'],
     ['tote-bag/tote-bag.sloper', 'Sloper.Editor.Examples.rsExampleToteBag'],
     ['card-wallet/card-wallet.sloper', 'Sloper.Editor.Examples.rsExampleCardWallet'],

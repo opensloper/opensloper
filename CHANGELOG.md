@@ -17,6 +17,7 @@ Changed, Fixed and Removed under each version.
 - A new example pattern, the **Bodice and sleeve block**: the bodice block with a straight sleeve whose cap is drafted from the armhole. It has a drape with the sleeves on the arms. The example size table and person have arm measurements (#578).
 - A new tutorial, **A sleeve block**, drafts that sleeve step by step from the bodice block (#578).
 - That tutorial has a guided tour, in **Help → Tours…**, desktop and web. A tour can now start from a pattern: this one opens the bodice block with the example size table (#578).
+- A new example pattern, the **T-shirt**: a close, short-sleeved T-shirt for a stretch knit, with its neckband drafted from the neckline and how far the knit stretches. It has a drape on the body (#578).
 
 ## 0.16.0 — 2026-12-28
 
