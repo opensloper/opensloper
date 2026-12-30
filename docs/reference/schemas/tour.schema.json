@@ -36,6 +36,10 @@
       "description": "The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md",
       "type": "string"
     },
+    "pattern": {
+      "description": "The pattern the tour starts from, as a pattern file holds it, for a tour that carries on from another; an empty pattern when left out",
+      "type": "object"
+    },
     "measurements": {
       "description": "The measurement set the new pattern starts with, for a tour whose pattern takes measurements",
       "type": "object",

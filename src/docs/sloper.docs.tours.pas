@@ -37,8 +37,8 @@ const
 
 // The tour file's text from the tutorial page's text. Tutorial is the page's
 // path under docs/, as tutorials/tote-bag.md, and DocsDir the docs folder,
-// from which the tour comment's measurements file is read. False, with the
-// reason and the page's line, when the comments are not a tour that loads
+// from which the tour comment's pattern and measurement files are read.
+// False, with the reason and the page's line, when the comments are not a tour that loads
 // and checks
 function TourFromPage(const Page, Tutorial, DocsDir: string; out TourText, ErrorMessage: string): boolean;
 // The anchor the site gives a heading's text: Python-Markdown's toc slug, in
@@ -56,9 +56,11 @@ resourcestring
   rsTourPageUnclosed = 'The comment is not closed with -->';
   rsTourPageDashes = 'A tour comment cannot hold --';
   rsTourPageAfterClose = 'Nothing may follow --> on its line';
-  rsTourPageMember = 'The tour comment cannot hold "%s": it gives only title, description, units and measurements';
+  rsTourPageMember = 'The tour comment cannot hold "%s": it gives only title, description, units, pattern and measurements';
   rsTourPageMeasurements = 'The tour comment''s measurements is a measurement file under docs/, as ' +
     'examples/skirt-block/skirt.slm';
+  rsTourPagePattern = 'The tour comment''s pattern is a pattern file under docs/, as ' +
+    'examples/bodice-block/bodice-block.sloper';
   rsTourPageSection = 'A step''s section is written from the page''s headings, never by hand';
   rsTourPageNotAtStart = 'A tour comment starts its line, as <!-- tour-step {: indented or after text, it would not be read';
 
@@ -73,7 +75,8 @@ const
   TOUR_KEYWORD = 'tour';
   STEP_KEYWORD = 'tour-step';
   // The members the tour comment gives; the rest are the page's
-  TOUR_COMMENT_MEMBERS: array[0..3] of string = ('title', 'description', 'units', 'measurements');
+  TOUR_COMMENT_MEMBERS: array[0..4] of string = ('title', 'description', 'units', 'pattern', 'measurements');
+  PATTERN_MEMBER = 'pattern';
   MEASUREMENTS_MEMBER = 'measurements';
 
 function HeadingAnchor(const Heading: string): string;
@@ -230,12 +233,27 @@ begin
   Result := False;
 end;
 
-// Whether Path is a measurement file under docs/: relative, with / between
-// folders, letters, digits, - and _ only, ending in .slm
-function IsDocsMeasurementPath(const Path: string): boolean;
+// Whether Path is a file under docs/ of the type Extension: relative, with /
+// between folders, letters, digits, - and _ only
+function IsDocsFilePath(const Path, Extension: string): boolean;
 begin
-  Result := Path.EndsWith(MEASUREMENT_FILE_EXT) and
-    IsTourTutorialPath(Copy(Path, 1, Length(Path) - Length(MEASUREMENT_FILE_EXT)) + '.md');
+  Result := Path.EndsWith(Extension) and IsTourTutorialPath(Copy(Path, 1, Length(Path) - Length(Extension)) + '.md');
+end;
+
+// The object in the file under DocsDir that Item names. BadPath is the
+// message when it does not name a file of the type Extension
+function ReadDocsFile(Item: TJSONData; const DocsDir, Extension, BadPath: string; out Contents: TJSONObject;
+  out ErrorMessage: string): boolean;
+var
+  Text: string;
+begin
+  Contents := nil;
+  ErrorMessage := BadPath;
+  Result := (Item.JSONType = jtString) and IsDocsFilePath(Item.AsString, Extension) and
+    ReadTextFile(ConcatPaths([DocsDir, StringReplace(Item.AsString, '/', PathDelim, [rfReplaceAll])]), Text, ErrorMessage) and
+    ParseJSONObject(Text, Contents, ErrorMessage);
+  if Result then
+    ErrorMessage := '';
 end;
 
 // The tour file's measurements from the comment's: the file's name and its
@@ -243,26 +261,21 @@ end;
 function ReadMeasurements(Item: TJSONData; const DocsDir: string; out Measurements: TJSONObject;
   out ErrorMessage: string): boolean;
 var
-  Path, Text: string;
+  Path: string;
   SetObj: TJSONObject;
 begin
   Measurements := nil;
-  ErrorMessage := rsTourPageMeasurements;
-  if (Item.JSONType <> jtString) or not IsDocsMeasurementPath(Item.AsString) then
+  if not ReadDocsFile(Item, DocsDir, MEASUREMENT_FILE_EXT, rsTourPageMeasurements, SetObj, ErrorMessage) then
     Exit(False);
   Path := Item.AsString;
-  if not ReadTextFile(ConcatPaths([DocsDir, StringReplace(Path, '/', PathDelim, [rfReplaceAll])]), Text, ErrorMessage) or
-    not ParseJSONObject(Text, SetObj, ErrorMessage) then
-    Exit(False);
   Measurements := TJSONObject.Create(['file', Copy(Path, RPos('/', Path) + 1, MaxInt), 'set', SetObj]);
-  ErrorMessage := '';
   Result := True;
 end;
 
 function TourFromPage(const Page, Tutorial, DocsDir: string; out TourText, ErrorMessage: string): boolean;
 var
   Lines, Anchors: TStringArray;
-  Root, Comment, Measurements: TJSONObject;
+  Root, Comment, Pattern, Measurements: TJSONObject;
   Steps: TJSONArray;
   Tour: TTour;
   Caller: TApiTourCaller;
@@ -352,7 +365,13 @@ begin
         begin
           if not AnsiMatchStr(Comment.Names[Member], TOUR_COMMENT_MEMBERS) then
             Exit(Fail(StartLine, Format(rsTourPageMember, [Comment.Names[Member]])));
-          if Comment.Names[Member] = MEASUREMENTS_MEMBER then
+          if Comment.Names[Member] = PATTERN_MEMBER then
+          begin
+            if not ReadDocsFile(Comment.Items[Member], DocsDir, PATTERN_FILE_EXT, rsTourPagePattern, Pattern, Err) then
+              Exit(Fail(StartLine, Err));
+            Root.Add(PATTERN_MEMBER, Pattern);
+          end
+          else if Comment.Names[Member] = MEASUREMENTS_MEMBER then
           begin
             if not ReadMeasurements(Comment.Items[Member], DocsDir, Measurements, Err) then
               Exit(Fail(StartLine, Err));

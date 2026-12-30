@@ -589,6 +589,7 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `title` | text | yes | The tour's name in the list of tours |
 | `description` | text |  | One sentence for the list of tours |
 | `tutorial` | text |  | The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md |
+| `pattern` | object |  | The pattern the tour starts from, as a pattern file holds it, for a tour that carries on from another; an empty pattern when left out |
 | `measurements` | group |  | The measurement set the new pattern starts with, for a tour whose pattern takes measurements |
 | `measurements.file` | text | yes | The file name the pattern records for the set, beside it: letters, digits, - and _, then .slm, as skirt.slm |
 | `measurements.set` | object | yes | The set, as a measurement file holds it |

@@ -93,6 +93,7 @@ const
   // Every member of a tour, with a step for each kind of point and wait
   FULL_TOUR =
     '{"format": "tour", "version": 1, "units": "cm", "title": "Tote", "description": "A bag", "tutorial": "tutorials/tote-bag.md",' +
+    ' "pattern": {"format": "pattern", "version": 1, "units": "cm", "nextId": 1},' +
     ' "measurements": {"file": "tote.slm", "set": {"format": "measurements", "version": 1, "units": "mm",' +
     ' "measurements": [{"key": "waist", "value": 660}]}},' +
     ' "steps": [{"id": "a", "say": "Tool", "section": "2-the-body", "point": {"tool": "line"}, "wait": {"tool": "line"},' +
@@ -249,7 +250,7 @@ begin
       Continue;
     end;
     Names.Add(FullName);
-    if FullName.EndsWith('[].params') or (FullName = 'measurements.set') then
+    if FullName.EndsWith('[].params') or (FullName = 'measurements.set') or (FullName = 'pattern') then
       Continue;
     if Value.JSONType = jtObject then
       CollectMembers(TJSONObject(Value), FullName + '.', Names, InPattern)

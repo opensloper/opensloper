@@ -1,0 +1,1998 @@
+{
+  "format": "tour",
+  "version": 1,
+  "title": "A sleeve block",
+  "description": "Add a straight sleeve to the bodice block, with a cap worked out from the armhole's length, notches, and seams checked with their ease.",
+  "units": "cm",
+  "tutorial": "tutorials/bodice-sleeve.md",
+  "pattern": {
+    "format": "pattern",
+    "version": 1,
+    "units": "cm",
+    "notes": "A close-fitting bodice block: half back and half front, each cut on the fold, with a waist dart in each. The pattern of the bodice block tutorial.",
+    "measurementFile": "",
+    "nextId": 71,
+    "variables": [
+      {
+        "id": 1,
+        "name": "bust_ease",
+        "formula": "8",
+        "description": "Ease added round the bust"
+      },
+      {
+        "id": 2,
+        "name": "waist_ease",
+        "formula": "4",
+        "description": "Ease added round the waist"
+      },
+      {
+        "id": 3,
+        "name": "half_width",
+        "formula": "@bust_circumference / 4 + {1} / 4",
+        "description": "Width of each half piece at the bust"
+      },
+      {
+        "id": 4,
+        "name": "scye_depth",
+        "formula": "@bust_circumference / 8 + 9",
+        "description": "From the back neck down to the underarm"
+      },
+      {
+        "id": 5,
+        "name": "neck_width",
+        "formula": "@neck_circumference / 5 - 0.2",
+        "description": "From the centre to the neck point"
+      },
+      {
+        "id": 6,
+        "name": "shaping",
+        "formula": "{3} - (@waist_circumference / 4 + {2} / 4)",
+        "description": "Taken out at the waist on each half, at the side and in the dart"
+      },
+      {
+        "id": 7,
+        "name": "side_shaping",
+        "formula": "{6} * 0.4",
+        "description": "Taken in at each side seam"
+      },
+      {
+        "id": 8,
+        "name": "dart",
+        "formula": "{6} * 0.6",
+        "description": "Width of each waist dart"
+      },
+      {
+        "id": 9,
+        "name": "shoulder_ease",
+        "formula": "1",
+        "description": "How much longer the back shoulder is than the front, eased in"
+      }
+    ],
+    "objects": [
+      {
+        "id": 10,
+        "type": "freePoint",
+        "name": "A",
+        "x": "0",
+        "y": "0"
+      },
+      {
+        "id": 11,
+        "type": "offsetPoint",
+        "name": "B",
+        "base": 10,
+        "mode": "polar",
+        "length": "{4}",
+        "angle": "270"
+      },
+      {
+        "id": 12,
+        "type": "offsetPoint",
+        "name": "C",
+        "base": 11,
+        "mode": "polar",
+        "length": "@neck_back_to_waist - {4}",
+        "angle": "270"
+      },
+      {
+        "id": 13,
+        "type": "offsetPoint",
+        "name": "D",
+        "base": 11,
+        "mode": "polar",
+        "length": "{3}",
+        "angle": "0"
+      },
+      {
+        "id": 14,
+        "type": "offsetPoint",
+        "name": "E",
+        "base": 12,
+        "mode": "polar",
+        "length": "{3} - {7}",
+        "angle": "0"
+      },
+      {
+        "id": 15,
+        "type": "line",
+        "name": "Centre_back",
+        "start": 10,
+        "end": 12,
+        "role": "outline"
+      },
+      {
+        "id": 16,
+        "type": "line",
+        "start": 11,
+        "end": 13,
+        "role": "construction"
+      },
+      {
+        "id": 17,
+        "type": "line",
+        "start": 12,
+        "end": 14,
+        "role": "construction"
+      },
+      {
+        "id": 18,
+        "type": "offsetPoint",
+        "name": "F",
+        "base": 10,
+        "mode": "polar",
+        "length": "{5}",
+        "angle": "0"
+      },
+      {
+        "id": 19,
+        "type": "offsetPoint",
+        "name": "G",
+        "base": 18,
+        "mode": "polar",
+        "length": "2",
+        "angle": "90"
+      },
+      {
+        "id": 20,
+        "type": "offsetPoint",
+        "name": "H",
+        "base": 19,
+        "mode": "polar",
+        "length": "@shoulder_length + {9}",
+        "angle": "342"
+      },
+      {
+        "id": 21,
+        "type": "line",
+        "name": "Back_shoulder",
+        "start": 19,
+        "end": 20,
+        "role": "outline"
+      },
+      {
+        "id": 22,
+        "type": "curve",
+        "start": 10,
+        "end": 19,
+        "angle1": "0",
+        "length1": "{5} / 2",
+        "angle2": "{21}.angle + 270",
+        "length2": "1.5",
+        "role": "outline"
+      },
+      {
+        "id": 23,
+        "type": "alongEdgePoint",
+        "name": "I",
+        "edge": 15,
+        "from": "start",
+        "mode": "length",
+        "value": "{4} * 0.55"
+      },
+      {
+        "id": 24,
+        "type": "offsetPoint",
+        "name": "J",
+        "base": 23,
+        "mode": "polar",
+        "length": "@across_back / 2",
+        "angle": "0"
+      },
+      {
+        "id": 25,
+        "type": "curve",
+        "start": 20,
+        "end": 24,
+        "angle1": "{21}.angle - 90",
+        "length1": "3",
+        "angle2": "90",
+        "length2": "3",
+        "role": "outline"
+      },
+      {
+        "id": 26,
+        "type": "curve",
+        "start": 24,
+        "end": 13,
+        "angle1": "270",
+        "length1": "{4} / 4",
+        "angle2": "180",
+        "length2": "({3} - @across_back / 2) * 0.6",
+        "role": "outline"
+      },
+      {
+        "id": 27,
+        "type": "line",
+        "start": 13,
+        "end": 14,
+        "role": "outline"
+      },
+      {
+        "id": 28,
+        "type": "alongEdgePoint",
+        "name": "K",
+        "edge": 17,
+        "from": "start",
+        "mode": "length",
+        "value": "{3} / 2"
+      },
+      {
+        "id": 29,
+        "type": "alongEdgePoint",
+        "name": "L",
+        "edge": 17,
+        "from": "start",
+        "mode": "length",
+        "value": "({3} - {8}) / 2"
+      },
+      {
+        "id": 30,
+        "type": "alongEdgePoint",
+        "name": "M",
+        "edge": 17,
+        "from": "start",
+        "mode": "length",
+        "value": "({3} + {8}) / 2"
+      },
+      {
+        "id": 31,
+        "type": "offsetPoint",
+        "name": "N",
+        "base": 28,
+        "mode": "polar",
+        "length": "@neck_back_to_waist - {4} - 2",
+        "angle": "90"
+      },
+      {
+        "id": 32,
+        "type": "line",
+        "start": 12,
+        "end": 29,
+        "role": "outline"
+      },
+      {
+        "id": 33,
+        "type": "line",
+        "start": 29,
+        "end": 31,
+        "role": "outline"
+      },
+      {
+        "id": 34,
+        "type": "line",
+        "start": 31,
+        "end": 30,
+        "role": "outline"
+      },
+      {
+        "id": 35,
+        "type": "line",
+        "start": 30,
+        "end": 14,
+        "role": "outline"
+      },
+      {
+        "id": 36,
+        "type": "freePoint",
+        "name": "O",
+        "x": "{3} * 2 + 10",
+        "y": "0"
+      },
+      {
+        "id": 37,
+        "type": "offsetPoint",
+        "name": "P",
+        "base": 36,
+        "mode": "polar",
+        "length": "{5} + 1",
+        "angle": "270"
+      },
+      {
+        "id": 38,
+        "type": "offsetPoint",
+        "name": "Q",
+        "base": 36,
+        "mode": "polar",
+        "length": "@neck_back_to_waist",
+        "angle": "270"
+      },
+      {
+        "id": 39,
+        "type": "offsetPoint",
+        "name": "R",
+        "base": 36,
+        "mode": "polar",
+        "length": "{4} * 0.6",
+        "angle": "270"
+      },
+      {
+        "id": 40,
+        "type": "offsetPoint",
+        "name": "S",
+        "base": 36,
+        "mode": "polar",
+        "length": "{4}",
+        "angle": "270"
+      },
+      {
+        "id": 41,
+        "type": "offsetPoint",
+        "name": "T",
+        "base": 40,
+        "mode": "polar",
+        "length": "{3}",
+        "angle": "180"
+      },
+      {
+        "id": 42,
+        "type": "offsetPoint",
+        "name": "U",
+        "base": 38,
+        "mode": "polar",
+        "length": "{3} - {7}",
+        "angle": "180"
+      },
+      {
+        "id": 43,
+        "type": "line",
+        "name": "Centre_front",
+        "start": 37,
+        "end": 38,
+        "role": "outline"
+      },
+      {
+        "id": 44,
+        "type": "line",
+        "start": 40,
+        "end": 41,
+        "role": "construction"
+      },
+      {
+        "id": 45,
+        "type": "line",
+        "start": 38,
+        "end": 42,
+        "role": "construction"
+      },
+      {
+        "id": 46,
+        "type": "offsetPoint",
+        "name": "V",
+        "base": 36,
+        "mode": "polar",
+        "length": "{5}",
+        "angle": "180"
+      },
+      {
+        "id": 47,
+        "type": "offsetPoint",
+        "name": "W",
+        "base": 46,
+        "mode": "polar",
+        "length": "2",
+        "angle": "90"
+      },
+      {
+        "id": 48,
+        "type": "offsetPoint",
+        "name": "X",
+        "base": 47,
+        "mode": "polar",
+        "length": "@shoulder_length",
+        "angle": "202"
+      },
+      {
+        "id": 49,
+        "type": "line",
+        "name": "Front_shoulder",
+        "start": 47,
+        "end": 48,
+        "role": "outline"
+      },
+      {
+        "id": 50,
+        "type": "curve",
+        "start": 47,
+        "end": 37,
+        "angle1": "{49}.angle + 90",
+        "length1": "{5} / 2",
+        "angle2": "180",
+        "length2": "{5} / 2",
+        "role": "outline"
+      },
+      {
+        "id": 51,
+        "type": "offsetPoint",
+        "name": "Y",
+        "base": 39,
+        "mode": "polar",
+        "length": "@across_chest / 2",
+        "angle": "180"
+      },
+      {
+        "id": 52,
+        "type": "curve",
+        "start": 48,
+        "end": 51,
+        "angle1": "{49}.angle + 90",
+        "length1": "3",
+        "angle2": "90",
+        "length2": "3",
+        "role": "outline"
+      },
+      {
+        "id": 53,
+        "type": "curve",
+        "start": 51,
+        "end": 41,
+        "angle1": "270",
+        "length1": "{4} / 4",
+        "angle2": "0",
+        "length2": "({3} - @across_chest / 2) * 0.6",
+        "role": "outline"
+      },
+      {
+        "id": 54,
+        "type": "line",
+        "start": 41,
+        "end": 42,
+        "role": "outline"
+      },
+      {
+        "id": 55,
+        "type": "alongEdgePoint",
+        "name": "Z",
+        "edge": 45,
+        "from": "start",
+        "mode": "length",
+        "value": "@bust_point_separation / 2"
+      },
+      {
+        "id": 56,
+        "type": "alongEdgePoint",
+        "name": "AA",
+        "edge": 45,
+        "from": "start",
+        "mode": "length",
+        "value": "(@bust_point_separation - {8}) / 2"
+      },
+      {
+        "id": 57,
+        "type": "alongEdgePoint",
+        "name": "AB",
+        "edge": 45,
+        "from": "start",
+        "mode": "length",
+        "value": "(@bust_point_separation + {8}) / 2"
+      },
+      {
+        "id": 58,
+        "type": "offsetPoint",
+        "name": "AC",
+        "base": 55,
+        "mode": "polar",
+        "length": "@neck_back_to_waist - {4} - 3",
+        "angle": "90"
+      },
+      {
+        "id": 59,
+        "type": "line",
+        "start": 38,
+        "end": 56,
+        "role": "outline"
+      },
+      {
+        "id": 60,
+        "type": "line",
+        "start": 56,
+        "end": 58,
+        "role": "outline"
+      },
+      {
+        "id": 61,
+        "type": "line",
+        "start": 58,
+        "end": 57,
+        "role": "outline"
+      },
+      {
+        "id": 62,
+        "type": "line",
+        "start": 57,
+        "end": 42,
+        "role": "outline"
+      },
+      {
+        "id": 63,
+        "type": "piece",
+        "name": "Back",
+        "path": [
+          {
+            "edge": 22,
+            "reversed": false
+          },
+          {
+            "edge": 21,
+            "reversed": false
+          },
+          {
+            "edge": 25,
+            "reversed": false
+          },
+          {
+            "edge": 26,
+            "reversed": false
+          },
+          {
+            "edge": 27,
+            "reversed": false
+          },
+          {
+            "edge": 35,
+            "reversed": true
+          },
+          {
+            "edge": 34,
+            "reversed": true
+          },
+          {
+            "edge": 33,
+            "reversed": true
+          },
+          {
+            "edge": 32,
+            "reversed": true
+          },
+          {
+            "edge": 15,
+            "reversed": true
+          }
+        ],
+        "allowance": "1.5",
+        "grainline": {
+          "angle": "90"
+        },
+        "notches": [
+          {
+            "point": 24
+          }
+        ],
+        "cut": {
+          "count": 1,
+          "mirrored": false
+        },
+        "foldEdge": 15
+      },
+      {
+        "id": 64,
+        "type": "piece",
+        "name": "Front",
+        "path": [
+          {
+            "edge": 59,
+            "reversed": false
+          },
+          {
+            "edge": 60,
+            "reversed": false
+          },
+          {
+            "edge": 61,
+            "reversed": false
+          },
+          {
+            "edge": 62,
+            "reversed": false
+          },
+          {
+            "edge": 54,
+            "reversed": true
+          },
+          {
+            "edge": 53,
+            "reversed": true
+          },
+          {
+            "edge": 52,
+            "reversed": true
+          },
+          {
+            "edge": 49,
+            "reversed": true
+          },
+          {
+            "edge": 50,
+            "reversed": false
+          },
+          {
+            "edge": 43,
+            "reversed": false
+          }
+        ],
+        "allowance": "1.5",
+        "grainline": {
+          "angle": "90"
+        },
+        "notches": [
+          {
+            "point": 51
+          }
+        ],
+        "cut": {
+          "count": 1,
+          "mirrored": false
+        },
+        "foldEdge": 43
+      },
+      {
+        "id": 65,
+        "type": "seam",
+        "name": "Shoulder_seam",
+        "sideA": [
+          {
+            "piece": 64,
+            "edge": 49
+          }
+        ],
+        "sideB": [
+          {
+            "piece": 63,
+            "edge": 21
+          }
+        ],
+        "reversed": false,
+        "ease": "{9}",
+        "tolerance": "0.1"
+      },
+      {
+        "id": 66,
+        "type": "seam",
+        "name": "Side_seam",
+        "sideA": [
+          {
+            "piece": 64,
+            "edge": 54
+          }
+        ],
+        "sideB": [
+          {
+            "piece": 63,
+            "edge": 27
+          }
+        ],
+        "reversed": false,
+        "ease": "0",
+        "tolerance": "0.1"
+      },
+      {
+        "id": 67,
+        "type": "note",
+        "name": "Note",
+        "anchor": {
+          "point": 20
+        },
+        "dx": "-4",
+        "dy": "4",
+        "text": "Ease the back shoulder\nby {={9}} cm",
+        "size": 10,
+        "print": true,
+        "align": "centre"
+      },
+      {
+        "id": 68,
+        "type": "note",
+        "name": "Note2",
+        "anchor": {
+          "point": 58
+        },
+        "dx": "2",
+        "dy": "-4",
+        "text": "Bust point",
+        "size": 10,
+        "print": true,
+        "leader": "arrow"
+      },
+      {
+        "id": 69,
+        "type": "seam",
+        "name": "Back_dart",
+        "sideA": [
+          {
+            "piece": 63,
+            "edge": 33
+          }
+        ],
+        "sideB": [
+          {
+            "piece": 63,
+            "edge": 34
+          }
+        ],
+        "reversed": false,
+        "ease": "0",
+        "tolerance": "0.1"
+      },
+      {
+        "id": 70,
+        "type": "seam",
+        "name": "Front_dart",
+        "sideA": [
+          {
+            "piece": 64,
+            "edge": 60
+          }
+        ],
+        "sideB": [
+          {
+            "piece": 64,
+            "edge": 61
+          }
+        ],
+        "reversed": false,
+        "ease": "0",
+        "tolerance": "0.1"
+      }
+    ]
+  },
+  "measurements": {
+    "file": "size-table.slm",
+    "set": {
+      "format": "measurements",
+      "version": 1,
+      "units": "mm",
+      "name": "Women's sizes 8 to 16",
+      "notes": "An example size table for the example patterns. The values are round figures for trying the patterns, not a published sizing standard.",
+      "sizes": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16"
+      ],
+      "measurements": [
+        {
+          "key": "bust_circumference",
+          "values": [
+            820,
+            870,
+            920,
+            970,
+            1020
+          ],
+          "description": "Around the fullest part of the bust"
+        },
+        {
+          "key": "waist_circumference",
+          "values": [
+            640,
+            690,
+            740,
+            790,
+            840
+          ],
+          "description": "Around the natural waist"
+        },
+        {
+          "key": "hip_circumference",
+          "values": [
+            880,
+            930,
+            980,
+            1030,
+            1080
+          ],
+          "description": "Around the fullest part of the hips"
+        },
+        {
+          "key": "neck_circumference",
+          "values": [
+            350,
+            360,
+            370,
+            380,
+            390
+          ],
+          "description": "Around the base of the neck"
+        },
+        {
+          "key": "shoulder_length",
+          "values": [
+            120,
+            122,
+            124,
+            126,
+            128
+          ],
+          "description": "Neck side point to shoulder point"
+        },
+        {
+          "key": "across_back",
+          "values": [
+            330,
+            340,
+            350,
+            360,
+            370
+          ],
+          "description": "Across the back between the arm creases"
+        },
+        {
+          "key": "across_chest",
+          "values": [
+            310,
+            320,
+            330,
+            340,
+            350
+          ],
+          "description": "Across the chest between the arm creases"
+        },
+        {
+          "key": "bust_point_separation",
+          "values": [
+            170,
+            180,
+            190,
+            200,
+            210
+          ],
+          "description": "Between the bust points"
+        },
+        {
+          "key": "neck_back_to_waist",
+          "values": [
+            400,
+            405,
+            410,
+            415,
+            420
+          ],
+          "description": "Back neck to waist, at the centre back"
+        },
+        {
+          "key": "waist_to_hip_side",
+          "values": [
+            200,
+            205,
+            210,
+            215,
+            220
+          ],
+          "description": "Waist to hip line, at the side"
+        },
+        {
+          "key": "waist_to_knee",
+          "values": [
+            580,
+            585,
+            590,
+            595,
+            600
+          ],
+          "description": "Waist to knee, at the side"
+        },
+        {
+          "key": "arm_length",
+          "values": [
+            580,
+            585,
+            590,
+            595,
+            600
+          ],
+          "description": "Shoulder tip to wrist, arm straight"
+        },
+        {
+          "key": "shoulder_to_elbow",
+          "values": [
+            335,
+            338,
+            341,
+            344,
+            347
+          ],
+          "description": "Shoulder tip to the elbow"
+        },
+        {
+          "key": "upper_arm_circumference",
+          "values": [
+            265,
+            280,
+            295,
+            310,
+            325
+          ],
+          "description": "Around the fullest part of the upper arm"
+        },
+        {
+          "key": "wrist_circumference",
+          "values": [
+            155,
+            160,
+            165,
+            170,
+            175
+          ],
+          "description": "Around the wrist"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "welcome",
+      "say": "This tour adds a straight, wrist-length sleeve to the bodice block, which it has opened for you. The sleeve's cap is drafted from the armhole's length: change the bodice, and the sleeve still fits it. New here are points placed with two compass steps, a first try at a curve that corrects the real one, a mirrored pair, and seams that run over two edges, with ease.\n\nIf you have not drafted the bodice yet, take its tour first. Do each step yourself, or click Show me and the app does it."
+    },
+    {
+      "id": "measurements",
+      "say": "The tour has given the pattern a size table, which has the arm measurements the bodice's own file lacks. Open the Measurements tab and set Size to 12: its body measurements are the ones the bodice was drafted with. The sleeve follows whichever size you choose.",
+      "section": "1-start-from-the-bodice-block",
+      "point": {
+        "tab": "measurements"
+      },
+      "wait": {
+        "tab": "measurements"
+      },
+      "do": [
+        {
+          "open": "measurements"
+        }
+      ],
+      "more": [
+        {
+          "page": "measure/in-design.md#the-measurements-tab",
+          "label": "The Measurements tab"
+        }
+      ]
+    },
+    {
+      "id": "variables",
+      "say": "In the Variables tab, add sleeve_ease, 5: the ease round the upper arm. Add wrist_ease, 6: the ease round the wrist, so a hand goes through. Then add cap_ease, 2.5: how much longer the sleeve cap is than the armhole, eased in.",
+      "section": "1-start-from-the-bodice-block",
+      "point": {
+        "tab": "variables"
+      },
+      "wait": {
+        "variables": [
+          "sleeve_ease",
+          "wrist_ease",
+          "cap_ease"
+        ]
+      },
+      "do": [
+        {
+          "open": "variables"
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "sleeve_ease",
+            "formula": "5",
+            "description": "Ease added round the upper arm"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "wrist_ease",
+            "formula": "6",
+            "description": "Ease added round the wrist, so a hand goes through"
+          }
+        },
+        {
+          "method": "add_variable",
+          "params": {
+            "name": "cap_ease",
+            "formula": "2.5",
+            "description": "How much longer the sleeve cap is than the armhole, eased in"
+          }
+        }
+      ]
+    },
+    {
+      "id": "biceps",
+      "say": "The biceps line runs across the sleeve at the underarm, level with the bodice's. With the Point tool, click in open space above the right of the front for AD, and set X to #half_width * 2 + 20 and Y to #scye_depth. Click about 32 cm right of AD for AE, Length @upper_arm_circumference + #sleeve_ease. Then draw AD to AE with the Line tool, name it Biceps and set its Role to Construction.",
+      "section": "2-the-biceps-line",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "AD",
+          "AE",
+          "Biceps"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "x": 75,
+            "y": -10
+          }
+        },
+        {
+          "click": {
+            "from": "AD",
+            "dx": 32,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AD"
+          ]
+        },
+        {
+          "set": "x",
+          "value": "#half_width * 2 + 20"
+        },
+        {
+          "set": "y",
+          "value": "#scye_depth"
+        },
+        {
+          "select": [
+            "AE"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@upper_arm_circumference + #sleeve_ease"
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "AD"
+          }
+        },
+        {
+          "click": {
+            "on": "AE"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_AD_AE"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Biceps"
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        }
+      ]
+    },
+    {
+      "id": "cap-top",
+      "say": "The top of a first cap, found as with a pair of compasses. With the Point tool, click above Biceps, about 15 cm right of AD and 14 cm up, for AF. With the Select tool, click AF, then AD and AE with Shift held, and change it to Circle and circle. Then select AF alone, and set Radius from A to (Curve_H_J.length + Curve_J_D.length + #cap_ease * 0.6) / 1.06 and Radius from B to (Curve_X_Y.length + Curve_Y_T.length + #cap_ease * 0.4) / 1.06: the back and front halves of the armhole, with their ease.",
+      "section": "the-top-of-the-cap",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "AF"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "AD",
+            "dx": 15,
+            "dy": -14
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AF",
+            "AD",
+            "AE"
+          ]
+        },
+        {
+          "method": "convert_point",
+          "params": {
+            "name": "AF",
+            "type": "circleCirclePoint",
+            "from": [
+              "AD",
+              "AE"
+            ]
+          }
+        },
+        {
+          "select": [
+            "AF"
+          ]
+        },
+        {
+          "set": "radiusA",
+          "value": "(Curve_H_J.length + Curve_J_D.length + #cap_ease * 0.6) / 1.06"
+        },
+        {
+          "set": "radiusB",
+          "value": "(Curve_X_Y.length + Curve_Y_T.length + #cap_ease * 0.4) / 1.06"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/points.md",
+          "label": "Point types"
+        }
+      ]
+    },
+    {
+      "id": "first-cap",
+      "say": "With the Curve tool, draw AD to AF, then AF to AE. Name them First_back_cap and First_front_cap, set their Role to Construction, and set their handles as the tutorial's table gives them. These two are only a guess: their lengths correct the real cap.",
+      "section": "the-first-caps-curves",
+      "point": {
+        "tool": "curve"
+      },
+      "wait": {
+        "objects": [
+          "First_back_cap",
+          "First_front_cap"
+        ]
+      },
+      "do": [
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "AD"
+          }
+        },
+        {
+          "click": {
+            "on": "AF"
+          }
+        },
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "AF"
+          }
+        },
+        {
+          "click": {
+            "on": "AE"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Curve_AD_AF"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "First_back_cap"
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        },
+        {
+          "set": "angle1",
+          "value": "0"
+        },
+        {
+          "set": "length1",
+          "value": "(AF.x - AD.x) * 0.5"
+        },
+        {
+          "set": "angle2",
+          "value": "180"
+        },
+        {
+          "set": "length2",
+          "value": "(AF.x - AD.x) * 0.55"
+        },
+        {
+          "select": [
+            "Curve_AF_AE"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "First_front_cap"
+        },
+        {
+          "set": "role",
+          "value": "Construction"
+        },
+        {
+          "set": "angle1",
+          "value": "0"
+        },
+        {
+          "set": "length1",
+          "value": "(AE.x - AF.x) * 0.5"
+        },
+        {
+          "set": "angle2",
+          "value": "180"
+        },
+        {
+          "set": "length2",
+          "value": "(AE.x - AF.x) * 0.6"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/formulas.md#reading-objects",
+          "label": "Reading objects"
+        }
+      ]
+    },
+    {
+      "id": "cap-point",
+      "say": "The real cap is made the same way, drawn a little away from the first. With the Point tool, click about 3 cm left of AF and 5 cm above it for AG. Then select AG, then AD and AE with Shift held, and change it to Circle and circle, as before. Leave its distances for now: they come last.",
+      "section": "4-the-cap-itself",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "AG"
+        ],
+        "match": "kind"
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "AF",
+            "dx": -3,
+            "dy": -5
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AG",
+            "AD",
+            "AE"
+          ]
+        },
+        {
+          "method": "convert_point",
+          "params": {
+            "name": "AG",
+            "type": "circleCirclePoint",
+            "from": [
+              "AD",
+              "AE"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cap",
+      "say": "With the Curve tool, draw AD to AG, then AG to AE. Name them Back_cap and Front_cap, keep their Role as Outline, and set their handles as the tutorial's table gives them.",
+      "section": "4-the-cap-itself",
+      "point": {
+        "tool": "curve"
+      },
+      "wait": {
+        "objects": [
+          "Back_cap",
+          "Front_cap"
+        ]
+      },
+      "do": [
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "AD"
+          }
+        },
+        {
+          "click": {
+            "on": "AG"
+          }
+        },
+        {
+          "choose": "curve"
+        },
+        {
+          "click": {
+            "on": "AG"
+          }
+        },
+        {
+          "click": {
+            "on": "AE"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Curve_AD_AG"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Back_cap"
+        },
+        {
+          "set": "angle1",
+          "value": "0"
+        },
+        {
+          "set": "length1",
+          "value": "(AG.x - AD.x) * 0.5"
+        },
+        {
+          "set": "angle2",
+          "value": "180"
+        },
+        {
+          "set": "length2",
+          "value": "(AG.x - AD.x) * 0.55"
+        },
+        {
+          "select": [
+            "Curve_AG_AE"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Front_cap"
+        },
+        {
+          "set": "angle1",
+          "value": "0"
+        },
+        {
+          "set": "length1",
+          "value": "(AE.x - AG.x) * 0.5"
+        },
+        {
+          "set": "angle2",
+          "value": "180"
+        },
+        {
+          "set": "length2",
+          "value": "(AE.x - AG.x) * 0.6"
+        }
+      ]
+    },
+    {
+      "id": "cap-corrected",
+      "say": "Select AG and type its two distances, as the tutorial gives them; Read more has them to copy. Each is the first cap's distance, multiplied by the length wanted over the length the first curve came out at. AG drops into place, almost on AF.",
+      "section": "4-the-cap-itself",
+      "point": {
+        "object": "AG"
+      },
+      "wait": {
+        "objects": [
+          "AG"
+        ]
+      },
+      "do": [
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AG"
+          ]
+        },
+        {
+          "set": "radiusA",
+          "value": "(Curve_H_J.length + Curve_J_D.length + #cap_ease * 0.6) / 1.06 * (Curve_H_J.length + Curve_J_D.length + #cap_ease * 0.6) / First_back_cap.length"
+        },
+        {
+          "set": "radiusB",
+          "value": "(Curve_X_Y.length + Curve_Y_T.length + #cap_ease * 0.4) / 1.06 * (Curve_X_Y.length + Curve_Y_T.length + #cap_ease * 0.4) / First_front_cap.length"
+        }
+      ]
+    },
+    {
+      "id": "wrist",
+      "say": "With the Point tool, click near the middle of Biceps for AH, set Measure by to Ratio and Distance or ratio to 0.5. Click straight below AH, about 45 cm down, for AI, Length @arm_length - (AH.y - AG.y): the arm, less the cap's height. Then click left of AI for AJ and right of it for AK, both with Length (@wrist_circumference + #wrist_ease) / 2.",
+      "section": "5-the-wrist-and-the-elbow",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "AH",
+          "AI",
+          "AJ",
+          "AK"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "along": "Biceps",
+            "at": 0.48
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AH"
+          ]
+        },
+        {
+          "set": "measureMode",
+          "value": "Ratio"
+        },
+        {
+          "set": "value",
+          "value": "0.5"
+        },
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "from": "AH",
+            "dx": 0,
+            "dy": 45
+          }
+        },
+        {
+          "click": {
+            "from": "AI",
+            "dx": -11,
+            "dy": 0
+          }
+        },
+        {
+          "click": {
+            "from": "AI",
+            "dx": 11,
+            "dy": 0
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AI"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "@arm_length - (AH.y - AG.y)"
+        },
+        {
+          "select": [
+            "AJ"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "(@wrist_circumference + #wrist_ease) / 2"
+        },
+        {
+          "select": [
+            "AK"
+          ]
+        },
+        {
+          "set": "length",
+          "value": "(@wrist_circumference + #wrist_ease) / 2"
+        }
+      ]
+    },
+    {
+      "id": "sleeve-lines",
+      "say": "With the Line tool, draw AD to AJ, AJ to AK and AE to AK, and name them Back_underarm, Wrist and Front_underarm. The sleeve is now a closed outline.",
+      "section": "5-the-wrist-and-the-elbow",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "objects": [
+          "Back_underarm",
+          "Wrist",
+          "Front_underarm"
+        ]
+      },
+      "do": [
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "AD"
+          }
+        },
+        {
+          "click": {
+            "on": "AJ"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "AJ"
+          }
+        },
+        {
+          "click": {
+            "on": "AK"
+          }
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "AE"
+          }
+        },
+        {
+          "click": {
+            "on": "AK"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_AD_AJ"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Back_underarm"
+        },
+        {
+          "select": [
+            "Line_AJ_AK"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Wrist"
+        },
+        {
+          "select": [
+            "Line_AE_AK"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Front_underarm"
+        }
+      ]
+    },
+    {
+      "id": "elbow-points",
+      "say": "The elbow line is the same share of the way down both underarm edges. With the Point tool, click on Back_underarm, nearer AD, for AL, and on Front_underarm, nearer AE, for AM. For both, set Measure by to Ratio and Distance or ratio to (@shoulder_to_elbow - (AH.y - AG.y)) / (@arm_length - (AH.y - AG.y)).",
+      "section": "5-the-wrist-and-the-elbow",
+      "point": {
+        "tool": "point"
+      },
+      "wait": {
+        "objects": [
+          "AL",
+          "AM"
+        ]
+      },
+      "do": [
+        {
+          "choose": "point"
+        },
+        {
+          "click": {
+            "along": "Back_underarm",
+            "at": 0.4
+          }
+        },
+        {
+          "click": {
+            "along": "Front_underarm",
+            "at": 0.4
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "AL"
+          ]
+        },
+        {
+          "set": "measureMode",
+          "value": "Ratio"
+        },
+        {
+          "set": "value",
+          "value": "(@shoulder_to_elbow - (AH.y - AG.y)) / (@arm_length - (AH.y - AG.y))"
+        },
+        {
+          "select": [
+            "AM"
+          ]
+        },
+        {
+          "set": "measureMode",
+          "value": "Ratio"
+        },
+        {
+          "set": "value",
+          "value": "(@shoulder_to_elbow - (AH.y - AG.y)) / (@arm_length - (AH.y - AG.y))"
+        }
+      ]
+    },
+    {
+      "id": "piece",
+      "say": "With the Piece tool, click inside the sleeve, below the biceps line, and name it Sleeve. Set Cut to 2 and tick Mirrored, for a left and a right sleeve, and set its seam allowance to 1.5. Then draw AL to AM with the Line tool, name it Elbow and set its Role to Placement: it is marked on the piece.",
+      "section": "6-the-piece",
+      "point": {
+        "tool": "piece"
+      },
+      "wait": {
+        "objects": [
+          "Sleeve",
+          "Elbow"
+        ]
+      },
+      "do": [
+        {
+          "choose": "piece"
+        },
+        {
+          "click": {
+            "from": "AH",
+            "dx": 4,
+            "dy": 15
+          }
+        },
+        {
+          "set": "name",
+          "value": "Sleeve"
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Sleeve"
+          ]
+        },
+        {
+          "set": "cut",
+          "value": "2"
+        },
+        {
+          "set": "mirrored",
+          "value": "true"
+        },
+        {
+          "set": "allowance",
+          "value": "1.5"
+        },
+        {
+          "choose": "line"
+        },
+        {
+          "click": {
+            "on": "AL"
+          }
+        },
+        {
+          "click": {
+            "on": "AM"
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Line_AL_AM"
+          ]
+        },
+        {
+          "set": "name",
+          "value": "Elbow"
+        },
+        {
+          "set": "role",
+          "value": "Placement"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#cut-and-fold",
+          "label": "Cut and fold"
+        }
+      ]
+    },
+    {
+      "id": "notches",
+      "say": "Notches tell the front of the sleeve from the back: one at the front, two at the back. With the Notch tool, click AG; then Front_cap, about halfway; then Back_cap twice, about halfway and a little nearer the top; then Curve_J_D on the back's armhole, a little below J. Then set Sleeve's notch 2 to Front_cap.length - Curve_Y_T.length, notch 3 to Curve_J_D.length and notch 4 to Curve_J_D.length - 1, and Back's notch 2 to 1.",
+      "section": "notches",
+      "point": {
+        "tool": "notch"
+      },
+      "wait": {
+        "objects": [
+          "Sleeve",
+          "Back"
+        ]
+      },
+      "do": [
+        {
+          "choose": "notch"
+        },
+        {
+          "click": {
+            "on": "AG"
+          }
+        },
+        {
+          "click": {
+            "along": "Front_cap",
+            "at": 0.5
+          }
+        },
+        {
+          "click": {
+            "along": "Back_cap",
+            "at": 0.5
+          }
+        },
+        {
+          "click": {
+            "along": "Back_cap",
+            "at": 0.6
+          }
+        },
+        {
+          "click": {
+            "along": "Curve_J_D",
+            "at": 0.1
+          }
+        },
+        {
+          "choose": "select"
+        },
+        {
+          "select": [
+            "Sleeve"
+          ]
+        },
+        {
+          "set": "notch2.position",
+          "value": "Front_cap.length - Curve_Y_T.length"
+        },
+        {
+          "set": "notch3.position",
+          "value": "Curve_J_D.length"
+        },
+        {
+          "set": "notch4.position",
+          "value": "Curve_J_D.length - 1"
+        },
+        {
+          "select": [
+            "Back"
+          ]
+        },
+        {
+          "set": "notch2.position",
+          "value": "1"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#notches",
+          "label": "Notches"
+        }
+      ]
+    },
+    {
+      "id": "seams",
+      "say": "One seam can hold several edges. With the Seam tool, click Curve_H_J and Curve_J_D, press Tab, click Back_cap and press Enter. Then Curve_Y_T and Curve_X_Y, Tab, Front_cap, Enter; and Front_underarm, Tab, Back_underarm, Enter. Name them Back_armhole, Front_armhole and Underarm_seam, and set the Ease of the first two to #cap_ease * 0.6 and #cap_ease * 0.4. All three match.",
+      "section": "7-seams",
+      "point": {
+        "tool": "seam"
+      },
+      "wait": {
+        "objects": [
+          "Back_armhole",
+          "Front_armhole",
+          "Underarm_seam"
+        ]
+      },
+      "do": [
+        {
+          "choose": "seam"
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Back_armhole",
+            "sideA": [
+              {
+                "piece": "Back",
+                "edge": "Curve_H_J"
+              },
+              {
+                "piece": "Back",
+                "edge": "Curve_J_D"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Sleeve",
+                "edge": "Back_cap"
+              }
+            ],
+            "ease": "#cap_ease * 0.6"
+          }
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Front_armhole",
+            "sideA": [
+              {
+                "piece": "Front",
+                "edge": "Curve_Y_T"
+              },
+              {
+                "piece": "Front",
+                "edge": "Curve_X_Y"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Sleeve",
+                "edge": "Front_cap"
+              }
+            ],
+            "ease": "#cap_ease * 0.4"
+          }
+        },
+        {
+          "method": "add_seam",
+          "params": {
+            "name": "Underarm_seam",
+            "sideA": [
+              {
+                "piece": "Sleeve",
+                "edge": "Front_underarm"
+              }
+            ],
+            "sideB": [
+              {
+                "piece": "Sleeve",
+                "edge": "Back_underarm"
+              }
+            ]
+          }
+        }
+      ],
+      "more": [
+        {
+          "page": "design/pieces.md#seams",
+          "label": "Seams"
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "say": "With the Text tool, click on AH and type Ease the cap into the armhole, then by {=#cap_ease} cm on the next line. Set Lines to Centred, Across to -4 and Down to -6, so it sits in the cap.",
+      "section": "8-a-note",
+      "point": {
+        "tool": "text"
+      },
+      "wait": {
+        "objects": [
+          "Note3"
+        ]
+      },
+      "do": [
+        {
+          "choose": "text"
+        },
+        {
+          "click": {
+            "on": "AH"
+          }
+        },
+        {
+          "set": "noteText",
+          "value": "Ease the cap into the armhole\nby {=#cap_ease} cm"
+        },
+        {
+          "set": "noteAlign",
+          "value": "Centred"
+        },
+        {
+          "set": "dx",
+          "value": "-4"
+        },
+        {
+          "set": "dy",
+          "value": "-6"
+        }
+      ],
+      "more": [
+        {
+          "page": "design/notes.md#values-from-the-draft",
+          "label": "Values from the draft"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "say": "The sleeve is drafted, and fits its armhole. Choose another size in the Measurements tab, or change sleeve_ease to 8, and watch the cap follow. Save the pattern to keep it: the measurements are saved beside it as size-table.slm.",
+      "section": "try-it"
+    }
+  ]
+}

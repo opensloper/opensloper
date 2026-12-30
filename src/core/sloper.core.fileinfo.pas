@@ -296,6 +296,8 @@ resourcestring
   rsFileTourTitleMember = 'The tour''s name in the list of tours';
   rsFileTourDescription = 'One sentence for the list of tours';
   rsFileTourTutorial = 'The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md';
+  rsFileTourPattern = 'The pattern the tour starts from, as a pattern file holds it, for a tour that carries on from another; ' +
+    'an empty pattern when left out';
   rsFileTourMeasurements = 'The measurement set the new pattern starts with, for a tour whose pattern takes measurements';
   rsFileTourMeasurementsFile = 'The file name the pattern records for the set, beside it: letters, digits, - and _, ' +
     'then .slm, as skirt.slm';
@@ -1071,6 +1073,7 @@ begin
   R('title', mkText, rsFileTourTitleMember);
   M('description', mkText, rsFileTourDescription);
   M('tutorial', mkText, rsFileTourTutorial);
+  M('pattern', mkAnyObject, rsFileTourPattern);
   M('measurements', mkGroup, rsFileTourMeasurements);
   R('measurements.file', mkText, rsFileTourMeasurementsFile);
   R('measurements.set', mkAnyObject, rsFileTourMeasurementsSet);
