@@ -25,6 +25,7 @@ nav = [
     "tutorials/index.md",
     { "A straight skirt block" = "tutorials/skirt-block.md" },
     { "A bodice block" = "tutorials/bodice-block.md" },
+    { "A sleeve block" = "tutorials/bodice-sleeve.md" },
     { "A tote bag" = "tutorials/tote-bag.md" },
     { "A leather card wallet" = "tutorials/card-wallet.md" },
     { "Adding a zip" = "tutorials/zip.md" },

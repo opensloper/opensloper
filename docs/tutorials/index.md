@@ -12,6 +12,8 @@ can open it and compare.
   from measurements to two pieces ready to print.
 - [A bodice block](bodice-block.md): a close-fitting block with darts,
   armholes, seams checked for length, and notes.
+- [A sleeve block](bodice-sleeve.md): a sleeve for the bodice block, its cap
+  worked out from the armhole, with ease, notches and a mirrored pair.
 - [A tote bag](tote-bag.md): a lined bag sized by its variables, with
   boxed corners, a pocket and straps; a moved copy for the lining, rounded
   corners, placement lines and materials.
