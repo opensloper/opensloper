@@ -129,9 +129,9 @@ type
     FDone: integer;
     FStatus: TAccountStatus;
     function OpenBrowser(const Url: string): boolean;
-    procedure TaskDone(Action: TAccountAction; const Status: TAccountStatus);
+    procedure TaskDone(Action: TAccountAction; const Account: TAccountStatus);
     procedure RunTask(Action: TAccountAction);
-    procedure CheckStatus(const Msg: string; SignedIn: boolean; const Text: string; const Status: TAccountStatus);
+    procedure CheckStatus(const Msg: string; SignedIn: boolean; const Text: string; const Account: TAccountStatus);
     function KeptKey: string;
   protected
     procedure SetUp; override;
@@ -881,10 +881,10 @@ begin
   Result := True;
 end;
 
-procedure TTestAccount.TaskDone(Action: TAccountAction; const Status: TAccountStatus);
+procedure TTestAccount.TaskDone(Action: TAccountAction; const Account: TAccountStatus);
 begin
   Inc(FDone);
-  FStatus := Status;
+  FStatus := Account;
 end;
 
 // Through a task, answering its calls to the main thread as an app's loop does
@@ -900,11 +900,11 @@ begin
   AssertEquals('Done once', 1, FDone);
 end;
 
-procedure TTestAccount.CheckStatus(const Msg: string; SignedIn: boolean; const Text: string; const Status: TAccountStatus);
+procedure TTestAccount.CheckStatus(const Msg: string; SignedIn: boolean; const Text: string; const Account: TAccountStatus);
 begin
-  AssertEquals(Msg, Text, Status.Text);
-  AssertEquals(Msg, SignedIn, Status.SignedIn);
-  AssertEquals(Msg + ': no key in the text', 0, Pos(STAND_IN_KEY, Status.Text));
+  AssertEquals(Msg, Text, Account.Text);
+  AssertEquals(Msg, SignedIn, Account.SignedIn);
+  AssertEquals(Msg + ': no key in the text', 0, Pos(STAND_IN_KEY, Account.Text));
 end;
 
 function TTestAccount.KeptKey: string;
@@ -939,27 +939,27 @@ end;
 
 procedure TTestAccount.TestSignOutWithTheHostAway;
 var
-  Status: TAccountStatus;
+  Account: TAccountStatus;
 begin
   SignInAccount(FSignIn, FClient, FAddress);
   FreeAndNil(FHost);
-  Status := SignOutAccount(FClient, FAddress);
-  AssertFalse('Signed out', Status.SignedIn);
-  AssertTrue('Said so: ' + Status.Text, Pos('the host was not told', Status.Text) > 0);
+  Account := SignOutAccount(FClient, FAddress);
+  AssertFalse('Signed out', Account.SignedIn);
+  AssertTrue('Said so: ' + Account.Text, Pos('the host was not told', Account.Text) > 0);
   AssertEquals('Gone from the computer', '', KeptKey);
 end;
 
 // The host cannot be told of a key nobody can read, which it still takes
 procedure TTestAccount.TestSignOutWithAnUnreadableKey;
 var
-  Status: TAccountStatus;
+  Account: TAccountStatus;
   Err: string;
 begin
   SignInAccount(FSignIn, FClient, FAddress);
   AssertTrue(Err, WriteTextFile(HostKeyFile, 'not JSON', Err));
-  Status := SignOutAccount(FClient, FAddress);
-  AssertFalse('Signed out', Status.SignedIn);
-  AssertTrue('Said so: ' + Status.Text, Pos('the host was not told', Status.Text) > 0);
+  Account := SignOutAccount(FClient, FAddress);
+  AssertFalse('Signed out', Account.SignedIn);
+  AssertTrue('Said so: ' + Account.Text, Pos('the host was not told', Account.Text) > 0);
   AssertTrue('Still valid there', FHost.Key <> '');
 end;
 
@@ -973,13 +973,13 @@ end;
 
 procedure TTestAccount.TestHostAwayKeepsTheKey;
 var
-  Status: TAccountStatus;
+  Account: TAccountStatus;
 begin
   SignInAccount(FSignIn, FClient, FAddress);
   FreeAndNil(FHost);
-  Status := CheckAccount(FClient, FAddress);
-  AssertTrue('Still signed in', Status.SignedIn);
-  AssertTrue('Said so: ' + Status.Text, Pos('could not be reached', Status.Text) > 0);
+  Account := CheckAccount(FClient, FAddress);
+  AssertTrue('Still signed in', Account.SignedIn);
+  AssertTrue('Said so: ' + Account.Text, Pos('could not be reached', Account.Text) > 0);
   AssertEquals('Kept', STAND_IN_KEY, KeptKey);
 end;
 
@@ -993,15 +993,15 @@ end;
 
 procedure TTestAccount.TestKeyThatCannotBeKeptIsRevoked;
 var
-  Status: TAccountStatus;
+  Account: TAccountStatus;
   Err: string;
 begin
   // A file where the folder should be
   AssertTrue(Err, WriteTextFile(ConcatPaths([FFolder, 'taken']), '', Err));
   UseHostKeyFolder(ConcatPaths([FFolder, 'taken']));
-  Status := SignInAccount(FSignIn, FClient, FAddress);
-  AssertFalse('Not signed in', Status.SignedIn);
-  AssertTrue('Said why', Status.Text <> '');
+  Account := SignInAccount(FSignIn, FClient, FAddress);
+  AssertFalse('Not signed in', Account.SignedIn);
+  AssertTrue('Said why', Account.Text <> '');
   AssertEquals('Not left on the host', '', FHost.Key);
 end;
 
