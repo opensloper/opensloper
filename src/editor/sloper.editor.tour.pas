@@ -588,12 +588,16 @@ begin
   inherited Destroy;
 end;
 
-// A new pattern in the tour's unit, with its measurement set, if it has one,
-// held in memory under the file name the tour gives
+// A new pattern in the tour's unit, or a copy of the pattern the tour starts
+// from, with its measurement set, if it has one, held in memory under the
+// file name the tour gives
 function TTourRunner.StartPattern(Document: TPatternDocument; out ErrorMessage: string): boolean;
 begin
   ErrorMessage := '';
-  Document.NewPattern(FTour.Units);
+  if FTour.PatternText = '' then
+    Document.NewPattern(FTour.Units)
+  else if not Document.LoadFromText(FTour.PatternText, ErrorMessage) then
+    Exit(False);
   Result := (FTour.MeasurementText = '') or Document.UseMeasurementsText(FTour.MeasurementText, FTour.MeasurementFile,
     ErrorMessage);
 end;
@@ -603,8 +607,8 @@ var
   Err: string;
 begin
   Result := TPatternDocument.Create;
-  // The tour's set loaded when the tour did, so it loads again here; were
-  // it to fail, the steps that use it fail with their own message
+  // The tour's pattern and set loaded when the tour did, so they load again
+  // here; were they to fail, the steps that use them fail with their own message
   StartPattern(Result, Err);
 end;
 

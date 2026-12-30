@@ -64,6 +64,7 @@ type
     procedure TestPlaces;
     procedure TestEveryBundledTourHasASuite;
     procedure TestTourGivesItsMeasurements;
+    procedure TestTourStartsFromItsPattern;
     procedure TestShowMeDrawsAsTheTourDoes;
     procedure TestSetOpensProperties;
     procedure TestVariableFormulasIgnoreCase;
@@ -79,9 +80,9 @@ type
   private
     FCaller: TApiTourCaller;
     FDocument: TPatternDocument;
-    // Show me does the runner's step on FDocument, and the step is then done
-    procedure ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
   protected
+    // Show me at the runner's step works on Document and ends it done
+    procedure ShowMeIsDone(const TourName, StepId: string; Document: TPatternDocument; Runner: TTourRunner);
     procedure SetUp; override;
     procedure TearDown; override;
     // The tour, walked through and then jumped to its last step, gives its
@@ -109,10 +110,17 @@ type
     procedure TestGivesItsExample;
   end;
 
+  TTestBodiceSleeveTour = class(TBundledTourTestCase)
+  published
+    procedure TestGivesItsExample;
+    procedure TestShowMeAtOtherSizes;
+  end;
+
 implementation
 
 uses
-  SysUtils, Classes, Types, StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry;
+  SysUtils, Classes, Types, StrUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry,
+  Sloper.Core.Units;
 
 const
   TOUR =
@@ -664,7 +672,7 @@ end;
 // The tours in data/tours are BUNDLED_TOURS, and each has a suite below
 procedure TTestTourRunner.TestEveryBundledTourHasASuite;
 const
-  WITH_SUITES: array[0..3] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block');
+  WITH_SUITES: array[0..4] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve');
 var
   Search: TSearchRec;
   Name: string;
@@ -699,6 +707,35 @@ begin
   AssertTrue('in memory', FDocument.MeasurementsInMemory);
   AssertEquals('under its name', 'mini.slm', FDocument.Pattern.MeasurementFile);
   AssertTrue('read, in the pattern''s unit', Abs(TPointObject(FDocument.Pattern.FindObject('A')).Position.X - 165) < 0.01);
+end;
+
+// A tour that carries on from a pattern starts every time with a copy of it,
+// a pattern of its own with no file
+procedure TTestTourRunner.TestTourStartsFromItsPattern;
+const
+  IDENTITY = 'a9d27dd4-466a-4988-a917-5754d4ea4b19';
+  STARTED_TOUR = '{"format": "tour", "version": 1, "units": "cm", "title": "Started", "pattern": {"format": "pattern", ' +
+    '"version": 1, "units": "cm", "identity": "' + IDENTITY + '", "nextId": 2, "variables": [{"id": 1, "name": "width", ' +
+    '"formula": "40"}]}, "steps": [{"id": "a", "say": "A", "wait": {"objects": ["A"]},' +
+    ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "#width / 4", "y": "0"}}]}, {"id": "done", "say": "Done"}]}';
+var
+  First, Err: string;
+begin
+  UseTour(FTour, STARTED_TOUR);
+  AtStep('a');
+  AssertTrue('its variable', Assigned(FDocument.Pattern.FindVariable('width')));
+  First := FDocument.Pattern.Identity;
+  AssertTrue('an identity of its own', (First <> '') and (First <> IDENTITY));
+  AssertEquals('no file', '', FDocument.FileName);
+  AssertFalse('nothing to undo', FDocument.CanUndo);
+  AtStep('done');
+  AssertTrue('built on', Abs(TPointObject(FDocument.Pattern.FindObject('A')).Position.X - 100) < 0.01);
+  AssertTrue(Err, FRunner.Replay(FDocument, 0, Err));
+  AssertFalse('started again from the pattern', Assigned(FDocument.Pattern.FindObject('A')));
+  AssertTrue('with its variable', Assigned(FDocument.Pattern.FindVariable('width')));
+  // The user's pattern lacks what the tour started with
+  FDocument.NewPattern(muCentimetre);
+  AssertFalse(FRunner.MatchesBefore(FDocument, Err));
 end;
 
 // The window's Draw as is the user's, not the tour's: Show me draws as the
@@ -858,15 +895,15 @@ begin
   FreeAndNil(FDocument);
 end;
 
-procedure TBundledTourTestCase.ShowMeIsDone(const TourName, StepId: string; Runner: TTourRunner);
+procedure TBundledTourTestCase.ShowMeIsDone(const TourName, StepId: string; Document: TPatternDocument; Runner: TTourRunner);
 var
   Err: string;
   Done: boolean;
   Checked: TTourCheck;
 begin
-  Done := Runner.ShowMe(FDocument, Runner.ShownUI, Err);
+  Done := Runner.ShowMe(Document, Runner.ShownUI, Err);
   AssertTrue(TourName + ', ' + StepId + ': ' + Err, Done);
-  Checked := Runner.Check(FDocument, Runner.ShownUI);
+  Checked := Runner.Check(Document, Runner.ShownUI);
   AssertTrue(TourName + ', ' + StepId + ' is done: ' + Checked.Message, Checked.Status = tsDone);
 end;
 
@@ -903,15 +940,16 @@ begin
         AssertTrue(Name + ': ' + Err, Done);
       end;
       if Length(Tour.Steps[Index].Actions) > 0 then
-        ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
+        ShowMeIsDone(Name, Tour.Steps[Index].Id, FDocument, Runner);
     end;
     AssertEquals(Name + ' gives its example', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
+    AssertEquals(Name + ' gives the user its example', '', string.Join(LineEnding, PatternDifferences(Example, FDocument.Pattern)));
     // A jump to the last step replays the steps before it from the start
     Index := High(Tour.Steps);
     Done := Runner.GoToStep(Index, Err) and Runner.Replay(FDocument, Index, Err);
     AssertTrue(Name + ': ' + Err, Done);
     if Length(Tour.Steps[Index].Actions) > 0 then
-      ShowMeIsDone(Name, Tour.Steps[Index].Id, Runner);
+      ShowMeIsDone(Name, Tour.Steps[Index].Id, FDocument, Runner);
     AssertEquals(Name + ' gives its example after a jump', '', string.Join(LineEnding, PatternDifferences(Example, Runner.Reference)));
   finally
     FreeAndNil(Runner);
@@ -940,11 +978,69 @@ begin
   AssertTourGivesItsExample('bodice-block');
 end;
 
+procedure TTestBodiceSleeveTour.TestGivesItsExample;
+begin
+  AssertTourGivesItsExample('bodice-sleeve');
+end;
+
+// The user chooses a size as the tour begins, which moves the points the
+// clicks are placed from. The tour's own starts at the smallest, so this does
+// the tutorial's size and the largest, both against one runner
+procedure TTestBodiceSleeveTour.TestShowMeAtOtherSizes;
+const
+  SIZE_NAMES: array[0..1] of string = ('12', '16');
+var
+  Tour: TTour;
+  Runner: TTourRunner;
+  Documents: array[0..High(SIZE_NAMES)] of TPatternDocument;
+  Index, Step: integer;
+  Err: string;
+  Done: boolean;
+begin
+  for Index := 0 to High(Documents) do
+    Documents[Index] := nil;
+  Runner := nil;
+  Tour := TTour.Create;
+  try
+    Done := Tour.LoadFromFile(ConcatPaths([RootFolder, 'data', 'tours', 'bodice-sleeve' + TOUR_FILE_SUFFIX]), Err);
+    AssertTrue(Err, Done);
+    Runner := TTourRunner.Create(Tour, FCaller);
+    Done := Runner.GoToStep(0, Err);
+    AssertTrue(Err, Done);
+    for Index := 0 to High(Documents) do
+    begin
+      Documents[Index] := TPatternDocument.Create;
+      Done := Runner.Replay(Documents[Index], 0, Err);
+      AssertTrue(Err, Done);
+      AssertTrue(SIZE_NAMES[Index], Documents[Index].SelectMeasurementSize(SIZE_NAMES[Index]));
+    end;
+    for Step := 0 to High(Tour.Steps) do
+    begin
+      if Step > 0 then
+      begin
+        Done := Runner.Next(Err);
+        AssertTrue(Err, Done);
+      end;
+      if Length(Tour.Steps[Step].Actions) > 0 then
+        for Index := 0 to High(Documents) do
+          ShowMeIsDone('size ' + SIZE_NAMES[Index], Tour.Steps[Step].Id, Documents[Index], Runner);
+    end;
+    for Index := 0 to High(Documents) do
+      AssertEquals(SIZE_NAMES[Index], '', string.Join(LineEnding, PatternDifferences(Runner.Reference, Documents[Index].Pattern)));
+  finally
+    for Index := 0 to High(Documents) do
+      FreeAndNil(Documents[Index]);
+    FreeAndNil(Runner);
+    FreeAndNil(Tour);
+  end;
+end;
+
 initialization
   RegisterTest(TTestTourRunner);
   RegisterTest(TTestToteBagTour);
   RegisterTest(TTestCardWalletTour);
   RegisterTest(TTestSkirtBlockTour);
   RegisterTest(TTestBodiceBlockTour);
+  RegisterTest(TTestBodiceSleeveTour);
 
 end.

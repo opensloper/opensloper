@@ -393,7 +393,7 @@ try {
   await page.waitForSelector('dialog.tours-dialog[open] option[data-tour="tote-bag"]', { timeout: TIMEOUT_MS });
   assert.deepEqual(
     await page.$$eval('.tours-list option', (items) => items.map((item) => item.getAttribute('data-tour'))),
-    ['tote-bag', 'card-wallet', 'skirt-block', 'bodice-block'],
+    ['tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve'],
     'the bundled tours offered',
   );
   assert.ok(
@@ -588,11 +588,12 @@ try {
   await shoot(page, 'wallet-end');
   assert.match(await status(page), /end of the tour/, 'the wallet is done');
 
-  // The block tours, which start with their measurement set, to the end with Show me
+  // The block tours, which start with their measurement set, the sleeve's from the bodice too, to the end with Show me
   const blockCounts: number[] = [];
   for (const [name, title, file] of [
     ['skirt-block', 'A straight skirt block', 'skirt.slm'],
     ['bodice-block', 'A bodice block', 'bodice.slm'],
+    ['bodice-sleeve', 'A sleeve block', 'size-table.slm'],
   ] as const) {
     // oxlint-disable-next-line no-await-in-loop
     await openTours(page);
@@ -664,7 +665,7 @@ try {
   await leaveDuringShowMe(startingPage);
   await starting.close();
   console.log(
-    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the skirt and bodice blocks' ${blockCounts.join(' and ')}, with their measurements; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
+    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the skirt, bodice and sleeve blocks' ${blockCounts.join(', ')}, with their measurements; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
   );
 } finally {
   await browser.close();

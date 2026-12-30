@@ -35,6 +35,7 @@ type
     procedure TestRefusedFiles;
     procedure TestTooManySteps;
     procedure TestTutorialPaths;
+    procedure TestStartPattern;
     procedure TestMeasurements;
     procedure TestGuidePages;
     procedure TestStepLines;
@@ -258,6 +259,44 @@ begin
     AssertFalse(Tour.LoadFromText(HEAD + '"steps": [' + Steps + ']}', Err));
     AssertTrue(Err, Pos(IntToStr(TOUR_MAX_STEPS), Err) > 0);
   finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+// The pattern a tour starts from, kept as a pattern file's text without what
+// each start gives itself
+procedure TTestTour.TestStartPattern;
+const
+  PATTERN_START = '{"format": "pattern", "version": 1, "units": ';
+  PATTERN_REST = ', "measurementFile": "bodice.slm", "identity": "a9d27dd4-466a-4988-a917-5754d4ea4b19", "nextId": 2, ' +
+    '"variables": [{"id": 1, "name": "width", "formula": "40"}]}';
+  // Not in the tour's unit, and not patterns
+  REFUSED: array[0..2] of string = (PATTERN_START + '"mm"' + PATTERN_REST, '{"format": "measurements"}', '"bodice-block.sloper"');
+var
+  Tour, Again: TTour;
+  Err: string;
+  Other: string;
+begin
+  Tour := TTour.Create;
+  Again := TTour.Create;
+  try
+    AssertTrue(Err, Tour.LoadFromText(HEAD + '"pattern": ' + PATTERN_START + '"cm"' + PATTERN_REST + ', ' + ONE_STEP, Err));
+    AssertTrue('the pattern', Pos('"width"', Tour.PatternText) > 0);
+    AssertFalse('no identity', Pos('identity', Tour.PatternText) > 0);
+    AssertFalse('no measurement file', Pos('bodice.slm', Tour.PatternText) > 0);
+    AssertTrue(Err, Again.LoadFromText(Tour.SaveToText, Err));
+    AssertEquals('written back as read', Tour.SaveToText, Again.SaveToText);
+    AssertEquals(Tour.PatternText, Again.PatternText);
+    AssertTrue(Err, Tour.LoadFromText(HEAD + ONE_STEP, Err));
+    AssertEquals('none', '', Tour.PatternText);
+    for Other in REFUSED do
+    begin
+      AssertFalse(Other, Tour.LoadFromText(HEAD + '"pattern": ' + Other + ', ' + ONE_STEP, Err));
+      AssertEquals(Format(rsTourBadMember, ['pattern']), Err);
+      AssertEquals('nothing kept', '', Tour.PatternText);
+    end;
+  finally
+    FreeAndNil(Again);
     FreeAndNil(Tour);
   end;
 end;

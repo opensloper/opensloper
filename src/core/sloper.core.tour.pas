@@ -175,6 +175,9 @@ type
     Units: TMeasureUnit;
     // The tutorial page it follows, under docs/, as tutorials/tote-bag.md
     Tutorial: string;
+    // The pattern the tour starts from, as a pattern file's text with no
+    // identity or measurement file; '' for a new, empty one
+    PatternText: string;
     // The measurement set the new pattern starts with, as a measurement
     // file's text, and the file name the pattern records for it, as
     // skirt.slm; both '' for none
@@ -248,7 +251,7 @@ const
   TOUR_STEP_LINE_MAX = 80;
   // The bundled tours, by file name without TOUR_FILE_SUFFIX, in the order
   // the Tours dialog offers them; web/src/ui/toursDialog.ts lists the same
-  BUNDLED_TOURS: array[0..3] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block');
+  BUNDLED_TOURS: array[0..4] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve');
   TOUR_FILE_SUFFIX = '.tour.json';
 
 resourcestring
@@ -272,10 +275,10 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Measurements, Sloper.Core.Version;
+  Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Version;
 
 const
-  TOUR_MEMBERS: array[0..7] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'measurements',
+  TOUR_MEMBERS: array[0..8] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'pattern', 'measurements',
     'steps');
   MEASUREMENTS_MEMBERS: array[0..1] of string = ('file', 'set');
   STEP_MEMBERS: array[0..7] of string = ('id', 'say', 'section', 'point', 'wait', 'do', 'more', 'picture');
@@ -484,6 +487,7 @@ begin
   Description := '';
   Units := muMillimetre;
   Tutorial := '';
+  PatternText := '';
   MeasurementFile := '';
   MeasurementText := '';
   Steps := nil;
@@ -928,6 +932,30 @@ var
     Result := True;
   end;
 
+  // The pattern the tour starts from, which loads as a pattern file does and
+  // is kept as that file's text. It is in the tour's unit. Its identity goes,
+  // as each start makes a pattern of its own, and so does its measurement
+  // file, as the tour gives the set
+  function ReadPattern(Item: TJSONData): boolean;
+  var
+    Pattern: TPattern;
+    Err: string;
+  begin
+    if Item.JSONType <> jtObject then
+      Exit(False);
+    Pattern := TPattern.Create;
+    try
+      Result := LoadPatternFromText(Pattern, JSONToText(TJSONObject(Item)), Err) and (Pattern.Units = Units);
+      if not Result then
+        Exit;
+      Pattern.Identity := '';
+      Pattern.MeasurementFile := '';
+      PatternText := SavePatternToText(Pattern);
+    finally
+      FreeAndNil(Pattern);
+    end;
+  end;
+
   // The set the new pattern starts with: its file name, and the set, which
   // loads as a measurement file does and is kept as that file's text
   function ReadMeasurements(Item: TJSONData): boolean;
@@ -983,6 +1011,9 @@ begin
       Exit(Fail(Format(rsTourBadMember, ['description'])));
     if Assigned(Root.Find('tutorial')) and (not GetJSONString(Root, 'tutorial', Tutorial) or not IsTourTutorialPath(Tutorial)) then
       Exit(Fail(Format(rsTourBadMember, ['tutorial'])));
+    Data := Root.Find('pattern');
+    if Assigned(Data) and not ReadPattern(Data) then
+      Exit(Fail(Format(rsTourBadMember, ['pattern'])));
     Data := Root.Find('measurements');
     if Assigned(Data) and not ReadMeasurements(Data) then
       Exit(Fail(Format(rsTourBadMember, ['measurements'])));
@@ -1106,7 +1137,7 @@ function TTour.SaveToText: string;
 var
   Root, StepObj: TJSONObject;
   StepList, CallList, LinkList: TJSONArray;
-  SetObj: TJSONObject;
+  PatternObj, SetObj: TJSONObject;
   Step: TTourStep;
   Action: TTourAction;
   Link: TTourLink;
@@ -1122,6 +1153,8 @@ begin
     Root.Add('units', MEASURE_UNIT_NAMES[Units]);
     if Tutorial <> '' then
       Root.Add('tutorial', Tutorial);
+    if (PatternText <> '') and ParseJSONObject(PatternText, PatternObj, Err) then
+      Root.Add('pattern', PatternObj);
     if (MeasurementText <> '') and ParseJSONObject(MeasurementText, SetObj, Err) then
       Root.Add('measurements', TJSONObject.Create(['file', MeasurementFile, 'set', SetObj]));
     StepList := TJSONArray.Create;

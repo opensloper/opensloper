@@ -12,7 +12,13 @@ import { STRINGS } from './strings.ts';
 import { TOUR_SPEED_DEFAULT, TOUR_SPEED_MAX, TOUR_SPEED_MIN, TOUR_SPEED_STEP } from '../editor/tour.ts';
 
 // The bundled tours, by file name without .tour.json, in the order offered
-export const BUNDLED_TOURS: readonly string[] = ['tote-bag', 'card-wallet', 'skirt-block', 'bodice-block'];
+export const BUNDLED_TOURS: readonly string[] = [
+  'tote-bag',
+  'card-wallet',
+  'skirt-block',
+  'bodice-block',
+  'bodice-sleeve',
+];
 
 // Where the progress is kept, as {name: {step, finished}}
 const PROGRESS_KEY = 'opensloper-tour-progress';

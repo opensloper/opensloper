@@ -47,6 +47,7 @@ type
     procedure TestTourPageSections;
     procedure TestTourPageRefusals;
     procedure TestTourPageMeasurements;
+    procedure TestTourPagePattern;
     procedure TestTourLinksExist;
     procedure TestTourPicturesExist;
   end;
@@ -470,6 +471,28 @@ begin
   begin
     AssertFalse(Path, PageTour(['<!-- tour {"title": "Mini", "units": "mm", "measurements": "' + Path + '"} -->',
       '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));
+    FreeAndNil(Tour);
+  end;
+end;
+
+// The tour comment names a pattern file under docs/ in the same way
+procedure TTestDocs.TestTourPagePattern;
+var
+  Tour: TTour;
+  Err, Path: string;
+begin
+  AssertTrue(Err, PageTour(['<!-- tour {"title": "Mini", "units": "cm", "pattern": "examples/bodice-block/bodice-block.sloper"} -->',
+    '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));
+  try
+    AssertTrue('the file''s pattern', Pos('"scye_depth"', Tour.PatternText) > 0);
+  finally
+    FreeAndNil(Tour);
+  end;
+  for Path in ['../examples/bodice-block/bodice-block.sloper', 'examples/bodice-block/bodice.slm', '/etc/x.sloper'] do
+  begin
+    AssertFalse(Path, PageTour(['<!-- tour {"title": "Mini", "units": "cm", "pattern": "' + Path + '"} -->',
+      '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));
+    AssertTrue(Err, Pos(rsTourPagePattern, Err) > 0);
     FreeAndNil(Tour);
   end;
 end;
