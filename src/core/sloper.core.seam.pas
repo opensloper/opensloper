@@ -39,8 +39,12 @@ type
     PieceKey, EdgeKey: string;
   end;
 
-  // In order along the seam
+  // The pieces in order along the seam. A piece's edges next to each other in
+  // the list may be in any order, as Walk puts them right.
   TSeamSide = array of TSeamEntry;
+
+  // As TPattern.FindNode
+  TFindNodeEvent = function(const Key: string): TEvalNode of object;
 
   // Ease is the length side B should have over side A. Side A runs the way
   // its pieces' paths run. Sewn edges normally run in opposite directions
@@ -79,6 +83,16 @@ type
     function Mismatch: double;
     // Whether the lengths are further apart than the tolerance allows
     function OutOfTolerance: boolean;
+    // A side's edges in the order the seam runs along them: on each piece,
+    // round its outline from where they leave the smallest gaps, so the seam
+    // skips a dart but never jumps from one end of the side to the other. As
+    // listed while a piece has no result.
+    function Walk(FindNode: TFindNodeEvent; OnSideB: boolean): TSeamSide;
+    // Turns side B round: its pieces in the other order, and Reversed
+    procedure Flip;
+    // Whether both sides are the same edges of pieces cut as mirrored pairs or
+    // on a fold. The same ends then meet, so the seam has to be Reversed.
+    function SewsMirrorImage(FindNode: TFindNodeEvent): boolean;
     // Whether the seam runs along this entry's edge from its start to its end
     function RunsForward(Piece: TPieceObject; const Entry: TSeamEntry; OnSideB: boolean): boolean;
     property SideA: TSeamSide read FSideA;
@@ -245,6 +259,162 @@ begin
     Result := not AlongPath
   else
     Result := AlongPath;
+end;
+
+type
+  // One edge of a side as its piece's path runs
+  TWalkStep = record
+    Entry: TSeamEntry;
+    PathIndex: integer;
+    First, Last: TVec2;
+  end;
+
+  TWalkStepArray = array of TWalkStep;
+
+const
+  // The order listed stands unless another leaves gaps this much smaller
+  BETTER_WALK_SHARE = 0.5;
+
+// The piece's steps in path order, so that the walk along the path starts, or
+// the walk against it ends, at the first listed: False without a result
+function PathSteps(FindNode: TFindNodeEvent; const Run: TSeamSide; Against: boolean; out Steps: TWalkStepArray): boolean;
+var
+  Node: TEvalNode;
+  Piece: TPieceObject;
+  Edge: TEdgeObject;
+  Entry: TSeamEntry;
+  Step: TWalkStep;
+  Place, FirstPlace: integer;
+begin
+  Steps := nil;
+  Node := FindNode(Run[0].PieceKey);
+  if not (Node is TPieceObject) or not Node.HasResult then
+    Exit(False);
+  Piece := TPieceObject(Node);
+  for Entry in Run do
+  begin
+    Node := FindNode(Entry.EdgeKey);
+    Step.Entry := Entry;
+    Step.PathIndex := Piece.PathIndexOf(Entry.EdgeKey);
+    if (Step.PathIndex < 0) or not (Node is TEdgeObject) or not Node.HasResult then
+      Exit(False);
+    Edge := TEdgeObject(Node);
+    if Piece.Path[Step.PathIndex].Reversed then
+    begin
+      Step.First := Edge.PointAtLength(Edge.Length);
+      Step.Last := Edge.PointAtLength(0);
+    end
+    else
+    begin
+      Step.First := Edge.PointAtLength(0);
+      Step.Last := Edge.PointAtLength(Edge.Length);
+    end;
+    Place := Length(Steps);
+    while (Place > 0) and (Steps[Place - 1].PathIndex > Step.PathIndex) do
+      Dec(Place);
+    Insert(Step, Steps, Place);
+  end;
+  FirstPlace := 0;
+  while Steps[FirstPlace].Entry.EdgeKey <> Run[0].EdgeKey do
+    Inc(FirstPlace);
+  if Against then
+    FirstPlace := (FirstPlace + 1) mod Length(Steps);
+  Steps := Concat(Copy(Steps, FirstPlace, Length(Steps)), Copy(Steps, 0, FirstPlace));
+  Result := True;
+end;
+
+// One piece's edges, next to each other in a side, as the seam runs
+function WalkRun(FindNode: TFindNodeEvent; const Run: TSeamSide; Against: boolean): TSeamSide;
+var
+  Steps: TWalkStepArray;
+  Index, Start: integer;
+  Gap, Largest, Total, LastGap: double;
+begin
+  if (Length(Run) < 2) or not PathSteps(FindNode, Run, Against, Steps) then
+    Exit(Copy(Run));
+  // The walk leaves out one gap between its edges, best the largest
+  Start := 0;
+  Total := 0;
+  Largest := 0;
+  LastGap := 0;
+  for Index := 0 to High(Steps) do
+  begin
+    Gap := Distance(Steps[Index].Last, Steps[(Index + 1) mod Length(Steps)].First);
+    Total := Total + Gap;
+    if Gap > Largest then
+    begin
+      Largest := Gap;
+      Start := (Index + 1) mod Length(Steps);
+    end;
+    LastGap := Gap;
+  end;
+  if Total - Largest > BETTER_WALK_SHARE * (Total - LastGap) - DEFAULT_TOLERANCE then
+    Start := 0;
+  Result := nil;
+  SetLength(Result, Length(Steps));
+  for Index := 0 to High(Steps) do
+    if Against then
+      Result[High(Result) - Index] := Steps[(Start + Index) mod Length(Steps)].Entry
+    else
+      Result[Index] := Steps[(Start + Index) mod Length(Steps)].Entry;
+end;
+
+function TSeamObject.Walk(FindNode: TFindNodeEvent; OnSideB: boolean): TSeamSide;
+var
+  Side: TSeamSide;
+  Index, Next: integer;
+begin
+  if OnSideB then
+    Side := FSideB
+  else
+    Side := FSideA;
+  Result := nil;
+  Index := 0;
+  while Index <= High(Side) do
+  begin
+    Next := Index + 1;
+    while (Next <= High(Side)) and (Side[Next].PieceKey = Side[Index].PieceKey) do
+      Inc(Next);
+    Result := Concat(Result, WalkRun(FindNode, Copy(Side, Index, Next - Index), OnSideB and not FReversed));
+    Index := Next;
+  end;
+end;
+
+procedure TSeamObject.Flip;
+var
+  Turned: TSeamSide;
+  Index: integer;
+begin
+  Turned := nil;
+  SetLength(Turned, Length(FSideB));
+  for Index := 0 to High(FSideB) do
+    Turned[Index] := FSideB[High(FSideB) - Index];
+  FSideB := Turned;
+  FReversed := not FReversed;
+end;
+
+function TSeamObject.SewsMirrorImage(FindNode: TFindNodeEvent): boolean;
+var
+  Entry, Other: TSeamEntry;
+  Node: TEvalNode;
+  Piece: TPieceObject;
+  Shared: boolean;
+begin
+  if Length(FSideA) <> Length(FSideB) then
+    Exit(False);
+  for Entry in FSideA do
+  begin
+    Shared := False;
+    for Other in FSideB do
+      Shared := Shared or (Other.PieceKey = Entry.PieceKey) and (Other.EdgeKey = Entry.EdgeKey);
+    Node := FindNode(Entry.PieceKey);
+    if not Shared or not (Node is TPieceObject) then
+      Exit(False);
+    Piece := TPieceObject(Node);
+    if not Piece.OnFold and not (Piece.Mirrored and (Piece.CutCount > 1)) then
+      Exit(False);
+  end;
+  Result := True;
 end;
 
 function TSeamObject.FieldUnitKind(const AName: string): TFieldUnitKind;

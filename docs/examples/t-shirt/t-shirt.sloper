@@ -1217,7 +1217,7 @@
           "edge": 85
         }
       ],
-      "reversed": false,
+      "reversed": true,
       "ease": "0",
       "tolerance": "0.1"
     },

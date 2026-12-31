@@ -1636,13 +1636,14 @@ class OpenSloper:
         ease: str | float | None = None,
         tolerance: str | float | None = None,
     ) -> Any:
-        """Adds a seam: two runs of piece edges sewn together, whose lengths are checked.
+        """Adds a seam: two runs of piece edges sewn together, whose lengths are checked. An edge
+        sewn to its own mirror image, on a mirrored pair or a fold, is made flipped.
 
         Args:
-            sideA: Side A, in order along the seam.
+            sideA: Side A: its pieces in order along the seam, each piece's edges in any order.
             sideA[].piece: The piece. Required.
             sideA[].edge: The edge of that piece. Required.
-            sideB: Side B.
+            sideB: Side B, as side A.
             sideB[].piece: The piece. Required.
             sideB[].edge: The edge of that piece. Required.
             name: Its name.

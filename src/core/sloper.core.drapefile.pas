@@ -1358,10 +1358,7 @@ begin
   First := Vec2(0, 0);
   Middle := First;
   Last := First;
-  if OnSideB then
-    Side := Seam.SideB
-  else
-    Side := Seam.SideA;
+  Side := Seam.Walk(@Pattern.FindNode, OnSideB);
   Edges := nil;
   Forward := nil;
   Total := 0;

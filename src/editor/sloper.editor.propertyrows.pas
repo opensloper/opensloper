@@ -1471,7 +1471,7 @@ begin
   if not (Node is TSeamObject) then
     Exit(Refuse(Reason));
   Document.BeginChange(rsPropFlipSeam);
-  TSeamObject(Node).Reversed := not TSeamObject(Node).Reversed;
+  TSeamObject(Node).Flip;
   Result := FinishStep(Document, True, Reason);
 end;
 

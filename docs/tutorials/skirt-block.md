@@ -569,14 +569,13 @@ the [drape app](../drape/index.md) knows what to sew.
 
 <!-- tour-step {
   "id": "seams",
-  "say": "Seams say which edges are sewn together, so the app checks their lengths. With the Seam tool, click side A, press Tab, click side B and press Enter. Make Side, Centre_back_seam, Back_dart and Front_dart, as the tutorial gives them, and press Flip in Centre_back_seam's properties.",
+  "say": "Seams say which edges are sewn together, so the app checks their lengths. With the Seam tool, click side A, press Tab, click side B and press Enter. Make Side, Centre_back_seam, Back_dart and Front_dart, as the tutorial gives them.",
   "point": {"tool": "seam"},
   "wait": {"objects": ["Side", "Centre_back_seam", "Back_dart", "Front_dart"]},
   "do": [
     {"choose": "seam"},
     {"method": "add_seam", "params": {"name": "Side", "sideA": [{"piece": "Front", "edge": "Curve_J_G"}, {"piece": "Front", "edge": "Line_G_H"}], "sideB": [{"piece": "Back", "edge": "Curve_I_G"}, {"piece": "Back", "edge": "Line_G_H"}]}},
     {"method": "add_seam", "params": {"name": "Centre_back_seam", "sideA": [{"piece": "Back", "edge": "Centre_back"}], "sideB": [{"piece": "Back", "edge": "Centre_back"}]}},
-    {"method": "flip_seam", "params": {"name": "Centre_back_seam"}},
     {"method": "add_seam", "params": {"name": "Back_dart", "sideA": [{"piece": "Back", "edge": "Line_L_N"}], "sideB": [{"piece": "Back", "edge": "Line_N_M"}]}},
     {"method": "add_seam", "params": {"name": "Front_dart", "sideA": [{"piece": "Front", "edge": "Line_R_Q"}], "sideB": [{"piece": "Front", "edge": "Line_P_R"}]}}
   ],
@@ -594,8 +593,8 @@ click on its front side to pick the front.
   ++enter++. Name it **Side** in the Objects tab.
 - Centre back: the two backs are sewn along Centre_back. Click Centre_back,
   press ++tab++, click it again, and press ++enter++; name it
-  **Centre_back_seam**. Both copies' edges run the same way, from the waist
-  down, so press **Flip** in its properties to pair waist with waist.
+  **Centre_back_seam**. The back is cut as a mirrored pair, so the app pairs
+  waist with waist.
 - Darts: each dart is a seam between its two legs. Click `Line_L_N`, ++tab++,
   `Line_N_M`, ++enter++ for **Back_dart**, and `Line_R_Q`, ++tab++,
   `Line_P_R`, ++enter++ for **Front_dart**.

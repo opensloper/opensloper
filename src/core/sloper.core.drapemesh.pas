@@ -201,7 +201,7 @@ type
     // Where an instance's stretches of the seam lie once placed: their ends
     // and middles
     function InstancePoints(Seam: TSeamObject; const Instance: TSeamInstance; const Role: TSeamRole): TVec3Array;
-    function SideSegments(Seam: TSeamObject; OnSideB: boolean; const Roles: TSeamRoleArray; const Group: TSeamInstanceArray;
+    function SideSegments(Pattern: TPattern; Seam: TSeamObject; OnSideB: boolean; const Roles: TSeamRoleArray; const Group: TSeamInstanceArray;
       out Parts: TSeamSegmentArray; out Total: double): boolean;
     procedure AddCorners(Breaks: TSeamBreakList; const Parts: TSeamSegmentArray; Total: double);
     // How far a side strays, between two fractions of its length, from the
@@ -402,7 +402,7 @@ begin
   AddSide(Seam.SideB, True);
 end;
 
-function TDrapeMesher.SideSegments(Seam: TSeamObject; OnSideB: boolean; const Roles: TSeamRoleArray; const Group: TSeamInstanceArray;
+function TDrapeMesher.SideSegments(Pattern: TPattern; Seam: TSeamObject; OnSideB: boolean; const Roles: TSeamRoleArray; const Group: TSeamInstanceArray;
   out Parts: TSeamSegmentArray; out Total: double): boolean;
 var
   Side: TSeamSide;
@@ -412,10 +412,7 @@ var
 begin
   Parts := nil;
   Total := 0;
-  if OnSideB then
-    Side := Seam.SideB
-  else
-    Side := Seam.SideA;
+  Side := Seam.Walk(@Pattern.FindNode, OnSideB);
   for Entry in Side do
   begin
     Key := 0;
@@ -608,7 +605,7 @@ var
   Pair: TPinPair;
   Index: integer;
 begin
-  if not SideSegments(Seam, False, Roles, Group, PartsA, TotalA) or not SideSegments(Seam, True, Roles, Group, PartsB, TotalB) then
+  if not SideSegments(Source.Pattern, Seam, False, Roles, Group, PartsA, TotalA) or not SideSegments(Source.Pattern, Seam, True, Roles, Group, PartsB, TotalB) then
     Exit;
   Pair.SourceId := Source.Id;
   Pair.SeamKey := Seam.Key;

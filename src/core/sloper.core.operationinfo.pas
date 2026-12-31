@@ -306,8 +306,8 @@ resourcestring
   rsMemberFillStyle = 'How it is filled: as its material, a tint or a hatch';
   rsOpSeam = 'Seam';
   rsOpSeamSummary = 'Two runs of piece edges that are sewn together, so their lengths can be checked.';
-  rsMemberSideA = 'The edges of side A, in order along the seam';
-  rsMemberSideB = 'The edges of side B';
+  rsMemberSideA = 'The edges of side A: the pieces in order along the seam, each piece''s edges in any order';
+  rsMemberSideB = 'The edges of side B, as side A''s';
   rsMemberSidePiece = 'The piece';
   rsMemberSideEdge = 'The edge of that piece';
   rsMemberSeamReversed = 'Whether side B runs the same way as its pieces'' paths';

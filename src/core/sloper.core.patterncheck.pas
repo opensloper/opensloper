@@ -70,6 +70,7 @@ resourcestring
   rsCheckLineLoose = '%s is a marking line in no piece, so it does not print';
   rsCheckMarkerLoose = '%s has a marker but is in no piece, so it does not print';
   rsCheckOutlineLoose = '%s is an outline edge in no piece, so it does not print';
+  rsCheckSeamUpsideDown = '%s: sews an edge to its own mirror image, but the wrong ends meet. Flip the seam';
   rsCheckSeam = '%s: side A is %s mm and side B %s mm, %s mm from the expected %s mm';
   rsCheckNoteLoose = '%s is marked to print but lies in no piece, so it does not print in layouts';
   rsCheckWiderThanRoll = '%s is %s across, wider than %s at %s';
@@ -301,6 +302,8 @@ begin
     if (Pattern.Objects[Index] is TSeamObject) and (Pattern.Objects[Index].State = esValid) then
     begin
       Seam := TSeamObject(Pattern.Objects[Index]);
+      if not Seam.Reversed and Seam.SewsMirrorImage(@Pattern.FindNode) then
+        AddProblem(Result, Seam.Key, Format(rsCheckSeamUpsideDown, [Seam.DisplayName]));
       if not Seam.OutOfTolerance then
         Continue;
       AddProblem(Result, Seam.Key, Format(rsCheckSeam, [Seam.DisplayName, FormatFloat(SEAM_FORMAT, Seam.LengthA), FormatFloat(SEAM_FORMAT, Seam.LengthB),
