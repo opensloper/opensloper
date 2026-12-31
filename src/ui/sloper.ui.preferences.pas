@@ -17,8 +17,9 @@
 }
 
 // The Preferences dialog, the same in every app: a tree on the left and the
-// page chosen in it on the right. General holds the unit, Claude, which
-// every app's Claude tab uses, and the sign-in to a cloud storage host, Design the grid, line styles and garment view,
+// page chosen in it on the right. General holds the unit, and under it
+// are the AI assistants, which every app's Claude tab uses, the sign-in to a
+// cloud storage host and backups. Design has the grid, line styles and garment view,
 // Publish the printer calibration and Drape Blender and draping. What it
 // saves goes straight to settings.json, read again first so the other apps'
 // settings stay. Apply saves without closing, and OK saves and closes;
@@ -34,7 +35,8 @@ uses
   Classes, Sloper.Core.Settings;
 
 type
-  TPreferencesTab = (ptGeneral, ptDesign, ptPublish, ptDrape);
+  // An app's pages, or the page for AI assistants under General
+  TPreferencesTab = (ptGeneral, ptAssistants, ptDesign, ptPublish, ptDrape);
   // Takes up preferences just saved, in the app that opened the dialog, and
   // tells the other apps
   TPreferencesApplied = procedure(const Preferences: TPreferences) of object;
@@ -111,7 +113,7 @@ resourcestring
     'but simulate more slowly; 20 mm is quick for a first look. The seams are sewn in the first 40 frames, then the ' +
     'garment settles.';
   rsPreferencesNotSaved = 'The preferences could not be saved: %s';
-  rsPreferencesClaude = 'AI assistants';
+  rsPreferencesClaude = 'AI Assistants';
   rsPreferencesClaudeKey = 'Anthropic API key';
   rsPreferencesClaudeNote = 'Every app''s Claude tab goes through what is chosen here. Your questions and what you have open ' +
     'are sent: a pattern''s names, formulas and drawings, or a layout''s or a drape''s pieces and images. With your own key ' +
@@ -191,8 +193,8 @@ type
   private
     FTree: TTreeView;
     FPageArea: TPanel;
-    // Each app's item in the tree
-    FAppNodes: array[TPreferencesTab] of TTreeNode;
+    // The item in the tree each one opens on
+    FTabNodes: array[TPreferencesTab] of TTreeNode;
     FUnitBox, FSquareBox: TComboBox;
     FGridEdits: array[TMeasureUnit] of TFloatSpinEdit;
     FRoleBox, FRoleDashBox: TComboBox;
@@ -313,7 +315,7 @@ type
     // Shows the sign-in as the settings file and the key store now have it
     procedure ReadAccountAgain;
     procedure ShowPreferences(const Preferences: TPreferences);
-    procedure SelectApp(Tab: TPreferencesTab);
+    procedure SelectTab(Tab: TPreferencesTab);
     procedure SelectPage(Node: TTreeNode);
     function ReadPreferences: TPreferences;
     // Writes the key file when the key was changed; False with a message
@@ -378,7 +380,7 @@ end;
 function TPreferencesDialog.AddApp(Tab: TPreferencesTab; const ACaption: string): TTreeNode;
 begin
   Result := FTree.Items.Add(nil, ACaption);
-  FAppNodes[Tab] := Result;
+  FTabNodes[Tab] := Result;
 end;
 
 // A page scrolls only when the screen is too small for the whole dialog. It
@@ -425,9 +427,9 @@ begin
     ShowPage(PageOf(FTree.Selected));
 end;
 
-procedure TPreferencesDialog.SelectApp(Tab: TPreferencesTab);
+procedure TPreferencesDialog.SelectTab(Tab: TPreferencesTab);
 begin
-  SelectPage(FAppNodes[Tab]);
+  SelectPage(FTabNodes[Tab]);
 end;
 
 procedure TPreferencesDialog.SelectPage(Node: TTreeNode);
@@ -515,8 +517,8 @@ begin
   Result.Increment := Increment;
 end;
 
-// Units and Claude share a page, Units being a single box. Cloud storage has
-// its own, so the dialog fits a small laptop's screen.
+// The page of its own holds only the units. The rest are pages under it, so
+// each is found in the tree and the dialog fits a small laptop's screen.
 procedure TPreferencesDialog.BuildGeneralPage;
 var
   Group: TGroupBox;
@@ -535,7 +537,8 @@ begin
   FUnitBox.OnChange := @UnitChange;
   AddRow(AddRows(Group), rsPreferencesUnit, FUnitBox);
   AddNote(Group, rsPreferencesUnitNote);
-  BuildClaudeGroup(Host);
+  BuildClaudeGroup(AddChildPage(AppNode, rsPreferencesClaude));
+  FTabNodes[ptAssistants] := AppNode.GetLastChild;
   BuildCloudGroup(AddChildPage(AppNode, rsPreferencesCloud));
   FCloudPage := AppNode.GetLastChild;
   BuildBackupGroup(AppNode);
@@ -1372,7 +1375,7 @@ begin
     if OnCloud then
       Dialog.SelectPage(Dialog.FCloudPage)
     else
-      Dialog.SelectApp(FirstTab);
+      Dialog.SelectTab(FirstTab);
     Dialog.ShowModal;
     Result := Dialog.FSignedIn;
   finally

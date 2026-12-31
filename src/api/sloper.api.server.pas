@@ -253,7 +253,7 @@ const
 
 resourcestring
   rsApiMeasurementsInMemory = 'The measurement file was given as text, so set_measurement cannot change it';
-  rsApiMeasurementsWithheld = 'The user keeps their measurements from assistants (Edit → Preferences → Design); ' +
+  rsApiMeasurementsWithheld = 'The user keeps their measurements from assistants (Edit → Preferences → General → AI Assistants); ' +
     'work from the pattern''s formulas and the measurement keys missing_measurements lists';
   rsApiNotRequest = 'The request must be a JSON-RPC 2.0 object with a method';
   rsApiNoMethod = 'There is no method "%s"';

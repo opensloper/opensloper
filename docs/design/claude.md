@@ -47,7 +47,7 @@ You get an Anthropic API key from the
 account. With your own key, the Claude tab uses the model Claude Opus 5.6.
 
 1. Choose **Assistance → Anthropic API Key…** (**Edit → Preferences →
-   General**) and paste the key into **Anthropic API key**.
+   General → AI Assistants**) and paste the key into **Anthropic API key**.
 2. Choose **Assistance → Ask Claude**, or open the **Claude** tab, type your
    question and press ++enter++ (++shift+enter++ starts a new line), or click
    **Ask**.
@@ -95,8 +95,8 @@ through. It is in two places:
 
 - **Above the question box,** as a list, when there is another one to change
   to.
-- **In Edit → Preferences → General,** always. Under it is what each one still
-  needs.
+- **In Edit → Preferences → General → AI Assistants,** always. Under it is what
+  each one still needs.
 
 Until you choose, your own key is used if there is one, and otherwise the site.
 
@@ -188,7 +188,7 @@ Nothing that could put a name to the measurements is sent:
 The measurement values themselves are sent when Claude asks for them, so it
 can say which measurement a problem comes from or add a missing one. To keep
 them back, turn off **Let AI assistants read the measurements** in
-**Edit → Preferences → General**, or in the web app **Let Claude read the
+**Edit → Preferences → General → AI Assistants**, or in the web app **Let Claude read the
 measurements** under the question box, which lasts until you close the page.
 Claude then cannot read or change them, though it still
 sees the pattern's points and lengths, which are worked out from them. A

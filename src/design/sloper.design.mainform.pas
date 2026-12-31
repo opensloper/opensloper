@@ -716,10 +716,10 @@ begin
   EditPreferencesOn(ptDesign);
 end;
 
-// The key is in Preferences, with the other Claude settings on the General tab
+// The key is in Preferences, on the page for AI assistants
 procedure TMainForm.AssistantKeyClick(Sender: TObject);
 begin
-  EditPreferencesOn(ptGeneral);
+  EditPreferencesOn(ptAssistants);
 end;
 
 // Another app saved the preferences
@@ -2365,7 +2365,7 @@ begin
   if OnCloud then
     Connect
   else
-    EditPreferencesOn(ptGeneral);
+    EditPreferencesOn(ptAssistants);
 end;
 
 // The other windows read it from the settings

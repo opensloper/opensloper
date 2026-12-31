@@ -278,7 +278,7 @@ Built. **Claude uses** chooses what the Claude tabs go through:
 It is one setting, shown in two places:
 
 - **In the Claude tab,** a drop-down list above the question box, when both can be used, or when the one chosen cannot and the other can. When only the one chosen can be used, its name is there as text. With neither, the tab says how to set up a key, and the host too when it offers Claude, with a button that opens Preferences.
-- **In Preferences → General,** beside the key's box, always with both choices. One that cannot be used yet says what it needs. Signing in stays where it is.
+- **In Preferences → General → AI Assistants,** beside the key's box, always with both choices. One that cannot be used yet says what it needs. Signing in stays where it is.
 
 How it behaves:
 
