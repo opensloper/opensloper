@@ -34,6 +34,8 @@ Formulas can use these functions. Angles are in degrees, 0° pointing right and 
 | `ln(value)` | 1 | Natural logarithm; the value must be above 0 |
 | `log10(value)` | 1 | Logarithm to base 10; the value must be above 0 |
 | `bisect(angle, angle)` | 2 | The direction, in degrees, halfway between two directions, the shorter way round |
+| `distance(A, B)` | 2 | How far it is from point A to point B, with no edge needed between them |
+| `direction(A, B)` | 2 | Which way point B is from point A, in degrees from 0 to 360, with 90 up; the points must be in different places |
 
 A value within 0.000001 of a whole number counts as that number, so `ceil(Front.length / 8)` is 10 for a length of 80, however the length was worked out.
 

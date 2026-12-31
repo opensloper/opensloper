@@ -37,6 +37,7 @@ type
   published
     procedure TestMergedName;
     procedure TestUsersMoveToKeptPoint;
+    procedure TestDistanceMovesToKeptPoint;
     procedure TestUserNameIsKept;
     procedure TestKeptIsNotPlacedFromTheOthers;
     procedure TestLineBetweenIsDeleted;
@@ -109,6 +110,21 @@ begin
   AssertEquals('its formula reads M', 'M.x + 5', FPattern.FormulaText(FPattern.FindNode(Reader), 'dx'));
   FPattern.Evaluate;
   AssertPointsNear('placed from M', Vec2(25, 10), TPointObject(FPattern.FindNode(Reader)).Position);
+end;
+
+procedure TTestMergePoints.TestDistanceMovesToKeptPoint;
+var
+  M, N: string;
+  Reader: TPointObject;
+begin
+  M := AddPoint('M', 10, 10).Key;
+  N := AddPoint('N', 12, 10).Key;
+  AddPoint('B', 100, 10);
+  Reader := AddPoint('R', 'distance(N, B)', '0');
+  AssertNotNull(FPattern.LastError, FPattern.MergePoints([M, N]));
+  AssertEquals('distance(M, B)', FPattern.FormulaText(Reader, 'x'));
+  FPattern.Evaluate;
+  AssertPointsNear('from M', Vec2(90, 0), Reader.Position);
 end;
 
 procedure TTestMergePoints.TestUserNameIsKept;

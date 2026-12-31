@@ -543,6 +543,10 @@ begin
           KeepExact(FirstNumber);
           Result := Constant(0);
         end;
+        'distance':
+          Result := Constant(1);
+        'direction':
+          Result := Constant(0);
         'bisect':
         begin
           AddConstraint(Parts[0]);

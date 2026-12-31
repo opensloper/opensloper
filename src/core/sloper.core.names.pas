@@ -40,8 +40,9 @@ type
 
 const
   // Formula functions; names may not use them
-  FORMULA_FUNCTION_NAMES: array[0..21] of string = ('sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sqrt', 'abs',
-    'sign', 'min', 'max', 'sum', 'avg', 'round', 'floor', 'ceil', 'mod', 'exp', 'ln', 'log10', 'bisect');
+  FORMULA_FUNCTION_NAMES: array[0..23] of string = ('sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sqrt', 'abs',
+    'sign', 'min', 'max', 'sum', 'avg', 'round', 'floor', 'ceil', 'mod', 'exp', 'ln', 'log10', 'bisect',
+    'distance', 'direction');
   // Numbers formulas write as a word, in any case; names may not use them either
   FORMULA_CONSTANT_NAMES: array[0..0] of string = ('PI');
 

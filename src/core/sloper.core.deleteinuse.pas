@@ -147,6 +147,10 @@ type
     function Run(const Plan: TDeletePlan): boolean;
   end;
 
+const
+  // distance ( A , B )
+  POINT_CALL_TOKENS = 6;
+
 // The value a formula reads, in the pattern's unit
 function ReferenceValue(Pattern: TPattern; const Ref: TFormulaReference; out Value: double): boolean;
 var
@@ -167,6 +171,73 @@ begin
   else
     Exit(False);
   Result := True;
+end;
+
+// What distance(A, B) or direction(A, B), the shape's node Index, gives now
+function PointCallValue(Pattern: TPattern; Formula: TFormula; const Shape: TFormulaShape; Index: integer; out Value: double): boolean;
+var
+  Names: array[0..1] of string;
+  Side: integer;
+  Node: TEvalNode;
+begin
+  Value := 0;
+  for Side := 0 to 1 do
+  begin
+    Node := Pattern.FindNode(Formula.References[Shape[Shape[Index].Children[Side]].Reference].Id);
+    if not (Node is TPointObject) or (Node.State <> esValid) then
+      Exit(False);
+    Names[Side] := TPointObject(Node).Name;
+  end;
+  Result := Pattern.EvaluateText(Format('%s(%s, %s)', [Shape[Index].FunctionName, Names[0], Names[1]]), Value);
+end;
+
+function IsPointCall(const Item: TFormulaShapeNode): boolean;
+begin
+  Result := (Item.Kind = fsFunction) and IsPointFunction(Item.FunctionName);
+end;
+
+// A doomed point the shape's node Index is given; '' for none
+function DoomedArgument(Doomed: TKeySet; Formula: TFormula; const Shape: TFormulaShape; Index: integer): string;
+var
+  Child: integer;
+begin
+  for Child in Shape[Index].Children do
+  begin
+    Result := Formula.References[Shape[Child].Reference].Id;
+    if Doomed.ContainsKey(Result) then
+      Exit;
+  end;
+  Result := '';
+end;
+
+// The first thing the formula reads that is doomed and has no value to leave
+// in its place; '' when there is none
+function DoomedWithoutValue(Pattern: TPattern; Doomed: TKeySet; Formula: TFormula): string;
+var
+  Ref: TFormulaReference;
+  Shape: TFormulaShape;
+  Index: integer;
+  Value: double;
+  HasPoints: boolean;
+begin
+  HasPoints := False;
+  for Ref in Formula.References do
+    if Ref.Kind = rkPoint then
+      HasPoints := True
+    else if Doomed.ContainsKey(ReferenceKey(Ref)) and not ReferenceValue(Pattern, Ref, Value) then
+      Exit(ReferenceKey(Ref));
+  Result := '';
+  if not HasPoints then
+    Exit;
+  Shape := Formula.Shape;
+  for Index := 0 to High(Shape) do
+    if IsPointCall(Shape[Index]) then
+    begin
+      Result := DoomedArgument(Doomed, Formula, Shape, Index);
+      if (Result <> '') and not PointCallValue(Pattern, Formula, Shape, Index, Value) then
+        Exit;
+    end;
+  Result := '';
 end;
 
 // A number as a formula, without an exponent
@@ -299,8 +370,7 @@ end;
 function TPlanner.DecideStays(Node: TEvalNode; const Read: string; out Reason: string): boolean;
 var
   FieldIndex: integer;
-  Ref: TFormulaReference;
-  Value: double;
+  Missing: string;
   Entry: TPieceEdge;
   Replaced: boolean;
 begin
@@ -334,12 +404,12 @@ begin
     // A replaced point's place stands in for the formulas it had
     if Replaced and (IndexStr(Node.Fields[FieldIndex].Name, MARKER_FIELDS) < 0) then
       Continue;
-    for Ref in Node.Fields[FieldIndex].Formula.References do
-      if FDoomed.ContainsKey(ReferenceKey(Ref)) and not ReferenceValue(FPattern, Ref, Value) then
-      begin
-        Reason := Format(rsDeleteNoValue, [Node.DisplayName, FPattern.FindNode(ReferenceKey(Ref)).DisplayName]);
-        Exit(False);
-      end;
+    Missing := DoomedWithoutValue(FPattern, FDoomed, Node.Fields[FieldIndex].Formula);
+    if Missing <> '' then
+    begin
+      Reason := Format(rsDeleteNoValue, [Node.DisplayName, FPattern.FindNode(Missing).DisplayName]);
+      Exit(False);
+    end;
   end;
   Result := True;
 end;
@@ -448,14 +518,8 @@ end;
 
 // Whether all the field's formula reads that is deleted has a value
 function TApplier.HasValues(Node: TEvalNode; const FieldName: string): boolean;
-var
-  Ref: TFormulaReference;
-  Value: double;
 begin
-  for Ref in Node.Field(FieldName).References do
-    if FDoomed.ContainsKey(ReferenceKey(Ref)) and not ReferenceValue(FPattern, Ref, Value) then
-      Exit(False);
-  Result := True;
+  Result := DoomedWithoutValue(FPattern, FDoomed, Node.Field(FieldName)) = '';
 end;
 
 // The field's formula in stored form, with values for what is deleted
@@ -463,12 +527,31 @@ function TApplier.DetachedText(Node: TEvalNode; const FieldName: string): string
 var
   Formula: TFormula;
   Shape: TFormulaShape;
-  Index, Last, StartPos, Len: integer;
-  Ref: TFormulaReference;
+  Index, Last, StartPos, Len, CallEnd, CallLen: integer;
   Value: double;
   ValueText: string;
 
-// The reference whose token is the last before Limit
+// A point is read by the call it is given to
+  function IsRead(const Item: TFormulaShapeNode): boolean;
+  begin
+    if Item.Kind = fsReference then
+      Result := Formula.References[Item.Reference].Kind <> rkPoint
+    else
+      Result := IsPointCall(Item);
+  end;
+
+  // Whether what the node reads goes, with its value now
+  function Goes(Item: integer; out Now: double): boolean;
+  var
+    Ref: TFormulaReference;
+  begin
+    if IsPointCall(Shape[Item]) then
+      Exit((DoomedArgument(FDoomed, Formula, Shape, Item) <> '') and PointCallValue(FPattern, Formula, Shape, Item, Now));
+    Ref := Formula.References[Shape[Item].Reference];
+    Result := FDoomed.ContainsKey(ReferenceKey(Ref)) and ReferenceValue(FPattern, Ref, Now);
+  end;
+
+  // The reference, or call on points, whose token is the last before Limit
   function LastReference(Limit: integer): integer;
   var
     Candidate, Best, CandidatePos, CandidateLen: integer;
@@ -476,7 +559,7 @@ var
     Result := -1;
     Best := 0;
     for Candidate := 0 to High(Shape) do
-      if (Shape[Candidate].Kind = fsReference) and Formula.StoredTokenSpan(Shape[Candidate].Token, CandidatePos, CandidateLen) and
+      if IsRead(Shape[Candidate]) and Formula.StoredTokenSpan(Shape[Candidate].Token, CandidatePos, CandidateLen) and
         (CandidatePos < Limit) and (CandidatePos > Best) then
       begin
         Best := CandidatePos;
@@ -494,9 +577,10 @@ begin
   while Index >= 0 do
   begin
     Formula.StoredTokenSpan(Shape[Index].Token, StartPos, Len);
-    Ref := Formula.References[Shape[Index].Reference];
-    if FDoomed.ContainsKey(ReferenceKey(Ref)) and ReferenceValue(FPattern, Ref, Value) then
+    if Goes(Index, Value) then
     begin
+      if IsPointCall(Shape[Index]) and Formula.StoredTokenSpan(Shape[Index].Token + POINT_CALL_TOKENS - 1, CallEnd, CallLen) then
+        Len := CallEnd + CallLen - StartPos;
       ValueText := NumberText(Value, VALUE_DECIMALS);
       // A minus among other terms, or under a power
       if StartsStr('-', ValueText) and (Length(Shape) > 1) then

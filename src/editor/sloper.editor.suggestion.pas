@@ -334,7 +334,7 @@ begin
       for Ref in Formula.References do
       begin
         Key := ReferenceKey(Ref);
-        if (Ref.Kind <> rkObject) or not Seen.Add(Key) then
+        if not (Ref.Kind in [rkObject, rkPoint]) or not Seen.Add(Key) then
           Continue;
         if Count = Length(Result) then
           SetLength(Result, Max(8, 2 * Count));

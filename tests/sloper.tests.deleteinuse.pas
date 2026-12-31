@@ -53,6 +53,9 @@ type
     procedure TestDetachChain;
     procedure TestDetachChainKeepsFormulas;
     procedure TestDetachChainKeepsConditions;
+    procedure TestDetachDistance;
+    procedure TestDetachDirectionless;
+    procedure TestDeleteTakesDistanceUsers;
     procedure TestDetachChainThroughTwo;
     procedure TestDetachPolarBase;
     procedure TestDetachToFree;
@@ -81,7 +84,7 @@ type
 implementation
 
 uses
-  SysUtils, StrUtils, Sloper.Core.Note, Sloper.Core.PatternFile, Sloper.Core.PieceDetect, Sloper.Core.Seam, Sloper.Core.Transform,
+  SysUtils, StrUtils, Sloper.Core.EvalTypes, Sloper.Core.Note, Sloper.Core.PatternFile, Sloper.Core.PieceDetect, Sloper.Core.Seam, Sloper.Core.Transform,
   Sloper.Core.Units;
 
 procedure TTestDeleteInUse.SetUp;
@@ -340,6 +343,47 @@ begin
   AssertEquals('(#w > 1 ? 10 : 20) + 5', FPattern.FormulaText(FPattern.FindNode(C), 'dx'));
   AssertEquals('3 + (-#w<1?1:2)', FPattern.FormulaText(FPattern.FindNode(C), 'dy'));
   AssertAt('C', C, 15, 4);
+end;
+
+// The whole call becomes its value; a call on points that stay is kept
+procedure TTestDeleteInUse.TestDetachDistance;
+var
+  A, B, C, D: string;
+begin
+  A := AddPoint('A', 0, 0).Key;
+  B := AddPoint('B', 30, 40).Key;
+  C := AddPoint('C', 0, -60).Key;
+  D := Off('D', A, '1 + distance( A , B ) * 2', 'direction(A, C) + distance(A, C) + B.x');
+  Apply([B], iuDetach);
+  AssertEquals('1 + 50 * 2', FPattern.FormulaText(FPattern.FindNode(D), 'dx'));
+  AssertEquals('direction(A, C) + distance(A, C) + 30', FPattern.FormulaText(FPattern.FindNode(D), 'dy'));
+  AssertAt('D', D, 101, 180);
+  AssertNotNull(FPattern.FindNode(C));
+end;
+
+// With both in one place there is no value to leave
+procedure TTestDeleteInUse.TestDetachDirectionless;
+var
+  B: string;
+  Point: TFreePoint;
+begin
+  AddPoint('A', 0, 0);
+  B := AddPoint('B', 0, 0).Key;
+  Point := AddPoint('C', 'direction(A, B)', '0');
+  FPattern.Evaluate;
+  AssertTrue('an error, not a crash', Point.State = esError);
+  AssertRefusedPlan([B], iuDetach, Format(rsDeleteNoValue, ['C', 'B']));
+end;
+
+procedure TTestDeleteInUse.TestDeleteTakesDistanceUsers;
+var
+  B, C: string;
+begin
+  AddPoint('A', 0, 0);
+  B := AddPoint('B', 30, 40).Key;
+  C := AddPoint('C', 'distance(A, B)', '0').Key;
+  Apply([B], iuDelete);
+  AssertGone([B, C]);
 end;
 
 procedure TTestDeleteInUse.TestDetachChainThroughTwo;

@@ -57,6 +57,7 @@ type
     procedure TestChosenNumbers;
     procedure TestNewerFunctions;
     procedure TestRoundingSurvivesConversion;
+    procedure TestPointFunctions;
     // A measurement exactly on a limit stays on the same side of it
     procedure TestLimitSurvivesConversion;
     procedure TestConvertedNumber;
@@ -289,6 +290,19 @@ begin
   Convert(Ord(muInch));
   AssertNear('nothing left over', 1.18 * 25.4, A.Position.X);
   AssertNear('still a multiple', 720, A.Position.Y, 0.001);
+end;
+
+procedure TTestUnitConvert.TestPointFunctions;
+var
+  A: TPointObject;
+begin
+  AddPoint('P', '0', '0');
+  AddPoint('Q', '300', '400');
+  A := AddPoint('A', 'distance(P, Q) + 5', '@waist * (direction(P, Q) + 6) / 360');
+  AssertEquals('a length', '5:1', Roles(A, 'x'));
+  AssertEquals('an angle', '6:0 360:0', Roles(A, 'y'));
+  Convert(Ord(muCentimetre));
+  AssertNear('in cm', 505, A.Position.X, 0.001);
 end;
 
 procedure TTestUnitConvert.TestChosenNumbers;

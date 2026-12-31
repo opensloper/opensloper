@@ -66,7 +66,8 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.Core.Names, Sloper.Core.Variables, Sloper.Core.Draft, Sloper.Core.FormulaLexer,
+  SysUtils, Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.Core.Names, Sloper.Core.Variables, Sloper.Core.Draft,
+  Sloper.Core.Formula, Sloper.Core.FormulaLexer,
   Sloper.Core.Drag, Sloper.Core.Units, Sloper.Editor.ObjectList, Math;
 
 const
@@ -194,6 +195,58 @@ begin
   end;
 end;
 
+// Whether a word at WordStart is a point given to distance or direction
+function IsPointArgument(const Text: string; WordStart: integer): boolean;
+var
+  Position, Upto: integer;
+
+  procedure SkipSpaces;
+  begin
+    while (Position > 0) and (Text[Position] = ' ') do
+      Dec(Position);
+  end;
+
+  // Back over a point's name, one of a repeat's with its [3]
+  procedure SkipName;
+  begin
+    SkipSpaces;
+    while (Position > 0) and (IsWordChar(Text[Position]) or (Text[Position] in ['[', ']'])) do
+      Dec(Position);
+    SkipSpaces;
+  end;
+
+begin
+  Position := WordStart;
+  SkipSpaces;
+  if (Position > 0) and (Text[Position] = ',') then
+  begin
+    Dec(Position);
+    SkipName;
+  end;
+  if (Position = 0) or (Text[Position] <> '(') then
+    Exit(False);
+  Dec(Position);
+  SkipSpaces;
+  Upto := Position;
+  SkipName;
+  Result := IsPointFunction(Trim(Copy(Text, Position + 1, Upto - Position)));
+end;
+
+procedure AddPoints(var Found: TFoundItems; Pattern: TPattern; Node: TEvalNode);
+var
+  Index: integer;
+  DraftObject: TDraftObject;
+begin
+  if Node is TVariable then
+    Exit;
+  for Index := 0 to Pattern.ObjectCount - 1 do
+  begin
+    DraftObject := Pattern.Objects[Index];
+    if (DraftObject is TPointObject) and (DraftObject <> Node) then
+      AddItem(Found, DraftObject.DisplayName, DraftObject.DisplayName, TypeCaption(DraftObject));
+  end;
+end;
+
 // What a bare word can be. An object's dot goes in with it, and a function's bracket.
 procedure AddBareWordItems(var Found: TFoundItems; Pattern: TPattern; Node: TEvalNode);
 var
@@ -211,7 +264,9 @@ begin
   AddVariables(Found, Pattern, Node, '#');
   AddMeasurements(Found, Pattern, '@');
   for FunctionName in FORMULA_FUNCTION_NAMES do
-    AddItem(Found, FunctionName, FunctionName + '(', rsCompletionFunction);
+    // A variable cannot read the drawing
+    if not (Node is TVariable) or not IsPointFunction(FunctionName) then
+      AddItem(Found, FunctionName, FunctionName + '(', rsCompletionFunction);
   for ConstantName in FORMULA_CONSTANT_NAMES do
     AddItem(Found, ConstantName, ConstantName, rsCompletionConstant);
 end;
@@ -289,7 +344,9 @@ begin
         AddProperties(Found, Owner, Pattern.Units);
     end;
     else
-      if (CaretWord <> '') or Explicit then
+      if IsPointArgument(Text, WordStart) and ((CaretWord <> '') or Explicit) then
+        AddPoints(Found, Pattern, Node)
+      else if (CaretWord <> '') or Explicit then
         AddBareWordItems(Found, Pattern, Node);
   end;
 

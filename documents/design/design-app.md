@@ -49,6 +49,13 @@ A small recursive-descent parser of our own (`Sloper.Core.Formula`, on `Sloper.C
 
 **Syntax.** Numbers with `.` and an optional unit (`2in`), `+ - * /`, `^` (right-associative, tighter than unary minus, so `-2^2 = -4`), brackets, comparisons and conditions, the constant `PI` (in any letter case), the functions on the generated Formula functions page, and references `@measurement`, `#variable`, `Object.property`, `Repeat[index].property`. Angles are degrees.
 
+**Points in formulas.** `distance(A, B)` and `direction(A, B)` are the only functions that take points (`POINT_FUNCTIONS`).
+
+- A point is named alone there, and stored as `{12}` with no property. Anywhere else a name with no property is an error, and `{12}` is a variable.
+- It is a reference of its own kind, `rkPoint`, so order, circles, renaming, merging and pasting work as for a property.
+- `direction` is 0 to 360, as a line's `.angle` is. Two points in the same place are an error.
+- When a point is deleted and what reads it is kept, the whole call becomes its value, not the point alone.
+
 **Rounding.** `round`, `floor`, `ceil`, `mod` and `sign` count a value within `COMPARE_TOLERANCE` of a whole number as that number, as comparisons do. A worked-out length of 79.9999999999 so holds ten eights, not nine. `round` goes half away from zero, and its step must be above 0. `mod` has the divisor's sign, so an angle wraps to 0–360.
 
 **Conditions** are written as Seamly2D writes them, `@hip > 100 ? 3 : 2`, with `<` `>` `<=` `>=` `==` `!=` `&&` `||`.

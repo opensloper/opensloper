@@ -96,6 +96,9 @@ type
     procedure TestLogarithms;
     procedure TestNewFunctionErrors;
     procedure TestPi;
+    procedure TestDistanceAndDirection;
+    procedure TestPointsStoredById;
+    procedure TestPointErrors;
     procedure TestBisect;
     procedure TestFunctionNamesIgnoreCase;
     procedure TestMeasurementsAndVariables;
@@ -607,6 +610,48 @@ begin
   AssertEvalError('floor(10^400)', rsFormulaNotANumber);
   AssertParseError('round(1, 2, 3)', Format(rsFormulaArgCountRange, ['round', 1, 2]), 1);
   AssertParseError('sum(1)', Format(rsFormulaArgCountAtLeast, ['sum', 2]), 1);
+end;
+
+// B is 100 across and 50 down from A
+procedure TTestFormula.TestDistanceAndDirection;
+begin
+  AssertValue('distance(A, B)', Sqrt(12500));
+  AssertValue('distance( b , a ) * 2 + 1', 2 * Sqrt(12500) + 1);
+  AssertValue('distance(A, A)', 0);
+  AssertValue('direction(B, A)', 153.434948822922);
+  AssertValue('direction(A, B)', 333.434948822922);
+  AssertValue('atan2(-(B.y - A.y), B.x - A.x) + 360 - direction(A, B)', 0);
+  AssertEvalError('direction(A, A)', rsFormulaSamePlace);
+end;
+
+procedure TTestFormula.TestPointsStoredById;
+var
+  Stored: string;
+  Value: double;
+begin
+  AssertTrue(FFormula.Parse('distance(A, B) - A.x + max(#dart, direction(B, A))', FResolver));
+  Stored := FFormula.StoredText;
+  AssertEquals('distance({1}, {2}) - {1}.x + max({5}, direction({2}, {1}))', Stored);
+  AssertEquals('two points, a property and a variable', 4, Length(FFormula.References));
+  AssertTrue(FFormula.ParseStored(Stored));
+  AssertTrue(FFormula.ErrorMessage, FFormula.Evaluate(FContext, Value));
+  FResolver.Objects.Values['1'] := 'Neck';
+  AssertEquals('distance(Neck, B) - Neck.x + max(#dart, direction(B, Neck))', FFormula.DisplayText(FResolver));
+end;
+
+procedure TTestFormula.TestPointErrors;
+begin
+  AssertParseError('distance(A, Line_A_B)', Format(rsFormulaNotAPoint, ['Line_A_B']), 13);
+  AssertParseError('distance(A, Nobody)', Format(rsFormulaUnknownName, ['Nobody']), 13);
+  AssertParseError('distance(A.x, B)', Format(rsFormulaNeedsPoints, ['distance']), 10);
+  AssertParseError('direction(12, B)', Format(rsFormulaNeedsPoints, ['direction']), 11);
+  AssertParseError('distance(A)', Format(rsFormulaArgCount, ['distance', 2]), 1);
+  AssertParseError('distance(A, B, A)', Format(rsFormulaArgCount, ['distance', 2]), 1);
+  AssertParseError('distance(A, B + 1)', Format(rsFormulaNeedsPoints, ['distance']), 15);
+  AssertParseError('distance(A, B', rsFormulaExpectedClose, 14);
+  AssertParseError('distance(', Format(rsFormulaNeedsPoints, ['distance']), 10);
+  AssertParseError('max(A, B)', Format(rsFormulaNeedsProperty, ['A', 'A', 'A']), 5);
+  AssertParseError('distance(A, B) + A', Format(rsFormulaNeedsProperty, ['A', 'A', 'A']), 18);
 end;
 
 procedure TTestFormula.TestPi;

@@ -178,8 +178,10 @@ begin
         Refuse(Format(rsUnitCheckFunction, [SuffixText(Formula, Parts[0].SuffixToken), Name]), Parts[0].SuffixToken);
       Result := KnownPower(0, Combined.SuffixToken);
     end;
-    'sign':
+    'sign', 'direction':
       Result := KnownPower(0, -1);
+    'distance':
+      Result := KnownPower(1, -1);
     'bisect':
     begin
       for Index := 0 to High(Parts) do

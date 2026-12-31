@@ -38,7 +38,8 @@ uses
   Sloper.Core.FormulaLexer;
 
 type
-  TReferenceKind = (rkMeasurement, rkVariable, rkObject);
+  // rkPoint: a point given to distance or direction, which has no property
+  TReferenceKind = (rkMeasurement, rkVariable, rkObject, rkPoint);
 
   // Something a formula reads. Id is the measurement key, variable ID or
   // object ID; Prop is the object property, as CanonicalProperty gives it.
@@ -86,6 +87,8 @@ type
 
 // Every function, in the order they are listed
 function FormulaFunctions: TFormulaFunctionInfoArray;
+// Whether the function takes points, written by name alone, and not values
+function IsPointFunction(const Name: string): boolean;
 // Text, in either form, as a term another formula can add to: in brackets
 // when it is a condition or compares, which bind looser than + and -
 function FormulaTerm(const Text: string): string;
@@ -205,6 +208,9 @@ resourcestring
   rsFormulaNoValue = 'No value for %s';
   rsFormulaDivideByZero = 'Division by zero';
   rsFormulaSqrtNegative = 'Square root of a negative number';
+  rsFormulaNeedsPoints = '%0:s() takes two points by name, such as %0:s(A, B)';
+  rsFormulaNotAPoint = '"%s" is not a point';
+  rsFormulaSamePlace = 'direction() needs two points in different places';
   rsFormulaBisectOpposite = 'bisect() has no direction halfway between opposite angles';
   rsFormulaOutOfDomain = '%s() needs a value from -1 to 1';
   rsFormulaNeedsPositive = '%s() needs a value above 0';
@@ -233,6 +239,8 @@ resourcestring
   rsFunctionLn = 'Natural logarithm; the value must be above 0';
   rsFunctionLog10 = 'Logarithm to base 10; the value must be above 0';
   rsFunctionBisect = 'The direction, in degrees, halfway between two directions, the shorter way round';
+  rsFunctionDistance = 'How far it is from point A to point B, with no edge needed between them';
+  rsFunctionDirection = 'Which way point B is from point A, in degrees from 0 to 360, with 90 up; the points must be in different places';
 
 implementation
 
@@ -241,22 +249,25 @@ uses
 
 type
   TFormulaFunction = (ffSin, ffCos, ffTan, ffAsin, ffAcos, ffAtan, ffAtan2, ffSqrt, ffAbs, ffSign, ffMin, ffMax, ffSum, ffAvg,
-    ffRound, ffFloor, ffCeil, ffMod, ffExp, ffLn, ffLog10, ffBisect);
+    ffRound, ffFloor, ffCeil, ffMod, ffExp, ffLn, ffLog10, ffBisect, ffDistance, ffDirection);
 
 const
+  // Their arguments are points, written by name alone
+  POINT_FUNCTIONS = [ffDistance, ffDirection];
   FUNCTION_NAMES: array[TFormulaFunction] of string = ('sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sqrt', 'abs',
-    'sign', 'min', 'max', 'sum', 'avg', 'round', 'floor', 'ceil', 'mod', 'exp', 'ln', 'log10', 'bisect');
+    'sign', 'min', 'max', 'sum', 'avg', 'round', 'floor', 'ceil', 'mod', 'exp', 'ln', 'log10', 'bisect',
+    'distance', 'direction');
   // Minimum and maximum number of arguments; -1 means no maximum
-  FUNCTION_MIN_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 2);
-  FUNCTION_MAX_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 1, 2, 1, 1, 1, -1, -1, -1, -1, 2, 1, 1, 2, 1, 1, 1, 2);
+  FUNCTION_MIN_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2);
+  FUNCTION_MAX_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 1, 2, 1, 1, 1, -1, -1, -1, -1, 2, 1, 1, 2, 1, 1, 1, 2, 2, 2);
   FUNCTION_DESCRIPTIONS: array[TFormulaFunction] of string = (rsFunctionSin, rsFunctionCos, rsFunctionTan, rsFunctionAsin,
     rsFunctionAcos, rsFunctionAtan, rsFunctionAtan2, rsFunctionSqrt, rsFunctionAbs, rsFunctionSign, rsFunctionMin, rsFunctionMax,
     rsFunctionSum, rsFunctionAvg, rsFunctionRound, rsFunctionFloor, rsFunctionCeil, rsFunctionMod, rsFunctionExp, rsFunctionLn,
-    rsFunctionLog10, rsFunctionBisect);
+    rsFunctionLog10, rsFunctionBisect, rsFunctionDistance, rsFunctionDirection);
   // Not translated: they read as part of a formula
   FUNCTION_ARGUMENT_NAMES: array[TFormulaFunction] of string = ('angle', 'angle', 'angle', 'value', 'value', 'value', 'dy, dx',
     'value', 'value', 'value', 'a, b, ...', 'a, b, ...', 'a, b, ...', 'a, b, ...', 'value, step', 'value', 'value', 'value, divisor',
-    'value', 'value', 'value', 'angle, angle');
+    'value', 'value', 'value', 'angle, angle', 'A, B', 'A, B');
   // Below this length, the two directions added together are taken as
   // opposite, with no direction halfway between them
   BISECT_TOLERANCE = 1e-9;
@@ -317,6 +328,8 @@ type
   end;
 
   TFunctionNode = class(TFormulaNode)
+  private
+    function EvalPoints(Formula: TFormula; Context: TFormulaContext): double;
   public
     Func: TFormulaFunction;
     Args: array of TFormulaNode;
@@ -350,6 +363,7 @@ type
     function ParseUnary: TFormulaNode;
     function ParsePower: TFormulaNode;
     function ParsePrimary: TFormulaNode;
+    function ParsePoint(Func: TFormulaFunction): TFormulaNode;
     function ParseFunction: TFormulaNode;
     procedure Error(const Msg: string);
   public
@@ -390,7 +404,7 @@ function ReferenceStoredText(const Ref: TFormulaReference): string;
 begin
   case Ref.Kind of
     rkMeasurement: Result := '@' + Ref.Id;
-    rkVariable: Result := '{' + Ref.Id + '}';
+    rkVariable, rkPoint: Result := '{' + Ref.Id + '}';
     rkObject: Result := '{' + Ref.Id + '}.' + Ref.Prop;
   end;
 end;
@@ -571,12 +585,36 @@ begin
     Result := Value - Whole * Divisor;
 end;
 
+// distance and direction: Args are the two points
+function TFunctionNode.EvalPoints(Formula: TFormula; Context: TFormulaContext): double;
+var
+  Index: integer;
+  Ref: TFormulaReference;
+  X, Y: array[0..1] of double;
+begin
+  for Index := 0 to 1 do
+  begin
+    Ref := Formula.FReferences[TReferenceNode(Args[Index]).Index];
+    if not Context.PropertyValue(Ref.Id, 'x', X[Index]) or not Context.PropertyValue(Ref.Id, 'y', Y[Index]) then
+      raise EFormulaError.Create(Format(rsFormulaNoValue, [ReferenceStoredText(Ref)]), Args[Index].Token);
+  end;
+  Result := Hypot(X[1] - X[0], Y[1] - Y[0]);
+  if Func = ffDistance then
+    Exit;
+  if Result <= COMPARE_TOLERANCE then
+    raise EFormulaError.Create(rsFormulaSamePlace, Token);
+  // y is down, and 90 degrees points up
+  Result := NormalizeAngle(RadToDeg(ArcTan2(Y[0] - Y[1], X[1] - X[0])));
+end;
+
 function TFunctionNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
 var
   Values: array of double;
   Index: integer;
   SumX, SumY: double;
 begin
+  if Func in POINT_FUNCTIONS then
+    Exit(EvalPoints(Formula, Context));
   Values := nil;
   SetLength(Values, Length(Args));
   for Index := 0 to High(Args) do
@@ -899,6 +937,23 @@ begin
   end;
 end;
 
+// A point named alone, as an argument of distance or direction
+function TFormulaParser.ParsePoint(Func: TFormulaFunction): TFormulaNode;
+begin
+  if (FPos > High(FTokens)) or not (FTokens[FPos].Kind in [ftName, ftIdRef]) or (FTokens[FPos].Prop <> '') or (FTokenRefs[FPos] < 0) then
+    Error(Format(rsFormulaNeedsPoints, [FUNCTION_NAMES[Func]]));
+  Result := TReferenceNode.Create;
+  Result.Token := FPos;
+  TReferenceNode(Result).Index := FTokenRefs[FPos];
+  Inc(FPos);
+  // Anything after it but the next point, as in distance(A + 1, B)
+  if (FPos <= High(FTokens)) and not AtOp(',') and not AtOp(')') then
+  begin
+    FreeAndNil(Result);
+    Error(Format(rsFormulaNeedsPoints, [FUNCTION_NAMES[Func]]));
+  end;
+end;
+
 function TFormulaParser.ParseFunction: TFormulaNode;
 var
   Node: TFunctionNode;
@@ -920,7 +975,10 @@ begin
       ArgCount := Length(Node.Args);
       SetLength(Node.Args, ArgCount + 1);
       Node.Args[ArgCount] := nil;
-      Node.Args[ArgCount] := ParseExpr;
+      if Func in POINT_FUNCTIONS then
+        Node.Args[ArgCount] := ParsePoint(Func)
+      else
+        Node.Args[ArgCount] := ParseExpr;
       Node.Depth := Max(Node.Depth, Node.Args[ArgCount].Depth);
       if not AtOp(',') then
         Break;
@@ -1020,6 +1078,16 @@ var
     Seen.Add(SeenKey, Result);
   end;
 
+  // Whether the token is where distance and direction have a point: after the
+  // function's bracket, or after a point there and a comma
+  function InPointPlace(TokenIndex: integer): boolean;
+  begin
+    while (TokenIndex > 2) and (Tokens[TokenIndex - 1].Kind = ftOperator) and (Tokens[TokenIndex - 1].Op = ',') do
+      Dec(TokenIndex, 2);
+    Result := (TokenIndex >= 2) and (Tokens[TokenIndex - 1].Kind = ftOperator) and (Tokens[TokenIndex - 1].Op = '(') and
+      (Tokens[TokenIndex - 2].Kind = ftName) and IsPointFunction(Tokens[TokenIndex - 2].Name);
+  end;
+
   // Resolves names; False with the error set when one is unknown
   function CollectReferences: boolean;
   var
@@ -1065,7 +1133,9 @@ var
         end;
         ftIdRef:
         begin
-          if Tokens[TokenIndex].Prop = '' then
+          if (Tokens[TokenIndex].Prop = '') and InPointPlace(TokenIndex) then
+            Ref.Kind := rkPoint
+          else if Tokens[TokenIndex].Prop = '' then
             Ref.Kind := rkVariable
           else
             Ref.Kind := rkObject;
@@ -1079,6 +1149,16 @@ var
             Name := Tokens[TokenIndex].Name;
             if Form = ffStored then
               Exit(Fail(rsFormulaNamesNotIds, Tokens[TokenIndex].Pos));
+            if InPointPlace(TokenIndex) and Resolver.ResolveObject(Name, Id) then
+            begin
+              // Only points have a place across
+              if not Resolver.ResolveProperty(Id, 'x', Prop) then
+                Exit(Fail(Format(rsFormulaNotAPoint, [Name]), Tokens[TokenIndex].Pos));
+              Ref.Kind := rkPoint;
+              Ref.Id := Id;
+              FTokenRefs[TokenIndex] := AddReference(Ref);
+              Continue;
+            end;
             if Resolver.ResolveObject(Name, Id) then
               Exit(Fail(Format(rsFormulaNeedsProperty, [Name, Name, Name]), Tokens[TokenIndex].Pos));
             if Resolver.ResolveVariable(Name, Id) then
@@ -1234,6 +1314,11 @@ begin
             Piece := Name + '.' + Ref.Prop
           else
             Piece := ReferenceStoredText(Ref);
+        rkPoint:
+          if Resolver.ObjectName(Ref.Id, Name) then
+            Piece := Name
+          else
+            Piece := ReferenceStoredText(Ref);
       end;
     end
     else
@@ -1278,6 +1363,13 @@ begin
   if Node is TNegateNode then
     Node := TNegateNode(Node).Operand;
   Result := FTokens[Node.Token].Suffix;
+end;
+
+function IsPointFunction(const Name: string): boolean;
+var
+  Func: TFormulaFunction;
+begin
+  Result := FindFunction(Name, Func) and (Func in POINT_FUNCTIONS);
 end;
 
 function FormulaFunctions: TFormulaFunctionInfoArray;
