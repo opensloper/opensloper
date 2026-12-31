@@ -22,7 +22,7 @@ Agreed, but not built.
 
 **Design app**
 
-- **Importing Seamly2D patterns** (#599): planned in [Importing Seamly2D patterns](seamly-import.md), in eight steps.
+- **Importing Seamly2D patterns** (#607): planned in [Importing Seamly2D patterns](seamly-import.md), in eight steps. The first, formulas and names, is built.
 
 **Publish app**
 

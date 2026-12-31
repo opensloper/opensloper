@@ -1,6 +1,6 @@
 # Importing Seamly2D patterns
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #599), not built. The formulas it needs are built: see [Design app](design-app.md).
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #607). Only the first of its [steps](#steps) is built. What our own formulas needed for it is built too: see [Design app](design-app.md).
 
 A user opens a Seamly2D pattern (`.sm2d`, or the older `.val`) and gets an OpenSloper pattern that still follows the measurements. Nothing is flattened to fixed coordinates. What cannot be carried over is listed.
 
@@ -104,9 +104,13 @@ The formulas are read as Seamly2D reads them and written in ours. They are never
 | `Spl_A_B`, `SplPath_A_B`, `Arc_A` | The edge's `.length` |
 | `Angle1Spl_A_B`, `RadiusArc_A` and the like | The edge's `.angle1`, `.angle2`, `.radius` |
 | `C1LengthSpl_A_B` | The curve's handle length formula, written out: ours has no such property |
+| `SplPath_A_B_Seg_4`, one part of a curve path | To settle in step 3: ours has only the whole length. Five formulas in two patterns |
 | `sinD(x)`, `asinD(x)` | `sin(x)`, `asin(x)` |
 | `sin(x)`, `atan(x)`, in radians | `sin(x * 180 / PI)`, `atan(x) * PI / 180` |
-| `fmod`, `rint` | `mod`, `round`. They differ from ours for negative numbers |
+| `fmod(x; y)` | `sign(x) * mod(abs(x), abs(y))`, as the two differ for negative numbers |
+| `rint` | `round`. They differ only for a negative half: `rint(-2.5)` is -2, and ours is -3 |
+| `max(a; b)` | `max(a, b)`. With one value, the value itself, as ours takes two or more |
+| `a < b < c` | `(a < b) < c`, which is how theirs works it out |
 | `log2`, the hyperbolic functions, `degTorad`, `radTodeg`, `_e` | Written out with `ln`, `exp` and `PI` |
 
 - A number is in the pattern's unit in both programs, and we have the same units: mm, cm and in.
@@ -124,7 +128,9 @@ Ours are letters, digits and underscore, and `a` is the same as `A`. Three thing
 | `a` and `A` both used | 2 patterns | The same |
 
 - Writing names in Latin letters is for now. Allowing any alphabet belongs with translating the apps (see [Open items](open-items.md)), and the import then keeps such names as they are.
-- A letter with no Latin match gives the next automatic name.
+- Latin letters with accents, Greek, Cyrillic and Armenian ones have a match. A letter with none is left out. A name with none at all is `P`, `P2` and so on.
+- Any other character, as in `A'`, becomes an underscore.
+- A name that can stay does, even when an earlier one would become the same: with `А` in Cyrillic and `A` in Latin letters, the Latin one keeps its name.
 - Names of functions and `PI` are numbered as when any pattern opens.
 - Formulas hold IDs, so a changed name breaks nothing.
 - A curve is given its Seamly2D name, `Spl_A_B`, so the user finds it.
@@ -190,7 +196,7 @@ The import ends with a report, in the form the measurement import has. It lists:
 
 Each is one pull request.
 
-1. Formulas and names, with their tests. Nothing to see yet.
+1. Formulas and names, with their tests. Nothing to see yet. **Built.**
 2. Points and lines, measurements, the report, and the CLI and API. Something to try.
 3. Curves, cuts, arcs and transforms.
 4. Pieces.

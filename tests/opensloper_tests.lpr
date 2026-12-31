@@ -110,6 +110,7 @@ uses
   Sloper.Tests.MeasurementDocument,
   Sloper.Tests.Catalogue,
   Sloper.Tests.SeamlyFormat,
+  Sloper.Tests.SeamlyPattern,
   Sloper.Tests.Arrange,
   Sloper.Tests.RepeatPoints,
   Sloper.Tests.PatternUnits,
