@@ -26,7 +26,6 @@ Agreed, but not built.
 
 **Publish app**
 
-- **`set_output` as the Output tab**: the layout server's `set_output` (the assistant and the API) should change the output through `TLayoutDocument.ChangeOutput`, as the desktop and web Output tabs do, so it also resets the pages left out and takes a material's size.
 - **True-shape material needed**: the estimate still packs bounding boxes; nesting needs its fold halves and mirrored pairs as shapes.
 - **Raising the publish window on Wayland** (#59), which needs an `xdg-activation` token Qt 5 cannot use.
 

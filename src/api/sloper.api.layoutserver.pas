@@ -35,6 +35,8 @@ type
   private
     FDocument: TLayoutDocument;
     FChangePrefix: string;
+    // Refused while a change of the user's is open, as during a drag
+    procedure RefuseWhileBusy;
     procedure BeginChange(const Description: string);
     procedure EndChange;
     function PlacementIndex(Params: TJSONObject): integer;
@@ -107,7 +109,8 @@ resourcestring
   rsLayoutPack = 'Arranges every placed piece close together for the output, as the window''s Pack does.';
   rsLayoutPackReturns = '`done`, and `reason` when it could not; `count` packed, `leftOut` that did not fit and were set ' +
     'below the sheet, and `pages` for tiled output';
-  rsLayoutSetOutput = 'Changes the output settings; what is left out stays as it is.';
+  rsLayoutSetOutput = 'Changes the output settings; what is left out stays as it is, except that choosing a material, or ' +
+    'the kind material, takes that material''s size.';
   rsLayoutKind = 'tiled: pages of paper; large: one sheet off a roll; projector; material: the material itself';
   rsLayoutPaper = 'For tiled output, the paper by name, such as A4, A3 or Letter';
   rsLayoutMargin = 'For tiled output, the margin round each page, mm';
@@ -283,10 +286,15 @@ begin
   FDocument := ADocument;
 end;
 
-procedure TLayoutApiServer.BeginChange(const Description: string);
+procedure TLayoutApiServer.RefuseWhileBusy;
 begin
   if FDocument.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsLayoutBusy);
+end;
+
+procedure TLayoutApiServer.BeginChange(const Description: string);
+begin
+  RefuseWhileBusy;
   FDocument.BeginChange(FChangePrefix + Description);
 end;
 
@@ -564,10 +572,12 @@ end;
 function TLayoutApiServer.DoSetOutput(Params: TJSONObject): TJSONData;
 var
   Output: TLayoutOutput;
-  Paper: string;
+  Given: TMaterialValues;
+  Paper, Reason: string;
   Width, Height, Value: double;
 begin
   Output := FDocument.Layout.Output;
+  Given := [];
   if Assigned(Params.Find('kind')) then
     Output.Kind := TOutputKind(ChoiceParam(Params, 'kind', KIND_NAMES));
   Paper := OptionalString(Params, 'paper');
@@ -585,20 +595,27 @@ begin
   if OptionalNumber(Params, 'overlap', Value) then
     Output.Tiles.Overlap := Max(0, Value);
   PositiveParam(Params, 'rollWidth', Output.RollWidth);
-  PositiveParam(Params, 'materialWidth', Output.MaterialWidth);
+  if PositiveParam(Params, 'materialWidth', Output.MaterialWidth) then
+    Include(Given, mvWidth);
   if OptionalNumber(Params, 'materialLength', Value) then
+  begin
     Output.MaterialLength := Max(0, Value);
+    Include(Given, mvLength);
+  end;
   if Assigned(Params.Find('allowTurns')) then
+  begin
     Output.AllowTurns := BooleanParam(Params, 'allowTurns');
+    Include(Given, mvAllowTurns);
+  end;
   if Assigned(Params.Find('material')) then
     Output.Material := RequireString(Params, 'material');
   if Assigned(Params.Find('marks')) then
     Output.Marks := TLayoutMarks(ChoiceParam(Params, 'marks', MARKS_NAMES));
   if Assigned(Params.Find('fill')) then
     Output.Fill := TLayoutFill(ChoiceParam(Params, 'fill', FILL_NAMES));
-  BeginChange(rsLayoutChangeOutput);
-  FDocument.Layout.Output := Output;
-  EndChange;
+  RefuseWhileBusy;
+  if not FDocument.ChangeOutputStep(Output, Given, FChangePrefix + rsLayoutChangeOutput, Reason) then
+    raise EApiError.Create(RPC_REFUSED, Reason);
   Result := OutputJSON(FDocument.Layout);
 end;
 

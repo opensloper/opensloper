@@ -30,6 +30,10 @@ uses
   Classes, SysUtils, Sloper.Core.TextHistory, Sloper.Output.Layout, Sloper.Core.PatternSources;
 
 type
+  // What a layout's output takes from its material
+  TMaterialValue = (mvWidth, mvLength, mvAllowTurns);
+  TMaterialValues = set of TMaterialValue;
+
   TLayoutDocument = class
   private
     FLayout: TLayout;
@@ -58,6 +62,8 @@ type
     // Puts Text, as of FileName, in the document, with its sources from disk.
     // On failure the open one is unchanged. Changed is not called.
     function LoadAt(const FileName, Text: string; out ErrorMessage: string): boolean;
+    function ApplyOutput(const Output: TLayoutOutput; Given: TMaterialValues; const Description, MergeKey: string;
+      out Reason: string): boolean;
   public
     constructor Create;
     destructor Destroy; override;
@@ -130,6 +136,10 @@ type
     // its material's size. False with the reason, nothing changed, when the
     // paper or sheet leaves nothing to print on.
     function ChangeOutput(const Output: TLayoutOutput; out Reason: string): boolean;
+    // The same as an undo step of its own with this description. The Given
+    // values stay as they are in Output, whatever size its material has.
+    function ChangeOutputStep(const Output: TLayoutOutput; Given: TMaterialValues; const Description: string;
+      out Reason: string): boolean;
     // Leaves the page with this caption out of the print, or puts it back
     procedure TogglePage(const Caption: string);
     // The Patterns tab's edits, each one undo step. Paths are as the layout
@@ -555,6 +565,18 @@ begin
 end;
 
 function TLayoutDocument.ChangeOutput(const Output: TLayoutOutput; out Reason: string): boolean;
+begin
+  Result := ApplyOutput(Output, [], rsLayoutChangePaper, 'paper', Reason);
+end;
+
+function TLayoutDocument.ChangeOutputStep(const Output: TLayoutOutput; Given: TMaterialValues; const Description: string;
+  out Reason: string): boolean;
+begin
+  Result := ApplyOutput(Output, Given, Description, '', Reason);
+end;
+
+function TLayoutDocument.ApplyOutput(const Output: TLayoutOutput; Given: TMaterialValues; const Description, MergeKey: string;
+  out Reason: string): boolean;
 var
   Wanted, Before: TLayoutOutput;
 begin
@@ -571,12 +593,18 @@ begin
     Reason := rsLayoutNoPrintArea;
     Exit(False);
   end;
-  BeginChange(rsLayoutChangePaper);
+  BeginChange(Description);
   FLayout.Output := Wanted;
   // Choosing a material, or a material sheet, starts from that material's size
   if (Wanted.Material <> Before.Material) or (Wanted.Kind <> Before.Kind) then
     FLayout.TakeMaterialSize;
-  EndChange('paper');
+  if mvWidth in Given then
+    FLayout.Output.MaterialWidth := Wanted.MaterialWidth;
+  if mvLength in Given then
+    FLayout.Output.MaterialLength := Wanted.MaterialLength;
+  if mvAllowTurns in Given then
+    FLayout.Output.AllowTurns := Wanted.AllowTurns;
+  EndChange(MergeKey);
   Result := True;
 end;
 

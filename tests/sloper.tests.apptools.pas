@@ -38,6 +38,8 @@ type
     function Call(const Method: string; const ParamsText: string = '{}'): TJSONObject;
     // The refusal's message; fails when the call is not refused
     function Refusal(const Method, ParamsText: string): string;
+    // Gives the pattern's Main material a size, 140 x 90 cm, with turns
+    procedure SizeMainMaterial;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -47,6 +49,11 @@ type
     procedure TestMovePieceAndUndo;
     procedure TestBadPlacementsRefused;
     procedure TestOutputAndPack;
+    procedure TestOutputForgetsPagesLeftOut;
+    procedure TestOutputTakesMaterialSize;
+    procedure TestOutputKeepsSizeGiven;
+    procedure TestOutputWithoutPrintAreaRefused;
+    procedure TestOutputStepsStayApart;
     procedure TestNotesAndTitle;
     procedure TestRender;
     procedure TestWaitsForTheUser;
@@ -84,7 +91,8 @@ implementation
 
 uses
   Math, Sloper.API.Server, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Core.Geometry3, Sloper.Core.JSON, Sloper.Core.DrapeFile,
-  Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport, Sloper.Core.Formula, Sloper.Core.FileLimits, Sloper.Core.FileCheck;
+  Sloper.Core.Materials, Sloper.Output.Layout, Sloper.Output.DrapeExport, Sloper.Tests.DrapeExport, Sloper.Core.Formula,
+  Sloper.Core.FileLimits, Sloper.Core.FileCheck;
 
 const
   CHANGE_PREFIX = 'Claude: ';
@@ -221,6 +229,79 @@ begin
   AssertEquals('placed again', 1, Answer.Get('placed', 0));
 end;
 
+// A page's name means another sheet once the grid of pages moves
+procedure TTestLayoutTools.TestOutputForgetsPagesLeftOut;
+begin
+  FDocument.TogglePage('A1');
+  Call('set_output', '{"fill": "none"}');
+  AssertEquals('kept with another fill', 1, Length(FDocument.Layout.Output.ExcludedPages));
+  Call('set_output', '{"paper": "A3"}');
+  AssertEquals('forgotten with another paper', 0, Length(FDocument.Layout.Output.ExcludedPages));
+end;
+
+procedure TTestLayoutTools.SizeMainMaterial;
+var
+  Material: TPatternMaterial;
+begin
+  Material := FDocument.Layout.Sources[0].Pattern.FindMaterialNamed('Main');
+  Material.Width := 140;
+  Material.Length := 90;
+  Material.AllowTurns := True;
+end;
+
+procedure TTestLayoutTools.TestOutputTakesMaterialSize;
+var
+  Answer: TJSONObject;
+begin
+  SizeMainMaterial;
+  Answer := Call('set_output', '{"kind": "material", "material": "Main"}');
+  AssertEquals('width', 1400, Answer.Get('materialWidth', 0.0), EXACT_TOLERANCE);
+  AssertEquals('length', 900, Answer.Get('materialLength', 0.0), EXACT_TOLERANCE);
+  AssertTrue('turns', Answer.Get('allowTurns', False));
+end;
+
+// What the call gives wins; the rest is the material's
+procedure TTestLayoutTools.TestOutputKeepsSizeGiven;
+var
+  Answer: TJSONObject;
+begin
+  SizeMainMaterial;
+  Answer := Call('set_output', '{"kind": "material", "material": "Main", "materialWidth": 1500}');
+  AssertEquals('the width given', 1500, Answer.Get('materialWidth', 0.0), EXACT_TOLERANCE);
+  AssertEquals('the material''s length', 900, Answer.Get('materialLength', 0.0), EXACT_TOLERANCE);
+  AssertTrue('the material''s turns', Answer.Get('allowTurns', False));
+  // Undo reads the pattern again, without the size
+  Call('undo');
+  SizeMainMaterial;
+  Answer := Call('set_output', '{"kind": "material", "material": "Main", "materialLength": 0, "allowTurns": false}');
+  AssertEquals('the material''s width', 1400, Answer.Get('materialWidth', 0.0), EXACT_TOLERANCE);
+  AssertEquals('the length given', 0, Answer.Get('materialLength', -1.0), EXACT_TOLERANCE);
+  AssertFalse('the turns given', Answer.Get('allowTurns', True));
+end;
+
+// The file of a layout with nothing to print on would not open again
+procedure TTestLayoutTools.TestOutputWithoutPrintAreaRefused;
+var
+  Opens: boolean;
+  Reason: string;
+begin
+  AssertEquals('margins', rsLayoutNoPrintArea, Refusal('set_output', '{"margin": 200}'));
+  AssertEquals('a narrow roll', rsLayoutNoPrintArea, Refusal('set_output', '{"kind": "large", "rollWidth": 5}'));
+  AssertFalse('nothing changed', FDocument.CanUndo);
+  Opens := FDocument.OpenText(FDocument.SaveText, Reason);
+  AssertTrue('opens again: ' + Reason, Opens);
+end;
+
+procedure TTestLayoutTools.TestOutputStepsStayApart;
+begin
+  Call('set_output', '{"margin": 8}');
+  Call('set_output', '{"margin": 9}');
+  AssertEquals(CHANGE_PREFIX + rsLayoutChangeOutput, FDocument.UndoDescription);
+  Call('undo');
+  AssertEquals('one call undone', 8, FDocument.Layout.Output.Tiles.Margin, EXACT_TOLERANCE);
+  AssertTrue('the other is left', FDocument.CanUndo);
+end;
+
 procedure TTestLayoutTools.TestNotesAndTitle;
 var
   Answer: TJSONObject;
@@ -257,6 +338,7 @@ begin
   FDocument.BeginChange('Drag');
   try
     AssertEquals(rsLayoutBusy, Refusal('set_placement', '{"index": 0, "x": 1}'));
+    AssertEquals(rsLayoutBusy, Refusal('set_output', '{"margin": 8}'));
     Call('layout_state');
   finally
     FDocument.CancelChange;
