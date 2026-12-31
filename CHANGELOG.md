@@ -22,6 +22,7 @@ Changed, Fixed and Removed under each version.
 - In the desktop Measurements app, drag the splitter between the table and the side panel to make either wider, as in the other apps (#585).
 - In the desktop apps' Preferences, the settings for AI assistants have a page of their own, **General → AI Assistants**, beside Cloud Storage and Backup. The Claude tab's **Preferences…** opens it (#588).
 - The desktop Publish and Drape apps have an **Assistance** menu, as the Design app does, with **Ask Claude** and **Assistant Settings…**, which opens **General → AI Assistants** in Preferences. In the Design app it replaces **Anthropic API Key…** (#587).
+- The desktop apps' **Cloud** and **Examples** tabs can be hidden, with **Show the Cloud tab** and **Show the Examples tab** in **Preferences → General**. Both are shown to start with, and the choice is for all the apps. The Cloud tab stays while you are signed in to a host, or have a file from its cloud storage open (#586).
 
 ## 0.16.0 — 2026-12-28
 

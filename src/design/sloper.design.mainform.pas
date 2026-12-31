@@ -345,8 +345,6 @@ uses
 
 const
   // The tabs' keys in the side panel, and in the settings
-  CLOUD_SECTION = 'cloud';
-  EXAMPLES_SECTION = 'examples';
   PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
   PROBLEMS_SECTION = 'problems';
@@ -642,11 +640,7 @@ begin
   FMaterialSplit := FSettings.MaterialDialogSplit;
   FPreferences := FSettings.Preferences;
   FRoles.SetPresets(FSettings.RolePresets);
-  // A first run starts with the examples, until there is a pattern to work on
-  if FSettings.SideTab = '' then
-    FSidePanel.StartWith(EXAMPLES_SECTION, PROPERTIES_SECTION)
-  else
-    FSidePanel.ActiveKey := FSettings.SideTab;
+  StartSideTabs(FSidePanel, FCloudFiles, FExamples, FSettings.SideTab, PROPERTIES_SECTION);
 end;
 
 // Read again first, so that what the other apps saved in the same file while
@@ -2347,6 +2341,8 @@ end;
 procedure TMainForm.ShowHost;
 begin
   FCloudTab.SetHost(FPreferences.HostAddress, PATTERN_FILE_EXT);
+  FCloudTab.Wanted := FPreferences.ShowCloudTab;
+  FSidePanel.SetSectionShown(FExamples.Parent, FPreferences.ShowExamplesTab);
   ShowCloudTab;
 end;
 

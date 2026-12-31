@@ -436,6 +436,8 @@ begin
   AssertNear('light', DEFAULT_GARMENT_LIGHT_ANGLE, FSettings.Preferences.GarmentLightAngle);
   AssertNear('strength', DEFAULT_GARMENT_SHADE_STRENGTH, FSettings.Preferences.GarmentShadeStrength);
   AssertTrue('Claude reads the measurements', FSettings.Preferences.AssistantMeasurements);
+  AssertTrue('Cloud tab', FSettings.Preferences.ShowCloudTab);
+  AssertTrue('Examples tab', FSettings.Preferences.ShowExamplesTab);
 end;
 
 // On for a new user, and for a settings file from before there were backups
@@ -467,6 +469,8 @@ begin
   FSettings.Preferences.AssistantThrough := atHost;
   FSettings.Preferences.BlenderProgram := '/opt/blender/blender';
   FSettings.Preferences.HostAddress := 'example.com';
+  FSettings.Preferences.ShowCloudTab := False;
+  FSettings.Preferences.ShowExamplesTab := False;
   FSettings.Preferences.Backups := False;
   FSettings.Preferences.BackupFolder := '/media/stick';
   FSettings.Preferences.BackupVersions := 0;
@@ -488,6 +492,8 @@ begin
     AssertTrue('Claude through the host', Other.Preferences.AssistantThrough = atHost);
     AssertEquals('Blender', '/opt/blender/blender', Other.Preferences.BlenderProgram);
     AssertEquals('Host', 'example.com', Other.Preferences.HostAddress);
+    AssertFalse('Cloud tab', Other.Preferences.ShowCloudTab);
+    AssertFalse('Examples tab', Other.Preferences.ShowExamplesTab);
     AssertFalse('backups', Other.Preferences.Backups);
     AssertEquals('backup folder', '/media/stick', Other.Preferences.BackupFolder);
     AssertEquals('versions', 0, Other.Preferences.BackupVersions);
@@ -582,6 +588,14 @@ begin
     AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
     AssertTrue('Claude through the key', FSettings.Preferences.AssistantThrough = atKey);
     AssertNear('the others kept', 1.01, FSettings.Preferences.Calibration.X);
+    FSettings.Preferences.ShowCloudTab := False;
+    FSettings.Preferences.ShowExamplesTab := False;
+    AssertTrue(Err, FSettings.SaveToFile(FileName, Err));
+    AssertTrue(Err, SaveSignedInHostToFile(FileName, 'example.com', Err));
+    AssertTrue(Err, FSettings.LoadFromFile(FileName, Err));
+    AssertEquals('Host', 'example.com', FSettings.Preferences.HostAddress);
+    AssertTrue('signing in shows the Cloud tab', FSettings.Preferences.ShowCloudTab);
+    AssertFalse('the Examples tab stays hidden', FSettings.Preferences.ShowExamplesTab);
   finally
     DeleteFile(FileName);
   end;

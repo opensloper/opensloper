@@ -128,12 +128,13 @@ The dialog has a tree on the left and one page on the right:
 
 - The tree's first level is the apps: General, Design, Publish and Drape. Under Design and Drape are their groups.
 - Choosing an app's item shows its first group.
-- Small groups share a page: Units with Claude on General's, and Work Out From a Test Print with Printer Calibration on Publish's.
+- Small groups share a page: Units with Side Panel on General's, and Work Out From a Test Print with Printer Calibration on Publish's.
 - The dialog is sized to its largest page when shown, then kept that size.
 
 | Item | Setting | Stored as |
 | --- | --- | --- |
 | General | Unit (mm, cm, in) for new patterns and the measurements app's display; never changes an existing pattern | `measureUnit` |
+| General | Whether the desktop apps' side panels have the Cloud and Examples tabs, both on to start with (see [The Cloud and Examples tabs](design/design-app.md)) | `showCloudTab`, `showExamplesTab` |
 | General | What the Claude tabs go through: the user's key or the host | `assistantThrough` |
 | General | Anthropic API key (kept in its own file) and whether assistants may read measurements | `assistantMeasurements` |
 | General → Cloud Storage | The host; signing in and out, which happen at once (see [Signing in from the desktop](design/web-version.md#signing-in-from-the-desktop)) | `hostAddress` |

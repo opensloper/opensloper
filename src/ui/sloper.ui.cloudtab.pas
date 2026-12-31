@@ -27,7 +27,7 @@ unit Sloper.UI.CloudTab;
 interface
 
 uses
-  Classes, SysUtils, Forms, Dialogs, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser,
+  Classes, SysUtils, Forms, Controls, Dialogs, StdCtrls, ActnList, LMessages, Sloper.Net.CloudTask, Sloper.UI.DocumentCloud, Sloper.UI.CloudBrowser,
   Sloper.UI.RecentMenu, Sloper.UI.SideTabs, Sloper.Core.RecentFiles;
 
 type
@@ -53,12 +53,17 @@ type
     FRecent: TRecentMenu;
     FOpeningRecent: boolean;
     FSide: TSideTabs;
+    // Whether Preferences shows the tab, and whether something led to it since
+    FWanted, FLedTo: boolean;
     FOnDiscard, FOnSaveHere, FOnConnect: TCloudCheckEvent;
     FOnReady: TCloudReadyEvent;
     FOnOpening, FOnOpened, FOnMerged, FOnShowTab, FOnAccount: TCloudNoticeEvent;
     FOnSay: TCloudSayEvent;
     FOnName: TCloudNameEvent;
     procedure SetRecent(AValue: TRecentMenu);
+    procedure SetWanted(AValue: boolean);
+    procedure ShowIcon;
+    procedure ShowTab;
     procedure OpenRecent(const Recent: TRecentFile);
     procedure Remember;
     procedure AppActivated(Sender: TObject);
@@ -114,6 +119,9 @@ type
     property RecentFiles: TRecentMenu read FRecent write SetRecent;
     // The side panel the tab is in, whose title says who is signed in
     property SideTabs: TSideTabs read FSide write FSide;
+    // Whether the user wants the tab in the side panel. It is there all the
+    // same while the document is kept in the cloud, or once something leads to it.
+    property Wanted: boolean read FWanted write SetWanted;
     // Opens Preferences on the host: whether the user is signed in after
     property OnConnect: TCloudCheckEvent read FOnConnect write FOnConnect;
     // Whether changes to the open document may be dropped
@@ -135,6 +143,15 @@ type
     property OnName: TCloudNameEvent read FOnName write FOnName;
   end;
 
+const
+  CLOUD_SECTION = 'cloud';
+  EXAMPLES_SECTION = 'examples';
+
+// Leaves out the Cloud and Examples tabs the user hides in Preferences, and
+// opens the tab KeptKey. Without it, as at a first run, the examples are open
+// until there is something to work on in NextKey.
+procedure StartSideTabs(Tabs: TSideTabs; CloudFiles, Examples: TWinControl; const KeptKey, NextKey: string);
+
 resourcestring
   rsCloudTabOf = 'Cloud - %s';
   rsCloudOpening = 'Opening...';
@@ -145,8 +162,20 @@ resourcestring
 implementation
 
 uses
-  Controls, Menus, LCLType, LCLProc, Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
+  Menus, LCLType, LCLProc, Sloper.Core.Settings, Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Captions, Sloper.Net.Host, Sloper.Net.CloudFiles,
   Sloper.UI.Commands, Sloper.UI.Spacing, Sloper.UI.CloudPrompts, Sloper.UI.CloudFileDialog;
+
+procedure StartSideTabs(Tabs: TSideTabs; CloudFiles, Examples: TWinControl; const KeptKey, NextKey: string);
+var
+  Preferences: TPreferences;
+begin
+  Preferences := UserPreferences;
+  Tabs.SetSectionShown(CloudFiles.Parent, Preferences.ShowCloudTab);
+  Tabs.SetSectionShown(Examples.Parent, Preferences.ShowExamplesTab);
+  Tabs.ActiveKey := KeptKey;
+  if Tabs.ActiveKey <> KeptKey then
+    Tabs.StartWith(EXAMPLES_SECTION, NextKey);
+end;
 
 constructor TCloudTab.Create(AForm: TCustomForm; ACloud: TDocumentCloud; APanel: TCloudBrowser; ASave, ASaveAs: TAction);
 begin
@@ -157,6 +186,7 @@ begin
   FFiles.BorderSpacing.Around := ControlGap;
   FSaveAction := ASave;
   FSaveAsAction := ASaveAs;
+  FWanted := UserPreferences.ShowCloudTab;
   FCloud.OnListed := @Listed;
   FCloud.OnEnded := @WorkEnded;
   FFiles.OnList := @ListFolder;
@@ -190,6 +220,26 @@ begin
   FFiles.SetHost(Address, Extension, AlsoOpens);
 end;
 
+procedure TCloudTab.SetWanted(AValue: boolean);
+begin
+  FWanted := AValue;
+  FLedTo := False;
+  ShowIcon;
+end;
+
+procedure TCloudTab.ShowIcon;
+begin
+  if Assigned(FSide) then
+    FSide.SetSectionShown(FFiles.Parent, FWanted or FLedTo or not KeysHere);
+end;
+
+procedure TCloudTab.ShowTab;
+begin
+  FLedTo := True;
+  ShowIcon;
+  FOnShowTab;
+end;
+
 procedure TCloudTab.SetShown(Shown: boolean);
 begin
   FFiles.SetShown(Shown);
@@ -201,6 +251,7 @@ procedure TCloudTab.ShowDocument(const Suggested: string; Modified: boolean);
 var
   SaveKey, SaveAsKey: TShortCut;
 begin
+  ShowIcon;
   FFiles.ShowFile(FCloud.OpenPath, Suggested, Modified, FCloud.NewPath);
   SaveKey := 0;
   SaveAsKey := 0;
@@ -239,7 +290,7 @@ end;
 
 procedure TCloudTab.AskName;
 begin
-  FOnShowTab;
+  ShowTab;
   FFiles.AskName;
 end;
 
@@ -292,7 +343,7 @@ end;
 
 function TCloudTab.SignIn: boolean;
 begin
-  FOnShowTab;
+  ShowTab;
   Result := FOnConnect();
 end;
 
@@ -352,7 +403,7 @@ begin
   MessageDlg(Format(rsCloudOpenFailed, [FEnded.Path, FEnded.Message]), mtError, [mbOK], 0);
   // Where the user signs in
   if FEnded.Answer = haSignedOut then
-    FOnShowTab;
+    ShowTab;
 end;
 
 function TCloudTab.ChooseFile(Dialog: TOpenDialog; const Extension: string; out FileName: string): boolean;
@@ -400,8 +451,16 @@ begin
     SayNotOpened;
 end;
 
+// Signed in, the tab is wanted, as after signing in from Preferences
 procedure TCloudTab.ChooserSignedIn(Sender: TObject);
+var
+  Reason: string;
 begin
+  if not FWanted then
+  begin
+    SaveUserSignedInHost(FAddress, Reason);
+    Wanted := True;
+  end;
   FOnAccount;
 end;
 

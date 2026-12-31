@@ -277,8 +277,6 @@ uses
 const
   SIDE_WIDTH = 466;
   // The side panel's tabs, as the settings keep them
-  CLOUD_SECTION = 'cloud';
-  EXAMPLES_SECTION = 'examples';
   BODY_SECTION = 'body';
   CATALOGUE_HEIGHT = 410;
   ENTRY_INFO_HEIGHT = 120;
@@ -652,11 +650,7 @@ begin
   FFigure.Align := alClient;
   FFigure.OnPick := @FigurePick;
   FFigure.OnHover := @FigureHover;
-  // A first run starts with the examples, until a file is opened
-  if UserMeasurementsTab = '' then
-    FSide.StartWith(EXAMPLES_SECTION, BODY_SECTION)
-  else
-    FSide.ActiveKey := UserMeasurementsTab;
+  StartSideTabs(FSide, FCloudFiles, FExamples, UserMeasurementsTab, BODY_SECTION);
 end;
 
 procedure TMeasurementsForm.BuildMissing;
@@ -1458,8 +1452,13 @@ begin
 end;
 
 procedure TMeasurementsForm.ShowHost;
+var
+  Preferences: TPreferences;
 begin
-  FCloudTab.SetHost(UserPreferences.HostAddress, MEASUREMENT_FILE_EXT);
+  Preferences := UserPreferences;
+  FCloudTab.SetHost(Preferences.HostAddress, MEASUREMENT_FILE_EXT);
+  FCloudTab.Wanted := Preferences.ShowCloudTab;
+  FSide.SetSectionShown(FExamples.Parent, Preferences.ShowExamplesTab);
   ShowCloudTab;
 end;
 

@@ -97,6 +97,9 @@ type
     DrapeFrames: integer;
     // The host whose cloud storage the apps sign in to; '' for none
     HostAddress: string;
+    // Whether the desktop apps' side panels have these tabs. Signing in to a
+    // host shows the Cloud tab, and Preferences keeps it shown until signed out.
+    ShowCloudTab, ShowExamplesTab: boolean;
     // Whether the desktop apps keep backups, where ('' for the standard
     // folder), and how many earlier versions of each file
     Backups: boolean;
@@ -232,8 +235,10 @@ function UserPreferences: TPreferences;
 // writing when the file cannot be read, rather than lose what is in it.
 function SaveUserPreferences(const Preferences: TPreferences; out ErrorMessage: string): boolean;
 function SavePreferencesToFile(const FileName: string; const Preferences: TPreferences; out ErrorMessage: string): boolean;
-// The same for the host's address alone, which signing in keeps at once
-function SaveUserHostAddress(const Address: string; out ErrorMessage: string): boolean;
+// The same for signing in, which keeps the host's address at once and shows
+// the Cloud tab again
+function SaveUserSignedInHost(const Address: string; out ErrorMessage: string): boolean;
+function SaveSignedInHostToFile(const FileName, Address: string; out ErrorMessage: string): boolean;
 // The same for what the Claude tabs go through
 function SaveUserAssistantThrough(Through: TAssistantThrough; out ErrorMessage: string): boolean;
 function SaveAssistantThroughToFile(const FileName: string; Through: TAssistantThrough; out ErrorMessage: string): boolean;
@@ -300,6 +305,8 @@ begin
   Result.DrapeSpacing := DEFAULT_DRAPE_SPACING;
   Result.DrapeFrames := DEFAULT_DRAPE_FRAMES;
   Result.HostAddress := DEFAULT_HOST_ADDRESS;
+  Result.ShowCloudTab := True;
+  Result.ShowExamplesTab := True;
   Result.Backups := True;
   Result.BackupFolder := '';
   Result.BackupVersions := DEFAULT_BACKUP_VERSIONS;
@@ -610,6 +617,10 @@ begin
     Preferences.DrapeFrames := Whole;
   if GetJSONString(Obj, 'hostAddress', TextValue) then
     Preferences.HostAddress := Trim(TextValue);
+  if GetJSONBoolean(Obj, 'showCloudTab', Flag) then
+    Preferences.ShowCloudTab := Flag;
+  if GetJSONBoolean(Obj, 'showExamplesTab', Flag) then
+    Preferences.ShowExamplesTab := Flag;
   if GetJSONBoolean(Obj, 'backups', Flag) then
     Preferences.Backups := Flag;
   if GetJSONString(Obj, 'backupFolder', TextValue) then
@@ -684,6 +695,8 @@ begin
     // Also when emptied, once there is a default to empty
     if Preferences.HostAddress <> DEFAULT_HOST_ADDRESS then
       Obj.Add('hostAddress', Preferences.HostAddress);
+    Obj.Add('showCloudTab', Preferences.ShowCloudTab);
+    Obj.Add('showExamplesTab', Preferences.ShowExamplesTab);
     Obj.Add('backups', Preferences.Backups);
     if Preferences.BackupFolder <> '' then
       Obj.Add('backupFolder', Preferences.BackupFolder);
@@ -838,17 +851,23 @@ begin
   Result := SavePreferencesToFile(TAppPaths.SettingsFile, Preferences, ErrorMessage);
 end;
 
-function SaveUserHostAddress(const Address: string; out ErrorMessage: string): boolean;
+function SaveUserSignedInHost(const Address: string; out ErrorMessage: string): boolean;
+begin
+  TAppPaths.ForceDir(TAppPaths.ConfigDir);
+  Result := SaveSignedInHostToFile(TAppPaths.SettingsFile, Address, ErrorMessage);
+end;
+
+function SaveSignedInHostToFile(const FileName, Address: string; out ErrorMessage: string): boolean;
 var
   Settings: TAppSettings;
 begin
-  TAppPaths.ForceDir(TAppPaths.ConfigDir);
   Settings := TAppSettings.Create;
   try
-    if not Settings.LoadFromFile(TAppPaths.SettingsFile, ErrorMessage) then
+    if not Settings.LoadFromFile(FileName, ErrorMessage) then
       Exit(False);
     Settings.Preferences.HostAddress := Address;
-    Result := Settings.SaveToFile(TAppPaths.SettingsFile, ErrorMessage);
+    Settings.Preferences.ShowCloudTab := True;
+    Result := Settings.SaveToFile(FileName, ErrorMessage);
   finally
     FreeAndNil(Settings);
   end;

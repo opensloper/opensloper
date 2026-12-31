@@ -423,8 +423,6 @@ const
   PATTERN_EXTENSION = '.sloper';
   MODIFIED_MARK: array[boolean] of string = ('', '*');
   PROBLEMS_SECTION = 'problems';
-  CLOUD_SECTION = 'cloud';
-  EXAMPLES_SECTION = 'examples';
   PATTERNS_SECTION = 'patterns';
   PROPERTIES_SECTION = 'properties';
   CLAUDE_SECTION = 'claude';
@@ -519,11 +517,7 @@ begin
   FRowParent := ScrollingRows(FPropertiesSide);
   BuildPropertiesTab;
   BuildFitTab;
-  // A first run starts with the examples, until a file is opened
-  if UserDrapeTab = '' then
-    FTabs.StartWith(EXAMPLES_SECTION, PATTERNS_SECTION)
-  else
-    FTabs.ActiveKey := UserDrapeTab;
+  StartSideTabs(FTabs, FCloudFiles, FExamples, UserDrapeTab, PATTERNS_SECTION);
   ShowHost;
   FDocument.NewEmpty;
   ReadFit;
@@ -1468,8 +1462,13 @@ begin
 end;
 
 procedure TDrapeForm.ShowHost;
+var
+  Preferences: TPreferences;
 begin
-  FCloudTab.SetHost(UserPreferences.HostAddress, DRAPE_EXTENSION, PATTERN_EXTENSION);
+  Preferences := UserPreferences;
+  FCloudTab.SetHost(Preferences.HostAddress, DRAPE_EXTENSION, PATTERN_EXTENSION);
+  FCloudTab.Wanted := Preferences.ShowCloudTab;
+  FTabs.SetSectionShown(FExamples.Parent, Preferences.ShowExamplesTab);
   ShowCloudTab;
 end;
 

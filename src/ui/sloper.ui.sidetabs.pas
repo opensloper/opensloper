@@ -135,8 +135,9 @@ type
     // A new tab, after the others or, AtFoot, at the foot of the column;
     // closed unless it is the first. The result is the parent for its panel.
     function AddSection(const AKey, ACaption: string; AIcon: TAppIcon; AtFoot: boolean = False): TWinControl;
-    // Leaves a tab out, icon and all, or brings it back; the open tab, once
-    // left out, gives way to the first shown one
+    // Leaves a tab out, icon and all, or brings it back. The open tab, once
+    // left out, gives way as GiveWay does, or else to the first shown one; a
+    // folded panel stays folded.
     procedure SetSectionShown(Content: TWinControl; Shown: boolean);
     // A new name for a tab, such as one with a count in it
     procedure SetSectionCaption(Content: TWinControl; const ACaption: string);
@@ -148,7 +149,8 @@ type
     property ActiveKey: string read GetActiveKey write SetActiveKey;
     // Opens the tab AKey for a start with nothing to work on yet, until
     // GiveWay opens ANextKey. Any tab opened, or the panel folded, before
-    // then ends it, so a tab the user chose stays.
+    // then ends it, so a tab the user chose stays. With AKey left out,
+    // ANextKey opens at once.
     procedure StartWith(const AKey, ANextKey: string);
     procedure GiveWay;
     // The open tab's key for the settings; '' while it is only the one started
@@ -499,6 +501,7 @@ end;
 procedure TSideTabs.SetSectionShown(Content: TWinControl; Shown: boolean);
 var
   Section, First: TSideTabSection;
+  WasCollapsed: boolean;
 begin
   Section := SectionOf(Content);
   if not Assigned(Section) or (Section.Shown = Shown) then
@@ -507,13 +510,18 @@ begin
   Section.Button.Visible := Shown;
   if Section = FActive then
   begin
+    WasCollapsed := FCollapsed;
     FActive := nil;
-    for First in FSections do
-      if First.Shown then
-      begin
-        Activate(First);
-        Break;
-      end;
+    if Assigned(FNext) and FNext.Shown then
+      Activate(FNext)
+    else
+      for First in FSections do
+        if First.Shown then
+        begin
+          Activate(First);
+          Break;
+        end;
+    SetCollapsed(WasCollapsed);
     Section.Content.Visible := False;
     FTitle.Invalidate;
   end;
@@ -595,6 +603,11 @@ end;
 
 procedure TSideTabs.StartWith(const AKey, ANextKey: string);
 begin
+  if not Assigned(FindSection(AKey)) then
+  begin
+    ActiveKey := ANextKey;
+    Exit;
+  end;
   ActiveKey := AKey;
   FNext := FindSection(ANextKey);
 end;

@@ -13,6 +13,8 @@ the side panel, and double-click an example:
 - It opens as a new pattern with its measurements, so you can change it freely.
 - Save asks where to keep it, and puts its measurement file in the same folder.
 - The tab has the patterns of the [tutorials](../tutorials/index.md) too.
+- To hide the tab in every app, untick **Show the Examples tab** in Edit →
+  Preferences → General.
 
 The measurements app's **Examples** tab has the measurement files. The publish and
 drape apps' have an example layout and drapes, which they copy to a folder you
