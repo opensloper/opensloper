@@ -65,8 +65,7 @@ resourcestring
   rsPreferencesUnitMillimetre = 'Millimetres (mm)';
   rsPreferencesUnitCentimetre = 'Centimetres (cm)';
   rsPreferencesUnitInch = 'Inches (in)';
-  rsPreferencesUnitNote = 'Measurements, and the drafting app''s rulers, grid and cursor position, are shown in this unit. ' +
-    'New patterns will start in it once patterns can have units other than millimetres.';
+  rsPreferencesUnitNote = 'New patterns start in this unit, and the measurements app shows its values in it. Patterns you already have keep their own.';
   rsPreferencesGrid = 'Grid Spacing';
   rsPreferencesGridNote = 'Each unit keeps its own spacing. Zoomed out too far to see the lines, the grid spaces them further apart, always on multiples of this spacing.';
   rsPreferencesRoleStyles = 'Line Styles';
@@ -140,6 +139,10 @@ resourcestring
   rsPreferencesCloudSigningOut = 'Signing out...';
   rsPreferencesCloudNote = 'A site that keeps your files for you, such as example.com. You sign in on its own page in your ' +
     'browser, once for all the apps, and it is told this computer''s name. Your files there are in each app''s Cloud tab.';
+  rsPreferencesSidePanel = 'Side Panel';
+  rsPreferencesCloudTab = 'Show the Cloud tab';
+  rsPreferencesExamplesTab = 'Show the Examples tab';
+  rsPreferencesSidePanelNote = 'In every desktop app. The Cloud tab stays while you are signed in to a host, or have a file from its cloud storage open.';
   rsPreferencesBackup = 'Backup';
   rsPreferencesBackups = 'Back up open files automatically';
   rsPreferencesBackupVersions = 'Versions to keep';
@@ -221,6 +224,7 @@ type
     FCloudPage, FBackupPage: TTreeNode;
     FAccountButton, FCodeButton: TButton;
     FAccountLabel: TLabel;
+    FCloudTabBox, FExamplesTabBox: TCheckBox;
     // The address in the settings file, as last read or saved
     FHostShown: string;
     FSignedIn: boolean;
@@ -537,6 +541,14 @@ begin
   FUnitBox.OnChange := @UnitChange;
   AddRow(AddRows(Group), rsPreferencesUnit, FUnitBox);
   AddNote(Group, rsPreferencesUnitNote);
+  Group := AddGroup(Host, rsPreferencesSidePanel);
+  FCloudTabBox := TCheckBox.Create(Self);
+  FCloudTabBox.Caption := rsPreferencesCloudTab;
+  StackIn(Group, FCloudTabBox);
+  FExamplesTabBox := TCheckBox.Create(Self);
+  FExamplesTabBox.Caption := rsPreferencesExamplesTab;
+  StackIn(Group, FExamplesTabBox);
+  AddNote(Group, rsPreferencesSidePanelNote);
   BuildClaudeGroup(AddChildPage(AppNode, rsPreferencesClaude));
   FTabNodes[ptAssistants] := AppNode.GetLastChild;
   BuildCloudGroup(AddChildPage(AppNode, rsPreferencesCloud));
@@ -922,6 +934,10 @@ begin
   // Until the browser is opened, whether the host can show a code is not known
   FCodeButton.Enabled := False;
   FHostEdit.Enabled := not FSignedIn and not Assigned(FAccountTask);
+  // Signed in, the Cloud tab stays, so it can be hidden only once known to be signed out
+  FCloudTabBox.Enabled := FHostEdit.Enabled;
+  if FSignedIn then
+    FCloudTabBox.Checked := True;
   if Assigned(FAccountTask) and (FAccountAction = acSignIn) then
     FAccountButton.Caption := rsPreferencesCloudStop
   else if FSignedIn then
@@ -993,7 +1009,7 @@ begin
   ShowAccount;
   LookForAssistant;
   if (Task = acSignIn) and Status.SignedIn then
-    if SaveUserHostAddress(Trim(FHostEdit.Text), Reason) then
+    if SaveUserSignedInHost(Trim(FHostEdit.Text), Reason) then
       FHostShown := Trim(FHostEdit.Text)
     else
       MessageDlg(Format(rsPreferencesNotSaved, [Reason]), mtError, [mbOK], 0);
@@ -1266,6 +1282,8 @@ begin
   FHostEdit.Text := FHostShown;
   FWays.Address := FHostShown;
   ShowThrough;
+  FCloudTabBox.Checked := Preferences.ShowCloudTab;
+  FExamplesTabBox.Checked := Preferences.ShowExamplesTab;
   FBackupsBox.Checked := Preferences.Backups;
   FVersionsEdit.Value := Preferences.BackupVersions;
   FBackupFolderSaved := Preferences.BackupFolder;
@@ -1302,6 +1320,8 @@ begin
   Result.BlenderProgram := Trim(FBlenderEdit.Text);
   Result.DrapeSpacing := EnsureRange(FSpacingEdit.Value, MIN_DRAPE_SPACING, MAX_DRAPE_SPACING);
   Result.HostAddress := Trim(FHostEdit.Text);
+  Result.ShowCloudTab := FCloudTabBox.Checked;
+  Result.ShowExamplesTab := FExamplesTabBox.Checked;
   Result.Backups := FBackupsBox.Checked;
   Result.BackupFolder := FBackupFolder;
   Result.BackupVersions := EnsureRange(Round(FVersionsEdit.Value), 0, MAX_BACKUP_VERSIONS);

@@ -283,7 +283,18 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 **The Cloud and Examples tabs** come first in the side panel of each desktop app (issues #504, #549). The web apps have both in one tab (see The Files tab in [Web version](web-version.md)). The toolbar and the File menu are always this computer.
 
 - **Cloud** (`Sloper.UI.CloudBrowser`) has the user's cloud storage: [Cloud files in the desktop apps](web-version.md#cloud-files-in-the-desktop-apps) (#521). With no host set it has only **Connect…**, which opens Preferences on its Cloud Storage page (`EditCloudPreferences`).
-- **Examples** (`Sloper.UI.ExamplesPanel`) has the user guide's examples and **Open**. The rest of this part is about them.
+- **Examples** (`Sloper.UI.ExamplesPanel`) has the user guide's examples and **Open**. The last part below is about them.
+
+**Hiding them** (issue #586). Preferences → General → Side Panel has a box for each, shared by the four desktop apps. Both are on to start with.
+
+- Hiding a tab leaves out its icon (`TSideTabs.SetSectionShown`). If it was open, another tab opens. A folded panel stays folded.
+- **Signed in to a host, the Cloud box is ticked and greyed**, and also while Preferences is still finding out. Signing in ticks it and saves that at once (`SaveUserSignedInHost`), so a hidden Cloud tab always means signed out.
+- **A hidden Cloud tab comes back when it is needed** (`TCloudTab`), as it is where the file is saved and the user signs in:
+  - While the open file is kept in the cloud, or was started for one there. It goes again with that file.
+  - When something leads to it, such as a file from Open Recent that needs signing in. It then stays until the preferences are next applied or the app is closed.
+- The web apps have no such setting, as both are in their Files tab.
+
+**The examples:**
 
 - **The examples are bundled**, so they work offline. `docs/examples` stays the one source: the downloads ship a copy in `data/examples`, and the source tree reads `docs/examples` (`TAppPaths.ExampleDir`). Fit views are left out, as only the web viewer opens them.
 - Which examples each app lists is in the LCL-free `Sloper.Editor.Examples`, with the captions the web shows and the files each example reads. A test checks that every file is listed, and that each opens with no problems from a copy of only the files listed with it.
@@ -297,6 +308,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - In Design, to Properties, once a pattern opens or changes, a drawing tool is chosen or something is selected.
   - In Measurements, to Body, once a file is opened, imported or started with New.
   - In Publish and Drape, to Patterns, once a file is opened.
+  - With Examples hidden, the app starts on that tab at once.
   - A tab the user opens, Examples included, stays. Closed before any of these, the app keeps no tab, so the next start is the same.
 - The desktop Measurements app has side tabs for them, and Body, with the figure and the catalogue.
 

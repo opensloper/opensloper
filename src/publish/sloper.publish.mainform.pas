@@ -349,8 +349,6 @@ const
   CLAUDE_SECTION = 'claude';
   NOTES_SECTION = 'notes';
   PROBLEMS_SECTION = 'problems';
-  CLOUD_SECTION = 'cloud';
-  EXAMPLES_SECTION = 'examples';
   PATTERNS_SECTION = 'patterns';
   // A problem's key in the Problems tab: the placement or note it is about,
   // by index, after one of these
@@ -461,11 +459,7 @@ begin
   BuildInfoTab;
   FRowParent := ScrollingRows(FNotesSide);
   BuildNotesTab;
-  // A first run starts with the examples, until a file is opened
-  if UserPublishTab = '' then
-    FTabs.StartWith(EXAMPLES_SECTION, PATTERNS_SECTION)
-  else
-    FTabs.ActiveKey := UserPublishTab;
+  StartSideTabs(FTabs, FCloudFiles, FExamples, UserPublishTab, PATTERNS_SECTION);
   ShowHost;
   RefreshControls;
   FWatch := TTimer.Create(Self);
@@ -869,8 +863,13 @@ begin
 end;
 
 procedure TPublishForm.ShowHost;
+var
+  Preferences: TPreferences;
 begin
-  FCloudTab.SetHost(UserPreferences.HostAddress, LAYOUT_EXTENSION, PATTERN_EXTENSION);
+  Preferences := UserPreferences;
+  FCloudTab.SetHost(Preferences.HostAddress, LAYOUT_EXTENSION, PATTERN_EXTENSION);
+  FCloudTab.Wanted := Preferences.ShowCloudTab;
+  FTabs.SetSectionShown(FExamples.Parent, Preferences.ShowExamplesTab);
   ShowCloudTab;
 end;
 

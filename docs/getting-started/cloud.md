@@ -79,6 +79,10 @@ Each app lists the files it works on:
 | Publish | Layouts, and patterns to start a layout for |
 | Drape | Drapes, and patterns to start a drape for |
 
+If you do not use cloud storage, you can hide the tab in every app: untick
+**Show the Cloud tab** in Edit → Preferences → General. While you are signed in it
+stays. It also comes back while you have a file from cloud storage open.
+
 ## Where a file is saved
 
 Each file has one home, this computer or the cloud. The title shows which:
