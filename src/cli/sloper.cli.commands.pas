@@ -504,14 +504,9 @@ begin
       WriteLn(CliErr^, Format(rsLoadFailed, [PatternFile, Err]));
       Exit;
     end;
-    // The name alone: only a file beside the pattern is read without being asked for
     SetFile := MeasurementOption;
-    if (SetFile = '') and (Report.MeasurementFile <> '') then
-    begin
-      SetFile := ConcatPaths([ExtractFileDir(ExpandFileName(PatternFile)), ExtractFileName(SetDirSeparators(Report.MeasurementFile))]);
-      if not FileExists(SetFile) then
-        SetFile := '';
-    end;
+    if SetFile = '' then
+      SetFile := MeasurementsBesidePattern(PatternFile, Report.MeasurementFile);
     if SetFile <> '' then
       if ImportMeasurements(SetFile, SizeOption, Target, Catalogue, Measurements, SetPath, Err) then
       begin

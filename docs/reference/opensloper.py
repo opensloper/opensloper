@@ -233,6 +233,39 @@ class OpenSloper:
             "size": size,
         })
 
+    def import_pattern(
+        self,
+        *,
+        path: str | None = None,
+        text: str | None = None,
+        measurements: str | None = None,
+        size: str | None = None,
+    ) -> Any:
+        """Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina's .val), in place of the one
+        open. It follows the measurements and has no file until it is saved. For now it takes
+        points, lines and variables, not yet curves or pieces.
+
+        Args:
+            path: The Seamly2D pattern file; give this or text.
+            text: The Seamly2D pattern file's contents, in place of a path.
+            measurements: Its measurement file, OpenSloper's (.slm) or Seamly2D's; by default the
+                one it names, when that is beside it. One of Seamly2D's is converted, and written
+                beside the pattern when the pattern is first saved.
+            size: The size to use from a size table.
+
+        Returns:
+            As `use_measurements` gives, with a `report` of lists: names `renamed`, what was
+            `leftOut` and why, `notes` of what to check, `problems` in the drawing, measurements
+            `missing`, and `measurementNotes` on the converted measurement file; and
+            `measurementFile`, the one the Seamly2D pattern names.
+        """
+        return self._send("import_pattern", {
+            "path": path,
+            "text": text,
+            "measurements": measurements,
+            "size": size,
+        })
+
     def save(self, *, path: str | None = None, text: bool | None = None) -> Any:
         """Saves the pattern.
 

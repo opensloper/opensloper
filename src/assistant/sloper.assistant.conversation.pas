@@ -250,7 +250,7 @@ uses
 
 const
   // Tools that make no sense in the window: patterns are opened there by the user
-  LEFT_OUT_TOOLS: array[0..0] of string = ('open');
+  LEFT_OUT_TOOLS: array[0..1] of string = ('open', 'import_pattern');
   // Tools that give or change measurement values, left out when the user keeps them private
   MEASUREMENT_TOOLS: array[0..1] of string = ('get_measurements', 'set_measurement');
   HTTP_UNAUTHORIZED = 401;

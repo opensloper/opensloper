@@ -193,7 +193,12 @@ The import ends with a report, in the form the measurement import has. It lists:
     - It converts the measurement file beside the pattern, or the one given with `-m`, and saves it beside the new pattern.
     - A converted file already there is used as it is, since the user may have changed it.
     - Without `--output`, a pattern already there is not replaced.
-- **API:** `import_pattern`, from a path or text.
+- **API:** `import_pattern`, from a path or text, in place of the pattern open.
+    - The result is unsaved, and the answer has the report.
+    - It uses the measurement file beside the pattern, or the one given.
+    - A converted file is held in memory and written beside the pattern on the first save (`OpenUnsaved`), so importing writes nothing.
+    - As with `open`, a window refuses it, and the app's own assistant is not offered it.
+    - The web engine has no catalogue file, so there it is refused. Step 7 gives it the catalogue.
 
 ## Testing
 
@@ -208,7 +213,7 @@ Each is one pull request.
 1. Formulas and names, with their tests. Nothing to see yet. **Built.**
 2. Points and lines, measurements, the report, and the CLI and API, in two parts:
     1. The import itself and the CLI's `import`. Something to try. **Built.**
-    2. The API's `import_pattern`.
+    2. The API's `import_pattern`. **Built.**
 3. Curves, cuts, arcs and transforms.
 4. Pieces.
 5. The rare tools.

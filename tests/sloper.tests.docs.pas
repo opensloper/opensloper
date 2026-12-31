@@ -467,7 +467,7 @@ begin
   finally
     FreeAndNil(Tour);
   end;
-  for Path in ['../examples/skirt-block/skirt.slm', 'examples/skirt-block/skirt.md', '/etc/x.slm'] do
+  for Path in TStringArray.Create('../examples/skirt-block/skirt.slm', 'examples/skirt-block/skirt.md', '/etc/x.slm') do
   begin
     AssertFalse(Path, PageTour(['<!-- tour {"title": "Mini", "units": "mm", "measurements": "' + Path + '"} -->',
       '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));
@@ -488,7 +488,7 @@ begin
   finally
     FreeAndNil(Tour);
   end;
-  for Path in ['../examples/bodice-block/bodice-block.sloper', 'examples/bodice-block/bodice.slm', '/etc/x.sloper'] do
+  for Path in TStringArray.Create('../examples/bodice-block/bodice-block.sloper', 'examples/bodice-block/bodice.slm', '/etc/x.sloper') do
   begin
     AssertFalse(Path, PageTour(['<!-- tour {"title": "Mini", "units": "cm", "pattern": "' + Path + '"} -->',
       '<!-- tour-step {"id": "a", "say": "Hello"} -->'], Tour, Err));

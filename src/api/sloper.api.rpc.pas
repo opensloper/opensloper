@@ -43,6 +43,8 @@ const
 function RpcResultResponse(Id, Output: TJSONData): string;
 function RpcErrorResponse(Id: TJSONData; Code: integer; const AMessage: string; const FieldName: string = '';
   APosition: integer = 0): string;
+// A list of texts, for an answer; the caller frees it
+function StringsToJSON(const Lines: TStringArray): TJSONArray;
 
 implementation
 
@@ -88,6 +90,15 @@ begin
   finally
     FreeAndNil(Response);
   end;
+end;
+
+function StringsToJSON(const Lines: TStringArray): TJSONArray;
+var
+  Line: string;
+begin
+  Result := TJSONArray.Create;
+  for Line in Lines do
+    Result.Add(Line);
 end;
 
 end.

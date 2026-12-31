@@ -416,7 +416,7 @@ end;
 // only read, and undo and redo are the user's
 procedure TTestTour.TestAllowedMethodsOnlyEdit;
 const
-  NEVER: array[0..8] of string = ('open', 'save', 'export', 'use_measurements', 'set_measurement', 'import_variables', 'undo',
+  NEVER: array[0..9] of string = ('open', 'import_pattern', 'save', 'export', 'use_measurements', 'set_measurement', 'import_variables', 'undo',
     'redo', 'render');
 var
   Method: TApiMethod;

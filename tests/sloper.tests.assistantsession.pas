@@ -242,7 +242,7 @@ begin
         AssertFalse('no path', Assigned(Tools.Objects[Index].FindPath('input_schema.properties.path')));
     end;
     AssertTrue('drafting', Pos(' add_point ', Names) > 0);
-    for Err in ['open', 'save', 'export', 'use_measurements', 'set_measurement', 'get_measurements'] do
+    for Err in TStringArray.Create('open', 'import_pattern', 'save', 'export', 'use_measurements', 'set_measurement', 'get_measurements') do
       AssertEquals(Err, 0, Pos(' ' + Err + ' ', Names));
   finally
     FreeAndNil(Body);

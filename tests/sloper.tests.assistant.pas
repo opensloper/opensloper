@@ -378,6 +378,7 @@ begin
   try
     AssertTrue('shared', Offered(Tools, 'get_measurements'));
     AssertFalse('the user opens patterns', Offered(Tools, 'open'));
+    AssertFalse('and imports them', Offered(Tools, 'import_pattern'));
   finally
     FreeAndNil(Tools);
   end;

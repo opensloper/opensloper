@@ -46,6 +46,8 @@ type
     // Sends a request with id 1 and keeps the parsed reply for the test
     procedure Call(const Method: string; const Params: string = '{}');
     function Answer: TJSONObject;
+    function InFolder(const FileName: string): string;
+    procedure WriteSeamlyFiles;
     function ErrorCode: integer;
     function ErrorText: string;
     function ObjectNamed(const AName: string): TJSONObject;
@@ -123,6 +125,12 @@ type
     procedure TestSetMeasurementAsksToWrite;
     procedure TestSizesInGetMeasurements;
     procedure TestOpenWithASize;
+    // import_pattern: a Seamly2D pattern in place of the one open
+    procedure TestImportPattern;
+    procedure TestImportPatternMeasurements;
+    procedure TestImportPatternSize;
+    procedure TestImportPatternText;
+    procedure TestImportPatternRefused;
     procedure TestSetMeasurementInASize;
     procedure TestUnknownSizeRefused;
     procedure TestMissingMeasurements;
@@ -221,6 +229,13 @@ begin
   end;
 end;
 
+const
+  SEAMLY_PATTERN = '<pattern><version>0.7.4</version><unit>cm</unit><measurements>people/sam.smis</measurements>' +
+    '<draftBlock name="Front"><calculation><point id="1" type="single" name="A" x="0" y="0"/>' +
+    '<point id="2" type="endLine" name="Ш" basePoint="1" length="waist_circ / 4" angle="0"/>' +
+    '<spline id="3" type="simple"/></calculation></draftBlock></pattern>';
+  SEAMLY_SET = '<smis><version>0.3.4</version><unit>cm</unit><body-measurements><m name="waist_circ" value="80"/></body-measurements></smis>';
+
 function PathParams(const Path: string): string;
 var
   Params: TJSONObject;
@@ -246,12 +261,16 @@ begin
 end;
 
 procedure TTestAPI.TearDown;
+var
+  Imported: string;
 begin
   FreeAndNil(FReply);
   FreeAndNil(FServer);
   DeleteFile(FPatternPath);
   DeleteFile(FSetPath);
   DeleteFile(FCopyPath);
+  for Imported in TStringArray.Create('skirt.sm2d', 'sam.smis', 'sizes.smms', 'mine.slm', 'sam.slm', 'skirt.sloper') do
+    DeleteFile(InFolder(Imported));
   RemoveDir(FFolder);
 end;
 
@@ -1489,6 +1508,107 @@ begin
   Call('get_measurements');
   AssertEquals('the first until another is chosen', 'S', Answer.Get('size', ''));
   AssertEquals(2, TJSONArray(Answer.Find('sizes')).Count);
+end;
+
+// skirt.sm2d, and the sam.smis it names, in the test folder
+procedure TTestAPI.WriteSeamlyFiles;
+var
+  Err: string;
+begin
+  if not WriteTextFile(InFolder('skirt.sm2d'), SEAMLY_PATTERN, Err) or not WriteTextFile(InFolder('sam.smis'), SEAMLY_SET, Err) then
+    Fail(Err);
+end;
+
+function TTestAPI.InFolder(const FileName: string): string;
+begin
+  Result := ConcatPaths([FFolder, FileName]);
+end;
+
+procedure TTestAPI.TestImportPattern;
+var
+  Report: TJSONObject;
+begin
+  WriteSeamlyFiles;
+  Call('import_pattern', PathParams(InFolder('skirt.sm2d')));
+  AssertEquals('no file yet', '', Answer.Get('path', 'x'));
+  AssertTrue('so not saved', Answer.Get('modified', False));
+  AssertEquals('cm', Answer.Get('units', ''));
+  AssertEquals('sam.slm', Answer.Get('measurementsFile', ''));
+  Report := Answer.Objects['report'];
+  AssertEquals('people/sam.smis', Report.Get('measurementFile', ''));
+  AssertEquals(2, Report.Arrays['renamed'].Count);
+  AssertEquals(1, Report.Arrays['leftOut'].Count);
+  AssertEquals(0, Report.Arrays['missing'].Count);
+  AssertEquals(0, Report.Arrays['problems'].Count);
+  AssertNear('a quarter of the waist', 200, ObjectNamed('Sh').Get('x', 0.0));
+  AssertFalse('nothing written yet', FileExists(InFolder('sam.slm')));
+  Call('save', PathParams(InFolder('skirt.sloper')));
+  AssertTrue('its measurements with it', FileExists(InFolder('sam.slm')));
+  Call('open', PathParams(InFolder('skirt.sloper')));
+  AssertNear('found again', 200, ObjectNamed('Sh').Get('x', 0.0));
+end;
+
+procedure TTestAPI.TestImportPatternMeasurements;
+var
+  Err: string;
+begin
+  WriteSeamlyFiles;
+  AssertTrue(DeleteFile(InFolder('sam.smis')));
+  Call('import_pattern', PathParams(InFolder('skirt.sm2d')));
+  AssertEquals('waist_circumference', Answer.Objects['report'].Arrays['missing'].Strings[0]);
+  // One of ours, which is read from where it is
+  if not WriteTextFile(InFolder('mine.slm'), '{"format": "measurements", "version": 1, "name": "Me", "measurements": ' +
+    '[{"key": "waist_circumference", "value": 1000}]}', Err) then
+    Fail(Err);
+  Call('import_pattern', Format('{"path": %s, "measurements": %s}', [AsJSONString(InFolder('skirt.sm2d')), AsJSONString(InFolder('mine.slm'))]));
+  AssertEquals(ExpandFileName(InFolder('mine.slm')), Answer.Get('measurements', ''));
+  AssertNear('a quarter of the waist', 250, ObjectNamed('Sh').Get('x', 0.0));
+  // One beside the pattern that cannot be read is said, and the pattern is still made
+  if not WriteTextFile(InFolder('sam.smis'), 'nothing', Err) then
+    Fail(Err);
+  Call('import_pattern', PathParams(InFolder('skirt.sm2d')));
+  AssertTrue(Answer.Get('measurementError', '') <> '');
+  AssertEquals(2, Answer.Get('objects', 0));
+end;
+
+procedure TTestAPI.TestImportPatternSize;
+var
+  Err: string;
+begin
+  WriteSeamlyFiles;
+  if not WriteTextFile(InFolder('sizes.smms'), '<smms><version>0.4.5</version><unit>cm</unit><size base="50"/><height base="176"/>' +
+    '<body-measurements><m name="waist_circ" base="80" size_increase="4" height_increase="0"/></body-measurements></smms>', Err) then
+    Fail(Err);
+  Call('import_pattern', Format('{"path": %s, "measurements": %s, "size": "52"}', [AsJSONString(InFolder('skirt.sm2d')), AsJSONString(InFolder('sizes.smms'))]));
+  AssertTrue('its heights are said', Answer.Objects['report'].Arrays['measurementNotes'].Count > 0);
+  AssertNear('a quarter of 84 cm', 210, ObjectNamed('Sh').Get('x', 0.0));
+  Call('import_pattern', Format('{"path": %s, "measurements": %s, "size": "53"}', [AsJSONString(InFolder('skirt.sm2d')), AsJSONString(InFolder('sizes.smms'))]));
+  AssertEquals('no such size', RPC_REFUSED, ErrorCode);
+end;
+
+procedure TTestAPI.TestImportPatternText;
+begin
+  Call('import_pattern', Format('{"text": %s}', [AsJSONString(SEAMLY_PATTERN)]));
+  AssertEquals(2, Answer.Get('objects', 0));
+  AssertEquals('waist_circumference', Answer.Objects['report'].Arrays['missing'].Strings[0]);
+end;
+
+// The pattern open stays as it was
+procedure TTestAPI.TestImportPatternRefused;
+begin
+  WriteSeamlyFiles;
+  Call('open', PathParams(FPatternPath));
+  Call('import_pattern', '{}');
+  AssertEquals('neither', RPC_INVALID_PARAMS, ErrorCode);
+  Call('import_pattern', '{"path": "a.sm2d", "text": "<pattern/>"}');
+  AssertEquals('both', RPC_INVALID_PARAMS, ErrorCode);
+  Call('import_pattern', '{"text": "<pattern/>"}');
+  AssertEquals('not a pattern', RPC_REFUSED, ErrorCode);
+  Call('import_pattern', PathParams(InFolder('none.sm2d')));
+  AssertEquals('no such file', RPC_REFUSED, ErrorCode);
+  Call('import_pattern', Format('{"path": %s, "measurements": %s}', [AsJSONString(InFolder('skirt.sm2d')), AsJSONString(InFolder('none.slm'))]));
+  AssertEquals('no such measurements', RPC_REFUSED, ErrorCode);
+  AssertEquals('still open', ExpandFileName(FPatternPath), FServer.Document.FileName);
 end;
 
 procedure TTestAPI.TestOpenWithASize;

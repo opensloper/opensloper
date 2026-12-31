@@ -1169,7 +1169,7 @@ var
 begin
   Path := SizedToteBag(150, 140);
   Svg := InFolder('upto.svg');
-  for UpTo in ['Line_Q_N', 'Move', 'Top_t1'] do
+  for UpTo in TStringArray.Create('Line_Q_N', 'Move', 'Top_t1') do
   begin
     AssertEquals(UpTo + ': ' + FErr, 0, Run(['export-draft', Path, '-o', Svg, '--labels', '--upto=' + UpTo]));
     AssertTrue(UpTo + ': the body drawn', Pos('>Line_H_A<', ReadWholeFile(Svg)) > 0);

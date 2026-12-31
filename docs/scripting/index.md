@@ -177,7 +177,7 @@ draws a pattern as SVG, or as PNG with `--format=png`.
 `opensloper-cli import skirt.sm2d` makes `skirt.sloper` from a Seamly2D
 pattern. For now it takes points, lines and variables, not yet curves or
 pieces, and lists what it left out. A measurement file beside the pattern is
-converted too.
+converted too. In a script, `import_pattern` does the same.
 
 ## With an AI assistant
 

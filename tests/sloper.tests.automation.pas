@@ -374,6 +374,7 @@ procedure TTestAutomation.TestOpenRefusedInWindow;
 begin
   Listen;
   AssertTrue(Call('open', '{"path": "anything.sloper"}').StartsWith('error ' + IntToStr(RPC_REFUSED)));
+  AssertTrue(Call('import_pattern', '{"path": "anything.sm2d"}').StartsWith('error ' + IntToStr(RPC_REFUSED)));
 end;
 
 procedure TTestAutomation.TestWindowState;

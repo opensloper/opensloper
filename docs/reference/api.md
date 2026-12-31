@@ -45,6 +45,19 @@ Opens a pattern, optionally with another measurement file and a size. A pattern 
 
 Returns: As `use_measurements` gives. When functions in formulas have since taken names the file uses, also `renamed`, each with its `kind` (`object`, `variable` or `material`), `name` and `newName`, and a `message` for the user.
 
+### `import_pattern`
+
+Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina's .val), in place of the one open. It follows the measurements and has no file until it is saved. For now it takes points, lines and variables, not yet curves or pieces.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `path` | text |  | The Seamly2D pattern file; give this or text |
+| `text` | text |  | The Seamly2D pattern file's contents, in place of a path |
+| `measurements` | text |  | Its measurement file, OpenSloper's (.slm) or Seamly2D's; by default the one it names, when that is beside it. One of Seamly2D's is converted, and written beside the pattern when the pattern is first saved |
+| `size` | text |  | The size to use from a size table |
+
+Returns: As `use_measurements` gives, with a `report` of lists: names `renamed`, what was `leftOut` and why, `notes` of what to check, `problems` in the drawing, measurements `missing`, and `measurementNotes` on the converted measurement file; and `measurementFile`, the one the Seamly2D pattern names.
+
 ### `save`
 
 Saves the pattern.

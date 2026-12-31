@@ -59,7 +59,7 @@ Each app's side panel ends with a Claude tab (`src/assistant/`, `Sloper.UI.Assis
 
 - `save` writes only `.sloper` files and replaces only a file that holds a pattern; `export` writes only its format's extension and replaces a file only with `overwrite`.
 - `set_measurement` writes only the pattern's measurement file, after it loads as one.
-- In the design window, `open` is refused, and every change is a labelled undo step. The publish and drape tabs write no files.
+- In the design window, `open` and `import_pattern` are refused, and every change is a labelled undo step. The publish and drape tabs write no files.
 - In the design window, the user is asked first about:
   - reading a file outside the pattern's folder (`import_variables`, and the layout of `export`);
   - writing a file outside it;
@@ -67,7 +67,7 @@ Each app's side panel ends with a Claude tab (`src/assistant/`, `Sloper.UI.Assis
 - Outside the folder, the question comes before the file is even looked for, as looking can sign in to a network share on Windows.
 - In the design window, a file that cannot be read is refused without the reason, which could quote what is in it.
 
-**Other rules:** the API works on the open document, with file access only through `open`, `use_measurements`, `import_variables`, `save` and `export` on paths the caller gives; nothing runs a shell (apps start each other with `TProcess` and an argument list); text written into SVG is escaped (`EscapeXML`).
+**Other rules:** the API works on the open document, with file access only through `open`, `import_pattern`, `use_measurements`, `import_variables`, `save` and `export` on paths the caller gives; nothing runs a shell (apps start each other with `TProcess` and an argument list); text written into SVG is escaped (`EscapeXML`).
 
 ## Drawing images without the LCL
 
