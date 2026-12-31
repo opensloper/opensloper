@@ -75,7 +75,14 @@ These are rare, and need several objects each:
 | `trueDarts` | 2 | One base point turned about the dart's tip, a crossing, and the crossing turned back |
 | `pointFromCircleAndTangent`, `pointFromArcAndTangent` | 3 | Circle and circle, the second circle having the point and the centre as its diameter |
 | `pointOfIntersectionCurves` | 1 | Intersection |
-| `elArc` | 1 | Not carried over: we have no ellipse |
+| `elArc` | 1 | Drawn as curves, a quarter of the ellipse or less each |
+
+An elliptical arc as curves:
+
+- A curve for a quarter is within 0.03% of the larger radius, so under 0.1 mm at 300 mm.
+- The points and handles are formulas of the centre, the two radii and the rotation, so the arc follows the measurements.
+- The start and end angles are directions from the centre, before the rotation. The arcs that do not start and end on a quarter are compared with Seamly2D's own export, as its drawn curve may measure them another way.
+- Its length in a formula is the sum of the curves' lengths. In a piece it is several edges.
 
 Rules for all of them:
 
