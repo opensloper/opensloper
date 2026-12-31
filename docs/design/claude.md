@@ -46,15 +46,16 @@ You get an Anthropic API key from the
 [Claude Console](https://platform.claude.com). Requests are billed to that key's
 account. With your own key, the Claude tab uses the model Claude Opus 5.6.
 
-1. Choose **Assistance → Anthropic API Key…** (**Edit → Preferences →
-   General → AI Assistants**) and paste the key into **Anthropic API key**.
+1. Choose **Assistance → Assistant Settings…**, which opens **Edit →
+   Preferences → General → AI Assistants**, and paste the key into **Anthropic API key**.
 2. Choose **Assistance → Ask Claude**, or open the **Claude** tab, type your
    question and press ++enter++ (++shift+enter++ starts a new line), or click
    **Ask**.
 
 About the key:
 
-- The publish and drape apps' Claude tabs use the same key, so you set it
+- The publish and drape apps have the same two items in their **Assistance**
+  menu, and their Claude tabs use the same key, so you set it
   once, in any of the apps.
 - The key is kept in a file of its own that only you can read, not in the
   settings file. It is sent to Anthropic alone, never to a site.

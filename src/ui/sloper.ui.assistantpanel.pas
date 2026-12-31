@@ -32,9 +32,9 @@ unit Sloper.UI.AssistantPanel;
 interface
 
 uses
-  Classes, SysUtils, Controls, ExtCtrls, StdCtrls, fpjson, Sloper.Core.Settings, Sloper.Document.PatternDocument,
+  Classes, SysUtils, Controls, ExtCtrls, StdCtrls, Menus, fpjson, Sloper.Core.Settings, Sloper.Document.PatternDocument,
   Sloper.API.Server, Sloper.API.Methods, Sloper.Assistant.HostAnswers, Sloper.Assistant.HostAccess, Sloper.Assistant.Choice,
-  Sloper.Assistant.Conversation, Sloper.Assistant.Asker, Sloper.Assistant.Http, Sloper.UI.Spacing;
+  Sloper.Assistant.Conversation, Sloper.Assistant.Asker, Sloper.Assistant.Http, Sloper.UI.Commands, Sloper.UI.Spacing;
 
 type
   TAssistantPanel = class;
@@ -223,7 +223,14 @@ type
     property SharesMeasurements: boolean read FSharesMeasurements write SetSharesMeasurements;
   end;
 
+// The items every app with a Claude tab starts its Assistance menu with, with
+// no icons: OnAsk opens the tab, OnSettings Preferences on the assistants' page
+procedure AddAssistantItems(Commands: TCommandSet; Menu: TMenuItem; OnAsk, OnSettings: TNotifyEvent);
+
 resourcestring
+  rsMenuAssistance = '&Assistance';
+  rsMenuAssistanceAskClaude = 'Ask &Claude';
+  rsMenuAssistanceSettings = 'Assistant &Settings...';
   rsAssistantPrivacyShared = 'What goes to %s: your questions, the pattern''s names, formulas, values and drawings, ' +
     'and the measurement values, which Claude can also change. Folders and the measurement file''s name are never sent. ' +
     'To keep the measurement values back, turn off "Let AI assistants read the measurements" in Edit → Preferences → General → AI Assistants.';
@@ -244,7 +251,7 @@ resourcestring
 implementation
 
 uses
-  LCLType, Forms, Dialogs, Sloper.Editor.Captions, Sloper.Assistant.Key, Sloper.UI.Automation;
+  LCLType, Forms, Dialogs, ActnList, Sloper.Core.IconSet, Sloper.Editor.Captions, Sloper.Assistant.Key, Sloper.UI.Automation;
 
 const
   INPUT_HEIGHT96 = 64;
@@ -717,6 +724,22 @@ procedure TAssistantPanel.SetUpClick(Sender: TObject);
 begin
   if Assigned(FOnSetUp) then
     FOnSetUp(False);
+end;
+
+procedure AddAssistantItems(Commands: TCommandSet; Menu: TMenuItem; OnAsk, OnSettings: TNotifyEvent);
+
+  procedure AddItem(const ACaption: string; AHandler: TNotifyEvent);
+  var
+    Action: TAction;
+  begin
+    Action := Commands.NewAction(ACaption, aiClaudeTab, AHandler);
+    Action.ImageIndex := -1;
+    Commands.AddMenuItem(Menu, Action);
+  end;
+
+begin
+  AddItem(rsMenuAssistanceAskClaude, OnAsk);
+  AddItem(rsMenuAssistanceSettings, OnSettings);
 end;
 
 procedure TAssistantPanel.FocusQuestion;

@@ -58,6 +58,9 @@ the front overlap the facing?". It uses your own Anthropic
 API key or a site that offers Claude, as the design app's Claude tab does (see
 [Asking Claude](../design/claude.md#setting-it-up)).
 
+- **Assistance → Ask Claude** opens the tab.
+- **Assistance → Assistant Settings…** is where you set the key.
+
 Claude places, turns, flips and packs pieces, changes what the layout prints
 on, and adds notes and the information block, as you can on the tabs, and can
 look at the sheet as a picture. Each change is one step on the undo history.
