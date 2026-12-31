@@ -353,7 +353,7 @@ implementation
 
 uses
   Sloper.Core.Arrange, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.JSON, Sloper.Core.Measurements,
-  Sloper.Core.PatternCheck, Sloper.Core.PatternFile, Sloper.Core.Pattern,
+  Sloper.Core.Names, Sloper.Core.PatternCheck, Sloper.Core.PatternFile, Sloper.Core.Pattern,
   Sloper.Core.Variables, Sloper.Core.Geometry, Sloper.Core.PieceDetect, Sloper.Core.SeamSuggest, Sloper.Core.Transform,
   Sloper.Core.Features,
   Sloper.Core.Settings, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.UnitConvert, Sloper.Core.Fragment, Sloper.Core.VariableImport, base64,
@@ -983,6 +983,11 @@ begin
     raise EApiError.Create(RPC_REFUSED, Err);
   UseSize(OptionalString(Params, 'size'));
   Result := DocumentInfo;
+  if Length(FDocument.Pattern.Renamed) > 0 then
+  begin
+    TJSONObject(Result).Add('renamed', RenamedToJSON(FDocument.Pattern.Renamed));
+    TJSONObject(Result).Add('message', RenamedMessage(FDocument.Pattern.Renamed));
+  end;
 end;
 
 function TApiServer.DoUseMeasurements(Params: TJSONObject): TJSONData;
@@ -1695,6 +1700,8 @@ begin
     TJSONObject(Result).Add('same', List);
     for Key in Imported.Same do
       List.Add(Key);
+    if Length(Imported.Renamed) > 0 then
+      TJSONObject(Result).Add('renamed', RenamedToJSON(Imported.Renamed));
   except
     FreeAndNil(Result);
     raise;

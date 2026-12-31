@@ -37,6 +37,8 @@ type
     procedure TestValidNames;
     procedure TestInvalidNames;
     procedure TestFunctionNamesAreReserved;
+    procedure TestKeyNames;
+    procedure TestFreeNameSkipsFunctions;
     procedure TestSameNameIgnoresCase;
     procedure TestNextFreeNameKeepsFreeName;
     procedure TestNextFreeNameAppendsNumber;
@@ -67,6 +69,7 @@ type
     procedure TestFreedNumberIsUsedAgain;
     procedure TestSameAsNextFreeName;
     procedure TestManyOfOneName;
+    procedure TestSkipsFunctionNames;
   end;
 
 implementation
@@ -106,6 +109,27 @@ begin
   AssertFalse('dot', IsValidName('A.x'));
   AssertFalse('space', IsValidName('A B'));
   AssertFalse('non-ASCII', IsValidName('Ärmel'));
+end;
+
+// A key is always written after @, so it may be a function's name
+procedure TTestNames.TestKeyNames;
+var
+  Err: string;
+begin
+  AssertTrue(CheckKeyName('round', Err));
+  AssertFalse(CheckName('round', Err));
+  AssertEquals(Format(rsNameReserved, ['round']), Err);
+  AssertFalse(CheckKeyName('a b', Err));
+  AssertEquals(Format(rsNameInvalid, ['a b']), Err);
+  AssertFalse(CheckKeyName('', Err));
+end;
+
+procedure TTestNames.TestFreeNameSkipsFunctions;
+begin
+  FTaken.Clear;
+  AssertEquals('round2', NextFreeName('round', @Taken));
+  FTaken.Add('atan');
+  AssertEquals('atan2 is a function', 'atan3', NextFreeName('atan', @Taken));
 end;
 
 procedure TTestNames.TestFunctionNamesAreReserved;
@@ -323,6 +347,13 @@ begin
 end;
 
 // A number is not looked for from 2 each time (issue #476)
+procedure TTestNameIndex.TestSkipsFunctionNames;
+begin
+  FNames.Add('atan', Self);
+  AssertEquals('atan2 is a function', 'atan3', FNames.NextFree('atan', nil, ''));
+  AssertEquals('and so is round', 'round2', FNames.NextFree('round', nil, ''));
+end;
+
 procedure TTestNameIndex.TestManyOfOneName;
 const
   MANY = 5000;

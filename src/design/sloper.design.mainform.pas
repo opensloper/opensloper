@@ -314,6 +314,7 @@ type
     function DisplayName: string;
     // True when there are no unsaved changes, or the user saved or discarded them
     function ConfirmDiscard: boolean;
+    procedure TellRenamed;
     procedure OpenFile(const FileName: string);
     procedure CreateRulers;
     procedure SetRulersShown(Shown: boolean);
@@ -338,7 +339,7 @@ uses
   Sloper.Core.Stamp, Sloper.Core.SvgImport,
   Sloper.Core.Seam, Sloper.Core.SeamSuggest, Sloper.Core.Version, Sloper.UI.About, Sloper.UI.Help,
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
-  Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
+  Sloper.Core.Names, Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
   Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.UI.ToursDialog, Sloper.Editor.TransformPlace,
   Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice, Sloper.Core.DrapeFit, Sloper.Output.DrapeExport, Sloper.Net.Host,
   Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts;
@@ -2235,6 +2236,13 @@ begin
   end;
 end;
 
+// Names the file opened had that functions have now
+procedure TMainForm.TellRenamed;
+begin
+  if Length(FDocument.Pattern.Renamed) > 0 then
+    MessageDlg(RenamedMessage(FDocument.Pattern.Renamed), mtInformation, [mbOK], 0);
+end;
+
 procedure TMainForm.OpenFile(const FileName: string);
 var
   Err: string;
@@ -2255,6 +2263,7 @@ begin
   FRecent.Remember(FileName);
   FCanvas.SelectNone;
   FCanvas.RestoreView;
+  TellRenamed;
   if FDocument.MeasurementError <> '' then
     MessageDlg(Format(rsMeasurementsMissing, [FDocument.MeasurementError]), mtWarning, [mbOK], 0);
 end;
@@ -2387,6 +2396,7 @@ procedure TMainForm.CloudOpened;
 begin
   FCanvas.SelectNone;
   FCanvas.RestoreView;
+  TellRenamed;
   if FDocument.MeasurementError = '' then
     Exit;
   if FCloud.IsOpen then

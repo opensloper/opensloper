@@ -29,7 +29,8 @@ interface
 
 uses
   Classes, SysUtils, Generics.Collections, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Formula,
-  Sloper.Core.Measurements, Sloper.Core.Variables, Sloper.Core.NameIndex, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Piece, Sloper.Core.Seam,
+  Sloper.Core.Measurements, Sloper.Core.Names, Sloper.Core.Variables, Sloper.Core.NameIndex, Sloper.Core.Draft, Sloper.Core.Materials,
+  Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Transform, Sloper.Core.Note, Sloper.Core.Geometry, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Stamp;
 
 type
@@ -134,6 +135,7 @@ type
     FLastErrorPos: integer;
     FMaterialSet: TPatternMaterials;
     FNotes, FMeasurementFile, FIdentity: string;
+    FRenamed: TRenamedNameArray;
     FView: TPatternView;
     // What hidden and isolated pieces leave off the canvas, worked out from
     // the graph when the view, the evaluation or the objects have changed
@@ -584,6 +586,8 @@ type
     // Sloper.Core.Fragment); made by NewPatternIdentity and kept by Save As.
     // Empty, as after Clear, matches no pattern.
     property Identity: string read FIdentity write FIdentity;
+    // Names the file last loaded had that functions now have; set by the loader
+    property Renamed: TRenamedNameArray read FRenamed write FRenamed;
     // Owned; Clear resets it
     property View: TPatternView read FView;
     property LastError: string read FLastError;
@@ -682,7 +686,7 @@ resourcestring
 implementation
 
 uses
-  Math, StrUtils, Sloper.Core.FormulaLexer, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge,
+  Math, StrUtils, Sloper.Core.FormulaLexer, Sloper.Core.JSON, Sloper.Core.TypeChange, Sloper.Core.PointMerge,
   Sloper.Core.Reconnect, Sloper.Core.CurveNodes, Sloper.Core.OutlineReplace, Sloper.Core.UnitCheck, Sloper.Core.FileLimits;
 
 const
@@ -970,6 +974,7 @@ begin
   FNotes := '';
   FMeasurementFile := '';
   FIdentity := '';
+  FRenamed := nil;
   FView.Reset;
   FMaterialSet.Reset;
 end;

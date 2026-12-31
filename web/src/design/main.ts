@@ -2158,6 +2158,11 @@ class DesignApp {
     this.updateState();
     showMessage(STRINGS.opened(pattern.name, numberField(answer, 'objects') ?? 0));
     this.wantedMeasurements = stringField(answer, 'measurementsFile') ?? '';
+    // Names that functions in formulas have taken since the file was saved
+    const renamed = stringField(answer, 'message') ?? '';
+    if (renamed !== '') {
+      window.alert(renamed);
+    }
   }
 
   // The pattern keeps the file it names when this is it; another is recorded

@@ -29,6 +29,15 @@ interface
 type
   TNameTakenFunc = function(const Name: string): boolean of object;
 
+  TRenamedKind = (rnObject, rnVariable, rnMaterial);
+
+  // A name in a file that a function has taken since, and what replaced it
+  TRenamedName = record
+    Kind: TRenamedKind;
+    OldName, NewName: string;
+  end;
+  TRenamedNameArray = array of TRenamedName;
+
 const
   // Formula functions; names may not use them
   FORMULA_FUNCTION_NAMES: array[0..11] of string = ('sin', 'cos', 'tan', 'asin',
@@ -41,10 +50,17 @@ function IsFunctionName(const Name: string): boolean;
 // IsValidName, and at most NAME_MAX_LENGTH characters, with a message saying
 // what is wrong
 function CheckName(const Name: string; out ErrorMessage: string): boolean;
+// As CheckName, for a measurement key, which may be a function's name: it is
+// always written after @, so @round is never taken for round(...)
+function CheckKeyName(const Key: string; out ErrorMessage: string): boolean;
+// The names, as "sum is now sum2, #mod is now #mod2"
+function RenamedList(const Renamed: TRenamedNameArray): string;
+// What to tell the user when a pattern opens; empty when nothing was renamed
+function RenamedMessage(const Renamed: TRenamedNameArray): string;
 function SameName(const First, Second: string): boolean;
 // Name for a copy when Name is taken: trailing digits are stripped and the
 // next free number from 2 is appended (A -> A2, A2 -> A3, Hip2 -> Hip3).
-// Returns Name itself when it is free. The result stays within
+// Returns Name itself when it is free. A function's name is never free. The result stays within
 // NAME_MAX_LENGTH: the name is shortened to make room for the number.
 function NextFreeName(const Name: string; IsTaken: TNameTakenFunc): string;
 // Name without the digits at its end, though never empty (Hip2 -> Hip)
@@ -75,6 +91,9 @@ resourcestring
   rsNameInvalid = '"%s" is not a valid name: use letters, digits and underscore, not starting with a digit';
   rsNameReserved = '"%s" is a function name and cannot be used';
   rsNameTaken = '"%s" is already used';
+  rsNameRenamed = '%s is now %s';
+  rsNamesRenamed = 'Functions in formulas now have some of this pattern''s names, so those were changed: %s. Formulas ' +
+    'still read the same things. Save the pattern to keep the new names.';
 
 implementation
 
@@ -118,7 +137,8 @@ begin
   Result := IsFunctionName(Name);
 end;
 
-function IsValidName(const Name: string): boolean;
+// Spelled as a name, reserved or not
+function IsNameText(const Name: string): boolean;
 var
   Index: integer;
 begin
@@ -127,21 +147,58 @@ begin
   for Index := 2 to Length(Name) do
     if not IsNameChar(Name[Index]) then
       Exit(False);
-  Result := not IsReservedName(Name);
+  Result := True;
+end;
+
+function IsValidName(const Name: string): boolean;
+begin
+  Result := IsNameText(Name) and not IsReservedName(Name);
+end;
+
+function CheckKeyName(const Key: string; out ErrorMessage: string): boolean;
+begin
+  ErrorMessage := '';
+  if Key = '' then
+    ErrorMessage := rsNameEmpty
+  else if not CheckTextLength(Key, NAME_MAX_LENGTH, rsNameWhat, ErrorMessage) then
+    Exit(False)
+  else if not IsNameText(Key) then
+    ErrorMessage := Format(rsNameInvalid, [Key]);
+  Result := ErrorMessage = '';
 end;
 
 function CheckName(const Name: string; out ErrorMessage: string): boolean;
 begin
-  ErrorMessage := '';
-  if Name = '' then
-    ErrorMessage := rsNameEmpty
-  else if not CheckTextLength(Name, NAME_MAX_LENGTH, rsNameWhat, ErrorMessage) then
-    Exit(False)
-  else if IsReservedName(Name) then
-    ErrorMessage := Format(rsNameReserved, [Name])
-  else if not IsValidName(Name) then
-    ErrorMessage := Format(rsNameInvalid, [Name]);
-  Result := ErrorMessage = '';
+  Result := CheckKeyName(Name, ErrorMessage);
+  if Result and IsReservedName(Name) then
+  begin
+    ErrorMessage := Format(rsNameReserved, [Name]);
+    Result := False;
+  end;
+end;
+
+function RenamedList(const Renamed: TRenamedNameArray): string;
+var
+  Item: TRenamedName;
+  Mark: string;
+begin
+  Result := '';
+  for Item in Renamed do
+  begin
+    Mark := '';
+    if Item.Kind = rnVariable then
+      Mark := '#';
+    if Result <> '' then
+      Result := Result + ', ';
+    Result := Result + Format(rsNameRenamed, [Mark + Item.OldName, Mark + Item.NewName]);
+  end;
+end;
+
+function RenamedMessage(const Renamed: TRenamedNameArray): string;
+begin
+  Result := '';
+  if Length(Renamed) > 0 then
+    Result := Format(rsNamesRenamed, [RenamedList(Renamed)]);
 end;
 
 function SameName(const First, Second: string): boolean;
@@ -175,14 +232,14 @@ var
   Count: integer;
 begin
   Result := ShortenedName(Name, NAME_MAX_LENGTH);
-  if not IsTaken(Result) then
+  if not IsReservedName(Result) and not IsTaken(Result) then
     Exit;
   Stem := NameStem(Result);
   Count := 2;
   repeat
     Result := NumberedName(Stem, Count);
     Inc(Count);
-  until not IsTaken(Result);
+  until not IsReservedName(Result) and not IsTaken(Result);
 end;
 
 // The Index'th spreadsheet column name, from 1: A, B … Z, AA, AB …

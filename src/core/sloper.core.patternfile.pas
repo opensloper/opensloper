@@ -45,7 +45,8 @@ function PatternFileVersions: TFormatVersions;
 // WithNextId False leaves out the ID counter and the view state, for undo
 // snapshots, which restore definitions but neither of those
 function SavePatternToText(Pattern: TPattern; WithNextId: boolean = True): string;
-// Replaces the pattern's contents. On failure the pattern is left empty and
+// Replaces the pattern's contents. A name that a function has taken since the
+// file was saved is changed, and listed in Pattern.Renamed. On failure the pattern is left empty and
 // ErrorMessage says why. A formula that does not parse is kept as text and
 // shows as an error when evaluated. Call Evaluate afterwards.
 function LoadPatternFromText(Pattern: TPattern; const Text: string; out ErrorMessage: string): boolean;
@@ -147,6 +148,8 @@ const
   EDGE_END_NAMES: array[boolean] of string = ('start', 'end');
 
 type
+  TNameSet = specialize TDictionary<string, boolean>;
+
   TPatternLoader = class
   private
     FPattern: TPattern;
@@ -155,6 +158,9 @@ type
     FIdMap: TPatternIdMap;  // nil when IDs are read as they are
     FOnlyMapped: boolean;  // an ID outside FIdMap is refused
     FOutside: string;  // the first ID outside FIdMap, which fails the item
+    FFileNames: TNameSet;  // one list's names, in upper case, while it is renamed
+    function FileNameTaken(const Name: string): boolean;
+    procedure RenameReserved(Data: TJSONData; Kind: TRenamedKind);
     function MapKey(Id: integer): string;
     function MapFormula(const Text: string): string;
     function ReadFreeId(Item: TJSONObject; out Id: string): boolean;
@@ -1248,6 +1254,45 @@ begin
   Result := (Id <> '') and not Assigned(FPattern.FindNode(Id)) and not Assigned(FPattern.FindMaterial(Id));
 end;
 
+function TPatternLoader.FileNameTaken(const Name: string): boolean;
+begin
+  Result := FFileNames.ContainsKey(UpperCase(Name));
+end;
+
+// Gives each item whose name a function has taken since the next free one, in
+// the file's data, so no name later in the list clashes with it. Formulas
+// hold IDs, so nothing else changes.
+procedure TPatternLoader.RenameReserved(Data: TJSONData; Kind: TRenamedKind);
+var
+  Index: integer;
+  Name: string;
+  Item: TRenamedName;
+  Renamed: TRenamedNameArray;
+begin
+  if not (Data is TJSONArray) then
+    Exit;
+  Renamed := FPattern.Renamed;
+  FFileNames := TNameSet.Create;
+  try
+    for Index := 0 to Data.Count - 1 do
+      if (Data.Items[Index] is TJSONObject) and GetJSONString(TJSONObject(Data.Items[Index]), 'name', Name) then
+        FFileNames.AddOrSetValue(UpperCase(Name), True);
+    for Index := 0 to Data.Count - 1 do
+      if (Data.Items[Index] is TJSONObject) and GetJSONString(TJSONObject(Data.Items[Index]), 'name', Name) and IsReservedName(Name) then
+      begin
+        Item.Kind := Kind;
+        Item.OldName := Name;
+        Item.NewName := NextFreeName(Name, @FileNameTaken);
+        FFileNames.AddOrSetValue(UpperCase(Item.NewName), True);
+        TJSONObject(Data.Items[Index]).Strings['name'] := Item.NewName;
+        Insert(Item, Renamed, Length(Renamed));
+      end;
+  finally
+    FreeAndNil(FFileNames);
+  end;
+  FPattern.Renamed := Renamed;
+end;
+
 function TPatternLoader.LoadVariables(Data: TJSONData): boolean;
 var
   Index: integer;
@@ -2331,6 +2376,9 @@ begin
       FPattern.Units := Units;
     end;
     RetireDraftIds(Root.Find('drafts'));
+    RenameReserved(Root.Find('materials'), rnMaterial);
+    RenameReserved(Root.Find('variables'), rnVariable);
+    RenameReserved(Root.Find('objects'), rnObject);
     if not LoadMaterials(Root.Find('materials')) or not LoadVariables(Root.Find('variables')) or not LoadObjects(Root.Find('objects')) then
       Exit(False);
     // Loading has put NextId above every ID; a saved counter may be higher,

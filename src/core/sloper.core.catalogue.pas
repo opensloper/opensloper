@@ -393,7 +393,7 @@ begin
   ErrorMessage := '';
   if not GetJSONString(Item, 'key', Key) or not GetJSONString(Item, 'group', GroupName) or not GetJSONString(Item, 'view', ViewName) then
     Exit(Fail(rsCatalogueBadEntry));
-  if not CheckName(Key, KeyError) then
+  if not CheckKeyName(Key, KeyError) then
     Exit(Fail(Format(rsCatalogueBadKey, [Key, KeyError])));
   if Assigned(Find(Key)) then
     Exit(Fail(Format(rsCatalogueDuplicate, [Key])));

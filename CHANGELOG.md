@@ -27,6 +27,7 @@ Changed, Fixed and Removed under each version.
 - The desktop apps' **Cloud** and **Examples** tabs can be hidden, with **Show the Cloud tab** and **Show the Examples tab** in **Preferences → General**. Both are shown to start with, and the choice is for all the apps. The Cloud tab stays while you are signed in to a host, or have a file from its cloud storage open (#586).
 - A seam over several edges of a piece no longer tangles the drape when the edges were picked in another order, or after **Flip**. Patterns already saved are right too. A seam between an edge and its own mirror image, such as a centre back, is made the right way round, and the **Problems** tab lists one that is not (#593).
 - Formulas can choose between values: `@hip > 100 ? 3 : 2` gives 3 when the hip is more than 100, and 2 when it is not. Compare with `<`, `>`, `<=`, `>=`, `==` and `!=`, and join comparisons with `&&` and `||`. **Convert Pattern Units** converts the lengths compared (#599).
+- A pattern with a name that is also a formula function, such as a point called `round`, opens instead of being refused. The name is changed, here to `round2`, and you are told. Formulas keep working, and the file changes only when you save it. Measurement keys can now be function names (#599).
 
 ## 0.16.0 — 2026-12-28
 

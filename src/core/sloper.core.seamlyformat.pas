@@ -282,7 +282,7 @@ begin
       AddLine(Report.Notes, Format(rsSeamlyNameTooLong, [Name, NAME_MAX_LENGTH]));
       Exit;
     end;
-    if not CheckName(Wanted, Reason) then
+    if not CheckKeyName(Wanted, Reason) then
       Wanted := ShortenedName('m_' + Wanted, NAME_MAX_LENGTH);
   end;
   Key := FreeKey(Measurements, Wanted);

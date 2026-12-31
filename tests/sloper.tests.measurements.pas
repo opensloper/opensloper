@@ -657,7 +657,7 @@ begin
   AssertFalse('duplicate', FSet.CheckKey('WAIST', nil, Msg));
   AssertTrue('same item may keep its key', FSet.CheckKey('Waist', M, Msg));
   AssertFalse('invalid', FSet.CheckKey('back-length', nil, Msg));
-  AssertFalse('reserved', FSet.CheckKey('sqrt', nil, Msg));
+  AssertTrue('a function''s name, as it follows @', FSet.CheckKey('sqrt', nil, Msg));
   AssertTrue('new', FSet.CheckKey('hip', nil, Msg));
 end;
 

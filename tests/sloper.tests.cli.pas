@@ -56,6 +56,7 @@ type
     procedure TestCommandNeedsPattern;
     procedure TestMissingFile;
     procedure TestCheckClean;
+    procedure TestCheckRenamed;
     procedure TestCheckProblems;
     procedure TestCheckJSON;
     procedure TestCheckUnknownSize;
@@ -272,6 +273,19 @@ begin
   CopyExample(ConcatPaths(['skirt-block', 'skirt.slm']));
   AssertEquals(FErr, 0, Run(['check', Pattern]));
   AssertTrue(FOut, FOut.StartsWith(Format(rsCheckWith, ['skirt-block.sloper', 'skirt.slm']) + ': '));
+end;
+
+procedure TTestCLI.TestCheckRenamed;
+var
+  Pattern, Err: string;
+begin
+  Pattern := InFolder('old.sloper');
+  AssertTrue(Err, WriteTextFileAtomic(Pattern, '{"format": "pattern", "version": 1, "variables": [{"id": 1, "name": "round", "formula": "5"}]}',
+    Err));
+  AssertEquals(FErr, 0, Run(['check', Pattern]));
+  AssertTrue(FOut, Pos('#round is now #round2', FOut) > 0);
+  AssertEquals(0, Run(['check', Pattern, '--json']));
+  AssertTrue(FOut, Pos('"newName": "round2"', FOut) > 0);
 end;
 
 // Main 40 cm wide is narrower than the body; the strap's grainline runs

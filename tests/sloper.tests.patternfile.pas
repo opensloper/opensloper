@@ -61,6 +61,9 @@ type
     // past 32 bits is refused, not raised out of the loader or cut down
     procedure TestTransformSourcesMustBeIds;
     procedure TestHeaderErrors;
+    // Names functions have taken since the file was saved
+    procedure TestReservedNamesRenamed;
+    procedure TestRenamedOnlyOnce;
     procedure TestObjectErrors;
     procedure TestFailedLoadEmptiesPattern;
     procedure TestSaveAndLoadFile;
@@ -439,6 +442,42 @@ begin
   AssertFalse('past 32 bits, which would read as 1', LoadPatternFromText(FLoaded,
     PatternWithObjects('[' + POINT_A + MOVE + '[4294967297]}]'), Err));
   AssertFalse('zero', LoadPatternFromText(FLoaded, PatternWithObjects('[' + POINT_A + MOVE + '[0]}]'), Err));
+end;
+
+procedure TTestPatternFile.TestReservedNamesRenamed;
+var
+  Err: string;
+begin
+  AssertTrue(Err, LoadPatternFromText(FLoaded, '{"format": "pattern", "version": 1,' +
+    ' "materials": [{"id": 1, "name": "Main", "color": "#ffffff"}, {"id": 2, "name": "Round", "color": "#ffffff"}],' +
+    ' "variables": [{"id": 3, "name": "min", "formula": "5"}],' +
+    ' "objects": [{"id": 4, "type": "freePoint", "name": "round", "x": "{3} * 2", "y": "0"},' +
+    ' {"id": 5, "type": "freePoint", "name": "round2", "x": "{4}.x", "y": "0"},' +
+    ' {"id": 6, "type": "freePoint", "name": "MAX", "x": "1", "y": "0"},' +
+    ' {"id": 7, "type": "line", "start": 4, "end": 5}]}', Err));
+  FLoaded.Evaluate;
+  AssertNotNull('material', FLoaded.FindMaterialNamed('Round2'));
+  AssertEquals('variable', 'min2', FLoaded.Variables[0].Name);
+  AssertEquals('round2 is taken later in the file', 'round3', FLoaded.Objects[0].Name);
+  AssertEquals('left alone', 'round2', FLoaded.Objects[1].Name);
+  AssertEquals('keeps its case', 'MAX2', FLoaded.Objects[2].Name);
+  AssertEquals('named after its ends', 'Line_round3_round2', FLoaded.Objects[3].Name);
+  AssertEquals('formulas follow', '#min2 * 2', FLoaded.FormulaText(FLoaded.Objects[0], 'x'));
+  AssertEquals('round3.x', FLoaded.FormulaText(FLoaded.Objects[1], 'x'));
+  AssertNear('and work out', 10, TPointObject(FLoaded.Objects[1]).Position.X);
+  AssertEquals('Round is now Round2, #min is now #min2, round is now round3, MAX is now MAX2', RenamedList(FLoaded.Renamed));
+end;
+
+procedure TTestPatternFile.TestRenamedOnlyOnce;
+var
+  Err: string;
+begin
+  AssertTrue(Err, LoadPatternFromText(FLoaded, PatternWithObjects('[{"id": 1, "type": "freePoint", "name": "sin", "x": "0", "y": "0"}]'), Err));
+  AssertEquals(1, Length(FLoaded.Renamed));
+  AssertTrue(Err, LoadPatternFromText(FLoaded, SavePatternToText(FLoaded), Err));
+  AssertEquals('saved with the new name', 'sin2', FLoaded.Objects[0].Name);
+  AssertEquals('nothing left to rename', 0, Length(FLoaded.Renamed));
+  AssertEquals('', RenamedMessage(FLoaded.Renamed));
 end;
 
 procedure TTestPatternFile.TestHeaderErrors;

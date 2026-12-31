@@ -94,6 +94,8 @@ resourcestring
   rsApiReturnsPiece = 'The piece, as `get_object` gives it';
   rsApiReturnsDocument = 'The pattern''s file, measurement file and `measurementsFile`, the name the pattern records for ' +
     'it, relative to the pattern''s folder; its unit, object and variable counts, and whether it is modified';
+  rsApiReturnsOpen = 'As `use_measurements` gives. When functions in formulas have since taken names the file uses, also ' +
+    '`renamed`, each with its `kind` (`object`, `variable` or `material`), `name` and `newName`, and a `message` for the user';
   rsApiReturnsMaterials = 'The materials and the cut list, as `list_materials` gives them';
 
   rsApiOpen = 'Opens a pattern, optionally with another measurement file and a size. A pattern given as text opens ' +
@@ -171,7 +173,8 @@ resourcestring
   rsApiImportVariablesPath = 'The other pattern file (.sloper); give this or text';
   rsApiImportVariablesText = 'The other pattern file''s contents, in place of a path';
   rsApiReturnsImportVariables = '`variables`, those added, each as `get_object` gives it; `kept`, the names this ' +
-    'pattern has with another formula; `same`, those it has with the same formula';
+    'pattern has with another formula; `same`, those it has with the same formula; and, when functions in formulas have since taken names the file ' +
+    'uses, `renamed`, as `open` gives it, for those added';
 
   rsApiAddPoint = 'Adds a point of any type.';
   rsApiAddEdge = 'Adds an edge: a line, curve, curve path, circle, arc or offset edge.';
@@ -615,7 +618,7 @@ procedure BuildTable;
 begin
   Table := nil;
   // Files
-  Method('open', agFiles, rsApiOpen, rsApiReturnsDocument);
+  Method('open', agFiles, rsApiOpen, rsApiReturnsOpen);
   P('path', apText, False, rsApiOpenPath);
   P('text', apText, False, rsApiOpenText);
   P('measurements', apText, False, rsApiOpenMeasurements);

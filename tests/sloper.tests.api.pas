@@ -183,6 +183,7 @@ type
     procedure TestCopyAndPaste;
     procedure TestAddVariable;
     procedure TestImportVariables;
+    procedure TestReservedNamesTold;
     procedure TestReadAsks;
     // What another file holds is not told by why it could not be read
     procedure TestUnreadableFileNotQuoted;
@@ -2404,6 +2405,21 @@ begin
   AssertNear('value', 10, Answer.Get('value', 0.0));
   Call('add_point', '{"type": "freePoint", "name": "A", "x": "#ease", "y": 0}');
   AssertNear('used', 10, Answer.Get('x', 0.0));
+end;
+
+// Names a function has taken since are changed as a file opens, and told
+procedure TTestAPI.TestReservedNamesTold;
+const
+  RESERVED = '{\"format\": \"pattern\", \"version\": 1, \"variables\": [{\"id\": 1, \"name\": \"round\", \"formula\": \"5\"}]}';
+  EXPECTED = '[{"kind":"variable","name":"round","newName":"round2"}]';
+begin
+  Call('import_variables', '{"text": "' + RESERVED + '"}');
+  AssertEquals('imported', EXPECTED, StringReplace(Answer.Find('renamed').AsJSON, ' ', '', [rfReplaceAll]));
+  Call('open', '{"text": "' + RESERVED + '"}');
+  AssertEquals('opened', EXPECTED, StringReplace(Answer.Find('renamed').AsJSON, ' ', '', [rfReplaceAll]));
+  AssertTrue('for the user', Pos('#round is now #round2', Answer.Get('message', '')) > 0);
+  Call('open', '{"text": "' + StringReplace(RESERVED, 'round', 'ease', []) + '"}');
+  AssertNull('nothing to tell', Answer.Find('renamed'));
 end;
 
 procedure TTestAPI.TestImportVariables;

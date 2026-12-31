@@ -81,6 +81,11 @@ formulas store the object, not its name. The functions, operators and units
 formulas can use are listed in
 [Formula functions and units](../reference/functions.md).
 
+A point, edge, variable or other object cannot have a function's name. If a
+newer version of OpenSloper adds a function whose name your pattern uses, the
+name is changed when you open the pattern, such as `round` to `round2`, and you
+are told. Formulas keep working. Save the pattern to keep the new names.
+
 ## Formula suggestions
 
 A length, angle or ratio in the Properties tab has a wand button, **f**, at
