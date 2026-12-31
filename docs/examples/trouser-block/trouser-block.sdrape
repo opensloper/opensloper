@@ -1,0 +1,47 @@
+{
+  "format": "drape",
+  "version": 1,
+  "units": "mm",
+  "name": "Trouser block",
+  "nextId": 2,
+  "sources": [
+    {
+      "id": 1,
+      "pattern": "trouser-block.sloper"
+    }
+  ],
+  "body": {
+    "kind": "measurements"
+  },
+  "gap": 20,
+  "placements": [
+    {
+      "source": 1,
+      "piece": 71,
+      "copy": 1,
+      "zone": "leg_left_front",
+      "level": "@inside_leg / 2 - 20"
+    },
+    {
+      "source": 1,
+      "piece": 71,
+      "copy": 2,
+      "zone": "leg_right_front",
+      "level": "@inside_leg / 2 - 20"
+    },
+    {
+      "source": 1,
+      "piece": 72,
+      "copy": 1,
+      "zone": "leg_left_back",
+      "level": "@inside_leg / 2 - 20"
+    },
+    {
+      "source": 1,
+      "piece": 72,
+      "copy": 2,
+      "zone": "leg_right_back",
+      "level": "@inside_leg / 2 - 20"
+    }
+  ]
+}

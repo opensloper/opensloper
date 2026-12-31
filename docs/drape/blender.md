@@ -253,6 +253,7 @@ Drape… in the design app opens. The drape app's **Examples** tab has them too:
 | Bodice block, bodice with curve paths | Front and back flat in front of and behind the body, at the shoulders; the simulation sews the shoulders, sides and darts |
 | Bodice and sleeve block | The bodice as the others, and each sleeve wrapped round its arm, in an arm's [zone](placing.md#place-a-piece-in-a-zone-of-the-body) |
 | T-shirt | Front, back and sleeves as the bodice and sleeve block's. The neckband is left out: it is sewn on folded double, and a drape does not fold pieces |
+| Trouser block | Each front and back wrapped round its leg, in a leg's [zone](placing.md#place-a-piece-in-a-zone-of-the-body); the simulation sews the legs, the crotch and the darts |
 | Skirt block | The front in front of the body and the two backs behind it, waist at the waist |
 | Circle skirt | The two halves laid flat round the waist like a disc, waists attached, the figure without arms; the hem falls when gravity comes on. The waistband is left out |
 | Tote bag | No body: the bag's front and back hang from their attached top edges, placed together as the sewn bag's top is, and the lining inside hangs from the seam round the top. The pocket and straps are left out |

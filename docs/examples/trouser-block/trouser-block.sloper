@@ -1,0 +1,1178 @@
+{
+  "format": "pattern",
+  "version": 1,
+  "units": "cm",
+  "notes": "A straight-leg trouser block for a woven fabric, to the ankle: a front and a back, each with one dart, cut in pairs. The back's inside leg is drafted to the front's length.",
+  "measurementFile": "../measurements/size-table.slm",
+  "identity": "76a653cb-a245-4b5b-848a-a30488707aab",
+  "nextId": 105,
+  "variables": [
+    {
+      "id": 1,
+      "name": "hip_ease",
+      "formula": "5",
+      "description": "Ease added round the hips"
+    },
+    {
+      "id": 2,
+      "name": "waist_ease",
+      "formula": "1",
+      "description": "Ease added round the waist"
+    },
+    {
+      "id": 3,
+      "name": "crotch_ease",
+      "formula": "1",
+      "description": "How far the crotch is dropped below the sitting rise"
+    },
+    {
+      "id": 4,
+      "name": "knee_width",
+      "formula": "@knee_circumference + 7",
+      "description": "Round the finished leg at the knee"
+    },
+    {
+      "id": 5,
+      "name": "hem_width",
+      "formula": "@ankle_circumference + 15",
+      "description": "Round the finished leg at the hem"
+    },
+    {
+      "id": 6,
+      "name": "leg_length",
+      "formula": "@rise + @inside_leg - 5",
+      "description": "From the waist to the hem"
+    },
+    {
+      "id": 7,
+      "name": "crotch_depth",
+      "formula": "@rise + {3}",
+      "description": "From the waist to the crotch line"
+    },
+    {
+      "id": 8,
+      "name": "front_hip",
+      "formula": "(@hip_circumference + {1}) / 4 - 1",
+      "description": "The front's width at the hips"
+    },
+    {
+      "id": 9,
+      "name": "back_hip",
+      "formula": "(@hip_circumference + {1}) / 4 + 1",
+      "description": "The back's width at the hips: 2 cm more than the front"
+    },
+    {
+      "id": 10,
+      "name": "front_fork",
+      "formula": "@hip_circumference / 20",
+      "description": "How far the front runs past its centre at the crotch"
+    },
+    {
+      "id": 11,
+      "name": "back_fork",
+      "formula": "@hip_circumference / 10",
+      "description": "How far the back runs past its centre at the crotch"
+    },
+    {
+      "id": 12,
+      "name": "suppression",
+      "formula": "(@hip_circumference + {1} - @waist_circumference - {2}) / 4",
+      "description": "How much each quarter narrows from hips to waist"
+    },
+    {
+      "id": 13,
+      "name": "side_take",
+      "formula": "{12} * 0.4",
+      "description": "Taken in at the side seam, on each piece"
+    },
+    {
+      "id": 14,
+      "name": "front_dart",
+      "formula": "({12} - 1 - {13}) * 0.7",
+      "description": "Width of the front dart; the rest is taken in at the centre front"
+    },
+    {
+      "id": 15,
+      "name": "back_dart",
+      "formula": "({12} + 1 - {13}) * 0.55",
+      "description": "Width of the back dart; the rest is taken in at the centre back"
+    },
+    {
+      "id": 16,
+      "name": "leg_half",
+      "formula": "({8} + {10}) / 2",
+      "description": "From the crease to the side seam, at the crotch line, on the front"
+    }
+  ],
+  "objects": [
+    {
+      "id": 17,
+      "type": "freePoint",
+      "name": "A",
+      "x": "0",
+      "y": "0"
+    },
+    {
+      "id": 18,
+      "type": "offsetPoint",
+      "name": "B",
+      "base": 17,
+      "mode": "polar",
+      "length": "@waist_to_hip_side",
+      "angle": "270"
+    },
+    {
+      "id": 19,
+      "type": "offsetPoint",
+      "name": "C",
+      "base": 17,
+      "mode": "polar",
+      "length": "{7}",
+      "angle": "270"
+    },
+    {
+      "id": 20,
+      "type": "offsetPoint",
+      "name": "D",
+      "base": 18,
+      "mode": "polar",
+      "length": "{8}",
+      "angle": "0"
+    },
+    {
+      "id": 21,
+      "type": "offsetPoint",
+      "name": "E",
+      "base": 17,
+      "mode": "polar",
+      "length": "{8} - {13}",
+      "angle": "0"
+    },
+    {
+      "id": 22,
+      "type": "offsetPoint",
+      "name": "F",
+      "base": 17,
+      "mode": "polar",
+      "length": "{12} - 1 - {13} - {14}",
+      "angle": "0"
+    },
+    {
+      "id": 23,
+      "type": "offsetPoint",
+      "name": "G",
+      "base": 19,
+      "mode": "polar",
+      "length": "{16} - {10}",
+      "angle": "0"
+    },
+    {
+      "id": 24,
+      "type": "offsetPoint",
+      "name": "H",
+      "base": 23,
+      "mode": "polar",
+      "length": "@waist_to_knee - {7}",
+      "angle": "270"
+    },
+    {
+      "id": 25,
+      "type": "offsetPoint",
+      "name": "I",
+      "base": 23,
+      "mode": "polar",
+      "length": "{6} - {7}",
+      "angle": "270"
+    },
+    {
+      "id": 26,
+      "type": "offsetPoint",
+      "name": "J",
+      "base": 24,
+      "mode": "polar",
+      "length": "{4} / 4 - 0.5",
+      "angle": "0"
+    },
+    {
+      "id": 27,
+      "type": "offsetPoint",
+      "name": "K",
+      "base": 24,
+      "mode": "polar",
+      "length": "{4} / 4 - 0.5",
+      "angle": "180"
+    },
+    {
+      "id": 28,
+      "type": "offsetPoint",
+      "name": "L",
+      "base": 25,
+      "mode": "polar",
+      "length": "{5} / 4 - 0.5",
+      "angle": "0"
+    },
+    {
+      "id": 29,
+      "type": "offsetPoint",
+      "name": "M",
+      "base": 25,
+      "mode": "polar",
+      "length": "{5} / 4 - 0.5",
+      "angle": "180"
+    },
+    {
+      "id": 30,
+      "type": "line",
+      "name": "Front_crease",
+      "start": 23,
+      "end": 25,
+      "role": "construction"
+    },
+    {
+      "id": 31,
+      "type": "line",
+      "name": "Front_side_lower",
+      "start": 26,
+      "end": 28,
+      "role": "outline"
+    },
+    {
+      "id": 32,
+      "type": "line",
+      "name": "Front_inside_lower",
+      "start": 27,
+      "end": 29,
+      "role": "outline"
+    },
+    {
+      "id": 33,
+      "type": "line",
+      "name": "Front_hem",
+      "start": 29,
+      "end": 28,
+      "role": "outline"
+    },
+    {
+      "id": 34,
+      "type": "curve",
+      "name": "Front_side_top",
+      "start": 21,
+      "end": 20,
+      "angle1": "285",
+      "length1": "@waist_to_hip_side / 3",
+      "angle2": "90",
+      "length2": "@waist_to_hip_side / 3",
+      "role": "outline"
+    },
+    {
+      "id": 35,
+      "type": "curve",
+      "name": "Front_side_upper",
+      "start": 20,
+      "end": 26,
+      "angle1": "270",
+      "length1": "(@waist_to_knee - @waist_to_hip_side) / 3",
+      "angle2": "{31}.angle + 180",
+      "length2": "(@waist_to_knee - @waist_to_hip_side) / 3",
+      "role": "outline"
+    },
+    {
+      "id": 36,
+      "type": "offsetPoint",
+      "name": "N",
+      "base": 19,
+      "mode": "polar",
+      "length": "{10}",
+      "angle": "180"
+    },
+    {
+      "id": 37,
+      "type": "line",
+      "name": "Front_leg_line",
+      "start": 36,
+      "end": 27,
+      "role": "construction"
+    },
+    {
+      "id": 38,
+      "type": "curve",
+      "name": "Front_inside_upper",
+      "start": 36,
+      "end": 27,
+      "angle1": "{37}.angle + 4",
+      "length1": "{37}.length / 3",
+      "angle2": "{32}.angle + 180",
+      "length2": "{37}.length / 3",
+      "role": "outline"
+    },
+    {
+      "id": 39,
+      "type": "line",
+      "name": "Front_centre",
+      "start": 22,
+      "end": 18,
+      "role": "outline"
+    },
+    {
+      "id": 40,
+      "type": "curve",
+      "name": "Front_crotch",
+      "start": 18,
+      "end": 36,
+      "angle1": "{39}.angle",
+      "length1": "({7} - @waist_to_hip_side) * 0.6",
+      "angle2": "0",
+      "length2": "{10} * 0.6",
+      "role": "outline"
+    },
+    {
+      "id": 41,
+      "type": "line",
+      "name": "Front_waist",
+      "start": 22,
+      "end": 21,
+      "role": "outline"
+    },
+    {
+      "id": 42,
+      "type": "freePoint",
+      "name": "O",
+      "x": "{8} + {9} + 15",
+      "y": "0"
+    },
+    {
+      "id": 43,
+      "type": "offsetPoint",
+      "name": "P",
+      "base": 42,
+      "mode": "polar",
+      "length": "@waist_to_hip_side",
+      "angle": "270"
+    },
+    {
+      "id": 44,
+      "type": "offsetPoint",
+      "name": "Q",
+      "base": 42,
+      "mode": "polar",
+      "length": "{7}",
+      "angle": "270"
+    },
+    {
+      "id": 45,
+      "type": "offsetPoint",
+      "name": "R",
+      "base": 43,
+      "mode": "polar",
+      "length": "{9}",
+      "angle": "180"
+    },
+    {
+      "id": 46,
+      "type": "offsetPoint",
+      "name": "S",
+      "base": 42,
+      "mode": "polar",
+      "length": "{9} - {13}",
+      "angle": "180"
+    },
+    {
+      "id": 47,
+      "type": "offsetPoint",
+      "name": "T",
+      "base": 42,
+      "mode": "polar",
+      "length": "{12} + 1 - {13} - {15}",
+      "angle": "180"
+    },
+    {
+      "id": 48,
+      "type": "offsetPoint",
+      "name": "U",
+      "base": 47,
+      "mode": "polar",
+      "length": "2.5",
+      "angle": "90"
+    },
+    {
+      "id": 49,
+      "type": "offsetPoint",
+      "name": "V",
+      "base": 44,
+      "mode": "polar",
+      "length": "{9} - {16} - 1",
+      "angle": "180"
+    },
+    {
+      "id": 50,
+      "type": "offsetPoint",
+      "name": "W",
+      "base": 49,
+      "mode": "polar",
+      "length": "@waist_to_knee - {7}",
+      "angle": "270"
+    },
+    {
+      "id": 51,
+      "type": "offsetPoint",
+      "name": "X",
+      "base": 49,
+      "mode": "polar",
+      "length": "{6} - {7}",
+      "angle": "270"
+    },
+    {
+      "id": 52,
+      "type": "offsetPoint",
+      "name": "Y",
+      "base": 50,
+      "mode": "polar",
+      "length": "{4} / 4 + 0.5",
+      "angle": "180"
+    },
+    {
+      "id": 53,
+      "type": "offsetPoint",
+      "name": "Z",
+      "base": 50,
+      "mode": "polar",
+      "length": "{4} / 4 + 0.5",
+      "angle": "0"
+    },
+    {
+      "id": 54,
+      "type": "offsetPoint",
+      "name": "AA",
+      "base": 51,
+      "mode": "polar",
+      "length": "{5} / 4 + 0.5",
+      "angle": "180"
+    },
+    {
+      "id": 55,
+      "type": "offsetPoint",
+      "name": "AB",
+      "base": 51,
+      "mode": "polar",
+      "length": "{5} / 4 + 0.5",
+      "angle": "0"
+    },
+    {
+      "id": 56,
+      "type": "line",
+      "name": "Back_crease",
+      "start": 49,
+      "end": 51,
+      "role": "construction"
+    },
+    {
+      "id": 57,
+      "type": "line",
+      "name": "Back_side_lower",
+      "start": 52,
+      "end": 54,
+      "role": "outline"
+    },
+    {
+      "id": 58,
+      "type": "line",
+      "name": "Back_inside_lower",
+      "start": 53,
+      "end": 55,
+      "role": "outline"
+    },
+    {
+      "id": 59,
+      "type": "line",
+      "name": "Back_hem",
+      "start": 55,
+      "end": 54,
+      "role": "outline"
+    },
+    {
+      "id": 60,
+      "type": "curve",
+      "name": "Back_side_top",
+      "start": 46,
+      "end": 45,
+      "angle1": "255",
+      "length1": "@waist_to_hip_side / 3",
+      "angle2": "90",
+      "length2": "@waist_to_hip_side / 3",
+      "role": "outline"
+    },
+    {
+      "id": 61,
+      "type": "curve",
+      "name": "Back_side_upper",
+      "start": 45,
+      "end": 52,
+      "angle1": "270",
+      "length1": "(@waist_to_knee - @waist_to_hip_side) / 3",
+      "angle2": "{57}.angle + 180",
+      "length2": "(@waist_to_knee - @waist_to_hip_side) / 3",
+      "role": "outline"
+    },
+    {
+      "id": 62,
+      "type": "offsetPoint",
+      "name": "AC",
+      "base": 44,
+      "mode": "polar",
+      "length": "{11}",
+      "angle": "0"
+    },
+    {
+      "id": 63,
+      "type": "offsetPoint",
+      "name": "AD",
+      "base": 62,
+      "mode": "polar",
+      "length": "5",
+      "angle": "270"
+    },
+    {
+      "id": 64,
+      "type": "line",
+      "name": "Fork_line",
+      "start": 62,
+      "end": 63,
+      "role": "construction"
+    },
+    {
+      "id": 65,
+      "type": "circleEdgePoint",
+      "name": "AE",
+      "centre": 53,
+      "edge": 64,
+      "extend": false,
+      "pick": 1,
+      "radius": "{37}.length - 0.1"
+    },
+    {
+      "id": 66,
+      "type": "line",
+      "name": "Back_leg_line",
+      "start": 65,
+      "end": 53,
+      "role": "construction"
+    },
+    {
+      "id": 67,
+      "type": "curve",
+      "name": "Back_inside_upper",
+      "start": 65,
+      "end": 53,
+      "angle1": "{66}.angle - 2",
+      "length1": "{66}.length / 3",
+      "angle2": "{58}.angle + 180",
+      "length2": "{66}.length / 3",
+      "role": "outline"
+    },
+    {
+      "id": 68,
+      "type": "line",
+      "name": "Back_centre",
+      "start": 48,
+      "end": 43,
+      "role": "outline"
+    },
+    {
+      "id": 69,
+      "type": "curve",
+      "name": "Back_crotch",
+      "start": 43,
+      "end": 65,
+      "angle1": "{68}.angle",
+      "length1": "({7} - @waist_to_hip_side) * 0.6",
+      "angle2": "180",
+      "length2": "{11} * 0.6",
+      "role": "outline"
+    },
+    {
+      "id": 70,
+      "type": "line",
+      "name": "Back_waist",
+      "start": 48,
+      "end": 46,
+      "role": "outline"
+    },
+    {
+      "id": 74,
+      "type": "alongEdgePoint",
+      "name": "DartLeg",
+      "edge": 41,
+      "from": "start",
+      "mode": "length",
+      "value": "({41}.length / 2) - ({14}) / 2"
+    },
+    {
+      "id": 79,
+      "type": "splitPart",
+      "edge": 41,
+      "point": 74,
+      "part": 1,
+      "role": "outline"
+    },
+    {
+      "id": 80,
+      "type": "splitPart",
+      "edge": 41,
+      "point": 74,
+      "part": 2,
+      "role": "outline"
+    },
+    {
+      "id": 75,
+      "type": "alongEdgePoint",
+      "name": "DartLeg2",
+      "edge": 41,
+      "from": "start",
+      "mode": "length",
+      "value": "({41}.length / 2) + ({14}) / 2"
+    },
+    {
+      "id": 81,
+      "type": "splitPart",
+      "edge": 80,
+      "point": 75,
+      "part": 1,
+      "role": "construction"
+    },
+    {
+      "id": 82,
+      "type": "splitPart",
+      "edge": 80,
+      "point": 75,
+      "part": 2,
+      "role": "outline"
+    },
+    {
+      "id": 87,
+      "type": "alongEdgePoint",
+      "name": "DartLeg3",
+      "edge": 70,
+      "from": "start",
+      "mode": "length",
+      "value": "({70}.length / 2) - ({15}) / 2"
+    },
+    {
+      "id": 93,
+      "type": "splitPart",
+      "edge": 70,
+      "point": 87,
+      "part": 2,
+      "role": "outline"
+    },
+    {
+      "id": 92,
+      "type": "splitPart",
+      "edge": 70,
+      "point": 87,
+      "part": 1,
+      "role": "outline"
+    },
+    {
+      "id": 88,
+      "type": "alongEdgePoint",
+      "name": "DartLeg4",
+      "edge": 70,
+      "from": "start",
+      "mode": "length",
+      "value": "({70}.length / 2) + ({15}) / 2"
+    },
+    {
+      "id": 95,
+      "type": "splitPart",
+      "edge": 93,
+      "point": 88,
+      "part": 2,
+      "role": "outline"
+    },
+    {
+      "id": 94,
+      "type": "splitPart",
+      "edge": 93,
+      "point": 88,
+      "part": 1,
+      "role": "construction"
+    },
+    {
+      "id": 73,
+      "type": "alongEdgePoint",
+      "name": "DartMid",
+      "edge": 41,
+      "from": "start",
+      "mode": "length",
+      "value": "{41}.length / 2"
+    },
+    {
+      "id": 76,
+      "type": "offsetPoint",
+      "name": "DartApex",
+      "base": 73,
+      "mode": "polar",
+      "length": "9",
+      "angle": "atan2({74}.y - {75}.y, {75}.x - {74}.x) - 90"
+    },
+    {
+      "id": 77,
+      "type": "line",
+      "start": 74,
+      "end": 76,
+      "role": "outline"
+    },
+    {
+      "id": 78,
+      "type": "line",
+      "start": 76,
+      "end": 75,
+      "role": "outline"
+    },
+    {
+      "id": 84,
+      "type": "betweenPoint",
+      "name": "AF",
+      "a": 76,
+      "b": 73,
+      "mode": "length",
+      "value": "1",
+      "markerSize": "0.4",
+      "marker": "hole"
+    },
+    {
+      "id": 85,
+      "type": "line",
+      "start": 73,
+      "end": 76,
+      "role": "fold"
+    },
+    {
+      "id": 71,
+      "type": "piece",
+      "name": "Front",
+      "path": [
+        {
+          "edge": 33,
+          "reversed": true
+        },
+        {
+          "edge": 32,
+          "reversed": true
+        },
+        {
+          "edge": 38,
+          "reversed": true
+        },
+        {
+          "edge": 40,
+          "reversed": true
+        },
+        {
+          "edge": 39,
+          "reversed": true
+        },
+        {
+          "edge": 79,
+          "reversed": false
+        },
+        {
+          "edge": 77,
+          "reversed": false
+        },
+        {
+          "edge": 78,
+          "reversed": false
+        },
+        {
+          "edge": 82,
+          "reversed": false
+        },
+        {
+          "edge": 34,
+          "reversed": false
+        },
+        {
+          "edge": 35,
+          "reversed": false
+        },
+        {
+          "edge": 31,
+          "reversed": false
+        }
+      ],
+      "allowance": "1.5",
+      "grainline": {
+        "start": 23,
+        "end": 25
+      },
+      "notches": [
+        {
+          "point": 18
+        },
+        {
+          "point": 26
+        },
+        {
+          "point": 27
+        },
+        {
+          "point": 74
+        },
+        {
+          "point": 75
+        }
+      ],
+      "markings": [
+        {
+          "kind": "point",
+          "point": 84
+        },
+        {
+          "kind": "line",
+          "edge": 85
+        }
+      ],
+      "darts": [
+        {
+          "first": 77,
+          "second": 78,
+          "towards": "first"
+        }
+      ],
+      "cut": {
+        "count": 2,
+        "mirrored": true
+      },
+      "material": 100
+    },
+    {
+      "id": 83,
+      "type": "seam",
+      "name": "Dart",
+      "sideA": [
+        {
+          "piece": 71,
+          "edge": 77
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 71,
+          "edge": 78
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 86,
+      "type": "alongEdgePoint",
+      "name": "DartMid2",
+      "edge": 70,
+      "from": "start",
+      "mode": "length",
+      "value": "{70}.length / 2"
+    },
+    {
+      "id": 89,
+      "type": "offsetPoint",
+      "name": "DartApex2",
+      "base": 86,
+      "mode": "polar",
+      "length": "12",
+      "angle": "atan2({87}.y - {88}.y, {88}.x - {87}.x) + 90"
+    },
+    {
+      "id": 90,
+      "type": "line",
+      "start": 87,
+      "end": 89,
+      "role": "outline"
+    },
+    {
+      "id": 91,
+      "type": "line",
+      "start": 89,
+      "end": 88,
+      "role": "outline"
+    },
+    {
+      "id": 97,
+      "type": "betweenPoint",
+      "name": "AG",
+      "a": 89,
+      "b": 86,
+      "mode": "length",
+      "value": "1",
+      "markerSize": "0.4",
+      "marker": "hole"
+    },
+    {
+      "id": 98,
+      "type": "line",
+      "start": 86,
+      "end": 89,
+      "role": "fold"
+    },
+    {
+      "id": 72,
+      "type": "piece",
+      "name": "Back",
+      "path": [
+        {
+          "edge": 61,
+          "reversed": true
+        },
+        {
+          "edge": 60,
+          "reversed": true
+        },
+        {
+          "edge": 95,
+          "reversed": true
+        },
+        {
+          "edge": 91,
+          "reversed": true
+        },
+        {
+          "edge": 90,
+          "reversed": true
+        },
+        {
+          "edge": 92,
+          "reversed": true
+        },
+        {
+          "edge": 68,
+          "reversed": false
+        },
+        {
+          "edge": 69,
+          "reversed": false
+        },
+        {
+          "edge": 67,
+          "reversed": false
+        },
+        {
+          "edge": 58,
+          "reversed": false
+        },
+        {
+          "edge": 59,
+          "reversed": false
+        },
+        {
+          "edge": 57,
+          "reversed": true
+        }
+      ],
+      "allowance": "1.5",
+      "grainline": {
+        "start": 49,
+        "end": 51
+      },
+      "notches": [
+        {
+          "point": 43
+        },
+        {
+          "point": 52
+        },
+        {
+          "point": 53
+        },
+        {
+          "edge": 69,
+          "position": "1"
+        },
+        {
+          "point": 87
+        },
+        {
+          "point": 88
+        }
+      ],
+      "markings": [
+        {
+          "kind": "point",
+          "point": 97
+        },
+        {
+          "kind": "line",
+          "edge": 98
+        }
+      ],
+      "darts": [
+        {
+          "first": 90,
+          "second": 91,
+          "towards": "first"
+        }
+      ],
+      "cut": {
+        "count": 2,
+        "mirrored": true
+      },
+      "material": 100
+    },
+    {
+      "id": 96,
+      "type": "seam",
+      "name": "Dart2",
+      "sideA": [
+        {
+          "piece": 72,
+          "edge": 90
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 72,
+          "edge": 91
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 101,
+      "type": "seam",
+      "name": "Side_seam",
+      "sideA": [
+        {
+          "piece": 71,
+          "edge": 34
+        },
+        {
+          "piece": 71,
+          "edge": 35
+        },
+        {
+          "piece": 71,
+          "edge": 31
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 72,
+          "edge": 60
+        },
+        {
+          "piece": 72,
+          "edge": 61
+        },
+        {
+          "piece": 72,
+          "edge": 57
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 102,
+      "type": "seam",
+      "name": "Inside_leg_seam",
+      "sideA": [
+        {
+          "piece": 71,
+          "edge": 32
+        },
+        {
+          "piece": 71,
+          "edge": 38
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 72,
+          "edge": 58
+        },
+        {
+          "piece": 72,
+          "edge": 67
+        }
+      ],
+      "reversed": false,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 103,
+      "type": "seam",
+      "name": "Front_crotch_seam",
+      "sideA": [
+        {
+          "piece": 71,
+          "edge": 40
+        },
+        {
+          "piece": 71,
+          "edge": 39
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 71,
+          "edge": 40
+        },
+        {
+          "piece": 71,
+          "edge": 39
+        }
+      ],
+      "reversed": true,
+      "ease": "0",
+      "tolerance": "0.1"
+    },
+    {
+      "id": 104,
+      "type": "seam",
+      "name": "Back_crotch_seam",
+      "sideA": [
+        {
+          "piece": 72,
+          "edge": 68
+        },
+        {
+          "piece": 72,
+          "edge": 69
+        }
+      ],
+      "sideB": [
+        {
+          "piece": 72,
+          "edge": 68
+        },
+        {
+          "piece": 72,
+          "edge": 69
+        }
+      ],
+      "reversed": true,
+      "ease": "0",
+      "tolerance": "0.1"
+    }
+  ],
+  "materials": [
+    {
+      "id": 99,
+      "name": "Main",
+      "color": "#5B8DB8",
+      "fill": "tint"
+    },
+    {
+      "id": 100,
+      "name": "Main_fabric",
+      "color": "#8C7B9E",
+      "fill": "tint",
+      "fabric": "cotton"
+    }
+  ]
+}
