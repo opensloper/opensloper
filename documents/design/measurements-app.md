@@ -46,6 +46,8 @@ Front, back and side outlines drawn by us (no third-party images, so no licence 
 
 The panel beside the table is side tabs: Body, with the figure and the catalogue, and before it those for files. On the desktop these are Cloud and Examples (see The Cloud and Examples tabs in the [Design app](design-app.md)). On the web both are in one, Files (see [Web version](web-version.md)).
 
+On the desktop a splitter between the table and the panel changes their widths, as in the other apps. It is hidden while the panel is folded.
+
 ## Editing
 
 Measurements are added from the catalogue by group, with search, leaving out those already in the file; an added one takes the catalogue's description and starts at 0 (which the range warning points out) or, in a size table, empty. Values are entered in the display unit and stored in mm. Given a pattern, the app lists what the pattern uses that the file cannot give (missing keys, sizes with no value), with a button to add or go to each.
