@@ -38,6 +38,9 @@ type
     // A copy of docs/examples/Example in the test folder; its path there
     function CopyExample(const Example: string): string;
     function InFolder(const FileName: string): string;
+    procedure WriteFile(const FileName, Text: string);
+    // skirt.sm2d, and the sam.smis it names, in the test folder
+    procedure WriteSeamlyFiles;
     function OutLines: TStringArray;
     // The tote bag, with Main and Lining given a width in cm
     function SizedToteBag(MainWidth, LiningWidth: double): string;
@@ -65,6 +68,12 @@ type
     procedure TestValidateInvalid;
     procedure TestValidateByFormatMember;
     procedure TestValidateNeedsAFile;
+    // A Seamly2D pattern, with its measurements beside it, given, or neither
+    procedure TestImport;
+    procedure TestImportGivenMeasurements;
+    procedure TestImportWithoutMeasurements;
+    procedure TestImportNeverReplacesUnasked;
+    procedure TestImportRefused;
     procedure TestLayoutThenExport;
     procedure TestExportNeedsLayout;
     procedure TestExportBadFormat;
@@ -120,7 +129,7 @@ implementation
 
 uses
   Classes, Math, Process, StreamIO, fpjson, jsonparser, Sloper.Core.Version, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Units, Sloper.API.Validate,
-  Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Output.Layout,
+  Sloper.Core.PatternCheck, Sloper.Core.Measurements, Sloper.CLI.Arguments, Sloper.CLI.Commands, Sloper.Core.SeamlyPattern, Sloper.Output.Layout,
   Sloper.Core.PatternSources, Sloper.Output.LayoutExport, Sloper.Core.DrapeFile, Sloper.Core.BodyForm, Sloper.Core.AppPaths,
   Sloper.Output.BlenderRun, Sloper.Core.Settings,
   Sloper.Tests.TlsServer, Sloper.Core.JSON, Sloper.Docs.Tours, Sloper.Core.Geometry, Sloper.Output.DrapeExport,
@@ -392,6 +401,91 @@ begin
   AssertEquals(Format(rsNeedFile, ['validate']), FErr.Trim);
   AssertEquals(EXIT_FAILURE, Run(['validate', InFolder('none.slm')]));
   AssertEquals(Format(rsFileNotFound, [InFolder('none.slm')]), FErr.Trim);
+end;
+
+procedure TTestCLI.WriteFile(const FileName, Text: string);
+var
+  Err: string;
+begin
+  if not WriteTextFile(FileName, Text, Err) then
+    Fail(Err);
+end;
+
+procedure TTestCLI.WriteSeamlyFiles;
+begin
+  WriteFile(InFolder('skirt.sm2d'), '<pattern><version>0.7.4</version><unit>cm</unit><measurements>../people/sam.smis</measurements>' +
+    '<draftBlock name="Front"><calculation><point id="1" type="single" name="A" x="0" y="0"/>' +
+    '<point id="2" type="endLine" name="Ш" basePoint="1" length="waist_circ / 4" angle="0"/>' +
+    '<spline id="3" type="simple"/></calculation></draftBlock></pattern>');
+  WriteFile(InFolder('sam.smis'), '<smis><version>0.3.4</version><unit>cm</unit><body-measurements><m name="waist_circ" value="80"/>' +
+    '</body-measurements></smis>');
+end;
+
+procedure TTestCLI.TestImport;
+begin
+  WriteSeamlyFiles;
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d')]));
+  AssertTrue(FOut, Pos(Format(rsImportRenamed, [2]), FOut) > 0);
+  AssertTrue(FOut, Pos('Front -> Sh', FOut) > 0);
+  AssertTrue(FOut, Pos(Format(rsImportLeftOut, [1]), FOut) > 0);
+  AssertTrue('the measurements, as ours', FileExists(InFolder('sam.slm')));
+  AssertEquals('found again by check', 0, Run(['check', InFolder('skirt.sloper'), '--json']));
+  AssertTrue(FOut, Pos('"x": 200', FOut) > 0);
+end;
+
+procedure TTestCLI.TestImportGivenMeasurements;
+var
+  Before: string;
+begin
+  WriteSeamlyFiles;
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d'), '-o', InFolder('first.sloper')]));
+  Before := ReadWholeFile(InFolder('sam.slm'));
+  AssertEquals(0, Run(['measurements', 'set', InFolder('sam.slm'), 'waist_circumference', '1000']));
+  AssertFalse(Before = ReadWholeFile(InFolder('sam.slm')));
+  Before := ReadWholeFile(InFolder('sam.slm'));
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d'), '-o', InFolder('second.sloper'), '-m', InFolder('sam.smis')]));
+  AssertTrue(FOut, Pos(Format(rsImportSetExists, [InFolder('sam.slm')]), FOut) > 0);
+  AssertEquals('the user''s own values stay', Before, ReadWholeFile(InFolder('sam.slm')));
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d'), '-o', InFolder('third.sloper'), '-m', InFolder('sam.slm')]));
+  AssertEquals(0, Run(['check', InFolder('third.sloper'), '--json']));
+  AssertTrue(FOut, Pos('"x": 250', FOut) > 0);
+end;
+
+procedure TTestCLI.TestImportWithoutMeasurements;
+begin
+  WriteSeamlyFiles;
+  AssertTrue(DeleteFile(InFolder('sam.smis')));
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d')]));
+  AssertTrue(FOut, Pos(rsImportNoSet, FOut) > 0);
+  AssertTrue(FileExists(InFolder('skirt.sloper')));
+  // One that cannot be read is said, and the pattern is still made
+  WriteFile(InFolder('sam.smis'), 'nothing');
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d'), '-o', InFolder('again.sloper')]));
+  AssertTrue(FErr, Pos('was not used', FErr) > 0);
+  AssertTrue(FileExists(InFolder('again.sloper')));
+end;
+
+procedure TTestCLI.TestImportNeverReplacesUnasked;
+begin
+  WriteSeamlyFiles;
+  WriteFile(InFolder('skirt.sloper'), 'mine');
+  AssertEquals(EXIT_FAILURE, Run(['import', InFolder('skirt.sm2d')]));
+  AssertEquals(Format(rsImportExists, [InFolder('skirt.sloper')]), FErr.Trim);
+  AssertEquals('mine', ReadWholeFile(InFolder('skirt.sloper')));
+  AssertEquals(FErr, 0, Run(['import', InFolder('skirt.sm2d'), '-o', InFolder('skirt.sloper')]));
+  AssertEquals(EXIT_FAILURE, Run(['import', InFolder('skirt.sm2d'), '-o', InFolder('skirt.sm2d')]));
+  AssertEquals(Format(rsImportOverItself, [InFolder('skirt.sm2d')]), FErr.Trim);
+end;
+
+procedure TTestCLI.TestImportRefused;
+begin
+  WriteSeamlyFiles;
+  AssertEquals(EXIT_FAILURE, Run(['import', InFolder('none.sm2d')]));
+  AssertEquals(EXIT_FAILURE, Run(['import', InFolder('sam.smis')]));
+  AssertTrue(FErr, Pos(rsSeamlyNotPattern, FErr) > 0);
+  AssertFalse(FileExists(InFolder('sam.sloper')));
+  AssertEquals(EXIT_FAILURE, Run(['import', InFolder('skirt.sm2d'), '-m', InFolder('skirt.sm2d')]));
+  AssertFalse('nothing written', FileExists(InFolder('skirt.sloper')));
 end;
 
 procedure TTestCLI.TestLayoutThenExport;

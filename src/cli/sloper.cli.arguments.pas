@@ -57,12 +57,12 @@ resourcestring
   rsCliDescription = 'Export and check OpenSloper patterns.';
   rsOptHelp = 'Show this help';
   rsOptVersion = 'Show the version';
-  rsOptMeasurements = 'Measurement file (.slm); default: the one the pattern names';
-  rsOptSize = 'check, layout: the size to use from a size table, default the first; measurements: the size to list or set';
+  rsOptMeasurements = 'Measurement file (.slm); default: the one the pattern names. import: also a Seamly2D one (.smis, .smms, .vit, .vst)';
+  rsOptSize = 'check, layout, import: the size to use from a size table, default the first; measurements: the size to list or set';
   rsOptDescription = 'measurements set: the description; default: keep the one it has';
   rsOptJSON = 'check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; ' +
     'validate: print whether the file is valid, and its problems; drape --fit: print the fit, stretch in percent and ease in mm';
-  rsOptOutput = 'layout, export, export-draft, doc: the file to write; drape: the scene file, with the meshes written beside it';
+  rsOptOutput = 'layout, export, export-draft, import, doc: the file to write; drape: the scene file, with the meshes written beside it';
   rsOptSpacing = 'drape: how far apart the mesh''s points are, in mm; default: 10';
   rsOptLabels = 'export-draft: name the points and pieces';
   rsOptUpTo = 'export-draft: draw only this object and those before it, as the pattern was when it was added';
@@ -75,7 +75,7 @@ resourcestring
   rsOptUrl = 'check-connection: the API to reach; default: ANTHROPIC_BASE_URL, or https://api.anthropic.com';
   rsOptCaFile = 'check-connection: trust the certificates in this PEM file, in place of those OpenSloper uses';
   rsArgCommand = 'Command to run';
-  rsArgPattern = 'Pattern file (.sloper), layout file (.slayout) to export or estimate, drape file (.sdrape) to export, for ' +
+  rsArgPattern = 'Pattern file (.sloper), Seamly2D pattern to import, layout file (.slayout) to export or estimate, drape file (.sdrape) to export, for ' +
     'measurements: list, set or missing, or for doc: the topic';
   rsArgFile = 'measurements: the measurement file (.slm)';
   rsArgKey = 'measurements set: the key; measurements missing: the pattern file';
@@ -86,6 +86,9 @@ resourcestring
   rsCmdExport = 'Export a layout file as PDF, SVG or DXF';
   rsCmdExportDraft = 'Export a pattern''s draft as SVG or a PNG image, as the drafting window shows it';
   rsCmdLayout = 'Start a layout file for a pattern, with every piece placed';
+  rsCmdImport = 'Make a pattern from a Seamly2D pattern (.sm2d, or .val), and say what could not be carried over. Its ' +
+    'measurement file is imported too when it is beside the pattern or given with -m, and saved beside the new pattern. ' +
+    'For now: points, lines and variables, not yet curves or pieces';
   rsCmdMeasurements = 'List a measurement file, set a value, or see what a pattern needs that it lacks';
   rsCmdDrape = 'Export a drape file for Blender''s cloth simulation: the pieces'' and the body''s meshes as OBJ, a scene file ' +
     'with the placements and the vertices each seam sews, and the script that drapes them; with --run, run Blender on it';
@@ -117,13 +120,14 @@ resourcestring
 
 const
   CLI_TITLE = 'opensloper-cli';
-  CLI_COMMANDS: array[0..11] of TCliCommand = (
+  CLI_COMMANDS: array[0..12] of TCliCommand = (
     (Name: 'check'; Usage: 'check PATTERN [-m FILE] [-s SIZE] [--json]'; Description: rsCmdCheck),
     (Name: 'validate'; Usage: 'validate FILE [--json]'; Description: rsCmdValidate),
     (Name: 'export'; Usage: 'export LAYOUT [-o FILE] [--format=FORMAT] [--profile=NAME]'; Description: rsCmdExport),
     (Name: 'export-draft'; Usage: 'export-draft PATTERN [-o FILE] [-m FILE] [-s SIZE] [--format=FORMAT] [--width=PIXELS] [--labels] [--upto=NAME]';
     Description: rsCmdExportDraft),
     (Name: 'layout'; Usage: 'layout PATTERN [-o FILE] [-m FILE] [-s SIZE]'; Description: rsCmdLayout),
+    (Name: 'import'; Usage: 'import PATTERN [-o FILE] [-m FILE] [-s SIZE]'; Description: rsCmdImport),
     (Name: 'measurements'; Usage: 'measurements list FILE [-s SIZE] [--json]' + LineEnding +
     'measurements set FILE KEY VALUE [-s SIZE] [-d TEXT]' + LineEnding + 'measurements missing FILE PATTERN'; Description: rsCmdMeasurements),
     (Name: 'pack'; Usage: 'pack LAYOUT'; Description: rsCmdPack),

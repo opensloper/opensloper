@@ -1,6 +1,6 @@
 # Importing Seamly2D patterns
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #607). Only the first of its [steps](#steps) is built. What our own formulas needed for it is built too: see [Design app](design-app.md).
+Part of the [OpenSloper design](../opensloper-design-document.md). Partly built (issue #607): the [steps](#steps) say what is. What our own formulas needed for it is built too: see [Design app](design-app.md).
 
 A user opens a Seamly2D pattern (`.sm2d`, or the older `.val`) and gets an OpenSloper pattern that still follows the measurements. Nothing is flattened to fixed coordinates. What cannot be carried over is listed.
 
@@ -88,6 +88,9 @@ Rules for all of them:
 
 - **A line drawn with a point** (`typeLine`) becomes a construction line. With `none`, no line is made.
 - **Which crossing.** Where there are two, Seamly2D picks by a rule, such as the nearest. The import works the pattern out as it goes, and sets `pick` to the crossing that rule gives at the values now.
+    - `pointOfContact` takes the crossing between the line's two points. When both or neither are, it takes the one nearer the first point, and of two as near, the one towards the second.
+    - `shoulder` takes the crossing past the line's second point. When there is none, Seamly2D uses that second point. Ours stays on the circle, and is listed.
+    - The circles of `pointOfIntersectionCircles` cross first on the right in Seamly2D, and on the left in ours.
 - **Two points in one place** have no direction. A point placed from them is an error in ours, where Seamly2D puts it somewhere. It is listed.
 - **Line colours, widths and styles** are left out.
 
@@ -138,8 +141,10 @@ Ours are letters, digits and underscore, and `a` is the same as `A`. Three thing
 ## Measurements
 
 - A key is translated with the catalogue, by the same code that imports a measurement file, so the two always agree.
+- A name the catalogue does not know is written in Latin letters, as a point's is. Two names may then have one key, as with `@reach` and `@réach`. Each import numbers them in the order it meets them, so the report asks the user to check.
 - When the measurement file the pattern names is beside it, the import offers to convert it too and saves it where the user chooses. In the web app the user is asked for it.
-- Without it the pattern still opens. Its measurements are listed as missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, and the report says so.
+- Only the pattern's own folder is looked in, by the file's name. A pattern from someone else never makes the import read a file elsewhere.
+- Without it the pattern still opens. Its measurements are missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, and the report says so.
 
 ## Pieces
 
@@ -179,11 +184,15 @@ The import ends with a report, in the form the measurement import has. It lists:
 | `Sloper.Core.SeamlyFormula` | One formula from theirs to ours |
 | `Sloper.Core.SeamlyNames` | Names in Latin letters, made unique |
 | `Sloper.Core.SeamlyPattern` | Reads the file and builds the pattern |
-| `Sloper.Core.SeamlyFormat` | As now, sharing its XML reading and its key translation |
+| `Sloper.Core.SeamlyXML` | Reads their XML, for both imports |
+| `Sloper.Core.SeamlyFormat` | The measurement import. The pattern import shares its key translation |
 
-- **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are.
+- **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are. Elements more than 100 deep are refused, as freeing them would run out of stack.
 - **Desktop and web:** **Import Seamly2D Pattern…**, in the File menu and the web app's menu.
 - **CLI:** `opensloper-cli import PATTERN --output NAME.sloper`, which prints the report.
+    - It converts the measurement file beside the pattern, or the one given with `-m`, and saves it beside the new pattern.
+    - A converted file already there is used as it is, since the user may have changed it.
+    - Without `--output`, a pattern already there is not replaced.
 - **API:** `import_pattern`, from a path or text.
 
 ## Testing
@@ -197,7 +206,9 @@ The import ends with a report, in the form the measurement import has. It lists:
 Each is one pull request.
 
 1. Formulas and names, with their tests. Nothing to see yet. **Built.**
-2. Points and lines, measurements, the report, and the CLI and API. Something to try.
+2. Points and lines, measurements, the report, and the CLI and API, in two parts:
+    1. The import itself and the CLI's `import`. Something to try. **Built.**
+    2. The API's `import_pattern`.
 3. Curves, cuts, arcs and transforms.
 4. Pieces.
 5. The rare tools.

@@ -135,7 +135,7 @@ type
     function ParseCall(const Name: string): TTerm;
     function WrittenOut(const Name: string; const Args: TTermArray): TTerm;
     function TwoPoints(const Joined, FunctionName: string; out Text: string): boolean;
-    function CurveValue(const Name: string; out Text: string): boolean;
+    function CurveValue(const Name: string; out IsCurve: boolean; out Text: string): boolean;
     function NameTerm(const Name: string): TTerm;
   public
     constructor Create(const Text: string; Names: TSeamlyFormulaNames; const CurrentLength: string);
@@ -503,13 +503,16 @@ begin
   Result := False;
 end;
 
-function TSeamlyParser.CurveValue(const Name: string; out Text: string): boolean;
+// IsCurve is whether the name is of the form theirs have for a curve's value,
+// even for a curve the pattern does not have
+function TSeamlyParser.CurveValue(const Name: string; out IsCurve: boolean; out Text: string): boolean;
 var
   Value: TSeamlyCurveValue;
   Prefix, CurveName: string;
   Mark, Segment: integer;
 begin
   Text := '';
+  IsCurve := False;
   for Value := Low(TSeamlyCurveValue) to High(TSeamlyCurveValue) do
   begin
     if not Name.StartsWith(CURVE_VALUE_PREFIXES[Value]) then
@@ -518,6 +521,7 @@ begin
     for Prefix in CURVE_PREFIXES do
       if CurveName.StartsWith(Prefix) then
       begin
+        IsCurve := True;
         if FNames.CurveText(CurveName, 0, Value, Text) then
           Exit(True);
         Mark := CurveName.LastIndexOf(SEGMENT_MARK) + 1;
@@ -531,9 +535,11 @@ end;
 function TSeamlyParser.NameTerm(const Name: string): TTerm;
 var
   Text: string;
-  Found: boolean;
+  // Of the program's own making, so never a measurement
+  IsMade, Found: boolean;
 begin
   Text := '';
+  IsMade := True;
   if Name = '_pi' then
     Exit(Term('PI', lvValue));
   if Name = '_e' then
@@ -551,9 +557,11 @@ begin
   else if Name.StartsWith(LINE_ANGLE_PREFIX) then
     Found := TwoPoints(Copy(Name, Length(LINE_ANGLE_PREFIX) + 1, Length(Name)), 'direction', Text)
   else
-    Found := CurveValue(Name, Text);
+    Found := CurveValue(Name, IsMade, Text);
   // Older files write an increment without its #
-  if not Found and not FNames.MeasurementText(Name, Text) and not FNames.VariableText(Name, Text) then
+  if not Found and not IsMade then
+    Found := FNames.MeasurementText(Name, Text) or FNames.VariableText(Name, Text);
+  if not Found then
     raise ESeamlyFormulaError.Create(Format(rsFormulaUnknownName, [ShortenedText(Name, NAME_MAX_LENGTH)]));
   Result := Term(Text, lvValue);
 end;

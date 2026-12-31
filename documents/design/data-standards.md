@@ -59,6 +59,11 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
   - A name longer than a key can be is left out and listed, as patterns refer to a measurement by its key. Its value can still be used by the file's formulas.
   - A key numbered because it is taken (`FreeKey`) is shortened to make room for the number.
   - A file with more measurements than a set can hold stops at the limit, said once in the report.
+- Seamly2D and Valentina patterns:
+  - Notes and a variable's description over the limit are shortened, and said.
+  - A formula over the limit leaves its object out, with the reason. Names are shortened to fit.
+  - A file with more objects or variables than a pattern can hold stops at the limit.
+  - Each list of the report stops at 1,000 lines and counts the rest.
 - SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`. A drawing with more paths than a note can hold, or a path whose data is over the limit, is refused.
 - Import Variables reads patterns, which are already within the limits. Copies' names fit (`NextFreeName`), and too many variables are refused by the pattern document.
 

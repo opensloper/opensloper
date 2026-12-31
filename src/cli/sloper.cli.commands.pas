@@ -45,6 +45,16 @@ resourcestring
   rsMeasurementAdded = '@%s added at %s mm in %s';
   rsMeasurementChanged = '@%s %s -> %s mm in %s';
   rsMeasurementFilled = '@%s set to %s mm in %s';
+  rsImportOverItself = 'The new pattern cannot take the place of %s: give another file with --output';
+  rsImportExists = '%s is there already. To replace it, name it with --output';
+  rsImportSetExists = 'The measurements are those of %s, which was there already';
+  rsImportSetUnread = 'Warning: the pattern''s measurement file was not used. %s: %s';
+  rsImportNoSet = 'Without its measurements: give them with -m, so that the drawing can be checked';
+  rsImportRenamed = 'Names changed: %d';
+  rsImportLeftOut = 'Left out: %d';
+  rsImportNotes = 'To check: %d';
+  rsImportProblems = 'In error: %d';
+  rsImportMissing = 'Measurements missing: %d';
   rsNothingMissing = '%s has everything %s needs';
   rsMissingCount = '%s lacks %d of what %s needs:';
   rsMissingKey = '  @%s is not in the file';
@@ -97,7 +107,8 @@ uses
   Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport,
   Sloper.Output.BlenderRun, Sloper.Core.AppPaths,
   Sloper.Output.MaterialNeeded, Sloper.API.MCP, Sloper.API.Connection,
-  Sloper.Assistant.Http, Sloper.Net.Https, Sloper.Core.FitView, Sloper.API.Validate;
+  Sloper.Assistant.Http, Sloper.Net.Https, Sloper.Core.FitView, Sloper.API.Validate, Sloper.Core.Catalogue,
+  Sloper.Core.SeamlyFormat, Sloper.Core.SeamlyPattern, Sloper.Core.FileLimits;
 
 var
   // Where the command being run writes, set by RunCli
@@ -402,6 +413,144 @@ begin
     Result := 0;
   finally
     FreeAndNil(Layout);
+  end;
+end;
+
+// Lines under a title that says how many; nothing when there are none
+procedure PrintLines(const Title: string; const Lines: TStringArray);
+var
+  Line: string;
+begin
+  if Length(Lines) = 0 then
+    Exit;
+  WriteLn(CliOut^, Format(Title, [Length(Lines)]));
+  for Line in Lines do
+    WriteLn(CliOut^, '  ', Line);
+end;
+
+// Reads the measurement file for an imported pattern into Measurements. One
+// of Seamly2D's is saved as ours beside the new pattern, unless there is one
+// there already, which is then used. SetPath is the file of ours.
+function ImportMeasurements(const FileName, SizeOption, Target: string; Catalogue: TCatalogue; Measurements: TMeasurementSet;
+  out SetPath, ErrorMessage: string): boolean;
+var
+  Report: TImportReport;
+  MultiSize: boolean;
+begin
+  SetPath := FileName;
+  if SeamlyFileKind(FileName, MultiSize) then
+  begin
+    SetPath := ConcatPaths([ExtractFileDir(ExpandFileName(Target)), ChangeFileExt(ExtractFileName(FileName), MEASUREMENT_FILE_EXT)]);
+    if FileExists(SetPath) then
+      WriteLn(CliOut^, Format(rsImportSetExists, [SetPath]))
+    else
+    begin
+      if not ImportSeamlyFile(FileName, Catalogue, Measurements, Report, ErrorMessage) or not Measurements.SaveToFile(SetPath, ErrorMessage) then
+        Exit(False);
+      WriteLn(CliOut^, Format(rsWroteFile, [SetPath]));
+      for ErrorMessage in Report.Corrected do
+        WriteLn(CliOut^, '  ', ErrorMessage);
+      for ErrorMessage in Report.Notes do
+        WriteLn(CliOut^, '  ', ErrorMessage);
+    end;
+  end;
+  Result := Measurements.LoadFromFile(SetPath, ErrorMessage);
+  if Result and (SizeOption <> '') and not Measurements.SelectSize(SizeOption) then
+  begin
+    ErrorMessage := Format(rsMeasurementUnknownSize, [SizeOption]);
+    Result := False;
+  end;
+end;
+
+// Makes a pattern of ours from one of Seamly2D's, and prints what changed on
+// the way. Returns the exit code.
+function RunImport(const PatternFile, MeasurementOption, SizeOption, OutputOption: string): integer;
+var
+  Pattern: TPattern;
+  Measurements: TMeasurementSet;
+  Catalogue: TCatalogue;
+  Report: TSeamlyPatternReport;
+  Text, Target, SetFile, SetPath, Err: string;
+begin
+  if not CheckFileExists(PatternFile) or ((MeasurementOption <> '') and not CheckFileExists(MeasurementOption)) then
+    Exit(EXIT_FAILURE);
+  Result := EXIT_FAILURE;
+  Target := OutputOption;
+  if Target = '' then
+    Target := ChangeFileExt(PatternFile, PATTERN_FILE_EXT);
+  if SameFileName(ExpandFileName(Target), ExpandFileName(PatternFile)) then
+  begin
+    WriteLn(CliErr^, Format(rsImportOverItself, [PatternFile]));
+    Exit;
+  end;
+  if (OutputOption = '') and FileExists(Target) then
+  begin
+    WriteLn(CliErr^, Format(rsImportExists, [Target]));
+    Exit;
+  end;
+  if not ReadTextFileWithin(PatternFile, PATTERN_MAX_BYTES, rsLimitPattern, Text, Err) then
+  begin
+    WriteLn(CliErr^, Err);
+    Exit;
+  end;
+  Pattern := nil;
+  Measurements := nil;
+  Catalogue := TCatalogue.Create;
+  try
+    Measurements := TMeasurementSet.Create;
+    Pattern := TPattern.Create;
+    if not Catalogue.LoadFromFile(TAppPaths.CatalogueFile, Err) or not ImportSeamlyPattern(Text, Catalogue, Pattern, Report, Err) then
+    begin
+      WriteLn(CliErr^, Format(rsLoadFailed, [PatternFile, Err]));
+      Exit;
+    end;
+    // The name alone: only a file beside the pattern is read without being asked for
+    SetFile := MeasurementOption;
+    if (SetFile = '') and (Report.MeasurementFile <> '') then
+    begin
+      SetFile := ConcatPaths([ExtractFileDir(ExpandFileName(PatternFile)), ExtractFileName(SetDirSeparators(Report.MeasurementFile))]);
+      if not FileExists(SetFile) then
+        SetFile := '';
+    end;
+    if SetFile <> '' then
+      if ImportMeasurements(SetFile, SizeOption, Target, Catalogue, Measurements, SetPath, Err) then
+      begin
+        // Again, as which crossing Seamly2D takes depends on the measurements
+        Pattern.Measurements := Measurements;
+        if not ImportSeamlyPattern(Text, Catalogue, Pattern, Report, Err) then
+        begin
+          WriteLn(CliErr^, Format(rsLoadFailed, [PatternFile, Err]));
+          Exit;
+        end;
+        Pattern.MeasurementFile := StoredSourcePath(Target, SetPath);
+      end
+      else if MeasurementOption <> '' then
+      begin
+        WriteLn(CliErr^, Format(rsLoadFailed, [SetFile, Err]));
+        Exit;
+      end
+      else
+        WriteLn(CliErr^, Format(rsImportSetUnread, [SetFile, Err]));
+    if not SavePatternToFile(Pattern, Target, Err) then
+    begin
+      WriteLn(CliErr^, Err);
+      Exit;
+    end;
+    WriteLn(CliOut^, Format(rsWroteFile, [Target]));
+    PrintLines(rsImportRenamed, Report.Renamed);
+    PrintLines(rsImportLeftOut, Report.LeftOut);
+    PrintLines(rsImportNotes, Report.Notes);
+    PrintLines(rsImportProblems, Report.Problems);
+    if Assigned(Pattern.Measurements) then
+      PrintLines(rsImportMissing, Report.Missing)
+    else if Length(Report.Missing) > 0 then
+      WriteLn(CliOut^, rsImportNoSet);
+    Result := EXIT_SUCCESS;
+  finally
+    // The pattern reads the measurement set, so it goes first
+    FreeAndNil(Pattern);
+    FreeAndNil(Measurements);
+    FreeAndNil(Catalogue);
   end;
 end;
 
@@ -1112,6 +1261,9 @@ begin
         Parser.IsOption('json'))
     else if CommandName = 'layout' then
       Result := RunLayout(PatternFile, Parser.GetOptionValueAsString('measurements'), Parser.GetOptionValueAsString('size'),
+        Parser.GetOptionValueAsString('output'))
+    else if CommandName = 'import' then
+      Result := RunImport(PatternFile, Parser.GetOptionValueAsString('measurements'), Parser.GetOptionValueAsString('size'),
         Parser.GetOptionValueAsString('output'))
     else if CommandName = 'pack' then
       Result := RunPack(PatternFile)

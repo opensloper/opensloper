@@ -32,6 +32,9 @@ interface
 uses
   SysUtils, Sloper.Core.Catalogue, Sloper.Core.Measurements;
 
+const
+  SEAMLY_CUSTOM_MARK = '@';
+
 type
   TImportReport = record
     // Lines of the form "waist_circ -> waist_circumference"
@@ -53,6 +56,12 @@ type
 function ImportSeamly(const Text: string; Catalogue: TCatalogue; Measurements: TMeasurementSet; out Report: TImportReport; out ErrorMessage: string): boolean;
 function ImportSeamlyFile(const FileName: string; Catalogue: TCatalogue; Measurements: TMeasurementSet; out Report: TImportReport;
   out ErrorMessage: string): boolean;
+// The key a measurement of theirs comes to, before a number makes it different
+// from others: the catalogue's own for a name it knows, which is then Entry, or
+// the name itself without its @, in Latin letters and changed where a key may
+// not be written so.
+// False when it is longer than a key can be.
+function SeamlyMeasurementKey(const Name: string; Catalogue: TCatalogue; out Entry: TCatalogueEntry; out Key: string): boolean;
 // True for a file name Export can write, MultiSize saying which kind it is
 function SeamlyFileKind(const FileName: string; out MultiSize: boolean): boolean;
 // The text of the kind the file name's extension (.smis, .vit, .smms or .vst)
@@ -66,7 +75,6 @@ function ExportSeamlyFile(const FileName: string; Catalogue: TCatalogue; Measure
 
 resourcestring
   rsSeamlyNotMeasurements = 'This is not a Seamly2D or Valentina measurement file';
-  rsSeamlyBadFile = 'The file could not be read: %s';
   rsSeamlyTooOld = 'This file''s format, version %s, is older than version %s, the oldest that can be read. Open it in Seamly2D and save it again first';
   rsSeamlyBadUnit = 'The file''s unit "%s" is not known';
   rsSeamlyInches = 'Multi-size files in inches cannot be read, as Seamly2D does not support them';
@@ -96,7 +104,7 @@ resourcestring
 implementation
 
 uses
-  Classes, Math, Generics.Collections, DOM, XMLRead, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Formula,
+  Classes, Math, Generics.Collections, DOM, Sloper.Core.SeamlyXML, Sloper.Core.SeamlyNames, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Formula,
   Sloper.Core.FileLimits;
 
 const
@@ -124,7 +132,6 @@ const
   DEFAULT_HEIGHT = 176;
   // How far a value may stray from the line before it is reported
   LINE_TOLERANCE = 0.5;
-  CUSTOM_MARK = '@';
   VERSION_INDIVIDUAL = '0.3.4';
   VERSION_INDIVIDUAL_OLD = '0.3.3';
   VERSION_MULTI_SIZE = '0.4.5';
@@ -135,28 +142,6 @@ const
 procedure AddLine(var Lines: TStringArray; const Line: string);
 begin
   Insert(Line, Lines, Length(Lines));
-end;
-
-// Compares dotted versions part by part
-function CompareVersions(const First, Second: string): integer;
-var
-  FirstParts, SecondParts: TStringArray;
-  Index, Count: integer;
-begin
-  FirstParts := First.Split('.');
-  SecondParts := Second.Split('.');
-  Count := Max(Length(FirstParts), Length(SecondParts));
-  Result := 0;
-  for Index := 0 to Count - 1 do
-  begin
-    if Index >= Length(FirstParts) then
-      Exit(-1);
-    if Index >= Length(SecondParts) then
-      Exit(1);
-    Result := CompareValue(StrToIntDef(FirstParts[Index], 0), StrToIntDef(SecondParts[Index], 0));
-    if Result <> 0 then
-      Exit;
-  end;
 end;
 
 // Only finite numbers: never NaN or infinity, or one past a double's range
@@ -177,42 +162,18 @@ begin
   Result := FormatRoundedJSONFloat(Value, 6);
 end;
 
-function ChildText(Parent: TDOMNode; const TagName: string): string;
-var
-  Child: TDOMNode;
-begin
-  Result := '';
-  Child := Parent.FindNode(unicodestring(TagName));
-  if Assigned(Child) then
-    Result := UTF8Encode(Child.TextContent);
-end;
-
-function ChildAttribute(Parent: TDOMNode; const TagName, Attribute: string): string;
-var
-  Child: TDOMNode;
-begin
-  Result := '';
-  Child := Parent.FindNode(unicodestring(TagName));
-  if Child is TDOMElement then
-    Result := UTF8Encode(TDOMElement(Child).GetAttribute(unicodestring(Attribute)));
-end;
-
-function AttributeOf(Element: TDOMElement; const Attribute: string): string;
-begin
-  Result := UTF8Encode(Element.GetAttribute(unicodestring(Attribute)));
-end;
-
-// Letters, digits and underscores, not starting with a digit
+// Latin letters, digits and underscores, not starting with a digit. Written as
+// a pattern's names are, so names in other alphabets stay apart and can be read.
 function CleanKey(const Name: string): string;
-var
-  Index: integer;
+const
+  KEY_START = 'm';
 begin
   Result := Name;
-  for Index := 1 to Length(Result) do
-    if not (Result[Index] in ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
-      Result[Index] := '_';
-  if (Result = '') or (Result[1] in ['0'..'9']) then
-    Result := 'm' + Result;
+  if (Result <> '') and (Result[1] in ['0'..'9']) then
+    Result := KEY_START + Result;
+  Result := LatinName(Result);
+  if Result = '' then
+    Result := KEY_START;
 end;
 
 // The key, or with the next free number from 2 after it; the key is
@@ -243,14 +204,32 @@ begin
   AddLine(Report.Notes, Format(rsSeamlyShortened, [What, MaxLength]));
 end;
 
+function SeamlyMeasurementKey(const Name: string; Catalogue: TCatalogue; out Entry: TCatalogueEntry; out Key: string): boolean;
+var
+  Reason: string;
+begin
+  Entry := Catalogue.FindTranslated(FORMAT_SEAMLY2D, Name);
+  if Assigned(Entry) then
+  begin
+    Key := Entry.Key;
+    Exit(True);
+  end;
+  Key := Name;
+  if Key.StartsWith(SEAMLY_CUSTOM_MARK) then
+    Delete(Key, 1, Length(SEAMLY_CUSTOM_MARK));
+  Key := CleanKey(Key);
+  Result := CharacterCount(Key) <= NAME_MAX_LENGTH;
+  if Result and not CheckKeyName(Key, Reason) then
+    Key := ShortenedName('m_' + Key, NAME_MAX_LENGTH);
+end;
+
 // Adds one measurement under the key its name comes to, reporting the change.
 // Nil, said in the report, when the set is full or a name is longer than a
 // key can be: a pattern names a measurement by its key, so it is not shortened.
 function AddImported(Item: TDOMElement; Catalogue: TCatalogue; Measurements: TMeasurementSet; var Report: TImportReport): TMeasurement;
 var
-  Name, Custom, Wanted, Key, Description: string;
+  Name, Wanted, Key, Description: string;
   Entry: TCatalogueEntry;
-  Reason: string;
 begin
   Result := nil;
   Name := AttributeOf(Item, 'name');
@@ -264,33 +243,19 @@ begin
   Description := AttributeOf(Item, 'description');
   if Description = '' then
     Description := AttributeOf(Item, 'full_name');
-  Entry := Catalogue.FindTranslated(FORMAT_SEAMLY2D, Name);
-  if Assigned(Entry) then
+  if not SeamlyMeasurementKey(Name, Catalogue, Entry, Wanted) then
   begin
-    Wanted := Entry.Key;
-    if Description = '' then
-      Description := Entry.Description;
-  end
-  else
-  begin
-    Custom := Name;
-    if Copy(Custom, 1, Length(CUSTOM_MARK)) = CUSTOM_MARK then
-      Delete(Custom, 1, Length(CUSTOM_MARK));
-    Wanted := CleanKey(Custom);
-    if CharacterCount(Wanted) > NAME_MAX_LENGTH then
-    begin
-      AddLine(Report.Notes, Format(rsSeamlyNameTooLong, [Name, NAME_MAX_LENGTH]));
-      Exit;
-    end;
-    if not CheckKeyName(Wanted, Reason) then
-      Wanted := ShortenedName('m_' + Wanted, NAME_MAX_LENGTH);
+    AddLine(Report.Notes, Format(rsSeamlyNameTooLong, [Name, NAME_MAX_LENGTH]));
+    Exit;
   end;
+  if Assigned(Entry) and (Description = '') then
+    Description := Entry.Description;
   Key := FreeKey(Measurements, Wanted);
   if Assigned(Entry) and (Key = Wanted) then
     AddLine(Report.Translated, Name + ' -> ' + Key)
   else if not Assigned(Entry) and (Key = Name) then
     AddLine(Report.Kept, Name)
-  else if not Assigned(Entry) and (Key = Custom) then
+  else if not Assigned(Entry) and (SEAMLY_CUSTOM_MARK + Key = Name) then
     AddLine(Report.Kept, Name + ' -> ' + Key)
   else
     AddLine(Report.Corrected, Name + ' -> ' + Key);
@@ -671,36 +636,20 @@ end;
 
 function ImportSeamly(const Text: string; Catalogue: TCatalogue; Measurements: TMeasurementSet; out Report: TImportReport; out ErrorMessage: string): boolean;
 var
-  Parser: TDOMParser;
-  Source: TXMLInputSource;
-  Stream: TStringStream;
   Document: TXMLDocument;
   SavedMask: TFPUExceptionMask;
 begin
-  Result := False;
   Report := Default(TImportReport);
-  ErrorMessage := '';
   Measurements.Clear;
-  Parser := nil;
-  Source := nil;
-  Document := nil;
-  Stream := TStringStream.Create(Text);
+  if not ReadSeamlyXML(Text, Document, ErrorMessage) then
+    Exit(False);
+  Result := False;
   SavedMask := GetExceptionMask;
   SetExceptionMask(SavedMask + [exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision]);
   try
     try
-      Parser := TDOMParser.Create;
-      // Seamly2D and Valentina write no document type. Refusing one keeps
-      // external entities (other files read in) and entity expansion out.
-      Parser.Options.DisallowDoctype := True;
-      Source := TXMLInputSource.Create(Stream);
-      Parser.Parse(Source, Document);
       Result := ReadRoot(Document.DocumentElement, Catalogue, Measurements, Report, ErrorMessage);
     except
-      on Failure: EXMLReadError do
-        ErrorMessage := Format(rsSeamlyBadFile, [Failure.Message]);
-      on Failure: EDOMError do
-        ErrorMessage := Format(rsSeamlyBadFile, [Failure.Message]);
       // Anything else odd in the file is still only a file that cannot be read
       on Failure: Exception do
         ErrorMessage := Format(rsSeamlyBadFile, [Failure.Message]);
@@ -711,9 +660,6 @@ begin
     ClearExceptions(False);
     SetExceptionMask(SavedMask);
     FreeAndNil(Document);
-    FreeAndNil(Source);
-    FreeAndNil(Parser);
-    FreeAndNil(Stream);
   end;
 end;
 
@@ -765,13 +711,13 @@ begin
   Custom := Result = '';
   if Custom then
   begin
-    Result := CUSTOM_MARK + Measurement.Key;
+    Result := SEAMLY_CUSTOM_MARK + Measurement.Key;
     AddLine(Notes, Format(rsSeamlyCustom, [Measurement.Key, Measurement.Key]));
   end;
   for Taken in Used do
     if Taken = Result then
     begin
-      Result := CUSTOM_MARK + Measurement.Key;
+      Result := SEAMLY_CUSTOM_MARK + Measurement.Key;
       AddLine(Notes, Format(rsSeamlyNameTaken, [Measurement.Key, Measurement.Key]));
       Break;
     end;

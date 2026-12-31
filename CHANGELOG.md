@@ -31,6 +31,8 @@ Changed, Fixed and Removed under each version.
 - New formula functions: `atan`, `sign`, `sum`, `avg`, `floor`, `ceil`, `mod`, `exp`, `ln` and `log10`, and the constant `PI`. `round` takes a step, so `round(@waist / 4, 0.5)` is to the nearest half (#599).
 - Formulas can measure between two points with no edge between them: `distance(A, B)` is how far it is from A to B, and `direction(A, B)` is which way, in degrees (#599).
 - In the Publish apps, output changes Claude makes follow the same rules as the **Output** tab. Margins that leave nothing to print on are refused: a layout saved with them could not be opened again. Choosing a material takes its size, and pages left out of the print are forgotten when the paper changes (#598).
+- Seamly2D patterns (`.sm2d`, and older Valentina `.val`) can be imported on the command line: `opensloper-cli import skirt.sm2d` makes `skirt.sloper`, which still follows the measurements. For now it takes points, lines and variables, with the measurement file beside the pattern. Curves and pieces come later, and it lists everything it left out or renamed (#607).
+- Importing a Seamly2D measurement file writes the user's own names in Latin letters, so `@Сб` becomes `Sb`. Before, every letter of another alphabet became an underscore (#607).
 
 ## 0.16.0 — 2026-12-28
 
