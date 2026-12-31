@@ -88,7 +88,7 @@ resourcestring
   rsCmdLayout = 'Start a layout file for a pattern, with every piece placed';
   rsCmdImport = 'Make a pattern from a Seamly2D pattern (.sm2d, or .val), and say what could not be carried over. Its ' +
     'measurement file is imported too when it is beside the pattern or given with -m, and saved beside the new pattern. ' +
-    'For now: points, lines and variables, not yet curves or pieces';
+    'For now: the drawing, not yet the pieces';
   rsCmdMeasurements = 'List a measurement file, set a value, or see what a pattern needs that it lacks';
   rsCmdDrape = 'Export a drape file for Blender''s cloth simulation: the pieces'' and the body''s meshes as OBJ, a scene file ' +
     'with the placements and the vertices each seam sews, and the script that drapes them; with --run, run Blender on it';

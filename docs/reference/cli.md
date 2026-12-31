@@ -58,7 +58,7 @@ opensloper-cli layout PATTERN [-o FILE] [-m FILE] [-s SIZE]
 
 ### import
 
-Make a pattern from a Seamly2D pattern (.sm2d, or .val), and say what could not be carried over. Its measurement file is imported too when it is beside the pattern or given with -m, and saved beside the new pattern. For now: points, lines and variables, not yet curves or pieces
+Make a pattern from a Seamly2D pattern (.sm2d, or .val), and say what could not be carried over. Its measurement file is imported too when it is beside the pattern or given with -m, and saved beside the new pattern. For now: the drawing, not yet the pieces
 
 ```
 opensloper-cli import PATTERN [-o FILE] [-m FILE] [-s SIZE]

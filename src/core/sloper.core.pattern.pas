@@ -2372,6 +2372,12 @@ var
   Position: double;
   Moved: boolean;
 begin
+  // Working the pattern out is slow, and there is often no piece to change
+  Moved := False;
+  for Index := 0 to FObjects.Count - 1 do
+    Moved := Moved or ((FObjects[Index] is TPieceObject) and (TPieceObject(FObjects[Index]).PathIndexOf(Source.Key) >= 0));
+  if not Moved then
+    Exit;
   Evaluate;
   if (First.State <> esValid) or (Second.State <> esValid) then
     Exit;
