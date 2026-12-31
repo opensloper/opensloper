@@ -147,7 +147,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.Evaluator, Sloper.Core.JSON, Sloper.Core.Transform;
+  Sloper.Core.Evaluator, Sloper.Core.Formula, Sloper.Core.JSON, Sloper.Core.Transform;
 
 function RoundedText(Value: double; Decimals: integer): string;
 var
@@ -192,7 +192,7 @@ begin
     Exit;
   Last := High(Tokens);
   // A sign is an operator that follows another, not a subtraction
-  if (Last < 2) or (Tokens[Last].Kind <> ftNumber) or (Tokens[Last - 1].Kind <> ftOperator) or not (Tokens[Last - 1].Op in ['+', '-']) or
+  if (Last < 2) or (Tokens[Last].Kind <> ftNumber) or (Tokens[Last - 1].Kind <> ftOperator) or ((Tokens[Last - 1].Op <> '+') and (Tokens[Last - 1].Op <> '-')) or
     ((Tokens[Last - 2].Kind = ftOperator) and (Tokens[Last - 2].Op <> ')')) then
     Exit;
   OperatorPos := Tokens[Last - 1].Pos;
@@ -217,6 +217,7 @@ var
   Suffix: TNumberSuffix;
   OperatorPos, Decimals: integer;
   Current, Term, Change, Scale, Step, Slack: double;
+  Original: string;
 begin
   Kind := Target.FieldUnitKind(FieldName);
   Units := Pattern.Units;
@@ -231,6 +232,9 @@ begin
   Result := Pattern.FormulaText(Target, FieldName);
   if not Pattern.FieldValue(Target, FieldName, Current) then
     Exit;
+  // The number changes the whole value, not one choice of a condition
+  Original := Result;
+  Result := FormulaTerm(Original);
   if not TrailingNumber(Result, OperatorPos, Term, Suffix) then
     OperatorPos := Length(Result) + 1;
   Scale := 1;
@@ -263,6 +267,8 @@ begin
   Term := Term + Change;
   if Kind = fkAngle then
     Term := ShortestTurn(Term);
+  if (RoundedText(Term, Decimals) = '0') and (OperatorPos > Length(Result)) then
+    Exit(Original);
   Result := TrimRight(Copy(Result, 1, OperatorPos - 1));
   if RoundedText(Term, Decimals) = '0' then
     Exit;

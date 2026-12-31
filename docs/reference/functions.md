@@ -36,6 +36,21 @@ In order of precedence, highest first. `^` groups from the right and binds tight
 | `-` | Minus a value |
 | `*` `/` | Multiply and divide |
 | `+` `-` | Add and subtract |
+| `<` `>` `<=` `>=` `==` `!=` | Compare two values: less than, more than, at most, at least, equal, not equal. Gives 1 when it holds, 0 when it does not |
+| `&&` | Both hold |
+| <code>&#124;&#124;</code> | Either holds, or both |
+| `? :` | The first value when the condition holds, else the second |
+
+## Conditions
+
+`@hip > 100 ? 3 : 2` gives 3 when the hip is more than 100, and 2 when it is not.
+
+- Only the value chosen is worked out, so `#gap == 0 ? 0 : 10 / #gap` never divides by zero.
+- Conditions can follow one another: `@hip > 120 ? 4 : @hip > 100 ? 3 : 2`.
+- Compare two values at a time. For a range, write `@hip > 90 && @hip < 100`, not `90 < @hip < 100`.
+- Values less than 0.000001 apart are equal.
+- Any number can be a condition: 0 does not hold, and anything else does.
+- Put a condition in brackets to go on calculating with it: `(@hip > 100 ? 3 : 2) * 2`.
 
 ## Units
 

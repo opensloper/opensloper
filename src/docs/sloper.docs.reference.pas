@@ -61,6 +61,18 @@ resourcestring
   rsDocOpNegate = 'Minus a value';
   rsDocOpMultiply = 'Multiply and divide';
   rsDocOpAdd = 'Add and subtract';
+  rsDocOpCompare = 'Compare two values: less than, more than, at most, at least, equal, not equal. Gives 1 when it holds, 0 when it does not';
+  rsDocOpAnd = 'Both hold';
+  rsDocOpOr = 'Either holds, or both';
+  rsDocOpCondition = 'The first value when the condition holds, else the second';
+  rsDocConditionsTitle = 'Conditions';
+  rsDocConditionsIntro = '`@hip > 100 ? 3 : 2` gives 3 when the hip is more than 100, and 2 when it is not.';
+  rsDocConditionsOneChosen = 'Only the value chosen is worked out, so `#gap == 0 ? 0 : 10 / #gap` never divides by zero.';
+  rsDocConditionsChain = 'Conditions can follow one another: `@hip > 120 ? 4 : @hip > 100 ? 3 : 2`.';
+  rsDocConditionsJoin = 'Compare two values at a time. For a range, write `@hip > 90 && @hip < 100`, not `90 < @hip < 100`.';
+  rsDocConditionsEqual = 'Values less than 0.000001 apart are equal.';
+  rsDocConditionsTruth = 'Any number can be a condition: 0 does not hold, and anything else does.';
+  rsDocConditionsBrackets = 'Put a condition in brackets to go on calculating with it: `(@hip > 100 ? 3 : 2) * 2`.';
   rsDocUnitsTitle = 'Units';
   rsDocUnitsIntro = 'A plain number is in the pattern''s unit. A number may carry a unit written straight after it, in any ' +
     'case, and is then converted to the pattern''s unit: `400mm`, `1.5cm`, `2in`. A number written with a unit keeps ' +
@@ -315,10 +327,28 @@ begin
   Result := Paragraph('!!! note' + LineEnding + LineEnding + '    ' + Format(rsDocGenerated, [Topic]));
 end;
 
+const
+  // A bar ends a table's cell, and the site shows the backslash of an escaped
+  // one inside backticks
+  OR_OPERATOR_CELL = '<code>&#124;&#124;</code>';
+  CONDITION_RULES: array[0..5] of string = (rsDocConditionsOneChosen, rsDocConditionsChain, rsDocConditionsJoin,
+    rsDocConditionsEqual, rsDocConditionsTruth, rsDocConditionsBrackets);
+
+function CodedList(const Choices: string): string;
+var
+  Words: TStringArray;
+  Index: integer;
+begin
+  Words := Choices.Split([', ']);
+  for Index := 0 to High(Words) do
+    Words[Index] := Code(Words[Index]);
+  Result := string.Join(', ', Words);
+end;
+
 function FunctionsPage: string;
 var
   Info: TFormulaFunctionInfo;
-  Values: string;
+  Values, Rule: string;
   Suffix: TNumberSuffix;
 begin
   Result := FrontMatter(rsDocFunctionsDescription) + Heading(1, rsDocFunctionsTitle) + Generated('functions') + Paragraph(rsDocFunctionsIntro);
@@ -335,21 +365,15 @@ begin
   Result := Result + HeaderRow([rsDocOperator, rsDocMeaning]);
   Result := Result + Row([Code('( )'), rsDocOpGroup]) + Row([Code('^'), rsDocOpPower]) + Row([Code('-'), rsDocOpNegate]) +
     Row([Code('*') + ' ' + Code('/'), rsDocOpMultiply]) + Row([Code('+') + ' ' + Code('-'), rsDocOpAdd]);
+  Result := Result + Row([CodedList('<, >, <=, >=, ==, !=').Replace(',', ''), rsDocOpCompare]) + Row([Code('&&'), rsDocOpAnd]) +
+    Row([OR_OPERATOR_CELL, rsDocOpOr]) + Row([Code('? :'), rsDocOpCondition]);
+  Result := Result + LineEnding + Heading(2, rsDocConditionsTitle) + Paragraph(rsDocConditionsIntro);
+  for Rule in CONDITION_RULES do
+    Result := Result + '- ' + Rule + LineEnding;
   Result := Result + LineEnding + Heading(2, rsDocUnitsTitle) + Paragraph(rsDocUnitsIntro);
   Result := Result + HeaderRow([rsDocUnit, rsDocMillimetres]);
   for Suffix := Succ(nsNone) to High(TNumberSuffix) do
     Result := Result + Row([Code(NUMBER_SUFFIX_NAMES[Suffix]), FormatFloat('0.##', NUMBER_SUFFIX_MILLIMETRES[Suffix])]);
-end;
-
-function CodedList(const Choices: string): string;
-var
-  Words: TStringArray;
-  Index: integer;
-begin
-  Words := Choices.Split([', ']);
-  for Index := 0 to High(Words) do
-    Words[Index] := Code(Words[Index]);
-  Result := string.Join(', ', Words);
 end;
 
 // A formula's limit is the same for all, so the rules give it once

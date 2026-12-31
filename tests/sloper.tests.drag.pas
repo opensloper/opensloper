@@ -529,6 +529,11 @@ begin
   AssertKept('(@waist) - 5', '(@waist) + 5', 725);
   AssertKept('@waist - @waist / 2 + 5', '@waist - @waist / 2 + 15', 375);
   AssertKept('-@waist', '-@waist + 10', -710);
+  // Added to the whole value, not to the last choice
+  AssertKept('@waist > 1 ? @waist : 5', '(@waist > 1 ? @waist : 5) + 10', 730);
+  AssertKept('@waist > 1 ? @waist : 5 + 3', '(@waist > 1 ? @waist : 5 + 3) + 10', 730);
+  AssertKept('(@waist > 1 ? @waist : 5) + 3', '(@waist > 1 ? @waist : 5) + 10', 730);
+  AssertKept('@waist > 1 ? @waist : 5', '@waist > 1 ? @waist : 5', 720);
 end;
 
 procedure TTestDrag.TestKeepNumberInItsUnit;

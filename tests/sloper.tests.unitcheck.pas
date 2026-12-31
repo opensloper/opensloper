@@ -48,6 +48,8 @@ type
     procedure TestInsideAFunction;
     procedure TestAddingALengthToANumber;
     procedure TestLengthFieldsLeftAlone;
+    procedure TestComparing;
+    procedure TestChoices;
     procedure TestNewObjectsToo;
     procedure TestLoadingIsNotChecked;
   end;
@@ -156,6 +158,22 @@ procedure TTestUnitCheck.TestLengthFieldsLeftAlone;
 begin
   Taken('length', '10cm');
   Taken('length', '@waist / 4 + 2in');
+end;
+
+procedure TTestUnitCheck.TestComparing;
+begin
+  Refused('angle', 'Hem.angle > 5cm ? 1 : 2', Format(rsUnitCheckCompared, ['5cm']), 13);
+  Taken('angle', 'Hem.length > 5cm ? 1 : 2');
+  Taken('angle', '@waist > 70cm && Hem.length < 2in ? 30 : 45');
+  // The answer is a plain number, whatever was compared
+  Taken('angle', '(@waist > 70cm) * 45');
+end;
+
+procedure TTestUnitCheck.TestChoices;
+begin
+  Refused('angle', '@waist > 700 ? 45 : 2cm', Format(rsUnitCheckAngle, ['2cm']), 21);
+  Refused('angle', '@waist > 700 ? Hem.angle : 2cm', Format(rsUnitCheckChoice, ['2cm']), 28);
+  Taken('length', '@waist > 700 ? 4cm : @waist / 2');
 end;
 
 procedure TTestUnitCheck.TestNewObjectsToo;

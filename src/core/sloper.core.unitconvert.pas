@@ -21,9 +21,9 @@
 // it sits. A role is a power of length: 0 for a count, ratio or angle, 1 for a
 // length, 2 for an area. Each plain number and each variable is an unknown
 // power; the formula tree gives linear equations between them (the operands
-// of + - min max are equal, * adds powers and / subtracts them, sqrt halves,
-// the arguments of sin cos tan are 0), and the field fixes the result: a
-// length is 1, an angle or a count 0. Solving says which numbers are settled.
+// of + - min max and of comparisons are equal, as are the choices of a
+// condition, * adds powers and / subtracts them, sqrt halves, the arguments of
+// sin cos tan are 0), and the field fixes the result: a length is 1, an angle or a count 0. Solving says which numbers are settled.
 // A number left open, or caught in equations that disagree (a variable used
 // both as a length and a count), is undecided, and the user marks it as a
 // length or a number. Suffixed numbers (400mm) keep their unit and are never
@@ -50,6 +50,8 @@ type
     Marked: boolean;
     // When decided, its power of length: 0 a plain number, 1 a length
     Power: double;
+    // Part of a comparison, so rounding it could change which way that goes
+    Compared: boolean;
   end;
   TUnitNumberArray = array of TUnitNumber;
 
@@ -79,8 +81,11 @@ function UndecidedCount(const Numbers: TUnitNumberArray): integer;
 function MarkFor(const Number: TUnitNumber; IsLength: boolean): TUnitMark;
 // Value, a number of the given power in FromUnits, in ToUnits: lengths rounded
 // to the new unit's drag precision, other powers to six places, and a small
-// non-zero value kept to two significant figures rather than rounded to 0
-function ConvertedNumber(Value, LengthPower: double; FromUnits, ToUnits: TMeasureUnit): double;
+// non-zero value kept to two significant figures rather than rounded to 0.
+// Exact, for a number that is compared, keeps as many places as make it compare
+// as equal to what it was, and still so converted back: 100 cm is
+// 39.370079 in, not 39.37.
+function ConvertedNumber(Value, LengthPower: double; FromUnits, ToUnits: TMeasureUnit; Exact: boolean = False): double;
 // Rewrites every number whose power is not 0, converts material allowances and
 // sets the pattern's unit. Every number must be decided. Call inside a
 // document change, and evaluate afterwards. On failure the pattern may be
@@ -99,6 +104,10 @@ uses
 
 const
   TOLERANCE = 1e-9;
+  // The most a compared number may be rounded by, in the smaller of the two
+  // units: a little inside what counts as equal
+  EXACT_ROUNDING = 0.9 * COMPARE_TOLERANCE;
+  MAX_EXACT_DECIMALS = 10;
 
 type
   TTerm = record
@@ -341,6 +350,7 @@ type
     function HasReference(const Shape: TFormulaShape; Index: integer): boolean;
     function BareNumber(const Shape: TFormulaShape; Index: integer; out Value: double): boolean;
     function Build(Node: TEvalNode; const FieldName: string; Formula: TFormula; const Shape: TFormulaShape; Index: integer): TAffine;
+    procedure SettleTruth(const Shape: TFormulaShape; Index: integer; const Part: TAffine);
     procedure AddField(Node: TEvalNode; const FieldName: string; Formula: TFormula);
   public
     Numbers: TUnitNumberArray;
@@ -410,15 +420,25 @@ begin
     Value := Shape[Index].Value;
 end;
 
+// A plain number written as a condition is true or false in any unit
+procedure TBuilder.SettleTruth(const Shape: TFormulaShape; Index: integer; const Part: TAffine);
+var
+  Value: double;
+begin
+  if BareNumber(Shape, Index, Value) then
+    AddConstraint(Part);
+end;
+
 function TBuilder.Build(Node: TEvalNode; const FieldName: string; Formula: TFormula; const Shape: TFormulaShape; Index: integer): TAffine;
 var
   Item: TFormulaShapeNode;
   Ref: TFormulaReference;
   Number: TUnitNumber;
   Parts: array of TAffine;
-  Child, Side: integer;
+  Child, Side, FirstNumber: integer;
   Exponent: double;
 begin
+  FirstNumber := Length(Numbers);
   Item := Shape[Index];
   Parts := nil;
   for Child in Item.Children do
@@ -479,6 +499,25 @@ begin
         AddConstraint(Parts[0]);
         Result := Constant(0);
       end;
+    end;
+    fsLess, fsGreater, fsLessEqual, fsGreaterEqual, fsEqual, fsNotEqual:
+    begin
+      for Side := FirstNumber to High(Numbers) do
+        Numbers[Side].Compared := True;
+      AddConstraint(Difference(Parts[0], Parts[1]));
+      Result := Constant(0);
+    end;
+    fsAnd, fsOr:
+    begin
+      for Side := 0 to 1 do
+        SettleTruth(Shape, Item.Children[Side], Parts[Side]);
+      Result := Constant(0);
+    end;
+    fsCondition:
+    begin
+      SettleTruth(Shape, Item.Children[0], Parts[0]);
+      AddConstraint(Difference(Parts[1], Parts[2]));
+      Result := Parts[1];
     end;
     else
       case Item.FunctionName of
@@ -684,9 +723,10 @@ begin
   Result := Round(Value * Scale) / Scale;
 end;
 
-function ConvertedNumber(Value, LengthPower: double; FromUnits, ToUnits: TMeasureUnit): double;
+function ConvertedNumber(Value, LengthPower: double; FromUnits, ToUnits: TMeasureUnit; Exact: boolean): double;
 var
   Decimals: integer;
+  Limit: double;
 begin
   Result := Value * Power(MILLIMETRES_PER_UNIT[FromUnits] / MILLIMETRES_PER_UNIT[ToUnits], LengthPower);
   if SameValue(LengthPower, 1) then
@@ -696,6 +736,12 @@ begin
   if (RoundToPlaces(Result, Decimals) = 0) and (Result <> 0) then
     // Two significant figures
     Decimals := 1 - Floor(Log10(Abs(Result)));
+  if Exact then
+  begin
+    Limit := EXACT_ROUNDING * Min(1, MILLIMETRES_PER_UNIT[FromUnits] / MILLIMETRES_PER_UNIT[ToUnits]);
+    while (Decimals < MAX_EXACT_DECIMALS) and (Abs(RoundToPlaces(Result, Decimals) - Result) > Limit) do
+      Inc(Decimals);
+  end;
   Result := RoundToPlaces(Result, Decimals);
 end;
 
@@ -747,7 +793,8 @@ begin
       if (Numbers[Index].Power <> 0) and Formula.StoredTokenSpan(Numbers[Index].Token, TokenPos, TokenLen) then
       begin
         Delete(Text, TokenPos, TokenLen);
-        Insert(NumberText(ConvertedNumber(Numbers[Index].Value, Numbers[Index].Power, FromUnits, ToUnits)), Text, TokenPos);
+        Insert(NumberText(ConvertedNumber(Numbers[Index].Value, Numbers[Index].Power, FromUnits, ToUnits,
+          Numbers[Index].Compared)), Text, TokenPos);
       end;
     if (Text <> Formula.StoredText) and not Pattern.SetStoredFormula(Node, Numbers[First].FieldName, Text) then
     begin

@@ -511,17 +511,20 @@ end;
 
 // Two formulas added; a negative number is taken away instead
 function Sum(const First, Second: string): string;
+var
+  Added: string;
 begin
+  Added := FormulaTerm(Second);
   if Second = '0' then
     Result := First
   else if First = '0' then
     Result := Second
-  else if not StartsStr('-', Second) then
-    Result := First + ' + ' + Second
-  else if Second.IndexOfAny([' ', '+', '*', '/', '^']) < 0 then
-    Result := First + ' - ' + System.Copy(Second, 2, Length(Second))
+  else if not StartsStr('-', Added) then
+    Result := FormulaTerm(First) + ' + ' + Added
+  else if Added.IndexOfAny([' ', '+', '*', '/', '^']) < 0 then
+    Result := FormulaTerm(First) + ' - ' + System.Copy(Added, 2, Length(Added))
   else
-    Result := First + ' + (' + Second + ')';
+    Result := FormulaTerm(First) + ' + (' + Added + ')';
 end;
 
 // An offset from the first base that stays, across and down: its formulas and
