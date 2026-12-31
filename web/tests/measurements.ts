@@ -336,7 +336,7 @@ try {
   await input.uploadFile(SIZE_TABLE);
   await waitForData(page, 'undo', '');
   await waitForStatus(page, 'Opened size-table.slm');
-  await waitForRows(page, 15);
+  await waitForRows(page, 20);
   shown = await table(page);
   assert.deepEqual(shown.head, ['Key', '8', '10', '12', '14', '16', 'Description']);
   assert.deepEqual(shown.rows[0], [
@@ -454,7 +454,7 @@ try {
   await input.uploadFile(broken);
   await waitForStatus(page, 'Could not open broken.slm');
   assert.equal(await page.title(), '• size-table.slm — OpenSloper Measurements');
-  assert.equal((await table(page)).rows.length, 15);
+  assert.equal((await table(page)).rows.length, 20);
 
   await press(page, 'Save');
   await waitForStatus(page, 'Downloaded size-table.slm');
@@ -464,7 +464,7 @@ try {
   assert.match(await readDownload(downloaded), /"18"/u);
   await input.uploadFile(downloaded);
   await waitForStatus(page, 'Opened size-table.slm');
-  assert.equal((await table(page)).rows.length, 15);
+  assert.equal((await table(page)).rows.length, 20);
 
   // Export…: the table's sizes are not Seamly2D's, so a multi-size file is
   // refused in the dialog; an individual file holds the chosen cell's size

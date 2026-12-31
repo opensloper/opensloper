@@ -934,6 +934,61 @@
             175
           ],
           "description": "Around the wrist"
+        },
+        {
+          "key": "rise",
+          "values": [
+            265,
+            272,
+            279,
+            286,
+            293
+          ],
+          "description": "From the waist to the chair, sitting down"
+        },
+        {
+          "key": "inside_leg",
+          "values": [
+            765,
+            770,
+            775,
+            780,
+            785
+          ],
+          "description": "From the crotch to the floor, inside the leg"
+        },
+        {
+          "key": "thigh_circumference",
+          "values": [
+            510,
+            540,
+            570,
+            600,
+            630
+          ],
+          "description": "Around the top of the thigh"
+        },
+        {
+          "key": "knee_circumference",
+          "values": [
+            340,
+            355,
+            370,
+            385,
+            400
+          ],
+          "description": "Around the knee"
+        },
+        {
+          "key": "ankle_circumference",
+          "values": [
+            220,
+            225,
+            230,
+            235,
+            240
+          ],
+          "description": "Around the ankle"
         }
       ]
     }

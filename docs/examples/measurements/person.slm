@@ -79,6 +79,31 @@
       "key": "wrist_circumference",
       "value": 162,
       "description": "Around the wrist"
+    },
+    {
+      "key": "rise",
+      "value": 282,
+      "description": "From the waist to the chair, sitting down"
+    },
+    {
+      "key": "inside_leg",
+      "value": 772,
+      "description": "From the crotch to the floor, inside the leg"
+    },
+    {
+      "key": "thigh_circumference",
+      "value": 575,
+      "description": "Around the top of the thigh"
+    },
+    {
+      "key": "knee_circumference",
+      "value": 372,
+      "description": "Around the knee"
+    },
+    {
+      "key": "ankle_circumference",
+      "value": 231,
+      "description": "Around the ankle"
     }
   ]
 }

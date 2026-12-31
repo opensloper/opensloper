@@ -473,6 +473,7 @@ begin
     Sloper.Editor.Examples.rsExampleBodiceBlock, Sloper.Editor.Examples.rsExampleBodiceFacing,
     Sloper.Editor.Examples.rsExampleBodiceButtons, Sloper.Editor.Examples.rsExampleBodiceCurvePaths,
     Sloper.Editor.Examples.rsExampleBodiceSleeve, Sloper.Editor.Examples.rsExampleTShirt,
+    Sloper.Editor.Examples.rsExampleTrouserBlock,
     Sloper.Editor.Examples.rsExampleCircleSkirt, Sloper.Editor.Examples.rsExampleToteBag,
     Sloper.Editor.Examples.rsExampleCardWallet, Sloper.API.WebText.rsExampleMissing, Sloper.API.WebText.rsShowSidePanel,
     Sloper.API.WebText.rsHideSidePanel, Sloper.Core.IconSet.rsIconTabProperties, Sloper.Core.IconSet.rsIconTabObjects,

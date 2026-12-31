@@ -41,6 +41,7 @@ resourcestring
   rsExampleBodiceCurvePaths = 'Bodice block with curve paths';
   rsExampleBodiceSleeve = 'Bodice and sleeve block';
   rsExampleTShirt = 'T-shirt';
+  rsExampleTrouserBlock = 'Trouser block';
   rsExampleCircleSkirt = 'Circle skirt';
   rsExampleToteBag = 'Tote bag';
   rsExampleCardWallet = 'Card wallet';
@@ -117,6 +118,7 @@ begin
     Example(rsExampleBodiceCurvePaths, 'bodice-curve-paths/bodice-curve-paths.sloper', ['measurements/size-table.slm']),
     Example(rsExampleBodiceSleeve, 'bodice-sleeve/bodice-sleeve.sloper', ['measurements/size-table.slm']),
     Example(rsExampleTShirt, 't-shirt/t-shirt.sloper', ['measurements/size-table.slm']),
+    Example(rsExampleTrouserBlock, 'trouser-block/trouser-block.sloper', ['measurements/size-table.slm']),
     Example(rsExampleCircleSkirt, 'circle-skirt/circle-skirt.sloper', ['measurements/size-table.slm']),
     Example(rsExampleToteBag, 'tote-bag/tote-bag.sloper', []),
     Example(rsExampleCardWallet, 'card-wallet/card-wallet.sloper', [])];
@@ -146,6 +148,7 @@ begin
     'measurements/size-table.slm']),
     Example(rsExampleBodiceSleeve, 'bodice-sleeve/bodice-sleeve.sdrape', ['bodice-sleeve/bodice-sleeve.sloper', 'measurements/size-table.slm']),
     Example(rsExampleTShirt, 't-shirt/t-shirt.sdrape', ['t-shirt/t-shirt.sloper', 'measurements/size-table.slm']),
+    Example(rsExampleTrouserBlock, 'trouser-block/trouser-block.sdrape', ['trouser-block/trouser-block.sloper', 'measurements/size-table.slm']),
     Example(rsExampleCircleSkirt, 'circle-skirt/circle-skirt.sdrape', ['circle-skirt/circle-skirt.sloper', 'measurements/size-table.slm']),
     Example(rsExampleToteBag, 'tote-bag/tote-bag.sdrape', ['tote-bag/tote-bag.sloper'])];
 end;
