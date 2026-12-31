@@ -53,6 +53,10 @@ type
 // name. On failure the pattern is left empty and ErrorMessage says why.
 function ImportSeamlyPattern(const Text: string; Catalogue: TCatalogue; Pattern: TPattern; out Report: TSeamlyPatternReport;
   out ErrorMessage: string): boolean;
+// The measurement file an imported pattern names when it is beside the pattern,
+// or ''. Only its name is used: a pattern from someone else never makes the
+// import read a file elsewhere.
+function MeasurementsBesidePattern(const PatternFile, MeasurementFile: string): string;
 
 resourcestring
   rsSeamlyNotPattern = 'This is not a Seamly2D or Valentina pattern file';
@@ -1069,6 +1073,19 @@ begin
   AReport.LeftOut := Lines(FLeftOut, FMoreLeftOut);
   AReport.Notes := Lines(FNotes, FMoreNotes);
   Result := True;
+end;
+
+function MeasurementsBesidePattern(const PatternFile, MeasurementFile: string): string;
+var
+  Name: string;
+begin
+  // Theirs may be written with either system's separators
+  Name := ExtractFileName(SetDirSeparators(StringReplace(MeasurementFile, '\', '/', [rfReplaceAll])));
+  if Name = '' then
+    Exit('');
+  Result := ConcatPaths([ExtractFileDir(ExpandFileName(PatternFile)), Name]);
+  if not FileExists(Result) then
+    Result := '';
 end;
 
 function ImportSeamlyPattern(const Text: string; Catalogue: TCatalogue; Pattern: TPattern; out Report: TSeamlyPatternReport;

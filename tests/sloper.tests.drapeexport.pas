@@ -744,7 +744,7 @@ var
 begin
   Folder := ConcatPaths([GetTempDir, 'opensloper-fit-map-' + IntToStr(GetProcessID)]);
   ForceDirectories(Folder);
-  for Name in ['skirt-block.sloper', 'skirt-block.sdrape', 'skirt.slm'] do
+  for Name in TStringArray.Create('skirt-block.sloper', 'skirt-block.sdrape', 'skirt.slm') do
     if not ReadTextFile(ConcatPaths([ExtractFileDir(ExtractFileDir(ExpandFileName(ParamStr(0)))), 'docs', 'examples', 'skirt-block', Name]), Text, Err) or
       not WriteTextFile(ConcatPaths([Folder, Name]), Text, Err) then
       raise Exception.Create(Err);
@@ -1436,7 +1436,7 @@ begin
     AssertNear('the most compression', COTTON_STRETCH * FACTOR, Read.Get('compression_stiffness_max', 0.0), SETTING_TOLERANCE);
     AssertNear('the most shear', COTTON_SHEAR * FACTOR, Read.Get('shear_stiffness_max', 0.0), SETTING_TOLERANCE);
     AssertNear('the most bending', COTTON_BENDING * FACTOR, Read.Get('bending_stiffness_max', 0.0), SETTING_TOLERANCE);
-    for Group in ['Stretch', 'Shear', 'Bending'] do
+    for Group in TStringArray.Create('Stretch', 'Shear', 'Bending') do
     begin
       AssertNear(Group + ': the strengthened copy the most', 1, Read.Arrays[Group].Floats[0], SETTING_TOLERANCE);
       for Index := 1 to Read.Arrays[Group].Count - 1 do

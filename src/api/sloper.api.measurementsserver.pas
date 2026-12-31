@@ -579,15 +579,6 @@ begin
   Result.Add('key', Key);
 end;
 
-function StringsToJSON(const Lines: TStringArray): TJSONArray;
-var
-  Line: string;
-begin
-  Result := TJSONArray.Create;
-  for Line in Lines do
-    Result.Add(Line);
-end;
-
 function TMeasurementsApiServer.DoImport(Params: TJSONObject; AUnit: TMeasureUnit): TJSONObject;
 var
   Imported: TMeasurementSet;

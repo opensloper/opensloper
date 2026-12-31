@@ -104,6 +104,15 @@ resourcestring
   rsApiOpenPath = 'The pattern file (.sloper); give this or text';
   rsApiOpenText = 'The pattern file''s contents, in place of a path';
   rsApiOpenMeasurements = 'A measurement file to use in place of the one the pattern names';
+  rsApiImportPattern = 'Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina''s .val), in place of the one open. It ' +
+    'follows the measurements and has no file until it is saved. For now it takes points, lines and variables, not yet curves or pieces.';
+  rsApiImportPatternPath = 'The Seamly2D pattern file; give this or text';
+  rsApiImportPatternText = 'The Seamly2D pattern file''s contents, in place of a path';
+  rsApiImportPatternMeasurements = 'Its measurement file, OpenSloper''s (.slm) or Seamly2D''s; by default the one it names, when ' +
+    'that is beside it. One of Seamly2D''s is converted, and written beside the pattern when the pattern is first saved';
+  rsApiReturnsImportPattern = 'As `use_measurements` gives, with a `report` of lists: names `renamed`, what was `leftOut` and ' +
+    'why, `notes` of what to check, `problems` in the drawing, measurements `missing`, and `measurementNotes` on the converted ' +
+    'measurement file; and `measurementFile`, the one the Seamly2D pattern names';
   rsApiOpenSize = 'The size to use from a size table';
   rsApiSave = 'Saves the pattern.';
   rsApiSavePath = 'Where to save it, a .sloper file; by default, where it was opened from. A file that is not a pattern is never replaced';
@@ -622,6 +631,11 @@ begin
   P('path', apText, False, rsApiOpenPath);
   P('text', apText, False, rsApiOpenText);
   P('measurements', apText, False, rsApiOpenMeasurements);
+  P('size', apText, False, rsApiOpenSize);
+  Method('import_pattern', agFiles, rsApiImportPattern, rsApiReturnsImportPattern);
+  P('path', apText, False, rsApiImportPatternPath);
+  P('text', apText, False, rsApiImportPatternText);
+  P('measurements', apText, False, rsApiImportPatternMeasurements);
   P('size', apText, False, rsApiOpenSize);
   Method('save', agFiles, rsApiSave, rsApiSaveReturns);
   P('path', apText, False, rsApiSavePath);

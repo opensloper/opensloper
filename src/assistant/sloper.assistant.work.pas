@@ -99,7 +99,7 @@ uses
   StrUtils, Sloper.Core.Units, Sloper.Core.Evaluator, Sloper.API.Rpc, Sloper.Assistant.Conversation;
 
 const
-  WEB_LEFT_OUT: array[0..4] of string = ('open', 'save', 'export', 'use_measurements', 'set_measurement');
+  WEB_LEFT_OUT: array[0..5] of string = ('open', 'import_pattern', 'save', 'export', 'use_measurements', 'set_measurement');
   APP_DESIGN = 'design';
   APP_PUBLISH = 'publish';
   RENDER_TOOL = 'render';

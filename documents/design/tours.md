@@ -170,7 +170,7 @@ A step ends when the user has done what it asks, checked after each change and e
 **The allowlist** still covers API calls only. UI actions can do no more than the user can with the mouse, and only through the same document edits.
 
 - Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`, set by `ForTours` in `Sloper.API.Methods`), off by default, so a new method is never allowed by accident.
-- Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of. A tour's measurements come with the tour instead (see A tour's measurements).
+- Never allowed: `open`, `import_pattern`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of. A tour's measurements come with the tour instead (see A tour's measurements).
 - `TTestTour` checks that no allowed method only reads, is one of those, or has a file parameter.
 - The calls are made by `TApiTourCaller` (`Sloper.API.TourCaller`), which refuses any other method before the server sees it. The runner gets the caller from the API layer, as `src/editor` may not use `src/api`.
 - Each call is one undo step, labelled `Tour: <description>`, through the server's `ChangePrefix`, as the assistant's are.
