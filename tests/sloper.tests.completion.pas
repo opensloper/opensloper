@@ -146,12 +146,13 @@ procedure TTestCompletion.TestBareWordOffersEverything;
 begin
   AssertEquals('objects, variables and measurements', 'Waist. @waist #waist_ease', Names('wa'));
   AssertEquals('functions', 'sqrt(', Names('sq'));
-  AssertEquals('the start of a name, then inside one', 'Side. sin( asin(', Names('si'));
+  AssertEquals('a constant has no bracket', 'PI', Copy(Names('p'), 1, 2));
+  AssertEquals('the start of a name, then inside one', 'Side. sign( sin( asin(', Names('si'));
 end;
 
 procedure TTestCompletion.TestPrefixComesFirst;
 begin
-  AssertEquals('names that start with it, in order', 'A. abs( acos( Apex. asin( atan2(', Copy(Names('a'), 1, 32));
+  AssertEquals('names that start with it, in order', 'A. abs( acos( Apex. asin( atan( atan2( avg(', Copy(Names('a'), 1, 43));
   AssertEquals('then names that contain it', '#ease #waist_ease', Names('ease'));
 end;
 
@@ -171,7 +172,7 @@ procedure TTestCompletion.TestNumbersOfferNothing;
 begin
   AssertEquals('whole', '', Names('12'));
   AssertEquals('decimal', '', Names('1.5'));
-  AssertEquals('digit in a name is fine', 'atan2(', Names('atan'));
+  AssertEquals('digit in a name is fine', 'atan2(', Names('atan2'));
 end;
 
 procedure TTestCompletion.TestAfterOperator;

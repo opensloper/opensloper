@@ -25,8 +25,7 @@
 
 // Syntax: numbers, optionally with a unit (400mm, 1.5cm, 2in), + - * / ^ (right-associative, binds tighter than unary
 // minus), brackets, comparisons (< > <= >= == !=), && and ||, conditions
-// (a > b ? x : y), and the functions sin cos tan asin acos atan2 sqrt abs
-// min max round bisect. A comparison gives 1 when it holds and 0 when not, and
+// (a > b ? x : y), the constant PI, and the functions of FUNCTION_NAMES. A comparison gives 1 when it holds and 0 when not, and
 // anything but 0 counts as true. Angles are in degrees. Failures are reported through
 // ErrorMessage and ErrorPos, never as exceptions. No LCL dependency.
 unit Sloper.Core.Formula;
@@ -55,7 +54,7 @@ type
   // roles of numbers when a pattern changes unit). Node 0 is the root.
   // fsCondition's children are the condition, the value when it holds and
   // the value when it does not
-  TFormulaShapeKind = (fsNumber, fsReference, fsNegate, fsAdd, fsSubtract, fsMultiply, fsDivide, fsPower, fsLess, fsGreater,
+  TFormulaShapeKind = (fsNumber, fsConstant, fsReference, fsNegate, fsAdd, fsSubtract, fsMultiply, fsDivide, fsPower, fsLess, fsGreater,
     fsLessEqual, fsGreaterEqual, fsEqual, fsNotEqual, fsAnd, fsOr, fsCondition, fsFunction);
 
   TFormulaShapeNode = record
@@ -201,24 +200,38 @@ resourcestring
   rsFormulaUnexpected = 'Unexpected "%s"';
   rsFormulaEndsTooSoon = 'The formula ends too soon';
   rsFormulaArgCount = '%s() takes %d value(s)';
+  rsFormulaArgCountRange = '%s() takes %d or %d values';
   rsFormulaArgCountAtLeast = '%s() takes at least %d values';
   rsFormulaNoValue = 'No value for %s';
   rsFormulaDivideByZero = 'Division by zero';
   rsFormulaSqrtNegative = 'Square root of a negative number';
   rsFormulaBisectOpposite = 'bisect() has no direction halfway between opposite angles';
   rsFormulaOutOfDomain = '%s() needs a value from -1 to 1';
+  rsFormulaNeedsPositive = '%s() needs a value above 0';
+  rsFormulaStepPositive = '%s() needs a step above 0';
   rsFormulaNotANumber = 'The result is not a valid number';
   rsFunctionSin = 'Sine of an angle in degrees';
   rsFunctionCos = 'Cosine of an angle in degrees';
   rsFunctionTan = 'Tangent of an angle in degrees';
   rsFunctionAsin = 'The angle, in degrees, whose sine is the value (-1 to 1)';
   rsFunctionAcos = 'The angle, in degrees, whose cosine is the value (-1 to 1)';
-  rsFunctionAtan2 = 'The angle, in degrees, of the direction given by dy and dx';
+  rsFunctionAtan = 'The angle, in degrees from -90 to 90, whose tangent is the value';
+  rsFunctionAtan2 = 'The angle, in degrees, of the direction given by dy and dx, all the way round; dx may be 0';
   rsFunctionSqrt = 'Square root; the value cannot be negative';
   rsFunctionAbs = 'The value without its sign';
   rsFunctionMin = 'The smallest of two or more values';
   rsFunctionMax = 'The largest of two or more values';
-  rsFunctionRound = 'Rounded to the nearest whole number';
+  rsFunctionSign = '1 for a value above 0, -1 for one below 0, and 0 for 0';
+  rsFunctionSum = 'Two or more values added together';
+  rsFunctionAvg = 'The average of two or more values';
+  rsFunctionRound = 'Rounded to the nearest whole number, or to the nearest multiple of the step when one is given: ' +
+    'round(@waist / 4, 0.5) is to the nearest half';
+  rsFunctionFloor = 'Rounded down to a whole number';
+  rsFunctionCeil = 'Rounded up to a whole number';
+  rsFunctionMod = 'What is left over when the value is divided by the divisor; it has the divisor''s sign, so mod(-30, 360) is 330';
+  rsFunctionExp = 'e, about 2.718, to the power of the value';
+  rsFunctionLn = 'Natural logarithm; the value must be above 0';
+  rsFunctionLog10 = 'Logarithm to base 10; the value must be above 0';
   rsFunctionBisect = 'The direction, in degrees, halfway between two directions, the shorter way round';
 
 implementation
@@ -227,21 +240,23 @@ uses
   SysUtils, Math, Generics.Collections, Sloper.Core.Geometry, Sloper.Core.Names;
 
 type
-  TFormulaFunction = (ffSin, ffCos, ffTan, ffAsin, ffAcos, ffAtan2, ffSqrt,
-    ffAbs, ffMin, ffMax, ffRound, ffBisect);
+  TFormulaFunction = (ffSin, ffCos, ffTan, ffAsin, ffAcos, ffAtan, ffAtan2, ffSqrt, ffAbs, ffSign, ffMin, ffMax, ffSum, ffAvg,
+    ffRound, ffFloor, ffCeil, ffMod, ffExp, ffLn, ffLog10, ffBisect);
 
 const
-  FUNCTION_NAMES: array[TFormulaFunction] of string = ('sin', 'cos', 'tan',
-    'asin', 'acos', 'atan2', 'sqrt', 'abs', 'min', 'max', 'round', 'bisect');
+  FUNCTION_NAMES: array[TFormulaFunction] of string = ('sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sqrt', 'abs',
+    'sign', 'min', 'max', 'sum', 'avg', 'round', 'floor', 'ceil', 'mod', 'exp', 'ln', 'log10', 'bisect');
   // Minimum and maximum number of arguments; -1 means no maximum
-  FUNCTION_MIN_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 2, 1, 1, 2, 2, 1, 2);
-  FUNCTION_MAX_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 2, 1, 1, -1, -1, 1, 2);
+  FUNCTION_MIN_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 2);
+  FUNCTION_MAX_ARGS: array[TFormulaFunction] of integer = (1, 1, 1, 1, 1, 1, 2, 1, 1, 1, -1, -1, -1, -1, 2, 1, 1, 2, 1, 1, 1, 2);
   FUNCTION_DESCRIPTIONS: array[TFormulaFunction] of string = (rsFunctionSin, rsFunctionCos, rsFunctionTan, rsFunctionAsin,
-    rsFunctionAcos, rsFunctionAtan2, rsFunctionSqrt, rsFunctionAbs, rsFunctionMin, rsFunctionMax, rsFunctionRound,
-    rsFunctionBisect);
+    rsFunctionAcos, rsFunctionAtan, rsFunctionAtan2, rsFunctionSqrt, rsFunctionAbs, rsFunctionSign, rsFunctionMin, rsFunctionMax,
+    rsFunctionSum, rsFunctionAvg, rsFunctionRound, rsFunctionFloor, rsFunctionCeil, rsFunctionMod, rsFunctionExp, rsFunctionLn,
+    rsFunctionLog10, rsFunctionBisect);
   // Not translated: they read as part of a formula
-  FUNCTION_ARGUMENT_NAMES: array[TFormulaFunction] of string = ('angle', 'angle', 'angle', 'value', 'value', 'dy, dx', 'value',
-    'value', 'a, b, ...', 'a, b, ...', 'value', 'angle, angle');
+  FUNCTION_ARGUMENT_NAMES: array[TFormulaFunction] of string = ('angle', 'angle', 'angle', 'value', 'value', 'value', 'dy, dx',
+    'value', 'value', 'value', 'a, b, ...', 'a, b, ...', 'a, b, ...', 'a, b, ...', 'value, step', 'value', 'value', 'value, divisor',
+    'value', 'value', 'value', 'angle, angle');
   // Below this length, the two directions added together are taken as
   // opposite, with no direction halfway between them
   BISECT_TOLERANCE = 1e-9;
@@ -263,6 +278,12 @@ type
     // As written; a suffix converts it to the pattern unit when evaluated
     Value: double;
     Suffix: TNumberSuffix;
+    function Eval(Formula: TFormula; Context: TFormulaContext): double; override;
+  end;
+
+  // PI, the only one of FORMULA_CONSTANT_NAMES
+  TConstantNode = class(TFormulaNode)
+  public
     function Eval(Formula: TFormula; Context: TFormulaContext): double; override;
   end;
 
@@ -312,7 +333,7 @@ type
   //   term    := unary (('*' | '/') unary)*
   //   unary   := ('-' | '+') unary | power
   //   power   := primary ('^' unary)?
-  //   primary := number | reference | function '(' expr (',' expr)* ')' | '(' expr ')'
+  //   primary := number | constant | reference | function '(' expr (',' expr)* ')' | '(' expr ')'
   TFormulaParser = class
   private
     FText: string;
@@ -413,6 +434,11 @@ begin
   Result := Value * NUMBER_SUFFIX_MILLIMETRES[Suffix];
   if Assigned(Context) then
     Result := Result / Context.LengthScale;
+end;
+
+function TConstantNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
+begin
+  Result := Pi;
 end;
 
 function TReferenceNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
@@ -517,6 +543,34 @@ begin
   inherited Destroy;
 end;
 
+// The whole number at or below Value. One COMPARE_TOLERANCE above counts as
+// reached: a length of 80 worked out as 79.9999999999 still holds ten eights.
+function WholeBelow(Value: double): double;
+begin
+  Value := Value + COMPARE_TOLERANCE;
+  Result := Int(Value);
+  if Result > Value then
+    Result := Result - 1;
+end;
+
+// Half away from zero, as people expect; Pascal's Round rounds half to even
+function RoundedToStep(Value, Step: double): double;
+begin
+  Result := Sign(Value) * WholeBelow(Abs(Value) / Step + 0.5) * Step;
+end;
+
+function Modulo(Value, Divisor: double): double;
+var
+  Times, Whole: double;
+begin
+  Times := Value / Divisor;
+  Whole := WholeBelow(Times);
+  if Abs(Times - Whole) <= COMPARE_TOLERANCE then
+    Result := 0
+  else
+    Result := Value - Whole * Divisor;
+end;
+
 function TFunctionNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
 var
   Values: array of double;
@@ -540,6 +594,7 @@ begin
       else
         Result := RadToDeg(ArcCos(Values[0]));
     end;
+    ffAtan: Result := RadToDeg(ArcTan(Values[0]));
     ffAtan2: Result := RadToDeg(ArcTan2(Values[0], Values[1]));
     ffSqrt:
     begin
@@ -548,6 +603,11 @@ begin
       Result := Sqrt(Values[0]);
     end;
     ffAbs: Result := Abs(Values[0]);
+    ffSign:
+      if Abs(Values[0]) <= COMPARE_TOLERANCE then
+        Result := 0
+      else
+        Result := Sign(Values[0]);
     ffMin:
     begin
       Result := Values[0];
@@ -560,8 +620,38 @@ begin
       for Index := 1 to High(Values) do
         Result := Max(Result, Values[Index]);
     end;
-    // Half away from zero, as people expect; Pascal's Round rounds half to even
-    ffRound: Result := Sign(Values[0]) * Floor(Abs(Values[0]) + 0.5);
+    ffSum, ffAvg:
+    begin
+      Result := Sum(Values);
+      if Func = ffAvg then
+        Result := Result / Length(Values);
+    end;
+    ffRound:
+      if Length(Values) = 1 then
+        Result := RoundedToStep(Values[0], 1)
+      else if Values[1] > 0 then
+        Result := RoundedToStep(Values[0], Values[1])
+      else
+        raise EFormulaError.Create(Format(rsFormulaStepPositive, [FUNCTION_NAMES[Func]]), Token);
+    ffFloor: Result := WholeBelow(Values[0]);
+    // 0 less it, as minus 0 would show its sign
+    ffCeil: Result := 0 - WholeBelow(-Values[0]);
+    ffMod:
+    begin
+      if Values[1] = 0 then
+        raise EFormulaError.Create(rsFormulaDivideByZero, Token);
+      Result := Modulo(Values[0], Values[1]);
+    end;
+    ffExp: Result := Exp(Values[0]);
+    ffLn, ffLog10:
+    begin
+      if Values[0] <= 0 then
+        raise EFormulaError.Create(Format(rsFormulaNeedsPositive, [FUNCTION_NAMES[Func]]), Token);
+      if Func = ffLn then
+        Result := Ln(Values[0])
+      else
+        Result := Log10(Values[0]);
+    end;
     // The two directions added together, from 0 to 360 as a line's angle is
     ffBisect:
     begin
@@ -782,7 +872,14 @@ begin
       Inc(FPos);
     end;
     ftName:
-      Result := ParseFunction;
+      if IsConstantName(Tok.Name) then
+      begin
+        Result := TConstantNode.Create;
+        Result.Token := FPos;
+        Inc(FPos);
+      end
+      else
+        Result := ParseFunction;
     ftOperator:
       if Tok.Op = '(' then
       begin
@@ -808,7 +905,7 @@ var
   Func: TFormulaFunction;
   NameToken, ArgCount: integer;
 begin
-  // Names were checked by TFormula, so this is a known function
+  // Names were checked by TFormula, so any but a constant is a known function
   FindFunction(FTokens[FPos].Name, Func);
   NameToken := FPos;
   Node := TFunctionNode.Create;
@@ -839,6 +936,8 @@ begin
       FPos := NameToken;
       if FUNCTION_MAX_ARGS[Func] < 0 then
         Error(Format(rsFormulaArgCountAtLeast, [FUNCTION_NAMES[Func], FUNCTION_MIN_ARGS[Func]]))
+      else if FUNCTION_MAX_ARGS[Func] > FUNCTION_MIN_ARGS[Func] then
+        Error(Format(rsFormulaArgCountRange, [FUNCTION_NAMES[Func], FUNCTION_MIN_ARGS[Func], FUNCTION_MAX_ARGS[Func]]))
       else
         Error(Format(rsFormulaArgCount, [FUNCTION_NAMES[Func], FUNCTION_MIN_ARGS[Func]]));
     end;
@@ -975,7 +1074,7 @@ var
           FTokenRefs[TokenIndex] := AddReference(Ref);
         end;
         ftName:
-          if not FindFunction(Tokens[TokenIndex].Name, Func) then
+          if not FindFunction(Tokens[TokenIndex].Name, Func) and not IsConstantName(Tokens[TokenIndex].Name) then
           begin
             Name := Tokens[TokenIndex].Name;
             if Form = ffStored then
@@ -1219,6 +1318,8 @@ var
       Nodes[Result].Value := TNumberNode(Node).Value;
       Nodes[Result].Suffix := TNumberNode(Node).Suffix;
     end
+    else if Node is TConstantNode then
+      Nodes[Result].Kind := fsConstant
     else if Node is TReferenceNode then
     begin
       Nodes[Result].Kind := fsReference;

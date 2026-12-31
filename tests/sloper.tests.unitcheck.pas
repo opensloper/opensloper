@@ -50,6 +50,7 @@ type
     procedure TestLengthFieldsLeftAlone;
     procedure TestComparing;
     procedure TestChoices;
+    procedure TestNewerFunctions;
     procedure TestNewObjectsToo;
     procedure TestLoadingIsNotChecked;
   end;
@@ -167,6 +168,19 @@ begin
   Taken('angle', '@waist > 70cm && Hem.length < 2in ? 30 : 45');
   // The answer is a plain number, whatever was compared
   Taken('angle', '(@waist > 70cm) * 45');
+end;
+
+procedure TTestUnitCheck.TestNewerFunctions;
+begin
+  Refused('angle', 'atan(5cm)', Format(rsUnitCheckFunction, ['5cm', 'atan']), 6);
+  Refused('angle', 'round(Hem.angle, 5mm)', Format(rsUnitCheckMixed, ['5mm']), 18);
+  Refused('angle', 'floor(5cm)', Format(rsUnitCheckAngle, ['5cm']), 7);
+  Refused('angle', 'PI + 5cm', Format(rsUnitCheckMixed, ['5cm']), 6);
+  Taken('angle', 'atan(5cm / Hem.length)');
+  Taken('angle', 'sign(Hem.length - 5cm) * 45');
+  Taken('angle', 'floor(Hem.length / 5cm)');
+  Taken('length', 'round(Hem.length, 5mm)');
+  Taken('length', 'avg(Hem.length, 5cm) / PI');
 end;
 
 procedure TTestUnitCheck.TestChoices;

@@ -146,7 +146,7 @@ resourcestring
   rsPanelVariableFormula = 'Edit variable formula';
   rsPanelVariableDescription = 'Change variable description';
   rsPanelImportVariables = 'Import variables';
-  rsPanelImportRenamed = 'Functions in formulas now have these names, so they were changed: %s.';
+  rsPanelImportRenamed = 'Formulas now use these names themselves, so they were changed: %s.';
   // Count, file name
   rsPanelImported = 'Imported %d variables from %s.';
   rsPanelImportedOne = 'Imported 1 variable from %s.';

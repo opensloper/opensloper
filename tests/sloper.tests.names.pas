@@ -139,6 +139,8 @@ begin
   AssertTrue('reserved', IsReservedName('atan2'));
   AssertTrue('reserved', IsReservedName('bisect'));
   AssertTrue('longer name is fine', IsValidName('sine'));
+  AssertFalse('the constant, in any case', IsValidName('Pi'));
+  AssertTrue('its copy', IsValidName('PI2'));
 end;
 
 procedure TTestNames.TestSameNameIgnoresCase;

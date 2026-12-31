@@ -31,7 +31,7 @@ References are stored as IDs and shown as names, so renaming changes one field a
 
 **IDs** are positive integers from one counter per pattern, shared by every kind of object. The counter is saved as `nextId` and only goes up, so an ID is never reused, not after delete, undo, save or reopen; layouts and drapes refer to pieces by ID, and a reused one would quietly put another piece in its place. IDs are read as 32-bit integers up to `JSON_MAX_ID`; only a file made to sit at that limit gets the lowest free ID for a new object. Pasted and imported objects get fresh IDs. UUIDs were rejected: only needed across files, and they would make formulas long and unreadable. Measurements are referred to by key, so any file with the same keys works.
 
-**Name rules:** letters, digits and underscore, not starting with a digit (dashes and dots clash with formulas); function names reserved, except as measurement keys; case kept but compared case-insensitively; unique per namespace (draft objects, `#` variables, `@` measurements, materials). Automatic names count like spreadsheet columns (`A` … `Z`, `AA` …) and never contain digits, so a trailing number always means a copy. An edge is named after its ends (`Line_A_B`) unless named. Clashes from paste or import append the next free number (`A` → `A2`, a copy of `A2` is `A3`) and are reported. Undo and redo never fail or prompt.
+**Name rules:** letters, digits and underscore, not starting with a digit (dashes and dots clash with formulas); names of functions and `PI` reserved, except as measurement keys; case kept but compared case-insensitively; unique per namespace (draft objects, `#` variables, `@` measurements, materials). Automatic names count like spreadsheet columns (`A` … `Z`, `AA` …) and never contain digits, so a trailing number always means a copy. An edge is named after its ends (`Line_A_B`) unless named. Clashes from paste or import append the next free number (`A` → `A2`, a copy of `A2` is `A3`) and are reported. Undo and redo never fail or prompt.
 
 **A new function takes a name away**, so a file may hold a name that is now reserved.
 
@@ -47,7 +47,9 @@ A pattern keeps its objects by name (`Sloper.Core.NameIndex`), so a name is foun
 
 A small recursive-descent parser of our own (`Sloper.Core.Formula`, on `Sloper.Core.FormulaLexer`): our syntax is small enough that it is less code than wrapping TFPExpressionParser, whose error positions, accepted syntax and exceptions did not fit.
 
-**Syntax.** Numbers with `.` and an optional unit (`2in`), `+ - * /`, `^` (right-associative, tighter than unary minus, so `-2^2 = -4`), brackets, comparisons and conditions, the functions on the generated Formula functions page, and references `@measurement`, `#variable`, `Object.property`, `Repeat[index].property`. Angles are degrees.
+**Syntax.** Numbers with `.` and an optional unit (`2in`), `+ - * /`, `^` (right-associative, tighter than unary minus, so `-2^2 = -4`), brackets, comparisons and conditions, the constant `PI` (in any letter case), the functions on the generated Formula functions page, and references `@measurement`, `#variable`, `Object.property`, `Repeat[index].property`. Angles are degrees.
+
+**Rounding.** `round`, `floor`, `ceil`, `mod` and `sign` count a value within `COMPARE_TOLERANCE` of a whole number as that number, as comparisons do. A worked-out length of 79.9999999999 so holds ten eights, not nine. `round` goes half away from zero, and its step must be above 0. `mod` has the divisor's sign, so an angle wraps to 0–360.
 
 **Conditions** are written as Seamly2D writes them, `@hip > 100 ? 3 : 2`, with `<` `>` `<=` `>=` `==` `!=` `&&` `||`.
 

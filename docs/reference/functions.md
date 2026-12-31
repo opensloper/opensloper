@@ -17,13 +17,31 @@ Formulas can use these functions. Angles are in degrees, 0° pointing right and 
 | `tan(angle)` | 1 | Tangent of an angle in degrees |
 | `asin(value)` | 1 | The angle, in degrees, whose sine is the value (-1 to 1) |
 | `acos(value)` | 1 | The angle, in degrees, whose cosine is the value (-1 to 1) |
-| `atan2(dy, dx)` | 2 | The angle, in degrees, of the direction given by dy and dx |
+| `atan(value)` | 1 | The angle, in degrees from -90 to 90, whose tangent is the value |
+| `atan2(dy, dx)` | 2 | The angle, in degrees, of the direction given by dy and dx, all the way round; dx may be 0 |
 | `sqrt(value)` | 1 | Square root; the value cannot be negative |
 | `abs(value)` | 1 | The value without its sign |
+| `sign(value)` | 1 | 1 for a value above 0, -1 for one below 0, and 0 for 0 |
 | `min(a, b, ...)` | 2 or more | The smallest of two or more values |
 | `max(a, b, ...)` | 2 or more | The largest of two or more values |
-| `round(value)` | 1 | Rounded to the nearest whole number |
+| `sum(a, b, ...)` | 2 or more | Two or more values added together |
+| `avg(a, b, ...)` | 2 or more | The average of two or more values |
+| `round(value, step)` | 1 or 2 | Rounded to the nearest whole number, or to the nearest multiple of the step when one is given: round(@waist / 4, 0.5) is to the nearest half |
+| `floor(value)` | 1 | Rounded down to a whole number |
+| `ceil(value)` | 1 | Rounded up to a whole number |
+| `mod(value, divisor)` | 2 | What is left over when the value is divided by the divisor; it has the divisor's sign, so mod(-30, 360) is 330 |
+| `exp(value)` | 1 | e, about 2.718, to the power of the value |
+| `ln(value)` | 1 | Natural logarithm; the value must be above 0 |
+| `log10(value)` | 1 | Logarithm to base 10; the value must be above 0 |
 | `bisect(angle, angle)` | 2 | The direction, in degrees, halfway between two directions, the shorter way round |
+
+A value within 0.000001 of a whole number counts as that number, so `ceil(Front.length / 8)` is 10 for a length of 80, however the length was worked out.
+
+## Constant
+
+`PI`, about 3.14159, is written without brackets, in capitals or not: `@waist / (2 * PI)` is the radius of a circle as far round as the waist.
+
+All angles are in degrees. To convert to radians, multiply by `PI / 180`.
 
 ## Operators
 

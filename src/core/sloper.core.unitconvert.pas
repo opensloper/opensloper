@@ -21,9 +21,9 @@
 // it sits. A role is a power of length: 0 for a count, ratio or angle, 1 for a
 // length, 2 for an area. Each plain number and each variable is an unknown
 // power; the formula tree gives linear equations between them (the operands
-// of + - min max and of comparisons are equal, as are the choices of a
+// of + - min max and the like, and of comparisons, are equal, as are the choices of a
 // condition, * adds powers and / subtracts them, sqrt halves, the arguments of
-// sin cos tan are 0), and the field fixes the result: a length is 1, an angle or a count 0. Solving says which numbers are settled.
+// sin cos tan and the like are 0), and the field fixes the result: a length is 1, an angle or a count 0. Solving says which numbers are settled.
 // A number left open, or caught in equations that disagree (a variable used
 // both as a length and a count), is undecided, and the user marks it as a
 // length or a number. Suffixed numbers (400mm) keep their unit and are never
@@ -50,7 +50,8 @@ type
     Marked: boolean;
     // When decided, its power of length: 0 a plain number, 1 a length
     Power: double;
-    // Part of a comparison, so rounding it could change which way that goes
+    // Part of a comparison, or of rounding, as in floor(@waist / 80), so
+    // rounding it could change which way that goes
     Compared: boolean;
   end;
   TUnitNumberArray = array of TUnitNumber;
@@ -350,6 +351,7 @@ type
     function HasReference(const Shape: TFormulaShape; Index: integer): boolean;
     function BareNumber(const Shape: TFormulaShape; Index: integer; out Value: double): boolean;
     function Build(Node: TEvalNode; const FieldName: string; Formula: TFormula; const Shape: TFormulaShape; Index: integer): TAffine;
+    procedure KeepExact(FirstNumber: integer);
     procedure SettleTruth(const Shape: TFormulaShape; Index: integer; const Part: TAffine);
     procedure AddField(Node: TEvalNode; const FieldName: string; Formula: TFormula);
   public
@@ -420,6 +422,15 @@ begin
     Value := Shape[Index].Value;
 end;
 
+// Marks the numbers from FirstNumber on, those of the part being built
+procedure TBuilder.KeepExact(FirstNumber: integer);
+var
+  Index: integer;
+begin
+  for Index := FirstNumber to High(Numbers) do
+    Numbers[Index].Compared := True;
+end;
+
 // A plain number written as a condition is true or false in any unit
 procedure TBuilder.SettleTruth(const Shape: TFormulaShape; Index: integer; const Part: TAffine);
 var
@@ -458,6 +469,8 @@ begin
         Result := Unknown(NewUnknown(High(Numbers)));
         Insert(Result.Terms[0].Unknown, FUnknownOf, Length(FUnknownOf));
       end;
+    fsConstant:
+      Result := Constant(0);
     fsReference:
     begin
       Ref := Formula.References[Item.Reference];
@@ -502,8 +515,7 @@ begin
     end;
     fsLess, fsGreater, fsLessEqual, fsGreaterEqual, fsEqual, fsNotEqual:
     begin
-      for Side := FirstNumber to High(Numbers) do
-        Numbers[Side].Compared := True;
+      KeepExact(FirstNumber);
       AddConstraint(Difference(Parts[0], Parts[1]));
       Result := Constant(0);
     end;
@@ -521,9 +533,14 @@ begin
     end;
     else
       case Item.FunctionName of
-        'sin', 'cos', 'tan', 'asin', 'acos':
+        'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'ln', 'log10':
         begin
           AddConstraint(Parts[0]);
+          Result := Constant(0);
+        end;
+        'sign':
+        begin
+          KeepExact(FirstNumber);
           Result := Constant(0);
         end;
         'bisect':
@@ -541,7 +558,11 @@ begin
           Result := Scaled(Parts[0], 0.5);
         else
         begin
-          // abs, round, min, max: the arguments and the result are alike
+          // abs, min, max, sum, avg, round, floor, ceil, mod: the arguments
+          // and the result are alike
+          if (Item.FunctionName = 'floor') or (Item.FunctionName = 'ceil') or (Item.FunctionName = 'mod') or
+            ((Item.FunctionName = 'round') and (Length(Parts) > 1)) then
+            KeepExact(FirstNumber);
           for Side := 1 to High(Parts) do
             AddConstraint(Difference(Parts[0], Parts[Side]));
           Result := Parts[0];

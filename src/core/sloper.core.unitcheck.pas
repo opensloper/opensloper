@@ -22,8 +22,8 @@
 // as it is typed; "Line.length / 10cm" works out to a plain number and is
 // taken. A formula's power of length is worked out from what is certain:
 // suffixed numbers, measurements and length properties are 1, other
-// properties and the results of sin, cos, tan, asin, acos, atan2, bisect and
-// comparisons are 0, and a plain number multiplying or dividing counts as 0. Plain numbers
+// properties, PI, comparisons and the functions that give an angle, ratio or
+// sign are 0, and a plain number multiplying or dividing counts as 0. Plain numbers
 // added to something, and variables, could be either, so they settle nothing.
 // Only formulas with a suffix are judged, so a pattern that never wrote one is
 // not refused for what it already does. No LCL dependency.
@@ -160,8 +160,8 @@ begin
     Result := UnknownPower(FirstSuffix(First, Second));
 end;
 
-// sin, cos, tan, asin and acos take a plain number, bisect two, and atan2
-// two alike; all give a plain number
+// sin, cos, tan, asin, acos, atan, exp, ln and log10 take a plain number, bisect two, and atan2
+// two alike; all give a plain number, as sign does of anything
 function FunctionPower(Formula: TFormula; const Name: string; const Parts: array of TPower): TPower;
 var
   Index: integer;
@@ -172,12 +172,14 @@ begin
     if Combined.SuffixToken < 0 then
       Combined.SuffixToken := Parts[Index].SuffixToken;
   case Name of
-    'sin', 'cos', 'tan', 'asin', 'acos':
+    'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'ln', 'log10':
     begin
       if (Length(Parts) > 0) and Parts[0].Known and not SameValue(Parts[0].Value, 0, TOLERANCE) and (Parts[0].SuffixToken >= 0) then
         Refuse(Format(rsUnitCheckFunction, [SuffixText(Formula, Parts[0].SuffixToken), Name]), Parts[0].SuffixToken);
       Result := KnownPower(0, Combined.SuffixToken);
     end;
+    'sign':
+      Result := KnownPower(0, -1);
     'bisect':
     begin
       for Index := 0 to High(Parts) do
@@ -198,7 +200,7 @@ begin
         Result := Combined;
     else
     begin
-      // abs, round, min, max: the arguments and the result are alike
+      // abs, min, max, sum, avg, round, floor, ceil, mod: the arguments and the result are alike
       if Length(Parts) = 0 then
         Exit(Combined);
       Result := Parts[0];
@@ -230,6 +232,8 @@ begin
         Result := UnknownPower(-1);
         Result.Bare := True;
       end;
+    fsConstant:
+      Result := KnownPower(0, -1);
     fsReference:
     begin
       Ref := Formula.References[Item.Reference];

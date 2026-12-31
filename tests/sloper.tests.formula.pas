@@ -86,6 +86,16 @@ type
     procedure TestTrigUsesDegrees;
     procedure TestOtherFunctions;
     procedure TestRoundHalfAwayFromZero;
+    procedure TestRoundToStep;
+    procedure TestFloorAndCeil;
+    // A value a hair off a whole number, as worked-out lengths are
+    procedure TestNearlyWhole;
+    procedure TestArcTangent;
+    procedure TestSignSumAverage;
+    procedure TestMod;
+    procedure TestLogarithms;
+    procedure TestNewFunctionErrors;
+    procedure TestPi;
     procedure TestBisect;
     procedure TestFunctionNamesIgnoreCase;
     procedure TestMeasurementsAndVariables;
@@ -521,6 +531,90 @@ begin
   AssertValue('bisect(45, 45)', 45);
   AssertEvalError('bisect(0, 180)', rsFormulaBisectOpposite);
   AssertEvalError('bisect(30, 210)', rsFormulaBisectOpposite);
+end;
+
+procedure TTestFormula.TestRoundToStep;
+begin
+  AssertValue('round(23, 5)', 25);
+  AssertValue('round(22, 5)', 20);
+  AssertValue('round(-23, 5)', -25);
+  AssertValue('round(18.3, 0.5)', 18.5);
+  AssertValue('round(18.25, 0.5)', 18.5);
+  AssertValue('round(2.5, 1)', 3);
+end;
+
+procedure TTestFormula.TestFloorAndCeil;
+begin
+  AssertValue('floor(2.7)', 2);
+  AssertValue('floor(-2.1)', -3);
+  AssertValue('floor(-2)', -2);
+  AssertValue('ceil(2.1)', 3);
+  AssertValue('ceil(-2.7)', -2);
+  AssertValue('ceil(2)', 2);
+end;
+
+procedure TTestFormula.TestNearlyWhole;
+begin
+  AssertValue('floor(9.9999999999)', 10);
+  AssertValue('ceil(10.0000000001)', 10);
+  AssertValue('floor(9.99)', 9);
+  AssertValue('ceil(10.01)', 11);
+  AssertValue('mod(29.9999999999, 10)', 0);
+  AssertValue('sign(0.0000000001)', 0);
+end;
+
+procedure TTestFormula.TestArcTangent;
+begin
+  AssertValue('atan(1)', 45);
+  AssertValue('atan(-1)', -45);
+  AssertValue('atan(0)', 0);
+  AssertValue('tan(atan(0.4))', 0.4);
+end;
+
+procedure TTestFormula.TestSignSumAverage;
+begin
+  AssertValue('sign(12)', 1);
+  AssertValue('sign(-0.5)', -1);
+  AssertValue('sign(0)', 0);
+  AssertValue('sum(1, 2, 3.5)', 6.5);
+  AssertValue('avg(1, 2, 6)', 3);
+end;
+
+procedure TTestFormula.TestMod;
+begin
+  AssertValue('mod(17, 5)', 2);
+  AssertValue('mod(370, 360)', 10);
+  AssertValue('mod(-30, 360)', 330);
+  AssertValue('mod(17, -5)', -3);
+  AssertValue('mod(10, 2.5)', 0);
+end;
+
+procedure TTestFormula.TestLogarithms;
+begin
+  AssertValue('exp(0)', 1);
+  AssertValue('ln(exp(2))', 2);
+  AssertValue('log10(1000)', 3);
+end;
+
+procedure TTestFormula.TestNewFunctionErrors;
+begin
+  AssertEvalError('round(5, 0)', Format(rsFormulaStepPositive, ['round']));
+  AssertEvalError('round(5, -1)', Format(rsFormulaStepPositive, ['round']));
+  AssertEvalError('mod(5, 0)', rsFormulaDivideByZero);
+  AssertEvalError('ln(0)', Format(rsFormulaNeedsPositive, ['ln']));
+  AssertEvalError('log10(-1)', Format(rsFormulaNeedsPositive, ['log10']));
+  AssertEvalError('exp(1000)', rsFormulaNotANumber);
+  AssertEvalError('floor(10^400)', rsFormulaNotANumber);
+  AssertParseError('round(1, 2, 3)', Format(rsFormulaArgCountRange, ['round', 1, 2]), 1);
+  AssertParseError('sum(1)', Format(rsFormulaArgCountAtLeast, ['sum', 2]), 1);
+end;
+
+procedure TTestFormula.TestPi;
+begin
+  AssertValue('PI', Pi);
+  AssertValue('2 * pi * 10', 20 * Pi);
+  AssertValue('Pi / 180 * 90', Pi / 2);
+  AssertValue('-PI^2', -Pi * Pi);
 end;
 
 procedure TTestFormula.TestRoundHalfAwayFromZero;
