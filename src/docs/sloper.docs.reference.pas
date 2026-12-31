@@ -51,6 +51,13 @@ resourcestring
   rsDocArguments = 'Values';
   rsDocWhatItGives = 'What it gives';
   rsDocOrMore = '%d or more';
+  rsDocEither = '%d or %d';
+  rsDocNearlyWhole = 'A value within 0.000001 of a whole number counts as that number, so `ceil(Front.length / 8)` is 10 for a length of ' +
+    '80, however the length was worked out.';
+  rsDocConstantTitle = 'Constant';
+  rsDocConstant = '`PI`, about 3.14159, is written without brackets, in capitals or not: `@waist / (2 * PI)` is the radius of a ' +
+    'circle as far round as the waist.';
+  rsDocDegrees = 'All angles are in degrees. To convert to radians, multiply by `PI / 180`.';
   rsDocOperatorsTitle = 'Operators';
   rsDocOperatorsIntro = 'In order of precedence, highest first. `^` groups from the right and binds tighter than a leading ' +
     'minus, so `-2^2` is -4.';
@@ -357,11 +364,14 @@ begin
   begin
     if Info.MaxArgs < 0 then
       Values := Format(rsDocOrMore, [Info.MinArgs])
+    else if Info.MaxArgs > Info.MinArgs then
+      Values := Format(rsDocEither, [Info.MinArgs, Info.MaxArgs])
     else
       Values := IntToStr(Info.MinArgs);
     Result := Result + Row([Code(Info.Name + '(' + Info.Arguments + ')'), Values, Cell(Info.Description)]);
   end;
-  Result := Result + LineEnding + Heading(2, rsDocOperatorsTitle) + Paragraph(rsDocOperatorsIntro);
+  Result := Result + LineEnding + Paragraph(rsDocNearlyWhole) + Heading(2, rsDocConstantTitle) + Paragraph(rsDocConstant) + Paragraph(rsDocDegrees);
+  Result := Result + Heading(2, rsDocOperatorsTitle) + Paragraph(rsDocOperatorsIntro);
   Result := Result + HeaderRow([rsDocOperator, rsDocMeaning]);
   Result := Result + Row([Code('( )'), rsDocOpGroup]) + Row([Code('^'), rsDocOpPower]) + Row([Code('-'), rsDocOpNegate]) +
     Row([Code('*') + ' ' + Code('/'), rsDocOpMultiply]) + Row([Code('+') + ' ' + Code('-'), rsDocOpAdd]);

@@ -55,6 +55,8 @@ type
     procedure TestSuffixIsNotANumber;
     procedure TestComparedNumbers;
     procedure TestChosenNumbers;
+    procedure TestNewerFunctions;
+    procedure TestRoundingSurvivesConversion;
     // A measurement exactly on a limit stays on the same side of it
     procedure TestLimitSurvivesConversion;
     procedure TestConvertedNumber;
@@ -264,6 +266,29 @@ begin
   A := AddPoint('A', '(@waist > 700 || 5) * @waist', '(sin(30) < 1) * @waist');
   AssertEquals('compared with a length; true in any unit', '700:1 5:0', Roles(A, 'x'));
   AssertEquals('compared with a sine', '30:0 1:0', Roles(A, 'y'));
+end;
+
+procedure TTestUnitConvert.TestNewerFunctions;
+var
+  A: TPointObject;
+begin
+  A := AddPoint('A', 'round(@waist, 5)', 'floor(@waist / 80mm) * 80');
+  AssertEquals('a step is a length', '5:1', Roles(A, 'x'));
+  AssertEquals('80:1', Roles(A, 'y'));
+  A := AddPoint('B', '@waist * atan(2)', '@waist / PI + 5');
+  AssertEquals('2:0', Roles(A, 'x'));
+  AssertEquals('PI is left alone', '5:1', Roles(A, 'y'));
+end;
+
+// 720 / 80 is exactly 9, and must still be once 80 is in inches
+procedure TTestUnitConvert.TestRoundingSurvivesConversion;
+var
+  A: TPointObject;
+begin
+  A := AddPoint('A', 'mod(@waist, 80) + 30', 'round(@waist, 80)');
+  Convert(Ord(muInch));
+  AssertNear('nothing left over', 1.18 * 25.4, A.Position.X);
+  AssertNear('still a multiple', 720, A.Position.Y, 0.001);
 end;
 
 procedure TTestUnitConvert.TestChosenNumbers;

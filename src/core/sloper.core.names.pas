@@ -40,13 +40,16 @@ type
 
 const
   // Formula functions; names may not use them
-  FORMULA_FUNCTION_NAMES: array[0..11] of string = ('sin', 'cos', 'tan', 'asin',
-    'acos', 'atan2', 'sqrt', 'abs', 'min', 'max', 'round', 'bisect');
+  FORMULA_FUNCTION_NAMES: array[0..21] of string = ('sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sqrt', 'abs',
+    'sign', 'min', 'max', 'sum', 'avg', 'round', 'floor', 'ceil', 'mod', 'exp', 'ln', 'log10', 'bisect');
+  // Numbers formulas write as a word, in any case; names may not use them either
+  FORMULA_CONSTANT_NAMES: array[0..0] of string = ('PI');
 
 // Letters, digits and underscore, not starting with a digit, not reserved
 function IsValidName(const Name: string): boolean;
 function IsReservedName(const Name: string): boolean;
 function IsFunctionName(const Name: string): boolean;
+function IsConstantName(const Name: string): boolean;
 // IsValidName, and at most NAME_MAX_LENGTH characters, with a message saying
 // what is wrong
 function CheckName(const Name: string; out ErrorMessage: string): boolean;
@@ -89,10 +92,10 @@ resourcestring
   rsNameEmpty = 'The name is empty';
   rsNameWhat = 'The name';
   rsNameInvalid = '"%s" is not a valid name: use letters, digits and underscore, not starting with a digit';
-  rsNameReserved = '"%s" is a function name and cannot be used';
+  rsNameReserved = 'Formulas use "%s" themselves, so it cannot be a name';
   rsNameTaken = '"%s" is already used';
   rsNameRenamed = '%s is now %s';
-  rsNamesRenamed = 'Functions in formulas now have some of this pattern''s names, so those were changed: %s. Formulas ' +
+  rsNamesRenamed = 'Formulas now use some of this pattern''s names themselves, so those were changed: %s. Formulas ' +
     'still read the same things. Save the pattern to keep the new names.';
 
 implementation
@@ -132,9 +135,19 @@ begin
   Result := False;
 end;
 
+function IsConstantName(const Name: string): boolean;
+var
+  ConstantName: string;
+begin
+  for ConstantName in FORMULA_CONSTANT_NAMES do
+    if SameText(ConstantName, Name) then
+      Exit(True);
+  Result := False;
+end;
+
 function IsReservedName(const Name: string): boolean;
 begin
-  Result := IsFunctionName(Name);
+  Result := IsFunctionName(Name) or IsConstantName(Name);
 end;
 
 // Spelled as a name, reserved or not

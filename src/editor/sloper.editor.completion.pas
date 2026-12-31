@@ -59,6 +59,7 @@ function CaretChars(const Text: string; Bytes: integer): integer;
 
 resourcestring
   rsCompletionFunction = 'Function';
+  rsCompletionConstant = 'Constant';
   // A measurement's value and the pattern's unit
   rsCompletionMeasurement = '%s %s';
 
@@ -198,7 +199,7 @@ procedure AddBareWordItems(var Found: TFoundItems; Pattern: TPattern; Node: TEva
 var
   Index: integer;
   DraftObject: TDraftObject;
-  FunctionName: string;
+  FunctionName, ConstantName: string;
 begin
   if not (Node is TVariable) then
     for Index := 0 to Pattern.ObjectCount - 1 do
@@ -211,6 +212,8 @@ begin
   AddMeasurements(Found, Pattern, '@');
   for FunctionName in FORMULA_FUNCTION_NAMES do
     AddItem(Found, FunctionName, FunctionName + '(', rsCompletionFunction);
+  for ConstantName in FORMULA_CONSTANT_NAMES do
+    AddItem(Found, ConstantName, ConstantName, rsCompletionConstant);
 end;
 
 // The object named just before the dot at offset DotOffset, if a formula for
