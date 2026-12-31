@@ -24,8 +24,10 @@
 // Measurements are referred to by their stable key in both forms.
 
 // Syntax: numbers, optionally with a unit (400mm, 1.5cm, 2in), + - * / ^ (right-associative, binds tighter than unary
-// minus), brackets, and the functions sin cos tan asin acos atan2 sqrt abs
-// min max round. Angles are in degrees. Failures are reported through
+// minus), brackets, comparisons (< > <= >= == !=), && and ||, conditions
+// (a > b ? x : y), and the functions sin cos tan asin acos atan2 sqrt abs
+// min max round bisect. A comparison gives 1 when it holds and 0 when not, and
+// anything but 0 counts as true. Angles are in degrees. Failures are reported through
 // ErrorMessage and ErrorPos, never as exceptions. No LCL dependency.
 unit Sloper.Core.Formula;
 
@@ -51,7 +53,10 @@ type
 
   // A parsed formula's tree, flattened for analysis outside this unit (the
   // roles of numbers when a pattern changes unit). Node 0 is the root.
-  TFormulaShapeKind = (fsNumber, fsReference, fsNegate, fsAdd, fsSubtract, fsMultiply, fsDivide, fsPower, fsFunction);
+  // fsCondition's children are the condition, the value when it holds and
+  // the value when it does not
+  TFormulaShapeKind = (fsNumber, fsReference, fsNegate, fsAdd, fsSubtract, fsMultiply, fsDivide, fsPower, fsLess, fsGreater,
+    fsLessEqual, fsGreaterEqual, fsEqual, fsNotEqual, fsAnd, fsOr, fsCondition, fsFunction);
 
   TFormulaShapeNode = record
     Kind: TFormulaShapeKind;
@@ -82,6 +87,9 @@ type
 
 // Every function, in the order they are listed
 function FormulaFunctions: TFormulaFunctionInfoArray;
+// Text, in either form, as a term another formula can add to: in brackets
+// when it is a condition or compares, which bind looser than + and -
+function FormulaTerm(const Text: string): string;
 
 type
 
@@ -117,6 +125,9 @@ const
   // formula from a shared file cannot overflow the stack when parsed, evaluated
   // or freed
   MAX_FORMULA_DEPTH = 256;
+  // Two values this close compare as equal, in the pattern's unit, degrees or
+  // a ratio: lengths worked out in different ways differ in their last digits
+  COMPARE_TOLERANCE = 1e-6;
 
 type
   TFormula = class
@@ -168,6 +179,8 @@ type
     Token: integer;  // token index, for error positions
     Depth: integer;  // levels of nodes below this one; 0 for a number or reference
     function Eval(Formula: TFormula; Context: TFormulaContext): double; virtual; abstract;
+    // Whether it holds, as a condition: its value is not 0
+    function Holds(Formula: TFormula; Context: TFormulaContext): boolean;
   end;
 
 resourcestring
@@ -183,6 +196,8 @@ resourcestring
   rsFormulaExpectedBracket = 'Expected "(" after %s';
   rsFormulaExpectedValue = 'Expected a number, a name or "("';
   rsFormulaExpectedClose = 'Expected ")"';
+  rsFormulaExpectedColon = 'Expected ":" and the value to use when the condition does not hold';
+  rsFormulaChained = 'Compare two values at a time, and join comparisons with "&&"';
   rsFormulaUnexpected = 'Unexpected "%s"';
   rsFormulaEndsTooSoon = 'The formula ends too soon';
   rsFormulaArgCount = '%s() takes %d value(s)';
@@ -230,6 +245,10 @@ const
   // Below this length, the two directions added together are taken as
   // opposite, with no direction halfway between them
   BISECT_TOLERANCE = 1e-9;
+  BINARY_OPERATORS: array[fsAdd..fsOr] of TFormulaOperator = ('+', '-', '*', '/', '^', '<', '>', '<=', '>=', '==', '!=', '&&', '||');
+  COMPARISONS = [fsLess..fsNotEqual];
+  // From the loosest; ^ binds tighter than a sign, so ParsePower reads it
+  BINARY_LEVELS: array[0..4] of set of TFormulaShapeKind = ([fsOr], [fsAnd], COMPARISONS, [fsAdd, fsSubtract], [fsMultiply, fsDivide]);
 
 type
   // Raised inside evaluation and parsing only; TFormula turns it into an error state
@@ -262,8 +281,16 @@ type
 
   TBinaryNode = class(TFormulaNode)
   public
-    Op: char;
+    // fsAdd to fsOr
+    Kind: TFormulaShapeKind;
     Left, Right: TFormulaNode;
+    destructor Destroy; override;
+    function Eval(Formula: TFormula; Context: TFormulaContext): double; override;
+  end;
+
+  TConditionNode = class(TFormulaNode)
+  public
+    Condition, WhenTrue, WhenFalse: TFormulaNode;
     destructor Destroy; override;
     function Eval(Formula: TFormula; Context: TFormulaContext): double; override;
   end;
@@ -277,7 +304,11 @@ type
   end;
 
   // Recursive descent over the token list:
-  //   expr    := term (('+' | '-') term)*
+  //   expr    := or ('?' expr ':' expr)?
+  //   or      := and ('||' and)*
+  //   and     := compare ('&&' compare)*
+  //   compare := sum (('<' | '>' | '<=' | '>=' | '==' | '!=') sum)?
+  //   sum     := term (('+' | '-') term)*
   //   term    := unary (('*' | '/') unary)*
   //   unary   := ('-' | '+') unary | power
   //   power   := primary ('^' unary)?
@@ -289,10 +320,12 @@ type
     FTokenRefs: array of integer;
     FPos: integer;
     FNesting: integer;
-    function AtOp(AOp: char): boolean;
+    function AtOp(const AOp: TFormulaOperator): boolean;
+    function AtBinary(out Kind: TFormulaShapeKind): boolean;
+    procedure CheckNesting;
     procedure SetDepth(Node: TFormulaNode; ChildDepth: integer);
     function ParseExpr: TFormulaNode;
-    function ParseTerm: TFormulaNode;
+    function ParseBinary(Level: integer): TFormulaNode;
     function ParseUnary: TFormulaNode;
     function ParsePower: TFormulaNode;
     function ParsePrimary: TFormulaNode;
@@ -313,6 +346,23 @@ begin
       Exit(True);
     end;
   Result := False;
+end;
+
+function FormulaTerm(const Text: string): string;
+var
+  Character: char;
+  Open: integer;
+begin
+  Open := 0;
+  for Character in Text do
+    case Character of
+      '(': Inc(Open);
+      ')': Dec(Open);
+      '?', '<', '>', '=', '&', '|':
+        if Open = 0 then
+          Exit('(' + Text + ')');
+    end;
+  Result := Text;
 end;
 
 function ReferenceStoredText(const Ref: TFormulaReference): string;
@@ -343,6 +393,17 @@ begin
 end;
 
 { Nodes }
+
+function TFormulaNode.Holds(Formula: TFormula; Context: TFormulaContext): boolean;
+var
+  Value: double;
+begin
+  Value := Eval(Formula, Context);
+  // Neither true nor false; it would pass for one of them unnoticed
+  if IsNan(Value) or IsInfinite(Value) then
+    raise EFormulaError.Create(rsFormulaNotANumber, Token);
+  Result := Abs(Value) > COMPARE_TOLERANCE;
+end;
 
 function TNumberNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
 begin
@@ -388,24 +449,63 @@ begin
   inherited Destroy;
 end;
 
+// Values within COMPARE_TOLERANCE are equal, so exactly one of <, == and > holds
+function Compared(Kind: TFormulaShapeKind; Difference: double): boolean;
+begin
+  if Abs(Difference) <= COMPARE_TOLERANCE then
+    Result := Kind in [fsLessEqual, fsGreaterEqual, fsEqual]
+  else if Difference < 0 then
+    Result := Kind in [fsLess, fsLessEqual, fsNotEqual]
+  else
+    Result := Kind in [fsGreater, fsGreaterEqual, fsNotEqual];
+end;
+
 function TBinaryNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
 var
   LeftValue, RightValue: double;
 begin
+  // The right side is worked out only when the left does not settle it
+  if Kind = fsAnd then
+    Exit(Ord(Left.Holds(Formula, Context) and Right.Holds(Formula, Context)));
+  if Kind = fsOr then
+    Exit(Ord(Left.Holds(Formula, Context) or Right.Holds(Formula, Context)));
   LeftValue := Left.Eval(Formula, Context);
   RightValue := Right.Eval(Formula, Context);
-  case Op of
-    '+': Result := LeftValue + RightValue;
-    '-': Result := LeftValue - RightValue;
-    '*': Result := LeftValue * RightValue;
-    '/':
+  case Kind of
+    fsAdd: Result := LeftValue + RightValue;
+    fsSubtract: Result := LeftValue - RightValue;
+    fsMultiply: Result := LeftValue * RightValue;
+    fsDivide:
     begin
       if RightValue = 0 then
         raise EFormulaError.Create(rsFormulaDivideByZero, Token);
       Result := LeftValue / RightValue;
     end;
-    '^': Result := Power(LeftValue, RightValue);
+    fsPower: Result := Power(LeftValue, RightValue);
+    else
+    begin
+      if IsNan(LeftValue) or IsInfinite(LeftValue) or IsNan(RightValue) or IsInfinite(RightValue) then
+        raise EFormulaError.Create(rsFormulaNotANumber, Token);
+      Result := Ord(Compared(Kind, LeftValue - RightValue));
+    end;
   end;
+end;
+
+destructor TConditionNode.Destroy;
+begin
+  FreeAndNil(Condition);
+  FreeAndNil(WhenTrue);
+  FreeAndNil(WhenFalse);
+  inherited Destroy;
+end;
+
+// Only the value chosen is worked out, so x == 0 ? 0 : 1 / x never divides by 0
+function TConditionNode.Eval(Formula: TFormula; Context: TFormulaContext): double;
+begin
+  if Condition.Holds(Formula, Context) then
+    Result := WhenTrue.Eval(Formula, Context)
+  else
+    Result := WhenFalse.Eval(Formula, Context);
 end;
 
 destructor TFunctionNode.Destroy;
@@ -490,9 +590,30 @@ begin
     Error(Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
 end;
 
-function TFormulaParser.AtOp(AOp: char): boolean;
+procedure TFormulaParser.CheckNesting;
+begin
+  // The formula itself is the first level, so MAX_FORMULA_DEPTH brackets fit
+  if FNesting > MAX_FORMULA_DEPTH + 1 then
+    Error(Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
+end;
+
+function TFormulaParser.AtOp(const AOp: TFormulaOperator): boolean;
 begin
   Result := (FPos <= High(FTokens)) and (FTokens[FPos].Kind = ftOperator) and (FTokens[FPos].Op = AOp);
+end;
+
+function TFormulaParser.AtBinary(out Kind: TFormulaShapeKind): boolean;
+var
+  Candidate: TFormulaShapeKind;
+begin
+  Kind := fsNumber;
+  for Candidate := Low(BINARY_OPERATORS) to High(BINARY_OPERATORS) do
+    if AtOp(BINARY_OPERATORS[Candidate]) then
+    begin
+      Kind := Candidate;
+      Exit(True);
+    end;
+  Result := False;
 end;
 
 function TFormulaParser.Parse(const Text: string; const Tokens: TFormulaTokenArray; const TokenRefs: array of integer): TFormulaNode;
@@ -517,43 +638,59 @@ end;
 
 function TFormulaParser.ParseExpr: TFormulaNode;
 var
-  Node: TBinaryNode;
+  Node: TConditionNode;
 begin
-  Result := ParseTerm;
-  while AtOp('+') or AtOp('-') do
-  begin
-    Node := TBinaryNode.Create;
-    Node.Token := FPos;
-    Node.Op := FTokens[FPos].Op;
-    Node.Left := Result;
-    Result := Node;
-    Inc(FPos);
+  Result := ParseBinary(0);
+  if not AtOp('?') then
+    Exit;
+  Node := TConditionNode.Create;
+  Node.Token := FPos;
+  Node.Condition := Result;
+  Result := Node;
+  // Counted here, as the values recurse after ParseUnary has returned
+  Inc(FNesting);
+  try
     try
-      Node.Right := ParseTerm;
-      SetDepth(Node, Max(Node.Left.Depth, Node.Right.Depth));
+      CheckNesting;
+      Inc(FPos);
+      Node.WhenTrue := ParseExpr();
+      if not AtOp(':') then
+        Error(rsFormulaExpectedColon);
+      Inc(FPos);
+      Node.WhenFalse := ParseExpr();
+      SetDepth(Node, Max(Node.Condition.Depth, Max(Node.WhenTrue.Depth, Node.WhenFalse.Depth)));
     except
       FreeAndNil(Result);
       raise;
     end;
+  finally
+    Dec(FNesting);
   end;
 end;
 
-function TFormulaParser.ParseTerm: TFormulaNode;
+// The operators of BINARY_LEVELS[Level], grouping from the left
+function TFormulaParser.ParseBinary(Level: integer): TFormulaNode;
 var
   Node: TBinaryNode;
+  Kind, Next: TFormulaShapeKind;
 begin
-  Result := ParseUnary;
-  while AtOp('*') or AtOp('/') do
+  if Level > High(BINARY_LEVELS) then
+    Exit(ParseUnary);
+  Result := ParseBinary(Level + 1);
+  while AtBinary(Kind) and (Kind in BINARY_LEVELS[Level]) do
   begin
     Node := TBinaryNode.Create;
     Node.Token := FPos;
-    Node.Op := FTokens[FPos].Op;
+    Node.Kind := Kind;
     Node.Left := Result;
     Result := Node;
     Inc(FPos);
     try
-      Node.Right := ParseUnary;
+      Node.Right := ParseBinary(Level + 1);
       SetDepth(Node, Max(Node.Left.Depth, Node.Right.Depth));
+      // 1 < x < 3 would compare 3 with the answer to 1 < x
+      if (Kind in COMPARISONS) and AtBinary(Next) and (Next in COMPARISONS) then
+        Error(rsFormulaChained);
     except
       FreeAndNil(Result);
       raise;
@@ -561,17 +698,15 @@ begin
   end;
 end;
 
-// Every recursion of the parser passes through here, so counting here bounds
-// the stack for brackets and signs that add no node
+// Every recursion of the parser but a condition's passes through here, so
+// counting here bounds the stack for brackets and signs that add no node
 function TFormulaParser.ParseUnary: TFormulaNode;
 var
   Node: TNegateNode;
 begin
   Inc(FNesting);
   try
-    // The formula itself is the first level, so MAX_FORMULA_DEPTH brackets fit
-    if FNesting > MAX_FORMULA_DEPTH + 1 then
-      Error(Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
+    CheckNesting;
     // In ObjFPC mode a bare ParseUnary here is the result variable; the
     // brackets make it a recursive call
     if AtOp('+') then
@@ -608,7 +743,7 @@ begin
   begin
     Node := TBinaryNode.Create;
     Node.Token := FPos;
-    Node.Op := '^';
+    Node.Kind := fsPower;
     Node.Left := Result;
     Result := Node;
     Inc(FPos);
@@ -1097,18 +1232,21 @@ var
     end
     else if Node is TBinaryNode then
     begin
-      case TBinaryNode(Node).Op of
-        '+': Nodes[Result].Kind := fsAdd;
-        '-': Nodes[Result].Kind := fsSubtract;
-        '*': Nodes[Result].Kind := fsMultiply;
-        '/': Nodes[Result].Kind := fsDivide;
-        else
-          Nodes[Result].Kind := fsPower;
-      end;
+      Nodes[Result].Kind := TBinaryNode(Node).Kind;
       Child := Add(TBinaryNode(Node).Left);
       Nodes[Result].Children := [Child];
       Child := Add(TBinaryNode(Node).Right);
       Insert(Child, Nodes[Result].Children, 1);
+    end
+    else if Node is TConditionNode then
+    begin
+      Nodes[Result].Kind := fsCondition;
+      Child := Add(TConditionNode(Node).Condition);
+      Nodes[Result].Children := [Child];
+      Child := Add(TConditionNode(Node).WhenTrue);
+      Insert(Child, Nodes[Result].Children, 1);
+      Child := Add(TConditionNode(Node).WhenFalse);
+      Insert(Child, Nodes[Result].Children, 2);
     end
     else if Node is TFunctionNode then
     begin

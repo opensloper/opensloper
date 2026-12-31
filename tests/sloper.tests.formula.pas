@@ -62,6 +62,9 @@ type
     procedure TestUnexpectedCharacterIsWholeUtf8Char;
     procedure TestMissingNames;
     procedure TestFormsDiffer;
+    procedure TestLongOperators;
+    // One of = & |, which are only operators in pairs
+    procedure TestHalfOperators;
   end;
 
   TTestFormula = class(TOSTestCase)
@@ -110,6 +113,19 @@ type
     procedure TestFailedParseKeepsText;
     procedure TestEvaluationErrors;
     procedure TestDisplayErrorPos;
+    procedure TestComparisons;
+    procedure TestNearlyEqual;
+    procedure TestAndOr;
+    procedure TestConditions;
+    procedure TestLoosePrecedence;
+    procedure TestOnlyTheChosenIsWorkedOut;
+    procedure TestConditionReadsAll;
+    procedure TestConditionErrors;
+    procedure TestConditionNeedsANumber;
+    procedure TestConditionsTooDeep;
+    procedure TestConditionRoundTrip;
+    procedure TestConditionShape;
+    procedure TestFormulaTerm;
   end;
 
 implementation
@@ -361,6 +377,42 @@ var
 begin
   AssertFalse('no braces when typing', TokenizeFormula('{1}.x', ffDisplay, T, Msg, Pos));
   AssertFalse('no # when stored', TokenizeFormula('#ease', ffStored, T, Msg, Pos));
+end;
+
+procedure TTestFormulaLexer.TestLongOperators;
+var
+  T: TFormulaTokenArray;
+begin
+  T := Tokens('1<=2 >=3==4!=5&&6||7<8>9?1:2', ffDisplay);
+  AssertEquals('count', 21, Length(T));
+  AssertEquals('<=', T[1].Op);
+  AssertEquals('length', 2, T[1].Len);
+  AssertEquals('>=', T[3].Op);
+  AssertEquals('==', T[5].Op);
+  AssertEquals('!=', T[7].Op);
+  AssertEquals('&&', T[9].Op);
+  AssertEquals('||', T[11].Op);
+  AssertEquals('<', T[13].Op);
+  AssertEquals('>', T[15].Op);
+  AssertEquals('?', T[17].Op);
+  AssertEquals(':', T[19].Op);
+end;
+
+procedure TTestFormulaLexer.TestHalfOperators;
+var
+  T: TFormulaTokenArray;
+  Msg, Half: string;
+  Pos: integer;
+begin
+  for Half in TStringArray.Create('=', '&', '|') do
+  begin
+    AssertFalse(Half, TokenizeFormula('1 ' + Half + ' 2', ffDisplay, T, Msg, Pos));
+    AssertEquals(Format(rsFormulaDoubleOperator, [Half]), Msg);
+    AssertEquals(3, Pos);
+  end;
+  AssertFalse('at the end', TokenizeFormula('1 &', ffDisplay, T, Msg, Pos));
+  AssertFalse('no operator of its own', TokenizeFormula('!1', ffDisplay, T, Msg, Pos));
+  AssertEquals(Format(rsFormulaUnexpectedChar, ['!']), Msg);
 end;
 
 { TTestFormula }
@@ -704,6 +756,153 @@ begin
   AssertEquals('whole formula', 0, FFormula.ErrorPos);
   AssertEvalError('(-8)^(1/3)', rsFormulaNotANumber);
   AssertEvalError('@back_length', Format(rsFormulaNoValue, ['@back_length']));
+end;
+
+procedure TTestFormula.TestComparisons;
+begin
+  AssertValue('1 < 2', 1);
+  AssertValue('2 < 1', 0);
+  AssertValue('2 > 1', 1);
+  AssertValue('2 > 2', 0);
+  AssertValue('2 <= 2', 1);
+  AssertValue('3 <= 2', 0);
+  AssertValue('2 >= 2', 1);
+  AssertValue('1 >= 2', 0);
+  AssertValue('2 == 2', 1);
+  AssertValue('2 == 3', 0);
+  AssertValue('2 != 3', 1);
+  AssertValue('2 != 2', 0);
+  AssertValue('@hip > @waist', 1);
+end;
+
+// Lengths worked out in different ways differ in their last digits; exactly
+// one of <, == and > holds
+procedure TTestFormula.TestNearlyEqual;
+begin
+  AssertValue('0.1 + 0.2 == 0.3', 1);
+  AssertValue('0.1 + 0.2 != 0.3', 0);
+  AssertValue('0.1 + 0.2 > 0.3', 0);
+  AssertValue('0.1 + 0.2 <= 0.3', 1);
+  AssertValue('0.3 < 0.1 + 0.2', 0);
+  AssertValue('1.00001 == 1', 0);
+end;
+
+procedure TTestFormula.TestAndOr;
+begin
+  AssertValue('1 < 2 && 3 < 4', 1);
+  AssertValue('1 < 2 && 4 < 3', 0);
+  AssertValue('2 < 1 || 3 < 4', 1);
+  AssertValue('2 < 1 || 4 < 3', 0);
+  AssertValue('5 && -2', 1);
+  AssertValue('0 || 0', 0);
+  // Only as far as it takes to settle it
+  AssertValue('0 && 1 / 0', 0);
+  AssertValue('1 || 1 / 0', 1);
+end;
+
+procedure TTestFormula.TestConditions;
+begin
+  AssertValue('@hip > 900 ? 3 : 2', 3);
+  AssertValue('@hip > 1000 ? 3 : 2', 2);
+  AssertValue('@hip > 1000 ? 4 : @hip > 900 ? 3 : 2', 3);
+  AssertValue('1 ? 0 ? 5 : 6 : 7', 6);
+  AssertValue('@waist ? 1 : 2', 1);
+  AssertValue('max(@hip > 900 ? 3 : 2, 1)', 3);
+end;
+
+procedure TTestFormula.TestLoosePrecedence;
+begin
+  AssertValue('1 + 1 == 2', 1);
+  AssertValue('1 || 0 && 0', 1);
+  AssertValue('(1 || 0) && 0', 0);
+  AssertValue('0 ? 1 : 2 + 5', 7);
+  AssertValue('1 ? 1 : 2 + 5', 1);
+  AssertValue('(1 ? 1 : 2) + 5', 6);
+  AssertValue('-(1 < 2)', -1);
+end;
+
+procedure TTestFormula.TestOnlyTheChosenIsWorkedOut;
+begin
+  AssertValue('A.x == 0 ? 0 : 1 / A.x', 0);
+  AssertValue('A.x != 0 ? 1 / A.x : 4', 4);
+  AssertEvalError('A.x == 0 ? 1 / A.x : 0', rsFormulaDivideByZero);
+end;
+
+// The order of evaluation cannot depend on which part is chosen
+procedure TTestFormula.TestConditionReadsAll;
+begin
+  AssertTrue(FFormula.Parse('@waist > 1 ? A.x : B.x', FResolver));
+  AssertEquals(3, Length(FFormula.References));
+end;
+
+procedure TTestFormula.TestConditionErrors;
+begin
+  AssertParseError('1 ? 2', rsFormulaExpectedColon, 6);
+  AssertParseError('(1 ? 2) + 1', rsFormulaExpectedColon, 7);
+  AssertParseError('1 ? 2 :', rsFormulaEndsTooSoon, 8);
+  AssertParseError('1 ? : 2', rsFormulaExpectedValue, 5);
+  AssertParseError('1 : 2', Format(rsFormulaUnexpected, [':']), 3);
+  AssertParseError('1 < 2 < 3', rsFormulaChained, 7);
+  AssertParseError('1 == 2 > 3', rsFormulaChained, 8);
+  AssertParseError('1 <> 2', rsFormulaExpectedValue, 4);
+  AssertParseError('@hip = 3', Format(rsFormulaDoubleOperator, ['=']), 6);
+  AssertValue('(1 < 2) == (3 < 4)', 1);
+end;
+
+// Not a number is neither true nor false, and must not pass for one of them
+procedure TTestFormula.TestConditionNeedsANumber;
+begin
+  AssertEvalError('(-8)^(1/3) > 1 ? 1 : 2', rsFormulaNotANumber);
+  AssertEvalError('(-8)^(1/3) ? 1 : 2', rsFormulaNotANumber);
+  AssertEvalError('10^400 > 1', rsFormulaNotANumber);
+end;
+
+procedure TTestFormula.TestConditionsTooDeep;
+var
+  TooDeep: string;
+begin
+  TooDeep := Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]);
+  AssertFalse('otherwise', FFormula.Parse(DupeString('1?1:', 100000) + '1', FResolver));
+  AssertEquals(TooDeep, FFormula.ErrorMessage);
+  AssertFalse('chosen', FFormula.Parse(DupeString('1?', 100000) + '1', FResolver));
+  AssertEquals(TooDeep, FFormula.ErrorMessage);
+  AssertFalse('a chain', FFormula.Parse('1' + DupeString('&&1', 100000), FResolver));
+  AssertEquals(TooDeep, FFormula.ErrorMessage);
+  AssertValue(DupeString('0?1:', 100) + '7', 7);
+end;
+
+procedure TTestFormula.TestConditionRoundTrip;
+var
+  V: double;
+begin
+  AssertTrue(FFormula.Parse('A.x<=1 && @hip!=2 ? #dart : B.x', FResolver));
+  AssertEquals('{1}.x<=1 && @hip!=2 ? {5} : {2}.x', FFormula.StoredText);
+  AssertTrue(FFormula.ParseStored(FFormula.StoredText));
+  AssertEquals('A.x<=1 && @hip!=2 ? #dart : B.x', FFormula.DisplayText(FResolver));
+  AssertTrue(FFormula.Evaluate(FContext, V));
+  AssertNear('value', 15, V);
+end;
+
+procedure TTestFormula.TestConditionShape;
+var
+  Shape: TFormulaShape;
+begin
+  AssertTrue(FFormula.Parse('1 >= 2 ? 3 : 4', FResolver));
+  Shape := FFormula.Shape;
+  AssertTrue('condition', Shape[0].Kind = fsCondition);
+  AssertEquals('children', 3, Length(Shape[0].Children));
+  AssertTrue('comparison', Shape[Shape[0].Children[0]].Kind = fsGreaterEqual);
+  AssertNear('when it holds', 3, Shape[Shape[0].Children[1]].Value);
+  AssertNear('when it does not', 4, Shape[Shape[0].Children[2]].Value);
+end;
+
+procedure TTestFormula.TestFormulaTerm;
+begin
+  AssertEquals('@waist / 4 + 1', FormulaTerm('@waist / 4 + 1'));
+  AssertEquals('(1 ? 2 : 3)', FormulaTerm('1 ? 2 : 3'));
+  AssertEquals('(1 ? 2 : 3) + 4', FormulaTerm('(1 ? 2 : 3) + 4'));
+  AssertEquals('((1) || {2})', FormulaTerm('(1) || {2}'));
+  AssertEquals('max(1 < 2, 3)', FormulaTerm('max(1 < 2, 3)'));
 end;
 
 procedure TTestFormula.TestDisplayErrorPos;

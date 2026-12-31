@@ -22,8 +22,8 @@
 // as it is typed; "Line.length / 10cm" works out to a plain number and is
 // taken. A formula's power of length is worked out from what is certain:
 // suffixed numbers, measurements and length properties are 1, other
-// properties and the results of sin, cos, tan, asin, acos, atan2 and bisect are 0,
-// and a plain number multiplying or dividing counts as 0. Plain numbers
+// properties and the results of sin, cos, tan, asin, acos, atan2, bisect and
+// comparisons are 0, and a plain number multiplying or dividing counts as 0. Plain numbers
 // added to something, and variables, could be either, so they settle nothing.
 // Only formulas with a suffix are judged, so a pattern that never wrote one is
 // not refused for what it already does. No LCL dependency.
@@ -47,6 +47,8 @@ resourcestring
   // The suffixed number, and the function: sin
   rsUnitCheckFunction = '%1:s takes plain numbers, but %0:s is a length';
   rsUnitCheckMixed = '%s adds a length to a plain number';
+  rsUnitCheckCompared = '%s compares a length with a plain number';
+  rsUnitCheckChoice = '%s makes one choice of the condition a length and the other a plain number';
 
 implementation
 
@@ -143,8 +145,9 @@ begin
     Result := KnownPower(Left.Value + Right.Value, FirstSuffix(First, Second));
 end;
 
-// The operands of + and -, and of min and max, are alike: a length and a
-// plain number together is a mistake when a unit made one of them a length
+// The operands of + and -, of comparisons, and of min and max, and the two
+// choices of a condition, are alike: a length and a plain number together is a
+// mistake when a unit made one of them a length
 function AlikePower(Formula: TFormula; const First, Second: TPower; const Message: string): TPower;
 begin
   if Differ(First, Second) and (FirstSuffix(First, Second) >= 0) then
@@ -255,6 +258,19 @@ begin
         Result := KnownPower(Parts[0].Value * Exponent.Value, FirstSuffix(Parts[0], Parts[1]))
       else
         Result := UnknownPower(FirstSuffix(Parts[0], Parts[1]));
+    end;
+    fsLess, fsGreater, fsLessEqual, fsGreaterEqual, fsEqual, fsNotEqual:
+    begin
+      AlikePower(Formula, Parts[0], Parts[1], rsUnitCheckCompared);
+      Result := KnownPower(0, -1);
+    end;
+    // Anything but 0 is true, so a length is as good as a number
+    fsAnd, fsOr:
+      Result := KnownPower(0, -1);
+    fsCondition:
+    begin
+      Result := AlikePower(Formula, Parts[1], Parts[2], rsUnitCheckChoice);
+      Result.Bare := Parts[1].Bare and Parts[2].Bare;
     end;
     else
       Result := FunctionPower(Formula, Item.FunctionName, Parts);

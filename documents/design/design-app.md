@@ -39,7 +39,17 @@ A pattern keeps its objects by name (`Sloper.Core.NameIndex`), so a name is foun
 
 A small recursive-descent parser of our own (`Sloper.Core.Formula`, on `Sloper.Core.FormulaLexer`): our syntax is small enough that it is less code than wrapping TFPExpressionParser, whose error positions, accepted syntax and exceptions did not fit.
 
-**Syntax.** Numbers with `.` and an optional unit (`2in`), `+ - * /`, `^` (right-associative, tighter than unary minus, so `-2^2 = -4`), brackets, the functions on the generated Formula functions page, and references `@measurement`, `#variable`, `Object.property`, `Repeat[index].property`. Angles are degrees.
+**Syntax.** Numbers with `.` and an optional unit (`2in`), `+ - * /`, `^` (right-associative, tighter than unary minus, so `-2^2 = -4`), brackets, comparisons and conditions, the functions on the generated Formula functions page, and references `@measurement`, `#variable`, `Object.property`, `Repeat[index].property`. Angles are degrees.
+
+**Conditions** are written as Seamly2D writes them, `@hip > 100 ? 3 : 2`, with `<` `>` `<=` `>=` `==` `!=` `&&` `||`.
+
+- They bind looser than `+`, in C's order: `? :`, then `||`, `&&`, and the comparisons.
+- A comparison gives 1 or 0, and anything but 0 counts as true.
+- Values within `COMPARE_TOLERANCE` (0.000001) are equal for every comparison, so exactly one of `<`, `==` and `>` holds.
+- `1 < x < 3` is refused: it would compare 3 with the answer to `1 < x`.
+- Only the value chosen is worked out. Every part still counts as read, for the order of evaluation and for cycles, so an object with an error in the part not chosen still blocks the formula.
+- A comparison or condition whose value is not a finite number is an error, as it would otherwise pass for false.
+- Code that adds to a formula's text puts it through `FormulaTerm`, which brackets a condition, so the whole value changes and not one choice.
 
 **Failures are states.** A parse error gives a message and position in the text as typed; evaluation errors set `ErrorMessage` and `ErrorPos`. FPU exceptions are masked and infinite or NaN results become errors. A formula that fails to parse keeps its text.
 
@@ -53,9 +63,9 @@ A small recursive-descent parser of our own (`Sloper.Core.Formula`, on `Sloper.C
 
 **What the user sees.** Properties, status bar, rulers, grid, read-outs and drag rounding (0.1 mm, 0.1 cm, 0.01 in) use the pattern unit, and new objects start at round values per unit (`STARTING_LENGTHS`). In the Automation API formulas are in the pattern unit and reported positions in mm. The Measurements tab stays in mm, since it edits the measurement file.
 
-**Unit suffixes.** `400mm`, `1.5cm` or `2in` keep their meaning in any pattern and are never rewritten by a conversion. **A unit where none belongs is refused** (`Sloper.Core.UnitCheck`): a suffixed length in an angle or plain-number field (`45mm`), inside `sin` and the like, or added to a plain number. A formula's power of length is worked out from what is certain (suffixed numbers, measurements, length properties); only formulas with a suffix are judged, and loading a file does not check.
+**Unit suffixes.** `400mm`, `1.5cm` or `2in` keep their meaning in any pattern and are never rewritten by a conversion. **A unit where none belongs is refused** (`Sloper.Core.UnitCheck`): a suffixed length in an angle or plain-number field (`45mm`), inside `sin` and the like, added to or compared with a plain number, or as one choice of a condition whose other is a plain number. A formula's power of length is worked out from what is certain (suffixed numbers, measurements, length properties); only formulas with a suffix are judged, and loading a file does not check.
 
-**Converting a pattern** (Tools → Convert Pattern Units…, `Sloper.Core.UnitConvert`) rewrites only lengths (`400` mm → `15.75` in), so each plain number's power of length must be known: the field fixes the result's power (`FieldUnitKind`), and the expression tree gives linear equations between the unknowns, solved by Gauss–Jordan elimination. Numbers still open (`400 * 2` in a length field) are listed for the user to choose; the rows, their captions and what the marks settle are `Sloper.Editor.UnitChoice`'s, shared with the web. One undo step; geometry moves only by rounding.
+**Converting a pattern** (Tools → Convert Pattern Units…, `Sloper.Core.UnitConvert`) rewrites only lengths (`400` mm → `15.75` in), so each plain number's power of length must be known: the field fixes the result's power (`FieldUnitKind`), and the expression tree gives linear equations between the unknowns, solved by Gauss–Jordan elimination. Numbers still open (`400 * 2` in a length field) are listed for the user to choose; the rows, their captions and what the marks settle are `Sloper.Editor.UnitChoice`'s, shared with the web. A number in a comparison keeps enough decimals to compare as before (`@hip > 100` cm becomes `39.370079` in, not `39.37`), so a measurement exactly on the limit stays on its side. A limit held in a variable is rounded as other lengths are. One undo step; geometry moves only by rounding.
 
 ## Operations
 

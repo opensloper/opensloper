@@ -52,6 +52,7 @@ type
     procedure TestDeletePlanChangesNothing;
     procedure TestDetachChain;
     procedure TestDetachChainKeepsFormulas;
+    procedure TestDetachChainKeepsConditions;
     procedure TestDetachChainThroughTwo;
     procedure TestDetachPolarBase;
     procedure TestDetachToFree;
@@ -324,6 +325,21 @@ begin
   AssertEquals('#w / 4 - 5', FPattern.FormulaText(FPattern.FindNode(C), 'dx'));
   AssertEquals('3 + #w - 1', FPattern.FormulaText(FPattern.FindNode(C), 'dy'));
   AssertAt('C', C, 5, 42);
+end;
+
+// Added up as whole values, not to one choice of a condition
+procedure TTestDeleteInUse.TestDetachChainKeepsConditions;
+var
+  A, B, C: string;
+begin
+  FPattern.AddVariable('w', '40');
+  A := AddPoint('A', 0, 0).Key;
+  B := Off('B', A, '#w > 1 ? 10 : 20', '3');
+  C := Off('C', B, '5', '-#w<1?1:2');
+  Apply([B], iuDetach);
+  AssertEquals('(#w > 1 ? 10 : 20) + 5', FPattern.FormulaText(FPattern.FindNode(C), 'dx'));
+  AssertEquals('3 + (-#w<1?1:2)', FPattern.FormulaText(FPattern.FindNode(C), 'dy'));
+  AssertAt('C', C, 15, 4);
 end;
 
 procedure TTestDeleteInUse.TestDetachChainThroughTwo;

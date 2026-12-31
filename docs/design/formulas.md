@@ -98,6 +98,28 @@ nearest. Hover over a suggestion to see on the canvas where it would put the
 point. With Contextual labels, the canvas names the points and edges the
 suggestions in view read, such as `C` for `C.x`.
 
+## Conditions
+
+A formula can choose between two values. This gives 3 when the hip is more
+than 100, and 2 when it is not:
+
+```
+@hip > 100 ? 3 : 2
+```
+
+- Compare with `<`, `>`, `<=` (at most), `>=` (at least), `==` (equal) and
+  `!=` (not equal).
+- Join comparisons with `&&` (both hold) or `||` (either holds):
+  `@hip > 90 && @hip < 100 ? 3 : 2`.
+- Put the condition in brackets to go on calculating with it:
+  `(@hip > 100 ? 3 : 2) * 2`.
+- Both sides of a comparison are the same kind of value, and so are the two
+  values to choose from: two lengths, or two plain numbers.
+
+Dragging a point with ++ctrl++ held adds to the whole condition, and puts the
+brackets in for you. More rules are in
+[Formula functions and units](../reference/functions.md#conditions).
+
 ## Units
 
 Each pattern has a unit, mm, cm or inches, and every plain number in its

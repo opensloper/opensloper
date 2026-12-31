@@ -53,6 +53,10 @@ type
     procedure TestNoteValueFactor;
     procedure TestAlongEdgeByMode;
     procedure TestSuffixIsNotANumber;
+    procedure TestComparedNumbers;
+    procedure TestChosenNumbers;
+    // A measurement exactly on a limit stays on the same side of it
+    procedure TestLimitSurvivesConversion;
     procedure TestConvertedNumber;
     procedure TestConvertRewritesLengthsOnly;
     procedure TestConvertRefusesUndecided;
@@ -251,6 +255,37 @@ begin
   AssertEquals('x', '@waist / 4 + 2', FPattern.FormulaText(A, 'x'));
   AssertEquals('suffix kept', '-(3 + 2in) * 2', FPattern.FormulaText(A, 'y'));
   AssertPointsNear('same place', Vec2(200, -161.6), A.Position);
+end;
+
+procedure TTestUnitConvert.TestComparedNumbers;
+var
+  A: TPointObject;
+begin
+  A := AddPoint('A', '(@waist > 700 || 5) * @waist', '(sin(30) < 1) * @waist');
+  AssertEquals('compared with a length; true in any unit', '700:1 5:0', Roles(A, 'x'));
+  AssertEquals('compared with a sine', '30:0 1:0', Roles(A, 'y'));
+end;
+
+procedure TTestUnitConvert.TestChosenNumbers;
+var
+  A: TPointObject;
+begin
+  A := AddPoint('A', '@waist > 700 ? 30 : 20', '(@waist > 700 ? 3 : 2) * @waist');
+  AssertEquals('lengths', '700:1 30:1 20:1', Roles(A, 'x'));
+  AssertEquals('factors', '700:1 3:0 2:0', Roles(A, 'y'));
+end;
+
+procedure TTestUnitConvert.TestLimitSurvivesConversion;
+var
+  A: TPointObject;
+begin
+  A := AddPoint('A', '@waist > 720 ? 30 : 20', '@waist >= 720 ? 30 : 20');
+  Convert(Ord(muInch));
+  AssertEquals('more places than a drag gives', '@waist > 28.3464567 ? 1.18 : 0.79', FPattern.FormulaText(A, 'x'));
+  AssertNear('not more than', 0.79 * 25.4, A.Position.X);
+  AssertNear('at least', 1.18 * 25.4, A.Position.Y);
+  Convert(Ord(muMillimetre));
+  AssertEquals('and back', '@waist > 720 ? 30 : 20.1', FPattern.FormulaText(A, 'x'));
 end;
 
 procedure TTestUnitConvert.TestConvertRefusesUndecided;

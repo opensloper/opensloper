@@ -47,7 +47,7 @@ type
 
   TFormulaTokenKind = (
     ftNumber,       // 12, 0.5, .5, 1e3, 400mm, 1.5cm, 2in
-    ftOperator,     // + - * / ^ ( ) ,
+    ftOperator,     // + - * / ^ ( ) , ? : < > <= >= == != && ||
     ftName,         // plain identifier: a function, or a mistake
     ftMeasurement,  // @waist
     ftVariable,     // #ease (display form)
@@ -55,10 +55,12 @@ type
     ftIdRef         // {3} or {12}.length (stored form)
     );
 
+  TFormulaOperator = string[2];
+
   TFormulaToken = record
     Kind: TFormulaTokenKind;
     Pos, Len: integer;   // 1-based byte position in the text
-    Op: char;            // ftOperator
+    Op: TFormulaOperator; // ftOperator
     Value: double;       // ftNumber, as written, before any suffix converts it
     Suffix: TNumberSuffix; // ftNumber
     Name: string;        // identifier, measurement key, variable/object name or ID
@@ -89,12 +91,19 @@ resourcestring
   rsFormulaExpectedMeasurement = 'Expected a measurement name after "@"';
   rsFormulaExpectedVariable = 'Expected a variable name after "#"';
   rsFormulaBadId = 'Expected an ID such as {12}';
+  // The character typed, one of = & |
+  rsFormulaDoubleOperator = 'Write "%0:s%0:s", not "%0:s"';
   rsFormulaUnknownSuffix = 'Unknown unit "%s" after a number; use mm, cm or in';
 
 implementation
 
 uses
   SysUtils, Sloper.Core.Names, Sloper.Core.JSON;
+
+const
+  // Longer than one character, so looked for first
+  DOUBLE_OPERATORS: array[0..5] of TFormulaOperator = ('<=', '>=', '==', '!=', '&&', '||');
+  SINGLE_OPERATORS = ['+', '-', '*', '/', '^', '(', ')', ',', '?', ':', '<', '>'];
 
 function IsNodeName(const Text: string): boolean;
 var
@@ -176,6 +185,19 @@ var
     Tokens[Count].Len := Position - Start;
     Result := Count;
     Inc(Count);
+  end;
+
+  // The operator at Position, or '' when there is none
+  function OperatorHere: TFormulaOperator;
+  var
+    Candidate: TFormulaOperator;
+  begin
+    for Candidate in DOUBLE_OPERATORS do
+      if (Position < Len) and (Text[Position] = Candidate[1]) and (Text[Position + 1] = Candidate[2]) then
+        Exit(Candidate);
+    Result := '';
+    if Text[Position] in SINGLE_OPERATORS then
+      Result := Text[Position];
   end;
 
   function ReadName: string;
@@ -306,6 +328,7 @@ var
 var
   Start, TokenIndex: integer;
   Character: char;
+  Op: TFormulaOperator;
   Name, Prop: string;
 begin
   Tokens := nil;
@@ -326,11 +349,17 @@ begin
       if not ReadNumber(Start) then
         Exit;
     end
-    else if Character in ['+', '-', '*', '/', '^', '(', ')', ','] then
+    else if OperatorHere <> '' then
     begin
-      Inc(Position);
+      Op := OperatorHere;
+      Inc(Position, Length(Op));
       TokenIndex := Add(ftOperator, Start);
-      Tokens[TokenIndex].Op := Character;
+      Tokens[TokenIndex].Op := Op;
+    end
+    else if Character in ['=', '&', '|'] then
+    begin
+      Fail(Format(rsFormulaDoubleOperator, [Character]), Position);
+      Exit;
     end
     else if Character = '@' then
     begin
