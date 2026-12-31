@@ -16,6 +16,13 @@ Agreed, but not built.
 
 - **Signing in to a host from the desktop** (#520): the host's address filled in in the downloads (`DEFAULT_HOST_ADDRESS`), once that host offers cloud storage.
 - **Translation**, for the community release (see Translation in the overview).
+  - **Names in any alphabet**, as part of it: object, variable and measurement names may hold only `A` to `Z`, digits and underscore. Someone working in Russian or Finnish cannot name a point in their own language.
+    - It touches the name rules, the formula reader, comparing names without regard to case, the file schemas, and the desktop and web editors.
+    - Until then the Seamly2D import writes such names in Latin letters (see [Importing Seamly2D patterns](seamly-import.md#names)). After it, the import keeps them.
+
+**Design app**
+
+- **Importing Seamly2D patterns** (#599): planned in [Importing Seamly2D patterns](seamly-import.md), in eight steps.
 
 **Publish app**
 
