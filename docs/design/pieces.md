@@ -146,10 +146,10 @@ side seam front to back, a shoulder with the back eased in, a sleeve cap to its
 armhole. The app cannot tell which edges are sewn from the shapes alone, so
 you make seams yourself, or accept the ones it suggests.
 
-Choose the Seam tool (++e++) and click the edges of side A, in order along the
-seam; then press ++tab++ and click the edges of side B. A side may run over
-several pieces, such as a sleeve cap sewn to a front and a back armhole, and
-may skip a dart. On an edge two pieces share, the side of the edge you click
+Choose the Seam tool (++e++) and click the edges of side A; then press ++tab++
+and click the edges of side B. A piece's edges can be clicked in any order. A
+side may run over several pieces, such as a sleeve cap sewn to a front and a back
+armhole; click those in order along the seam. It may skip a dart. On an edge two pieces share, the side of the edge you click
 picks the piece, and clicking an edge again takes it off. The status bar shows each side's length and the difference as
 you go; ++enter++ makes the seam, and ++escape++ drops it. An edge that is a
 piece's fold cannot be in a seam.
@@ -168,11 +168,15 @@ Its properties show:
 | Ease | How much longer side B should be than side A, as a formula: `10mm` for an eased back shoulder, `@waist * 0.5` for gathers. 0 for edges that match |
 | Tolerance | How far the difference may be from the ease before it is a problem; 1 mm unless you change it |
 | Lengths, Difference | Each side's length on the seam line, and how far apart they are |
-| Flip | Turns side B round |
+| Flip | Turns side B round, so its other end meets side A's start |
 
 Sewn edges usually run opposite ways round their pieces, so side B is paired
-from its far end. When that pairs the wrong ends, which is most likely with a
-mirrored piece, press Flip.
+from its far end. When that pairs the wrong ends, press Flip.
+
+An edge sewn to its own mirror image, such as the centre back of a piece cut as a
+mirrored pair or a side of one cut on the fold, is paired the right way when you
+make the seam. If the piece is mirrored or put on the fold later, the Problems
+tab says to flip the seam.
 
 A seam between a dart's two legs, one leg as side A and the other as side B,
 checks that the legs match, and lets [the Garment tab](garment.md) close the

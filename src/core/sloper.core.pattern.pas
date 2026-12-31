@@ -3306,6 +3306,7 @@ begin
     Exit;
   end;
   Result.Name := SeamName;
+  Result.Reversed := Result.SewsMirrorImage(@FindNode);
   AddObjectNode(Result);
 end;
 

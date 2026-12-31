@@ -723,14 +723,14 @@ Returns: The materials and the cut list, as `list_materials` gives them.
 
 ### `add_seam`
 
-Adds a seam: two runs of piece edges sewn together, whose lengths are checked.
+Adds a seam: two runs of piece edges sewn together, whose lengths are checked. An edge sewn to its own mirror image, on a mirrored pair or a fold, is made flipped.
 
 | Parameter | Value | Required | Description |
 | --- | --- | --- | --- |
-| `sideA` | list | yes | Side A, in order along the seam |
+| `sideA` | list | yes | Side A: its pieces in order along the seam, each piece's edges in any order |
 | `sideA[].piece` | ID or name | yes | The piece |
 | `sideA[].edge` | ID or name | yes | The edge of that piece |
-| `sideB` | list | yes | Side B |
+| `sideB` | list | yes | Side B, as side A |
 | `sideB[].piece` | ID or name | yes | The piece |
 | `sideB[].edge` | ID or name | yes | The edge of that piece |
 | `name` | text |  | Its name |

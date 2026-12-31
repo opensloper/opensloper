@@ -3139,7 +3139,7 @@ begin
   if not (Target is TSeamObject) then
     raise EApiError.Create(RPC_REFUSED, Format(rsApiNotASeam, [Target.DisplayName]));
   BeginChange(rsApiFlipSeam);
-  TSeamObject(Target).Reversed := not TSeamObject(Target).Reversed;
+  TSeamObject(Target).Flip;
   Result := AddedNode(Target);
 end;
 

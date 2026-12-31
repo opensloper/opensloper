@@ -2529,7 +2529,7 @@
           "type": "boolean"
         },
         "sideA": {
-          "description": "The edges of side A, in order along the seam",
+          "description": "The edges of side A: the pieces in order along the seam, each piece's edges in any order",
           "type": "array",
           "maxItems": 20000,
           "items": {
@@ -2550,7 +2550,7 @@
           }
         },
         "sideB": {
-          "description": "The edges of side B",
+          "description": "The edges of side B, as side A's",
           "type": "array",
           "maxItems": 20000,
           "items": {

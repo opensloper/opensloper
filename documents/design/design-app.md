@@ -437,6 +437,12 @@ A seam records that edges are sewn together. It is its own object, since nearly 
 - **The object.** `sideA[]` and `sideB[]` each list `piece` and `edge` in order. A side can span pieces and have gaps; both sides may use one piece (dart legs) or one edge (a centre back on a mirrored piece); several seams may use one edge.
 - **Whole edges only.** Splitting an edge moves its pieces and seams onto the parts in the same step (`TPattern.FollowSplit`), so lengths are unchanged.
 - **Direction.** Each edge runs the way its piece's clockwise path does, so sewn edges normally run opposite ways and side B pairs from its far end; `reversed` flips it, mostly for mirrored pieces.
+- **Order** (issue #593). The pieces of a side are in order along the seam, as listed. The edges of one piece may be listed in any order: `TSeamObject.Walk` puts them in the order the seam runs.
+  - They go round the outline, and leave out the largest gap between them. So the seam crosses a dart, but never jumps from the hem to the waist.
+  - The order listed stands unless another at least halves the gaps, as all round a pocket, where any start will do.
+  - It is worked out when the seam is walked, not stored, so seams in older files are right too. The drape uses it.
+  - Flipping also turns round the list of side B (`Flip`), so a side on several pieces stays joined.
+- **Mirror image.** An edge sewn to itself on a mirrored pair, or on the halves of a fold, must be `reversed`, as the same ends meet (`SewsMirrorImage`). `AddSeam` sets it. One left wrong, as when the piece is mirrored later, is a problem. Copies that are not mirrored, as a tote bag's, meet the usual way.
 - **Length check.** `ease` (what side B has over side A) and `tolerance` (1 mm) are formulas, so gathers follow the pattern. A mismatch is a problem, not a state. Unsewn edges are not reported, since a hem cannot be told from a forgotten seam.
 
 A seam's inputs are its pieces. Seams have no place on the canvas, so they are selected from the Objects tab. The Seam tool (E) clicks edges onto side A, Tab to side B, Enter to make it; a selected seam shows chevrons and Flip. **Suggest Seams** lists likely pairs, none ticked: shared edges first, then edges within 1 mm of each other's length.

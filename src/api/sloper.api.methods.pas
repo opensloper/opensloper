@@ -431,9 +431,10 @@ resourcestring
   rsApiMaterialFabric = 'How it drapes in Blender, from the drape app; none drapes as cotton';
   rsApiDeleteMaterial = 'Deletes a material; its pieces are left with none.';
 
-  rsApiAddSeam = 'Adds a seam: two runs of piece edges sewn together, whose lengths are checked.';
-  rsApiSideA = 'Side A, in order along the seam';
-  rsApiSideB = 'Side B';
+  rsApiAddSeam = 'Adds a seam: two runs of piece edges sewn together, whose lengths are checked. ' +
+    'An edge sewn to its own mirror image, on a mirrored pair or a fold, is made flipped.';
+  rsApiSideA = 'Side A: its pieces in order along the seam, each piece''s edges in any order';
+  rsApiSideB = 'Side B, as side A';
   rsApiSidePiece = 'The piece';
   rsApiSideEdge = 'The edge of that piece';
   rsApiSeamName = 'Its name';

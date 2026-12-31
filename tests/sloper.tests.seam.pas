@@ -59,6 +59,11 @@ type
     procedure TestDeletingSeamFreesPiece;
     procedure TestDefaultDirectionOpposesPaths;
     procedure TestFlipReversesSideB;
+    procedure TestFlipTurnsTheWholeSide;
+    procedure TestWalkSkipsADart;
+    procedure TestWalkKeepsALoopsStart;
+    procedure TestMirrorImageIsFlipped;
+    procedure TestMirrorImageWrongWayIsAProblem;
     procedure TestPieceMovingKeepsSeamAfterIt;
     procedure TestRoundTrip;
     procedure TestLoadRefusesEdgeOffPiece;
@@ -398,6 +403,108 @@ begin
   Seam.Reversed := True;
   AssertTrue('side B flips', Before <> Seam.RunsForward(Front, Seam.SideB[0], True));
   AssertEquals('side A stays', Seam.RunsForward(Front, Seam.SideA[0], False), not Front.Path[Front.PathIndexOf(Top)].Reversed);
+end;
+
+procedure TTestSeam.TestFlipTurnsTheWholeSide;
+var
+  Cap, Front, Back: TPieceObject;
+  CapTop, FrontTop, BackTop, Unused: string;
+  Seam: TSeamObject;
+begin
+  Cap := Panel('Cap', 0, 200, 100, CapTop, Unused);
+  Front := Panel('Front', 300, 100, 100, FrontTop, Unused);
+  Back := Panel('Back', 500, 100, 100, BackTop, Unused);
+  Seam := FPattern.AddSeam('', Side(Cap, CapTop), Concat(Side(Front, FrontTop), Side(Back, BackTop)));
+  AssertNotNull(FPattern.LastError, Seam);
+  Seam.Flip;
+  AssertTrue(Seam.Reversed);
+  AssertEquals('the back comes first', BackTop, Seam.SideB[0].EdgeKey);
+  AssertEquals('then the front', FrontTop, Seam.SideB[1].EdgeKey);
+  AssertEquals('side A stays', CapTop, Seam.SideA[0].EdgeKey);
+end;
+
+// A waist either side of an open dart, listed the wrong way, still runs across
+// the dart and not back round the piece
+procedure TTestSeam.TestWalkSkipsADart;
+var
+  Skirt, Band: TPieceObject;
+  LeftWaist, RightWaist, BandTop, Unused: string;
+  Seam: TSeamObject;
+  Walk: TSeamSide;
+begin
+  Skirt := AddShape('Skirt', [0, 40, 50, 60, 100, 100, 0], [0, 0, 60, 0, 0, 30, 30]);
+  LeftWaist := EdgeBetween(Skirt, Vec2(0, 0), Vec2(40, 0));
+  RightWaist := EdgeBetween(Skirt, Vec2(60, 0), Vec2(100, 0));
+  Band := Panel('Band', 300, 80, 10, BandTop, Unused);
+  Seam := FPattern.AddSeam('', Concat(Side(Skirt, RightWaist), Side(Skirt, LeftWaist)), Side(Band, BandTop));
+  AssertNotNull(FPattern.LastError, Seam);
+  FPattern.Evaluate;
+  Walk := Seam.Walk(@FPattern.FindNode, False);
+  AssertEquals(2, Length(Walk));
+  AssertEquals('left first', LeftWaist, Walk[0].EdgeKey);
+  AssertEquals('then right', RightWaist, Walk[1].EdgeKey);
+end;
+
+// All round a piece no place is better to start, so the first listed stays
+procedure TTestSeam.TestWalkKeepsALoopsStart;
+var
+  Pocket, Band: TPieceObject;
+  Top, Right, Bottom, Left, BandTop, Unused: string;
+  Seam: TSeamObject;
+  Walk: TSeamSide;
+begin
+  Pocket := Panel('Pocket', 0, 100, 100, Top, Right);
+  Bottom := EdgeBetween(Pocket, Vec2(100, 100), Vec2(0, 100));
+  Left := EdgeBetween(Pocket, Vec2(0, 100), Vec2(0, 0));
+  Band := Panel('Band', 300, 400, 10, BandTop, Unused);
+  Seam := FPattern.AddSeam('', Side(Band, BandTop), Concat(Concat(Side(Pocket, Right), Side(Pocket, Top)), Concat(Side(Pocket, Bottom), Side(Pocket, Left))));
+  AssertNotNull(FPattern.LastError, Seam);
+  FPattern.Evaluate;
+  Walk := Seam.Walk(@FPattern.FindNode, True);
+  AssertEquals(4, Length(Walk));
+  AssertEquals('starts where listed', Right, Walk[0].EdgeKey);
+  // Side B runs against the path
+  AssertEquals(Top, Walk[1].EdgeKey);
+  AssertEquals(Left, Walk[2].EdgeKey);
+  AssertEquals(Bottom, Walk[3].EdgeKey);
+end;
+
+// A centre back joins a mirrored pair waist to waist; two copies that are not
+// mirrored, as a bag's sides, meet turned over
+procedure TTestSeam.TestMirrorImageIsFlipped;
+var
+  Back: TPieceObject;
+  Top, Right: string;
+begin
+  Back := Panel('Back', 0, 100, 200, Top, Right);
+  AssertTrue(FPattern.LastError, FPattern.SetCut(Back, 2, False));
+  AssertFalse('plain copies', FPattern.AddSeam('', Side(Back, Right), Side(Back, Right)).Reversed);
+  AssertTrue(FPattern.LastError, FPattern.SetCut(Back, 2, True));
+  AssertTrue('mirrored copies', FPattern.AddSeam('', Side(Back, Right), Side(Back, Right)).Reversed);
+  AssertFalse('other edges', FPattern.AddSeam('', Side(Back, Top), Side(Back, Right)).Reversed);
+  AssertTrue(FPattern.LastError, FPattern.SetCut(Back, 1, False));
+  AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Back, Top));
+  AssertTrue('halves on a fold', FPattern.AddSeam('', Side(Back, Right), Side(Back, Right)).Reversed);
+end;
+
+procedure TTestSeam.TestMirrorImageWrongWayIsAProblem;
+var
+  Back: TPieceObject;
+  Top, Right: string;
+  Seam: TSeamObject;
+  Blocked, Before: integer;
+begin
+  Back := Panel('Back', 0, 100, 200, Top, Right);
+  Seam := FPattern.AddSeam('Centre', Side(Back, Right), Side(Back, Right));
+  FPattern.Evaluate;
+  Before := Length(PatternProblems(FPattern, Blocked));
+  // Cut as a mirrored pair only after the seam was made
+  AssertTrue(FPattern.LastError, FPattern.SetCut(Back, 2, True));
+  FPattern.Evaluate;
+  AssertEquals('listed', Before + 1, Length(PatternProblems(FPattern, Blocked)));
+  Seam.Flip;
+  FPattern.Evaluate;
+  AssertEquals('put right', Before, Length(PatternProblems(FPattern, Blocked)));
 end;
 
 // A piece that takes on a newer point moves to the end of the list, and the

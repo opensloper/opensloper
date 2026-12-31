@@ -58,6 +58,7 @@ type
     procedure TestEaseSpreadsEvenly;
     procedure TestDartPairsFromTheApex;
     procedure TestSideOnTwoPieces;
+    procedure TestEdgesListedAgainstTheSeam;
     procedure TestMirroredCopiesSewnByPlacement;
     procedure TestFoldHalvesEachSewn;
     procedure TestOpenSeamIsAProblem;
@@ -282,6 +283,42 @@ begin
   AssertEquals('the cap''s middle sewn to both', 2, AtMiddle);
 end;
 
+// A side seam in two edges, not quite as long on the back, sews level however
+// its edges were listed: never the hem to the waist (issue #593)
+procedure TTestDrapeMesh.TestEdgesListedAgainstTheSeam;
+var
+  Front, Back: TPieceObject;
+  FrontUpper, FrontLower, BackUpper, BackLower: string;
+  Meshing: TDrapeMeshing;
+  Pair: TDrapeSeamPair;
+
+  procedure Sew(const FirstA, SecondA, FirstB, SecondB: string);
+  begin
+    AssertNotNull(FPattern.LastError, FPattern.AddSeam('', Side([Front, Front], [FirstA, SecondA]), Side([Back, Back], [FirstB, SecondB])));
+  end;
+
+begin
+  Front := AddShape('Front', [0, 100, 100, 100, 0], [0, 0, 100, 200, 200]);
+  Back := AddShape('Back', [200, 300, 300, 200, 200], [0, 0, 200, 200, 100.1]);
+  FrontUpper := EdgeBetween(Front, Vec2(100, 0), Vec2(100, 100));
+  FrontLower := EdgeBetween(Front, Vec2(100, 100), Vec2(100, 200));
+  BackUpper := EdgeBetween(Back, Vec2(200, 0), Vec2(200, 100.1));
+  BackLower := EdgeBetween(Back, Vec2(200, 100.1), Vec2(200, 200));
+  Sew(FrontUpper, FrontLower, BackUpper, BackLower);
+  Sew(FrontLower, FrontUpper, BackLower, BackUpper);
+  Sew(FrontUpper, FrontLower, BackLower, BackUpper);
+  Sew(FrontLower, FrontUpper, BackUpper, BackLower);
+  FPattern.Evaluate;
+  Place(Front, 1, 0);
+  Place(Back, 1, 200);
+  Meshing := MeshDrape(FDrape, SPACING);
+  // The four seams' pairs are the same, and kept once
+  AssertEquals('pairs', 21, Length(Meshing.Pairs));
+  for Pair in Meshing.Pairs do
+    AssertTrue(FPattern.FindNode(Pair.SeamKey).DisplayName + ' is level', Abs(Vertex(Meshing, Pair.FirstItem, Pair.FirstVertex).Y -
+      Vertex(Meshing, Pair.SecondItem, Pair.SecondVertex).Y) < 1);
+end;
+
 procedure TTestDrapeMesh.TestMirroredCopiesSewnByPlacement;
 var
   Front, Back: TPieceObject;
@@ -423,7 +460,6 @@ begin
   Centre := EdgeBetween(Back, Vec2(0, 0), Vec2(0, 200));
   Seam := FPattern.AddSeam('Centre', Side([Back], [Centre]), Side([Back], [Centre]));
   AssertNotNull(FPattern.LastError, Seam);
-  // The same edge runs the same way on both copies
   Seam.Reversed := True;
   AssertTrue(FPattern.LastError, FPattern.SetCut(Back, 2, True));
   FPattern.Evaluate;

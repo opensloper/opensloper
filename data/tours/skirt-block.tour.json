@@ -1141,7 +1141,7 @@
     },
     {
       "id": "seams",
-      "say": "Seams say which edges are sewn together, so the app checks their lengths. With the Seam tool, click side A, press Tab, click side B and press Enter. Make Side, Centre_back_seam, Back_dart and Front_dart, as the tutorial gives them, and press Flip in Centre_back_seam's properties.",
+      "say": "Seams say which edges are sewn together, so the app checks their lengths. With the Seam tool, click side A, press Tab, click side B and press Enter. Make Side, Centre_back_seam, Back_dart and Front_dart, as the tutorial gives them.",
       "section": "6-seams",
       "point": {
         "tool": "seam"
@@ -1200,12 +1200,6 @@
                 "edge": "Centre_back"
               }
             ]
-          }
-        },
-        {
-          "method": "flip_seam",
-          "params": {
-            "name": "Centre_back_seam"
           }
         },
         {

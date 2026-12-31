@@ -397,10 +397,10 @@ Two runs of piece edges that are sewn together, so their lengths can be checked.
 
 | Member | Value | Description |
 | --- | --- | --- |
-| `sideA` | list, at most 20000 items | The edges of side A, in order along the seam |
+| `sideA` | list, at most 20000 items | The edges of side A: the pieces in order along the seam, each piece's edges in any order |
 | `sideA[].piece` | piece ID | The piece |
 | `sideA[].edge` | edge ID | The edge of that piece |
-| `sideB` | list, at most 20000 items | The edges of side B |
+| `sideB` | list, at most 20000 items | The edges of side B, as side A's |
 | `sideB[].piece` | piece ID | The piece |
 | `sideB[].edge` | edge ID | The edge of that piece |
 | `reversed` | true or false | Whether side B runs the same way as its pieces' paths |
