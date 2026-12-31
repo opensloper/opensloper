@@ -5,7 +5,7 @@
   "notes": "A straight-leg trouser block for a woven fabric, to the ankle: a front and a back, each with one dart, cut in pairs. The back's inside leg is drafted to the front's length.",
   "measurementFile": "../measurements/size-table.slm",
   "identity": "76a653cb-a245-4b5b-848a-a30488707aab",
-  "nextId": 105,
+  "nextId": 104,
   "variables": [
     {
       "id": 1,
@@ -125,9 +125,9 @@
       "id": 19,
       "type": "offsetPoint",
       "name": "C",
-      "base": 17,
+      "base": 18,
       "mode": "polar",
-      "length": "{7}",
+      "length": "{7} - @waist_to_hip_side",
       "angle": "270"
     },
     {
@@ -179,9 +179,9 @@
       "id": 25,
       "type": "offsetPoint",
       "name": "I",
-      "base": 23,
+      "base": 24,
       "mode": "polar",
-      "length": "{6} - {7}",
+      "length": "{6} - @waist_to_knee",
       "angle": "270"
     },
     {
@@ -353,9 +353,9 @@
       "id": 44,
       "type": "offsetPoint",
       "name": "Q",
-      "base": 42,
+      "base": 43,
       "mode": "polar",
-      "length": "{7}",
+      "length": "{7} - @waist_to_hip_side",
       "angle": "270"
     },
     {
@@ -416,9 +416,9 @@
       "id": 51,
       "type": "offsetPoint",
       "name": "X",
-      "base": 49,
+      "base": 50,
       "mode": "polar",
-      "length": "{6} - {7}",
+      "length": "{6} - @waist_to_knee",
       "angle": "270"
     },
     {
@@ -844,7 +844,7 @@
         "count": 2,
         "mirrored": true
       },
-      "material": 100
+      "material": 99
     },
     {
       "id": 83,
@@ -1017,7 +1017,7 @@
         "count": 2,
         "mirrored": true
       },
-      "material": 100
+      "material": 99
     },
     {
       "id": 96,
@@ -1040,7 +1040,7 @@
       "tolerance": "0.1"
     },
     {
-      "id": 101,
+      "id": 100,
       "type": "seam",
       "name": "Side_seam",
       "sideA": [
@@ -1076,7 +1076,7 @@
       "tolerance": "0.1"
     },
     {
-      "id": 102,
+      "id": 101,
       "type": "seam",
       "name": "Inside_leg_seam",
       "sideA": [
@@ -1104,7 +1104,7 @@
       "tolerance": "0.1"
     },
     {
-      "id": 103,
+      "id": 102,
       "type": "seam",
       "name": "Front_crotch_seam",
       "sideA": [
@@ -1132,7 +1132,7 @@
       "tolerance": "0.1"
     },
     {
-      "id": 104,
+      "id": 103,
       "type": "seam",
       "name": "Back_crotch_seam",
       "sideA": [
@@ -1164,12 +1164,6 @@
     {
       "id": 99,
       "name": "Main",
-      "color": "#5B8DB8",
-      "fill": "tint"
-    },
-    {
-      "id": 100,
-      "name": "Main_fabric",
       "color": "#8C7B9E",
       "fill": "tint",
       "fabric": "cotton"

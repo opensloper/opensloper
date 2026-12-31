@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="847.5mm" height="1105.5mm" viewBox="-94.25 -75.25 847.5 1105.5">
+<rect x="-94.25" y="-75.25" width="847.5" height="1105.5" fill="#ffffff"/>
+<path data-id="30" data-name="Front_crease" d="M 89.25 275 L 89.25 980" fill="none" stroke="#808080" stroke-width="0.804" stroke-dasharray="3.216 2.412"/>
+<path data-id="37" data-name="Front_leg_line" d="M -44 275 L -8.25 580" fill="none" stroke="#808080" stroke-width="0.804" stroke-dasharray="3.216 2.412"/>
+<path data-id="56" data-name="Back_crease" d="M 515.75 275 L 515.75 980" fill="none" stroke="#808080" stroke-width="0.804" stroke-dasharray="3.216 2.412"/>
+<path data-id="64" data-name="Fork_line" d="M 703 275 L 703 325" fill="none" stroke="#808080" stroke-width="0.804" stroke-dasharray="3.216 2.412"/>
+<path data-id="66" data-name="Back_leg_line" d="M 703 284.484 L 623.25 580" fill="none" stroke="#808080" stroke-width="0.804" stroke-dasharray="3.216 2.412"/>
+<path data-id="31" data-name="Front_side_lower" d="M 186.75 580 L 176.75 980" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="32" data-name="Front_inside_lower" d="M -8.25 580 L 1.75 980" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="33" data-name="Front_hem" d="M 1.75 980 L 176.75 980" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="34" data-name="Front_side_top" d="M 194.5 0 C 211.755 64.395 222.5 133.333 222.5 200" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="35" data-name="Front_side_upper" d="M 222.5 200 C 222.5 326.667 189.916 453.373 186.75 580" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="38" data-name="Front_inside_upper" d="M -44 275 C -25.02 375.588 -10.808 477.669 -8.25 580" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="39" data-name="Front_centre" d="M 9.6 0 L 0 200" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="40" data-name="Front_crotch" d="M 0 200 C -2.158 244.948 -17.6 275 -44 275" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="41" data-name="Front_waist" d="M 9.6 0 L 194.5 0" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="57" data-name="Back_side_lower" d="M 408.25 580 L 418.25 980" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="58" data-name="Back_inside_lower" d="M 623.25 580 L 613.25 980" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="59" data-name="Back_hem" d="M 613.25 980 L 418.25 980" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="60" data-name="Back_side_top" d="M 400.5 0 C 383.245 64.395 372.5 133.333 372.5 200" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="61" data-name="Back_side_upper" d="M 372.5 200 C 372.5 326.667 405.084 453.373 408.25 580" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="67" data-name="Back_inside_upper" d="M 703 284.484 C 672.995 382.001 625.8 478.003 623.25 580" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="68" data-name="Back_centre" d="M 591.6 -25 L 615 200" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="69" data-name="Back_crotch" d="M 615 200 C 619.655 244.759 650.2 284.484 703 284.484" fill="none" stroke="#202020" stroke-width="1.508"/>
+<path data-id="70" data-name="Back_waist" d="M 591.6 -25 L 400.5 0" fill="none" stroke="#202020" stroke-width="1.508"/>
+<circle data-id="17" data-name="A" cx="0" cy="0" r="3.015" fill="#202020"/>
+<circle data-id="18" data-name="B" cx="0" cy="200" r="3.015" fill="#202020"/>
+<circle data-id="19" data-name="C" cx="0" cy="275" r="3.015" fill="#202020"/>
+<circle data-id="20" data-name="D" cx="222.5" cy="200" r="3.015" fill="#202020"/>
+<circle data-id="21" data-name="E" cx="194.5" cy="0" r="3.015" fill="#202020"/>
+<circle data-id="22" data-name="F" cx="9.6" cy="0" r="3.015" fill="#202020"/>
+<circle data-id="23" data-name="G" cx="89.25" cy="275" r="3.015" fill="#202020"/>
+<circle data-id="24" data-name="H" cx="89.25" cy="580" r="3.015" fill="#202020"/>
+<circle data-id="25" data-name="I" cx="89.25" cy="980" r="3.015" fill="#202020"/>
+<circle data-id="26" data-name="J" cx="186.75" cy="580" r="3.015" fill="#202020"/>
+<circle data-id="27" data-name="K" cx="-8.25" cy="580" r="3.015" fill="#202020"/>
+<circle data-id="28" data-name="L" cx="176.75" cy="980" r="3.015" fill="#202020"/>
+<circle data-id="29" data-name="M" cx="1.75" cy="980" r="3.015" fill="#202020"/>
+<circle data-id="36" data-name="N" cx="-44" cy="275" r="3.015" fill="#202020"/>
+<circle data-id="42" data-name="O" cx="615" cy="0" r="3.015" fill="#202020"/>
+<circle data-id="43" data-name="P" cx="615" cy="200" r="3.015" fill="#202020"/>
+<circle data-id="44" data-name="Q" cx="615" cy="275" r="3.015" fill="#202020"/>
+<circle data-id="45" data-name="R" cx="372.5" cy="200" r="3.015" fill="#202020"/>
+<circle data-id="46" data-name="S" cx="400.5" cy="0" r="3.015" fill="#202020"/>
+<circle data-id="47" data-name="T" cx="591.6" cy="0" r="3.015" fill="#202020"/>
+<circle data-id="48" data-name="U" cx="591.6" cy="-25" r="3.015" fill="#202020"/>
+<circle data-id="49" data-name="V" cx="515.75" cy="275" r="3.015" fill="#202020"/>
+<circle data-id="50" data-name="W" cx="515.75" cy="580" r="3.015" fill="#202020"/>
+<circle data-id="51" data-name="X" cx="515.75" cy="980" r="3.015" fill="#202020"/>
+<circle data-id="52" data-name="Y" cx="408.25" cy="580" r="3.015" fill="#202020"/>
+<circle data-id="53" data-name="Z" cx="623.25" cy="580" r="3.015" fill="#202020"/>
+<circle data-id="54" data-name="AA" cx="418.25" cy="980" r="3.015" fill="#202020"/>
+<circle data-id="55" data-name="AB" cx="613.25" cy="980" r="3.015" fill="#202020"/>
+<circle data-id="62" data-name="AC" cx="703" cy="275" r="3.015" fill="#202020"/>
+<circle data-id="63" data-name="AD" cx="703" cy="325" r="3.015" fill="#202020"/>
+<circle data-id="65" data-name="AE" cx="703" cy="284.484" r="3.015" fill="#202020"/>
+<text x="4.522" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">A</text>
+<text x="4.522" y="191.257" font-family="sans-serif" font-size="14.07" fill="#202020">B</text>
+<text x="4.522" y="266.256" font-family="sans-serif" font-size="14.07" fill="#202020">C</text>
+<text x="227.022" y="191.257" font-family="sans-serif" font-size="14.07" fill="#202020">D</text>
+<text x="199.022" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">E</text>
+<text x="14.122" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">F</text>
+<text x="93.772" y="266.256" font-family="sans-serif" font-size="14.07" fill="#202020">G</text>
+<text x="93.772" y="571.256" font-family="sans-serif" font-size="14.07" fill="#202020">H</text>
+<text x="93.772" y="971.256" font-family="sans-serif" font-size="14.07" fill="#202020">I</text>
+<text x="191.272" y="571.256" font-family="sans-serif" font-size="14.07" fill="#202020">J</text>
+<text x="-3.728" y="571.256" font-family="sans-serif" font-size="14.07" fill="#202020">K</text>
+<text x="181.272" y="971.256" font-family="sans-serif" font-size="14.07" fill="#202020">L</text>
+<text x="6.272" y="971.256" font-family="sans-serif" font-size="14.07" fill="#202020">M</text>
+<text x="-39.478" y="266.256" font-family="sans-serif" font-size="14.07" fill="#202020">N</text>
+<text x="619.522" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">O</text>
+<text x="619.522" y="191.257" font-family="sans-serif" font-size="14.07" fill="#202020">P</text>
+<text x="619.522" y="266.256" font-family="sans-serif" font-size="14.07" fill="#202020">Q</text>
+<text x="377.022" y="191.256" font-family="sans-serif" font-size="14.07" fill="#202020">R</text>
+<text x="405.022" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">S</text>
+<text x="596.123" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">T</text>
+<text x="596.123" y="-33.744" font-family="sans-serif" font-size="14.07" fill="#202020">U</text>
+<text x="520.273" y="266.256" font-family="sans-serif" font-size="14.07" fill="#202020">V</text>
+<text x="520.273" y="571.256" font-family="sans-serif" font-size="14.07" fill="#202020">W</text>
+<text x="520.272" y="971.256" font-family="sans-serif" font-size="14.07" fill="#202020">X</text>
+<text x="412.772" y="571.256" font-family="sans-serif" font-size="14.07" fill="#202020">Y</text>
+<text x="627.772" y="571.256" font-family="sans-serif" font-size="14.07" fill="#202020">Z</text>
+<text x="422.772" y="971.256" font-family="sans-serif" font-size="14.07" fill="#202020">AA</text>
+<text x="617.772" y="971.256" font-family="sans-serif" font-size="14.07" fill="#202020">AB</text>
+<text x="707.522" y="266.256" font-family="sans-serif" font-size="14.07" fill="#202020">AC</text>
+<text x="707.522" y="316.256" font-family="sans-serif" font-size="14.07" fill="#202020">AD</text>
+<text x="682.381" y="275.74" font-family="sans-serif" font-size="14.07" fill="#202020">AE</text>
+<text x="93.772" y="618.756" font-family="sans-serif" font-size="14.07" fill="#202020">Front_crease</text>
+<text x="-21.603" y="418.756" font-family="sans-serif" font-size="14.07" fill="#202020">Front_leg_line</text>
+<text x="520.272" y="618.756" font-family="sans-serif" font-size="14.07" fill="#202020">Back_crease</text>
+<text x="626.045" y="317.186" font-family="sans-serif" font-size="14.07" fill="#202020">Fork_line</text>
+<text x="553.978" y="423.498" font-family="sans-serif" font-size="14.07" fill="#202020">Back_leg_line</text>
+<text x="186.272" y="771.256" font-family="sans-serif" font-size="14.07" fill="#202020">Front_side_lower</text>
+<text x="1.272" y="771.256" font-family="sans-serif" font-size="14.07" fill="#202020">Front_inside_lower</text>
+<text x="93.772" y="997.186" font-family="sans-serif" font-size="14.07" fill="#202020">Front_hem</text>
+<text x="219.487" y="90.365" font-family="sans-serif" font-size="14.07" fill="#202020">Front_side_top</text>
+<text x="210.325" y="381.343" font-family="sans-serif" font-size="14.07" fill="#202020">Front_side_upper</text>
+<text x="-15.451" y="443.982" font-family="sans-serif" font-size="14.07" fill="#202020">Front_inside_upper</text>
+<text x="9.322" y="91.256" font-family="sans-serif" font-size="14.07" fill="#202020">Front_centre</text>
+<text x="-4.65" y="237.938" font-family="sans-serif" font-size="14.07" fill="#202020">Front_crotch</text>
+<text x="106.572" y="-8.744" font-family="sans-serif" font-size="14.07" fill="#202020">Front_waist</text>
+<text x="417.772" y="771.256" font-family="sans-serif" font-size="14.07" fill="#202020">Back_side_lower</text>
+<text x="476.911" y="797.186" font-family="sans-serif" font-size="14.07" fill="#202020">Back_inside_lower</text>
+<text x="520.272" y="997.186" font-family="sans-serif" font-size="14.07" fill="#202020">Back_hem</text>
+<text x="384.558" y="90.365" font-family="sans-serif" font-size="14.07" fill="#202020">Back_side_top</text>
+<text x="393.72" y="381.343" font-family="sans-serif" font-size="14.07" fill="#202020">Back_side_upper</text>
+<text x="511.735" y="446.994" font-family="sans-serif" font-size="14.07" fill="#202020">Back_inside_upper</text>
+<text x="607.823" y="78.756" font-family="sans-serif" font-size="14.07" fill="#202020">Back_centre</text>
+<text x="637.943" y="241.227" font-family="sans-serif" font-size="14.07" fill="#202020">Back_crotch</text>
+<text x="500.572" y="-21.244" font-family="sans-serif" font-size="14.07" fill="#202020">Back_waist</text>
+</svg>

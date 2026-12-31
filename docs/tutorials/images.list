@@ -15,6 +15,10 @@ bodice-6-pieces.svg examples/bodice-block/bodice-block.sloper -
 sleeve-1-cap.svg examples/bodice-sleeve/bodice-sleeve.sloper First_front_cap
 sleeve-2-outline.svg examples/bodice-sleeve/bodice-sleeve.sloper AM
 sleeve-3-pieces.svg examples/bodice-sleeve/bodice-sleeve.sloper -
+trouser-1-leg.svg examples/trouser-block/trouser-block.sloper Front_hem
+trouser-2-front.svg examples/trouser-block/trouser-block.sloper Front_waist
+trouser-3-back.svg examples/trouser-block/trouser-block.sloper Back_waist
+trouser-4-pieces.svg examples/trouser-block/trouser-block.sloper -
 tote-1-body.svg examples/tote-bag/tote-bag.sloper Line_H_A
 tote-2-marks.svg examples/tote-bag/tote-bag.sloper Line_Q_N
 tote-3-lining.svg examples/tote-bag/tote-bag.sloper Line_H_A_t1
