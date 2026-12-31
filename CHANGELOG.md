@@ -30,6 +30,7 @@ Changed, Fixed and Removed under each version.
 - A pattern with a name that is also a formula function, such as a point called `round`, opens instead of being refused. The name is changed, here to `round2`, and you are told. Formulas keep working, and the file changes only when you save it. Measurement keys can now be function names (#599).
 - New formula functions: `atan`, `sign`, `sum`, `avg`, `floor`, `ceil`, `mod`, `exp`, `ln` and `log10`, and the constant `PI`. `round` takes a step, so `round(@waist / 4, 0.5)` is to the nearest half (#599).
 - Formulas can measure between two points with no edge between them: `distance(A, B)` is how far it is from A to B, and `direction(A, B)` is which way, in degrees (#599).
+- In the Publish apps, output changes Claude makes follow the same rules as the **Output** tab. Margins that leave nothing to print on are refused: a layout saved with them could not be opened again. Choosing a material takes its size, and pages left out of the print are forgotten when the paper changes (#598).
 
 ## 0.16.0 — 2026-12-28
 
