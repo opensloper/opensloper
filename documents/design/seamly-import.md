@@ -54,7 +54,7 @@ Every tool maps to operations we have. The number is how often it is used.
 | `simple` curve | 152 | Curve. Each handle is `distance(A, B) * 0.3905` times its two factors |
 | `simpleInteractive` curve | 97 | Curve, angles and lengths as they are |
 | `pointOfIntersection`, `intersectXY` | 172 | Free point at `A.x`, `B.y` |
-| `path`, `pathInteractive` | 144 | Curve path |
+| `path`, `pathInteractive` | 144 | Curve path. A node whose two handles are not in line is a corner |
 | `single` | 110 | Free point |
 | `lineIntersect` | 102 | Intersection, both edges extended |
 | `cutSpline`, `cutSplinePath`, `cutArc` | 106 | Point along the edge, and its two split parts |
@@ -63,8 +63,8 @@ Every tool maps to operations we have. The number is how often it is used.
 | `cubicBezier`, `cubicBezierPath` | 25 | Curve or curve path, its handles read from the control points with `distance` and `direction` |
 | `bisector` | 19 | Offset at `bisect(direction(B, A), direction(B, C))` |
 | `pointOfContact`, `shoulder` | 33 | Circle and edge, extended |
-| `rotation`, `moving`, `flippingByLine`, `flippingByAxis` | 22 | Rotate, move, mirror, with the same suffix |
-| `simple` arc, `arcWithLength` | 19 | Arc. The second's end angle is worked out from its length |
+| `rotation`, `moving`, `flippingByLine`, `flippingByAxis` | 22 | Rotate, move, mirror, with the same suffix. More than 100 things copied at once are several operations |
+| `simple` arc, `arcWithLength` | 19 | Arc, always anticlockwise, so the end angle is the start plus the turn to it. The second's is worked out from its length |
 | `pointOfIntersectionCircles`, `pointOfIntersectionArcs` | 5 | Circle and circle; intersection |
 
 These are rare, and need several objects each:
@@ -91,6 +91,12 @@ Rules for all of them:
     - `pointOfContact` takes the crossing between the line's two points. When both or neither are, it takes the one nearer the first point, and of two as near, the one towards the second.
     - `shoulder` takes the crossing past the line's second point. When there is none, Seamly2D uses that second point. Ours stays on the circle, and is listed.
     - The circles of `pointOfIntersectionCircles` cross first on the right in Seamly2D, and on the left in ours.
+    - `curveIntersectAxis` looks ahead along its angle first, and behind only when nothing is there. Ours takes the nearest either way. Where they differ, the point is made where a line crosses the curve.
+- **A cut** past an end of its curve is kept 1 mm inside, as theirs is, and listed. Only a cut that needs it at the values now has this in its formula.
+- **The two parts of a cut** are made when a formula, a tool or a piece uses one. Seamly2D does not draw them, and unused ones would hide the curve.
+    - Files refer to them by the point's ID plus 1 and 2. Formulas read them by the names of their ends.
+- **A full circle** starts at 0° in ours. One that starts elsewhere is listed, as cuts are measured from the start.
+- **A move that turns with no centre chosen** turns about the middle of what it moves. It is left out.
 - **Two points in one place** have no direction. A point placed from them is an error in ours, where Seamly2D puts it somewhere. It is listed.
 - **Line colours, widths and styles** are left out.
 
@@ -105,9 +111,9 @@ The formulas are read as Seamly2D reads them and written in ours. They are never
 | `Line_A_B`, `AngleLine_A_B` | `distance(A, B)`, `direction(A, B)` |
 | `CurrentLength` | `distance` of the line's two points. All 86 uses are in `alongLine`; `CurrentLength / 2` becomes the ratio 0.5 |
 | `Spl_A_B`, `SplPath_A_B`, `Arc_A` | The edge's `.length` |
-| `Angle1Spl_A_B`, `RadiusArc_A` and the like | The edge's `.angle1`, `.angle2`, `.radius` |
+| `Angle1Spl_A_B`, `RadiusArc_A` and the like | The edge's `.angle1`, `.angle2`, `.radius`. An arc's angles are its own formulas, as theirs are measured from the centre |
 | `C1LengthSpl_A_B` | The curve's handle length formula, written out: ours has no such property |
-| `SplPath_A_B_Seg_4`, one part of a curve path | To settle in step 3: ours has only the whole length. Five formulas in two patterns |
+| `SplPath_A_B_Seg_4`, one part of a curve path | The `.length` of a curve drawn along that part, with the path's own handles, as ours has only the whole length. It is made when a formula reads it |
 | `sinD(x)`, `asinD(x)` | `sin(x)`, `asin(x)` |
 | `sin(x)`, `atan(x)`, in radians | `sin(x * 180 / PI)`, `atan(x) * PI / 180` |
 | `fmod(x; y)` | `sign(x) * mod(abs(x), abs(y))`, as the two differ for negative numbers |
@@ -137,6 +143,7 @@ Ours are letters, digits and underscore, and `a` is the same as `A`. Three thing
 - Names of functions and `PI` are numbered as when any pattern opens.
 - Formulas hold IDs, so a changed name breaks nothing.
 - A curve is given its Seamly2D name, `Spl_A_B`, so the user finds it.
+- A copy is named as Seamly2D names it, its source's name with the suffix, and follows the same rules.
 
 ## Measurements
 
@@ -214,7 +221,7 @@ Each is one pull request.
 2. Points and lines, measurements, the report, and the CLI and API, in two parts:
     1. The import itself and the CLI's `import`. Something to try. **Built.**
     2. The API's `import_pattern`. **Built.**
-3. Curves, cuts, arcs and transforms.
+3. Curves, cuts, arcs and transforms. **Built.**
 4. Pieces.
 5. The rare tools.
 6. The desktop app.

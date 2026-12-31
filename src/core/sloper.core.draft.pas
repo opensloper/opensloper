@@ -636,6 +636,9 @@ procedure RedirectKey(var Key: string; const OldKey, NewKey: string);
 // Part 1 or 2 of Source split at the point with key APoint
 function NewSplitPart(const AKey: string; Source: TEdgeObject; const APoint: string; APart: integer): TSplitPart;
 
+// Part of a line, from TMin to TMax in line lengths; Position along it is
+// PosBase + PosScale for each
+function LinePiece(const ALine: TLine2; TMin, TMax, PosBase, PosScale: double): TEdgePiece;
 // Crossings of two lists of pieces, in order along the first, with repeats merged
 function CrossPieces(const PiecesA, PiecesB: TEdgePieceArray): TEdgeCrossingArray;
 // Crossings of two edges, in order along A, with repeats merged

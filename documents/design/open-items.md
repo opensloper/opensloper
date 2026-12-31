@@ -22,7 +22,7 @@ Agreed, but not built.
 
 **Design app**
 
-- **Importing Seamly2D patterns** (#607): planned in [Importing Seamly2D patterns](seamly-import.md), in eight steps. Formulas, names, points, lines and measurements are built, with the CLI's `import` and the API's `import_pattern`.
+- **Importing Seamly2D patterns** (#607): planned in [Importing Seamly2D patterns](seamly-import.md), in eight steps. Formulas, names, measurements and the drawing, but for its rare tools, are built, with the CLI's `import` and the API's `import_pattern`.
 
 **Publish app**
 
