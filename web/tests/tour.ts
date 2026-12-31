@@ -393,7 +393,7 @@ try {
   await page.waitForSelector('dialog.tours-dialog[open] option[data-tour="tote-bag"]', { timeout: TIMEOUT_MS });
   assert.deepEqual(
     await page.$$eval('.tours-list option', (items) => items.map((item) => item.getAttribute('data-tour'))),
-    ['tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve'],
+    ['tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve', 'trouser-block'],
     'the bundled tours offered',
   );
   assert.ok(
@@ -594,6 +594,7 @@ try {
     ['skirt-block', 'A straight skirt block', 'skirt.slm'],
     ['bodice-block', 'A bodice block', 'bodice.slm'],
     ['bodice-sleeve', 'A sleeve block', 'size-table.slm'],
+    ['trouser-block', 'A trouser block', 'size-table.slm'],
   ] as const) {
     // oxlint-disable-next-line no-await-in-loop
     await openTours(page);
@@ -665,7 +666,7 @@ try {
   await leaveDuringShowMe(startingPage);
   await starting.close();
   console.log(
-    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the skirt, bodice and sleeve blocks' ${blockCounts.join(', ')}, with their measurements; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
+    `Tour: started the tote bag tour, went back, and did its ${String(count)} steps with Show me; then the card wallet's ${String(walletCount)}, leaving at step 4, continuing and starting again from step 2; the skirt, bodice, sleeve and trouser blocks' ${blockCounts.join(', ')}, with their measurements; the first-use hint, a link naming a tour, Start this step again, and Show me stopping with its tour`,
   );
 } finally {
   await browser.close();

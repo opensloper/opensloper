@@ -88,6 +88,8 @@ type
     // The tour, walked through and then jumped to its last step, gives its
     // example in docs/examples both ways
     procedure AssertTourGivesItsExample(const Name: string);
+    // Each step's Show me is done at the size table's other sizes too
+    procedure AssertShowMeAtOtherSizes(const Name: string);
   end;
 
   TTestToteBagTour = class(TBundledTourTestCase)
@@ -111,6 +113,12 @@ type
   end;
 
   TTestBodiceSleeveTour = class(TBundledTourTestCase)
+  published
+    procedure TestGivesItsExample;
+    procedure TestShowMeAtOtherSizes;
+  end;
+
+  TTestTrouserBlockTour = class(TBundledTourTestCase)
   published
     procedure TestGivesItsExample;
     procedure TestShowMeAtOtherSizes;
@@ -672,7 +680,8 @@ end;
 // The tours in data/tours are BUNDLED_TOURS, and each has a suite below
 procedure TTestTourRunner.TestEveryBundledTourHasASuite;
 const
-  WITH_SUITES: array[0..4] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve');
+  WITH_SUITES: array[0..5] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve',
+    'trouser-block');
 var
   Search: TSearchRec;
   Name: string;
@@ -986,7 +995,7 @@ end;
 // The user chooses a size as the tour begins, which moves the points the
 // clicks are placed from. The tour's own starts at the smallest, so this does
 // the tutorial's size and the largest, both against one runner
-procedure TTestBodiceSleeveTour.TestShowMeAtOtherSizes;
+procedure TBundledTourTestCase.AssertShowMeAtOtherSizes(const Name: string);
 const
   SIZE_NAMES: array[0..1] of string = ('12', '16');
 var
@@ -1002,7 +1011,7 @@ begin
   Runner := nil;
   Tour := TTour.Create;
   try
-    Done := Tour.LoadFromFile(ConcatPaths([RootFolder, 'data', 'tours', 'bodice-sleeve' + TOUR_FILE_SUFFIX]), Err);
+    Done := Tour.LoadFromFile(ConcatPaths([RootFolder, 'data', 'tours', Name + TOUR_FILE_SUFFIX]), Err);
     AssertTrue(Err, Done);
     Runner := TTourRunner.Create(Tour, FCaller);
     Done := Runner.GoToStep(0, Err);
@@ -1035,6 +1044,21 @@ begin
   end;
 end;
 
+procedure TTestBodiceSleeveTour.TestShowMeAtOtherSizes;
+begin
+  AssertShowMeAtOtherSizes('bodice-sleeve');
+end;
+
+procedure TTestTrouserBlockTour.TestGivesItsExample;
+begin
+  AssertTourGivesItsExample('trouser-block');
+end;
+
+procedure TTestTrouserBlockTour.TestShowMeAtOtherSizes;
+begin
+  AssertShowMeAtOtherSizes('trouser-block');
+end;
+
 initialization
   RegisterTest(TTestTourRunner);
   RegisterTest(TTestToteBagTour);
@@ -1042,5 +1066,6 @@ initialization
   RegisterTest(TTestSkirtBlockTour);
   RegisterTest(TTestBodiceBlockTour);
   RegisterTest(TTestBodiceSleeveTour);
+  RegisterTest(TTestTrouserBlockTour);
 
 end.

@@ -351,13 +351,14 @@ A tour can do no more than edit the pattern, and Undo reverses that.
   - A click that lines up with more than one point is measured from the nearer one, so the skirt's C, E and F and the bodice's C are measured from the point just above.
   - Where that is not the point wanted, the tutorial ties the new point to it by dragging, as the bodice's front points are dragged onto O, then given Across and Down.
 - Then the sleeve block, which starts from the bodice block with the example size table. The user chooses a size in it, so a test does its Show me at other sizes too.
-- The Tours dialog offers them in `BUNDLED_TOURS`' order: the tote bag, the card wallet, the skirt block, the bodice block, the sleeve block. The first-use hint and the site's link start the tote bag, which needs no measurements.
+- Then the trouser block, which starts empty with the same size table and is tested at the same sizes. A seam is compared edge by edge, so its steps say what order to click the edges in, though the app takes any.
+- The Tours dialog offers them in `BUNDLED_TOURS`' order: the tote bag, the card wallet, the skirt block, the bodice block, the sleeve block, the trouser block. The first-use hint and the site's link start the tote bag, which needs no measurements.
 - A test replays every bundled tour and compares the result with its example pattern, `docs/examples/<name>/<name>.sloper`, object by object (`PatternDifferences`), so a tour that drifts from its tutorial fails. It also checks that each step's Show me ends with the step done.
 - Tours are in English, as the user guide is. When the apps are translated, a tour's texts are translated with them, a file per language beside the English one (`tote-bag.de.json`, its `say` only).
 
 ## One source: the tutorial page
 
-Built for the tote bag, the card wallet, the skirt block, the bodice block and the sleeve block. The feature tutorials (zip, dart, hem, facing, buttons) keep no tour.
+Built for the tote bag, the card wallet, the skirt block, the bodice block, the sleeve block and the trouser block. The feature tutorials (zip, dart, hem, facing, buttons) keep no tour.
 
 The tutorial page holds its tour. Each step is an HTML comment beside the prose it follows, so the writer edits one file and the two cannot drift apart.
 
