@@ -14,6 +14,8 @@ can open it and compare.
   armholes, seams checked for length, and notes.
 - [A sleeve block](bodice-sleeve.md): a sleeve for the bodice block, its cap
   worked out from the armhole, with ease, notches and a mirrored pair.
+- [A trouser block](trouser-block.md): a front and a back with crotch curves, inside
+  legs drafted to the same length, darts, and seams over several edges.
 - [A tote bag](tote-bag.md): a lined bag sized by its variables, with
   boxed corners, a pocket and straps; a moved copy for the lining, rounded
   corners, placement lines and materials.

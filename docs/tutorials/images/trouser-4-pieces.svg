@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="888.874mm" height="1140.558mm" viewBox="-113.764 -93.715 888.874 1140.558">
+<rect x="-113.764" y="-93.715" width="888.874" height="1140.558" fill="#ffffff"/>
+<path data-id="71" data-name="Front" d="M 115.117 -15 L 206.094 -15 L 212.2 8.448 L 215.25 20.877 L 218.133 33.397 L 220.842 45.997 L 223.372 58.668 L 225.715 71.4 L 227.866 84.184 L 229.818 97.01 L 231.565 109.869 L 233.1 122.751 L 234.417 135.648 L 235.509 148.548 L 236.37 161.443 L 236.994 174.323 L 237.373 187.179 L 237.501 199.984 L 237.405 212.107 L 237.127 224.201 L 236.678 236.282 L 236.07 248.348 L 235.315 260.399 L 234.426 272.436 L 233.413 284.458 L 232.288 296.466 L 231.064 308.46 L 229.749 320.46 L 226.91 344.348 L 223.855 368.207 L 220.679 392.01 L 217.471 415.773 L 214.333 439.401 L 214.334 439.402 L 211.343 463.007 L 208.577 486.694 L 207.317 498.486 L 206.152 510.244 L 205.104 521.843 L 204.153 533.634 L 203.34 545.257 L 202.654 557.017 L 202.119 568.704 L 201.742 580.481 L 191.38 995 L -12.88 995 L -23.242 580.48 L -23.853 561.397 L -24.72 542.448 L -25.844 523.4 L -27.201 504.488 L -28.795 485.484 L -30.597 466.642 L -32.638 447.532 L -34.846 428.747 L -37.276 409.729 L -39.873 390.84 L -42.636 372.005 L -45.57 353.125 L -48.657 334.265 L -51.886 315.427 L -55.265 296.516 L -55.264 296.515 L -61.92 260.633 L -42.643 259.941 L -41.374 259.802 L -40.178 259.579 L -39.036 259.274 L -37.928 258.886 L -36.852 258.415 L -35.78 257.847 L -34.701 257.17 L -33.627 256.386 L -32.532 255.468 L -31.438 254.424 L -30.339 253.24 L -29.233 251.902 L -28.13 250.409 L -27.034 248.757 L -25.961 246.957 L -24.912 245.003 L -23.894 242.899 L -22.913 240.652 L -21.961 238.229 L -21.061 235.681 L -20.218 233.02 L -19.419 230.198 L -18.671 227.23 L -17.985 224.145 L -17.362 220.952 L -16.792 217.578 L -16.297 214.149 L -15.865 210.594 L -15.502 206.937 L -15.205 203.128 L -14.98 199.23 L -4.697 -15 L 75.506 -15 L 88.983 -15 L 102.05 -18.303 Z" fill="#dcd7e2" stroke="#202020" stroke-width="1.555"/>
+<path data-id="72" data-name="Back" d="M 629.906 198.322 L 630.367 202.08 L 630.942 205.677 L 631.643 209.212 L 632.484 212.752 L 633.44 216.187 L 634.52 219.56 L 635.731 222.889 L 637.057 226.125 L 638.496 229.266 L 640.064 232.345 L 641.74 235.319 L 643.534 238.204 L 645.437 240.983 L 647.447 243.652 L 649.561 246.207 L 651.803 248.67 L 654.144 251.007 L 656.565 253.2 L 659.113 255.288 L 661.792 257.266 L 664.548 259.092 L 667.427 260.792 L 670.413 262.353 L 673.531 263.781 L 676.745 265.054 L 680.104 266.187 L 683.572 267.159 L 687.174 267.972 L 690.927 268.62 L 694.805 269.091 L 698.84 269.381 L 723.267 269.958 L 714.433 298.17 L 711.435 307.446 L 705.257 325.849 L 698.867 344.204 L 692.369 362.491 L 685.859 380.7 L 685.86 380.701 L 679.428 398.852 L 679.429 398.853 L 673.129 417.055 L 667.08 435.242 L 664.205 444.244 L 661.418 453.265 L 658.72 462.343 L 656.154 471.369 L 653.705 480.432 L 651.395 489.505 L 649.256 498.486 L 647.246 507.601 L 645.423 516.639 L 643.771 525.735 L 642.314 534.823 L 641.059 543.91 L 640.015 552.993 L 639.194 562.081 L 638.6 571.21 L 638.241 580.509 L 627.88 995 L 403.62 995 L 393.258 580.481 L 392.88 568.704 L 392.345 557.017 L 391.66 545.257 L 390.846 533.634 L 389.896 521.843 L 388.848 510.244 L 387.683 498.486 L 386.422 486.694 L 383.657 463.007 L 380.666 439.402 L 380.666 439.401 L 377.529 415.773 L 374.321 392.01 L 371.145 368.207 L 368.09 344.348 L 365.251 320.46 L 363.936 308.46 L 362.712 296.466 L 361.587 284.458 L 360.574 272.436 L 359.685 260.399 L 358.93 248.348 L 358.322 236.282 L 357.873 224.201 L 357.595 212.107 L 357.499 199.984 L 357.627 187.179 L 358.006 174.323 L 358.63 161.443 L 359.491 148.548 L 360.583 135.648 L 361.9 122.751 L 363.435 109.869 L 365.182 97.01 L 367.134 84.184 L 369.285 71.4 L 371.628 58.668 L 374.158 45.997 L 376.867 33.397 L 379.75 20.877 L 382.8 8.448 L 388.532 -13.562 L 461.742 -23.139 L 461.742 -23.14 L 478.153 -25.286 L 493.6 -31.23 L 510.056 -29.46 L 526.467 -31.607 L 526.466 -31.606 L 604.926 -41.871 Z" fill="#dcd7e2" stroke="#202020" stroke-width="1.555"/>
+<path data-id="30" data-name="Front_crease" d="M 89.25 275 L 89.25 980" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="37" data-name="Front_leg_line" d="M -44 275 L -8.25 580" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="56" data-name="Back_crease" d="M 515.75 275 L 515.75 980" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="64" data-name="Fork_line" d="M 703 275 L 703 325" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="66" data-name="Back_leg_line" d="M 703 284.484 L 623.25 580" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="81" data-name="Line_DartLeg_DartLeg2" d="M 90.85 0 L 113.25 0" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="94" data-name="Line_DartLeg3_DartLeg4" d="M 510.229 -14.355 L 481.871 -10.645" fill="none" stroke="#808080" stroke-width="0.829" stroke-dasharray="3.318 2.488"/>
+<path data-id="85" data-name="Line_DartMid_DartApex" d="M 102.05 0 L 102.05 90" fill="none" stroke="#8a3fc4" stroke-width="1.166" stroke-dasharray="13.998 3.499 2.333 3.499"/>
+<path data-id="98" data-name="Line_DartMid2_DartApex2" d="M 496.05 -12.5 L 511.616 106.486" fill="none" stroke="#8a3fc4" stroke-width="1.166" stroke-dasharray="13.998 3.499 2.333 3.499"/>
+<path data-id="31" data-name="Front_side_lower" d="M 186.75 580 L 176.75 980" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="32" data-name="Front_inside_lower" d="M -8.25 580 L 1.75 980" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="33" data-name="Front_hem" d="M 1.75 980 L 176.75 980" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="34" data-name="Front_side_top" d="M 194.5 0 C 211.755 64.395 222.5 133.333 222.5 200" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="35" data-name="Front_side_upper" d="M 222.5 200 C 222.5 326.667 189.916 453.373 186.75 580" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="38" data-name="Front_inside_upper" d="M -44 275 C -25.02 375.588 -10.808 477.669 -8.25 580" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="39" data-name="Front_centre" d="M 9.6 0 L 0 200" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="40" data-name="Front_crotch" d="M 0 200 C -2.158 244.948 -17.6 275 -44 275" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="41" data-name="Front_waist" d="M 9.6 0 L 194.5 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="57" data-name="Back_side_lower" d="M 408.25 580 L 418.25 980" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="58" data-name="Back_inside_lower" d="M 623.25 580 L 613.25 980" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="59" data-name="Back_hem" d="M 613.25 980 L 418.25 980" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="60" data-name="Back_side_top" d="M 400.5 0 C 383.245 64.395 372.5 133.333 372.5 200" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="61" data-name="Back_side_upper" d="M 372.5 200 C 372.5 326.667 405.084 453.373 408.25 580" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="67" data-name="Back_inside_upper" d="M 703 284.484 C 672.995 382.001 625.8 478.003 623.25 580" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="68" data-name="Back_centre" d="M 591.6 -25 L 615 200" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="69" data-name="Back_crotch" d="M 615 200 C 619.655 244.759 650.2 284.484 703 284.484" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="70" data-name="Back_waist" d="M 591.6 -25 L 400.5 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="79" data-name="Line_F_DartLeg" d="M 9.6 0 L 90.85 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="80" data-name="Line_DartLeg_E" d="M 90.85 0 L 194.5 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="82" data-name="Line_DartLeg2_E" d="M 113.25 0 L 194.5 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="93" data-name="Line_DartLeg3_S" d="M 510.229 -14.355 L 400.5 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="92" data-name="Line_U_DartLeg3" d="M 591.6 -25 L 510.229 -14.355" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="95" data-name="Line_DartLeg4_S" d="M 481.871 -10.645 L 400.5 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="77" data-name="Line_DartLeg_DartApex" d="M 90.85 0 L 102.05 90" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="78" data-name="Line_DartApex_DartLeg2" d="M 102.05 90 L 113.25 0" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="90" data-name="Line_DartLeg3_DartApex2" d="M 510.229 -14.355 L 511.616 106.486" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="91" data-name="Line_DartApex2_DartLeg4" d="M 511.616 106.486 L 481.871 -10.645" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="71" data-marks="Front" d="M 89.25 275 L 89.25 980 M 89.25 980 L 93.476 970.937 M 89.25 980 L 85.024 970.937 M 89.25 275 L 85.024 284.063 M 89.25 275 L 93.476 284.063 M 104.05 80 L 103.898 79.235 M 103.898 79.235 L 103.464 78.586 M 103.464 78.586 L 102.815 78.152 M 102.815 78.152 L 102.05 78 M 102.05 78 L 101.285 78.152 M 101.285 78.152 L 100.636 78.586 M 100.636 78.586 L 100.202 79.235 M 100.202 79.235 L 100.05 80 M 100.05 80 L 100.202 80.765 M 100.202 80.765 L 100.636 81.414 M 100.636 81.414 L 101.285 81.848 M 101.285 81.848 L 102.05 82 M 102.05 82 L 102.815 81.848 M 102.815 81.848 L 103.464 81.414 M 103.464 81.414 L 103.898 80.765 M 103.898 80.765 L 104.05 80 M -14.982 199.272 L -8.989 199.563 M 201.745 580.375 L 195.747 580.225 M -23.245 580.376 L -17.247 580.226 M 90.85 -15 L 90.85 -9 M 113.25 -15 L 113.25 -9" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="72" data-marks="Back" d="M 515.75 275 L 515.75 980 M 515.75 980 L 519.976 970.937 M 515.75 980 L 511.524 970.937 M 515.75 275 L 511.524 284.063 M 515.75 275 L 519.976 284.063 M 512.319 96.571 L 512.167 95.805 M 512.167 95.805 L 511.733 95.156 M 511.733 95.156 L 511.084 94.723 M 511.084 94.723 L 510.319 94.571 M 510.319 94.571 L 509.553 94.723 M 509.553 94.723 L 508.905 95.156 M 508.905 95.156 L 508.471 95.805 M 508.471 95.805 L 508.319 96.571 M 508.319 96.571 L 508.471 97.336 M 508.471 97.336 L 508.905 97.985 M 508.905 97.985 L 509.553 98.418 M 509.553 98.418 L 510.319 98.571 M 510.319 98.571 L 511.084 98.418 M 511.084 98.418 L 511.733 97.985 M 511.733 97.985 L 512.167 97.336 M 512.167 97.336 L 512.319 96.571 M 629.918 198.432 L 623.951 199.059 M 393.255 580.375 L 399.253 580.225 M 638.245 580.375 L 632.247 580.225 M 631.193 207.037 L 625.303 208.177 M 508.283 -29.228 L 509.062 -23.279 M 479.925 -25.518 L 480.703 -19.569" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="84" data-marker="hole" d="M 104.05 80 L 103.898 79.235 M 103.898 79.235 L 103.464 78.586 M 103.464 78.586 L 102.815 78.152 M 102.815 78.152 L 102.05 78 M 102.05 78 L 101.285 78.152 M 101.285 78.152 L 100.636 78.586 M 100.636 78.586 L 100.202 79.235 M 100.202 79.235 L 100.05 80 M 100.05 80 L 100.202 80.765 M 100.202 80.765 L 100.636 81.414 M 100.636 81.414 L 101.285 81.848 M 101.285 81.848 L 102.05 82 M 102.05 82 L 102.815 81.848 M 102.815 81.848 L 103.464 81.414 M 103.464 81.414 L 103.898 80.765 M 103.898 80.765 L 104.05 80" fill="none" stroke="#202020" stroke-width="1.555"/>
+<path data-id="97" data-marker="hole" d="M 512.319 96.571 L 512.167 95.805 M 512.167 95.805 L 511.733 95.156 M 511.733 95.156 L 511.084 94.723 M 511.084 94.723 L 510.319 94.571 M 510.319 94.571 L 509.553 94.723 M 509.553 94.723 L 508.905 95.156 M 508.905 95.156 L 508.471 95.805 M 508.471 95.805 L 508.319 96.571 M 508.319 96.571 L 508.471 97.336 M 508.471 97.336 L 508.905 97.985 M 508.905 97.985 L 509.553 98.418 M 509.553 98.418 L 510.319 98.571 M 510.319 98.571 L 511.084 98.418 M 511.084 98.418 L 511.733 97.985 M 511.733 97.985 L 512.167 97.336 M 512.167 97.336 L 512.319 96.571" fill="none" stroke="#202020" stroke-width="1.555"/>
+<circle data-id="17" data-name="A" cx="0" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="18" data-name="B" cx="0" cy="200" r="3.111" fill="#202020"/>
+<circle data-id="19" data-name="C" cx="0" cy="275" r="3.111" fill="#202020"/>
+<circle data-id="20" data-name="D" cx="222.5" cy="200" r="3.111" fill="#202020"/>
+<circle data-id="21" data-name="E" cx="194.5" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="22" data-name="F" cx="9.6" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="23" data-name="G" cx="89.25" cy="275" r="3.111" fill="#202020"/>
+<circle data-id="24" data-name="H" cx="89.25" cy="580" r="3.111" fill="#202020"/>
+<circle data-id="25" data-name="I" cx="89.25" cy="980" r="3.111" fill="#202020"/>
+<circle data-id="26" data-name="J" cx="186.75" cy="580" r="3.111" fill="#202020"/>
+<circle data-id="27" data-name="K" cx="-8.25" cy="580" r="3.111" fill="#202020"/>
+<circle data-id="28" data-name="L" cx="176.75" cy="980" r="3.111" fill="#202020"/>
+<circle data-id="29" data-name="M" cx="1.75" cy="980" r="3.111" fill="#202020"/>
+<circle data-id="36" data-name="N" cx="-44" cy="275" r="3.111" fill="#202020"/>
+<circle data-id="42" data-name="O" cx="615" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="43" data-name="P" cx="615" cy="200" r="3.111" fill="#202020"/>
+<circle data-id="44" data-name="Q" cx="615" cy="275" r="3.111" fill="#202020"/>
+<circle data-id="45" data-name="R" cx="372.5" cy="200" r="3.111" fill="#202020"/>
+<circle data-id="46" data-name="S" cx="400.5" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="47" data-name="T" cx="591.6" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="48" data-name="U" cx="591.6" cy="-25" r="3.111" fill="#202020"/>
+<circle data-id="49" data-name="V" cx="515.75" cy="275" r="3.111" fill="#202020"/>
+<circle data-id="50" data-name="W" cx="515.75" cy="580" r="3.111" fill="#202020"/>
+<circle data-id="51" data-name="X" cx="515.75" cy="980" r="3.111" fill="#202020"/>
+<circle data-id="52" data-name="Y" cx="408.25" cy="580" r="3.111" fill="#202020"/>
+<circle data-id="53" data-name="Z" cx="623.25" cy="580" r="3.111" fill="#202020"/>
+<circle data-id="54" data-name="AA" cx="418.25" cy="980" r="3.111" fill="#202020"/>
+<circle data-id="55" data-name="AB" cx="613.25" cy="980" r="3.111" fill="#202020"/>
+<circle data-id="62" data-name="AC" cx="703" cy="275" r="3.111" fill="#202020"/>
+<circle data-id="63" data-name="AD" cx="703" cy="325" r="3.111" fill="#202020"/>
+<circle data-id="65" data-name="AE" cx="703" cy="284.484" r="3.111" fill="#202020"/>
+<circle data-id="74" data-name="DartLeg" cx="90.85" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="75" data-name="DartLeg2" cx="113.25" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="87" data-name="DartLeg3" cx="510.229" cy="-14.355" r="3.111" fill="#202020"/>
+<circle data-id="88" data-name="DartLeg4" cx="481.871" cy="-10.645" r="3.111" fill="#202020"/>
+<circle data-id="73" data-name="DartMid" cx="102.05" cy="0" r="3.111" fill="#202020"/>
+<circle data-id="76" data-name="DartApex" cx="102.05" cy="90" r="3.111" fill="#202020"/>
+<circle data-id="84" data-name="AF" cx="102.05" cy="80" r="3.111" fill="#202020"/>
+<circle data-id="86" data-name="DartMid2" cx="496.05" cy="-12.5" r="3.111" fill="#202020"/>
+<circle data-id="89" data-name="DartApex2" cx="511.616" cy="106.486" r="3.111" fill="#202020"/>
+<circle data-id="97" data-name="AG" cx="510.319" cy="96.571" r="3.111" fill="#202020"/>
+<text x="89.25" y="490" font-family="sans-serif" font-size="14.516" fill="#202020">Front, cut 2 mirrored, Main</text>
+<text x="537.75" y="477.5" font-family="sans-serif" font-size="14.516" fill="#202020">Back, cut 2 mirrored, Main</text>
+<text x="4.666" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">A</text>
+<text x="4.666" y="190.979" font-family="sans-serif" font-size="14.516" fill="#202020">B</text>
+<text x="4.666" y="265.979" font-family="sans-serif" font-size="14.516" fill="#202020">C</text>
+<text x="227.166" y="190.979" font-family="sans-serif" font-size="14.516" fill="#202020">D</text>
+<text x="199.166" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">E</text>
+<text x="14.266" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">F</text>
+<text x="93.916" y="265.979" font-family="sans-serif" font-size="14.516" fill="#202020">G</text>
+<text x="93.916" y="570.979" font-family="sans-serif" font-size="14.516" fill="#202020">H</text>
+<text x="93.916" y="970.979" font-family="sans-serif" font-size="14.516" fill="#202020">I</text>
+<text x="191.416" y="570.979" font-family="sans-serif" font-size="14.516" fill="#202020">J</text>
+<text x="-3.584" y="570.979" font-family="sans-serif" font-size="14.516" fill="#202020">K</text>
+<text x="181.416" y="970.979" font-family="sans-serif" font-size="14.516" fill="#202020">L</text>
+<text x="6.416" y="970.979" font-family="sans-serif" font-size="14.516" fill="#202020">M</text>
+<text x="-39.334" y="265.979" font-family="sans-serif" font-size="14.516" fill="#202020">N</text>
+<text x="619.666" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">O</text>
+<text x="619.666" y="190.979" font-family="sans-serif" font-size="14.516" fill="#202020">P</text>
+<text x="619.666" y="265.979" font-family="sans-serif" font-size="14.516" fill="#202020">Q</text>
+<text x="377.166" y="190.979" font-family="sans-serif" font-size="14.516" fill="#202020">R</text>
+<text x="405.166" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">S</text>
+<text x="596.266" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">T</text>
+<text x="596.266" y="-34.021" font-family="sans-serif" font-size="14.516" fill="#202020">U</text>
+<text x="520.416" y="265.979" font-family="sans-serif" font-size="14.516" fill="#202020">V</text>
+<text x="520.416" y="570.979" font-family="sans-serif" font-size="14.516" fill="#202020">W</text>
+<text x="520.416" y="970.979" font-family="sans-serif" font-size="14.516" fill="#202020">X</text>
+<text x="412.916" y="570.979" font-family="sans-serif" font-size="14.516" fill="#202020">Y</text>
+<text x="627.916" y="570.979" font-family="sans-serif" font-size="14.516" fill="#202020">Z</text>
+<text x="422.916" y="970.979" font-family="sans-serif" font-size="14.516" fill="#202020">AA</text>
+<text x="617.916" y="970.979" font-family="sans-serif" font-size="14.516" fill="#202020">AB</text>
+<text x="707.666" y="265.979" font-family="sans-serif" font-size="14.516" fill="#202020">AC</text>
+<text x="707.666" y="315.979" font-family="sans-serif" font-size="14.516" fill="#202020">AD</text>
+<text x="681.728" y="275.463" font-family="sans-serif" font-size="14.516" fill="#202020">AE</text>
+<text x="95.516" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">DartLeg</text>
+<text x="117.916" y="17.73" font-family="sans-serif" font-size="14.516" fill="#202020">DartLeg2</text>
+<text x="514.895" y="-23.376" font-family="sans-serif" font-size="14.516" fill="#202020">DartLeg3</text>
+<text x="486.537" y="7.085" font-family="sans-serif" font-size="14.516" fill="#202020">DartLeg4</text>
+<text x="39.261" y="17.73" font-family="sans-serif" font-size="14.516" fill="#202020">DartMid</text>
+<text x="106.716" y="80.979" font-family="sans-serif" font-size="14.516" fill="#202020">DartApex</text>
+<text x="80.778" y="70.979" font-family="sans-serif" font-size="14.516" fill="#202020">AF</text>
+<text x="424.958" y="-21.521" font-family="sans-serif" font-size="14.516" fill="#202020">DartMid2</text>
+<text x="516.282" y="97.465" font-family="sans-serif" font-size="14.516" fill="#202020">DartApex2</text>
+<text x="489.046" y="87.55" font-family="sans-serif" font-size="14.516" fill="#202020">AG</text>
+<text x="93.916" y="618.479" font-family="sans-serif" font-size="14.516" fill="#202020">Front_crease</text>
+<text x="-21.459" y="418.479" font-family="sans-serif" font-size="14.516" fill="#202020">Front_leg_line</text>
+<text x="520.416" y="618.479" font-family="sans-serif" font-size="14.516" fill="#202020">Back_crease</text>
+<text x="623.605" y="317.73" font-family="sans-serif" font-size="14.516" fill="#202020">Fork_line</text>
+<text x="550.517" y="423.221" font-family="sans-serif" font-size="14.516" fill="#202020">Back_leg_line</text>
+<text x="-79.224" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg_DartLeg2</text>
+<text x="300.205" y="6.343" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg3_DartLeg4</text>
+<text x="106.716" y="35.979" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartMid_DartApex</text>
+<text x="508.499" y="37.972" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartMid2_DartApex2</text>
+<text x="186.416" y="770.979" font-family="sans-serif" font-size="14.516" fill="#202020">Front_side_lower</text>
+<text x="1.416" y="770.979" font-family="sans-serif" font-size="14.516" fill="#202020">Front_inside_lower</text>
+<text x="93.916" y="997.73" font-family="sans-serif" font-size="14.516" fill="#202020">Front_hem</text>
+<text x="219.631" y="90.088" font-family="sans-serif" font-size="14.516" fill="#202020">Front_side_top</text>
+<text x="210.468" y="381.066" font-family="sans-serif" font-size="14.516" fill="#202020">Front_side_upper</text>
+<text x="-15.307" y="444.527" font-family="sans-serif" font-size="14.516" fill="#202020">Front_inside_upper</text>
+<text x="9.466" y="117.73" font-family="sans-serif" font-size="14.516" fill="#202020">Front_centre</text>
+<text x="-4.507" y="237.661" font-family="sans-serif" font-size="14.516" fill="#202020">Front_crotch</text>
+<text x="-49.422" y="17.73" font-family="sans-serif" font-size="14.516" fill="#202020">Front_waist</text>
+<text x="417.916" y="770.979" font-family="sans-serif" font-size="14.516" fill="#202020">Back_side_lower</text>
+<text x="622.916" y="770.979" font-family="sans-serif" font-size="14.516" fill="#202020">Back_inside_lower</text>
+<text x="520.416" y="997.73" font-family="sans-serif" font-size="14.516" fill="#202020">Back_hem</text>
+<text x="384.701" y="116.839" font-family="sans-serif" font-size="14.516" fill="#202020">Back_side_top</text>
+<text x="393.863" y="381.066" font-family="sans-serif" font-size="14.516" fill="#202020">Back_side_upper</text>
+<text x="507.253" y="447.539" font-family="sans-serif" font-size="14.516" fill="#202020">Back_inside_upper</text>
+<text x="607.966" y="78.479" font-family="sans-serif" font-size="14.516" fill="#202020">Back_centre</text>
+<text x="638.086" y="240.95" font-family="sans-serif" font-size="14.516" fill="#202020">Back_crotch</text>
+<text x="351.021" y="-14.021" font-family="sans-serif" font-size="14.516" fill="#202020">Back_waist</text>
+<text x="79.266" y="4.355" font-family="sans-serif" font-size="14.516" fill="#202020">Line_F_DartLeg</text>
+<text x="178.436" y="17.73" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg_E</text>
+<text x="182.916" y="-9.021" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg2_E</text>
+<text x="492.949" y="-7.129" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg3_S</text>
+<text x="579.992" y="-31.892" font-family="sans-serif" font-size="14.516" fill="#202020">Line_U_DartLeg3</text>
+<text x="354.5" y="15.601" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg4_S</text>
+<text x="101.116" y="62.73" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg_DartApex</text>
+<text x="-79.688" y="35.979" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartApex_DartLeg2</text>
+<text x="315.282" y="37.045" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartLeg3_DartApex2</text>
+<text x="301.102" y="65.651" font-family="sans-serif" font-size="14.516" fill="#202020">Line_DartApex2_DartLeg4</text>
+</svg>
