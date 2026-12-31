@@ -195,6 +195,8 @@ type
     // Tells the Cloud and Claude tabs whether they are open
     procedure ShowCloudTab;
     procedure SetUpAssistant(OnCloud: boolean);
+    procedure AskClaudeClick(Sender: TObject);
+    procedure AssistantSettingsClick(Sender: TObject);
     procedure AssistantThroughChanged(Sender: TObject);
     procedure SideTabChange(Sender: TObject);
     function CloudReady(Waiting: boolean): boolean;
@@ -566,6 +568,7 @@ begin
   FCommands.AddMenuItem(Group, FZoomAreaAction);
   Group.AddSeparator;
   FCommands.AddMenuItem(Group, FReloadAction);
+  AddAssistantItems(FCommands, AddMenu(rsMenuAssistance), @AskClaudeClick, @AssistantSettingsClick);
   Group := AddMenu(rsMenuHelp);
   FCommands.AddMenuItem(Group, FCommands.NewAction(rsMenuUserGuide, aiUserGuide, @UserGuideClick));
   FCommands.AddMenuItem(Group, FCommands.NewAction(Format(rsMenuAbout, [rsPublishTitle]), aiAbout, @AboutClick));
@@ -883,6 +886,19 @@ begin
     Connect
   else
     EditPreferences(Self, ptAssistants, @PreferencesApplied);
+end;
+
+// Opens the Claude tab with the cursor in the question. When there is none to
+// ask, the tab says how to set Claude up.
+procedure TPublishForm.AskClaudeClick(Sender: TObject);
+begin
+  FTabs.ActiveKey := CLAUDE_SECTION;
+  FAssistant.FocusQuestion;
+end;
+
+procedure TPublishForm.AssistantSettingsClick(Sender: TObject);
+begin
+  SetUpAssistant(False);
 end;
 
 // The other windows read it from the settings

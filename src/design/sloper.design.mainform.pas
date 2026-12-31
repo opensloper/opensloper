@@ -212,7 +212,7 @@ type
     procedure PreferencesApplied(const Preferences: TPreferences);
     procedure PreferencesClick(Sender: TObject);
     function Connect: boolean;
-    procedure AssistantKeyClick(Sender: TObject);
+    procedure AssistantSettingsClick(Sender: TObject);
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
     procedure StartAppLink(Data: PtrInt);
     procedure EditCutClick(Sender: TObject);
@@ -461,11 +461,8 @@ resourcestring
   rsLabelsAll = '&All (hold N)';
   rsLabelsNone = '&None';
   rsMenuTools = '&Tools';
-  // The Assistance menu: Claude in the side panel, with the user's key, and
-  // any MCP client through opensloper-cli serve --connect
-  rsMenuAssistance = '&Assistance';
-  rsMenuAssistanceAskClaude = 'Ask &Claude';
-  rsMenuAssistanceApiKey = 'Anthropic API &Key...';
+  // The Assistance menu's own items, for any MCP client through
+  // opensloper-cli serve --connect
   rsMenuAssistanceAllow = '&Allow Assistants to Connect';
   rsMenuAssistanceDisconnect = '&Disconnect Assistant';
   rsAssistantListening = 'An assistant can connect';
@@ -716,8 +713,8 @@ begin
   EditPreferencesOn(ptDesign);
 end;
 
-// The key is in Preferences, on the page for AI assistants
-procedure TMainForm.AssistantKeyClick(Sender: TObject);
+// What Claude uses, the key and the measurements are in Preferences
+procedure TMainForm.AssistantSettingsClick(Sender: TObject);
 begin
   EditPreferencesOn(ptAssistants);
 end;
@@ -1565,8 +1562,7 @@ begin
   MenuAssistance := TMenuItem.Create(MainMenu);
   MenuAssistance.Caption := rsMenuAssistance;
   MainMenu.Items.Insert(MainMenu.Items.IndexOf(MenuHelp), MenuAssistance);
-  MenuAction(rsMenuAssistanceAskClaude, @AskClaudeClick);
-  MenuAction(rsMenuAssistanceApiKey, @AssistantKeyClick);
+  AddAssistantItems(FCommands, MenuAssistance, @AskClaudeClick, @AssistantSettingsClick);
   MenuAssistance.Add(NewLine);
   FAutomationAction := MenuAction(rsMenuAssistanceAllow, @AutomationClick);
   FAutomationAction.AutoCheck := False;

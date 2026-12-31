@@ -108,6 +108,9 @@ The **Claude** tab lets you ask Claude to place the pieces in your own words:
 It uses your own Anthropic API key or a site that offers Claude, as the design
 app's Claude tab does (see [Asking Claude](../design/claude.md#setting-it-up)).
 
+- **Assistance → Ask Claude** opens the tab.
+- **Assistance → Assistant Settings…** is where you set the key.
+
 Claude places, turns, flips, aligns, freezes and strengthens pieces, guesses
 placements, attaches edges, takes the figure's arms away or gives them back
 and sets the gap, as you can on the tabs, and can look at the body and pieces as a picture. After
