@@ -18,6 +18,7 @@ export const BUNDLED_TOURS: readonly string[] = [
   'skirt-block',
   'bodice-block',
   'bodice-sleeve',
+  'trouser-block',
 ];
 
 // Where the progress is kept, as {name: {step, finished}}

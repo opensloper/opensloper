@@ -251,7 +251,8 @@ const
   TOUR_STEP_LINE_MAX = 80;
   // The bundled tours, by file name without TOUR_FILE_SUFFIX, in the order
   // the Tours dialog offers them; web/src/ui/toursDialog.ts lists the same
-  BUNDLED_TOURS: array[0..4] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve');
+  BUNDLED_TOURS: array[0..5] of string = ('tote-bag', 'card-wallet', 'skirt-block', 'bodice-block', 'bodice-sleeve',
+    'trouser-block');
   TOUR_FILE_SUFFIX = '.tour.json';
 
 resourcestring
