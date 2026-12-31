@@ -89,6 +89,7 @@ Outside the roadmap; each is taken up only when the core is solid or the communi
 | Multi-size output | Nested sizes on one sheet for published patterns, evaluating the pattern once per size, with a screen-only overlay for checking grading |
 | Scaled body figure | The measurements app's figure scaled to the entered values, so unusual proportions and typos stand out |
 | ISO 8559-1 check | Check catalogue definitions against the standard and add clause references |
+| Ellipse tool | Draws an ellipse as four points and four curves, with formulas from a centre and two radii, as the rectangle tool draws lines. For oval bag bases, hat crowns, pockets and cut-outs. Not a new kind of edge: curves already work with seams, notches, pieces and exports |
 | Spread tool | The chain of rotations for slash and spread in one step |
 | Fabric textures | Photos of the actual fabric for fills and in Blender; nap direction for layouts |
 | Leather hides | A hide's outline traced from a photo, with flaws to avoid: a sheet whose free space for nesting is its outline less its flaws |
