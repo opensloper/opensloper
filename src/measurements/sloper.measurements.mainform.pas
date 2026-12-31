@@ -38,6 +38,7 @@ type
     FDocument: TMeasurementDocument;
     FCatalogue: TCatalogue;
     FSide: TSideTabs;
+    FColumnSplitter: TSplitter;
     FCloudFiles: TCloudBrowser;
     FExamples: TExamplesPanel;
     // The file's opening and saving in cloud storage, and its part of the
@@ -189,6 +190,7 @@ type
     procedure CreateCloud;
     procedure ShowHost;
     procedure ShowCloudTab;
+    procedure SideCollapsedChange(Sender: TObject);
     procedure SideTabChange(Sender: TObject);
     procedure OpenCloudTab;
     procedure CloudOpening;
@@ -579,6 +581,12 @@ begin
   FSide.Parent := Self;
   FSide.Align := alRight;
   FSide.Width := SIDE_WIDTH;
+  // Both dock on the right, so the splitter goes just before the panel,
+  // between it and the table, as in the other apps
+  FColumnSplitter := TSplitter.Create(Self);
+  FColumnSplitter.Parent := Self;
+  FColumnSplitter.Align := alRight;
+  FColumnSplitter.Left := FSide.Left - FColumnSplitter.Width;
   FCloudFiles := TCloudBrowser.Create(Self);
   FCloudFiles.Parent := FSide.AddSection(CLOUD_SECTION, rsIconTabCloud, aiCloudTab);
   FCloudFiles.Align := alClient;
@@ -1446,12 +1454,21 @@ begin
   FCloudTab.OnName := @DisplayName;
   FWork := TWindowWork.Create(Self, baMeasurements, FCloud, FCloudTab);
   FSide.OnActiveChange := @SideTabChange;
-  FSide.OnCollapsedChange := @SideTabChange;
+  FSide.OnCollapsedChange := @SideCollapsedChange;
 end;
 
 procedure TMeasurementsForm.ShowHost;
 begin
   FCloudTab.SetHost(UserPreferences.HostAddress, MEASUREMENT_FILE_EXT);
+  ShowCloudTab;
+end;
+
+// Folded down to its icons, the panel cannot be dragged wider; opened out
+// again, the splitter goes back just before it
+procedure TMeasurementsForm.SideCollapsedChange(Sender: TObject);
+begin
+  FColumnSplitter.Visible := not FSide.Collapsed;
+  FColumnSplitter.Left := FSide.Left - FColumnSplitter.Width;
   ShowCloudTab;
 end;
 

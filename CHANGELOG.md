@@ -18,6 +18,7 @@ Changed, Fixed and Removed under each version.
 - A new tutorial, **A sleeve block**, drafts that sleeve step by step from the bodice block (#578).
 - That tutorial has a guided tour, in **Help → Tours…**, desktop and web. A tour can now start from a pattern: this one opens the bodice block with the example size table (#578).
 - A new example pattern, the **T-shirt**: a close, short-sleeved T-shirt for a stretch knit, with its neckband drafted from the neckline and how far the knit stretches. It has a drape on the body (#578).
+- In the desktop Measurements app, drag the splitter between the table and the side panel to make either wider, as in the other apps (#585).
 
 ## 0.16.0 — 2026-12-28
 
