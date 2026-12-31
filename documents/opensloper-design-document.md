@@ -268,7 +268,7 @@ Measurement files hold body measurements, and file and folder names often name t
 The rule is that **no name is sent beside the measurements** (measurements without a name are not personal data under Singapore's PDPA, which this was checked against):
 
 - **Files withheld.** The window's API servers (`WithholdsFiles` on `TApiServer`) name a pattern by its file name alone and the measurement file not at all, also inside error messages. `opensloper-cli serve` on its own gives full paths, since it opens only what its client names.
-- **Measurements kept back, if the user chooses.** Preferences → General → **Let AI assistants read the measurements** (on by default) turned off refuses `get_measurements` and `set_measurement` and leaves them out of the Claude tab's tools. Computed points and renders still derive from the measurements, which the note in Preferences says.
+- **Measurements kept back, if the user chooses.** Preferences → General → AI Assistants → **Let AI assistants read the measurements** (on by default) turned off refuses `get_measurements` and `set_measurement` and leaves them out of the Claude tab's tools. Computed points and renders still derive from the measurements, which the note in Preferences says.
 - **Said before it is sent.** Each Claude tab's opening text says what is sent and to whom, and the user guide has a Privacy section.
 
 A pattern's own text (a note reading "Jane Smith's bodice") is sent as written; the user guide says to keep names out of patterns Claude will read.

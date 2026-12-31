@@ -88,12 +88,12 @@ resourcestring
   rsThroughResets = 'It starts again %s.';
   rsThroughNoKey = 'There is no Anthropic API key.';
   rsThroughChooseKey = 'You can choose your own API key instead.';
-  rsThroughSetKey = 'You can use an Anthropic API key of your own instead, set in Edit → Preferences, General.';
+  rsThroughSetKey = 'You can use an Anthropic API key of your own instead, set in Edit → Preferences → General → AI Assistants.';
   rsThroughChooseHost = 'You can choose %s instead.';
   rsThroughAnthropic = 'Anthropic';
   rsThroughHostRecipient = '%s, and from there to Anthropic';
-  rsThroughSetUpKey = 'Claude needs your Anthropic API key. Set it in Edit → Preferences, General.';
-  rsThroughSetUpBoth = 'Claude needs your Anthropic API key, set in Edit → Preferences, General. Or sign in to %s, which offers Claude.';
+  rsThroughSetUpKey = 'Claude needs your Anthropic API key. Set it in Edit → Preferences → General → AI Assistants.';
+  rsThroughSetUpBoth = 'Claude needs your Anthropic API key, set in Edit → Preferences → General → AI Assistants. Or sign in to %s, which offers Claude.';
   rsThroughNeedsKey = 'To use your own key, type it in the box above.';
   rsThroughNeedsHost = 'To use a host that offers Claude, sign in to it under Cloud Storage.';
 

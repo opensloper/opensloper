@@ -1481,7 +1481,7 @@ begin
   if OnCloud then
     Connect
   else
-    EditPreferences(Self, ptGeneral, @PreferencesApplied);
+    EditPreferences(Self, ptAssistants, @PreferencesApplied);
 end;
 
 // The other windows read it from the settings

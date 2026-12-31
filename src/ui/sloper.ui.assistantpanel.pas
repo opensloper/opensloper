@@ -226,7 +226,7 @@ type
 resourcestring
   rsAssistantPrivacyShared = 'What goes to %s: your questions, the pattern''s names, formulas, values and drawings, ' +
     'and the measurement values, which Claude can also change. Folders and the measurement file''s name are never sent. ' +
-    'To keep the measurement values back, turn off "Let AI assistants read the measurements" in Edit → Preferences, General.';
+    'To keep the measurement values back, turn off "Let AI assistants read the measurements" in Edit → Preferences → General → AI Assistants.';
   rsAssistantPrivacyWithheld = 'What goes to %s: your questions and the pattern''s names, formulas, values and ' +
     'drawings. The measurement values are kept back, as set in Edit → Preferences, but the pattern''s sizes are worked ' +
     'out from them. Folders and the measurement file''s name are never sent.';
