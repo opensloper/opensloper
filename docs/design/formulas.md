@@ -104,6 +104,21 @@ nearest. Hover over a suggestion to see on the canvas where it would put the
 point. With Contextual labels, the canvas names the points and edges the
 suggestions in view read, such as `C` for `C.x`.
 
+## Between two points
+
+`distance(A, B)` is how far it is from point A to point B, and `direction(A, B)`
+is which way B is from A. There need not be an edge between them:
+
+```
+distance(Shoulder, Neck) / 2
+```
+
+- Write the points by name alone, with no `.x` or `.y`.
+- `distance` is a length in the pattern's unit.
+- `direction` is an angle, as a line's `.angle` is: 0 points right and 90 up.
+  Two points in the same place have no direction, so that is an error.
+- Variables cannot read the drawing, so they cannot use either.
+
 ## Conditions
 
 A formula can choose between two values. This gives 3 when the hip is more

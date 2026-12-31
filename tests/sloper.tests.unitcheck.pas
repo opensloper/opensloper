@@ -50,6 +50,7 @@ type
     procedure TestLengthFieldsLeftAlone;
     procedure TestComparing;
     procedure TestChoices;
+    procedure TestPointFunctions;
     procedure TestNewerFunctions;
     procedure TestNewObjectsToo;
     procedure TestLoadingIsNotChecked;
@@ -181,6 +182,15 @@ begin
   Taken('angle', 'floor(Hem.length / 5cm)');
   Taken('length', 'round(Hem.length, 5mm)');
   Taken('length', 'avg(Hem.length, 5cm) / PI');
+end;
+
+procedure TTestUnitCheck.TestPointFunctions;
+begin
+  Refused('angle', 'direction(A, B) + 5cm', Format(rsUnitCheckMixed, ['5cm']), 19);
+  Refused('value', 'max(distance(A, B), 5cm)', Format(rsUnitCheckNumber, ['5cm']), 21);
+  Taken('value', 'distance(A, B) / 1000mm');
+  Taken('angle', 'direction(A, B) + 90');
+  Taken('length', 'distance(A, B) + 2cm');
 end;
 
 procedure TTestUnitCheck.TestChoices;

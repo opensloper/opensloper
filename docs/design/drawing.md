@@ -199,6 +199,13 @@ bisect(Chest_line.angle, Side_line.angle + 180)
 
 The point stays on the bisector when the measurements move the lines.
 
+Without lines there, use the points: `direction(A, B)` is the direction from A
+to B. For a corner at A between B and C:
+
+```
+bisect(direction(A, B), direction(A, C))
+```
+
 ## Other operations
 
 | Command | Makes |

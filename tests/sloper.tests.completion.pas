@@ -43,6 +43,7 @@ type
     procedure TestLineHasAngle;
     procedure TestNodeProperties;
     procedure TestBareWordOffersEverything;
+    procedure TestPointArguments;
     procedure TestPrefixComesFirst;
     procedure TestEmptyWordOffersNothing;
     procedure TestExplicitOffersAll;
@@ -140,6 +141,17 @@ begin
   Text := '1 + Arm.node2.le';
   Completion := FormulaCompletion(FPattern, FPattern.FindObject('A'), Text, Length(Text), False);
   AssertEquals('1 + Arm.node2.lengthIn', ApplyCompletion(Text, Completion, 0, Caret));
+end;
+
+procedure TTestCompletion.TestPointArguments;
+begin
+  AssertEquals('points alone, with no dot', 'A Apex Waist', Names('distance(a'));
+  AssertEquals('the second', 'A Apex Waist', Names('2 * direction( A , a'));
+  AssertEquals('one of a repeat first', 'A Apex Waist', Names('distance(Dots[2], a'));
+  AssertEquals('after the call, anything', Names('a'), Names('distance(A, Apex) + a'));
+  AssertEquals('and in others', Names('a'), Names('max(1, a'));
+  AssertEquals('offered', 'direction( distance(', Names('di'));
+  AssertEquals('not to a variable', '', Names('dist', FPattern.Variables[0]));
 end;
 
 procedure TTestCompletion.TestBareWordOffersEverything;

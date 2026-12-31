@@ -59,6 +59,7 @@ type
     procedure TestOddSelectionAndNeedsRefused;
     procedure TestPastedStitchLineJoinsPiece;
     procedure TestSurvivesSaveAndLoad;
+    procedure TestDistanceReadsTheCopies;
   end;
 
 implementation
@@ -94,6 +95,24 @@ begin
   Done := PasteFragment(Pattern, Text, Result, Reason);
   AssertTrue('pastes: ' + Reason, Done);
   Pattern.Evaluate;
+end;
+
+procedure TTestFragment.TestDistanceReadsTheCopies;
+var
+  A, B, C: string;
+  Copied: TFragmentCopy;
+  Pasted: TPointObject;
+begin
+  Pt(FOther, 'A', 500, 500);
+  A := Pt(FPattern, 'A', 0, 0);
+  B := Pt(FPattern, 'B', 30, 40);
+  C := FPattern.AddFreePoint('C', 'distance(A, B)', '0').Key;
+  FPattern.Evaluate;
+  Copied := CopyFragment(FPattern, [A, B, C]);
+  Paste(FOther, Copied.Text);
+  Pasted := TPointObject(FOther.FindObject('C'));
+  AssertEquals('distance(A2, B)', FOther.FormulaText(Pasted, 'x'));
+  AssertTrue(Pasted.Message, Pasted.State = esValid);
 end;
 
 procedure TTestFragment.TestMapStoredFormula;

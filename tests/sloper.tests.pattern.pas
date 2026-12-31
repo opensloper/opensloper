@@ -52,6 +52,8 @@ type
     procedure TestCoincidentEndsAreInvalid;
     procedure TestForwardReference;
     procedure TestCycleThroughObjectsRefused;
+    procedure TestDistanceReadsItsPoints;
+    procedure TestDirectionAsALinesAngle;
     procedure TestSelfReferenceRefused;
     procedure TestFieldErrorRefusesAdd;
     procedure TestIdsSharedAndNeverReused;
@@ -305,6 +307,39 @@ begin
   AssertTrue(FPattern.LastError, FPattern.SetFormula(A, 'x', 'B.x + 5'));
   FPattern.Evaluate;
   AssertAt('A', A, 8, 0);
+end;
+
+// For order and circles, as a property is
+procedure TTestPattern.TestDistanceReadsItsPoints;
+var
+  A, B, C: TFreePoint;
+begin
+  A := FPattern.AddFreePoint('A', '0', '0');
+  B := FPattern.AddFreePoint('B', '3', '0');
+  C := FPattern.AddFreePoint('C', '0', '4');
+  // A, first in the list, reads later points
+  AssertTrue(FPattern.LastError, FPattern.SetFormula(A, 'x', 'distance(B, C)'));
+  AssertFalse('in a circle', FPattern.SetFormula(B, 'x', 'distance(A, C)'));
+  AssertEquals(Format(rsPatternCycle, ['B', 'A', 'A', 'B']), FPattern.LastError);
+  AssertFalse('itself', FPattern.SetFormula(C, 'x', 'direction(C, B)'));
+  AssertEquals(Format(rsPatternUsesItself, ['C']), FPattern.LastError);
+  FPattern.Evaluate;
+  AssertAt('A', A, 5, 0);
+  AssertTrue(FPattern.LastError, FPattern.SetFormula(C, 'y', '-3'));
+  FPattern.Evaluate;
+  AssertAt('follows', A, Sqrt(18), 0);
+end;
+
+procedure TTestPattern.TestDirectionAsALinesAngle;
+var
+  A, B, C: TFreePoint;
+begin
+  A := FPattern.AddFreePoint('A', '10', '10');
+  B := FPattern.AddFreePoint('B', '-20', '55');
+  FPattern.AddLine(A.Key, B.Key, erOutline, 'Hem');
+  C := FPattern.AddFreePoint('C', 'direction(A, B) - Hem.angle', 'distance(A, B) - Hem.length');
+  FPattern.Evaluate;
+  AssertAt('the same', C, 0, 0);
 end;
 
 procedure TTestPattern.TestCycleThroughObjectsRefused;
