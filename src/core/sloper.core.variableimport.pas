@@ -28,7 +28,7 @@ unit Sloper.Core.VariableImport;
 interface
 
 uses
-  SysUtils, Sloper.Core.Pattern;
+  SysUtils, Sloper.Core.Names, Sloper.Core.Pattern;
 
 type
   TVariableImport = record
@@ -38,6 +38,8 @@ type
     Kept: TStringArray;
     // Names this pattern already has with the same formula
     Same: TStringArray;
+    // Those added whose name in the other file is now a function's
+    Renamed: TRenamedNameArray;
   end;
 
 // Adds Source's variables whose names Pattern does not have, with new IDs.
@@ -73,6 +75,7 @@ var
   Items: TJSONArray;
   Variable, Existing: TVariable;
   Index, NextId: integer;
+  Item: TRenamedName;
 begin
   Imported := Default(TVariableImport);
   ErrorMessage := '';
@@ -104,6 +107,9 @@ begin
         AddText(Imported.Added, IntToStr(NextId));
         Inc(NextId);
         Items.Add(PatternVariableToJSON(Variable));
+        for Item in Source.Renamed do
+          if (Item.Kind = rnVariable) and SameName(Item.NewName, Variable.Name) then
+            Insert(Item, Imported.Renamed, Length(Imported.Renamed));
       end;
     end;
     // Variables read only variables and measurements, so every ID is mapped

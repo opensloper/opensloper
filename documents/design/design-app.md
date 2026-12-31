@@ -31,7 +31,15 @@ References are stored as IDs and shown as names, so renaming changes one field a
 
 **IDs** are positive integers from one counter per pattern, shared by every kind of object. The counter is saved as `nextId` and only goes up, so an ID is never reused, not after delete, undo, save or reopen; layouts and drapes refer to pieces by ID, and a reused one would quietly put another piece in its place. IDs are read as 32-bit integers up to `JSON_MAX_ID`; only a file made to sit at that limit gets the lowest free ID for a new object. Pasted and imported objects get fresh IDs. UUIDs were rejected: only needed across files, and they would make formulas long and unreadable. Measurements are referred to by key, so any file with the same keys works.
 
-**Name rules:** letters, digits and underscore, not starting with a digit (dashes and dots clash with formulas); function names and keywords reserved; case kept but compared case-insensitively; unique per namespace (draft objects, `#` variables, `@` measurements, materials). Automatic names count like spreadsheet columns (`A` … `Z`, `AA` …) and never contain digits, so a trailing number always means a copy. An edge is named after its ends (`Line_A_B`) unless named. Clashes from paste or import append the next free number (`A` → `A2`, a copy of `A2` is `A3`) and are reported. Undo and redo never fail or prompt.
+**Name rules:** letters, digits and underscore, not starting with a digit (dashes and dots clash with formulas); function names reserved, except as measurement keys; case kept but compared case-insensitively; unique per namespace (draft objects, `#` variables, `@` measurements, materials). Automatic names count like spreadsheet columns (`A` … `Z`, `AA` …) and never contain digits, so a trailing number always means a copy. An edge is named after its ends (`Line_A_B`) unless named. Clashes from paste or import append the next free number (`A` → `A2`, a copy of `A2` is `A3`) and are reported. Undo and redo never fail or prompt.
+
+**A new function takes a name away**, so a file may hold a name that is now reserved.
+
+- It is renamed as the pattern opens, to the next free number, as a copy is: `round` becomes `round2`. This is done to the file's data before anything is built, so a later `round2` in the file keeps its name.
+- Formulas hold IDs, so they keep working. The file changes only when it is saved.
+- `TPattern.Renamed` lists the names. The Design apps show them as the pattern opens, and `opensloper-cli check`, the API's `open` and importing variables report them. Publish and Drape only read the pattern, so they say nothing.
+- A copy's number skips a function's name too: the copy of `atan` is `atan3`.
+- A measurement key may be a function's name. It is always written with `@`, so `@round` cannot be taken for `round(...)`, and renaming it would break other patterns that use the file.
 
 A pattern keeps its objects by name (`Sloper.Core.NameIndex`), so a name is found, and the next free number given, without going through every object. Each object keeps its own name there up to date (`TDraftObject.Name`), so code that sets a name has nothing else to do.
 

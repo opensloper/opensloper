@@ -146,6 +146,7 @@ resourcestring
   rsPanelVariableFormula = 'Edit variable formula';
   rsPanelVariableDescription = 'Change variable description';
   rsPanelImportVariables = 'Import variables';
+  rsPanelImportRenamed = 'Functions in formulas now have these names, so they were changed: %s.';
   // Count, file name
   rsPanelImported = 'Imported %d variables from %s.';
   rsPanelImportedOne = 'Imported 1 variable from %s.';
@@ -251,8 +252,10 @@ begin
     Insert(Format(rsPanelImportKeptMany, [string.Join(', ', Imported.Kept)]), Lines, Length(Lines));
   if (Length(Imported.Added) = 0) and (Length(Imported.Same) > 0) then
     Insert(Format(rsPanelImportSame, [string.Join(', ', Imported.Same)]), Lines, Length(Lines));
+  if Length(Imported.Renamed) > 0 then
+    Insert(Format(rsPanelImportRenamed, [RenamedList(Imported.Renamed)]), Lines, Length(Lines));
   Message := string.Join(' ', Lines);
-  Warning := (Length(Imported.Kept) > 0) or (Length(Imported.Added) = 0);
+  Warning := (Length(Imported.Kept) > 0) or (Length(Imported.Renamed) > 0) or (Length(Imported.Added) = 0);
 end;
 
 function ImportVariablesStep(Document: TPatternDocument; const FileName: string; out Imported: TVariableImport;
@@ -580,7 +583,7 @@ begin
         Exit;
       end;
       NewName := Trim(Text);
-      if not CheckName(NewName, Reason) then
+      if not CheckKeyName(NewName, Reason) then
         Exit;
       Other := IndexOf(NewName);
       if ((Other >= 0) and (Other <> Index)) or (Assigned(MeasurementSet) and Assigned(MeasurementSet.Find(NewName))) then

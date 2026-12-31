@@ -92,7 +92,8 @@ implementation
 uses
   SysUtils, fpjson, ConsoleTools, Sloper.CLI.Arguments, Sloper.Docs.Reference, Sloper.Docs.Tours, Sloper.Core.Version, Sloper.Core.JSON,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Transform,
-  Sloper.Core.PatternCheck, Sloper.Core.Settings, Sloper.Output.DraftSVG, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Core.PatternSources,
+  Sloper.Core.Names, Sloper.Core.PatternCheck, Sloper.Core.Settings, Sloper.Output.DraftSVG, Sloper.Output.DraftPNG,
+  Sloper.Output.Layout, Sloper.Core.PatternSources,
   Sloper.Output.LayoutExport, Sloper.Output.Packing, Sloper.Core.Mesher, Sloper.Core.DrapeFile, Sloper.Output.DrapeExport,
   Sloper.Output.BlenderRun, Sloper.Core.AppPaths,
   Sloper.Output.MaterialNeeded, Sloper.API.MCP, Sloper.API.Connection,
@@ -174,6 +175,8 @@ begin
 
     Pattern.Evaluate;
     Problems := PatternProblems(Pattern, BlockedCount);
+    if not AsJSON and (Length(Pattern.Renamed) > 0) then
+      WriteLn(CliOut^, RenamedMessage(Pattern.Renamed));
     if AsJSON then
     begin
       Report := PatternReport(Pattern, ExtractFileName(PatternFile), ExtractFileName(MeasurementPath));

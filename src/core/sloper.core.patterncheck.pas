@@ -26,7 +26,7 @@ unit Sloper.Core.PatternCheck;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Core.EvalTypes, Sloper.Core.Pattern;
+  SysUtils, fpjson, Sloper.Core.EvalTypes, Sloper.Core.Names, Sloper.Core.Pattern;
 
 type
   // A problem in plain words, and the object it is about
@@ -60,6 +60,8 @@ function PatternProblemList(Pattern: TPattern; out BlockedCount: integer): TPatt
 // areas and perimeter (pieces), or side lengths (seams), with its state; failing ones have a message instead of values.
 // PatternName and MeasurementName are written as given. The caller frees it.
 function PatternReport(Pattern: TPattern; const PatternName, MeasurementName: string): TJSONObject;
+// Names changed as the file was read, each with its kind, for the API and the report
+function RenamedToJSON(const Renamed: TRenamedNameArray): TJSONArray;
 
 resourcestring
   rsCheckProblem = '%s (%s): %s';
@@ -90,6 +92,7 @@ const
   // finer than drafting needs, and it keeps reports readable and stable
   REPORT_DECIMALS = 6;
   SEAM_FORMAT = '0.#';
+  RENAMED_KIND_NAMES: array[TRenamedKind] of string = ('object', 'variable', 'material');
 
 function StateName(State: TEvalState): string;
 begin
@@ -348,6 +351,15 @@ begin
   end;
 end;
 
+function RenamedToJSON(const Renamed: TRenamedNameArray): TJSONArray;
+var
+  Item: TRenamedName;
+begin
+  Result := TJSONArray.Create;
+  for Item in Renamed do
+    Result.Add(TJSONObject.Create(['kind', RENAMED_KIND_NAMES[Item.Kind], 'name', Item.OldName, 'newName', Item.NewName]));
+end;
+
 function PatternReport(Pattern: TPattern; const PatternName, MeasurementName: string): TJSONObject;
 var
   List: TJSONArray;
@@ -360,6 +372,8 @@ begin
   try
     Result.Add('pattern', PatternName);
     Result.Add('measurements', MeasurementName);
+    if Length(Pattern.Renamed) > 0 then
+      Result.Add('renamed', RenamedToJSON(Pattern.Renamed));
     List := TJSONArray.Create;
     Result.Add('variables', List);
     for Index := 0 to Pattern.VariableCount - 1 do

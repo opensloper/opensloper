@@ -43,7 +43,7 @@ Opens a pattern, optionally with another measurement file and a size. A pattern 
 | `measurements` | text |  | A measurement file to use in place of the one the pattern names |
 | `size` | text |  | The size to use from a size table |
 
-Returns: The pattern's file, measurement file and `measurementsFile`, the name the pattern records for it, relative to the pattern's folder; its unit, object and variable counts, and whether it is modified.
+Returns: As `use_measurements` gives. When functions in formulas have since taken names the file uses, also `renamed`, each with its `kind` (`object`, `variable` or `material`), `name` and `newName`, and a `message` for the user.
 
 ### `save`
 
@@ -227,7 +227,7 @@ Imports the variables of another pattern file, as one undo step. A variable whos
 | `path` | text |  | The other pattern file (.sloper); give this or text |
 | `text` | text |  | The other pattern file's contents, in place of a path |
 
-Returns: `variables`, those added, each as `get_object` gives it; `kept`, the names this pattern has with another formula; `same`, those it has with the same formula.
+Returns: `variables`, those added, each as `get_object` gives it; `kept`, the names this pattern has with another formula; `same`, those it has with the same formula; and, when functions in formulas have since taken names the file uses, `renamed`, as `open` gives it, for those added.
 
 ## Drafting
 

@@ -222,9 +222,9 @@ class OpenSloper:
             size: The size to use from a size table.
 
         Returns:
-            The pattern's file, measurement file and `measurementsFile`, the name the pattern
-            records for it, relative to the pattern's folder; its unit, object and variable counts,
-            and whether it is modified.
+            As `use_measurements` gives. When functions in formulas have since taken names the file
+            uses, also `renamed`, each with its `kind` (`object`, `variable` or `material`), `name`
+            and `newName`, and a `message` for the user.
         """
         return self._send("open", {
             "path": path,
@@ -511,7 +511,9 @@ class OpenSloper:
 
         Returns:
             `variables`, those added, each as `get_object` gives it; `kept`, the names this pattern
-            has with another formula; `same`, those it has with the same formula.
+            has with another formula; `same`, those it has with the same formula; and, when
+            functions in formulas have since taken names the file uses, `renamed`, as `open` gives
+            it, for those added.
         """
         return self._send("import_variables", {
             "path": path,

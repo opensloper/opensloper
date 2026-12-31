@@ -130,6 +130,9 @@ function TNameIndex.TakenByOther(const Name: string; Own: TObject): boolean;
 var
   Holder: TObject;
 begin
+  // A function's name is no one's: the copy of atan is atan3, as atan2 is one
+  if IsReservedName(Name) then
+    Exit(True);
   for Holder in Find(Name) do
     if Holder <> Own then
       Exit(True);

@@ -349,7 +349,7 @@ function TMeasurementSet.CheckKey(const Key: string; Exclude: TMeasurement;
 var
   Existing: TMeasurement;
 begin
-  if not CheckName(Key, ErrorMessage) then
+  if not CheckKeyName(Key, ErrorMessage) then
     Exit(False);
   Existing := Find(Key);
   if Assigned(Existing) and (Existing <> Exclude) then
