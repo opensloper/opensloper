@@ -1,0 +1,193 @@
+# Importing Seamly2D patterns
+
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #599), not built. The formulas it needs are built: see [Design app](design-app.md).
+
+A user opens a Seamly2D pattern (`.sm2d`, or the older `.val`) and gets an OpenSloper pattern that still follows the measurements. Nothing is flattened to fixed coordinates. What cannot be carried over is listed.
+
+- [What the patterns use](#what-the-patterns-use)
+- [Decisions](#decisions)
+- [Drawing tools](#drawing-tools)
+- [Formulas](#formulas)
+- [Names](#names)
+- [Measurements](#measurements)
+- [Pieces](#pieces)
+- [The report](#the-report)
+- [Where the code goes](#where-the-code-goes)
+- [Testing](#testing)
+- [Steps](#steps)
+
+## What the patterns use
+
+Counted in the 54 readable patterns in Seamly2D's repository. They are samples and test files, so real patterns may differ.
+
+| | |
+| --- | --- |
+| File versions | 0.2.0 to 0.7.4, 23 of them 0.2.4 |
+| Size | 78 drawn objects in the middle one, 348 in the largest |
+| Tools | 48 patterns use only tools in the first table below |
+| Pieces | 235, in 45 patterns |
+| Draft blocks | More than one in 28 patterns |
+| Measurement file | Named by 44: 27 individual, 17 multi-size |
+
+## Decisions
+
+| Question | Decision | Why |
+| --- | --- | --- |
+| What the result is | A new pattern with no file name, so Save asks where | The Seamly2D file is never written to |
+| One thing that cannot be mapped | It is left out with what is built on it, and listed. The rest is imported | Most of a pattern is worth having |
+| A file that cannot be read | Refused, with nothing changed | As a measurement file is |
+| Points Seamly2D places from pairs of points | Construction lines are added where no line is drawn | Our crossings and feet are on edges |
+| Several draft blocks | One draft. Each block keeps its place | We have one canvas |
+| Exporting to Seamly2D | Not planned | Our features have no match there |
+| Patterns from Valentina | Read up to the version the two programs share. A later one is refused, saying so | Valentina's format has moved on since |
+
+## Drawing tools
+
+Every tool maps to operations we have. The number is how often it is used.
+
+| Seamly2D tool | Used | Ours |
+| --- | --- | --- |
+| `alongLine` | 1,209 | Point between points by ratio, when the length is a share of the line. Otherwise an offset at `direction(A, B)`, which may go past the ends, as theirs may |
+| `line` | 1,043 | Line |
+| `endLine` | 992 | Offset point, polar |
+| `normal` | 432 | Offset at `direction(A, B) + 90`, plus its own angle |
+| `simple` curve | 152 | Curve. Each handle is `distance(A, B) * 0.3905` times its two factors |
+| `simpleInteractive` curve | 97 | Curve, angles and lengths as they are |
+| `pointOfIntersection`, `intersectXY` | 172 | Free point at `A.x`, `B.y` |
+| `path`, `pathInteractive` | 144 | Curve path |
+| `single` | 110 | Free point |
+| `lineIntersect` | 102 | Intersection, both edges extended |
+| `cutSpline`, `cutSplinePath`, `cutArc` | 106 | Point along the edge, and its two split parts |
+| `curveIntersectAxis`, `lineIntersectAxis` | 75 | Point projected at an angle |
+| `height` | 36 | Point projected square to the edge |
+| `cubicBezier`, `cubicBezierPath` | 25 | Curve or curve path, its handles read from the control points with `distance` and `direction` |
+| `bisector` | 19 | Offset at `bisect(direction(B, A), direction(B, C))` |
+| `pointOfContact`, `shoulder` | 33 | Circle and edge, extended |
+| `rotation`, `moving`, `flippingByLine`, `flippingByAxis` | 22 | Rotate, move, mirror, with the same suffix |
+| `simple` arc, `arcWithLength` | 19 | Arc. The second's end angle is worked out from its length |
+| `pointOfIntersectionCircles`, `pointOfIntersectionArcs` | 5 | Circle and circle; intersection |
+
+These are rare, and need several objects each:
+
+| Seamly2D tool | Used | Ours |
+| --- | --- | --- |
+| `triangle` | 5 | The circle on the two points as diameter, crossing the axis |
+| `trueDarts` | 2 | One base point turned about the dart's tip, a crossing, and the crossing turned back |
+| `pointFromCircleAndTangent`, `pointFromArcAndTangent` | 3 | Circle and circle, the second circle having the point and the centre as its diameter |
+| `pointOfIntersectionCurves` | 1 | Intersection |
+| `elArc` | 1 | Not carried over: we have no ellipse |
+
+Rules for all of them:
+
+- **A line drawn with a point** (`typeLine`) becomes a construction line. With `none`, no line is made.
+- **Which crossing.** Where there are two, Seamly2D picks by a rule, such as the nearest. The import works the pattern out as it goes, and sets `pick` to the crossing that rule gives at the values now.
+- **Two points in one place** have no direction. A point placed from them is an error in ours, where Seamly2D puts it somewhere. It is listed.
+- **Line colours, widths and styles** are left out.
+
+## Formulas
+
+The formulas are read as Seamly2D reads them and written in ours. They are never copied as they are: `sin(30)` is valid in both and means different things.
+
+| Seamly2D | Ours |
+| --- | --- |
+| `waist_circ`, `@custom` | `@waist_circumference`, `@custom` |
+| `#ease` | `#ease` |
+| `Line_A_B`, `AngleLine_A_B` | `distance(A, B)`, `direction(A, B)` |
+| `CurrentLength` | `distance` of the line's two points. All 86 uses are in `alongLine`; `CurrentLength / 2` becomes the ratio 0.5 |
+| `Spl_A_B`, `SplPath_A_B`, `Arc_A` | The edge's `.length` |
+| `Angle1Spl_A_B`, `RadiusArc_A` and the like | The edge's `.angle1`, `.angle2`, `.radius` |
+| `C1LengthSpl_A_B` | The curve's handle length formula, written out: ours has no such property |
+| `sinD(x)`, `asinD(x)` | `sin(x)`, `asin(x)` |
+| `sin(x)`, `atan(x)`, in radians | `sin(x * 180 / PI)`, `atan(x) * PI / 180` |
+| `fmod`, `rint` | `mod`, `round`. They differ from ours for negative numbers |
+| `log2`, the hyperbolic functions, `degTorad`, `radTodeg`, `_e` | Written out with `ln`, `exp` and `PI` |
+
+- A number is in the pattern's unit in both programs, and we have the same units: mm, cm and in.
+- Seamly2D's variables (increments) read only measurements and other variables, as ours do.
+- `height` is a measurement in some files and the size table's own height in others. Fourteen patterns read it.
+
+## Names
+
+Ours are letters, digits and underscore, and `a` is the same as `A`. Three things need changing:
+
+| Problem | In | What happens |
+| --- | --- | --- |
+| Letters we do not allow, such as Cyrillic or `ä` | 21 patterns, 18 of them with Cyrillic | Written in Latin letters: `ä` becomes `a`, `Ш` becomes `Sh` |
+| The same name in two draft blocks | 12 patterns | The second takes the next free number |
+| `a` and `A` both used | 2 patterns | The same |
+
+- Writing names in Latin letters is for now. Allowing any alphabet belongs with translating the apps (see [Open items](open-items.md)), and the import then keeps such names as they are.
+- A letter with no Latin match gives the next automatic name.
+- Names of functions and `PI` are numbered as when any pattern opens.
+- Formulas hold IDs, so a changed name breaks nothing.
+- A curve is given its Seamly2D name, `Spl_A_B`, so the user finds it.
+
+## Measurements
+
+- A key is translated with the catalogue, by the same code that imports a measurement file, so the two always agree.
+- When the measurement file the pattern names is beside it, the import offers to convert it too and saves it where the user chooses. In the web app the user is asked for it.
+- Without it the pattern still opens. Its measurements are listed as missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, and the report says so.
+
+## Pieces
+
+A Seamly2D piece lists points and curves, in order round it.
+
+| Seamly2D | Ours |
+| --- | --- |
+| Two points in a row | The line between them. 434 of about 1,100 such sides are not drawn, so an outline line is added |
+| A curve | The edge, reversed when it is marked so |
+| Part of a cut curve | The split part |
+| Seam allowance width | The piece's allowance, or none when it is turned off |
+| Width before and after a node | The edge's own allowance. An edge with two different widths takes the first, and is listed |
+| Notch on a node | Notch at the point. Its shape is ours |
+| Grainline, when shown | Grainline at its angle |
+| Internal paths | Marking lines |
+| Quantity, material | Cut count, and a material named as theirs: fabric, lining, interfacing, interlining |
+| On fold | Listed, for the user to choose the fold edge |
+| Labels, letter, place in the layout | Left out |
+
+- Edges round a piece are outlines, and other edges construction.
+- A piece whose outline does not close is not made. Its edges stay.
+- United pieces are not made, as their outline is not in the drawing. The pieces they came from are.
+
+## The report
+
+The import ends with a report, in the form the measurement import has. It lists:
+
+- names changed, old and new
+- what was left out, and why
+- what the user should check: crossings chosen without measurements, a fold to set, points in one place
+- objects that are in error once evaluated
+
+## Where the code goes
+
+| Unit | What it does |
+| --- | --- |
+| `Sloper.Core.SeamlyFormula` | One formula from theirs to ours |
+| `Sloper.Core.SeamlyNames` | Names in Latin letters, made unique |
+| `Sloper.Core.SeamlyPattern` | Reads the file and builds the pattern |
+| `Sloper.Core.SeamlyFormat` | As now, sharing its XML reading and its key translation |
+
+- **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are.
+- **Desktop and web:** **Import Seamly2D Pattern…**, in the File menu and the web app's menu.
+- **CLI:** `opensloper-cli import PATTERN --output NAME.sloper`, which prints the report.
+- **API:** `import_pattern`, from a path or text.
+
+## Testing
+
+- A small file of our own for each tool, with coordinates worked out from the tool's definition.
+- Whole patterns, compared with what Seamly2D itself exports. Its samples are not copied into our repository, as their authors and terms are not stated. They are checked by hand.
+- Broken, huge and hostile files.
+
+## Steps
+
+Each is one pull request.
+
+1. Formulas and names, with their tests. Nothing to see yet.
+2. Points and lines, measurements, the report, and the CLI and API. Something to try.
+3. Curves, cuts, arcs and transforms.
+4. Pieces.
+5. The rare tools.
+6. The desktop app.
+7. The web app.
+8. The user guide.
