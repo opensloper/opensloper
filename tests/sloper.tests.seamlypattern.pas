@@ -24,7 +24,8 @@ unit Sloper.Tests.SeamlyPattern;
 interface
 
 uses
-  Classes, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.SeamlyFormula, Sloper.Core.SeamlyNames;
+  Classes, SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.SeamlyFormula, Sloper.Core.SeamlyNames,
+  Sloper.Core.SeamlyPattern, Sloper.Core.Catalogue, Sloper.Core.Measurements, Sloper.Core.SeamlyFormat;
 
 type
   // Points A, a and A_1, the increments ease and size, the curve Spl_A_a and
@@ -93,10 +94,76 @@ type
     procedure TestManyOfOneName;
   end;
 
+  // Each small pattern has points at coordinates worked out from what the tool
+  // is defined to do
+  TTestSeamlyPattern = class(TPatternTestCase)
+  private
+    FCatalogue: TCatalogue;
+    FSet: TMeasurementSet;
+    FReport: TSeamlyPatternReport;
+    FMeasured: TImportReport;
+    // A pattern file in mm with one block, Front, drawn by Calculation
+    function FileOf(const Calculation: string; const AVersion: string = '0.7.4'; const AUnit: string = 'mm';
+      const Increments: string = ''; const MeasurementFile: string = ''): string;
+    // A tool's element. Numbered gives each its ID, from 1, as they are drawn
+    function Tool(const Kind, Name, Attributes: string): string;
+    function single(const Name: string; X, Y: integer): string;
+    function Numbered(const Text: string): string;
+    procedure Import(const Text: string);
+    procedure ImportCalculation(const Calculation: string);
+    procedure CheckRefused(const Text, Reason: string);
+    procedure CheckLines(const What: string; const Expected: array of string; const Actual: TStringArray);
+    procedure CheckPoint(const Name: string; X, Y: double);
+    function LineCount: integer;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestSinglePoints;
+    procedure TestUnits;
+    procedure TestEndLine;
+    procedure TestAlongLine;
+    procedure TestAlongLineShares;
+    procedure TestNormal;
+    procedure TestBisector;
+    procedure TestIntersectXY;
+    procedure TestLineIntersect;
+    procedure TestLineIntersectAxis;
+    procedure TestHeight;
+    procedure TestPointOfContact;
+    procedure TestPointOfContactHalfway;
+    procedure TestShoulder;
+    procedure TestShoulderNotReached;
+    procedure TestCircles;
+    // One line between two points, however many tools need it
+    procedure TestLines;
+    procedure TestLineNameGivesWay;
+    procedure TestVariables;
+    procedure TestMeasurements;
+    // In any alphabet, a name comes to the same key in both imports
+    procedure TestMeasurementsInOtherAlphabets;
+    procedure TestMeasurementsWithOneKey;
+    procedure TestMissingMeasurements;
+    procedure TestTableHeight;
+    procedure TestCrossingWithoutMeasurements;
+    procedure TestLeftOutWithWhatIsBuiltOnIt;
+    procedure TestBadFormula;
+    procedure TestRepeatedNames;
+    procedure TestLeftOutNameIsNotAnEarlierOne;
+    procedure TestSamePointTwice;
+    procedure TestProblems;
+    procedure TestNotesAndPieces;
+    procedure TestSavesAndLoads;
+    procedure TestRefusedFiles;
+    procedure TestValentina;
+    procedure TestHostileFiles;
+  end;
+
 implementation
 
 uses
-  SysUtils, Math, Sloper.Core.FileLimits, Sloper.Core.Formula, Sloper.Core.Names, Sloper.Tests.Formula;
+  Math, Sloper.Core.FileLimits, Sloper.Core.Formula, Sloper.Core.Names, Sloper.Core.AppPaths, Sloper.Core.Draft, Sloper.Core.Units,
+  Sloper.Core.PatternFile, Sloper.Core.SeamlyXML, Sloper.Tests.Formula;
 
 const
   VALUE_NAMES: array[TSeamlyCurveValue] of string = ('length', 'angle1', 'angle2', 'length1', 'length2', 'radius', 'radius1',
@@ -525,8 +592,507 @@ begin
   AssertEquals(NumberedName('Sh', OBJECTS_MAX_ITEMS), Names[High(Names)]);
 end;
 
+{ TTestSeamlyPattern }
+
+const
+  ID_MARK = 'id="?"';
+
+procedure TTestSeamlyPattern.SetUp;
+var
+  Err: string;
+begin
+  inherited SetUp;
+  FCatalogue := TCatalogue.Create;
+  AssertTrue(FCatalogue.LoadFromFile(TAppPaths.CatalogueFile, Err));
+  FSet := TMeasurementSet.Create;
+end;
+
+procedure TTestSeamlyPattern.TearDown;
+begin
+  // The pattern reads the set, so it goes first
+  inherited TearDown;
+  FreeAndNil(FSet);
+  FreeAndNil(FCatalogue);
+end;
+
+function TTestSeamlyPattern.FileOf(const Calculation, AVersion, AUnit, Increments, MeasurementFile: string): string;
+begin
+  Result := Format('<?xml version="1.0" encoding="UTF-8"?><pattern><!--Pattern created with Seamly2D.--><version>%s</version>' +
+    '<unit>%s</unit><description/><notes/><measurements>%s</measurements><increments>%s</increments>' +
+    '<draftBlock name="Front"><calculation>%s</calculation><modeling/><pieces/></draftBlock></pattern>',
+    [AVersion, AUnit, MeasurementFile, Increments, Calculation]);
+end;
+
+function TTestSeamlyPattern.Tool(const Kind, Name, Attributes: string): string;
+begin
+  Result := Format('<point ' + ID_MARK + ' type="%s" name="%s" mx="0.1" my="0.2" %s/>', [Kind, Name, Attributes]);
+end;
+
+function TTestSeamlyPattern.Numbered(const Text: string): string;
+var
+  Parts: TStringArray;
+  Index: integer;
+begin
+  Parts := Text.Split([ID_MARK]);
+  Result := '';
+  for Index := 0 to High(Parts) do
+  begin
+    if Index > 0 then
+      Result := Result + Format('id="%d"', [Index]);
+    Result := Result + Parts[Index];
+  end;
+end;
+
+function TTestSeamlyPattern.single(const Name: string; X, Y: integer): string;
+begin
+  Result := Tool('single', Name, Format('x="%d" y="%d"', [X, Y]));
+end;
+
+procedure TTestSeamlyPattern.Import(const Text: string);
+var
+  Err: string;
+begin
+  if not ImportSeamlyPattern(Numbered(Text), FCatalogue, FPattern, FReport, Err) then
+    Fail(Err);
+end;
+
+procedure TTestSeamlyPattern.ImportCalculation(const Calculation: string);
+begin
+  Import(FileOf(Calculation));
+  CheckLines('left out', [], FReport.LeftOut);
+  CheckLines('problems', [], FReport.Problems);
+end;
+
+procedure TTestSeamlyPattern.CheckRefused(const Text, Reason: string);
+var
+  Err: string;
+begin
+  Check(FPattern.AddFreePoint('Before', '0', '0'));
+  AssertFalse(ImportSeamlyPattern(Numbered(Text), FCatalogue, FPattern, FReport, Err));
+  AssertTrue(Err, Pos(Reason, Err) > 0);
+  AssertEquals('objects', 0, FPattern.ObjectCount);
+end;
+
+procedure TTestSeamlyPattern.CheckLines(const What: string; const Expected: array of string; const Actual: TStringArray);
+var
+  Wanted: TStringArray;
+  Index: integer;
+begin
+  Wanted := nil;
+  SetLength(Wanted, Length(Expected));
+  for Index := 0 to High(Expected) do
+    Wanted[Index] := Expected[Index];
+  AssertEquals(What, string.Join(LineEnding, Wanted), string.Join(LineEnding, Actual));
+end;
+
+procedure TTestSeamlyPattern.CheckPoint(const Name: string; X, Y: double);
+begin
+  AssertTrue(Name + ' is a point', FPattern.FindObject(Name) is TPointObject);
+  AssertAt(Name, TPointObject(FPattern.FindObject(Name)), X, Y);
+end;
+
+function TTestSeamlyPattern.LineCount: integer;
+var
+  Index: integer;
+begin
+  Result := 0;
+  for Index := 0 to FPattern.ObjectCount - 1 do
+    if FPattern.Objects[Index] is TLineObject then
+      Inc(Result);
+end;
+
+procedure TTestSeamlyPattern.TestSinglePoints;
+begin
+  ImportCalculation(Tool('single', 'A', 'x="0.79375" y="-1.05833"') + Tool('sing le', 'B', 'x="5" y="6"'));
+  CheckPoint('A', 0.79375, -1.05833);
+  CheckPoint('B', 5, 6);
+  AssertEquals('mm', Ord(muMillimetre), Ord(FPattern.Units));
+end;
+
+procedure TTestSeamlyPattern.TestUnits;
+begin
+  Import(FileOf(single('A', 10, 20), '0.7.4', 'cm'));
+  CheckPoint('A', 100, 200);
+  Import(FileOf(single('A', 10, 20), '0.7.4', 'inch'));
+  CheckPoint('A', 254, 508);
+  CheckRefused(FileOf('', '0.7.4', 'px'), Format(rsSeamlyBadUnit, ['px']));
+end;
+
+procedure TTestSeamlyPattern.TestEndLine;
+begin
+  ImportCalculation(single('A', 0, 0) + Tool('endLine', 'B', 'basePoint="1" length="50" angle="90" lineType="solidLine"') +
+    Tool('endLine', 'C', 'basePoint="2" length="Line_A_B / 2" angle="AngleLine_A_B - 90" lineType="none"'));
+  CheckPoint('B', 0, -50);
+  CheckPoint('C', 25, -50);
+  AssertEquals('only the line that is drawn', 1, LineCount);
+end;
+
+// Past either end of the line too
+procedure TTestSeamlyPattern.TestAlongLine;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) +
+    Tool('alongLine', 'C', 'firstPoint="1" secondPoint="2" length="CurrentLength + 10" typeLine="none"') +
+    Tool('alongLine', 'D', 'firstPoint="2" secondPoint="1" length="30" typeLine="hair"') +
+    Tool('alongLine', 'E', 'firstPoint="1" secondPoint="2" length="-5" typeLine="none"') +
+    Tool('alongLine', 'F', 'firstPoint="1" secondPoint="2" length="CurrentLength * 2" typeLine="none"'));
+  CheckPoint('C', 110, 0);
+  CheckPoint('D', 70, 0);
+  CheckPoint('E', -5, 0);
+  CheckPoint('F', 200, 0);
+  AssertEquals('B to D', 1, LineCount);
+end;
+
+// A share of the line stays one when its ends move, even onto each other
+procedure TTestSeamlyPattern.TestAlongLineShares;
+const
+  SHARES: array[0..7] of string = ('CurrentLength / 2', 'CurrentLength*0.25', '0.25 * CurrentLength', 'Line_A_B / 4', 'Line_B_A * 1',
+    'CurrentLength', '0.5*(CurrentLength)', 'CurrentLength / 2 + 1');
+  PLACES: array[0..7] of double = (50, 25, 25, 25, 100, 100, 50, 51);
+var
+  Drawing: string;
+  Index: integer;
+begin
+  Drawing := single('A', 0, 0) + single('B', 100, 0);
+  for Index := 0 to High(SHARES) do
+    Drawing := Drawing + Tool('alongLine', 'C' + IntToStr(Index), Format('firstPoint="1" secondPoint="2" length="%s" lineType="none"', [SHARES[Index]]));
+  ImportCalculation(Drawing);
+  for Index := 0 to High(SHARES) do
+  begin
+    CheckPoint('C' + IntToStr(Index), PLACES[Index], 0);
+    AssertEquals(SHARES[Index], Index < 6, FPattern.FindObject('C' + IntToStr(Index)) is TBetweenPoint);
+  end;
+end;
+
+procedure TTestSeamlyPattern.TestNormal;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) +
+    Tool('normal', 'C', 'firstPoint="1" secondPoint="2" length="30" angle="0" lineType="none"') +
+    Tool('normal', 'D', 'firstPoint="1" secondPoint="2" length="30" angle="90" lineType="none"') +
+    Tool('normal', 'E', 'firstPoint="1" secondPoint="2" length="30" angle="-90" lineType="solidLine"'));
+  CheckPoint('C', 0, -30);
+  CheckPoint('D', -30, 0);
+  CheckPoint('E', 30, 0);
+  AssertEquals(1, LineCount);
+end;
+
+procedure TTestSeamlyPattern.TestBisector;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 0, -100) +
+    Tool('bisector', 'D', 'firstPoint="2" secondPoint="1" thirdPoint="3" length="10" lineType="none"') +
+    Tool('bisector', 'E', 'firstPoint="3" secondPoint="1" thirdPoint="2" length="10" lineType="none"'));
+  CheckPoint('D', 7.07107, -7.07107);
+  CheckPoint('E', 7.07107, -7.07107);
+end;
+
+procedure TTestSeamlyPattern.TestIntersectXY;
+begin
+  ImportCalculation(single('A', 10, 0) + single('B', 50, 80) + Tool('pointOfIntersection', 'C', 'firstPoint="1" secondPoint="2"') +
+    Tool('intersectXY', 'D', 'firstPoint="2" secondPoint="1" lineType="dashLine"'));
+  CheckPoint('C', 10, 80);
+  CheckPoint('D', 50, 0);
+  AssertEquals('both of the second one''s', 2, LineCount);
+end;
+
+// Where the lines cross when they are made longer, too
+procedure TTestSeamlyPattern.TestLineIntersect;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 30, 10) + single('D', 30, 20) +
+    Tool('lineIntersect', 'E', 'p1Line1="1" p2Line1="2" p1Line2="3" p2Line2="4"'));
+  CheckPoint('E', 30, 0);
+  AssertEquals('the two it crosses', 2, LineCount);
+end;
+
+procedure TTestSeamlyPattern.TestLineIntersectAxis;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 50, -50) +
+    Tool('lineIntersectAxis', 'D', 'basePoint="3" angle="-60" p1Line="1" p2Line="2" typeLine="none"') +
+    Tool('lineIntersectAxis', 'E', 'basePoint="3" angle="45" p1Line="1" p2Line="2" typeLine="none"'));
+  CheckPoint('D', 78.86751, 0);
+  // Behind it, as theirs goes both ways
+  CheckPoint('E', 0, 0);
+end;
+
+procedure TTestSeamlyPattern.TestHeight;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 40, -30) + single('D', 130, -30) +
+    Tool('height', 'E', 'basePoint="3" p1Line="1" p2Line="2" typeLine="hair"') +
+    Tool('height', 'F', 'basePoint="4" p1Line="1" p2Line="2" typeLine="none"'));
+  CheckPoint('E', 40, 0);
+  CheckPoint('F', 130, 0);
+  AssertEquals('A to B and C to E', 2, LineCount);
+end;
+
+// The circle crosses at 10 and 90, then at -40 and 40
+procedure TTestSeamlyPattern.TestPointOfContact;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 50, -30) + single('D', 0, -30) + single('E', 100, -30) +
+    Tool('pointOfContact', 'F', 'center="3" radius="50" firstPoint="1" secondPoint="2"') +
+    Tool('pointOfContact', 'G', 'center="3" radius="50" firstPoint="2" secondPoint="1"') +
+    Tool('pointOfContact', 'H', 'center="4" radius="50" firstPoint="1" secondPoint="2"') +
+    Tool('pointOfContact', 'I', 'center="5" radius="50" firstPoint="1" secondPoint="2"'));
+  CheckPoint('F', 10, 0);
+  CheckPoint('G', 90, 0);
+  CheckPoint('H', 40, 0);
+  CheckPoint('I', 60, 0);
+  AssertEquals(1, LineCount);
+  CheckLines('notes', [], FReport.Notes);
+end;
+
+// Both as far from the first point: theirs is then the one towards the second
+procedure TTestSeamlyPattern.TestPointOfContactHalfway;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) +
+    Tool('pointOfContact', 'C', 'center="1" radius="150" firstPoint="1" secondPoint="2"') +
+    Tool('pointOfContact', 'D', 'center="2" radius="150" firstPoint="2" secondPoint="1"'));
+  CheckPoint('C', 150, 0);
+  CheckPoint('D', -50, 0);
+end;
+
+// Always past the line's second point, whichever way the line was drawn
+procedure TTestSeamlyPattern.TestShoulder;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 90, -30) + single('D', 10, -30) +
+    Tool('shoulder', 'E', 'pShoulder="3" length="50" p1Line="1" p2Line="2" typeLine="none"') +
+    Tool('shoulder', 'F', 'pShoulder="4" length="50" p1Line="2" p2Line="1" typeLine="hair"'));
+  CheckPoint('E', 130, 0);
+  CheckPoint('F', -30, 0);
+  AssertEquals('A to B and D to F', 2, LineCount);
+  CheckLines('notes', [], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestShoulderNotReached;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 50, -30) +
+    Tool('shoulder', 'D', 'pShoulder="3" length="50" p1Line="1" p2Line="2" typeLine="none"'));
+  CheckPoint('D', 90, 0);
+  CheckLines('notes', [Format(rsSeamlyShoulder, ['D', 'B'])], FReport.Notes);
+end;
+
+// Their first crossing is to the right, going from the first centre to the second
+procedure TTestSeamlyPattern.TestCircles;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 80, 0) +
+    Tool('pointOfIntersectionCircles', 'C', 'c1Center="1" c1Radius="50" c2Center="2" c2Radius="50" crossPoint="1"') +
+    Tool('pointOfIntersectionCircles', 'D', 'c1Center="1" c1Radius="50" c2Center="2" c2Radius="50" crossPoint="2"'));
+  CheckPoint('C', 40, 30);
+  CheckPoint('D', 40, -30);
+end;
+
+procedure TTestSeamlyPattern.TestLines;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 40, -30) +
+    Tool('height', 'D', 'basePoint="3" p1Line="1" p2Line="2" typeLine="none"') +
+    '<line id="9" firstPoint="2" secondPoint="1" typeLine="hair"/><line id="10" firstPoint="1" secondPoint="3" lineType="solidLine"/>');
+  AssertEquals(2, LineCount);
+end;
+
+procedure TTestSeamlyPattern.TestLineNameGivesWay;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + '<line id="9" firstPoint="1" secondPoint="2"/>' + single('Line_A_B', 5, 5));
+  CheckPoint('Line_A_B', 5, 5);
+  AssertEquals(1, LineCount);
+end;
+
+procedure TTestSeamlyPattern.TestVariables;
+begin
+  FPattern.Measurements := FSet;
+  FSet.Add('waist_circumference', 800, '');
+  Import(FileOf(Tool('single', 'A', 'x="#ease" y="#Прибавка"'), '0.7.4', 'cm',
+    '<increment name="#ease" formula="waist_circ / 4" description="Room to move"/><increment name="#Прибавка" formula="#ease + 1"/>' +
+    '<increment name="#bad" formula="Spl_A_B"/><increment name="#worse" formula="#bad * 2"/>'));
+  CheckPoint('A', 200, 210);
+  AssertEquals('Room to move', FPattern.FindVariable('ease').Description);
+  CheckLines('renamed', ['#Прибавка -> #Pribavka', 'waist_circ -> @waist_circumference'], FReport.Renamed);
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['#bad', Format(rsSeamlyBuiltOn, ['Spl_A_B'])]),
+    Format(rsSeamlyLeftOut, ['#worse', Format(rsSeamlyBuiltOn, [Format(rsSeamlyVariable, ['bad'])])])], FReport.LeftOut);
+end;
+
+// The keys are those the same names come to in a measurement file
+procedure TTestSeamlyPattern.TestMeasurements;
+begin
+  FPattern.Measurements := FSet;
+  FSet.Add('hip_circumference', 1000, '');
+  FSet.Add('mine', 20, '');
+  ImportCalculation(Tool('single', 'A', 'x="hip_circ" y="@mine"'));
+  CheckPoint('A', 1000, 20);
+  CheckLines('missing', [], FReport.Missing);
+end;
+
+procedure TTestSeamlyPattern.TestMeasurementsInOtherAlphabets;
+var
+  Err: string;
+begin
+  if not ImportSeamly('<smis><version>0.3.4</version><unit>mm</unit><body-measurements><m name="@Сб" value="10"/><m name="@Ст" value="20"/>' +
+    '<m name="@腰" value="30"/></body-measurements></smis>', FCatalogue, FSet, FMeasured, Err) then
+    Fail(Err);
+  FPattern.Measurements := FSet;
+  ImportCalculation(Tool('single', 'A', 'x="@Ст" y="@Сб"') + Tool('single', 'B', 'x="@腰" y="0"'));
+  CheckPoint('A', 20, 10);
+  CheckPoint('B', 30, 0);
+  CheckLines('renamed', ['@Ст -> @St', '@Сб -> @Sb', '@腰 -> @m'], FReport.Renamed);
+  CheckLines('notes', [], FReport.Notes);
+end;
+
+// Which of them a measurement file numbers depends on its order, so it is said
+procedure TTestSeamlyPattern.TestMeasurementsWithOneKey;
+begin
+  Import(FileOf(Tool('single', 'A', 'x="@reach" y="@réach"')));
+  CheckLines('missing', ['reach', 'reach2'], FReport.Missing);
+  CheckLines('notes', [Format(rsSeamlyOneKey, ['@réach', '@reach', 'reach2'])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestMissingMeasurements;
+begin
+  Import(FileOf(Tool('single', 'A', 'x="hip_circ" y="@mine"'), '0.7.4', 'cm', '', 'people/sam.smis'));
+  CheckLines('missing', ['hip_circumference', 'mine'], FReport.Missing);
+  CheckLines('problems', [], FReport.Problems);
+  AssertEquals('people/sam.smis', FReport.MeasurementFile);
+  AssertEquals('left for the caller to name', '', FPattern.MeasurementFile);
+end;
+
+procedure TTestSeamlyPattern.TestTableHeight;
+begin
+  Import(FileOf(Tool('single', 'A', 'x="height" y="0"'), '0.7.4', 'mm', '', 'sizes.smms'));
+  CheckLines('notes', [Format(rsSeamlyTableValue, ['height', 'height'])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestCrossingWithoutMeasurements;
+begin
+  Import(FileOf(single('A', 0, 0) + single('B', 100, 0) + single('C', 0, -30) +
+    Tool('pointOfContact', 'D', 'center="3" radius="@reach" firstPoint="1" secondPoint="2"')));
+  CheckLines('notes', [Format(rsSeamlyFirstCrossing, ['D'])], FReport.Notes);
+  FPattern.Measurements := FSet;
+  FSet.Add('reach', 50, '');
+  Import(FileOf(single('A', 0, 0) + single('B', 100, 0) + single('C', 0, -30) +
+    Tool('pointOfContact', 'D', 'center="3" radius="@reach" firstPoint="1" secondPoint="2"')));
+  CheckLines('notes', [], FReport.Notes);
+  CheckPoint('D', 40, 0);
+end;
+
+procedure TTestSeamlyPattern.TestLeftOutWithWhatIsBuiltOnIt;
+begin
+  Import(FileOf(single('A', 0, 0) + '<spline id="7" type="simple" point1="1" point4="1"/>' + Tool('cutSpline', 'B', 'spline="7" length="1"') +
+    Tool('endLine', 'C', 'basePoint="2" length="5" angle="0"') + Tool('endLine', 'D', 'basePoint="1" length="Line_A_C" angle="0"') +
+    Tool('endLine', 'E', 'basePoint="1" length="5" angle="0"') + Tool('endLine', 'F', 'basePoint="77" length="5" angle="0"')));
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['spline 7', Format(rsSeamlyNoTool, ['simple'])]),
+    Format(rsSeamlyLeftOut, ['B', Format(rsSeamlyNoTool, ['cutSpline'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['B'])]),
+    Format(rsSeamlyLeftOut, ['D', Format(rsSeamlyBuiltOn, ['C'])]), Format(rsSeamlyLeftOut, ['F', Format(rsSeamlyNoObject, ['77'])])], FReport.LeftOut);
+  AssertEquals('A and E', 2, FPattern.ObjectCount);
+  CheckPoint('E', 5, 0);
+end;
+
+procedure TTestSeamlyPattern.TestBadFormula;
+begin
+  Import(FileOf(single('A', 0, 0) + Tool('endLine', 'B', 'basePoint="1" length="Line_A_Z" angle="0"') + Tool('endLine', 'C', 'basePoint="1" angle="0"')));
+  AssertEquals(2, Length(FReport.LeftOut));
+  AssertTrue(FReport.LeftOut[0], FReport.LeftOut[0].StartsWith('B: its formula "Line_A_Z" cannot be read'));
+  AssertTrue(FReport.LeftOut[1], FReport.LeftOut[1].StartsWith('C: its formula "" cannot be read'));
+end;
+
+// Two blocks may each have an A, and what is built on them says which by ID
+procedure TTestSeamlyPattern.TestRepeatedNames;
+var
+  Text: string;
+begin
+  Text := FileOf(single('A', 0, 0));
+  Text := StringReplace(Text, '</pattern>', '<draw name="Back"><calculation>' + single('A', 300, 0) + single('a', 340, 0) +
+    Tool('endLine', 'B', 'basePoint="1" length="5" angle="0"') + Tool('endLine', 'C', 'basePoint="2" length="Line_A_a" angle="0"') +
+    '</calculation></draw></pattern>', []);
+  Import(Text);
+  CheckLines('left out', [], FReport.LeftOut);
+  CheckLines('renamed', ['A in Back -> A2', 'a in Back -> a3'], FReport.Renamed);
+  CheckPoint('A2', 300, 0);
+  CheckPoint('B', 5, 0);
+  CheckPoint('C', 340, 0);
+end;
+
+procedure TTestSeamlyPattern.TestLeftOutNameIsNotAnEarlierOne;
+begin
+  Import(FileOf(single('A', 0, 0) + single('B', 10, 0) + Tool('triangle', 'B', '') + Tool('endLine', 'C', 'basePoint="1" length="Line_A_B" angle="0"')));
+  AssertEquals(2, Length(FReport.LeftOut));
+  AssertEquals(Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['B'])]), FReport.LeftOut[1]);
+end;
+
+procedure TTestSeamlyPattern.TestSamePointTwice;
+begin
+  Import(FileOf(single('A', 0, 0) + Tool('height', 'B', 'basePoint="1" p1Line="1" p2Line="1"')));
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['B', Format(rsSeamlySamePoint, ['A'])])], FReport.LeftOut);
+end;
+
+// Kept, so the user can put it right, and listed
+procedure TTestSeamlyPattern.TestProblems;
+begin
+  Import(FileOf(single('A', 0, 0) + single('B', 100, 0) + single('C', 50, -30) +
+    Tool('pointOfContact', 'D', 'center="3" radius="10" firstPoint="1" secondPoint="2"')));
+  AssertTrue(FPattern.FindObject('D') is TCircleEdgePoint);
+  AssertEquals(1, Length(FReport.Problems));
+  AssertTrue(FReport.Problems[0], FReport.Problems[0].StartsWith('D '));
+  CheckLines('notes', [], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestNotesAndPieces;
+var
+  Text: string;
+begin
+  Text := FileOf(single('A', 0, 0));
+  Text := StringReplace(Text, '<description/><notes/>', '<description>A skirt</description><notes>' + StringOfChar('n', NOTES_MAX_LENGTH) + '</notes>', []);
+  Text := StringReplace(Text, '<pieces/>', '<pieces><piece id="5"/><piece id="6"/></pieces>', []);
+  Import(Text);
+  AssertTrue(FPattern.Notes.StartsWith('A skirt' + LineEnding + LineEnding + 'nnn'));
+  AssertEquals(NOTES_MAX_LENGTH, Length(FPattern.Notes));
+  CheckLines('notes', [Format(rsSeamlyShortened, [rsSeamlyPatternNotes, NOTES_MAX_LENGTH]), Format(rsSeamlyPieces, [2])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestSavesAndLoads;
+var
+  Err: string;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + Tool('normal', 'C', 'firstPoint="1" secondPoint="2" length="Line_A_B / 2" angle="0"'));
+  if not LoadPatternFromText(FPattern, SavePatternToText(FPattern), Err) then
+    Fail(Err);
+  FPattern.Evaluate;
+  CheckPoint('C', 0, -50);
+end;
+
+procedure TTestSeamlyPattern.TestRefusedFiles;
+begin
+  CheckRefused('', 'could not be read');
+  CheckRefused('<pattern><version>0.7.4</version>', 'could not be read');
+  CheckRefused('<smis><version>0.3.4</version></smis>', rsSeamlyNotPattern);
+  CheckRefused('<pattern/>', rsSeamlyNotPattern);
+  CheckRefused(FileOf('', '0.1.4'), Format(rsSeamlyTooOld, ['0.1.4', '0.2.0']));
+  Import(FileOf('', '0.9.0'));
+  CheckLines('notes', [Format(rsSeamlyPatternNewer, ['0.9.0'])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestValentina;
+begin
+  Import(StringReplace(FileOf(single('A', 1, 2), '0.6.0'), 'Seamly2D', 'Valentina', []));
+  CheckPoint('A', 1, 2);
+  CheckRefused(StringReplace(FileOf('', '0.8.8'), 'Seamly2D', 'Valentina', []), Format(rsSeamlyValentina, ['0.8.8', '0.6.0']));
+end;
+
+// Neither other files nor memory or stack without end
+procedure TTestSeamlyPattern.TestHostileFiles;
+const
+  LEVELS = 1000000;
+var
+  Deep, Err: string;
+begin
+  CheckRefused('<!DOCTYPE pattern [<!ENTITY a SYSTEM "file:///etc/hostname">]><pattern><version>&a;</version></pattern>', 'could not be read');
+  Deep := '<pattern>' + StringReplace(StringOfChar('*', LEVELS), '*', '<a>', [rfReplaceAll]);
+  CheckRefused(Deep, 'deep');
+  AssertFalse(ImportSeamly(Deep, FCatalogue, FSet, FMeasured, Err));
+  AssertTrue(Err, Pos('deep', Err) > 0);
+  // Marks in comments and values open nothing
+  Import(StringReplace(FileOf(single('A', 1, 2)), '<notes/>', '<notes a="&lt;>"/><!--' + StringReplace(StringOfChar('*', 500),
+    '*', '<a>', [rfReplaceAll]) + '-->', []));
+  CheckPoint('A', 1, 2);
+end;
+
 initialization
   RegisterTest(TTestSeamlyFormula);
   RegisterTest(TTestSeamlyNames);
+  RegisterTest(TTestSeamlyPattern);
 
 end.

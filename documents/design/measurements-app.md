@@ -34,7 +34,7 @@ Measurement files are edited in their own application, `opensloper-measurements`
 
 `Sloper.Core.SeamlyFormat` reads and writes Seamly2D's `.smis` and `.smms` and Valentina's `.vit` and `.vst` (the same files with the root renamed). Versions older than individual 0.3.0 and multi-size 0.4.0 are refused, and exports are checked against their schemas.
 
-- **Nothing is altered silently.** A name is translated to our key, kept as a custom key (dropping Seamly2D's leading `@`), or corrected or numbered when it breaks our rules or is taken; the app lists what was renamed, kept and changed.
+- **Nothing is altered silently.** A name is translated to our key, kept as a custom key (dropping Seamly2D's leading `@`, and in Latin letters: `@Сб` becomes `Sb`), or corrected or numbered when it breaks our rules or is taken; the app lists what was renamed, kept and changed.
 - Values written as formulas are worked out and stored, with a note; anything else (a function, a value past a double's range, a formula nested past `MAX_FORMULA_DEPTH`) is left at 0 and listed. The import runs with floating point exceptions masked, so NaN or infinity never reaches a file.
 - A multi-size file gives a base value with an increase per 2 cm of size and 6 cm of height, while a size table has one dimension: importing makes a column for each size within three steps of the base, at the base height, and reports the heights left out. Exporting needs even sizes from 22 to 72, takes the middle as the base, fits a straight line through the first and last values and reports any value more than 0.5 mm off it.
 

@@ -56,6 +56,14 @@ Start a layout file for a pattern, with every piece placed
 opensloper-cli layout PATTERN [-o FILE] [-m FILE] [-s SIZE]
 ```
 
+### import
+
+Make a pattern from a Seamly2D pattern (.sm2d, or .val), and say what could not be carried over. Its measurement file is imported too when it is beside the pattern or given with -m, and saved beside the new pattern. For now: points, lines and variables, not yet curves or pieces
+
+```
+opensloper-cli import PATTERN [-o FILE] [-m FILE] [-s SIZE]
+```
+
 ### measurements
 
 List a measurement file, set a value, or see what a pattern needs that it lacks
@@ -123,11 +131,11 @@ opensloper-cli doc
 | --- | --- | --- |
 | `-h`, `--help` |  | Show this help |
 | `-V`, `--version` |  | Show the version |
-| `-m`, `--measurements` | file | Measurement file (.slm); default: the one the pattern names |
-| `-s`, `--size` | size | check, layout: the size to use from a size table, default the first; measurements: the size to list or set |
+| `-m`, `--measurements` | file | Measurement file (.slm); default: the one the pattern names. import: also a Seamly2D one (.smis, .smms, .vit, .vst) |
+| `-s`, `--size` | size | check, layout, import: the size to use from a size table, default the first; measurements: the size to list or set |
 | `-d`, `--description` | text | measurements set: the description; default: keep the one it has |
 | `--json` |  | check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; validate: print whether the file is valid, and its problems; drape --fit: print the fit, stretch in percent and ease in mm |
-| `-o`, `--output` | file | layout, export, export-draft, doc: the file to write; drape: the scene file, with the meshes written beside it |
+| `-o`, `--output` | file | layout, export, export-draft, import, doc: the file to write; drape: the scene file, with the meshes written beside it |
 | `--format` | format | export: pdf, svg, dxf or machine-dxf; default: the extension of --output, or pdf. export-draft: svg or png; default: the extension of --output, or svg |
 | `--profile` | name | export: a machine profile from the settings, in place of the layout's |
 | `--labels` |  | export-draft: name the points and pieces |
@@ -152,7 +160,7 @@ After the command, in this order; each command takes the ones it needs.
 
 | Argument | Description |
 | --- | --- |
-| `pattern` | Pattern file (.sloper), layout file (.slayout) to export or estimate, drape file (.sdrape) to export, for measurements: list, set or missing, or for doc: the topic |
+| `pattern` | Pattern file (.sloper), Seamly2D pattern to import, layout file (.slayout) to export or estimate, drape file (.sdrape) to export, for measurements: list, set or missing, or for doc: the topic |
 | `file` | measurements: the measurement file (.slm) |
 | `key` | measurements set: the key; measurements missing: the pattern file |
 | `value` | measurements set: the value in mm |

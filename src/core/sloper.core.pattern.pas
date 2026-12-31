@@ -114,6 +114,7 @@ type
 
   TPattern = class
   private
+    FTakesAnyMeasurement: boolean;
     FMeasurements: TMeasurementSet;
     FMeasurementScale: double;
     FUnits: TMeasureUnit;
@@ -203,8 +204,6 @@ type
     function DerivedEdgeName(AEdge: TEdgeObject): string;
     // The first listed object with this name; not a repeat's points
     function FindListed(const AName: string): TDraftObject;
-    // Name, or the next free one after it; a name Own has counts as free
-    function FreeObjectName(const Name: string; Own: TDraftObject = nil): string;
     procedure RebuildMeasurementNodes;
   public
     constructor Create;
@@ -215,6 +214,8 @@ type
     // the pattern uses (after Evaluate)
     function FindNode(const Key: string): TEvalNode;
     function FindObject(const AName: string): TDraftObject;
+    // Name, or the next free one after it; a name Own has counts as free
+    function FreeObjectName(const Name: string; Own: TDraftObject = nil): string;
     function FindVariable(const AName: string): TVariable;
     function CheckObjectName(const AName: string; Exclude: TDraftObject; out ErrorMessage: string): boolean;
     function CheckVariableName(const AName: string; Exclude: TVariable; out ErrorMessage: string): boolean;
@@ -561,6 +562,9 @@ type
 
     // Not owned. Can be nil or swapped for another person's set.
     property Measurements: TMeasurementSet read FMeasurements write FMeasurements;
+    // While a pattern is imported: a formula may name a measurement the set
+    // does not have, as it may in a file
+    property TakesAnyMeasurement: boolean read FTakesAnyMeasurement write FTakesAnyMeasurement;
     // Every measurement value is multiplied by this as the pattern reads it,
     // to try the pattern a size up or down. 1 by default; like Measurements,
     // not part of the pattern, so it is never saved and Clear keeps it.
@@ -787,12 +791,17 @@ var
   Measurement: TMeasurement;
 begin
   Key := '';
-  if not Assigned(FPattern.Measurements) then
-    Exit(False);
-  Measurement := FPattern.Measurements.Find(AName);
+  Measurement := nil;
+  if Assigned(FPattern.Measurements) then
+    Measurement := FPattern.Measurements.Find(AName);
   Result := Assigned(Measurement);
   if Result then
-    Key := Measurement.Key;
+    Key := Measurement.Key
+  else if FPattern.TakesAnyMeasurement then
+  begin
+    Key := AName;
+    Result := True;
+  end;
 end;
 
 function TPatternResolver.ResolveVariable(const AName: string; out Id: string): boolean;
