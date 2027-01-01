@@ -1,6 +1,6 @@
 # Importing Seamly2D patterns
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Partly built (issue #607): the [steps](#steps) say what is. What our own formulas needed for it is built too: see [Design app](design-app.md).
+Part of the [OpenSloper design](../opensloper-design-document.md). Built for the desktop, the CLI and the API (issue #607). What our own formulas needed for it is built too: see [Design app](design-app.md).
 
 A user opens a Seamly2D pattern (`.sm2d`, or the older `.val`) and gets an OpenSloper pattern that still follows the measurements. Nothing is flattened to fixed coordinates. What cannot be carried over is listed.
 
@@ -156,7 +156,7 @@ Ours are letters, digits and underscore, and `a` is the same as `A`. Three thing
 
 - A key is translated with the catalogue, by the same code that imports a measurement file, so the two always agree.
 - A name the catalogue does not know is written in Latin letters, as a point's is. Two names may then have one key, as with `@reach` and `@réach`. Each import numbers them in the order it meets them, so the report asks the user to check.
-- When the measurement file the pattern names is beside it, the import offers to convert it too and saves it where the user chooses. In the web app the user is asked for it.
+- When the measurement file the pattern names is beside it, the import converts it too, and the first save puts it beside the pattern. When it is not there, the desktop app asks for it.
 - Only the pattern's own folder is looked in, by the file's name. A pattern from someone else never makes the import read a file elsewhere.
 - Without it the pattern still opens. Its measurements are missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, and the report says so.
 
@@ -220,7 +220,11 @@ In a window, what was left out comes first. Names changed come last, as there ar
     - It is new and has no file, so Save asks where.
     - The measurement file beside it is used. When the one it names is not there, the user is asked to choose it, as the drawing and the choice of crossings need it.
     - The report is shown at the end.
-- **Web:** the same, in the app's menu.
+- **Web:** not offered, until someone asks for it.
+    - Seamly2D is a desktop app, so its users have a desktop.
+    - An import is done once, and mended after. That is easier there.
+    - The saved pattern opens in the web app like any other, and the user guide says so.
+    - `Sloper.Editor.SeamlyImport` has what the web would share. It would still need the catalogue in the engine, a way to choose the files, and the report window. The **Files** tab could have it, so the toolbar gets no button.
 - **CLI:** `opensloper-cli import PATTERN --output NAME.sloper`, which prints the report.
     - It converts the measurement file beside the pattern, or the one given with `-m`, and saves it beside the new pattern.
     - A converted file already there is used as it is, since the user may have changed it.
@@ -230,7 +234,7 @@ In a window, what was left out comes first. Names changed come last, as there ar
     - It uses the measurement file beside the pattern, or the one given.
     - A converted file is held in memory and written beside the pattern on the first save (`OpenUnsaved`), so importing writes nothing.
     - As with `open`, a window refuses it, and the app's own assistant is not offered it.
-    - The web engine has no catalogue file, so there it is refused. Step 7 gives it the catalogue.
+    - The web engine has no catalogue file, so there it is refused.
 
 ## Testing
 
@@ -250,5 +254,4 @@ Each is one pull request.
 4. Pieces. **Built.**
 5. The rare tools. **Built.**
 6. The desktop app. **Built.**
-7. The web app.
-8. The user guide.
+7. The user guide. **Built.**

@@ -53,6 +53,7 @@ nav = [
     "design/features.md",
     "design/notes.md",
     "design/claude.md",
+    "design/seamly2d.md",
   ] },
   { "Publish" = [
     "publish/index.md",
