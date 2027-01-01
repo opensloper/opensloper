@@ -37,6 +37,7 @@ Changed, Fixed and Removed under each version.
 - An SVG stamp has to be in UTF-8, as nearly all drawings are. One in UTF-16 is refused, and the message says to save it again (#618).
 - The first save of a pattern from a tour, an example or an import asks before it uses a measurement file of the same name that is already in the folder with other values. You can use that file, or save the pattern's own under a new name. Before, that file was used without a word. In the API, `save` has `measurements` to say which (#618).
 - A Seamly2D measurement file larger than 4 MB is refused, as one of ours is (#618).
+- **Help → Tours…** opens much faster, above all in the web Design app. A tour is played through to check it when you start it, no longer each time the list opens (#623).
 
 ## 0.16.0 — 2026-12-28
 

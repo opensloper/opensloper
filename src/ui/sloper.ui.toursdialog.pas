@@ -47,7 +47,7 @@ implementation
 
 uses
   Classes, SysUtils, Types, Math, Controls, StdCtrls, ExtCtrls, ButtonPanel, Graphics, LCLType, LCLIntf, Sloper.Core.AppPaths, Sloper.Core.JSON,
-  Sloper.Core.Settings, Sloper.Editor.Tour, Sloper.Editor.Captions, Sloper.API.TourCaller, Sloper.UI.Spacing;
+  Sloper.Core.Settings, Sloper.Editor.Tour, Sloper.Editor.Captions, Sloper.UI.Spacing;
 
 const
   // At 96 dots to the inch
@@ -89,13 +89,12 @@ type
     procedure ListDblClick(Sender: TObject);
   end;
 
-// The bundled tours that load and check, in the order BUNDLED_TOURS gives,
+// The bundled tours that load and name controls there are, in the order BUNDLED_TOURS gives,
 // with the progress kept for each
 function LoadTours: TTourEntryArray;
 var
   Name, Text, Err: string;
   Tour: TTour;
-  Caller: TApiTourCaller;
   Entry: TTourEntry;
   Kept: TTourProgressArray;
   Progress: TTourProgress;
@@ -104,36 +103,31 @@ var
 begin
   Result := nil;
   Kept := UserTourProgress;
-  Caller := TApiTourCaller.Create;
-  try
-    for Name in BUNDLED_TOURS do
-    begin
-      if (TAppPaths.TourDir = '') or not ReadTextFile(ConcatPaths([TAppPaths.TourDir, Name + TOUR_FILE_SUFFIX]), Text, Err) then
-        Continue;
-      Tour := TTour.Create;
-      try
-        if Tour.LoadFromText(Text, Err) and CheckTourNames(Tour, Caller, Err) then
-        begin
-          Progress := Default(TTourProgress);
-          Index := FindTourProgress(Kept, Name);
-          if Index >= 0 then
-            Progress := Kept[Index];
-          View := TourProgressView(Tour, Progress);
-          Entry.Name := Name;
-          Entry.Title := Tour.Title;
-          Entry.Description := Tour.Description;
-          Entry.Steps := Length(Tour.Steps);
-          Entry.Progress := View.Text;
-          Entry.ContinueAt := View.ContinueAt;
-          Entry.Text := Text;
-          Insert(Entry, Result, Length(Result));
-        end;
-      finally
-        FreeAndNil(Tour);
+  for Name in BUNDLED_TOURS do
+  begin
+    if (TAppPaths.TourDir = '') or not ReadTextFile(ConcatPaths([TAppPaths.TourDir, Name + TOUR_FILE_SUFFIX]), Text, Err) then
+      Continue;
+    Tour := TTour.Create;
+    try
+      if Tour.LoadFromText(Text, Err) and CheckTourControls(Tour, Err) then
+      begin
+        Progress := Default(TTourProgress);
+        Index := FindTourProgress(Kept, Name);
+        if Index >= 0 then
+          Progress := Kept[Index];
+        View := TourProgressView(Tour, Progress);
+        Entry.Name := Name;
+        Entry.Title := Tour.Title;
+        Entry.Description := Tour.Description;
+        Entry.Steps := Length(Tour.Steps);
+        Entry.Progress := View.Text;
+        Entry.ContinueAt := View.ContinueAt;
+        Entry.Text := Text;
+        Insert(Entry, Result, Length(Result));
       end;
+    finally
+      FreeAndNil(Tour);
     end;
-  finally
-    FreeAndNil(Caller);
   end;
 end;
 
