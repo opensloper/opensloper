@@ -35,6 +35,8 @@ which edges make each piece. The positions are worked out again every time it
 opens, so a pattern always fits the measurements it is given. Each pattern has
 its own unit, mm, cm or inches, and the numbers in its formulas are in it.
 
+The desktop design app also [imports Seamly2D patterns](../design/seamly2d.md).
+
 ## Layouts
 
 A layout places the pieces of one or more patterns on printed pages, a plotter

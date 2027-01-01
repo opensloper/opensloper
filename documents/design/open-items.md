@@ -22,7 +22,7 @@ Agreed, but not built.
 
 **Design app**
 
-- **Importing Seamly2D patterns** (#607): planned in [Importing Seamly2D patterns](seamly-import.md), in eight steps. Formulas, names, measurements, the drawing and the pieces are built, with the desktop app's File → Import Seamly2D Pattern…, the CLI's `import` and the API's `import_pattern`. The web app and the user guide are left.
+- **Importing Seamly2D patterns in the web app**: only if it is asked for. The desktop app, the CLI and the API have it. See [Importing Seamly2D patterns](seamly-import.md#where-the-code-goes) for what it would need.
 
 **Publish app**
 

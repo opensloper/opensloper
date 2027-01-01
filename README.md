@@ -8,7 +8,7 @@ OpenSloper is in active development and released regularly. The current release 
 
 - Desktop apps for Linux, Windows and macOS: Design, Measurements, Publish (layouts and printing) and Drape (pieces placed round a body for draping in Blender).
 - `opensloper-cli` for export, layout and checks from the command line.
-- Export to PDF, SVG, DXF and PNG; import and export of Valentina and Seamly2D measurement files.
+- Export to PDF, SVG, DXF and PNG; import and export of Valentina and Seamly2D measurement files; import of Seamly2D patterns.
 - An automation API (JSON-RPC 2.0) with an MCP server and a Python client.
 - A web version, in beta, at [opensloper.com](https://opensloper.com/): the same Pascal engine compiled to WebAssembly.
 

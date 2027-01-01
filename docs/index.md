@@ -37,6 +37,8 @@ direct way of drawing.
 - [The measurements app](measure/index.md): measurement files and size tables.
 - [The design window](design/index.md): drafting points, lines, formulas and
   pieces.
+- [Importing Seamly2D patterns](design/seamly2d.md): bringing patterns you
+  already have.
 - [The publish window](publish/index.md): laying out pieces and printing them
   at true size.
 - [The drape window](drape/index.md): placing pieces round a body, for

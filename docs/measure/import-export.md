@@ -5,7 +5,8 @@ description: "Read and write Seamly2D and Valentina measurement files (.smis, .s
 # Valentina and Seamly2D files
 
 The measurements app reads and writes the measurement files of Seamly2D and
-Valentina, so you can bring measurements you already have.
+Valentina, so you can bring measurements you already have. For patterns, see
+[Importing Seamly2D patterns](../design/seamly2d.md).
 
 | File | Program | Holds |
 | --- | --- | --- |

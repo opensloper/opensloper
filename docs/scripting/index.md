@@ -175,9 +175,9 @@ exits with 1 when it has any, so it suits a build or a test, and `export-draft`
 draws a pattern as SVG, or as PNG with `--format=png`.
 
 `opensloper-cli import skirt.sm2d` makes `skirt.sloper` from a Seamly2D
-pattern. For now it takes the drawing and variables, not yet the pieces,
-and lists what it left out. A measurement file beside the pattern is
-converted too. In a script, `import_pattern` does the same.
+pattern, and lists what it left out. A measurement file beside the pattern is
+converted too. In a script, `import_pattern` does the same. See
+[Importing Seamly2D patterns](../design/seamly2d.md).
 
 ## With an AI assistant
 
