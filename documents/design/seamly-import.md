@@ -216,6 +216,9 @@ In a window, what was left out comes first. Names changed come last, as there ar
 | `Sloper.UI.ReportWindow` | The desktop's report window, for measurement files too |
 
 - **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are. Elements more than 100 deep are refused, as freeing them would run out of stack. So is text that is not in UTF-8, whose depth is not checked.
+    - A formula of theirs has at most 2,000 bytes, and a pattern reads at most as many measurements as a measurement file can hold. What is over is left out, and the report says so.
+    - Names made from other names, such as a copy's, are cut at 256 characters.
+    - A measurement file of theirs is at most as large as one of ours, 4 MB.
 - **Desktop:** **File → Import Seamly2D Pattern…**
     - The pattern takes the place of the one open, which is saved first if the user wants.
     - It is new and has no file, so Save asks where.

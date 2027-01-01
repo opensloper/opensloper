@@ -53,6 +53,7 @@ type
     procedure TestDoctypeUnreadable;
     // Neither more groups than can be read, nor so many that the stack runs out
     procedure TestDeepGroups;
+    procedure TestCommentEnds;
     procedure TestOnlyUTF8;
     procedure TestEmptyRefused;
     // A drawing the pattern file could not keep is refused
@@ -257,6 +258,15 @@ begin
   AssertEquals('paths', 1, Length(Drawing.Paths));
   for Levels in TOO_DEEP do
     AssertEquals(IntToStr(Levels), rsSvgTooDeep, Refusal(Svg(MM_SIZE, DupeString('<g>', Levels) + RECTANGLE + DupeString('</g>', Levels))));
+end;
+
+// <!--> begins a comment and does not end it, so the tags in it close nothing
+procedure TTestStamps.TestCommentEnds;
+const
+  LEVELS = 200000;
+begin
+  AssertEquals(rsSvgTooDeep, Refusal(Svg(MM_SIZE, '<!-->' + DupeString('</g>', LEVELS) + '-->' + DupeString('<g>', LEVELS) +
+    DupeString('</g>', LEVELS))));
 end;
 
 procedure TTestStamps.TestOnlyUTF8;

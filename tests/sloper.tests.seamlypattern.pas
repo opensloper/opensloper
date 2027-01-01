@@ -240,6 +240,8 @@ type
     procedure TestRefusedFiles;
     procedure TestValentina;
     procedure TestHostileFiles;
+    procedure TestManyMeasurements;
+    procedure TestLongNames;
     // Its levels cannot be counted, so it is refused before it is read
     procedure TestOnlyUTF8;
   end;
@@ -247,7 +249,7 @@ type
 implementation
 
 uses
-  Math, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.FileLimits, Sloper.Core.Formula,
+  Math, StrUtils, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.FileLimits, Sloper.Core.Formula,
   Sloper.Core.Names, Sloper.Core.AppPaths, Sloper.Core.Draft, Sloper.Core.Units,
   Sloper.Core.PatternFile, Sloper.Core.SeamlyXML, Sloper.Tests.Formula;
 
@@ -557,9 +559,11 @@ var
   Doubling: string;
   Index: integer;
 begin
-  CheckRefused(StringOfChar('(', 100000), Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
-  CheckRefused(StringOfChar('-', 100000) + '1', Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
+  CheckRefused(StringOfChar('(', 1000), Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
+  CheckRefused(StringOfChar('-', 1000) + '1', Format(rsFormulaTooDeep, [MAX_FORMULA_DEPTH]));
   CheckRefused(StringOfChar('9', FORMULA_MAX_LENGTH + 1), Format(rsSeamlyFormulaTooLong, [FORMULA_MAX_LENGTH]));
+  // However short what it comes to would be
+  CheckRefused('Line_' + StringOfChar('_', 100000), Format(rsSeamlyFormulaTooLong, [SEAMLY_FORMULA_MAX_LENGTH]));
   Doubling := '1';
   for Index := 1 to 60 do
     Doubling := 'sinh(' + Doubling + ')';
@@ -2076,10 +2080,62 @@ begin
   CheckRefused(Deep, 'deep');
   AssertFalse(ImportSeamly(Deep, FCatalogue, FSet, FMeasured, Err));
   AssertTrue(Err, Pos('deep', Err) > 0);
+  // <!--> begins a comment and does not end it
+  Deep := '<pattern><!-->' + DupeString('</a>', LEVELS) + '-->' + DupeString('<a>', LEVELS);
+  CheckRefused(Deep, 'deep');
   // Marks in comments and values open nothing
   Import(StringReplace(FileOf(single('A', 1, 2)), '<notes/>', '<notes a="&lt;>"/><!--' + StringReplace(StringOfChar('*', 500),
     '*', '<a>', [rfReplaceAll]) + '-->', []));
   CheckPoint('A', 1, 2);
+end;
+
+// More than a measurement file can hold, and all of them m in our letters
+procedure TTestSeamlyPattern.TestManyMeasurements;
+const
+  FIRST_LETTER = $4E00;
+var
+  Tools, Line: string;
+  Index: integer;
+  Found: boolean;
+begin
+  Tools := single('A', 0, 0);
+  for Index := 0 to MEASUREMENTS_MAX_ITEMS do
+    Tools := Tools + Tool('endLine', 'B' + IntToStr(Index), 'basePoint="1" angle="0" length="@' +
+      UTF8Encode(unicodestring(widechar(FIRST_LETTER + Index))) + '"');
+  Import(Numbered(FileOf(Tools)));
+  AssertEquals('measurements', MEASUREMENTS_MAX_ITEMS, Length(FReport.Missing));
+  Found := False;
+  for Line in FReport.LeftOut do
+    Found := Found or (Pos('B' + IntToStr(MEASUREMENTS_MAX_ITEMS), Line) = 1);
+  AssertTrue('the last is left out', Found);
+end;
+
+// A name is repeated for all that is built on it, so a long one is cut short
+procedure TTestSeamlyPattern.TestLongNames;
+const
+  LONG = 100000;
+  LINE_MAX = 2000;
+
+  procedure CheckShort(const Lines: TStringArray);
+  var
+    Line: string;
+  begin
+    AssertTrue('something is said', Length(Lines) > 0);
+    for Line in Lines do
+      AssertTrue(Copy(Line, 1, 40), Length(Line) < LINE_MAX);
+  end;
+
+begin
+  // Copies that cannot be made, then ones that can
+  Import(Numbered(FileOf(single('A', 0, 0) + single('B', 9, 9) + Operation('rotation', 'center="1" angle="?" suffix="' +
+    StringOfChar('x', LONG) + '"', [1, 2]))));
+  CheckShort(FReport.LeftOut);
+  Import(Numbered(FileOf(single('A', 0, 0) + single('B', 9, 9) + Operation('rotation', 'center="1" angle="5" suffix="' +
+    StringOfChar('x', LONG) + '"', [1, 2]))));
+  CheckShort(FReport.Renamed);
+  Import(Numbered(FileOf(single('A', 0, 0) + '<arc id="5" type="simple" center="1" radius="?" angle1="0" angle2="90" duplicate="' +
+    StringOfChar('x', LONG) + '"/><point id="6" name="C" type="cutArc" arc="5" length="1"/>')));
+  CheckShort(FReport.LeftOut);
 end;
 
 procedure TTestSeamlyPattern.TestOnlyUTF8;

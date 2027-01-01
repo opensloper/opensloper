@@ -73,6 +73,7 @@ type
     // Brackets or signs nested past MAX_FORMULA_DEPTH are left at 0, not
     // worked out until the stack runs out
     procedure TestFormulaTooDeep;
+    procedure TestTooLarge;
     procedure TestMultiSizeValues;
     procedure TestMultiSizeInCentimetres;
     procedure TestMultiSizeStaysInRange;
@@ -523,6 +524,20 @@ begin
   AssertTrue(Err, WriteTextFile(Path, MultiSize('mm', 500, 1760, ''), Err));
   AssertTrue(Err, ImportSeamlyFile(Path, FCatalogue, FSet, FReport, Err));
   AssertEquals('gost', FSet.Name);
+end;
+
+// As large as one of our own may be
+procedure TTestSeamlyFormat.TestTooLarge;
+var
+  Text, Path, Err: string;
+begin
+  Text := '<smis><!--' + StringOfChar('x', MEASUREMENTS_MAX_BYTES) + '--></smis>';
+  AssertFalse('text', ImportSeamly(Text, FCatalogue, FSet, FReport, Err));
+  AssertTrue(Err, Pos(rsLimitMeasurements, Err) > 0);
+  Path := FFolder + PathDelim + 'large.smis';
+  AssertTrue(Err, WriteTextFile(Path, Text, Err));
+  AssertFalse('file', ImportSeamlyFile(Path, FCatalogue, FSet, FReport, Err));
+  AssertTrue(Err, Pos(rsLimitMeasurements, Err) > 0);
 end;
 
 procedure TTestSeamlyFormat.TestKinds;

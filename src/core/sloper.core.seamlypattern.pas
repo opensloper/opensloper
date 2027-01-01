@@ -172,6 +172,9 @@ const
   // that no real pattern reaches
   MAX_CHOSEN_CROSSINGS = 200;
   REPORT_MAX_LINES = 1000;
+  // Of a name of theirs that others are made from, such as a copy's: it is
+  // repeated for each, and can grow with each. No real one is near it.
+  THEIR_NAME_MAX_LENGTH = 4 * NAME_MAX_LENGTH;
   // A point this close to the end of a line (in mm) is on it
   ON_LINE_TOLERANCE = 0.001;
   FALLBACK_PIECE = 'Piece';
@@ -269,6 +272,8 @@ type
     FVariables: TTextMap;
     // By their name: our key; and by our key: their name
     FKeys, FKeyNames: TTextMap;
+    // By a key in lower case: the last number it was given, as every lower one is taken
+    FKeyNumbers: specialize TDictionary<string, integer>;
     // By the keys of both ends, the lower first
     FLines: TPlacedMap;
     // By the name formulas read them with
@@ -498,6 +503,12 @@ begin
   Result.LastName := Last.SeamlyName;
 end;
 
+// A name of theirs made from others, no longer than one may be
+function TheirName(const Name: string): string;
+begin
+  Result := ShortenedText(Name, THEIR_NAME_MAX_LENGTH);
+end;
+
 // The name formulas read Curve with, which Element draws
 function CurveNameOf(Element: TDOMElement; const Curve: TPlacedObject): string;
 var
@@ -511,6 +522,7 @@ begin
   Duplicate := AttributeOf(Element, 'duplicate');
   if (Duplicate <> '') and (Duplicate <> '0') then
     Result := Result + '_' + Duplicate;
+  Result := TheirName(Result);
 end;
 
 // Whether a spline of this kind has any number of points
@@ -548,6 +560,7 @@ begin
   FVariables := TTextMap.Create;
   FKeys := TTextMap.Create;
   FKeyNames := TTextMap.Create;
+  FKeyNumbers := specialize TDictionary<string, integer>.Create;
   FLines := TPlacedMap.Create;
   FCurves := TPlacedMap.Create;
   FParts := TTextMap.Create;
@@ -568,6 +581,7 @@ begin
   FreeAndNil(FParts);
   FreeAndNil(FCurves);
   FreeAndNil(FLines);
+  FreeAndNil(FKeyNumbers);
   FreeAndNil(FKeyNames);
   FreeAndNil(FKeys);
   FreeAndNil(FVariables);
@@ -691,15 +705,25 @@ begin
     // Older files write a variable without its mark
     if not Assigned(Entry) and FVariables.ContainsKey(Name) then
       Exit(False);
+    // As many as a measurement file can hold
+    if FKeys.Count = MEASUREMENTS_MAX_ITEMS then
+    begin
+      FMissing := ShortenedText(Name, NAME_MAX_LENGTH);
+      Exit(False);
+    end;
     // Two of theirs may come to one key, as when only their accents differ.
     // The measurement file numbers them too, but in its own order.
     Key := Wanted;
-    Number := 1;
+    if not FKeyNumbers.TryGetValue(LowerCase(Wanted), Number) then
+      Number := 1;
+    if Number > 1 then
+      Key := NumberedName(Wanted, Number);
     while FKeyNames.TryGetValue(LowerCase(Key), Other) do
     begin
       Inc(Number);
       Key := NumberedName(Wanted, Number);
     end;
+    FKeyNumbers.AddOrSetValue(LowerCase(Wanted), Number);
     if Number > 1 then
       Report(FNotes, FMoreNotes, Format(rsSeamlyOneKey, [Name, FKeyNames[LowerCase(Wanted)], Key]));
     FKeys.Add(Name, Key);
@@ -942,33 +966,34 @@ var
   Items, Ids, Blocks: TStringList;
   Block, Group, Item: TDOMNode;
   Ours: TStringArray;
-  Shown: string;
+  Shown, BlockName: string;
   Index: integer;
   // Every point's name by its ID
   Theirs: TTextMap;
 
   procedure AddName(const Name, Id: string; Element: TDOMElement);
   begin
-    Items.AddObject(Name, Element);
+    Items.AddObject(TheirName(Name), Element);
     Ids.Add(Id);
-    Blocks.Add(ShortenedText(AttributeOf(TDOMElement(Block), 'name'), NAME_MAX_LENGTH));
-    Theirs.AddOrSetValue(Id, Name);
+    Blocks.Add(BlockName);
+    Theirs.AddOrSetValue(Id, TheirName(Name));
   end;
 
   // An operation names a copy as its source, with the operation's suffix
   procedure AddCopies(Operation: TDOMElement);
   var
     Source, Copied: TDOMNode;
-    Name: string;
+    Name, Suffix: string;
   begin
     if not Assigned(Operation.FindNode('source')) or not Assigned(Operation.FindNode('destination')) then
       Exit;
+    Suffix := TheirName(AttributeOf(Operation, 'suffix'));
     Source := NextElement(Operation.FindNode('source').FirstChild);
     Copied := NextElement(Operation.FindNode('destination').FirstChild);
     while Assigned(Source) and Assigned(Copied) do
     begin
       if Theirs.TryGetValue(AttributeOf(TDOMElement(Source), 'idObject'), Name) then
-        AddName(Name + AttributeOf(Operation, 'suffix'), AttributeOf(TDOMElement(Copied), 'idObject'), TDOMElement(Copied));
+        AddName(Name + Suffix, AttributeOf(TDOMElement(Copied), 'idObject'), TDOMElement(Copied));
       Source := NextElement(Source.NextSibling);
       Copied := NextElement(Copied.NextSibling);
     end;
@@ -985,6 +1010,7 @@ begin
     begin
       if IsElement(Block, ['draw', 'draftBlock']) then
       begin
+        BlockName := ShortenedText(AttributeOf(TDOMElement(Block), 'name'), NAME_MAX_LENGTH);
         Group := Block.FindNode('calculation');
         Item := nil;
         if Assigned(Group) then
@@ -1765,7 +1791,7 @@ begin
         Item.LastName := Point.SeamlyName
       else
         Item.FirstName := Point.SeamlyName;
-      Item.SeamlyName := Item.Prefix + Item.FirstName + '_' + Item.LastName;
+      Item.SeamlyName := TheirName(Item.Prefix + Item.FirstName + '_' + Item.LastName);
     end;
     Item.Radii := Curve.Radii;
     // The radius of an arc's part is the arc's
@@ -1950,12 +1976,12 @@ var
   Item: TPlacedObject;
 begin
   Item := Default(TPlacedObject);
-  Item.SeamlyName := SeamlyName;
+  Item.SeamlyName := TheirName(SeamlyName);
   FObjects.AddOrSetValue(AttributeOf(Element, 'idObject'), Item);
   if FNames.ContainsKey(Element) then
-    FPoints.AddOrSetValue(SeamlyName, Item)
+    FPoints.AddOrSetValue(Item.SeamlyName, Item)
   else
-    FCurves.AddOrSetValue(SeamlyName, Item);
+    FCurves.AddOrSetValue(Item.SeamlyName, Item);
 end;
 
 procedure TSeamlyPatternReader.RememberCopy(Element: TDOMElement; const Source: TPlacedObject; const CopyKey, Suffix: string);
@@ -1966,7 +1992,7 @@ var
 begin
   Item := Source;
   Item.Key := CopyKey;
-  Item.SeamlyName := Source.SeamlyName + Suffix;
+  Item.SeamlyName := TheirName(Source.SeamlyName + Suffix);
   Item.Moved := True;
   Item.CutEdge := '';
   Item.CutPoint := '';
@@ -2051,7 +2077,7 @@ var
 begin
   Items := nil;
   Copies := nil;
-  Suffix := AttributeOf(Element, 'suffix');
+  Suffix := TheirName(AttributeOf(Element, 'suffix'));
   Ready := OperationSpec(Element, AttributeOf(Element, 'type'), Spec);
   Source := nil;
   Copied := nil;
@@ -3076,7 +3102,9 @@ begin
         Shown(Width), Shown(Plan.Run.Ends[Index])]));
     if Width = '' then
       Continue;
-    Width := StringReplace(Width, PIECE_ALLOWANCE_NAME, '(' + WholeWidth + ')', [rfReplaceAll]);
+    // One too long is refused as it is, as each replacement could be as long as the other
+    if Length(Width) <= SEAMLY_FORMULA_MAX_LENGTH then
+      Width := StringReplace(Width, PIECE_ALLOWANCE_NAME, '(' + WholeWidth + ')', [rfReplaceAll]);
     if TranslatedText(Plan.Element, Width, '', Format(rsSeamlyAllowanceOf, [What]), Formula) and not
       FPattern.SetEdgeAllowance(Plan.Piece, Index, Formula) then
       LeaveOut(Format(rsSeamlyAllowanceOf, [What]), FPattern.LastError);

@@ -36,6 +36,7 @@ Changed, Fixed and Removed under each version.
 - In the desktop apps' **Cloud** tab, **Try again** shows that it is looking each time, and the tab asks the host again when Preferences closes. Preferences says when a host you are signed in to does not offer cloud storage, rather than that it could not be checked (#612).
 - An SVG stamp has to be in UTF-8, as nearly all drawings are. One in UTF-16 is refused, and the message says to save it again (#618).
 - The first save of a pattern from a tour, an example or an import asks before it uses a measurement file of the same name that is already in the folder with other values. You can use that file, or save the pattern's own under a new name. Before, that file was used without a word. In the API, `save` has `measurements` to say which (#618).
+- A Seamly2D measurement file larger than 4 MB is refused, as one of ours is (#618).
 
 ## 0.16.0 — 2026-12-28
 

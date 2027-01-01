@@ -32,13 +32,16 @@ function CheckXMLText(const Text: string; MaxDepth: integer): TXMLFault;
 implementation
 
 uses
-  StrUtils;
+  Math, StrUtils;
 
 const
   COMMENT_START = '<!--';
   COMMENT_END = '-->';
   CDATA_START = '<![CDATA[';
   CDATA_END = ']]>';
+  INSTRUCTION_START = '<?';
+  INSTRUCTION_END = '?>';
+  END_TAG = '</';
 
 function StartsAt(const Text, Part: string; Position: integer): boolean;
 begin
@@ -53,10 +56,11 @@ var
   Position, Finish, Depth: integer;
   Quote: char;
 
-// Past the next Part, or past the text when there is none
-  procedure SkipPast(const Part: string);
+// Past the next Part after Opening, which is at Position, or past the text when
+// there is none. The two share no character: <!--> only begins a comment.
+  procedure SkipPast(const Opening, Part: string);
   begin
-    Finish := PosEx(Part, Text, Position);
+    Finish := PosEx(Part, Text, Position + Length(Opening));
     if Finish = 0 then
       Position := Length(Text) + 1
     else
@@ -72,15 +76,16 @@ begin
     if Position = 0 then
       Exit(True);
     if StartsAt(Text, COMMENT_START, Position) then
-      SkipPast(COMMENT_END)
+      SkipPast(COMMENT_START, COMMENT_END)
     else if StartsAt(Text, CDATA_START, Position) then
-      SkipPast(CDATA_END)
-    else if StartsAt(Text, '<?', Position) then
-      SkipPast('?>')
-    else if StartsAt(Text, '</', Position) then
+      SkipPast(CDATA_START, CDATA_END)
+    else if StartsAt(Text, INSTRUCTION_START, Position) then
+      SkipPast(INSTRUCTION_START, INSTRUCTION_END)
+    else if StartsAt(Text, END_TAG, Position) then
     begin
-      Dec(Depth);
-      SkipPast('>');
+      // One that closes nothing makes no room for more
+      Depth := Max(0, Depth - 1);
+      SkipPast(END_TAG, '>');
     end
     else
     begin
