@@ -78,7 +78,17 @@ resourcestring
   rsSeamlyShoulder = '%s: Seamly2D puts it on %s, as its circle does not reach the line past there';
   rsSeamlyTableValue = '@%s may be the size table''s own %s, which our tables do not have. Add a measurement with that name';
   rsSeamlyOneKey = '%s has the same key here as %s, so it is @%s; check that the measurements are not the other way round';
-  rsSeamlyPieces = 'Pieces left out, as they cannot be imported yet: %d';
+  rsSeamlyUnited = 'it was made by uniting two pieces, so its outline is not in the drawing';
+  rsSeamlyPieceTooLong = 'its outline has more than %d parts';
+  rsSeamlyUnsureOutline = '%s: where its edges meet could not be worked out, as the pattern lacks measurements or has errors; check its outline';
+  rsSeamlyBuiltInAllowance = '%s: its outline already includes the seam allowance, so it has none here';
+  rsSeamlyAllowanceOf = 'the seam allowance of %s';
+  // Piece, edge, and the widths at the edge's start and end
+  rsSeamlyTwoWidths = '%s: the seam allowance along %s goes from %s to %s in Seamly2D; here it is the first all along';
+  rsSeamlyCustomAllowance = 'its seam allowance follows a path of its own, which cannot be imported';
+  rsSeamlyOnFold = '%s is cut on a fold; choose its fold edge';
+  rsSeamlyMoreMaterials = '%s is cut from more than one material in Seamly2D; here it is cut from %s';
+  rsSeamlyPathOnOutline = '%s is also part of a piece''s outline, so it cannot be a marking line';
   rsSeamlyNoName = 'it has no name';
   rsSeamlyMoreLines = 'and %d more';
   rsSeamlyPatternFull = 'The file has more than a pattern can hold, so the rest was left out';
@@ -88,7 +98,7 @@ implementation
 uses
   Classes, Math, Generics.Collections, DOM, Sloper.Core.SeamlyXML, Sloper.Core.SeamlyFormat, Sloper.Core.SeamlyFormula,
   Sloper.Core.SeamlyNames, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Geometry, Sloper.Core.EvalTypes,
-  Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Transform,
+  Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Transform, Sloper.Core.Piece, Sloper.Core.Materials,
   Sloper.Core.PatternCheck, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.FileLimits;
 
 const
@@ -126,12 +136,25 @@ const
   UPRIGHT_AXIS = '1';
   // Objects one tool may add, with the parts of curves its formulas read
   TOOL_MAX_OBJECTS = 500;
+  // Objects one node of a piece may add: two parts, a point and a line
+  NODE_MAX_OBJECTS = 4;
+  // As many as a layout can place
+  MAX_PIECES = PLACEMENTS_MAX_ITEMS;
   // Each crossing chosen works the whole pattern out, so there is a limit
   // that no real pattern reaches
   MAX_CHOSEN_CROSSINGS = 200;
   REPORT_MAX_LINES = 1000;
   // A point this close to the end of a line (in mm) is on it
   ON_LINE_TOLERANCE = 0.001;
+  FALLBACK_PIECE = 'Piece';
+  FALLBACK_MATERIAL = 'Material';
+  // Their numbers for what a piece is cut from; any other is the user's own.
+  // Not translated, as a name has to keep to the name rules.
+  MATERIAL_NAMES: array[0..3] of string = ('Fabric', 'Lining', 'Interfacing', 'Interlining');
+  ON_FOLD = '1';
+  POINT_NODE = 'NodePoint';
+  // The piece's own width, in the formulas of a node's
+  PIECE_ALLOWANCE_NAME = 'currentSeamAllowance';
 
 type
   // One of their objects: Key is ours, or '' when it was left out
@@ -155,6 +178,7 @@ type
   TPlacedMap = specialize TDictionary<string, TPlacedObject>;
   TTextMap = specialize TDictionary<string, string>;
   TElementNames = specialize TDictionary<TDOMElement, string>;
+  TElementMap = specialize TDictionary<string, TDOMElement>;
 
   // The line a crossing is on. Reversed when ours runs from their second point
   // to their first
@@ -165,6 +189,39 @@ type
 
   TShoulder = record
     Key, FirstKey, SecondKey: string;
+  end;
+
+  // A point or an edge on the way round a piece
+  TPieceNode = record
+    Item: TPlacedObject;
+    IsEdge, Reversed, Notch: boolean;
+    // Their formulas for a point's own seam allowance widths, on the side
+    // before it and the side after; '' where the piece's is used
+    Before, After: string;
+  end;
+  TPieceNodeArray = array of TPieceNode;
+
+  // Nodes as a run of edges, each with their widths at its start and its end
+  TNodeRun = record
+    Path: TPiecePath;
+    Starts, Ends: TStringArray;
+  end;
+
+  TInnerPath = record
+    Name: string;
+    Path: TPiecePath;
+    Role: TEdgeRole;
+  end;
+
+  // A piece to make, once every edge that any piece needs is drawn
+  TPiecePlan = record
+    Element: TDOMElement;
+    Name: string;
+    Nodes: TPieceNodeArray;
+    Run: TNodeRun;
+    Inner: array of TInnerPath;
+    Piece: TPieceObject;
+    Ready: boolean;
   end;
 
   { TSeamlyPatternReader }
@@ -186,7 +243,8 @@ type
     FLines: TPlacedMap;
     // By the name formulas read them with
     FCurves: TPlacedMap;
-    // Our key for a part of a cut, by the point and the part's number; and for
+    // Our key for a part of a cut, by the edge, the point and the part's number;
+    // for a point at the end of an arc, by the arc and the end; and for
     // a curve along one segment of a path, by the path and the segment's
     FParts, FSegments: TTextMap;
     FNames: TElementNames;
@@ -194,6 +252,14 @@ type
     // What the formula being read needs and was left out
     FMissing: string;
     FChosen: integer;
+    // The copies pieces are made from, by their ID
+    FModeling: TElementMap;
+    FPlans: array of TPiecePlan;
+    // Nodes read so far, over all the pieces, and how often the pattern was
+    // worked out for a part of a curve
+    FNodeCount, FPartCount: integer;
+    // Where the edges of the piece being made meet is a guess
+    FUnsure: boolean;
     procedure Report(Lines: TStringList; var More: integer; const Line: string);
     procedure LeaveOut(const What, Reason: string);
     procedure LeaveOutObject(Element: TDOMElement; const Reason: string);
@@ -248,6 +314,24 @@ type
     procedure LeaveOutCopy(Element: TDOMElement; const SeamlyName: string);
     function ContactPick(Contact: TCircleEdgePoint; const Centre, First: TPlacedObject; const Line: TCrossedLine): integer;
     procedure CheckShoulders;
+    procedure ReadModeling(Group: TDOMNode);
+    procedure PlanPieces(Group: TDOMNode);
+    procedure ReadPieces;
+    function PieceNodes(Parent: TDOMElement; const What: string; out Nodes: TPieceNodeArray): boolean;
+    function ModelObject(const ModelId: string; out Item: TPlacedObject; out Reason: string): boolean;
+    function NodeKey(const Node: TPieceNode; AtEnd: boolean): string;
+    function NodePosition(const Node: TPieceNode; AtEnd: boolean; out Position: TVec2): boolean;
+    function PointAt(const Node: TPieceNode; AtEnd: boolean): string;
+    function Joined(const First, Second: TPieceNode): boolean;
+    function Trimmed(var Edge: TPieceNode; const Other: TPieceNode; AtEnd: boolean): boolean;
+    function RunOf(var Nodes: TPieceNodeArray; Closed: boolean; out Run: TNodeRun): boolean;
+    procedure PlanInnerPaths(var Plan: TPiecePlan);
+    procedure MakePiece(var Plan: TPiecePlan);
+    procedure SetWidths(const Plan: TPiecePlan; const WholeWidth: string);
+    procedure SetGrain(const Plan: TPiecePlan);
+    procedure SetCutting(const Plan: TPiecePlan);
+    procedure AddInnerPaths(const Plan: TPiecePlan);
+    function MaterialNamed(const Name: string): TPatternMaterial;
     function Lines(Source: TStringList; More: integer): TStringArray;
   public
     constructor Create(ACatalogue: TCatalogue; APattern: TPattern);
@@ -369,10 +453,12 @@ begin
   FParts := TTextMap.Create;
   FSegments := TTextMap.Create;
   FNames := TElementNames.Create;
+  FModeling := TElementMap.Create;
 end;
 
 destructor TSeamlyPatternReader.Destroy;
 begin
+  FreeAndNil(FModeling);
   FreeAndNil(FNames);
   FreeAndNil(FSegments);
   FreeAndNil(FParts);
@@ -796,17 +882,19 @@ function TSeamlyPatternReader.Made(var Item: TPlacedObject): boolean;
 var
   First, Second: TSplitPart;
   Part: TSplitPart;
+  Cut: string;
 begin
-  if (Item.Key = '') and (Item.CutEdge <> '') and not FParts.TryGetValue(Item.CutPoint + ' ' + IntToStr(Item.Part), Item.Key) and
+  Cut := Item.CutEdge + ' ' + Item.CutPoint + ' ';
+  if (Item.Key = '') and (Item.CutEdge <> '') and not FParts.TryGetValue(Cut + IntToStr(Item.Part), Item.Key) and
     FPattern.SplitEdge(Item.CutEdge, Item.CutPoint, First, Second) then
   begin
     for Part in [First, Second] do
     begin
       FPattern.Rename(Part, CurveName(Item.Prefix, FPattern.FindNode(Part.StartKey).DisplayName + '_' +
         FPattern.FindNode(Part.EndKey).DisplayName));
-      FParts.Add(Item.CutPoint + ' ' + IntToStr(Part.Part), Part.Key);
+      FParts.Add(Cut + IntToStr(Part.Part), Part.Key);
     end;
-    Item.Key := FParts[Item.CutPoint + ' ' + IntToStr(Item.Part)];
+    Item.Key := FParts[Cut + IntToStr(Item.Part)];
   end;
   Result := Item.Key <> '';
 end;
@@ -1913,11 +2001,575 @@ begin
   end;
 end;
 
+// Whether an attribute is on, as their older and newer versions write it
+function IsOn(Element: TDOMElement; const Attribute: string): boolean;
+begin
+  Result := (AttributeOf(Element, Attribute) = '1') or (AttributeOf(Element, Attribute) = 'true');
+end;
+
+// A node's own width as their formula, or '' when it is the piece's
+function OwnWidth(Node: TDOMElement; const Attribute: string): string;
+begin
+  Result := Trim(AttributeOf(Node, Attribute));
+  if (Result = PIECE_ALLOWANCE_NAME) or (NumberOf(Node, Attribute, 0) < 0) then
+    Result := '';
+end;
+
+procedure AddToRun(var Run: TNodeRun; const Key: string; Reversed: boolean; const StartWidth, EndWidth: string);
+var
+  Index: integer;
+begin
+  Index := Length(Run.Path);
+  SetLength(Run.Path, Index + 1);
+  Run.Path[Index] := Default(TPieceEdge);
+  Run.Path[Index].EdgeKey := Key;
+  Run.Path[Index].Reversed := Reversed;
+  Insert(StartWidth, Run.Starts, Index);
+  Insert(EndWidth, Run.Ends, Index);
+end;
+
+procedure TSeamlyPatternReader.ReadModeling(Group: TDOMNode);
+var
+  Item: TDOMNode;
+begin
+  Item := NextElement(Group.FirstChild);
+  while Assigned(Item) do
+  begin
+    FModeling.AddOrSetValue(AttributeOf(TDOMElement(Item), 'id'), TDOMElement(Item));
+    Item := NextElement(Item.NextSibling);
+  end;
+end;
+
+// The drawn object that one in the modeling group is a copy of
+function TSeamlyPatternReader.ModelObject(const ModelId: string; out Item: TPlacedObject; out Reason: string): boolean;
+var
+  Model: TDOMElement;
+  Id: string;
+begin
+  Item := Default(TPlacedObject);
+  Id := ModelId;
+  Reason := '';
+  if FModeling.TryGetValue(ModelId, Model) then
+  begin
+    Id := AttributeOf(Model, 'idObject');
+    if not FObjects.TryGetValue(Id, Item) and (NumberOf(Model, 'idTool', 0) > 0) then
+      Reason := rsSeamlyUnited;
+  end;
+  if (Reason = '') and not FObjects.ContainsKey(Id) then
+    Reason := Format(rsSeamlyNoObject, [ShortenedText(Id, NAME_MAX_LENGTH)]);
+  if (Reason = '') and not Made(Item) then
+    Reason := Format(rsSeamlyBuiltOn, [Item.SeamlyName]);
+  Result := Reason = '';
+end;
+
+// The nodes of a piece or a path, without those it skips. False when one is
+// not in the pattern, with What left out.
+function TSeamlyPatternReader.PieceNodes(Parent: TDOMElement; const What: string; out Nodes: TPieceNodeArray): boolean;
+var
+  Child: TDOMNode;
+  Element: TDOMElement;
+  Node: TPieceNode;
+  Reason: string;
+begin
+  Nodes := nil;
+  Result := False;
+  // Before version 0.4.0 a piece has its nodes as its own children
+  Child := Parent.FindNode('nodes');
+  if not Assigned(Child) then
+    Child := Parent;
+  Child := NextElement(Child.FirstChild);
+  while Assigned(Child) do
+  begin
+    Element := TDOMElement(Child);
+    Child := NextElement(Child.NextSibling);
+    if not IsElement(Element, ['node']) or IsOn(Element, 'excluded') then
+      Continue;
+    Inc(FNodeCount);
+    if (Length(Nodes) = PATH_MAX_ITEMS) or (FNodeCount > OBJECTS_MAX_ITEMS) then
+    begin
+      LeaveOut(What, Format(rsSeamlyPieceTooLong, [PATH_MAX_ITEMS]));
+      Exit;
+    end;
+    Node := Default(TPieceNode);
+    if not ModelObject(AttributeOf(Element, 'idObject'), Node.Item, Reason) then
+    begin
+      LeaveOut(What, Reason);
+      Exit;
+    end;
+    Node.IsEdge := FPattern.FindNode(Node.Item.Key) is TEdgeObject;
+    if Node.IsEdge then
+      Node.Reversed := IsOn(Element, 'reverse')
+    else
+    begin
+      Node.Before := OwnWidth(Element, 'before');
+      Node.After := OwnWidth(Element, 'after');
+      // A passmark before version 0.6.1. Theirs can be there and not shown.
+      Node.Notch := (IsOn(Element, 'notch') or IsOn(Element, 'passmark')) and
+        ((AttributeOf(Element, 'showNotch') = '') or IsOn(Element, 'showNotch'));
+    end;
+    Insert(Node, Nodes, Length(Nodes));
+  end;
+  Result := True;
+end;
+
+// The point a node starts or ends at, the way the piece runs; '' for an arc,
+// which has none
+function TSeamlyPatternReader.NodeKey(const Node: TPieceNode; AtEnd: boolean): string;
+var
+  Edge: TEdgeObject;
+begin
+  if not Node.IsEdge then
+    Exit(Node.Item.Key);
+  Edge := TEdgeObject(FPattern.FindNode(Node.Item.Key));
+  if AtEnd <> Node.Reversed then
+    Result := Edge.EndKey
+  else
+    Result := Edge.StartKey;
+  // A part of an arc ends at its cut, or has the arc's centre there
+  if (Node.Item.Prefix = ARC_PREFIX) and not ((Edge is TSplitPart) and (Result = TSplitPart(Edge).Point)) then
+    Result := '';
+end;
+
+// Where that is at the values now; False when it cannot be worked out
+function TSeamlyPatternReader.NodePosition(const Node: TPieceNode; AtEnd: boolean; out Position: TVec2): boolean;
+var
+  Found: TEvalNode;
+begin
+  Position := Vec2(0, 0);
+  Found := FPattern.FindNode(Node.Item.Key);
+  // A part of a curve made since the pattern was last worked out
+  if (Found.State = esDirty) and (FPartCount < MAX_CHOSEN_CROSSINGS) then
+  begin
+    Inc(FPartCount);
+    FPattern.Evaluate;
+  end;
+  Result := Found.State = esValid;
+  if not Result then
+    Exit;
+  if Found is TPointObject then
+    Position := TPointObject(Found).Position
+  else if AtEnd <> Node.Reversed then
+    Position := TEdgeObject(Found).PointAtLength(TEdgeObject(Found).Length)
+  else
+    Position := TEdgeObject(Found).PointAtLength(0);
+end;
+
+// NodeKey, with a point made at the end of an arc. '' when it cannot be.
+function TSeamlyPatternReader.PointAt(const Node: TPieceNode; AtEnd: boolean): string;
+var
+  Share: string;
+  Point: TAlongEdgePoint;
+begin
+  Result := NodeKey(Node, AtEnd);
+  Share := IntToStr(Ord(AtEnd <> Node.Reversed));
+  if (Result <> '') or FParts.TryGetValue(Node.Item.Key + ' ' + Share, Result) then
+    Exit;
+  Point := FPattern.AddAlongEdgePoint('', Node.Item.Key, False, amRatio, Share);
+  if not Assigned(Point) then
+    Exit;
+  Result := Point.Key;
+  FParts.Add(Node.Item.Key + ' ' + Share, Result);
+end;
+
+// Whether the piece goes from First to Second without a line between them
+function TSeamlyPatternReader.Joined(const First, Second: TPieceNode): boolean;
+var
+  FirstKey, SecondKey: string;
+  FirstPosition, SecondPosition: TVec2;
+
+// Whether one is an arc and the other its centre
+  function AtCentre(const Arc, Other: TPieceNode): boolean;
+  begin
+    Result := Arc.IsEdge and not Other.IsEdge and (TEdgeObject(FPattern.FindNode(Arc.Item.Key)).StartKey = Other.Item.Key);
+  end;
+
+begin
+  FirstKey := NodeKey(First, True);
+  SecondKey := NodeKey(Second, False);
+  if (FirstKey <> '') and (FirstKey = SecondKey) then
+    Exit(True);
+  if NodePosition(First, True, FirstPosition) and NodePosition(Second, False, SecondPosition) then
+    Exit(PointsNear(FirstPosition, SecondPosition, PIECE_JOIN_TOLERANCE));
+  // With nothing to measure, two points have a line between them, and an arc
+  // most likely starts and ends at its neighbours
+  FUnsure := FUnsure or First.IsEdge or Second.IsEdge;
+  Result := ((FirstKey = '') or (SecondKey = '')) and not AtCentre(First, Second) and not AtCentre(Second, First);
+end;
+
+// Seamly2D uses a curve only from or to where the node next to it lies on it.
+// Cuts Edge there, at its end or its start, and keeps the part.
+function TSeamlyPatternReader.Trimmed(var Edge: TPieceNode; const Other: TPieceNode; AtEnd: boolean): boolean;
+var
+  Whole: TEdgeObject;
+  Place: TVec2;
+  Position, Offset: double;
+  Part: TPlacedObject;
+begin
+  Result := False;
+  if not Edge.IsEdge or not NodePosition(Other, not AtEnd, Place) then
+    Exit;
+  Whole := TEdgeObject(FPattern.FindNode(Edge.Item.Key));
+  if Whole.State <> esValid then
+    Exit;
+  Whole.Locate(Place, Position, Offset);
+  if (Offset > DEFAULT_TOLERANCE) or (Position <= PIECE_JOIN_TOLERANCE) or (Position >= Whole.Length - PIECE_JOIN_TOLERANCE) then
+    Exit;
+  Part := Edge.Item;
+  Part.Key := '';
+  Part.CutEdge := Edge.Item.Key;
+  Part.CutPoint := PointAt(Other, not AtEnd);
+  Part.Part := 2 - Ord(AtEnd <> Edge.Reversed);
+  if (Part.CutPoint = '') or not Made(Part) then
+    Exit;
+  Edge.Item := Part;
+  Result := True;
+end;
+
+// The edges along the nodes, with lines where two do not meet; closed, back to
+// the first. False when a line cannot be added.
+function TSeamlyPatternReader.RunOf(var Nodes: TPieceNodeArray; Closed: boolean; out Run: TNodeRun): boolean;
+var
+  // Whether each node joins the one after it
+  Joins: array of boolean;
+  Index, Next, Previous, Last: integer;
+  From, Till: TPlacedObject;
+  Line, StartWidth, EndWidth: string;
+begin
+  Run := Default(TNodeRun);
+  Joins := nil;
+  SetLength(Joins, Length(Nodes));
+  // An open run has nothing after its last node
+  Last := High(Nodes) - Ord(not Closed);
+  for Index := 0 to Last do
+  begin
+    Next := (Index + 1) mod Length(Nodes);
+    Joins[Index] := Joined(Nodes[Index], Nodes[Next]);
+    if not Joins[Index] and (Trimmed(Nodes[Next], Nodes[Index], False) or Trimmed(Nodes[Index], Nodes[Next], True)) then
+      Joins[Index] := Joined(Nodes[Index], Nodes[Next]);
+  end;
+  for Index := 0 to High(Nodes) do
+  begin
+    Next := (Index + 1) mod Length(Nodes);
+    Previous := (Index + High(Nodes)) mod Length(Nodes);
+    if Nodes[Index].IsEdge then
+    begin
+      StartWidth := '';
+      EndWidth := '';
+      if Joins[Previous] then
+        StartWidth := Nodes[Previous].After;
+      if Joins[Index] then
+        EndWidth := Nodes[Next].Before;
+      AddToRun(Run, Nodes[Index].Item.Key, Nodes[Index].Reversed, StartWidth, EndWidth);
+    end;
+    if Joins[Index] or (Index > Last) then
+      Continue;
+    From := Default(TPlacedObject);
+    Till := Default(TPlacedObject);
+    From.Key := PointAt(Nodes[Index], True);
+    Till.Key := PointAt(Nodes[Next], False);
+    if (From.Key = '') or (Till.Key = '') then
+      Exit(False);
+    Line := AddDrawnLine(From, Till);
+    if Line = '' then
+      Exit(False);
+    AddToRun(Run, Line, TEdgeObject(FPattern.FindNode(Line)).StartKey <> From.Key, Nodes[Index].After, Nodes[Next].Before);
+  end;
+  Result := True;
+end;
+
+// Reads the nodes of a block's pieces, which makes every part of a cut curve
+// they use
+procedure TSeamlyPatternReader.PlanPieces(Group: TDOMNode);
+var
+  Child: TDOMNode;
+  Plan: TPiecePlan;
+begin
+  Child := NextElement(Group.FirstChild);
+  while Assigned(Child) do
+  begin
+    if IsElement(Child, ['detail', 'piece']) then
+    begin
+      Plan := Default(TPiecePlan);
+      Plan.Element := TDOMElement(Child);
+      if (FPattern.ObjectCount > OBJECTS_MAX_ITEMS - TOOL_MAX_OBJECTS) or (Length(FPlans) = MAX_PIECES) then
+      begin
+        LeaveOut(LabelOf(Plan.Element), rsSeamlyPatternFull);
+        Exit;
+      end;
+      if PieceNodes(Plan.Element, LabelOf(Plan.Element), Plan.Nodes) then
+        Insert(Plan, FPlans, Length(FPlans));
+    end;
+    Child := NextElement(Child.NextSibling);
+  end;
+end;
+
+procedure TSeamlyPatternReader.PlanInnerPaths(var Plan: TPiecePlan);
+var
+  Child: TDOMNode;
+  Element: TDOMElement;
+  Nodes: TPieceNodeArray;
+  Inner: TInnerPath;
+  Run: TNodeRun;
+begin
+  Child := Plan.Element.FindNode('iPaths');
+  if Assigned(Child) then
+    Child := NextElement(Child.FirstChild);
+  while Assigned(Child) do
+  begin
+    Inner := Default(TInnerPath);
+    if FModeling.TryGetValue(AttributeOf(TDOMElement(Child), 'path'), Element) and IsElement(Element, ['path']) then
+    begin
+      Inner.Name := LabelOf(Element);
+      Inner.Role := erPlacement;
+      if IsOn(Element, 'cut') then
+        Inner.Role := erCut;
+      if PieceNodes(Element, Inner.Name, Nodes) then
+      begin
+        if RunOf(Nodes, False, Run) then
+        begin
+          Inner.Path := Run.Path;
+          Insert(Inner, Plan.Inner, Length(Plan.Inner));
+        end
+        else
+          LeaveOut(Inner.Name, FPattern.LastError);
+      end;
+    end;
+    Child := NextElement(Child.NextSibling);
+  end;
+end;
+
+// Makes the pieces. Every edge they need comes first, as cutting one that a
+// piece already has would change that piece.
+procedure TSeamlyPatternReader.ReadPieces;
+var
+  Theirs, Ours: TStringArray;
+  Index: integer;
+  Entry: TPieceEdge;
+begin
+  if Length(FPlans) = 0 then
+    Exit;
+  FPattern.Evaluate;
+  Theirs := nil;
+  SetLength(Theirs, Length(FPlans));
+  for Index := 0 to High(FPlans) do
+  begin
+    Theirs[Index] := AttributeOf(FPlans[Index].Element, 'name');
+    FUnsure := False;
+    if FPattern.ObjectCount > OBJECTS_MAX_ITEMS - NODE_MAX_OBJECTS * Length(FPlans[Index].Nodes) - Length(FPlans) then
+    begin
+      LeaveOut(LabelOf(FPlans[Index].Element), rsSeamlyPatternFull);
+      Continue;
+    end;
+    FPlans[Index].Ready := RunOf(FPlans[Index].Nodes, True, FPlans[Index].Run);
+    if not FPlans[Index].Ready then
+      LeaveOut(LabelOf(FPlans[Index].Element), FPattern.LastError)
+    else
+    begin
+      if FUnsure then
+        Report(FNotes, FMoreNotes, Format(rsSeamlyUnsureOutline, [LabelOf(FPlans[Index].Element)]));
+      PlanInnerPaths(FPlans[Index]);
+    end;
+  end;
+  Ours := ImportedNames(Theirs, FALLBACK_PIECE);
+  for Index := 0 to High(FPlans) do
+    if FPlans[Index].Ready then
+    begin
+      FPlans[Index].Name := FPattern.FreeObjectName(Ours[Index]);
+      MakePiece(FPlans[Index]);
+    end;
+  for Index := 0 to High(FPlans) do
+    if Assigned(FPlans[Index].Piece) then
+      for Entry in FPlans[Index].Piece.Path do
+        TEdgeObject(FPattern.FindNode(Entry.EdgeKey)).Role := erOutline;
+  for Index := 0 to High(FPlans) do
+    if Assigned(FPlans[Index].Piece) then
+      AddInnerPaths(FPlans[Index]);
+end;
+
+procedure TSeamlyPatternReader.MakePiece(var Plan: TPiecePlan);
+var
+  Node: TPieceNode;
+  What, WholeWidth, Allowance: string;
+  HasAllowance: boolean;
+begin
+  What := LabelOf(Plan.Element);
+  // Named so before version 0.4.0, and since
+  HasAllowance := IsOn(Plan.Element, 'supplement') or IsOn(Plan.Element, 'seamAllowance');
+  if HasAllowance and IsOn(Plan.Element, 'seamAllowanceBuiltIn') then
+  begin
+    HasAllowance := False;
+    Report(FNotes, FMoreNotes, Format(rsSeamlyBuiltInAllowance, [What]));
+  end;
+  Allowance := '0';
+  WholeWidth := AttributeOf(Plan.Element, 'width');
+  if HasAllowance and not Translated(Plan.Element, 'width', '', Format(rsSeamlyAllowanceOf, [What]), Allowance) then
+  begin
+    HasAllowance := False;
+    Allowance := '0';
+  end;
+  Plan.Piece := FPattern.AddPiece(Plan.Name, Plan.Run.Path, Allowance);
+  if not Assigned(Plan.Piece) then
+  begin
+    LeaveOut(What, FPattern.LastError);
+    Exit;
+  end;
+  if Plan.Name <> AttributeOf(Plan.Element, 'name') then
+    Report(FRenamed, FMoreRenamed, What + ' -> ' + Plan.Name);
+  if HasAllowance then
+    SetWidths(Plan, WholeWidth);
+  for Node in Plan.Nodes do
+    if Node.Notch and (Length(Plan.Piece.Notches) < MARKS_MAX_ITEMS) then
+      // The point is before the piece already, so nothing has to be put in order
+      Plan.Piece.AddNotch(Node.Item.Key, '');
+  SetGrain(Plan);
+  SetCutting(Plan);
+  if Assigned(Plan.Element.FindNode('csa')) and Assigned(NextElement(Plan.Element.FindNode('csa').FirstChild)) then
+    LeaveOut(What, rsSeamlyCustomAllowance);
+end;
+
+// Edges with a width of their own. Theirs can change along an edge, and ours cannot.
+procedure TSeamlyPatternReader.SetWidths(const Plan: TPiecePlan; const WholeWidth: string);
+var
+  Index: integer;
+  What, Width, Formula: string;
+
+  function Shown(const Text: string): string;
+  begin
+    Result := ShortenedText(Text, SHORT_TEXT_MAX_LENGTH);
+    if Text = '' then
+      Result := ShortenedText(WholeWidth, SHORT_TEXT_MAX_LENGTH);
+  end;
+
+begin
+  What := LabelOf(Plan.Element);
+  for Index := 0 to High(Plan.Run.Path) do
+  begin
+    Width := Plan.Run.Starts[Index];
+    if Shown(Width) <> Shown(Plan.Run.Ends[Index]) then
+      Report(FNotes, FMoreNotes, Format(rsSeamlyTwoWidths, [What, FPattern.FindNode(Plan.Run.Path[Index].EdgeKey).DisplayName,
+        Shown(Width), Shown(Plan.Run.Ends[Index])]));
+    if Width = '' then
+      Continue;
+    Width := StringReplace(Width, PIECE_ALLOWANCE_NAME, '(' + WholeWidth + ')', [rfReplaceAll]);
+    if TranslatedText(Plan.Element, Width, '', Format(rsSeamlyAllowanceOf, [What]), Formula) and not
+      FPattern.SetEdgeAllowance(Plan.Piece, Index, Formula) then
+      LeaveOut(Format(rsSeamlyAllowanceOf, [What]), FPattern.LastError);
+  end;
+end;
+
+// Most of theirs have none shown, and keep the upright one a new piece has
+procedure TSeamlyPatternReader.SetGrain(const Plan: TPiecePlan);
+var
+  Grain: TDOMElement;
+  Top, Bottom: TPlacedObject;
+  AngleText, Reason: string;
+begin
+  if not (Plan.Element.FindNode('grainline') is TDOMElement) then
+    Exit;
+  Grain := TDOMElement(Plan.Element.FindNode('grainline'));
+  if not IsOn(Grain, 'visible') then
+    Exit;
+  if ModelObject(AttributeOf(Grain, 'topAnchor'), Top, Reason) and ModelObject(AttributeOf(Grain, 'bottomAnchor'), Bottom, Reason) and
+    FPattern.SetGrainPoints(Plan.Piece, Bottom.Key, Top.Key) then
+    Exit;
+  if Translated(Grain, 'rotation', '', LabelOf(Plan.Element), AngleText) and not FPattern.SetGrainAngle(Plan.Piece, AngleText) then
+    LeaveOut(LabelOf(Plan.Element), FPattern.LastError);
+end;
+
+// The pattern's material of this name. The one it starts with becomes their
+// fabric, as it is what pieces are cut from when nothing says.
+function TSeamlyPatternReader.MaterialNamed(const Name: string): TPatternMaterial;
+begin
+  Result := FPattern.FindMaterialNamed(Name);
+  if Assigned(Result) then
+    Exit;
+  if (Name = MATERIAL_NAMES[0]) and (FPattern.Materials[0].Name = DEFAULT_MATERIAL_NAME) and
+    FPattern.RenameMaterial(FPattern.Materials[0], Name) then
+    Exit(FPattern.Materials[0]);
+  if FPattern.MaterialCount < MATERIALS_MAX_ITEMS then
+    Result := FPattern.AddMaterial(Name);
+end;
+
+// How many, from what, and whether on a fold
+procedure TSeamlyPatternReader.SetCutting(const Plan: TPiecePlan);
+var
+  Data: TDOMElement;
+  Cut, Child: TDOMNode;
+  Material: TPatternMaterial;
+  Number: integer;
+  Count: double;
+  OnFold: boolean;
+  Name: string;
+begin
+  Cut := nil;
+  OnFold := False;
+  Count := 1;
+  if Plan.Element.FindNode('data') is TDOMElement then
+  begin
+    Data := TDOMElement(Plan.Element.FindNode('data'));
+    OnFold := IsOn(Data, 'onFold');
+    Count := NumberOf(Data, 'quantity', 1);
+    Cut := Data.FindNode('mcp');
+  end;
+  if Cut is TDOMElement then
+  begin
+    Count := NumberOf(TDOMElement(Cut), 'cutNumber', 1);
+    OnFold := OnFold or (AttributeOf(TDOMElement(Cut), 'placement') = ON_FOLD);
+    Number := StrToIntDef(AttributeOf(TDOMElement(Cut), 'material'), 0);
+    if (Number >= 0) and (Number <= High(MATERIAL_NAMES)) then
+      Name := MATERIAL_NAMES[Number]
+    else
+      Name := ImportedNames(TStringArray.Create(AttributeOf(TDOMElement(Cut), 'userDef')), FALLBACK_MATERIAL)[0];
+    Material := MaterialNamed(Name);
+    if Assigned(Material) then
+      FPattern.SetPieceMaterial(Plan.Piece, Material);
+    if IsElement(NextElement(Cut.NextSibling), ['mcp']) then
+      Report(FNotes, FMoreNotes, Format(rsSeamlyMoreMaterials, [LabelOf(Plan.Element), FPattern.MaterialOf(Plan.Piece).Name]));
+  end;
+  FPattern.SetCut(Plan.Piece, Round(EnsureRange(Count, 1, PLACEMENTS_MAX_ITEMS)), False);
+  // Since version 0.7.7 two nodes mark the fold's ends
+  Child := Plan.Element.FindNode('nodes');
+  if Assigned(Child) then
+    Child := NextElement(Child.FirstChild);
+  while Assigned(Child) and not OnFold do
+  begin
+    OnFold := AttributeOf(TDOMElement(Child), 'foldLine') <> '';
+    Child := NextElement(Child.NextSibling);
+  end;
+  if OnFold then
+    Report(FNotes, FMoreNotes, Format(rsSeamlyOnFold, [LabelOf(Plan.Element)]));
+end;
+
+// Once every outline is known, as a line on one cannot be a marking line. An
+// edge in two paths keeps the role it had first.
+procedure TSeamlyPatternReader.AddInnerPaths(const Plan: TPiecePlan);
+var
+  Inner: TInnerPath;
+  Entry: TPieceEdge;
+  Edge: TEdgeObject;
+begin
+  for Inner in Plan.Inner do
+    for Entry in Inner.Path do
+    begin
+      Edge := TEdgeObject(FPattern.FindNode(Entry.EdgeKey));
+      if Edge.Role = erOutline then
+      begin
+        LeaveOut(Inner.Name, Format(rsSeamlyPathOnOutline, [Edge.DisplayName]));
+        Continue;
+      end;
+      // Set as it is, since SetEdgeRole would mark it on every piece it lies in
+      if not (Edge.Role in MARKING_ROLES) then
+        Edge.Role := Inner.Role;
+      if (Plan.Piece.LineMarkingOf(Edge.Key) < 0) and (Length(Plan.Piece.Markings) < MARKS_MAX_ITEMS) then
+        Plan.Piece.AddMarking(mkLine, '', Edge.Key);
+    end;
+end;
+
 function TSeamlyPatternReader.Read(Document: TXMLDocument; out AReport: TSeamlyPatternReport; out ErrorMessage: string): boolean;
 var
   Root, Node: TDOMNode;
   Version, AUnit, Notes, Key: string;
-  PieceCount, BlockedCount: integer;
+  BlockedCount: integer;
   FromValentina, MultiSize: boolean;
   Lacking: TMissingMeasurement;
 begin
@@ -1973,7 +2625,6 @@ begin
 
   ReadVariables(Root);
   NamePoints(Root);
-  PieceCount := 0;
   Node := Root.FirstChild;
   while Assigned(Node) do
   begin
@@ -1981,15 +2632,26 @@ begin
     begin
       if Assigned(Node.FindNode('calculation')) then
         ReadBlock(Node.FindNode('calculation'));
-      if Assigned(Node.FindNode('details')) then
-        Inc(PieceCount, Node.FindNode('details').ChildNodes.Count);
-      if Assigned(Node.FindNode('pieces')) then
-        Inc(PieceCount, Node.FindNode('pieces').ChildNodes.Count);
+      if Assigned(Node.FindNode('modeling')) then
+        ReadModeling(Node.FindNode('modeling'));
     end;
     Node := Node.NextSibling;
   end;
-  if PieceCount > 0 then
-    Report(FNotes, FMoreNotes, Format(rsSeamlyPieces, [PieceCount]));
+  // A piece can have objects of every block
+  Node := Root.FirstChild;
+  while Assigned(Node) do
+  begin
+    if IsElement(Node, ['draw', 'draftBlock']) then
+    begin
+      // Named so before version 0.6.0, and since
+      if Assigned(Node.FindNode('details')) then
+        PlanPieces(Node.FindNode('details'));
+      if Assigned(Node.FindNode('pieces')) then
+        PlanPieces(Node.FindNode('pieces'));
+    end;
+    Node := Node.NextSibling;
+  end;
+  ReadPieces;
 
   FPattern.Evaluate;
   if Assigned(FPattern.Measurements) then

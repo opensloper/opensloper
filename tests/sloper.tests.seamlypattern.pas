@@ -25,7 +25,7 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.SeamlyFormula, Sloper.Core.SeamlyNames,
-  Sloper.Core.SeamlyPattern, Sloper.Core.Catalogue, Sloper.Core.Measurements, Sloper.Core.SeamlyFormat;
+  Sloper.Core.SeamlyPattern, Sloper.Core.Catalogue, Sloper.Core.Measurements, Sloper.Core.SeamlyFormat, Sloper.Core.Piece;
 
 type
   // Points A, a and A_1, the increments ease and size, the curve Spl_A_a and
@@ -122,6 +122,19 @@ type
     procedure CheckLines(const What: string; const Expected: array of string; const Actual: TStringArray);
     procedure CheckPoint(const Name: string; X, Y: double);
     function LineCount: integer;
+    // Corners of a square 100 mm wide, with the IDs 1 to 4, and their nodes
+    function Square: string;
+    function Corners: string;
+    // A node for the object with this ID. Like any, it names the object's copy
+    // in the modeling group.
+    function Node(Id: integer; const Attributes: string = ''; const Kind: string = 'NodePoint'): string;
+    // The piece Front, with a width of 10 mm
+    function Piece(const Nodes: string; const Attributes: string = ''; const Inside: string = ''): string;
+    // Paths are more of the modeling group
+    procedure ImportPieces(const Calculation, Pieces: string; const Paths: string = '');
+    function PieceNamed(const Name: string): TPieceObject;
+    // The names of a piece's edges in order, with ~ after one run backwards
+    function OutlineText(APiece: TPieceObject): string;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -183,7 +196,23 @@ type
     procedure TestLeftOutNameIsNotAnEarlierOne;
     procedure TestSamePointTwice;
     procedure TestProblems;
-    procedure TestNotesAndPieces;
+    procedure TestNotes;
+    procedure TestPiece;
+    procedure TestPieceAllowanceOff;
+    procedure TestPieceEdgeWidths;
+    procedure TestPieceBadWidth;
+    procedure TestPieceCurves;
+    procedure TestPieceTrimsCurve;
+    procedure TestPieceArc;
+    procedure TestPieceExcludedAndRepeatedNodes;
+    procedure TestPieceLeftOut;
+    procedure TestTooManyPiecesAndNodes;
+    procedure TestPieceNames;
+    procedure TestPieceNotches;
+    procedure TestPieceGrainline;
+    procedure TestPieceInternalPaths;
+    procedure TestPieceCut;
+    procedure TestPieceWithoutMeasurements;
     procedure TestSavesAndLoads;
     procedure TestRefusedFiles;
     procedure TestValentina;
@@ -193,7 +222,8 @@ type
 implementation
 
 uses
-  Math, Sloper.Core.FileLimits, Sloper.Core.Formula, Sloper.Core.Names, Sloper.Core.AppPaths, Sloper.Core.Draft, Sloper.Core.Units,
+  Math, Sloper.Core.Geometry, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.FileLimits, Sloper.Core.Formula,
+  Sloper.Core.Names, Sloper.Core.AppPaths, Sloper.Core.Draft, Sloper.Core.Units,
   Sloper.Core.PatternFile, Sloper.Core.SeamlyXML, Sloper.Tests.Formula;
 
 const
@@ -1398,17 +1428,283 @@ begin
   CheckLines('notes', [], FReport.Notes);
 end;
 
-procedure TTestSeamlyPattern.TestNotesAndPieces;
-var
-  Text: string;
+procedure TTestSeamlyPattern.TestNotes;
 begin
-  Text := FileOf(single('A', 0, 0));
-  Text := StringReplace(Text, '<description/><notes/>', '<description>A skirt</description><notes>' + StringOfChar('n', NOTES_MAX_LENGTH) + '</notes>', []);
-  Text := StringReplace(Text, '<pieces/>', '<pieces><piece id="5"/><piece id="6"/></pieces>', []);
-  Import(Text);
+  Import(StringReplace(FileOf(single('A', 0, 0)), '<description/><notes/>', '<description>A skirt</description><notes>' +
+    StringOfChar('n', NOTES_MAX_LENGTH) + '</notes>', []));
   AssertTrue(FPattern.Notes.StartsWith('A skirt' + LineEnding + LineEnding + 'nnn'));
   AssertEquals(NOTES_MAX_LENGTH, Length(FPattern.Notes));
-  CheckLines('notes', [Format(rsSeamlyShortened, [rsSeamlyPatternNotes, NOTES_MAX_LENGTH]), Format(rsSeamlyPieces, [2])], FReport.Notes);
+  CheckLines('notes', [Format(rsSeamlyShortened, [rsSeamlyPatternNotes, NOTES_MAX_LENGTH])], FReport.Notes);
+end;
+
+// Each object has its modeling copy, whose ID is 200 more
+function TTestSeamlyPattern.Square: string;
+begin
+  Result := single('A', 0, 0) + single('B', 100, 0) + single('C', 100, 100) + single('D', 0, 100);
+end;
+
+function TTestSeamlyPattern.Node(Id: integer; const Attributes, Kind: string): string;
+begin
+  Result := Format('<node type="%s" idObject="%d" %s/>', [Kind, 200 + Id, Attributes]);
+end;
+
+function TTestSeamlyPattern.Corners: string;
+begin
+  Result := Node(1) + Node(2) + Node(3) + Node(4);
+end;
+
+function TTestSeamlyPattern.Piece(const Nodes, Attributes, Inside: string): string;
+begin
+  Result := Format('<piece id="900" name="Front" version="2" width="10" %s>%s<nodes>%s</nodes></piece>', [Attributes, Inside, Nodes]);
+end;
+
+procedure TTestSeamlyPattern.ImportPieces(const Calculation, Pieces, Paths: string);
+var
+  Text, Modeling: string;
+  Index: integer;
+begin
+  Modeling := '';
+  for Index := 1 to 20 do
+    Modeling := Modeling + Format('<point id="%d" idObject="%d" type="modeling"/>', [200 + Index, Index]);
+  Text := StringReplace(FileOf(Calculation), '<modeling/>', '<modeling>' + Modeling + Paths + '</modeling>', []);
+  Import(StringReplace(Text, '<pieces/>', '<pieces>' + Pieces + '</pieces>', []));
+  CheckLines('problems', [], FReport.Problems);
+end;
+
+function TTestSeamlyPattern.PieceNamed(const Name: string): TPieceObject;
+begin
+  AssertTrue(Name + ' is a piece', FPattern.FindObject(Name) is TPieceObject);
+  Result := TPieceObject(FPattern.FindObject(Name));
+  AssertEquals(Result.Message, Ord(esValid), Ord(Result.State));
+end;
+
+function TTestSeamlyPattern.OutlineText(APiece: TPieceObject): string;
+var
+  Entry: TPieceEdge;
+begin
+  Result := '';
+  for Entry in APiece.Path do
+    Result := Result + ' ' + FPattern.FindNode(Entry.EdgeKey).DisplayName + Copy('~', 1, Ord(Entry.Reversed));
+  Result := Trim(Result);
+end;
+
+procedure TTestSeamlyPattern.TestPiece;
+var
+  Front: TPieceObject;
+begin
+  ImportPieces(Square + '<line id="9" firstPoint="2" secondPoint="1"/>', Piece(Corners, 'seamAllowance="1"'));
+  CheckLines('left out', [], FReport.LeftOut);
+  CheckLines('notes', [], FReport.Notes);
+  Front := PieceNamed('Front');
+  AssertEquals('the drawn line, and three added', 'Line_B_A~ Line_B_C Line_C_D Line_D_A', OutlineText(Front));
+  AssertEquals(10000, Front.Area, 0.01);
+  AssertEquals('allowance', 120 * 120, Abs(SignedArea(Front.CutLine)), 0.01);
+  AssertEquals('outline', Ord(erOutline), Ord(TEdgeObject(FPattern.FindObject('Line_B_A')).Role));
+  AssertEquals('upright, as any new piece', Ord(gkAngle), Ord(Front.GrainKind));
+end;
+
+// Off, and off by being left out; and in a file before 0.4.0, where the nodes
+// are the piece's own children
+procedure TTestSeamlyPattern.TestPieceAllowanceOff;
+begin
+  ImportPieces(Square, Piece(Corners, 'seamAllowance="0"'));
+  AssertEquals(10000, Abs(SignedArea(PieceNamed('Front').CutLine)), 0.01);
+  ImportPieces(Square, Piece(Corners));
+  AssertEquals(10000, Abs(SignedArea(PieceNamed('Front').CutLine)), 0.01);
+  ImportPieces(Square, Piece(Corners, 'seamAllowance="1" seamAllowanceBuiltIn="1"'));
+  AssertEquals(10000, Abs(SignedArea(PieceNamed('Front').CutLine)), 0.01);
+  CheckLines('notes', [Format(rsSeamlyBuiltInAllowance, ['Front'])], FReport.Notes);
+  ImportPieces(Square, '<detail id="900" name="Front" supplement="1" closed="1" width="10">' + Corners + '</detail>');
+  AssertEquals(14400, Abs(SignedArea(PieceNamed('Front').CutLine)), 0.01);
+end;
+
+// The side after a node with a width of its own, and the one before it
+procedure TTestSeamlyPattern.TestPieceEdgeWidths;
+var
+  Front: TPieceObject;
+begin
+  ImportPieces(Square, Piece(Node(1, 'before="0" after="20"') + Node(2, 'before="20" after="currentSeamAllowance * 3"') +
+    Node(3, 'after="-1" before="5"') + Node(4, 'before="currentSeamAllowance"'), 'seamAllowance="true"'));
+  Front := PieceNamed('Front');
+  AssertEquals('20', FPattern.FormulaText(Front, Front.OverrideField(0)));
+  AssertEquals('(10) * 3', FPattern.FormulaText(Front, Front.OverrideField(1)));
+  AssertFalse('the piece''s own', Front.HasOverride(2));
+  AssertFalse('the first of two', Front.HasOverride(3));
+  CheckLines('notes', [Format(rsSeamlyTwoWidths, ['Front', 'Line_B_C', 'currentSeamAllowance * 3', '5']),
+    Format(rsSeamlyTwoWidths, ['Front', 'Line_D_A', '10', '0'])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestPieceBadWidth;
+begin
+  ImportPieces(Square, Piece(Node(1, 'after="Line_A_Z"') + Node(2) + Node(3) + Node(4), 'seamAllowance="1"'));
+  AssertEquals(14400, Abs(SignedArea(PieceNamed('Front').CutLine)), 0.01);
+  AssertEquals(1, Length(FReport.LeftOut));
+  AssertTrue(FReport.LeftOut[0], FReport.LeftOut[0].StartsWith(Format(rsSeamlyAllowanceOf, ['Front'])));
+end;
+
+procedure TTestSeamlyPattern.TestPieceCurves;
+begin
+  // The curve from A to B, run backwards
+  ImportPieces(Hump + single('C', 100, 100) + single('D', 0, 100), Piece(Node(2) + Node(3, 'reverse="1"', 'NodeSpline') + Node(1) + Node(5) + Node(4)));
+  AssertEquals('Spl_A_B~ Line_A_D Line_D_C Line_C_B', OutlineText(PieceNamed('Front')));
+  // One of the two parts of a cut curve, which have the IDs after the cut's
+  ImportPieces(Hump + Tool('cutSpline', 'P', 'spline="3" length="50"') + StringReplace(single('D', 0, 100), ID_MARK, 'id="9"', []),
+    Piece(Node(1) + Node(5, '', 'NodeSpline') + Node(4) + Node(9)));
+  AssertEquals('Spl_A_P Line_P_D Line_D_A', OutlineText(PieceNamed('Front')));
+end;
+
+// Where a node lies on the curve next to it, theirs uses the curve only from there
+procedure TTestSeamlyPattern.TestPieceTrimsCurve;
+const
+  PARTS = 'Line_A_P Spl_P_Q Line_Q_A';
+var
+  Cuts: string;
+begin
+  Cuts := Hump + Tool('cutSpline', 'P', 'spline="3" length="20"') + Tool('cutSpline', 'Q', 'spline="3" length="100"');
+  ImportPieces(Cuts, Piece(Node(1) + Node(4) + Node(3, '', 'NodeSpline') + Node(5)));
+  AssertEquals(PARTS, OutlineText(PieceNamed('Front')));
+  ImportPieces(Cuts, Piece(Node(1) + Node(5) + Node(3, 'reverse="1"', 'NodeSpline') + Node(4)));
+  AssertEquals('Line_Q_A~ Spl_P_Q~ Line_A_P~', StringReplace(StringReplace(OutlineText(PieceNamed('Front')), 'Line_A_Q', 'Line_Q_A~', []),
+    'Line_P_A', 'Line_A_P~', []));
+end;
+
+// An arc has no points at its ends, so one is made where a side starts there
+procedure TTestSeamlyPattern.TestPieceArc;
+var
+  Front: TPieceObject;
+begin
+  ImportPieces(single('O', 0, 0) + '<arc id="2" type="simple" center="1" radius="100" angle1="0" angle2="90"/>',
+    Piece(Node(1) + Node(2, '', 'NodeArc')));
+  Front := PieceNamed('Front');
+  AssertEquals(3, Length(Front.Path));
+  AssertEquals(PI * 100 * 100 / 4, Front.Area, 5);
+end;
+
+procedure TTestSeamlyPattern.TestPieceExcludedAndRepeatedNodes;
+begin
+  ImportPieces(Square + single('E', 50, 50), Piece(Node(1) + Node(1) + Node(2) + Node(5, 'excluded="1"') + Node(3) + Node(4)));
+  AssertEquals('Line_A_B Line_B_C Line_C_D Line_D_A', OutlineText(PieceNamed('Front')));
+end;
+
+procedure TTestSeamlyPattern.TestPieceLeftOut;
+begin
+  ImportPieces(Square + Tool('unheardOf', 'E', ''), Piece(Corners + Node(5)) + Piece(Corners + Node(19)) + Piece(Node(1) + Node(2)) +
+    Piece(Corners + Node(50)) + Piece(Corners + Node(51)), '<point id="251" idObject="777" type="modeling" idTool="3"/>');
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['E', Format(rsSeamlyNoTool, ['unheardOf'])]),
+    Format(rsSeamlyLeftOut, ['Front', Format(rsSeamlyBuiltOn, ['E'])]),
+    Format(rsSeamlyLeftOut, ['Front', Format(rsSeamlyNoObject, ['19'])]),
+    Format(rsSeamlyLeftOut, ['Front', Format(rsSeamlyNoObject, ['250'])]),
+    Format(rsSeamlyLeftOut, ['Front', rsSeamlyUnited]),
+    Format(rsSeamlyLeftOut, ['Front', Format(rsPatternPieceRepeats, ['Line_A_B'])])], FReport.LeftOut);
+end;
+
+procedure TTestSeamlyPattern.TestTooManyPiecesAndNodes;
+const
+  MANY = 200000;
+var
+  Long: string;
+begin
+  Long := StringReplace(StringOfChar('*', PATH_MAX_ITEMS + 1), '*', Node(1), [rfReplaceAll]);
+  ImportPieces(Square, Piece(Long) + Piece(Corners));
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['Front', Format(rsSeamlyPieceTooLong, [PATH_MAX_ITEMS])])], FReport.LeftOut);
+  PieceNamed('Front');
+  ImportPieces(Square, StringReplace(StringOfChar('*', MANY), '*', '<piece/>', [rfReplaceAll]));
+  AssertTrue('the report is kept short', Length(FReport.LeftOut) < MANY);
+end;
+
+procedure TTestSeamlyPattern.TestPieceNames;
+begin
+  ImportPieces(Square, Piece(Corners) + Piece(Corners) + Piece(Corners).Replace('"Front"', '"Спинка 1"') + Piece(Corners).Replace('"Front"', '""') +
+    Piece(Corners).Replace('"Front"', '"A"'));
+  PieceNamed('Front');
+  PieceNamed('Front2');
+  PieceNamed('Spinka_1');
+  PieceNamed('Piece');
+  PieceNamed('A2');
+  CheckLines('renamed', ['Front -> Front2', 'Спинка 1 -> Spinka_1', 'piece 900 -> Piece', 'A -> A2'], FReport.Renamed);
+end;
+
+procedure TTestSeamlyPattern.TestPieceNotches;
+var
+  Front: TPieceObject;
+begin
+  ImportPieces(Square, Piece(Node(1, 'notch="true"') + Node(2, 'notch="false"') + Node(3, 'passmark="1"') + Node(4, 'notch="1" showNotch="false"')));
+  Front := PieceNamed('Front');
+  AssertEquals(2, Length(Front.Notches));
+  AssertEquals('A', FPattern.FindNode(Front.Notches[0].PointKey).DisplayName);
+  AssertEquals('C', FPattern.FindNode(Front.Notches[1].PointKey).DisplayName);
+end;
+
+procedure TTestSeamlyPattern.TestPieceGrainline;
+var
+  Front: TPieceObject;
+begin
+  ImportPieces(Square, Piece(Corners, '', '<grainline visible="true" rotation="AngleLine_A_C" length="5"/>'));
+  Front := PieceNamed('Front');
+  AssertEquals('direction(A, C)', FPattern.FormulaText(Front, GRAIN_ANGLE_FIELD));
+  ImportPieces(Square, Piece(Corners, '', '<grainline visible="true" rotation="90" topAnchor="201" bottomAnchor="203"/>'));
+  Front := PieceNamed('Front');
+  AssertEquals(Ord(gkPoints), Ord(Front.GrainKind));
+  AssertEquals('C', FPattern.FindNode(Front.GrainStartKey).DisplayName);
+  AssertEquals('A', FPattern.FindNode(Front.GrainEndKey).DisplayName);
+  ImportPieces(Square, Piece(Corners, '', '<grainline visible="false" rotation="45"/>'));
+  AssertEquals('90', FPattern.FormulaText(PieceNamed('Front'), GRAIN_ANGLE_FIELD));
+end;
+
+procedure TTestSeamlyPattern.TestPieceInternalPaths;
+var
+  Front: TPieceObject;
+  Paths: string;
+begin
+  Paths := '<path id="301" type="2" name="Pocket"><nodes>' + Node(5) + Node(6) + Node(7) + '</nodes></path>' +
+    '<path id="302" type="2" name="Slit" cut="1"><nodes>' + Node(5) + Node(7) + '</nodes></path>' +
+    '<path id="303" type="2" name="Side"><nodes>' + Node(1) + Node(2) + '</nodes></path>';
+  ImportPieces(Square + single('E', 20, 20) + single('F', 40, 20) + single('G', 40, 40), Piece(Corners, '',
+    '<iPaths><record path="301"/><record path="302"/><record path="303"/></iPaths><csa><record path="301"/></csa>'), Paths);
+  Front := PieceNamed('Front');
+  AssertEquals('not closed', 3, Length(Front.Markings));
+  AssertEquals(Ord(erPlacement), Ord(TEdgeObject(FPattern.FindObject('Line_E_F')).Role));
+  AssertEquals(Ord(erCut), Ord(TEdgeObject(FPattern.FindObject('Line_E_G')).Role));
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['Front', rsSeamlyCustomAllowance]),
+    Format(rsSeamlyLeftOut, ['Side', Format(rsSeamlyPathOnOutline, ['Line_A_B'])])], FReport.LeftOut);
+end;
+
+procedure TTestSeamlyPattern.TestPieceCut;
+var
+  Front: TPieceObject;
+
+  procedure Check(const Data, Material: string; Count: integer; const Notes: array of string);
+  begin
+    ImportPieces(Square, Piece(Corners, '', Data));
+    Front := PieceNamed('Front');
+    AssertEquals(Data, Material, FPattern.MaterialOf(Front).Name);
+    AssertEquals(Data, Count, Front.CutCount);
+    CheckLines('notes', Notes, FReport.Notes);
+  end;
+
+begin
+  Check('<data quantity="4" onFold="true"/>', 'Main', 4, [Format(rsSeamlyOnFold, ['Front'])]);
+  Check('<data quantity="0"/>', 'Main', 1, []);
+  Check('<data><mcp cutNumber="2" material="0" placement="0"/></data>', 'Fabric', 2, []);
+  AssertEquals('the first is renamed', 1, FPattern.MaterialCount);
+  Check('<data><mcp cutNumber="1" material="1" placement="1"/></data>', 'Lining', 1, [Format(rsSeamlyOnFold, ['Front'])]);
+  Check('<data><mcp cutNumber="1" material="4" userDef="Felt 2"/><mcp cutNumber="1" material="3"/></data>', 'Felt_2', 1,
+    [Format(rsSeamlyMoreMaterials, ['Front', 'Felt_2'])]);
+end;
+
+// Nothing says where an arc ends until the pattern has its measurements
+procedure TTestSeamlyPattern.TestPieceWithoutMeasurements;
+begin
+  ImportPieces(single('A', 0, 0) + Tool('endLine', 'B', 'basePoint="1" length="waist_circ" angle="0"') +
+    Tool('endLine', 'C', 'basePoint="1" length="waist_circ" angle="90"') +
+    Curve('simpleInteractive', 'point1="2" point4="3" angle1="90" length1="40" angle2="0" length2="40"'),
+    Piece(Node(1) + Node(2) + Node(4, '', 'NodeSpline') + Node(3)));
+  AssertTrue(FPattern.FindObject('Front') is TPieceObject);
+  AssertEquals('Line_A_B Spl_B_C Line_C_A', OutlineText(TPieceObject(FPattern.FindObject('Front'))));
+  CheckLines('notes', [], FReport.Notes);
+  ImportPieces(single('O', 0, 0) + single('P', 50, 0) + '<arc id="3" type="simple" center="1" radius="waist_circ" angle1="0" angle2="90"/>',
+    Piece(Node(1) + Node(2) + Node(3, '', 'NodeArc')));
+  CheckLines('notes', [Format(rsSeamlyUnsureOutline, ['Front'])], FReport.Notes);
 end;
 
 procedure TTestSeamlyPattern.TestSavesAndLoads;

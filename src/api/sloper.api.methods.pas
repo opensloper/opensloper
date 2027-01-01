@@ -105,7 +105,7 @@ resourcestring
   rsApiOpenText = 'The pattern file''s contents, in place of a path';
   rsApiOpenMeasurements = 'A measurement file to use in place of the one the pattern names';
   rsApiImportPattern = 'Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina''s .val), in place of the one open. It ' +
-    'follows the measurements and has no file until it is saved. For now it takes the drawing, not yet the pieces.';
+    'follows the measurements and has no file until it is saved.';
   rsApiImportPatternPath = 'The Seamly2D pattern file; give this or text';
   rsApiImportPatternText = 'The Seamly2D pattern file''s contents, in place of a path';
   rsApiImportPatternMeasurements = 'Its measurement file, OpenSloper''s (.slm) or Seamly2D''s; by default the one it names, when ' +

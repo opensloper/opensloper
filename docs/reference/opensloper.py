@@ -242,8 +242,7 @@ class OpenSloper:
         size: str | None = None,
     ) -> Any:
         """Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina's .val), in place of the one
-        open. It follows the measurements and has no file until it is saved. For now it takes the
-        drawing, not yet the pieces.
+        open. It follows the measurements and has no file until it is saved.
 
         Args:
             path: The Seamly2D pattern file; give this or text.

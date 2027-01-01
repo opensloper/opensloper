@@ -47,7 +47,7 @@ Returns: As `use_measurements` gives. When functions in formulas have since take
 
 ### `import_pattern`
 
-Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina's .val), in place of the one open. It follows the measurements and has no file until it is saved. For now it takes the drawing, not yet the pieces.
+Makes a pattern from a Seamly2D pattern (.sm2d, or Valentina's .val), in place of the one open. It follows the measurements and has no file until it is saved.
 
 | Parameter | Value | Required | Description |
 | --- | --- | --- | --- |
