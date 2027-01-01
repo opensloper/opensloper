@@ -60,6 +60,7 @@ type
     procedure TestPointFunctions;
     // A measurement exactly on a limit stays on the same side of it
     procedure TestLimitSurvivesConversion;
+    procedure TestDifferenceAsCondition;
     procedure TestConvertedNumber;
     procedure TestConvertRewritesLengthsOnly;
     procedure TestConvertRefusesUndecided;
@@ -325,6 +326,20 @@ begin
   AssertNear('at least', 1.18 * 25.4, A.Position.Y);
   Convert(Ord(muMillimetre));
   AssertEquals('and back', '@waist > 720 ? 30 : 20.1', FPattern.FormulaText(A, 'x'));
+end;
+
+// A sum written as a condition holds when it is not 0, which here it is
+procedure TTestUnitConvert.TestDifferenceAsCondition;
+var
+  A, B: TPointObject;
+begin
+  A := AddPoint('A', '@waist - 720 ? 30 : 20', '(@waist - 720 && 1) ? 30 : 20');
+  B := AddPoint('B', '(0 || @waist - 720) ? 30 : 20', '20');
+  Convert(Ord(muInch));
+  AssertEquals('only the condition keeps more places', '@waist - 28.3464567 ? 1.18 : 0.79', FPattern.FormulaText(A, 'x'));
+  AssertNear('alone', 0.79 * 25.4, A.Position.X);
+  AssertNear('with and', 0.79 * 25.4, A.Position.Y);
+  AssertNear('with or', 0.79 * 25.4, B.Position.X);
 end;
 
 procedure TTestUnitConvert.TestConvertRefusesUndecided;

@@ -31,7 +31,9 @@ Your Seamly2D files are only read, never changed.
 
 The measurement file can be one of Seamly2D's or Valentina's (`.smis`, `.smms`,
 `.vit`, `.vst`) or one of ours (`.slm`). One of theirs is converted, and the
-first save puts the converted file beside the pattern.
+first save puts the converted file beside the pattern. If that folder already has
+a measurement file of the same name with other values, the app asks whether to
+use that one or to save yours under a new name.
 
 It is best to give the measurements during the import. Some tools can cross a
 line in two places, and the app needs the measurements to choose the same

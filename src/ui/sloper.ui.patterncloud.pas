@@ -45,6 +45,9 @@ type
     FOnWait: TCloudWaitEvent;
     procedure LookDone(const Place: TCloudPlace);
     procedure Send;
+    // Asks about a set held in memory, when the folder FileName is saved in has
+    // another of its name. False when the user wants neither.
+    function SettleHeldSet(const FileName: string): boolean;
     function PlaceSet(const Folder: string; out SetFile, ErrorMessage: string; out Declined: boolean): boolean;
     function WriteSet(const FileName, Size: string; const Edits: TMeasurementEditArray; out Changes: TMeasurementChangeArray;
       out SetText, ErrorMessage: string): boolean;
@@ -69,7 +72,8 @@ type
     // Its measurement file is to be asked about, or copied
     function SaveAsks: boolean; override;
     // Saves the pattern on this computer, with a copy of a set that is in the
-    // cloud beside it. Declined when the user does not want that.
+    // cloud beside it. One held in memory goes beside it too, and is asked
+    // about when another is there. Declined when the user does not want that.
     function SaveHere(const FileName: string; out ErrorMessage: string; out Declined: boolean): boolean;
     function Modified: boolean; override;
     property OnAsk: TCloudAskEvent read FOnAsk write FOnAsk;
@@ -367,16 +371,20 @@ begin
     FDocument.ReplacesOther := WorkFileChanged(Unsaved);
 end;
 
+function TPatternCloud.SettleHeldSet(const FileName: string): boolean;
+var
+  Other, Own: string;
+begin
+  Other := FDocument.OtherSetBeside(FileName);
+  if (Other = '') or (Assigned(FOnAsk) and FOnAsk(cqUseOtherSet, ExtractFileName(Other))) then
+    Exit(True);
+  Own := ExtractFileName(FDocument.OwnSetName(Other));
+  Result := Assigned(FOnAsk) and FOnAsk(cqSaveSetAs, Own) and FDocument.MoveMeasurementsText(Own);
+end;
+
 // The set's file for a pattern in Folder on this computer, copied there when
 // the user agrees. One of the same text there already is used.
 function TPatternCloud.PlaceSet(const Folder: string; out SetFile, ErrorMessage: string; out Declined: boolean): boolean;
-
-  function Holds(const FileName: string): boolean;
-  var
-    Text, Err: string;
-  begin
-    Result := FileExists(FileName) and ReadTextFile(FileName, Text, Err) and (Text = FDocument.MeasurementText);
-  end;
 
   function Ask(Question: TCloudQuestion): boolean;
   begin
@@ -385,13 +393,12 @@ function TPatternCloud.PlaceSet(const Folder: string; out SetFile, ErrorMessage:
 
 var
   Named: string;
-  Number: integer;
 begin
   ErrorMessage := '';
   Declined := False;
   Named := ConcatPaths([Folder, ExtractFileName(FDocument.MeasurementPath)]);
   SetFile := Named;
-  if not Assigned(FDocument.Measurements) or Holds(SetFile) then
+  if not Assigned(FDocument.Measurements) or FDocument.HoldsSet(SetFile) then
     Exit(True);
   if not FileExists(SetFile) then
     Declined := not Ask(cqCopySetHere)
@@ -399,14 +406,10 @@ begin
   begin
     if Ask(cqUseOtherSet) then
       Exit(True);
-    Number := 1;
-    repeat
-      Inc(Number);
-      SetFile := NumberedFileName(Named, Number);
-    until Holds(SetFile) or not FileExists(SetFile);
+    SetFile := FDocument.OwnSetName(Named);
     Declined := not Ask(cqSaveSetAs);
   end;
-  Result := not Declined and (Holds(SetFile) or WriteTextFileAtomic(SetFile, FDocument.MeasurementText, ErrorMessage));
+  Result := not Declined and (FDocument.HoldsSet(SetFile) or WriteTextFileAtomic(SetFile, FDocument.MeasurementText, ErrorMessage));
 end;
 
 function TPatternCloud.SaveHere(const FileName: string; out ErrorMessage: string; out Declined: boolean): boolean;
@@ -421,7 +424,10 @@ begin
     Exit(False);
   end;
   if not SetInCloud then
-    Exit(FDocument.SaveToFile(FullName, ErrorMessage));
+  begin
+    Declined := not SettleHeldSet(FullName);
+    Exit(not Declined and FDocument.SaveToFile(FullName, ErrorMessage));
+  end;
   Result := PlaceSet(ExtractFileDir(FullName), SetFile, ErrorMessage, Declined);
   if not Result then
     Exit;

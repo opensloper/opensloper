@@ -30,6 +30,11 @@ interface
 uses
   SysUtils;
 
+const
+  // What save does about another measurement file of the same name
+  SAVE_SET_THERE = 'there';
+  SAVE_SET_NEW = 'new';
+
 type
   // Features, sewing details applied in one step, are named feature_ and the
   // feature, as feature_zip
@@ -116,6 +121,8 @@ resourcestring
   rsApiOpenSize = 'The size to use from a size table';
   rsApiSave = 'Saves the pattern.';
   rsApiSavePath = 'Where to save it, a .sloper file; by default, where it was opened from. A file that is not a pattern is never replaced';
+  rsApiSaveMeasurements = 'For the first save of a pattern whose measurements are not in a file yet, as an imported one''s, when its folder has ' +
+    'a different measurement file of that name: `there` uses that file, and `new` writes the pattern''s own under the next free name. Without it such a save is refused';
   rsApiSaveText = 'Gives the file''s contents as `text` instead of writing a file, and counts the pattern as saved';
   rsApiSaveReturns = 'As `open` gives it, with `text`, the contents, when asked for';
   rsApiValidate = 'Checks a file''s contents as the apps load the file, with every check and limit, as ' +
@@ -639,6 +646,7 @@ begin
   P('size', apText, False, rsApiOpenSize);
   Method('save', agFiles, rsApiSave, rsApiSaveReturns);
   P('path', apText, False, rsApiSavePath);
+  P('measurements', apChoice, False, rsApiSaveMeasurements, SAVE_SET_THERE + ', ' + SAVE_SET_NEW);
   P('text', apFlag, False, rsApiSaveText);
   Method('validate', agFiles, rsApiValidate, rsApiValidateReturns);
   ReadsOnly;

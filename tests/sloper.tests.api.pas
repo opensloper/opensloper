@@ -127,6 +127,7 @@ type
     procedure TestOpenWithASize;
     // import_pattern: a Seamly2D pattern in place of the one open
     procedure TestImportPattern;
+    procedure TestImportPatternSavedAgain;
     procedure TestImportPatternMeasurements;
     procedure TestImportPatternSize;
     procedure TestImportPatternText;
@@ -1546,6 +1547,31 @@ begin
   AssertTrue('its measurements with it', FileExists(InFolder('sam.slm')));
   Call('open', PathParams(InFolder('skirt.sloper')));
   AssertNear('found again', 200, ObjectNamed('Sh').Get('x', 0.0));
+end;
+
+// Importing again does not use what the user may have changed since unasked
+procedure TTestAPI.TestImportPatternSavedAgain;
+
+  procedure Save(const Measurements: string);
+  begin
+    Call('import_pattern', PathParams(InFolder('skirt.sm2d')));
+    Call('save', Format('{"path": %s%s}', [AsJSONString(InFolder('skirt.sloper')), Measurements]));
+  end;
+
+begin
+  WriteSeamlyFiles;
+  Save('');
+  Save('');
+  AssertEquals('the same measurements', 'sam.slm', Answer.Get('measurementsFile', ''));
+  Call('set_measurement', '{"key": "waist_circumference", "value": 1000}');
+  Save('');
+  AssertEquals('refused', RPC_REFUSED, ErrorCode);
+  Save(', "measurements": "there"');
+  AssertEquals('sam.slm', Answer.Get('measurementsFile', ''));
+  AssertNear('a quarter of theirs', 250, ObjectNamed('Sh').Get('x', 0.0));
+  Save(', "measurements": "new"');
+  AssertEquals('sam2.slm', Answer.Get('measurementsFile', ''));
+  AssertNear('a quarter of its own', 200, ObjectNamed('Sh').Get('x', 0.0));
 end;
 
 procedure TTestAPI.TestImportPatternMeasurements;
