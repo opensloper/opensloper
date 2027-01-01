@@ -41,7 +41,8 @@ Each step:
   - `tutorial` is a relative path of the guide ending in `.md`, with no `..`, so a tour cannot link elsewhere.
   - Limits: 500 steps, 200 calls a step, 200 names a wait, 2000 characters a `say`, 200 a title or name (`TOUR_MAX_*`).
 - Loading checks only the file's shape. `CheckTourNames` checks that tools, tabs and commands exist (`CANVAS_TOOL_NAMES`, `TOUR_TAB_NAMES`, the selection commands, transforms, piece views and `suggestSeams`, `convertUnits`, `newPattern`), and the caller checks the methods. A Properties row depends on the object, so the front end checks it when it shows the step.
-- A tour that fails to load or check is not offered; the tests load every bundled tour.
+- The list of tours has each tour that loads and names tools, tabs and commands there are (`CheckTourControls`). It plays none, so that it opens quickly.
+- Starting a tour runs `CheckTourNames`, which also plays the whole tour on a scratch pattern. One that fails is refused, with the reason. The tests do this for every bundled tour.
 
 ## A tour's start pattern
 
@@ -313,7 +314,7 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 
 | Method | Does |
 | --- | --- |
-| `editor_tour_list` | Each tour's title, description, unit, tutorial, number of steps and step lines, from the texts given, or why it cannot be offered (it fails to load or `CheckTourNames`). With the progress kept, also the progress as shown and the step Continue goes to |
+| `editor_tour_list` | Each tour's title, description, unit, tutorial, number of steps and step lines, from the texts given, or why it cannot be offered (it fails to load or `CheckTourControls`). With the progress kept, also the progress as shown and the step Continue goes to |
 | `editor_tour_start` | Loads and checks the tour, then makes the pattern as at the step given (the first by default): a new pattern in the tour's unit and the earlier steps' calls. Like File → New, so the editor asks to save first |
 | `editor_tour_state` | The step and its check, with `place`: the middle of the object the step points at, in mm, or null |
 | `editor_tour_next` | The next step. Refused until the step is done, unless it has no wait, and at the last step |

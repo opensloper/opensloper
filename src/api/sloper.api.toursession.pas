@@ -370,7 +370,7 @@ begin
     Tour := TTour.Create;
     try
       if (List.Items[Index].JSONType = jtString) and Tour.LoadFromText(List.Items[Index].AsString, Err) and
-        CheckTourNames(Tour, FCaller, Err) then
+        CheckTourControls(Tour, Err) then
         Tours.Add(TourListEntry(Tour, ProgressParam(Params, Index)))
       else
       begin

@@ -2,8 +2,9 @@
 // desktop: the bundled tours listed by title, the one chosen described
 // beside the list (description, number of steps and how far the user went),
 // and Start, Continue and Start from step… for it. The tours are the files in data/tours, which the build copies into
-// the app's tours folder; the engine reads and checks them
-// (editor_tour_list), so a tour that fails is not offered. The step reached
+// the app's tours folder; the engine reads them and checks the controls they
+// name (editor_tour_list), so a tour that fails that is not offered. It plays
+// a tour through to check its steps only when it is started. The step reached
 // in each is kept in the browser's storage. Also the list of a tour's steps
 // that Start from step… shows, here and in the Tour panel.
 import type { PatternDocument } from '../document/patternDocument.ts';

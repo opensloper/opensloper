@@ -46,6 +46,7 @@ type
     procedure TearDown; override;
   published
     procedure TestList;
+    procedure TestListDoesNotPlay;
     procedure TestListProgress;
     procedure TestStartMakesANewPattern;
     procedure TestStartRefusesABadTour;
@@ -191,6 +192,21 @@ begin
   AssertEquals(7, Tours.Objects[0].Integers['steps']);
   AssertTrue('not a tour', Tours.Objects[1].Strings['error'] <> '');
   AssertTrue('no such tool', Pos('pencil', Tours.Objects[2].Strings['error']) > 0);
+end;
+
+// Playing every tour would make the list slow to open, so one whose steps fail
+// is listed, and refused when it is started
+procedure TTestTourSession.TestListDoesNotPlay;
+const
+  // The step waits for an object its calls do not make
+  FAILING = '{"format": "tour", "version": 1, "units": "mm", "title": "T", "steps": [{"id": "s", "say": "S", ' +
+    '"wait": {"objects": ["Z"]}, "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}]}]}';
+begin
+  Call('editor_tour_list', TJSONObject.Create(['texts', TJSONArray.Create([FAILING])]));
+  AssertEquals('T', Answer.Arrays['tours'].Objects[0].Get('title', ''));
+  Call('editor_tour_start', TJSONObject.Create(['text', FAILING]));
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  AssertTrue(ErrorMessage, Pos('waits for Z', ErrorMessage) > 0);
 end;
 
 // The progress given comes back as shown, with the step Continue goes to

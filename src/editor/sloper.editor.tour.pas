@@ -155,10 +155,14 @@ const
   TOUR_TAB_NAMES: array[0..7] of string = ('properties', 'objects', 'garment', 'variables', 'measurements', 'materials',
     'features', 'problems');
 
-// Whether every tool, tab and command the tour names is one the editors have,
-// and every object, variable and material a step waits for is made by the
-// tour's own calls by then. Rows of the Properties tab depend on the object,
-// so the front end checks them when it shows the step
+// Whether every tool, tab and command the tour names is one the editors have.
+// Quick, as it plays nothing: for listing the tours
+function CheckTourControls(ATour: TTour; out ErrorMessage: string): boolean;
+
+// CheckTourControls, and whether every object, variable and material a step
+// waits for is made by the tour's own calls by then. It plays the whole tour,
+// which takes seconds on the web: for starting one. Rows of the Properties tab
+// depend on the object, so the front end checks them when it shows the step
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
 
 type
@@ -1331,15 +1335,11 @@ begin
   end;
 end;
 
-function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
+function CheckTourControls(ATour: TTour; out ErrorMessage: string): boolean;
 var
-  Runner: TTourRunner;
-  Index: integer;
   Step: TTourStep;
   Action: TTourAction;
   Command: TSelectionCommand;
-  Name: string;
-  Made: boolean;
 
 // A step's point, or what its picture frames
   procedure CheckTarget(const Id: string; const Target: TTourTarget);
@@ -1375,7 +1375,7 @@ begin
       twNext:
         if ChangesPattern(Step) then
           ErrorMessage := Format(rsTourWaitsForNext, [Step.Id]);
-      // Checked below, against what the tour's calls make
+      // Checked by CheckTourNames, against what the tour's calls make
       twSelect, twObjects, twVariables, twMaterials: ;
     end;
     for Action in Step.Actions do
@@ -1393,12 +1393,25 @@ begin
         taDrawAs:
           if not InNames(Action.Name, EDGE_ROLE_NAMES) then
             ErrorMessage := Format(rsTourUnknownRole, [Step.Id, Action.Name]);
-        // Done on the reference below, which checks their names
+        // Done on the reference by CheckTourNames, which checks their names
         taCall, taSelect, taClick, taDrag, taSet: ;
       end;
     if ErrorMessage <> '' then
       Exit(False);
   end;
+  Result := True;
+end;
+
+function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
+var
+  Runner: TTourRunner;
+  Index: integer;
+  Step: TTourStep;
+  Name: string;
+  Made: boolean;
+begin
+  if not CheckTourControls(ATour, ErrorMessage) then
+    Exit(False);
   // What each step waits for is made by then
   Runner := TTourRunner.Create(ATour, Caller);
   try
