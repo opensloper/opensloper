@@ -698,8 +698,14 @@ begin
   Choose;
 end;
 
+// Says so each time, as the answer may be the same again
 procedure TCloudBrowser.RetryClick(Sender: TObject);
 begin
+  if FSignedIn then
+    FNotes.Caption := rsCloudLooking
+  else
+    FWho.Caption := rsCloudLooking;
+  ShowState;
   Refresh;
 end;
 

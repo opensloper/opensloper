@@ -884,7 +884,10 @@ begin
   if OnCloud then
     Connect
   else
+  begin
     EditPreferences(Self, ptAssistants, @PreferencesApplied);
+    FCloudTab.PreferencesClosed;
+  end;
 end;
 
 // Opens the Claude tab with the cursor in the question. When there is none to
@@ -2010,11 +2013,13 @@ end;
 function TPublishForm.Connect: boolean;
 begin
   Result := EditCloudPreferences(Self, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TPublishForm.PreferencesClick(Sender: TObject);
 begin
   EditPreferences(Self, ptPublish, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TPublishForm.PreferencesApplied(const Preferences: TPreferences);

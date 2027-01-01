@@ -33,6 +33,7 @@ Changed, Fixed and Removed under each version.
 - In the Publish apps, output changes Claude makes follow the same rules as the **Output** tab. Margins that leave nothing to print on are refused: a layout saved with them could not be opened again. Choosing a material takes its size, and pages left out of the print are forgotten when the paper changes (#598).
 - Seamly2D patterns (`.sm2d`, and older Valentina `.val`) can be imported on the command line: `opensloper-cli import skirt.sm2d` makes `skirt.sloper`, which still follows the measurements. For now it takes the drawing: points, lines, curves, arcs, cuts, copies and variables, with the measurement file beside the pattern. Pieces and a few rare tools come later, and it lists everything it left out or renamed. The API has `import_pattern` (#607).
 - Importing a Seamly2D measurement file writes the user's own names in Latin letters, so `@Сб` becomes `Sb`. Before, every letter of another alphabet became an underscore (#607).
+- In the desktop apps' **Cloud** tab, **Try again** shows that it is looking each time, and the tab asks the host again when Preferences closes. Preferences says when a host you are signed in to does not offer cloud storage, rather than that it could not be checked (#612).
 
 ## 0.16.0 — 2026-12-28
 

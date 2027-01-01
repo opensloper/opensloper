@@ -685,6 +685,7 @@ end;
 procedure TMainForm.EditPreferencesOn(Tab: TPreferencesTab);
 begin
   EditPreferences(Self, Tab, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TMainForm.PreferencesApplied(const Preferences: TPreferences);
@@ -701,6 +702,7 @@ end;
 function TMainForm.Connect: boolean;
 begin
   Result := EditCloudPreferences(Self, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TMainForm.PreferencesClick(Sender: TObject);
