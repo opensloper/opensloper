@@ -210,7 +210,7 @@ In a window, what was left out comes first. Names changed come last, as there ar
 | `Sloper.Core.SeamlyFormula` | One formula from theirs to ours |
 | `Sloper.Core.SeamlyNames` | Names in Latin letters, made unique |
 | `Sloper.Core.SeamlyPattern` | Reads the file and builds the pattern |
-| `Sloper.Core.SeamlyXML` | Reads their XML, for both imports |
+| `Sloper.Core.SeamlyXML` | Reads their XML, for both imports. `Sloper.Core.XMLCheck` looks at it first, as it does for SVG stamps |
 | `Sloper.Core.SeamlyFormat` | The measurement import. The pattern import shares its key translation |
 | `Sloper.Editor.SeamlyImport` | Opens one in a document with its measurements, and writes the report's lines. The windows and the API use it |
 | `Sloper.UI.ReportWindow` | The desktop's report window, for measurement files too |

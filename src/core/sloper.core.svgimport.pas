@@ -48,6 +48,7 @@ resourcestring
   rsSvgNotXml = 'The file is not an SVG drawing: %s';
   rsSvgDoctypeSubset = 'The drawing has a document type with an internal subset. Save it again without the document type';
   rsSvgDoctypeUnread = 'The drawing''s document type could not be read. Save it again without the document type';
+  rsSvgNotUTF8 = 'The file''s text is not in UTF-8. Save the drawing again in UTF-8';
   rsSvgNotSvg = 'The file is not an SVG drawing';
   rsSvgTooLarge = 'The file is too large for a stamp: at most %d MB';
   rsStampTooManyPaths = 'The drawing has %d paths; a stamp can have at most %d';
@@ -69,7 +70,8 @@ resourcestring
 implementation
 
 uses
-  Classes, Math, StrUtils, DOM, XMLRead, XMLUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.JSON;
+  Classes, Math, StrUtils, DOM, XMLRead, XMLUtils, Sloper.Core.FileLimits, Sloper.Core.Geometry, Sloper.Core.JSON,
+  Sloper.Core.XMLCheck;
 
 const
   SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -81,6 +83,8 @@ const
   // An em, in pixels, as browsers take it by default
   EM_PIXELS = 16;
   MAX_DEPTH = 256;
+  // Of any elements, also those that are not drawn
+  MAX_ELEMENT_DEPTH = 2 * MAX_DEPTH;
   BYTES_PER_MB = 1024 * 1024;
   BLACK = 0;
   COLOUR_CHANNEL = 255;
@@ -1305,7 +1309,12 @@ begin
     ErrorMessage := Format(rsSvgTooLarge, [MAX_SVG_BYTES div BYTES_PER_MB]);
     Exit;
   end;
-  if not StripSvgDoctype(SvgText, Text, ErrorMessage) then
+  case CheckXMLText(SvgText, MAX_ELEMENT_DEPTH) of
+    xfNotUTF8: ErrorMessage := rsSvgNotUTF8;
+    xfTooDeep: ErrorMessage := rsSvgTooDeep;
+    xfNone: ;
+  end;
+  if (ErrorMessage <> '') or not StripSvgDoctype(SvgText, Text, ErrorMessage) then
     Exit;
   Parser := nil;
   Source := nil;

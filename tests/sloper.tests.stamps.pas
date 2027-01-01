@@ -51,6 +51,9 @@ type
     procedure TestDoctypeSubsetRefused;
     procedure TestDoctypeBackstop;
     procedure TestDoctypeUnreadable;
+    // Neither more groups than can be read, nor so many that the stack runs out
+    procedure TestDeepGroups;
+    procedure TestOnlyUTF8;
     procedure TestEmptyRefused;
     // A drawing the pattern file could not keep is refused
     procedure TestTooManyPathsRefused;
@@ -238,6 +241,33 @@ begin
   AssertEquals('a literal left open', rsSvgDoctypeUnread, Refusal('<!DOCTYPE svg SYSTEM "abc>' + SVG_RECTANGLE));
   AssertEquals('PUBLIC without its system ID', rsSvgDoctypeUnread, Refusal('<!DOCTYPE svg PUBLIC "x">' + SVG_RECTANGLE));
   AssertEquals('no name', rsSvgDoctypeUnread, Refusal('<!DOCTYPE>' + SVG_RECTANGLE));
+end;
+
+procedure TTestStamps.TestDeepGroups;
+const
+  RECTANGLE = '<rect width="5" height="5"/>';
+  GROUPED = 200;
+  TOO_DEEP: array[0..2] of integer = (300, 1000, 500000);
+var
+  Drawing: TStampDrawing;
+  Warnings: TStringArray;
+  Levels: integer;
+begin
+  Drawing := Read(Svg(MM_SIZE, DupeString('<g>', GROUPED) + RECTANGLE + DupeString('</g>', GROUPED)), Warnings);
+  AssertEquals('paths', 1, Length(Drawing.Paths));
+  for Levels in TOO_DEEP do
+    AssertEquals(IntToStr(Levels), rsSvgTooDeep, Refusal(Svg(MM_SIZE, DupeString('<g>', Levels) + RECTANGLE + DupeString('</g>', Levels))));
+end;
+
+procedure TTestStamps.TestOnlyUTF8;
+var
+  Wide: string;
+  Letter: char;
+begin
+  Wide := #$FF#$FE;
+  for Letter in Svg(MM_SIZE, '<rect width="5" height="5"/>') do
+    Wide := Wide + Letter + #0;
+  AssertEquals(rsSvgNotUTF8, Refusal(Wide));
 end;
 
 procedure TTestStamps.TestEmptyRefused;
