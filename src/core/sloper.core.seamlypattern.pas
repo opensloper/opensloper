@@ -73,6 +73,9 @@ resourcestring
   rsSeamlyBlockName = '%s in %s';
   rsSeamlyFirstCrossing = '%s: a circle can cross a line twice. Which crossing Seamly2D takes could not be worked out, so the first was taken';
   rsSeamlyCutAtEnd = '%s: its length is past an end of %s, so it is kept 1 mm inside, as Seamly2D does';
+  rsSeamlySeveralCrossings = '%s: the two lines can cross more than once. Which crossing Seamly2D takes could not be worked out, so the first was taken';
+  rsSeamlyEllipseStart = '%s: it starts in the direction %s from its centre here, and may start a little away from there in Seamly2D';
+  rsSeamlyNoCentre = 'the centre of %s could not be found';
   rsSeamlyFullCircle = '%s: a full circle starts at 0 degrees here, and at %s in Seamly2D; check what is cut from it';
   rsSeamlyNoMiddle = 'it turns about the middle of what it moves, which cannot be imported';
   rsSeamlyShoulder = '%s: Seamly2D puts it on %s, as its circle does not reach the line past there';
@@ -121,10 +124,21 @@ const
   CURVE_PREFIX = 'Spl_';
   PATH_PREFIX = 'SplPath_';
   ARC_PREFIX = 'Arc_';
+  ELLIPSE_PREFIX = 'ElArc_';
   SEGMENT_NAME = '_Seg_';
   // The handles of a quarter circle, as a share of the straight line between
   // its ends, which their simple curves multiply
   QUARTER_HANDLE = 0.390524291751;
+  // The same for a quarter of a circle or an ellipse, as a share of its radius
+  QUARTER_SHARE = '0.552284749831';
+  QUARTER_TURN = 90;
+  // How many curves an arc of an ellipse has when its turn is not in quarters
+  ELLIPSE_PARTS = 4;
+  // A point only there to give a direction is this far away
+  HELPER_LENGTH = '10mm';
+  HELPER_PREFIX = 'Help';
+  SECOND_CHOICE = '2';
+  TRUE_DARTS = 'trueDarts';
   ANGLE_DECIMALS = 6;
   FACTOR_DECIMALS = 9;
   // Angles are written with a few decimals, so two this close (in degrees) are one
@@ -169,6 +183,8 @@ type
     // The formulas of a curve's handles, which have no property of their own, or
     // of an arc's two angles from its centre, where ours has the way it runs
     Handles: array[0..1] of string;
+    // The two radii of an arc of an ellipse, as formulas
+    Radii: array[0..1] of string;
     // Part 1 or 2 of an edge cut at a point. It is made when something first
     // uses it, as most are never seen; until then Key is ''.
     CutEdge, CutPoint: string;
@@ -248,6 +264,11 @@ type
     // a curve along one segment of a path, by the path and the segment's
     FParts, FSegments: TTextMap;
     FNames: TElementNames;
+    // By their ID: the names of the two points of true darts, which one element has
+    FDartNames: TTextMap;
+    // Every name their points have here, in lower case
+    FPointNames: TTextMap;
+    FHelperCount: integer;
     FShoulders: array of TShoulder;
     // What the formula being read needs and was left out
     FMissing: string;
@@ -281,6 +302,7 @@ type
     function AddDrawnLine(const First, Second: TPlacedObject): string;
     procedure DrawLine(Element: TDOMElement; const From, Till: TPlacedObject);
     function PointName(Element: TDOMElement): string;
+    function HelperName: string;
     procedure FreeTheName(const Name: string; ForObject: TDraftObject);
     function CurveName(const Prefix, Rest: string): string;
     function SegmentText(const Item: TPlacedObject; Segment: integer; Value: TSeamlyCurveValue): string;
@@ -297,6 +319,18 @@ type
     procedure ReadContact(Element: TDOMElement);
     procedure ReadShoulder(Element: TDOMElement);
     procedure ReadCircles(Element: TDOMElement);
+    function FinishAs(const Id, SeamlyName: string; Point: TPointObject): TPlacedObject;
+    function KnownNow(Point: TPointObject): boolean;
+    function ArcCentre(const Arc: TPlacedObject): string;
+    function PlacedCentre(Element: TDOMElement; const Arc: TPlacedObject; out Centre: TPlacedObject): boolean;
+    function PositionOf(const Key: string): TVec2;
+    procedure ReadTriangle(Element: TDOMElement);
+    procedure ReadTrueDarts(Element: TDOMElement);
+    procedure ReadCircleTangent(Element: TDOMElement);
+    procedure ReadArcTangent(Element: TDOMElement);
+    procedure ReadArcCrossing(Element: TDOMElement);
+    procedure ReadCurvesCrossing(Element: TDOMElement);
+    procedure ReadEllipse(Element: TDOMElement);
     procedure FinishCurve(Element: TDOMElement; Edge: TEdgeObject; var Item: TPlacedObject);
     procedure ReadCurve(Element: TDOMElement);
     procedure ReadCurveByPoints(Element: TDOMElement);
@@ -367,6 +401,12 @@ function IsPlainNumber(const Text: string; out Value: double): boolean;
 begin
   Value := 0;
   Result := (Text <> '') and (Text[1] in ['0'..'9']) and TextToFiniteFloat(Text, Value);
+end;
+
+// Whether their formulas name curves of this kind by the centre and the ID
+function CentreNamed(const Prefix: string): boolean;
+begin
+  Result := (Prefix = ARC_PREFIX) or (Prefix = ELLIPSE_PREFIX);
 end;
 
 // Text as one value in a longer formula
@@ -453,12 +493,16 @@ begin
   FParts := TTextMap.Create;
   FSegments := TTextMap.Create;
   FNames := TElementNames.Create;
+  FDartNames := TTextMap.Create;
+  FPointNames := TTextMap.Create;
   FModeling := TElementMap.Create;
 end;
 
 destructor TSeamlyPatternReader.Destroy;
 begin
   FreeAndNil(FModeling);
+  FreeAndNil(FPointNames);
+  FreeAndNil(FDartNames);
   FreeAndNil(FNames);
   FreeAndNil(FSegments);
   FreeAndNil(FParts);
@@ -515,6 +559,9 @@ end;
 function TSeamlyPatternReader.LabelOf(Element: TDOMElement): string;
 begin
   Result := ShortenedText(AttributeOf(Element, 'name'), NAME_MAX_LENGTH);
+  // True darts have two
+  if (Result = '') and (AttributeOf(Element, 'name1') <> '') then
+    Result := ShortenedText(AttributeOf(Element, 'name1'), NAME_MAX_LENGTH) + ', ' + ShortenedText(AttributeOf(Element, 'name2'), NAME_MAX_LENGTH);
   if Result = '' then
     Result := ShortenedText(string(UTF8Encode(Element.NodeName)) + ' ' + AttributeOf(Element, 'id'), NAME_MAX_LENGTH);
 end;
@@ -601,7 +648,7 @@ begin
     case Value of
       scLength: Text := Ours + '.length';
       scAngle1, scAngle2:
-        if Item.Prefix <> ARC_PREFIX then
+        if not CentreNamed(Item.Prefix) then
           Text := Ours + '.angle' + IntToStr(Ord(Value) - Ord(scAngle1) + 1)
         else if not Item.Moved and (Item.Handles[0] <> '') then
           Text := InBrackets(Item.Handles[Ord(Value) - Ord(scAngle1)]);
@@ -615,6 +662,7 @@ begin
         end
         else if (Item.Prefix <> ARC_PREFIX) and (Item.Handles[Ord(Value) - Ord(scHandle1)] <> '') then
           Text := InBrackets(Item.Handles[Ord(Value) - Ord(scHandle1)]);
+      scRadius1, scRadius2: Text := Item.Radii[Ord(Value) - Ord(scRadius1)];
       scRadius:
         if Shape is TRoundEdge then
           Text := Shape.DisplayName + '.radius';
@@ -780,7 +828,7 @@ end;
 // left out too, so a point's name never depends on them
 procedure TSeamlyPatternReader.NamePoints(Root: TDOMNode);
 var
-  Items, Blocks: TStringList;
+  Items, Ids, Blocks: TStringList;
   Block, Group, Item: TDOMNode;
   Ours: TStringArray;
   Shown: string;
@@ -791,6 +839,7 @@ var
   procedure AddName(const Name, Id: string; Element: TDOMElement);
   begin
     Items.AddObject(Name, Element);
+    Ids.Add(Id);
     Blocks.Add(ShortenedText(AttributeOf(TDOMElement(Block), 'name'), NAME_MAX_LENGTH));
     Theirs.AddOrSetValue(Id, Name);
   end;
@@ -816,6 +865,7 @@ var
 
 begin
   Items := TStringList.Create;
+  Ids := TStringList.Create;
   Blocks := TStringList.Create;
   Theirs := TTextMap.Create;
   try
@@ -830,7 +880,12 @@ begin
           Item := Group.FirstChild;
         while Assigned(Item) do
         begin
-          if IsElement(Item, ['point']) and (AttributeOf(TDOMElement(Item), 'name') <> '') then
+          if IsElement(Item, ['point']) and (AttributeOf(TDOMElement(Item), 'type') = TRUE_DARTS) then
+          begin
+            AddName(AttributeOf(TDOMElement(Item), 'name1'), AttributeOf(TDOMElement(Item), 'point1'), nil);
+            AddName(AttributeOf(TDOMElement(Item), 'name2'), AttributeOf(TDOMElement(Item), 'point2'), nil);
+          end
+          else if IsElement(Item, ['point']) and (AttributeOf(TDOMElement(Item), 'name') <> '') then
             AddName(AttributeOf(TDOMElement(Item), 'name'), AttributeOf(TDOMElement(Item), 'id'), TDOMElement(Item))
           else if IsElement(Item, ['operation']) then
             AddCopies(TDOMElement(Item));
@@ -842,7 +897,11 @@ begin
     Ours := ImportedNames(Items.ToStringArray, FALLBACK_POINT);
     for Index := 0 to Items.Count - 1 do
     begin
-      FNames.AddOrSetValue(TDOMElement(Items.Objects[Index]), Ours[Index]);
+      FPointNames.AddOrSetValue(LowerCase(Ours[Index]), '');
+      if Assigned(Items.Objects[Index]) then
+        FNames.AddOrSetValue(TDOMElement(Items.Objects[Index]), Ours[Index])
+      else
+        FDartNames.AddOrSetValue(Ids[Index], Ours[Index]);
       if Ours[Index] = Items[Index] then
         Continue;
       Shown := ShortenedText(Items[Index], NAME_MAX_LENGTH);
@@ -853,6 +912,7 @@ begin
   finally
     FreeAndNil(Theirs);
     FreeAndNil(Blocks);
+    FreeAndNil(Ids);
     FreeAndNil(Items);
   end;
 end;
@@ -980,6 +1040,16 @@ begin
   FreeTheName(Result, nil);
 end;
 
+// A name for a point of our own that no point of theirs is to have, so that
+// what is written with it stays right
+function TSeamlyPatternReader.HelperName: string;
+begin
+  repeat
+    Inc(FHelperCount);
+    Result := HELPER_PREFIX + IntToStr(FHelperCount);
+  until not FPointNames.ContainsKey(LowerCase(Result)) and not Assigned(FPattern.FindObject(Result));
+end;
+
 // Our name for a curve, the next free one like theirs
 function TSeamlyPatternReader.CurveName(const Prefix, Rest: string): string;
 begin
@@ -989,17 +1059,21 @@ end;
 // Remembers the point made for Element, or leaves it out when there is none
 function TSeamlyPatternReader.Finish(Element: TDOMElement; Point: TPointObject): TPlacedObject;
 begin
+  if Assigned(Point) then
+    Exit(FinishAs(AttributeOf(Element, 'id'), AttributeOf(Element, 'name'), Point));
   Result := Default(TPlacedObject);
-  if not Assigned(Point) then
-  begin
-    LeaveOutObject(Element, FPattern.LastError);
-    Exit;
-  end;
+  LeaveOutObject(Element, FPattern.LastError);
+end;
+
+// Remembers a point by their ID and name for it
+function TSeamlyPatternReader.FinishAs(const Id, SeamlyName: string; Point: TPointObject): TPlacedObject;
+begin
+  Result := Default(TPlacedObject);
   Result.Key := Point.Key;
   Result.Name := Point.Name;
-  Result.SeamlyName := LabelOf(Element);
-  FObjects.AddOrSetValue(AttributeOf(Element, 'id'), Result);
-  FPoints.AddOrSetValue(AttributeOf(Element, 'name'), Result);
+  Result.SeamlyName := ShortenedText(SeamlyName, NAME_MAX_LENGTH);
+  FObjects.AddOrSetValue(Id, Result);
+  FPoints.AddOrSetValue(SeamlyName, Result);
 end;
 
 procedure TSeamlyPatternReader.ReadSingle(Element: TDOMElement);
@@ -1292,7 +1366,7 @@ begin
   Item.Key := Edge.Key;
   Item.Source := Edge.Key;
   Item.SeamlyName := Item.Prefix + Item.FirstName + '_';
-  if Edge is TRoundEdge then
+  if CentreNamed(Item.Prefix) then
     Item.SeamlyName := Item.SeamlyName + Id
   else
     Item.SeamlyName := Item.SeamlyName + Item.LastName;
@@ -1555,8 +1629,8 @@ begin
     Item.Part := Part;
     Item.FirstName := Curve.FirstName;
     Item.LastName := Curve.LastName;
-    if Curve.Prefix = ARC_PREFIX then
-      Item.SeamlyName := ARC_PREFIX + Curve.FirstName + '_' + IntToStr(Id + Part)
+    if CentreNamed(Curve.Prefix) then
+      Item.SeamlyName := Curve.Prefix + Curve.FirstName + '_' + IntToStr(Id + Part)
     else
     begin
       if Part = 1 then
@@ -1565,6 +1639,7 @@ begin
         Item.FirstName := Point.SeamlyName;
       Item.SeamlyName := Item.Prefix + Item.FirstName + '_' + Item.LastName;
     end;
+    Item.Radii := Curve.Radii;
     // The radius of an arc's part is the arc's
     if FPattern.FindNode(Curve.Source) is TRoundEdge then
       Item.Source := Curve.Source;
@@ -1651,7 +1726,7 @@ begin
     if PointsNear(Crossings[Index].Point, Point.Position) or not FPattern.Delete(Point) then
       Exit;
     Result := nil;
-    Helper := FPattern.AddOffsetPoint('', Base.Key, omPolar, '10mm', AngleText);
+    Helper := FPattern.AddOffsetPoint(HelperName, Base.Key, omPolar, HELPER_LENGTH, AngleText);
     if not Assigned(Helper) then
       Exit;
     Line := FPattern.AddLine(Base.Key, Helper.Key);
@@ -1904,16 +1979,437 @@ begin
   end;
 end;
 
+// Whether Point, just made, can be worked out at the values now, so the crossing
+// it takes can be chosen. Listed when it may be the wrong one.
+function TSeamlyPatternReader.KnownNow(Point: TPointObject): boolean;
+begin
+  if FChosen < MAX_CHOSEN_CROSSINGS then
+  begin
+    Inc(FChosen);
+    FPattern.Evaluate;
+  end;
+  Result := Point.State = esValid;
+  // Two that do not meet are a problem to list, not a choice
+  if not Result and (Point.State <> esInvalid) then
+    Report(FNotes, FMoreNotes, Format(rsSeamlySeveralCrossings, [Point.Name]));
+end;
+
+function TSeamlyPatternReader.PositionOf(const Key: string): TVec2;
+begin
+  Result := TPointObject(FPattern.FindNode(Key)).Position;
+end;
+
+// The point at the centre of an arc, a part of one or a copy; '' when it cannot
+// be told
+function TSeamlyPatternReader.ArcCentre(const Arc: TPlacedObject): string;
+var
+  Node: TEvalNode;
+begin
+  Node := FPattern.FindNode(Arc.Key);
+  while Node is TSplitPart do
+    Node := FPattern.FindNode(TSplitPart(Node).Source);
+  // A copy of a part has the cut at one of its ends
+  if (Node is TEdgeCopy) and not (FPattern.FindNode(TEdgeCopy(Node).Source) is TRoundEdge) then
+    Exit('');
+  if (Arc.Prefix <> ARC_PREFIX) or not (Node is TEdgeObject) then
+    Exit('');
+  Result := TEdgeObject(Node).StartKey;
+end;
+
+function TSeamlyPatternReader.PlacedCentre(Element: TDOMElement; const Arc: TPlacedObject; out Centre: TPlacedObject): boolean;
+begin
+  Centre := Default(TPlacedObject);
+  Centre.Key := ArcCentre(Arc);
+  Result := Centre.Key <> '';
+  if Result then
+    Centre.Name := FPattern.FindNode(Centre.Key).DisplayName
+  else
+    LeaveOutObject(Element, Format(rsSeamlyNoCentre, [Arc.SeamlyName]));
+end;
+
+// Of several crossings, from 1, the one to the right going from From to Till,
+// or to the left
+function SidePick(const Crossings: TEdgeCrossingArray; const From, Till: TVec2; OnRight: boolean): integer;
+var
+  Index: integer;
+begin
+  Result := 1;
+  if Length(Crossings) > 1 then
+    for Index := 0 to High(Crossings) do
+      // Y is down, so what turns clockwise is positive
+      if (Cross(Till - From, Crossings[Index].Point - From) > 0) = OnRight then
+        Exit(Index + 1);
+end;
+
+// The highest crossing or the lowest; of two as high, the one further left or right
+function HeightPick(const Crossings: TEdgeCrossingArray; Lowest, Rightmost: boolean): integer;
+var
+  Index: integer;
+  Apart: TVec2;
+  Better: boolean;
+begin
+  Result := 1;
+  for Index := 1 to High(Crossings) do
+  begin
+    Apart := Crossings[Index].Point - Crossings[Result - 1].Point;
+    if Abs(Apart.Y) > ON_LINE_TOLERANCE then
+      Better := (Apart.Y > 0) = Lowest
+    else
+      Better := (Apart.X > 0) = Rightmost;
+    if Better then
+      Result := Index + 1;
+  end;
+end;
+
+// The corner of a right angle over the line between two points, on an axis. It is
+// where the circle on that line crosses the axis, ahead along it.
+procedure TSeamlyPatternReader.ReadTriangle(Element: TDOMElement);
+var
+  AxisFirst, AxisSecond, First, Second: TPlacedObject;
+  Line: TCrossedLine;
+  Middle: TPointObject;
+  Pick: integer;
+begin
+  if not PlacedPair(Element, 'axisP1', 'axisP2', AxisFirst, AxisSecond) or not
+    PlacedPair(Element, 'firstPoint', 'secondPoint', First, Second) or not LineBetween(Element, AxisFirst, AxisSecond, Line) then
+    Exit;
+  Pick := 2;
+  if Line.Reversed then
+    Pick := 1;
+  Middle := FPattern.AddBetweenPoint(HelperName, First.Key, Second.Key, amRatio, '0.5');
+  if Assigned(Middle) then
+    Finish(Element, FPattern.AddCircleEdgePoint(PointName(Element), Middle.Key, Format('distance(%s, %s) / 2', [First.Name, Second.Name]),
+      Line.Key, True, Pick))
+  else
+    LeaveOutObject(Element, FPattern.LastError);
+end;
+
+// Moves a dart's two ends so that the line across it is straight when the dart
+// is closed: the line's far end is turned about the tip as the dart closes, the
+// line to it crosses the first leg, and that crossing is turned back.
+procedure TSeamlyPatternReader.ReadTrueDarts(Element: TDOMElement);
+var
+  BaseFirst, BaseSecond, First, Tip, Third, Turned, Placing: TPlacedObject;
+  Leg, Across: TCrossedLine;
+  Helper, Crossing, Back: TPointObject;
+  Ids, Theirs: array[1..2] of string;
+  Ours, Opening: string;
+  Index: integer;
+begin
+  for Index := 1 to 2 do
+  begin
+    Ids[Index] := AttributeOf(Element, 'point' + IntToStr(Index));
+    Theirs[Index] := AttributeOf(Element, 'name' + IntToStr(Index));
+    // Left out, until they are made
+    Placing := Default(TPlacedObject);
+    Placing.SeamlyName := ShortenedText(Theirs[Index], NAME_MAX_LENGTH);
+    FObjects.AddOrSetValue(Ids[Index], Placing);
+    FPoints.AddOrSetValue(Theirs[Index], Placing);
+  end;
+  if not PlacedPair(Element, 'baseLineP1', 'baseLineP2', BaseFirst, BaseSecond) or not PlacedPair(Element, 'dartP1', 'dartP2', First, Tip) or
+    not Placed(Element, 'dartP3', Third) or not LineBetween(Element, Tip, First, Leg) then
+    Exit;
+  Opening := Format('direction(%s, %s) - direction(%0:s, %2:s)', [Tip.Name, First.Name, Third.Name]);
+  Helper := FPattern.AddOffsetPoint(HelperName, Tip.Key, omPolar, Format('distance(%s, %s)', [Tip.Name, BaseSecond.Name]),
+    Format('direction(%s, %s) + %s', [Tip.Name, BaseSecond.Name, Opening]));
+  if not Assigned(Helper) then
+  begin
+    LeaveOutObject(Element, FPattern.LastError);
+    Exit;
+  end;
+  Turned := Default(TPlacedObject);
+  Turned.Key := Helper.Key;
+  if not LineBetween(Element, BaseFirst, Turned, Across) then
+    Exit;
+  Ours := FDartNames[Ids[1]];
+  FreeTheName(Ours, nil);
+  Crossing := FPattern.AddIntersectPoint(Ours, Across.Key, Leg.Key, True, True, 1);
+  if not Assigned(Crossing) then
+  begin
+    LeaveOutObject(Element, FPattern.LastError);
+    Exit;
+  end;
+  Placing := FinishAs(Ids[1], Theirs[1], Crossing);
+  Ours := FDartNames[Ids[2]];
+  FreeTheName(Ours, nil);
+  Back := FPattern.AddOffsetPoint(Ours, Tip.Key, omPolar, Format('distance(%s, %s)', [Tip.Name, Placing.Name]),
+    Format('direction(%s, %s) - (%s)', [Tip.Name, Placing.Name, Opening]));
+  if Assigned(Back) then
+    FinishAs(Ids[2], Theirs[2], Back)
+  else
+    LeaveOutObject(Element, FPattern.LastError);
+end;
+
+// A line from a point touches a circle where the circle crosses another, the one
+// on the line from the point to the centre
+procedure TSeamlyPatternReader.ReadCircleTangent(Element: TDOMElement);
+var
+  Centre, From: TPlacedObject;
+  RadiusText: string;
+  Middle: TPointObject;
+  Pick: integer;
+begin
+  if not Placed(Element, 'cCenter', Centre) or not Placed(Element, 'tangent', From) or not Translated(Element, 'cRadius', '', '', RadiusText) then
+    Exit;
+  // The sides are as in ReadCircles
+  Pick := 2;
+  if AttributeOf(Element, 'crossPoint') = SECOND_CHOICE then
+    Pick := 1;
+  Middle := FPattern.AddBetweenPoint(HelperName, From.Key, Centre.Key, amRatio, '0.5');
+  if Assigned(Middle) then
+    Finish(Element, FPattern.AddCircleCirclePoint(PointName(Element), Middle.Key, Format('distance(%s, %s) / 2', [From.Name, Centre.Name]),
+      Centre.Key, RadiusText, Pick))
+  else
+    LeaveOutObject(Element, FPattern.LastError);
+end;
+
+// As ReadCircleTangent, but only where the arc is. The side is chosen when it
+// touches twice.
+procedure TSeamlyPatternReader.ReadArcTangent(Element: TDOMElement);
+var
+  Arc, Centre, From: TPlacedObject;
+  RadiusText: string;
+  Middle: TPointObject;
+  Point: TCircleEdgePoint;
+  Crossings: TEdgeCrossingArray;
+  Pick: integer;
+begin
+  if not PlacedPair(Element, 'arc', 'tangent', Arc, From) or not PlacedCentre(Element, Arc, Centre) then
+    Exit;
+  Middle := FPattern.AddBetweenPoint(HelperName, From.Key, Centre.Key, amRatio, '0.5');
+  if not Assigned(Middle) then
+  begin
+    LeaveOutObject(Element, FPattern.LastError);
+    Exit;
+  end;
+  RadiusText := Format('distance(%s, %s) / 2', [From.Name, Centre.Name]);
+  Point := FPattern.AddCircleEdgePoint(PointName(Element), Middle.Key, RadiusText, Arc.Key, False, 1);
+  if Assigned(Point) and KnownNow(Point) then
+  begin
+    Crossings := CrossCircleEdge(Middle.Position, Distance(Middle.Position, PositionOf(From.Key)), TEdgeObject(FPattern.FindNode(Arc.Key)), False);
+    Pick := SidePick(Crossings, PositionOf(From.Key), PositionOf(Centre.Key), AttributeOf(Element, 'crossPoint') <> SECOND_CHOICE);
+    if (Pick <> 1) and FPattern.Delete(Point) then
+      Point := FPattern.AddCircleEdgePoint(PointName(Element), Middle.Key, RadiusText, Arc.Key, False, Pick);
+  end;
+  Finish(Element, Point);
+end;
+
+procedure TSeamlyPatternReader.ReadArcCrossing(Element: TDOMElement);
+var
+  First, Second, FirstCentre, SecondCentre: TPlacedObject;
+  Point: TIntersectPoint;
+  Crossings: TEdgeCrossingArray;
+  Pick: integer;
+begin
+  if not PlacedPair(Element, 'firstArc', 'secondArc', First, Second) or not PlacedCentre(Element, First, FirstCentre) or not
+    PlacedCentre(Element, Second, SecondCentre) then
+    Exit;
+  Point := FPattern.AddIntersectPoint(PointName(Element), First.Key, Second.Key, False, False, 1);
+  if Assigned(Point) and KnownNow(Point) then
+  begin
+    Crossings := CrossEdges(TEdgeObject(FPattern.FindNode(First.Key)), False, TEdgeObject(FPattern.FindNode(Second.Key)), False);
+    Pick := SidePick(Crossings, PositionOf(FirstCentre.Key), PositionOf(SecondCentre.Key), AttributeOf(Element, 'crossPoint') <> SECOND_CHOICE);
+    if (Pick <> 1) and FPattern.Delete(Point) then
+      Point := FPattern.AddIntersectPoint(PointName(Element), First.Key, Second.Key, False, False, Pick);
+  end;
+  Finish(Element, Point);
+end;
+
+procedure TSeamlyPatternReader.ReadCurvesCrossing(Element: TDOMElement);
+var
+  First, Second: TPlacedObject;
+  Point: TIntersectPoint;
+  Crossings: TEdgeCrossingArray;
+  Pick: integer;
+begin
+  if not PlacedPair(Element, 'curve1', 'curve2', First, Second) then
+    Exit;
+  Point := FPattern.AddIntersectPoint(PointName(Element), First.Key, Second.Key, False, False, 1);
+  if Assigned(Point) and KnownNow(Point) then
+  begin
+    Crossings := CrossEdges(TEdgeObject(FPattern.FindNode(First.Key)), False, TEdgeObject(FPattern.FindNode(Second.Key)), False);
+    Pick := HeightPick(Crossings, AttributeOf(Element, 'vCrossPoint') = SECOND_CHOICE, AttributeOf(Element, 'hCrossPoint') = SECOND_CHOICE);
+    if (Pick <> 1) and FPattern.Delete(Point) then
+      Point := FPattern.AddIntersectPoint(PointName(Element), First.Key, Second.Key, False, False, Pick);
+  end;
+  Finish(Element, Point);
+end;
+
+// An angle's formula turned by so many degrees
+function TurnedBy(const AngleText: string; Degrees: double): string;
+var
+  Angle: double;
+begin
+  if TextToFiniteFloat(AngleText, Angle) then
+    Result := AngleNumber(NormalizeAngle(Angle + Degrees))
+  else
+    Result := InBrackets(AngleText) + ' + ' + AngleNumber(Degrees);
+end;
+
+// Whether an angle is fixed and a whole number of quarter turns, which Quarter then is
+function IsQuarter(const AngleText: string; out Quarter: string): boolean;
+var
+  Angle: double;
+begin
+  Quarter := '';
+  Result := TextToFiniteFloat(AngleText, Angle) and (Abs(Angle) <= MaxInt) and (Abs(Angle - Round(Angle / QUARTER_TURN) * QUARTER_TURN) < SAME_ANGLE);
+  if Result then
+    Quarter := AngleNumber(NormalizeAngle(Round(Angle / QUARTER_TURN) * QUARTER_TURN));
+end;
+
+// An arc of an ellipse is a curve path through points on it. A point is given by
+// its turn: that of the point on a circle which, stretched, is the ellipse. The
+// curve there runs the way of the point a quarter turn on, seen from the centre.
+// Their angles are directions from the centre, before the whole is rotated.
+procedure TSeamlyPatternReader.ReadEllipse(Element: TDOMElement);
+var
+  Centre, Item: TPlacedObject;
+  RadiusTexts, AngleTexts, Turns: array[0..1] of string;
+  AxisNames: array[0..1] of string;
+  RotationText, SweepText, HandleText, Turn, Forward, Name: string;
+  InQuarters, Closed: boolean;
+  Points: TTextMap;
+  Keys, Angles, Lengths: TStringArray;
+  First, Last: double;
+  Parts, Index: integer;
+
+// The point at a turn round the ellipse; '' when it cannot be made
+  function PointAtTurn(const ATurn: string): string;
+  var
+    Point: TPointObject;
+  begin
+    if Points.TryGetValue(ATurn, Result) then
+      Exit;
+    Result := '';
+    Point := FPattern.AddFreePoint(HelperName, Format('%s.x + (%s.x - %0:s.x) * cos(%3:s) + (%2:s.x - %0:s.x) * sin(%3:s)',
+      [Centre.Name, AxisNames[0], AxisNames[1], ATurn]), Format('%s.y + (%s.y - %0:s.y) * cos(%3:s) + (%2:s.y - %0:s.y) * sin(%3:s)',
+      [Centre.Name, AxisNames[0], AxisNames[1], ATurn]));
+    if not Assigned(Point) then
+      Exit;
+    Result := Point.Key;
+    Points.Add(ATurn, Result);
+  end;
+
+  // The turn of the point in a direction from the centre, as a formula; '' when
+  // it cannot be made. Only on the axes are the two the same.
+  function TurnOf(const AngleText: string): string;
+  var
+    Helper: TPointObject;
+  begin
+    if IsQuarter(AngleText, Result) then
+      Exit;
+    Helper := FPattern.AddOffsetPoint(HelperName, Centre.Key, omPolar, HELPER_LENGTH,
+      Format('%s + atan((%s - %s) * sin(%0:s) * cos(%0:s) / (%2:s * cos(%0:s) ^ 2 + %1:s * sin(%0:s) ^ 2))',
+      [InBrackets(AngleText), Item.Radii[0], Item.Radii[1]]));
+    if Assigned(Helper) then
+      Result := Format('direction(%s, %s)', [Centre.Name, Helper.Name]);
+  end;
+
+  // The axes, the turns of the two ends and the nodes. False when one cannot be made.
+  function MakePoints: boolean;
+  var
+    Axis: TPointObject;
+    Place: integer;
+    Unused: string;
+  begin
+    Result := False;
+    for Place := 0 to 1 do
+    begin
+      Axis := FPattern.AddOffsetPoint(HelperName, Centre.Key, omPolar, RadiusTexts[Place], TurnedBy(RotationText, Place * QUARTER_TURN));
+      if not Assigned(Axis) then
+        Exit;
+      AxisNames[Place] := Axis.Name;
+      Item.Radii[Place] := Format('distance(%s, %s)', [Centre.Name, Axis.Name]);
+      Points.Add(AngleNumber(Place * QUARTER_TURN), Axis.Key);
+    end;
+    for Place := 0 to 1 do
+    begin
+      Turns[Place] := TurnOf(AngleTexts[Place]);
+      if Turns[Place] = '' then
+        Exit;
+    end;
+    InQuarters := IsQuarter(Turns[0], Unused) and IsQuarter(Turns[1], Unused);
+    Parts := ELLIPSE_PARTS;
+    HandleText := QUARTER_SHARE;
+    SweepText := IntToStr(FULL_TURN);
+    if InQuarters and not Closed and TextToFiniteFloat(Turns[0], First) and TextToFiniteFloat(Turns[1], Last) then
+      Parts := Round(NormalizeAngle(Last - First) / QUARTER_TURN)
+    else if not Closed then
+    begin
+      SweepText := Format('mod(%s - %s, 360)', [Turns[1], Turns[0]]);
+      HandleText := Format('4 / 3 * tan(%s / %d)', [SweepText, 4 * ELLIPSE_PARTS]);
+    end;
+    SetLength(Keys, Parts + 1);
+    SetLength(Angles, Parts + 1);
+    SetLength(Lengths, Parts + 1);
+    for Place := 0 to Parts do
+    begin
+      if InQuarters then
+        Turn := TurnedBy(Turns[0], Place * QUARTER_TURN)
+      else if (Place = 0) or (Closed and (Place = Parts)) then
+        Turn := Turns[0]
+      else
+        Turn := Format('%s + %s * %d / %d', [Turns[0], SweepText, Place, Parts]);
+      Keys[Place] := PointAtTurn(Turn);
+      Forward := PointAtTurn(TurnedBy(Turn, QUARTER_TURN));
+      if (Keys[Place] = '') or (Forward = '') then
+        Exit;
+      Forward := FPattern.FindNode(Forward).DisplayName;
+      Angles[Place] := Format('direction(%s, %s)', [Centre.Name, Forward]);
+      Lengths[Place] := Format('distance(%s, %s) * %s', [Centre.Name, Forward, HandleText]);
+    end;
+    Result := True;
+  end;
+
+begin
+  RotationText := '0';
+  if not Placed(Element, 'center', Centre) then
+    Exit;
+  for Index := 0 to 1 do
+    if not Translated(Element, 'radius' + IntToStr(Index + 1), '', '', RadiusTexts[Index]) or not
+      Translated(Element, 'angle' + IntToStr(Index + 1), '', '', AngleTexts[Index]) then
+      Exit;
+  if (AttributeOf(Element, 'rotationAngle') <> '') and not Translated(Element, 'rotationAngle', '', '', RotationText) then
+    Exit;
+  Item := CurveBetween(ELLIPSE_PREFIX, Centre, Centre);
+  Item.Handles[0] := AngleTexts[0];
+  Item.Handles[1] := AngleTexts[1];
+  Closed := SameDirection(AngleTexts[0], AngleTexts[1]);
+  Name := CurveName(ELLIPSE_PREFIX, Centre.Name + '_' + AttributeOf(Element, 'id'));
+  Keys := nil;
+  Angles := nil;
+  Lengths := nil;
+  Points := TTextMap.Create;
+  try
+    if not MakePoints then
+    begin
+      LeaveOutObject(Element, FPattern.LastError);
+      Exit;
+    end;
+  finally
+    FreeAndNil(Points);
+  end;
+  FinishCurve(Element, FPattern.AddCurvePath(Keys, Angles, Lengths, Lengths, erConstruction, Name), Item);
+  if (Item.Key <> '') and not IsQuarter(AngleTexts[0], Turn) then
+    Report(FNotes, FMoreNotes, Format(rsSeamlyEllipseStart, [Name, ShortenedText(AngleTexts[0], SHORT_TEXT_MAX_LENGTH)]));
+end;
+
 procedure TSeamlyPatternReader.ReadPoint(Element: TDOMElement);
 var
   Kind: string;
 begin
+  Kind := AttributeOf(Element, 'type');
+  // It has the names of two points
+  if Kind = TRUE_DARTS then
+  begin
+    ReadTrueDarts(Element);
+    Exit;
+  end;
   if not FNames.ContainsKey(Element) then
   begin
     LeaveOutObject(Element, rsSeamlyNoName);
     Exit;
   end;
-  Kind := AttributeOf(Element, 'type');
   case Kind of
     // One file has it with a space
     'single', 'sing le': ReadSingle(Element);
@@ -1932,6 +2428,11 @@ begin
     'cutSplinePath': ReadCut(Element, 'splinePath');
     'cutArc': ReadCut(Element, 'arc');
     'curveIntersectAxis': ReadCurveCrossing(Element);
+    'triangle': ReadTriangle(Element);
+    'pointFromCircleAndTangent': ReadCircleTangent(Element);
+    'pointFromArcAndTangent': ReadArcTangent(Element);
+    'pointOfIntersectionArcs': ReadArcCrossing(Element);
+    'pointOfIntersectionCurves': ReadCurvesCrossing(Element);
     else
       LeaveOutObject(Element, Format(rsSeamlyNoTool, [ShortenedText(Kind, NAME_MAX_LENGTH)]));
   end;
@@ -1956,10 +2457,10 @@ begin
       'spline cubicBezierPath': ReadCurvePathByPoints(Element);
       'arc simple': ReadArc(Element, False);
       'arc arcWithLength': ReadArc(Element, True);
+      'elArc simple': ReadEllipse(Element);
       'operation rotation', 'operation moving', 'operation flippingByLine', 'operation flippingByAxis': ReadOperation(Element);
       else
-        // An elliptical arc is simple as well
-        if (Kind = '') or (Kind = 'simple') then
+        if Kind = '' then
           Kind := string(UTF8Encode(Element.NodeName));
         LeaveOutObject(Element, Format(rsSeamlyNoTool, [ShortenedText(Kind, NAME_MAX_LENGTH)]));
     end;
