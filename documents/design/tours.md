@@ -68,7 +68,7 @@ A tutorial that drafts from measurements, as the skirt and bodice blocks do, nee
 - The set is never read from or written to disk while the tour runs. The Measurements tab shows it, and its edits change the set in memory.
 - When the pattern is saved:
   - The web saves the set beside the pattern, as it saves any set given as text.
-  - The desktop's first save puts it beside the pattern (`TPatternDocument.SaveToFile`). If a file of that name is there already, as when the reader saved the tutorial's file first, the pattern uses that file, as opening the pattern would. Otherwise the set is written there. From then on it is a file's.
+  - The desktop's first save puts it beside the pattern (`TPatternDocument.SaveToFile`). If a file of that name is there already, as when the reader saved the tutorial's file first, the pattern uses that file, as opening the pattern would. When it holds other measurements, the app asks first: use that file, or save the set under the next free name (`skirt2.slm`). Saying no to both saves nothing. Through the API, `save` is refused until its `measurements` says which. Otherwise the set is written there. From then on it is a file's.
   - This holds for any set given as text under a bare file name, such as one an Automation API client gives.
 - The tutorial page's tour comment names the example's file under `docs/` (`"measurements": "examples/skirt-block/skirt.slm"`). The generator reads it and puts the set in the tour file, so the example's file stays the one source.
 

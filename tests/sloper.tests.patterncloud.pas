@@ -73,6 +73,8 @@ type
     procedure TestSaveHere;
     procedure TestSaveHereDeclined;
     procedure TestSaveHereOtherSet;
+    // A set held in memory, as an import's, is asked about in the same way
+    procedure TestSaveHereHeldSet;
     procedure TestSaveHereNotInCopies;
     procedure TestSetEdits;
     procedure TestSetEditsOnTheNewest;
@@ -442,6 +444,46 @@ begin
   AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
   AssertEquals('The other stays', SetText(800), ReadFile(ScratchFile(SET_NAME)));
   AssertEquals('A copy', ScratchFile('ada2.slm'), FDocument.MeasurementPath);
+end;
+
+procedure TTestPatternCloud.TestSaveHereHeldSet;
+var
+  Target: string;
+  Declined: boolean;
+
+  procedure Hold(Waist: integer);
+  begin
+    FDocument.NewPattern;
+    AddChange;
+    AssertTrue(FMessage, FDocument.UseMeasurementsText(SetText(Waist), SET_NAME, FMessage));
+    FAsked := '';
+  end;
+
+begin
+  Target := ScratchFile('shirt.sloper');
+  Hold(700);
+  AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
+  AssertEquals('Nothing there yet', '', FAsked);
+  Hold(700);
+  AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
+  AssertEquals('The same there', '', FAsked);
+  Hold(800);
+  FAgree := [];
+  AssertFalse(FCloud.SaveHere(Target, FMessage, Declined));
+  AssertTrue('Declined', Declined);
+  AssertEquals('cqUseOtherSet:ada.slm cqSaveSetAs:ada2.slm', FAsked);
+  AssertEquals('Kept', SetText(800), FDocument.MeasurementText);
+  AssertTrue('Not saved', FDocument.Modified and (FDocument.FileName = ''));
+  FAgree := [cqSaveSetAs];
+  AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
+  AssertEquals('The other stays', SetText(700), ReadFile(ScratchFile(SET_NAME)));
+  AssertEquals('Its own', SetText(800), ReadFile(ScratchFile('ada2.slm')));
+  AssertEquals('ada2.slm', FDocument.Pattern.MeasurementFile);
+  Hold(800);
+  FAgree := [cqUseOtherSet];
+  AssertTrue(FMessage, FCloud.SaveHere(Target, FMessage, Declined));
+  AssertEquals('The one there', SetText(700), FDocument.MeasurementText);
+  AssertEquals('ada.slm', FDocument.Pattern.MeasurementFile);
 end;
 
 procedure TTestPatternCloud.TestSaveHereNotInCopies;

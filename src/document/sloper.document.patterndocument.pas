@@ -139,6 +139,8 @@ type
     // Before a first save: a set in memory under a bare file name is put
     // beside the pattern, as SaveToFile says. False when it cannot be written
     function PlaceMeasurementsBeside(const PatternFileName: string; out ErrorMessage: string): boolean;
+    // Where that is, or '' when the set has a place already
+    function PlaceBeside(const PatternFileName: string): string;
     procedure ApplySnapshot(const Text: string);
     // Text is the file as ASet was read from it, so a write since is still
     // seen; InMemory when it came as text, not read from APath
@@ -164,8 +166,17 @@ type
     // Writes the pattern. A set held in memory under a bare file name, as a
     // tour's, goes beside the pattern on its first save: the file there is
     // used if there is one, as opening the pattern would, or the set is
-    // written there. Either way the set is a file's from then on.
+    // written there. Either way the set is a file's from then on. Ask about
+    // OtherSetBeside first, as the one there may have other values.
     function SaveToFile(const FileName: string; out ErrorMessage: string): boolean;
+    // The file SaveToFile would use in place of a set held in memory, when it
+    // holds another set; '' when there is none
+    function OtherSetBeside(const PatternFileName: string): string;
+    // The set's file under another name: Named with the first number that is
+    // free, or whose file holds this set already
+    function OwnSetName(const Named: string): string;
+    // Whether the file holds the set as it is here, however it is laid out
+    function HoldsSet(const SetFile: string): boolean;
     // A pattern file's contents, for the web, where files are not opened by
     // path: the pattern opens with no file name and no measurement set, its
     // MeasurementPath being the reference it stores, relative to its folder,
@@ -326,7 +337,8 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.JSON, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Evaluator, Sloper.Core.FileCheck;
+  Sloper.Core.JSON, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Evaluator, Sloper.Core.FileCheck,
+  Sloper.Core.PatternSources;
 
 const
   DEFAULT_UNDO_LIMIT = 500;
@@ -627,16 +639,75 @@ begin
   Result := LoadAt(FullName, Text, SetText, True, ErrorMessage);
 end;
 
+function TPatternDocument.PlaceBeside(const PatternFileName: string): string;
+begin
+  Result := '';
+  if FMeasurementsInMemory and (FFileName = '') and (FMeasurementPath <> '') and (ExtractFileName(FMeasurementPath) = FMeasurementPath) then
+    Result := ConcatPaths([ExtractFileDir(ExpandFileName(PatternFileName)), FMeasurementPath]);
+end;
+
+function TPatternDocument.HoldsSet(const SetFile: string): boolean;
+var
+  Text, Reason: string;
+
+// The same for two files that differ only in how they are laid out
+  function Plain(const SetText: string): string;
+  var
+    Loaded: TMeasurementSet;
+  begin
+    Loaded := TMeasurementSet.Create;
+    try
+      Result := '';
+      if Loaded.LoadFromText(SetText, Reason) then
+        Result := Loaded.SaveToText;
+    finally
+      FreeAndNil(Loaded);
+    end;
+  end;
+
+begin
+  Result := FileExists(SetFile) and ReadTextFile(SetFile, Text, Reason) and ((Text = FMeasurementText) or
+    ((Plain(Text) <> '') and (Plain(Text) = Plain(FMeasurementText))));
+end;
+
+function TPatternDocument.OtherSetBeside(const PatternFileName: string): string;
+var
+  Other: TMeasurementSet;
+  Reason: string;
+begin
+  Result := PlaceBeside(PatternFileName);
+  if (Result = '') or not FileExists(Result) or HoldsSet(Result) then
+    Exit('');
+  // One that does not load is never used
+  Other := TMeasurementSet.Create;
+  try
+    if not Other.LoadFromFile(Result, Reason) then
+      Result := '';
+  finally
+    FreeAndNil(Other);
+  end;
+end;
+
+function TPatternDocument.OwnSetName(const Named: string): string;
+var
+  Number: integer;
+begin
+  Number := 1;
+  repeat
+    Inc(Number);
+    Result := NumberedFileName(Named, Number);
+  until HoldsSet(Result) or not FileExists(Result);
+end;
+
 function TPatternDocument.PlaceMeasurementsBeside(const PatternFileName: string; out ErrorMessage: string): boolean;
 var
   SetPath, SetText: string;
   NewSet: TMeasurementSet;
 begin
   ErrorMessage := '';
-  if not FMeasurementsInMemory or (FFileName <> '') or (FMeasurementPath = '') or
-    (ExtractFileName(FMeasurementPath) <> FMeasurementPath) then
+  SetPath := PlaceBeside(PatternFileName);
+  if SetPath = '' then
     Exit(True);
-  SetPath := ConcatPaths([ExtractFileDir(PatternFileName), FMeasurementPath]);
   if FileExists(SetPath) then
   begin
     NewSet := TMeasurementSet.Create;

@@ -50,7 +50,7 @@ type
     Marked: boolean;
     // When decided, its power of length: 0 a plain number, 1 a length
     Power: double;
-    // Part of a comparison, or of rounding, as in floor(@waist / 80), so
+    // Part of a comparison or a condition, or of rounding, as in floor(@waist / 80), so
     // rounding it could change which way that goes
     Compared: boolean;
   end;
@@ -453,7 +453,12 @@ begin
   Item := Shape[Index];
   Parts := nil;
   for Child in Item.Children do
+  begin
     Insert(Build(Node, FieldName, Formula, Shape, Child), Parts, Length(Parts));
+    // What it chooses by is compared with 0; what it chooses between is not
+    if (Item.Kind = fsCondition) and (Length(Parts) = 1) then
+      KeepExact(FirstNumber);
+  end;
   case Item.Kind of
     fsNumber:
       if Item.Suffix <> nsNone then
@@ -521,6 +526,7 @@ begin
     end;
     fsAnd, fsOr:
     begin
+      KeepExact(FirstNumber);
       for Side := 0 to 1 do
         SettleTruth(Shape, Item.Children[Side], Parts[Side]);
       Result := Constant(0);

@@ -157,7 +157,7 @@ Ours are letters, digits and underscore, and `a` is the same as `A`. Three thing
 
 - A key is translated with the catalogue, by the same code that imports a measurement file, so the two always agree.
 - A name the catalogue does not know is written in Latin letters, as a point's is. One that is a valid key already stays, even `_1`, which has no letter. Two names may then have one key, as with `@reach` and `@réach`. Each import numbers them in the order it meets them, so the report asks the user to check.
-- When the measurement file the pattern names is beside it, the import converts it too, and the first save puts it beside the pattern. When it is not there, the desktop app asks for it.
+- When the measurement file the pattern names is beside it, the import converts it too, and the first save puts it beside the pattern. When a file of that name with other measurements is there by then, as after an earlier import, the user chooses which to use (see [Tours](tours.md#a-tours-measurements)). When the one it names is not there, the desktop app asks for it.
 - Only the pattern's own folder is looked in, by the file's name. A pattern from someone else never makes the import read a file elsewhere.
 - Without it the pattern still opens. Its measurements are missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, or for a curve and an axis the nearest, and the report says so.
 

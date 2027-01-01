@@ -265,12 +265,22 @@ class OpenSloper:
             "size": size,
         })
 
-    def save(self, *, path: str | None = None, text: bool | None = None) -> Any:
+    def save(
+        self,
+        *,
+        path: str | None = None,
+        measurements: Literal["there", "new"] | None = None,
+        text: bool | None = None,
+    ) -> Any:
         """Saves the pattern.
 
         Args:
             path: Where to save it, a .sloper file; by default, where it was opened from. A file
                 that is not a pattern is never replaced.
+            measurements: For the first save of a pattern whose measurements are not in a file yet,
+                as an imported one's, when its folder has a different measurement file of that name:
+                `there` uses that file, and `new` writes the pattern's own under the next free name.
+                Without it such a save is refused.
             text: Gives the file's contents as `text` instead of writing a file, and counts the
                 pattern as saved.
 
@@ -279,6 +289,7 @@ class OpenSloper:
         """
         return self._send("save", {
             "path": path,
+            "measurements": measurements,
             "text": text,
         })
 

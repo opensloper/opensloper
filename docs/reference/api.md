@@ -65,6 +65,7 @@ Saves the pattern.
 | Parameter | Value | Required | Description |
 | --- | --- | --- | --- |
 | `path` | text |  | Where to save it, a .sloper file; by default, where it was opened from. A file that is not a pattern is never replaced |
+| `measurements` | one of: `there`, `new` |  | For the first save of a pattern whose measurements are not in a file yet, as an imported one's, when its folder has a different measurement file of that name: `there` uses that file, and `new` writes the pattern's own under the next free name. Without it such a save is refused |
 | `text` | true or false |  | Gives the file's contents as `text` instead of writing a file, and counts the pattern as saved |
 
 Returns: As `open` gives it, with `text`, the contents, when asked for.

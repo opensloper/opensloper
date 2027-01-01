@@ -266,6 +266,7 @@ resourcestring
   rsApiPathOrText = 'Give either "path" or "text"';
   rsApiImportVariablesChange = 'Import variables';
   rsApiTextNoMeasurements = 'A pattern given as text takes its measurement file through use_measurements';
+  rsApiSaveOtherSet = 'The folder already has a different %s. Call save with "measurements": "there" to use that file, or with "new" to save the pattern''s own measurements as %s';
   rsApiSaveExtension = '"%s" is not a .sloper file; patterns are saved only as .sloper files';
   rsApiNotAPattern = '"%s" is not a pattern file, so it is not replaced';
   rsApiExportExtension = 'A %s export is written to a %s file';
@@ -1191,7 +1192,7 @@ end;
 // .sloper files and replaces only a file that already holds a pattern
 function TApiServer.DoSave(Params: TJSONObject): TJSONData;
 var
-  Err, Path, Text: string;
+  Err, Path, Text, Other, Own: string;
   Outside: boolean;
 begin
   if BooleanParam(Params, 'text') then
@@ -1218,6 +1219,17 @@ begin
     raise EApiError.Create(RPC_REFUSED, Format(rsApiNotAPattern, [ExtractFileName(Path)]));
   if not Outside then
     ConfirmWrite(Path);
+  Other := FDocument.OtherSetBeside(Path);
+  if Other <> '' then
+  begin
+    Own := ExtractFileName(FDocument.OwnSetName(Other));
+    case OptionalString(Params, 'measurements') of
+      SAVE_SET_THERE: ;
+      SAVE_SET_NEW: FDocument.MoveMeasurementsText(Own);
+      else
+        raise EApiError.Create(RPC_REFUSED, Format(rsApiSaveOtherSet, [ExtractFileName(Other), Own]));
+    end;
+  end;
   if not FDocument.SaveToFile(Path, Err) then
     raise EApiError.Create(RPC_REFUSED, Err);
   Result := DocumentInfo;
