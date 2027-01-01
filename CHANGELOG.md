@@ -11,7 +11,7 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
-## Unreleased
+## 0.17.0 — 2027-01-01
 
 - Part of a piece's outline can be redrawn without making the piece again. Draw the new edges between two corners of the outline, select them with the piece and choose **Tools → Edge → Replace in Outline**, in both Design apps. The piece keeps its allowances, notches, grainline, markings, cut, material and seams. **Replace Other Way Round** replaces the other side of the outline. The API has `replace_in_outline` (#575).
 - A new example pattern, the **Bodice and sleeve block**: the bodice block with a straight sleeve whose cap is drafted from the armhole. It has a drape with the sleeves on the arms. The example size table and person have arm measurements (#578).
