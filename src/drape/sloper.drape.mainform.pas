@@ -1483,7 +1483,10 @@ begin
   if OnCloud then
     Connect
   else
+  begin
     EditPreferences(Self, ptAssistants, @PreferencesApplied);
+    FCloudTab.PreferencesClosed;
+  end;
 end;
 
 // Opens the Claude tab with the cursor in the question. When there is none to
@@ -1658,11 +1661,13 @@ end;
 function TDrapeForm.Connect: boolean;
 begin
   Result := EditCloudPreferences(Self, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TDrapeForm.PreferencesClick(Sender: TObject);
 begin
   EditPreferences(Self, ptDrape, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TDrapeForm.PreferencesApplied(const Preferences: TPreferences);

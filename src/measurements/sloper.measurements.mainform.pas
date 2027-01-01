@@ -1932,11 +1932,13 @@ end;
 function TMeasurementsForm.Connect: boolean;
 begin
   Result := EditCloudPreferences(Self, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TMeasurementsForm.PreferencesClick(Sender: TObject);
 begin
   EditPreferences(Self, ptGeneral, @PreferencesApplied);
+  FCloudTab.PreferencesClosed;
 end;
 
 procedure TMeasurementsForm.PreferencesApplied(const Preferences: TPreferences);

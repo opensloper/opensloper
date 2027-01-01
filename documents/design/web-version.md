@@ -616,7 +616,7 @@ The frames:
 About the tab:
 
 - The key is read, and the host asked, only when the tab first shows. A system's key store may ask the user to unlock it then.
-- The folder is listed again after a save, and on coming back to the window with the tab open. The apps do not ask in between.
+- The folder is listed again after a save, on coming back to the window with the tab open, and when Preferences closes. The apps do not ask in between.
 - Manage file… opens the host's page in the browser. `/.well-known/opensloper.json` gets an optional `manage` for its address, with the rules `storage.json` has for it. Without it the button is not there.
 - Signing in or out in one app shows in the others, as a change of preferences does.
 

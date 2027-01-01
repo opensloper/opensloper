@@ -94,6 +94,7 @@ resourcestring
   rsAccountSignedOut = 'Not signed in.';
   rsAccountSignedIn = 'Signed in to %s as %s.';
   rsAccountNotChecked = 'Signed in, but this could not be checked. %s';
+  rsAccountNoStorage = '%s. Your sign-in stays on this computer until you sign out.';
   rsAccountRefused = 'Signed out: the host no longer accepts this computer''s sign-in.';
   rsAccountHostNotTold = 'Signed out on this computer, but the host was not told. Remove this computer on the host''s own pages too. %s';
 
@@ -144,7 +145,11 @@ begin
     Exit(NewStatus(False, Err));
   if Key = '' then
     Exit(NewStatus(False, rsAccountSignedOut));
-  if Client.Find(Origin, Info, Err) <> haDone then
+  Answer := Client.Find(Origin, Info, Err);
+  // It answered, so its own part is known
+  if Answer = haRefused then
+    Exit(NewStatus(True, Format(rsAccountNoStorage, [Err])));
+  if Answer <> haDone then
     Exit(NewStatus(True, Trim(Format(rsAccountNotChecked, [Err]))));
   Result := StatusOf(Client, Info, Key, Answer);
   if Answer = haSignedOut then

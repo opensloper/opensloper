@@ -145,6 +145,7 @@ type
     procedure TestRevokedKeyIsRemoved;
     procedure TestHostAwayKeepsTheKey;
     procedure TestNotOfferedKeepsTheKey;
+    procedure TestHostWithoutStorageKeepsTheKey;
     procedure TestKeyThatCannotBeKeptIsRevoked;
     procedure TestTasks;
     procedure TestForgottenTaskSaysNothing;
@@ -988,6 +989,16 @@ begin
   SignInAccount(FSignIn, FClient, FAddress);
   FHost.NotOffered := True;
   CheckStatus('The host''s own message', True, STAND_IN_MESSAGE, CheckAccount(FClient, FAddress));
+  AssertEquals('Kept', STAND_IN_KEY, KeptKey);
+end;
+
+// It answers, so nothing was left unchecked
+procedure TTestAccount.TestHostWithoutStorageKeepsTheKey;
+begin
+  SignInAccount(FSignIn, FClient, FAddress);
+  FHost.DiscoveryStatus := 404;
+  CheckStatus('Not offered', True, Format(rsAccountNoStorage, [Format(rsHostNotOffering, [Copy(FAddress, Length('http://') + 1, Length(FAddress))])]),
+    CheckAccount(FClient, FAddress));
   AssertEquals('Kept', STAND_IN_KEY, KeptKey);
 end;
 

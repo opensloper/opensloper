@@ -94,6 +94,9 @@ type
     procedure SetHost(const Address, Extension: string; const AlsoOpens: string = '');
     // Whether the user can see the tab: the host is asked only then
     procedure SetShown(Shown: boolean);
+    // Preferences closed, perhaps with Cancel: what the host offers, or who is
+    // signed in, may have been found to differ from what the tab shows
+    procedure PreferencesClosed;
     // The document changed: Suggested is a name for it, '' while there is
     // nothing to save. The save keys follow where it is kept.
     procedure ShowDocument(const Suggested: string; Modified: boolean);
@@ -243,6 +246,11 @@ end;
 procedure TCloudTab.SetShown(Shown: boolean);
 begin
   FFiles.SetShown(Shown);
+end;
+
+procedure TCloudTab.PreferencesClosed;
+begin
+  FFiles.Refresh;
 end;
 
 // While the document is kept in the cloud, the save keys save it there: the
