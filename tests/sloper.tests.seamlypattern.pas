@@ -122,6 +122,10 @@ type
     procedure CheckLines(const What: string; const Expected: array of string; const Actual: TStringArray);
     procedure CheckPoint(const Name: string; X, Y: double);
     function LineCount: integer;
+    // A at 10, 20 and an arc on it of an ellipse 80 mm by 40, with the ID 20
+    function Ellipse(const Angles: string): string;
+    // That it starts and ends in these directions, and is on the ellipse between
+    procedure CheckEllipse(AStart, AEnd: double; Rotation: double);
     // Corners of a square 100 mm wide, with the IDs 1 to 4, and their nodes
     function Square: string;
     function Corners: string;
@@ -196,6 +200,15 @@ type
     procedure TestLeftOutNameIsNotAnEarlierOne;
     procedure TestSamePointTwice;
     procedure TestProblems;
+    procedure TestTriangle;
+    procedure TestTrueDarts;
+    procedure TestTangents;
+    procedure TestArcCrossings;
+    procedure TestCurvesCrossing;
+    procedure TestCrossingsWithoutMeasurements;
+    procedure TestEllipse;
+    procedure TestEllipseParts;
+    procedure TestEllipseInPiece;
     procedure TestNotes;
     procedure TestPiece;
     procedure TestPieceAllowanceOff;
@@ -1231,10 +1244,10 @@ end;
 
 procedure TTestSeamlyPattern.TestCopiesLeftOut;
 begin
-  Import(FileOf(single('A', 0, 0) + single('B', 10, 0) + '<elArc id="50" type="simple" center="1"/>' +
+  Import(FileOf(single('A', 0, 0) + single('B', 10, 0) + '<elArc id="50" type="other" center="1"/>' +
     Operation('rotation', 'center="1" angle="90" suffix="a"', [2, 50]) + '<point id="60" type="cutArc" name="C" arc="102" length="5"/>'));
   CheckPoint('Ba', 0, -10);
-  CheckLines('left out', [Format(rsSeamlyLeftOut, ['elArc 50', Format(rsSeamlyNoTool, ['elArc'])]),
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['elArc 50', Format(rsSeamlyNoTool, ['other'])]),
     Format(rsSeamlyLeftOut, ['elArc 50a', Format(rsSeamlyBuiltOn, ['elArc 50'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['elArc 50a'])])],
     FReport.LeftOut);
   // Without its centre nothing is copied, which is said once
@@ -1369,10 +1382,10 @@ end;
 
 procedure TTestSeamlyPattern.TestLeftOutWithWhatIsBuiltOnIt;
 begin
-  Import(FileOf(single('A', 0, 0) + '<elArc id="7" type="simple" center="1"/>' + Tool('cutSpline', 'B', 'spline="7" length="1"') +
+  Import(FileOf(single('A', 0, 0) + '<elArc id="7" type="other" center="1"/>' + Tool('cutSpline', 'B', 'spline="7" length="1"') +
     Tool('endLine', 'C', 'basePoint="2" length="5" angle="0"') + Tool('endLine', 'D', 'basePoint="1" length="Line_A_C" angle="0"') +
     Tool('endLine', 'E', 'basePoint="1" length="5" angle="0"') + Tool('endLine', 'F', 'basePoint="77" length="5" angle="0"')));
-  CheckLines('left out', [Format(rsSeamlyLeftOut, ['elArc 7', Format(rsSeamlyNoTool, ['elArc'])]),
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['elArc 7', Format(rsSeamlyNoTool, ['other'])]),
     Format(rsSeamlyLeftOut, ['B', Format(rsSeamlyBuiltOn, ['elArc 7'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['B'])]),
     Format(rsSeamlyLeftOut, ['D', Format(rsSeamlyBuiltOn, ['C'])]), Format(rsSeamlyLeftOut, ['F', Format(rsSeamlyNoObject, ['77'])])], FReport.LeftOut);
   AssertEquals('A and E', 2, FPattern.ObjectCount);
@@ -1426,6 +1439,176 @@ begin
   AssertEquals(1, Length(FReport.Problems));
   AssertTrue(FReport.Problems[0], FReport.Problems[0].StartsWith('D '));
   CheckLines('notes', [], FReport.Notes);
+end;
+
+// The right angle is ahead along the axis, whichever way a line on it was drawn
+procedure TTestSeamlyPattern.TestTriangle;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + single('C', 50, -10) + single('D', 50, 10) +
+    Tool('triangle', 'E', 'axisP1="3" axisP2="4" firstPoint="1" secondPoint="2"') +
+    Tool('triangle', 'F', 'axisP1="4" axisP2="3" firstPoint="1" secondPoint="2"'));
+  CheckPoint('E', 50, 50);
+  CheckPoint('F', 50, -50);
+end;
+
+// A dart with legs 20 mm apart each side of 100, 0, and its tip 50 mm down. Once
+// its first point is on the crossing, the second is as far from the tip.
+procedure TTestSeamlyPattern.TestTrueDarts;
+const
+  ENDS = ' dartP1="3" dartP2="4" dartP3="5" point1="20" point2="21" name1="%s" name2="G" />';
+  BASE = '<point id="19" type="trueDarts" baseLineP1="1" baseLineP2="2"';
+var
+  Points: string;
+  Tip, First, Second: TVec2;
+begin
+  Points := single('A', 0, 0) + single('B', 200, 0) + single('C', 90, 0) + single('D', 100, 50) + single('E', 110, 0);
+  ImportCalculation(Points + Format(BASE + ENDS, ['F']) + Tool('endLine', 'H', 'basePoint="20" length="Line_F_G" angle="0"'));
+  Tip := TPointObject(FPattern.FindObject('D')).Position;
+  First := TPointObject(FPattern.FindObject('F')).Position;
+  Second := TPointObject(FPattern.FindObject('G')).Position;
+  AssertEquals('as far from the tip', Distance(Tip, First), Distance(Tip, Second), LOOSE_TOLERANCE);
+  AssertEquals('a mirror image', 200, First.X + Second.X, LOOSE_TOLERANCE);
+  AssertEquals('on the leg', 0, Cross(First - Tip, Vec2(90, 0) - Tip), LOOSE_TOLERANCE);
+  // B turned as the dart closes, 22.62 degrees about D, is in line with A and F
+  AssertEquals('in line once closed', 0, Cross(First, Tip + Vec2(100 * 12 / 13 - 50 * 5 / 13, -50 * 12 / 13 - 100 * 5 / 13)), LOOSE_TOLERANCE);
+  // Our names, and a dart left out with what is built on it
+  Import(FileOf(Points + Format(BASE + ENDS, ['А''']) + Tool('endLine', 'H', 'basePoint="20" length="1" angle="0"')));
+  AssertTrue(FPattern.FindObject('A_') is TPointObject);
+  Import(FileOf(Points + Format(StringReplace(BASE, 'baseLineP1="1"', 'baseLineP1="77"', []) + ENDS, ['F']) +
+    Tool('endLine', 'H', 'basePoint="21" length="1" angle="0"')));
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['F, G', Format(rsSeamlyNoObject, ['77'])]),
+    Format(rsSeamlyLeftOut, ['H', Format(rsSeamlyBuiltOn, ['G'])])], FReport.LeftOut);
+end;
+
+// From 50 mm away to a circle of 30 mm: 40 mm, and 32 of them along the line
+procedure TTestSeamlyPattern.TestTangents;
+const
+  ON_CIRCLE = 'cCenter="1" cRadius="Line_A_B * 0.6" tangent="2" crossPoint="%d"';
+  ON_ARC = 'arc="%d" tangent="2" crossPoint="%d"';
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 50, 0) + Tool('pointFromCircleAndTangent', 'C', Format(ON_CIRCLE, [1])) +
+    Tool('pointFromCircleAndTangent', 'D', Format(ON_CIRCLE, [2])) + '<arc id="20" type="simple" center="1" radius="30" angle1="0" angle2="360"/>' +
+    '<arc id="21" type="simple" center="1" radius="30" angle1="180" angle2="0"/>' + Tool('pointFromArcAndTangent', 'E', Format(ON_ARC, [20, 1])) +
+    Tool('pointFromArcAndTangent', 'F', Format(ON_ARC, [20, 2])) + Tool('pointFromArcAndTangent', 'G', Format(ON_ARC, [21, 1])) +
+    Tool('pointFromArcAndTangent', 'H', Format(ON_ARC, [21, 2])));
+  // Going from B to A, the right is up
+  CheckPoint('C', 18, -24);
+  CheckPoint('D', 18, 24);
+  CheckPoint('E', 18, -24);
+  CheckPoint('F', 18, 24);
+  CheckPoint('G', 18, 24);
+  CheckPoint('H', 18, 24);
+end;
+
+procedure TTestSeamlyPattern.TestArcCrossings;
+const
+  TWO_ARCS = 'firstArc="3" secondArc="%d" crossPoint="%d"';
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 80, 0) + '<arc ' + ID_MARK + ' type="simple" center="1" radius="50" angle1="0" angle2="360"/>' +
+    '<arc ' + ID_MARK + ' type="simple" center="2" radius="50" angle1="0" angle2="360"/>' +
+    '<arc ' + ID_MARK + ' type="simple" center="2" radius="50" angle1="90" angle2="180"/>' +
+    Tool('pointOfIntersectionArcs', 'C', Format(TWO_ARCS, [4, 1])) + Tool('pointOfIntersectionArcs', 'D', Format(TWO_ARCS, [4, 2])) +
+    Tool('pointOfIntersectionArcs', 'E', Format(TWO_ARCS, [5, 1])));
+  CheckPoint('C', 40, 30);
+  CheckPoint('D', 40, -30);
+  CheckPoint('E', 40, -30);
+end;
+
+procedure TTestSeamlyPattern.TestCurvesCrossing;
+const
+  CURVES = 'curve1="4" curve2="3" vCrossPoint="%d" hCrossPoint="%d"';
+begin
+  // One above the other, and then side by side
+  ImportCalculation(single('O', 0, 0) + single('P', 30, 0) + '<arc ' + ID_MARK + ' type="simple" center="1" radius="50" angle1="0" angle2="360"/>' +
+    '<arc ' + ID_MARK + ' type="simple" center="2" radius="50" angle1="0" angle2="360"/>' +
+    Tool('pointOfIntersectionCurves', 'C', Format(CURVES, [1, 1])) + Tool('pointOfIntersectionCurves', 'D', Format(CURVES, [2, 1])));
+  CheckPoint('C', 15, -47.696960);
+  CheckPoint('D', 15, 47.696960);
+  ImportCalculation(single('O', 0, 0) + single('P', 0, 30) + '<arc ' + ID_MARK + ' type="simple" center="1" radius="50" angle1="0" angle2="360"/>' +
+    '<arc ' + ID_MARK + ' type="simple" center="2" radius="50" angle1="0" angle2="360"/>' +
+    Tool('pointOfIntersectionCurves', 'C', Format(CURVES, [1, 1])) + Tool('pointOfIntersectionCurves', 'D', Format(CURVES, [1, 2])));
+  CheckPoint('C', -47.696960, 15);
+  CheckPoint('D', 47.696960, 15);
+end;
+
+procedure TTestSeamlyPattern.TestCrossingsWithoutMeasurements;
+begin
+  Import(FileOf(single('A', 0, 0) + single('B', 80, 0) + '<arc ' + ID_MARK + ' type="simple" center="1" radius="waist_circ" angle1="0" angle2="360"/>' +
+    '<arc ' + ID_MARK + ' type="simple" center="2" radius="50" angle1="0" angle2="360"/>' +
+    Tool('pointOfIntersectionArcs', 'C', 'firstArc="3" secondArc="4" crossPoint="2"')));
+  CheckLines('notes', [Format(rsSeamlySeveralCrossings, ['C'])], FReport.Notes);
+end;
+
+function TTestSeamlyPattern.Ellipse(const Angles: string): string;
+begin
+  Result := single('A', 10, 20) + '<elArc id="20" type="simple" center="1" radius1="40" radius2="20" ' + Angles + '/>';
+end;
+
+procedure TTestSeamlyPattern.CheckEllipse(AStart, AEnd: double; Rotation: double);
+const
+  SAMPLES = 50;
+var
+  Edge: TEdgeObject;
+  Index: integer;
+  Away: TVec2;
+  Along, Across: double;
+
+  function DirectionOf(const Place: TVec2): double;
+  begin
+    Result := NormalizeAngle(AngleBetween(Vec2(10, 20), Place) - Rotation);
+  end;
+
+begin
+  Edge := TEdgeObject(FPattern.FindObject('ElArc_A_20'));
+  AssertEquals(Edge.Message, Ord(esValid), Ord(Edge.State));
+  AssertEquals('start', AStart, DirectionOf(Edge.PointAtLength(0)), LOOSE_TOLERANCE);
+  AssertEquals('end', AEnd, DirectionOf(Edge.PointAtLength(Edge.Length)), LOOSE_TOLERANCE);
+  for Index := 0 to SAMPLES do
+  begin
+    Away := RotatePoint(Edge.PointAtLength(Edge.Length * Index / SAMPLES), Vec2(10, 20), -Rotation) - Vec2(10, 20);
+    Along := Away.X / 40;
+    Across := Away.Y / 20;
+    // Within 0.03% of the ellipse
+    AssertEquals('on the ellipse', 1, Sqrt(Along * Along + Across * Across), 0.0003);
+  end;
+end;
+
+procedure TTestSeamlyPattern.TestEllipse;
+var
+  Arc: TEdgeObject;
+begin
+  ImportCalculation(Ellipse('angle1="0" angle2="360" rotationAngle="0"') +
+    '<point id="30" type="endLine" name="B" basePoint="1" length="ElArc_A_20" angle="Radius1ElArc_A_20 + Radius2ElArc_A_20"/>');
+  CheckEllipse(0, 0, 0);
+  Arc := TEdgeObject(FPattern.FindObject('ElArc_A_20'));
+  AssertTrue('closed', Arc.IsClosed);
+  // The ellipse's own, from its series
+  AssertEquals(193.7690, Arc.Length, 0.05);
+  CheckPoint('B', 10 + Arc.Length / 2, 20 - Arc.Length * Sqrt(3) / 2);
+  AssertEquals('A, B and the four points of the axes, and the curve', 7, FPattern.ObjectCount);
+  CheckLines('notes', [], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestEllipseParts;
+begin
+  ImportCalculation(Ellipse('angle1="270" angle2="90" rotationAngle="30"'));
+  CheckEllipse(270, 90, 30);
+  // No rotation in some files, and angles that are not on the axes
+  ImportCalculation(Ellipse('angle1="30" angle2="200"'));
+  CheckEllipse(30, 200, 0);
+  CheckLines('notes', [Format(rsSeamlyEllipseStart, ['ElArc_A_20', '30'])], FReport.Notes);
+  ImportCalculation(single('Z', 0, 0).Replace(ID_MARK, 'id="40"') + single('Y', 10, 0).Replace(ID_MARK, 'id="41"') +
+    Ellipse('angle1="0" angle2="120 + AngleLine_Z_Y" rotationAngle="AngleLine_Z_Y - 15"').Replace(ID_MARK, 'id="1"'));
+  CheckEllipse(0, 120, -15);
+  ImportCalculation(Ellipse('angle1="45" angle2="45"'));
+  CheckEllipse(45, 45, 0);
+end;
+
+// It is one edge, so a piece and a cut use it as any curve
+procedure TTestSeamlyPattern.TestEllipseInPiece;
+begin
+  ImportPieces(Ellipse('angle1="0" angle2="360"').Replace('id="20"', 'id="2"'), Piece(Node(2, '', 'NodeElArc')));
+  AssertEquals(PI * 40 * 20, PieceNamed('Front').Area, 3);
 end;
 
 procedure TTestSeamlyPattern.TestNotes;

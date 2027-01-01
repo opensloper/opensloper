@@ -65,24 +65,28 @@ Every tool maps to operations we have. The number is how often it is used.
 | `pointOfContact`, `shoulder` | 33 | Circle and edge, extended |
 | `rotation`, `moving`, `flippingByLine`, `flippingByAxis` | 22 | Rotate, move, mirror, with the same suffix. More than 100 things copied at once are several operations |
 | `simple` arc, `arcWithLength` | 19 | Arc, always anticlockwise, so the end angle is the start plus the turn to it. The second's is worked out from its length |
-| `pointOfIntersectionCircles`, `pointOfIntersectionArcs` | 5 | Circle and circle; intersection |
+| `pointOfIntersectionCircles`, `pointOfIntersectionArcs` | 5 | Circle and circle; intersection of the two arcs |
 
 These are rare, and need several objects each:
 
 | Seamly2D tool | Used | Ours |
 | --- | --- | --- |
-| `triangle` | 5 | The circle on the two points as diameter, crossing the axis |
-| `trueDarts` | 2 | One base point turned about the dart's tip, a crossing, and the crossing turned back |
-| `pointFromCircleAndTangent`, `pointFromArcAndTangent` | 3 | Circle and circle, the second circle having the point and the centre as its diameter |
+| `triangle` | 5 | The circle on the two points as diameter, crossing the axis, extended |
+| `trueDarts` | 2 | One base point turned about the dart's tip, a crossing with the dart's leg, and the crossing turned back. It names two points |
+| `pointFromCircleAndTangent` | 2 | Circle and circle, the second circle having the point and the centre as its diameter |
+| `pointFromArcAndTangent` | 1 | That circle and the arc |
 | `pointOfIntersectionCurves` | 1 | Intersection |
-| `elArc` | 1 | Drawn as curves, a quarter of the ellipse or less each |
+| `elArc` | 1 | Curve path through points on the ellipse |
 
-An elliptical arc as curves:
+An elliptical arc as a curve path:
 
-- A curve for a quarter is within 0.03% of the larger radius, so under 0.1 mm at 300 mm.
-- The points and handles are formulas of the centre, the two radii and the rotation, so the arc follows the measurements.
-- The start and end angles are directions from the centre, before the rotation. The arcs that do not start and end on a quarter are compared with Seamly2D's own export, as its drawn curve may measure them another way.
-- Its length in a formula is the sum of the curves' lengths. In a piece it is several edges.
+- It is one edge, so its length, a cut and a piece work as for any curve.
+- A curve for a quarter is within 0.03% of the larger radius, so under 0.1 mm at 300 mm. An arc whose ends are on the axes has a curve for each quarter. Any other has four, whatever its turn.
+- The ends of the two radii are points, and so are the nodes. Their formulas use those two points, so the arc follows the measurements.
+- A handle points the way of the ellipse's point a quarter turn on, seen from the centre. A whole ellipse so needs only four points.
+- The start and end angles are directions from the centre, before the rotation. Seamly2D starts its drawn arc a little away from that direction when it is not on an axis, though it places its start point there. Ours starts in the direction, and is listed.
+
+Points the import adds for itself are named `Help1`, `Help2` and so on, never as one of the pattern's own.
 
 Rules for all of them:
 
@@ -91,6 +95,9 @@ Rules for all of them:
     - `pointOfContact` takes the crossing between the line's two points. When both or neither are, it takes the one nearer the first point, and of two as near, the one towards the second.
     - `shoulder` takes the crossing past the line's second point. When there is none, Seamly2D uses that second point. Ours stays on the circle, and is listed.
     - The circles of `pointOfIntersectionCircles` cross first on the right in Seamly2D, and on the left in ours.
+    - `pointOfIntersectionArcs` and `pointFromArcAndTangent` take the crossing that is on the arcs. When both are, their first is on the right, going from the first centre to the second, or from the point to the centre.
+    - `pointOfIntersectionCurves` takes the highest or the lowest, and of two as high, the one furthest left or right.
+    - `triangle` takes the crossing ahead along the axis. Seamly2D finds it in steps of a quarter of a millimetre, and ours is exact. When the axis does not cross between the two points there is no right angle, and ours is an error.
     - `curveIntersectAxis` looks ahead along its angle first, and behind only when nothing is there. Ours takes the nearest either way. Where they differ, the point is made where a line crosses the curve.
 - **A cut** past an end of its curve is kept 1 mm inside, as theirs is, and listed. Only a cut that needs it at the values now has this in its formula.
 - **The two parts of a cut** are made when a formula, a tool or a piece uses one. Seamly2D does not draw them, and unused ones would hide the curve.
@@ -231,7 +238,7 @@ Each is one pull request.
     2. The API's `import_pattern`. **Built.**
 3. Curves, cuts, arcs and transforms. **Built.**
 4. Pieces. **Built.**
-5. The rare tools.
+5. The rare tools. **Built.**
 6. The desktop app.
 7. The web app.
 8. The user guide.
