@@ -34,6 +34,7 @@ Changed, Fixed and Removed under each version.
 - Seamly2D patterns (`.sm2d`, and older Valentina `.val`) can be imported in the desktop Design app, with **File → Import Seamly2D Pattern…**, and on the command line, where `opensloper-cli import skirt.sm2d` makes `skirt.sloper`. The pattern still follows the measurements. It takes the drawing, the variables, and the pieces with their seam allowances, notches, grainlines, internal paths, cut counts and materials, with the measurement file beside the pattern. The app asks for that file when it is somewhere else. The user guide has a page on it, **Importing Seamly2D patterns**. It lists everything it left out or renamed. The API has `import_pattern` (#607).
 - Importing a Seamly2D measurement file writes the user's own names in Latin letters, so `@Сб` becomes `Sb`. Before, every letter of another alphabet became an underscore (#607).
 - In the desktop apps' **Cloud** tab, **Try again** shows that it is looking each time, and the tab asks the host again when Preferences closes. Preferences says when a host you are signed in to does not offer cloud storage, rather than that it could not be checked (#612).
+- An SVG stamp has to be in UTF-8, as nearly all drawings are. One in UTF-16 is refused, and the message says to save it again (#618).
 
 ## 0.16.0 — 2026-12-28
 

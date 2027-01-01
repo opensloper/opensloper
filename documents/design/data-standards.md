@@ -64,7 +64,8 @@ Most text in the files has no limit now. A pattern can hold a 50 MB name or note
   - A formula over the limit leaves its object out, with the reason. Names are shortened to fit.
   - A file with more objects or variables than a pattern can hold stops at the limit.
   - Each list of the report stops at 1,000 lines and counts the rest.
-- SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`. A drawing with more paths than a note can hold, or a path whose data is over the limit, is refused.
+- SVG stamps keep `MAX_SVG_BYTES` and `MAX_STAMP_SEGMENTS`. A drawing with more paths than a note can hold, or a path whose data is over the limit, is refused. So is one that is not in UTF-8.
+- XML from anyone is looked at before it is parsed (`Sloper.Core.XMLCheck`): text that is not in UTF-8, or whose elements are nested deeper than its reader allows, is refused.
 - Import Variables reads patterns, which are already within the limits. Copies' names fit (`NextFreeName`), and too many variables are refused by the pattern document.
 
 **The limits.** Starting points; a limit can be raised later, but lowering one could refuse files people have saved. The largest in the examples and regression patterns today is in brackets.

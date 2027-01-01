@@ -46,81 +46,11 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Classes, Math, StrUtils, XMLRead;
+  SysUtils, Classes, Math, XMLRead, Sloper.Core.XMLCheck;
 
 const
   // A piece's node, the deepest there is, is 6 deep
   MAX_ELEMENT_DEPTH = 100;
-  COMMENT_START = '<!--';
-  COMMENT_END = '-->';
-  CDATA_START = '<![CDATA[';
-  CDATA_END = ']]>';
-
-function StartsAt(const Text, Part: string; Position: integer): boolean;
-begin
-  Result := (Position + Length(Part) - 1 <= Length(Text)) and (CompareByte(Text[Position], Part[1], Length(Part)) = 0);
-end;
-
-// Freeing a document goes one call deeper for each level of its elements, so
-// nesting without end would run out of stack. This reads no more of the text
-// than where its tags begin and end.
-function NestingWithin(const Text: string; MaxDepth: integer): boolean;
-var
-  Position, Finish, Depth: integer;
-  Quote: char;
-
-// Past the next Part, or past the text when there is none
-  procedure SkipPast(const Part: string);
-  begin
-    Finish := PosEx(Part, Text, Position);
-    if Finish = 0 then
-      Position := Length(Text) + 1
-    else
-      Position := Finish + Length(Part);
-  end;
-
-begin
-  Depth := 0;
-  Position := 1;
-  while True do
-  begin
-    Position := PosEx('<', Text, Position);
-    if Position = 0 then
-      Exit(True);
-    if StartsAt(Text, COMMENT_START, Position) then
-      SkipPast(COMMENT_END)
-    else if StartsAt(Text, CDATA_START, Position) then
-      SkipPast(CDATA_END)
-    else if StartsAt(Text, '<?', Position) then
-      SkipPast('?>')
-    else if StartsAt(Text, '</', Position) then
-    begin
-      Dec(Depth);
-      SkipPast('>');
-    end
-    else
-    begin
-      Quote := #0;
-      while Position <= Length(Text) do
-      begin
-        if Quote <> #0 then
-        begin
-          if Text[Position] = Quote then
-            Quote := #0;
-        end
-        else if Text[Position] in ['"', ''''] then
-          Quote := Text[Position]
-        else if Text[Position] = '>' then
-          Break;
-        Inc(Position);
-      end;
-      if (Position > Length(Text)) or (Text[Position - 1] <> '/') then
-        Inc(Depth);
-      if Depth > MaxDepth then
-        Exit(False);
-    end;
-  end;
-end;
 
 function ReadSeamlyXML(const Text: string; out Document: TXMLDocument; out ErrorMessage: string): boolean;
 var
@@ -130,18 +60,13 @@ var
 begin
   Document := nil;
   ErrorMessage := '';
-  // The reader would follow UTF-16, whose tags NestingWithin does not see. No
-  // text in UTF-8 has a zero byte, and every tag in UTF-16 does.
-  if Pos(#0, Text) > 0 then
-  begin
-    ErrorMessage := Format(rsSeamlyBadFile, [rsSeamlyNotUTF8]);
-    Exit(False);
+  case CheckXMLText(Text, MAX_ELEMENT_DEPTH) of
+    xfNotUTF8: ErrorMessage := Format(rsSeamlyBadFile, [rsSeamlyNotUTF8]);
+    xfTooDeep: ErrorMessage := Format(rsSeamlyBadFile, [Format(rsSeamlyTooDeep, [MAX_ELEMENT_DEPTH])]);
+    xfNone: ;
   end;
-  if not NestingWithin(Text, MAX_ELEMENT_DEPTH) then
-  begin
-    ErrorMessage := Format(rsSeamlyBadFile, [Format(rsSeamlyTooDeep, [MAX_ELEMENT_DEPTH])]);
+  if ErrorMessage <> '' then
     Exit(False);
-  end;
   Parser := nil;
   Source := nil;
   Stream := TStringStream.Create(Text);
