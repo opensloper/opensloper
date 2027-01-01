@@ -150,6 +150,7 @@ type
     procedure TestAlongLineShares;
     procedure TestNormal;
     procedure TestBisector;
+    procedure TestBisectorOfAStraightLine;
     procedure TestIntersectXY;
     procedure TestLineIntersect;
     procedure TestLineIntersectAxis;
@@ -167,11 +168,14 @@ type
     procedure TestCutPastTheEnd;
     procedure TestCurvePaths;
     procedure TestCurvePathByPoints;
+    procedure TestCurvePathEndsWithoutHandle;
+    procedure TestCurvePathTurnsConditions;
     procedure TestCurvePathSegments;
     procedure TestCurveValues;
     // Always anticlockwise, whichever angle is the greater
     procedure TestArcs;
     procedure TestArcByLength;
+    procedure TestArcEndAngles;
     procedure TestFullCircle;
     // Ahead first, though the crossing behind is nearer
     procedure TestCurveCrossing;
@@ -191,6 +195,7 @@ type
     // In any alphabet, a name comes to the same key in both imports
     procedure TestMeasurementsInOtherAlphabets;
     procedure TestMeasurementsWithOneKey;
+    procedure TestMeasurementsWithNoLetters;
     procedure TestMissingMeasurements;
     procedure TestTableHeight;
     procedure TestCrossingWithoutMeasurements;
@@ -198,6 +203,8 @@ type
     procedure TestBadFormula;
     procedure TestRepeatedNames;
     procedure TestLeftOutNameIsNotAnEarlierOne;
+    procedure TestLeftOutCurveIsNotAnEarlierOne;
+    procedure TestLeftOutPartIsNotAnEarlierOne;
     procedure TestSamePointTwice;
     procedure TestProblems;
     procedure TestTriangle;
@@ -206,6 +213,8 @@ type
     procedure TestArcCrossings;
     procedure TestCurvesCrossing;
     procedure TestCrossingsWithoutMeasurements;
+    procedure TestCurveCrossingWithoutMeasurements;
+    procedure TestCutWithoutMeasurements;
     procedure TestEllipse;
     procedure TestEllipseParts;
     procedure TestEllipseInPiece;
@@ -220,6 +229,7 @@ type
     procedure TestPieceExcludedAndRepeatedNodes;
     procedure TestPieceLeftOut;
     procedure TestTooManyPiecesAndNodes;
+    procedure TestTooManyVariables;
     procedure TestPieceNames;
     procedure TestPieceNotches;
     procedure TestPieceGrainline;
@@ -230,6 +240,8 @@ type
     procedure TestRefusedFiles;
     procedure TestValentina;
     procedure TestHostileFiles;
+    // Its levels cannot be counted, so it is refused before it is read
+    procedure TestOnlyUTF8;
   end;
 
 implementation
@@ -852,9 +864,9 @@ end;
 // A share of the line stays one when its ends move, even onto each other
 procedure TTestSeamlyPattern.TestAlongLineShares;
 const
-  SHARES: array[0..7] of string = ('CurrentLength / 2', 'CurrentLength*0.25', '0.25 * CurrentLength', 'Line_A_B / 4', 'Line_B_A * 1',
-    'CurrentLength', '0.5*(CurrentLength)', 'CurrentLength / 2 + 1');
-  PLACES: array[0..7] of double = (50, 25, 25, 25, 100, 100, 50, 51);
+  SHARES: array[0..9] of string = ('CurrentLength / 2', 'CurrentLength*0.25', '0.25 * CurrentLength', 'Line_A_B / 4', 'Line_B_A * 1',
+    'CurrentLength', 'CurrentLength / 2.', 'CurrentLength * 0.', '0.5*(CurrentLength)', 'CurrentLength / 2 + 1');
+  PLACES: array[0..9] of double = (50, 25, 25, 25, 100, 100, 50, 0, 50, 51);
 var
   Drawing: string;
   Index: integer;
@@ -866,7 +878,7 @@ begin
   for Index := 0 to High(SHARES) do
   begin
     CheckPoint('C' + IntToStr(Index), PLACES[Index], 0);
-    AssertEquals(SHARES[Index], Index < 6, FPattern.FindObject('C' + IntToStr(Index)) is TBetweenPoint);
+    AssertEquals(SHARES[Index], Index < 8, FPattern.FindObject('C' + IntToStr(Index)) is TBetweenPoint);
   end;
 end;
 
@@ -875,7 +887,9 @@ begin
   ImportCalculation(single('A', 0, 0) + single('B', 100, 0) +
     Tool('normal', 'C', 'firstPoint="1" secondPoint="2" length="30" angle="0" lineType="none"') +
     Tool('normal', 'D', 'firstPoint="1" secondPoint="2" length="30" angle="90" lineType="none"') +
-    Tool('normal', 'E', 'firstPoint="1" secondPoint="2" length="30" angle="-90" lineType="solidLine"'));
+    Tool('normal', 'E', 'firstPoint="1" secondPoint="2" length="30" angle="-90" lineType="solidLine"') +
+    Tool('normal', 'F', 'firstPoint="1" secondPoint="2" length="30" angle="2 &gt; 1 ? 10 : 20" lineType="none"'));
+  CheckPoint('F', -5.209445, -29.544233);
   CheckPoint('C', 0, -30);
   CheckPoint('D', -30, 0);
   CheckPoint('E', 30, 0);
@@ -889,6 +903,23 @@ begin
     Tool('bisector', 'E', 'firstPoint="3" secondPoint="1" thirdPoint="2" length="10" lineType="none"'));
   CheckPoint('D', 7.07107, -7.07107);
   CheckPoint('E', 7.07107, -7.07107);
+end;
+
+// A quarter turn on from the first point. Nothing says which side it is really
+// on, so it is listed.
+procedure TTestSeamlyPattern.TestBisectorOfAStraightLine;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 30, 10) + single('C', -30, -10) +
+    Tool('bisector', 'D', 'firstPoint="2" secondPoint="1" thirdPoint="3" length="10" lineType="none"') +
+    Tool('bisector', 'E', 'firstPoint="3" secondPoint="1" thirdPoint="2" length="10" lineType="none"'));
+  CheckPoint('D', 3.162278, -9.486833);
+  CheckPoint('E', -3.162278, 9.486833);
+  CheckLines('notes', [Format(rsSeamlyStraightCorner, ['D']), Format(rsSeamlyStraightCorner, ['E'])], FReport.Notes);
+  // It still halves the corner once there is one
+  AssertTrue(FPattern.SetFormula(FPattern.FindObject('C'), 'x', '-10'));
+  AssertTrue(FPattern.SetFormula(FPattern.FindObject('C'), 'y', '-30'));
+  FPattern.Evaluate;
+  CheckPoint('D', 7.071068, -7.071068);
 end;
 
 procedure TTestSeamlyPattern.TestIntersectXY;
@@ -1096,6 +1127,23 @@ begin
   AssertEquals(1, FPattern.ObjectCount);
 end;
 
+procedure TTestSeamlyPattern.TestCurvePathEndsWithoutHandle;
+begin
+  ImportCalculation(single('A', 0, 0) + single('P', 30, 0) + single('B', 100, 0) + Curve('cubicBezierPath', '',
+    '<pathPoint pSpline="1"/><pathPoint pSpline="2"/><pathPoint pSpline="3"/><pathPoint pSpline="3"/>') +
+    Tool('cutSplinePath', 'C', 'splinePath="4" length="SplPath_A_B / 4"'));
+  CheckPoint('C', 25, 0);
+end;
+
+// The half turn in only one of the choices is not the one that turns it back
+procedure TTestSeamlyPattern.TestCurvePathTurnsConditions;
+begin
+  ImportCalculation(single('A', 0, 0) + single('B', 100, 0) + Curve('pathInteractive', '',
+    '<pathPoint pSpline="1" angle1="180" length1="0" angle2="0" length2="20"/>' +
+    '<pathPoint pSpline="2" angle1="2 &gt; 1 ? 180 : 20 + 180" length1="30" angle2="0" length2="0"/>'));
+  AssertNear('straight', 100, EdgeLength('SplPath_A_B'));
+end;
+
 // Straight paths, whose lengths are plain
 procedure TTestSeamlyPattern.TestCurvePathSegments;
 begin
@@ -1147,6 +1195,20 @@ begin
   ImportCalculation(single('A', 0, 0) + '<arc ' + ID_MARK + ' type="arcWithLength" center="1" radius="40 + 10" angle1="90" length="78.5398163397"/>' +
     Tool('cutArc', 'B', 'arc="2" length="Arc_A_2 / 2"'));
   CheckPoint('B', -35.355339, -35.355339);
+end;
+
+// As Seamly2D gives them: by length, from 0 to 360, and otherwise as written
+procedure TTestSeamlyPattern.TestArcEndAngles;
+begin
+  ImportCalculation(single('A', 0, 0) + '<arc ' + ID_MARK + ' type="simple" center="1" radius="50" angle1="270" angle2="90"/>' +
+    '<arc ' + ID_MARK + ' type="simple" center="1" radius="50" angle1="200 + 70" angle2="45 + 45"/>' +
+    '<arc ' + ID_MARK + ' type="arcWithLength" center="1" radius="50" angle1="270" length="157.0796326795"/>' +
+    Tool('endLine', 'B', 'basePoint="1" length="50" angle="Angle2Arc_A_2 / 2"') +
+    Tool('endLine', 'C', 'basePoint="1" length="50" angle="Angle2Arc_A_3 / 2"') +
+    Tool('endLine', 'D', 'basePoint="1" length="50" angle="Angle2Arc_A_4 / 2"'));
+  CheckPoint('B', 35.355339, -35.355339);
+  CheckPoint('C', 35.355339, -35.355339);
+  CheckPoint('D', 35.355339, -35.355339);
 end;
 
 procedure TTestSeamlyPattern.TestFullCircle;
@@ -1247,8 +1309,8 @@ begin
   Import(FileOf(single('A', 0, 0) + single('B', 10, 0) + '<elArc id="50" type="other" center="1"/>' +
     Operation('rotation', 'center="1" angle="90" suffix="a"', [2, 50]) + '<point id="60" type="cutArc" name="C" arc="102" length="5"/>'));
   CheckPoint('Ba', 0, -10);
-  CheckLines('left out', [Format(rsSeamlyLeftOut, ['elArc 50', Format(rsSeamlyNoTool, ['other'])]),
-    Format(rsSeamlyLeftOut, ['elArc 50a', Format(rsSeamlyBuiltOn, ['elArc 50'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['elArc 50a'])])],
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['ElArc_A_50', Format(rsSeamlyNoTool, ['other'])]),
+    Format(rsSeamlyLeftOut, ['ElArc_A_50a', Format(rsSeamlyBuiltOn, ['ElArc_A_50'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['ElArc_A_50a'])])],
     FReport.LeftOut);
   // Without its centre nothing is copied, which is said once
   Import(FileOf(single('A', 0, 0) + single('B', 10, 0) + Operation('rotation', 'center="77" angle="90" suffix="a"', [1, 2]) +
@@ -1352,6 +1414,22 @@ begin
   CheckLines('notes', [Format(rsSeamlyOneKey, ['@réach', '@reach', 'reach2'])], FReport.Notes);
 end;
 
+// They are names here already, so they stay, as in the patterns that use them
+procedure TTestSeamlyPattern.TestMeasurementsWithNoLetters;
+var
+  Err: string;
+begin
+  if not ImportSeamly('<smis><version>0.3.4</version><unit>mm</unit><body-measurements><m name="@_1" value="10"/><m name="@_2" value="20"/>' +
+    '</body-measurements></smis>', FCatalogue, FSet, FMeasured, Err) then
+    Fail(Err);
+  AssertTrue(Assigned(FSet.Find('_1')));
+  AssertTrue(Assigned(FSet.Find('_2')));
+  FPattern.Measurements := FSet;
+  ImportCalculation(Tool('single', 'A', 'x="@_1" y="@_2"'));
+  CheckPoint('A', 10, 20);
+  CheckLines('renamed', [], FReport.Renamed);
+end;
+
 procedure TTestSeamlyPattern.TestMissingMeasurements;
 begin
   Import(FileOf(Tool('single', 'A', 'x="hip_circ" y="@mine"'), '0.7.4', 'cm', '', 'people/sam.smis'));
@@ -1385,8 +1463,8 @@ begin
   Import(FileOf(single('A', 0, 0) + '<elArc id="7" type="other" center="1"/>' + Tool('cutSpline', 'B', 'spline="7" length="1"') +
     Tool('endLine', 'C', 'basePoint="2" length="5" angle="0"') + Tool('endLine', 'D', 'basePoint="1" length="Line_A_C" angle="0"') +
     Tool('endLine', 'E', 'basePoint="1" length="5" angle="0"') + Tool('endLine', 'F', 'basePoint="77" length="5" angle="0"')));
-  CheckLines('left out', [Format(rsSeamlyLeftOut, ['elArc 7', Format(rsSeamlyNoTool, ['other'])]),
-    Format(rsSeamlyLeftOut, ['B', Format(rsSeamlyBuiltOn, ['elArc 7'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['B'])]),
+  CheckLines('left out', [Format(rsSeamlyLeftOut, ['ElArc_A_7', Format(rsSeamlyNoTool, ['other'])]),
+    Format(rsSeamlyLeftOut, ['B', Format(rsSeamlyBuiltOn, ['ElArc_A_7'])]), Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['B'])]),
     Format(rsSeamlyLeftOut, ['D', Format(rsSeamlyBuiltOn, ['C'])]), Format(rsSeamlyLeftOut, ['F', Format(rsSeamlyNoObject, ['77'])])], FReport.LeftOut);
   AssertEquals('A and E', 2, FPattern.ObjectCount);
   CheckPoint('E', 5, 0);
@@ -1422,6 +1500,47 @@ begin
   Import(FileOf(single('A', 0, 0) + single('B', 10, 0) + Tool('triangle', 'B', '') + Tool('endLine', 'C', 'basePoint="1" length="Line_A_B" angle="0"')));
   AssertEquals(2, Length(FReport.LeftOut));
   AssertEquals(Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['B'])]), FReport.LeftOut[1]);
+end;
+
+// As when two draft blocks each have a curve from A to B
+procedure TTestSeamlyPattern.TestLeftOutCurveIsNotAnEarlierOne;
+const
+  LATER: array[0..3] of string = (
+    '<spline id="50" type="simple" point1="1" point4="2" angle1="?" angle2="90"/>',
+    '<spline id="50" type="cubicBezier" point1="1" point2="1" point3="77" point4="2"/>',
+    '<spline id="50" type="pathInteractive"><pathPoint pSpline="1" angle1="?"/><pathPoint pSpline="2"/></spline>',
+    '<spline id="50" type="cubicBezierPath"><pathPoint pSpline="1"/><pathPoint pSpline="77"/><pathPoint pSpline="1"/><pathPoint pSpline="2"/></spline>');
+  NAMES: array[0..3] of string = ('Spl_A_B', 'Spl_A_B', 'SplPath_A_B', 'SplPath_A_B');
+var
+  Index: integer;
+begin
+  for Index := 0 to High(LATER) do
+  begin
+    Import(FileOf(Hump + Curve('pathInteractive', '', '<pathPoint pSpline="1" angle1="180" length1="0" angle2="0" length2="20"/>' +
+      '<pathPoint pSpline="2" angle1="180" length1="30" angle2="0" length2="0"/>') + LATER[Index] +
+      Format('<point id="60" type="endLine" name="C" basePoint="1" length="%s" angle="0"/>', [NAMES[Index]])));
+    AssertEquals(LATER[Index], 2, Length(FReport.LeftOut));
+    AssertEquals(Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, [NAMES[Index]])]), FReport.LeftOut[1]);
+  end;
+end;
+
+procedure TTestSeamlyPattern.TestLeftOutPartIsNotAnEarlierOne;
+begin
+  // A copy of a curve that was left out, after a copy of the same name
+  Import(FileOf(Hump + Operation('moving', 'length="10" angle="0" suffix="_m"', [3]) +
+    '<spline id="50" type="simple" point1="1" point4="2" angle1="?" angle2="90"/>' +
+    '<operation id="51" type="moving" length="10" angle="0" suffix="_m"><source><item idObject="50"/></source>' +
+    '<destination><item idObject="201"/></destination></operation>' +
+    '<point id="60" type="endLine" name="C" basePoint="1" length="Spl_A_B_m" angle="0"/>'));
+  AssertEquals(3, Length(FReport.LeftOut));
+  AssertEquals(Format(rsSeamlyLeftOut, ['C', Format(rsSeamlyBuiltOn, ['Spl_A_B_m'])]), FReport.LeftOut[2]);
+  Import(FileOf(Hump + Tool('cutSpline', 'C', 'spline="3" length="Spl_A_B / 2"') +
+    '<point id="20" type="cutSpline" name="C" spline="3" length="?"/>' +
+    '<point id="30" type="endLine" name="D" basePoint="1" length="Spl_A_C" angle="0"/>' +
+    '<point id="31" type="cutSpline" name="E" spline="22" length="1"/>'));
+  AssertEquals(3, Length(FReport.LeftOut));
+  AssertEquals(Format(rsSeamlyLeftOut, ['D', Format(rsSeamlyBuiltOn, ['Spl_A_C'])]), FReport.LeftOut[1]);
+  AssertEquals(Format(rsSeamlyLeftOut, ['E', Format(rsSeamlyBuiltOn, ['Spl_C_B'])]), FReport.LeftOut[2]);
 end;
 
 procedure TTestSeamlyPattern.TestSamePointTwice;
@@ -1537,6 +1656,18 @@ begin
     '<arc ' + ID_MARK + ' type="simple" center="2" radius="50" angle1="0" angle2="360"/>' +
     Tool('pointOfIntersectionArcs', 'C', 'firstArc="3" secondArc="4" crossPoint="2"')));
   CheckLines('notes', [Format(rsSeamlySeveralCrossings, ['C'])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestCurveCrossingWithoutMeasurements;
+begin
+  Import(FileOf(Hump + single('C', 50, -100) + Tool('curveIntersectAxis', 'D', 'basePoint="4" curve="3" angle="@turn" typeLine="none"')));
+  CheckLines('notes', [Format(rsSeamlyNearestCrossing, ['D', 'Spl_A_B'])], FReport.Notes);
+end;
+
+procedure TTestSeamlyPattern.TestCutWithoutMeasurements;
+begin
+  Import(FileOf(Hump + Tool('cutSpline', 'C', 'spline="3" length="@reach"') + Tool('cutSpline', 'D', 'spline="3" length="20"')));
+  CheckLines('notes', [Format(rsSeamlyUnsureCut, ['C', 'Spl_A_B'])], FReport.Notes);
 end;
 
 function TTestSeamlyPattern.Ellipse(const Angles: string): string;
@@ -1795,6 +1926,20 @@ begin
   AssertTrue('the report is kept short', Length(FReport.LeftOut) < MANY);
 end;
 
+// What was cut short was left out, so the report never says all of it is here
+procedure TTestSeamlyPattern.TestTooManyVariables;
+var
+  Increments: string;
+  Index: integer;
+begin
+  Increments := '';
+  for Index := 1 to VARIABLES_MAX_ITEMS + 1 do
+    Increments := Increments + Format('<increment name="#v%d" formula="1"/>', [Index]);
+  Import(FileOf('', '0.7.4', 'mm', Increments));
+  CheckLines('left out', [rsSeamlyPatternFull], FReport.LeftOut);
+  CheckLines('notes', [], FReport.Notes);
+end;
+
 procedure TTestSeamlyPattern.TestPieceNames;
 begin
   ImportPieces(Square, Piece(Corners) + Piece(Corners) + Piece(Corners).Replace('"Front"', '"Спинка 1"') + Piece(Corners).Replace('"Front"', '""') +
@@ -1935,6 +2080,19 @@ begin
   Import(StringReplace(FileOf(single('A', 1, 2)), '<notes/>', '<notes a="&lt;>"/><!--' + StringReplace(StringOfChar('*', 500),
     '*', '<a>', [rfReplaceAll]) + '-->', []));
   CheckPoint('A', 1, 2);
+end;
+
+procedure TTestSeamlyPattern.TestOnlyUTF8;
+var
+  Wide, Err: string;
+  Letter: char;
+begin
+  Wide := #$FF#$FE;
+  for Letter in FileOf(single('A', 1, 2)) do
+    Wide := Wide + Letter + #0;
+  CheckRefused(Wide, rsSeamlyNotUTF8);
+  AssertFalse(ImportSeamly(Wide, FCatalogue, FSet, FMeasured, Err));
+  AssertTrue(Err, Pos(rsSeamlyNotUTF8, Err) > 0);
 end;
 
 initialization

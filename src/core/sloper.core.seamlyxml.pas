@@ -41,6 +41,7 @@ function CompareVersions(const First, Second: string): integer;
 resourcestring
   rsSeamlyBadFile = 'The file could not be read: %s';
   rsSeamlyTooDeep = 'its elements are more than %d deep';
+  rsSeamlyNotUTF8 = 'its text is not in UTF-8';
 
 implementation
 
@@ -129,6 +130,13 @@ var
 begin
   Document := nil;
   ErrorMessage := '';
+  // The reader would follow UTF-16, whose tags NestingWithin does not see. No
+  // text in UTF-8 has a zero byte, and every tag in UTF-16 does.
+  if Pos(#0, Text) > 0 then
+  begin
+    ErrorMessage := Format(rsSeamlyBadFile, [rsSeamlyNotUTF8]);
+    Exit(False);
+  end;
   if not NestingWithin(Text, MAX_ELEMENT_DEPTH) then
   begin
     ErrorMessage := Format(rsSeamlyBadFile, [Format(rsSeamlyTooDeep, [MAX_ELEMENT_DEPTH])]);

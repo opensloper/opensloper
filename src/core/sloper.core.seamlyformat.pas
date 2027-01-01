@@ -164,10 +164,15 @@ end;
 
 // Latin letters, digits and underscores, not starting with a digit. Written as
 // a pattern's names are, so names in other alphabets stay apart and can be read.
+// One that is a key already stays, even _1, which has no letter.
 function CleanKey(const Name: string): string;
 const
   KEY_START = 'm';
+var
+  Reason: string;
 begin
+  if CheckKeyName(Name, Reason) then
+    Exit(Name);
   Result := Name;
   if (Result <> '') and (Result[1] in ['0'..'9']) then
     Result := KEY_START + Result;
