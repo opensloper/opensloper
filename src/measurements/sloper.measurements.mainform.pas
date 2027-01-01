@@ -158,7 +158,6 @@ type
     procedure ImportClick(Sender: TObject);
     procedure ExportClick(Sender: TObject);
     procedure ImportPath(const Path: string);
-    procedure ShowReport(const ATitle: string; const Lines: TStrings);
     procedure QuitClick(Sender: TObject);
     procedure UndoClick(Sender: TObject);
     procedure RedoClick(Sender: TObject);
@@ -272,7 +271,7 @@ uses
   Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.FileLimits, Sloper.Core.AppPaths, Sloper.Core.RecentFiles,
   Sloper.Core.SeamlyFormat,
   Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.API.Endpoint, Sloper.Core.Version, Sloper.Net.CloudFiles,
-  Sloper.UI.DocumentCloud;
+  Sloper.UI.DocumentCloud, Sloper.UI.ReportWindow;
 
 const
   SIDE_WIDTH = 466;
@@ -282,8 +281,6 @@ const
   ENTRY_INFO_HEIGHT = 120;
   MISSING_HEIGHT = 150;
   PATTERN_EXTENSION = '.sloper';
-  REPORT_WIDTH = 640;
-  REPORT_HEIGHT = 480;
   GROUP_NAMES: array[0..High(CATALOGUE_GROUPS)] of string = (rsGroupHeights, rsGroupCircumferences, rsGroupWidths, rsGroupArm, rsGroupLeg,
     rsGroupCrotch, rsGroupHead, rsGroupHand, rsGroupFoot);
   LABEL_WIDTH = 50;
@@ -1656,46 +1653,6 @@ begin
   SaveAs;
 end;
 
-// So nothing is altered silently, whatever changed on the way is shown
-procedure TMeasurementsForm.ShowReport(const ATitle: string; const Lines: TStrings);
-var
-  Window: TForm;
-  Body: TMemo;
-  Buttons: TPanel;
-  Button: TButton;
-begin
-  Window := TForm.CreateNew(Self);
-  try
-    Window.Caption := ATitle;
-    Window.Width := REPORT_WIDTH;
-    Window.Height := REPORT_HEIGHT;
-    Window.Position := poOwnerFormCenter;
-    SpaceChildren(Window);
-    // Close on the right, as a dialog's OK
-    Buttons := TPanel.Create(Window);
-    Buttons.Parent := Window;
-    Buttons.Align := alBottom;
-    Buttons.AutoSize := True;
-    Buttons.BevelOuter := bvNone;
-    Button := TButton.Create(Window);
-    Button.Parent := Buttons;
-    Button.Align := alRight;
-    Button.AutoSize := True;
-    Button.Constraints.MinWidth := CommonButtonWidth;
-    Button.Caption := rsClose;
-    Button.ModalResult := mrClose;
-    Body := TMemo.Create(Window);
-    Body.Parent := Window;
-    Body.Align := alClient;
-    Body.ReadOnly := True;
-    Body.ScrollBars := ssAutoBoth;
-    Body.Lines.Assign(Lines);
-    Window.ShowModal;
-  finally
-    FreeAndNil(Window);
-  end;
-end;
-
 procedure TMeasurementsForm.ImportPath(const Path: string);
 var
   Imported: TMeasurementSet;
@@ -1733,7 +1690,7 @@ begin
     AddSection(rsImportCorrected, Report.Corrected);
     AddSection(rsImportKept, Report.Kept);
     AddSection(rsImportTranslated, Report.Translated);
-    ShowReport(Format(rsImportTitle, [ExtractFileName(Path)]), Lines);
+    ShowReport(Self, Format(rsImportTitle, [ExtractFileName(Path)]), Lines.ToStringArray);
   finally
     FreeAndNil(Lines);
     FreeAndNil(Imported);
@@ -1790,7 +1747,7 @@ begin
     begin
       Lines := TStringList.Create;
       Lines.AddStrings(Notes);
-      ShowReport(Format(rsExportTitle, [ExtractFileName(Dialog.FileName)]), Lines);
+      ShowReport(Self, Format(rsExportTitle, [ExtractFileName(Dialog.FileName)]), Lines.ToStringArray);
     end;
   finally
     FreeAndNil(Lines);

@@ -111,6 +111,7 @@ uses
   Sloper.Tests.Catalogue,
   Sloper.Tests.SeamlyFormat,
   Sloper.Tests.SeamlyPattern,
+  Sloper.Tests.SeamlyImport,
   Sloper.Tests.Arrange,
   Sloper.Tests.RepeatPoints,
   Sloper.Tests.PatternUnits,

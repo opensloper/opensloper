@@ -360,7 +360,7 @@ uses
   Sloper.Core.Settings, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.UnitConvert, Sloper.Core.Fragment, Sloper.Core.VariableImport, base64,
   Sloper.Output.DraftSVG, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Core.Garment, Sloper.Output.GarmentSVG, Sloper.Output.GarmentPNG,
   Sloper.Output.LayoutExport, Sloper.Core.Version, Sloper.Core.SvgImport, Sloper.Core.TypeChange, Sloper.API.Methods, Sloper.API.Validate,
-  Sloper.Core.AppPaths, Sloper.Core.Catalogue, Sloper.Core.FileLimits, Sloper.Core.SeamlyFormat, Sloper.Core.SeamlyPattern;
+  Sloper.Core.AppPaths, Sloper.Core.Catalogue, Sloper.Core.FileLimits, Sloper.Editor.SeamlyImport;
 
 const
   VARIABLE_TYPE = 'variable';
@@ -1659,109 +1659,34 @@ begin
   Result := AddedNode(FDocument.Pattern.AddVariable(VariableName, Formula, Description));
 end;
 
-// Reading a file loses no work, so the design window allows a path too
-// The measurement file for an imported pattern, as the text of one of ours and
-// the name the pattern gives it. Notes is what changed in converting one of
-// Seamly2D's.
-function ReadImportedSet(const FileName: string; Catalogue: TCatalogue; Measurements: TMeasurementSet; out SetName: string;
-  out Notes: TStringArray; out ErrorMessage: string): boolean;
-var
-  Report: TImportReport;
-  MultiSize: boolean;
-begin
-  Notes := nil;
-  SetName := ExpandFileName(FileName);
-  if not SeamlyFileKind(FileName, MultiSize) then
-    Exit(Measurements.LoadFromFile(FileName, ErrorMessage));
-  // Beside the pattern, wherever it is first saved
-  SetName := ChangeFileExt(ExtractFileName(FileName), MEASUREMENT_FILE_EXT);
-  Result := ImportSeamlyFile(FileName, Catalogue, Measurements, Report, ErrorMessage);
-  if Result then
-    Notes := Concat(Report.Corrected, Report.Notes);
-end;
-
 function TApiServer.DoImportPattern(Params: TJSONObject): TJSONData;
 var
-  Path, Text, SetFile, SetText, SetError, Size, SetName, Err: string;
-  HasText: boolean;
-  Notes: TStringArray;
-  Catalogue: TCatalogue;
-  Measurements: TMeasurementSet;
-  Pattern: TPattern;
-  Report: TSeamlyPatternReport;
-
-  procedure Need(Done: boolean);
-  begin
-    if not Done then
-      raise EApiError.Create(RPC_REFUSED, Err);
-  end;
-
+  Source: TSeamlyPatternFile;
+  Import: TSeamlyImport;
+  Err: string;
 begin
   if not FOpensFiles then
     raise EApiError.Create(RPC_REFUSED, rsApiOpenInWindow);
   if FDocument.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsApiBusy);
-  Path := OptionalString(Params, 'path');
-  HasText := Assigned(Params.Find('text'));
-  Text := OptionalString(Params, 'text');
-  SetFile := OptionalString(Params, 'measurements');
-  Size := OptionalString(Params, 'size');
-  if (Path = '') = not HasText then
+  Source.Path := OptionalString(Params, 'path');
+  Source.Text := OptionalString(Params, 'text');
+  Source.Measurements := OptionalString(Params, 'measurements');
+  Source.Size := OptionalString(Params, 'size');
+  if (Source.Path = '') = not Assigned(Params.Find('text')) then
     raise EApiError.Create(RPC_INVALID_PARAMS, rsApiPathOrText);
-  if HasText then
-    Need(CheckFileSize(Text, PATTERN_MAX_BYTES, rsLimitPattern, Err))
-  else
-    Need(ReadTextFileWithin(Path, PATTERN_MAX_BYTES, rsLimitPattern, Text, Err));
-  SetText := '';
-  SetError := '';
-  Notes := nil;
-  Pattern := nil;
-  Measurements := nil;
-  Catalogue := TCatalogue.Create;
-  try
-    Measurements := TMeasurementSet.Create;
-    Pattern := TPattern.Create;
-    Need(Catalogue.LoadFromFile(TAppPaths.CatalogueFile, Err));
-    Need(ImportSeamlyPattern(Text, Catalogue, Pattern, Report, Err));
-    if SetFile <> '' then
-      Need(ReadImportedSet(SetFile, Catalogue, Measurements, SetName, Notes, Err))
-    else if not HasText then
-    begin
-      SetFile := MeasurementsBesidePattern(Path, Report.MeasurementFile);
-      // One not asked for is only said when it cannot be read
-      if (SetFile <> '') and not ReadImportedSet(SetFile, Catalogue, Measurements, SetName, Notes, SetError) then
-        SetFile := '';
-    end;
-    if SetFile <> '' then
-    begin
-      if (Size <> '') and not Measurements.SelectSize(Size) then
-        raise EApiError.Create(RPC_REFUSED, Format(rsMeasurementUnknownSize, [Size]));
-      // Again, as which crossing Seamly2D takes depends on the measurements
-      Pattern.Measurements := Measurements;
-      Need(ImportSeamlyPattern(Text, Catalogue, Pattern, Report, Err));
-      Pattern.MeasurementFile := SetName;
-      // A file of ours is read from where it is
-      if SetName = ExtractFileName(SetName) then
-        SetText := Measurements.SaveToText;
-    end
-    else if Size <> '' then
-      raise EApiError.Create(RPC_REFUSED, Format(rsMeasurementUnknownSize, [Size]));
-    Need(FDocument.OpenUnsaved('', SavePatternToText(Pattern), SetText, Err));
-  finally
-    // The pattern reads the measurement set, so it goes first
-    FreeAndNil(Pattern);
-    FreeAndNil(Measurements);
-    FreeAndNil(Catalogue);
-  end;
-  UseSize(Size);
+  if not OpenSeamlyPattern(FDocument, Source, Import, Err) then
+    raise EApiError.Create(RPC_REFUSED, Err);
   Result := DocumentInfo;
-  if SetError <> '' then
-    TJSONObject(Result).Add('measurementError', SetError);
-  TJSONObject(Result).Add('report', TJSONObject.Create(['renamed', StringsToJSON(Report.Renamed), 'leftOut', StringsToJSON(Report.LeftOut),
-    'notes', StringsToJSON(Report.Notes), 'problems', StringsToJSON(Report.Problems), 'missing', StringsToJSON(Report.Missing),
-    'measurementNotes', StringsToJSON(Notes), 'measurementFile', Report.MeasurementFile]));
+  if Import.MeasurementError <> '' then
+    TJSONObject(Result).Add('measurementError', Import.MeasurementError);
+  TJSONObject(Result).Add('report', TJSONObject.Create(['renamed', StringsToJSON(Import.Report.Renamed), 'leftOut',
+    StringsToJSON(Import.Report.LeftOut), 'notes', StringsToJSON(Import.Report.Notes), 'problems', StringsToJSON(Import.Report.Problems),
+    'missing', StringsToJSON(Import.Report.Missing), 'measurementNotes', StringsToJSON(Import.MeasurementNotes), 'measurementFile',
+    Import.Report.MeasurementFile]));
 end;
 
+// Reading a file loses no work, so the design window allows a path too
 function TApiServer.DoImportVariables(Params: TJSONObject): TJSONData;
 var
   Path, Text, Reason, Key: string;
