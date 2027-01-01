@@ -198,6 +198,9 @@ The import ends with a report, in the form the measurement import has. It lists:
 - what was left out, and why
 - what the user should check: crossings chosen without measurements, a fold to set, points in one place
 - objects that are in error once evaluated
+- measurements the pattern uses and its file does not have
+
+In a window, what was left out comes first. Names changed come last, as there are often many.
 
 ## Where the code goes
 
@@ -208,9 +211,16 @@ The import ends with a report, in the form the measurement import has. It lists:
 | `Sloper.Core.SeamlyPattern` | Reads the file and builds the pattern |
 | `Sloper.Core.SeamlyXML` | Reads their XML, for both imports |
 | `Sloper.Core.SeamlyFormat` | The measurement import. The pattern import shares its key translation |
+| `Sloper.Editor.SeamlyImport` | Opens one in a document with its measurements, and writes the report's lines. The windows and the API use it |
+| `Sloper.UI.ReportWindow` | The desktop's report window, for measurement files too |
 
 - **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are. Elements more than 100 deep are refused, as freeing them would run out of stack.
-- **Desktop and web:** **Import Seamly2D Pattern…**, in the File menu and the web app's menu.
+- **Desktop:** **File → Import Seamly2D Pattern…**
+    - The pattern takes the place of the one open, which is saved first if the user wants.
+    - It is new and has no file, so Save asks where.
+    - The measurement file beside it is used. When the one it names is not there, the user is asked to choose it, as the drawing and the choice of crossings need it.
+    - The report is shown at the end.
+- **Web:** the same, in the app's menu.
 - **CLI:** `opensloper-cli import PATTERN --output NAME.sloper`, which prints the report.
     - It converts the measurement file beside the pattern, or the one given with `-m`, and saves it beside the new pattern.
     - A converted file already there is used as it is, since the user may have changed it.
@@ -239,6 +249,6 @@ Each is one pull request.
 3. Curves, cuts, arcs and transforms. **Built.**
 4. Pieces. **Built.**
 5. The rare tools. **Built.**
-6. The desktop app.
+6. The desktop app. **Built.**
 7. The web app.
 8. The user guide.

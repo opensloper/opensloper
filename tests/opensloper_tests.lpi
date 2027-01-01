@@ -236,6 +236,11 @@
         <UnitName Value="Sloper.Tests.SeamlyPattern"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.seamlyimport.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.SeamlyImport"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.arrange.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Arrange"/>

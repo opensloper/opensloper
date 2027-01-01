@@ -53,18 +53,26 @@ type
 // name. On failure the pattern is left empty and ErrorMessage says why.
 function ImportSeamlyPattern(const Text: string; Catalogue: TCatalogue; Pattern: TPattern; out Report: TSeamlyPatternReport;
   out ErrorMessage: string): boolean;
+// The name alone of a file theirs names, which may have either system's separators
+function FileNameIn(const Path: string): string;
 // The measurement file an imported pattern names when it is beside the pattern,
 // or ''. Only its name is used: a pattern from someone else never makes the
 // import read a file elsewhere.
 function MeasurementsBesidePattern(const PatternFile, MeasurementFile: string): string;
 
 resourcestring
+  // The report's headings
+  rsImportRenamed = 'Names changed: %d';
+  rsImportLeftOut = 'Left out: %d';
+  rsImportNotes = 'To check: %d';
+  rsImportProblems = 'In error: %d';
+  rsImportMissing = 'Measurements missing: %d';
   rsSeamlyNotPattern = 'This is not a Seamly2D or Valentina pattern file';
   rsSeamlyValentina = 'This pattern is from Valentina, in format version %s. Only versions up to %s can be read, as Valentina''s format differs from Seamly2D''s since';
   rsSeamlyPatternNewer = 'The file''s format, version %s, is newer than this program knows; check the drawing';
   rsSeamlyPatternNotes = 'The notes';
   rsSeamlyLeftOut = '%s: %s';
-  rsSeamlyNoTool = 'the tool %s cannot be imported yet';
+  rsSeamlyNoTool = 'the tool %s cannot be imported';
   rsSeamlyBuiltOn = 'it is built on %s, which was left out';
   rsSeamlyNoObject = 'it is built on object %s, which was not imported';
   rsSeamlyBadFormula = 'its formula "%s" cannot be read: %s';
@@ -3175,12 +3183,16 @@ begin
   Result := True;
 end;
 
+function FileNameIn(const Path: string): string;
+begin
+  Result := ExtractFileName(SetDirSeparators(StringReplace(Path, '\', '/', [rfReplaceAll])));
+end;
+
 function MeasurementsBesidePattern(const PatternFile, MeasurementFile: string): string;
 var
   Name: string;
 begin
-  // Theirs may be written with either system's separators
-  Name := ExtractFileName(SetDirSeparators(StringReplace(MeasurementFile, '\', '/', [rfReplaceAll])));
+  Name := FileNameIn(MeasurementFile);
   if Name = '' then
     Exit('');
   Result := ConcatPaths([ExtractFileDir(ExpandFileName(PatternFile)), Name]);

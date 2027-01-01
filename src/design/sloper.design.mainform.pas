@@ -86,6 +86,7 @@ type
     procedure MenuFilePublishClick(Sender: TObject);
     procedure MenuFileDrapeClick(Sender: TObject);
     procedure MenuFileExportDraftClick(Sender: TObject);
+    procedure ImportPatternClick(Sender: TObject);
     procedure ImportVariablesClick(Sender: TObject);
     procedure ImportStampClick(Sender: TObject);
     procedure MenuFileQuitClick(Sender: TObject);
@@ -342,7 +343,7 @@ uses
   Sloper.Core.Names, Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
   Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.UI.ToursDialog, Sloper.Editor.TransformPlace,
   Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice, Sloper.Core.DrapeFit, Sloper.Output.DrapeExport, Sloper.Net.Host,
-  Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts;
+  Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.Core.FileLimits, Sloper.Core.SeamlyPattern, Sloper.Editor.SeamlyImport, Sloper.UI.ReportWindow;
 
 const
   // The tabs' keys in the side panel, and in the settings
@@ -381,6 +382,13 @@ resourcestring
   rsMenuFilePublish = '&Publish...';
   rsMenuFileDrape = '&Drape...';
   rsMenuFileExportDraft = 'E&xport Draft SVG...';
+  rsMenuFileImportPattern = 'Import S&eamly2D Pattern...';
+  rsImportPatternTitle = 'Import a Seamly2D Pattern';
+  rsImportPatternFilter = 'Seamly2D and Valentina patterns (*.sm2d;*.val)|*.sm2d;*.SM2D;*.val;*.VAL|All files|*';
+  rsImportPatternAskSet = 'The pattern uses the measurement file %s, which is not beside it. Choose the file now?';
+  rsImportPatternSetTitle = 'Measurements for the Pattern';
+  rsImportPatternSetFilter = 'Measurement files (*.smis;*.smms;*.vit;*.vst;*.slm)|*.smis;*.smms;*.vit;*.vst;*.slm';
+  rsImportPatternDone = 'Imported %s';
   rsMenuFileImportVariables = '&Import Variables...';
   rsImportVariablesTitle = 'Import Variables';
   rsMenuFileImportStamp = 'Import SVG &Stamp...';
@@ -1059,10 +1067,14 @@ end;
 // The File, Edit and View commands from the form, and the top toolbar
 procedure TMainForm.CreateCommands;
 var
-  DrapeItem, ImportItem, StampItem: TMenuItem;
+  DrapeItem, ImportItem, StampItem, SeamlyItem: TMenuItem;
 begin
   MenuFileNew.Action := FCommands.NewAction(rsMenuFileNew, aiNew, @MenuFileNewClick, CommandShortCut(kcNew));
   MenuFileOpen.Action := FCommands.NewAction(rsMenuFileOpen, aiOpen, @MenuFileOpenClick, CommandShortCut(kcOpen));
+  // As Open does, it puts another pattern in the place of this one
+  SeamlyItem := TMenuItem.Create(MenuFile);
+  SeamlyItem.Action := FCommands.NewAction(rsMenuFileImportPattern, aiImport, @ImportPatternClick);
+  MenuFile.Insert(MenuFile.IndexOf(MenuFileSave), SeamlyItem);
   FSaveAction := FCommands.NewAction(rsMenuFileSave, aiSave, @MenuFileSaveClick, CommandShortCut(kcSave));
   MenuFileSave.Action := FSaveAction;
   FSaveAsAction := FCommands.NewAction(rsMenuFileSaveAs, aiSaveAs, @MenuFileSaveAsClick, CommandShortCut(kcSaveAs));
@@ -2556,6 +2568,62 @@ begin
   finally
     FreeAndNil(Dialog);
   end;
+end;
+
+// A Seamly2D pattern as a new one with no file, so Save asks where. Its
+// measurement file is asked for when it is not beside the pattern, as the
+// drawing needs it. Ends with what was changed or left out.
+procedure TMainForm.ImportPatternClick(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+  Source: TSeamlyPatternFile;
+  Import, WithSet: TSeamlyImport;
+  Err, SetFileName: string;
+begin
+  if not ConfirmDiscard then
+    Exit;
+  Source := Default(TSeamlyPatternFile);
+  Dialog := TOpenDialog.Create(Self);
+  try
+    Dialog.Title := rsImportPatternTitle;
+    Dialog.Filter := rsImportPatternFilter;
+    Dialog.Options := Dialog.Options + [ofFileMustExist];
+    if PatternFolder <> '' then
+      Dialog.InitialDir := PatternFolder;
+    if not Dialog.Execute then
+      Exit;
+    Source.Path := Dialog.FileName;
+    FTour.Finish;
+    if not OpenSeamlyPattern(FDocument, Source, Import, Err) then
+    begin
+      MessageDlg(Format(rsOpenFailed, [Source.Path, Err]), mtError, [mbOK], 0);
+      Exit;
+    end;
+    FCanvas.SelectNone;
+    SetFileName := ShortenedText(FileNameIn(Import.Report.MeasurementFile), NAME_MAX_LENGTH);
+    if NeedsMeasurementFile(Import) and (MessageDlg(Format(rsImportPatternAskSet, [SetFileName]), mtConfirmation, [mbYes, mbNo], 0) = mrYes) then
+    begin
+      Dialog.Title := rsImportPatternSetTitle;
+      Dialog.Filter := rsImportPatternSetFilter;
+      Dialog.InitialDir := ExtractFileDir(Source.Path);
+      Dialog.FileName := '';
+      if Dialog.Execute then
+      begin
+        Source.Measurements := Dialog.FileName;
+        // When it cannot be used, the pattern stays as imported without it
+        if OpenSeamlyPattern(FDocument, Source, WithSet, Err) then
+          Import := WithSet
+        else
+          MessageDlg(Format(rsOpenFailed, [Source.Measurements, Err]), mtError, [mbOK], 0);
+      end;
+    end;
+  finally
+    FreeAndNil(Dialog);
+  end;
+  FCanvas.SelectNone;
+  FCanvas.RestoreView;
+  StatusBar.Panels[PANEL_MESSAGE].Text := Format(rsImportPatternDone, [ExtractFileName(Source.Path)]);
+  ShowReport(Self, Format(rsImportPatternDone, [ExtractFileName(Source.Path)]), SeamlyImportLines(Import));
 end;
 
 // The variables of another pattern file; those this pattern has are kept, with

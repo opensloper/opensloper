@@ -50,11 +50,6 @@ resourcestring
   rsImportSetExists = 'The measurements are those of %s, which was there already';
   rsImportSetUnread = 'Warning: the pattern''s measurement file was not used. %s: %s';
   rsImportNoSet = 'Without its measurements: give them with -m, so that the drawing can be checked';
-  rsImportRenamed = 'Names changed: %d';
-  rsImportLeftOut = 'Left out: %d';
-  rsImportNotes = 'To check: %d';
-  rsImportProblems = 'In error: %d';
-  rsImportMissing = 'Measurements missing: %d';
   rsNothingMissing = '%s has everything %s needs';
   rsMissingCount = '%s lacks %d of what %s needs:';
   rsMissingKey = '  @%s is not in the file';
