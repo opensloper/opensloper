@@ -80,6 +80,9 @@ resourcestring
   rsSeamlyVariable = 'the variable #%s';
   rsSeamlyBlockName = '%s in %s';
   rsSeamlyFirstCrossing = '%s: a circle can cross a line twice. Which crossing Seamly2D takes could not be worked out, so the first was taken';
+  rsSeamlyNearestCrossing = '%s: the line can cross %s more than once. Which crossing Seamly2D takes could not be worked out, so the nearest was taken';
+  rsSeamlyStraightCorner = '%s: it halves a corner that is a straight line, so Seamly2D may have it on the other side';
+  rsSeamlyUnsureCut = '%s: whether its length is past an end of %s could not be worked out. Seamly2D keeps it 1 mm inside';
   rsSeamlyCutAtEnd = '%s: its length is past an end of %s, so it is kept 1 mm inside, as Seamly2D does';
   rsSeamlySeveralCrossings = '%s: the two lines can cross more than once. Which crossing Seamly2D takes could not be worked out, so the first was taken';
   rsSeamlyEllipseStart = '%s: it starts in the direction %s from its centre here, and may start a little away from there in Seamly2D';
@@ -108,7 +111,7 @@ implementation
 
 uses
   Classes, Math, Generics.Collections, DOM, Sloper.Core.SeamlyXML, Sloper.Core.SeamlyFormat, Sloper.Core.SeamlyFormula,
-  Sloper.Core.SeamlyNames, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Geometry, Sloper.Core.EvalTypes,
+  Sloper.Core.SeamlyNames, Sloper.Core.Formula, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Geometry, Sloper.Core.EvalTypes,
   Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Transform, Sloper.Core.Piece, Sloper.Core.Materials,
   Sloper.Core.PatternCheck, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.FileLimits;
 
@@ -147,6 +150,7 @@ const
   HELPER_PREFIX = 'Help';
   SECOND_CHOICE = '2';
   TRUE_DARTS = 'trueDarts';
+  PATH_BY_POINTS = 'cubicBezierPath';
   ANGLE_DECIMALS = 6;
   FACTOR_DECIMALS = 9;
   // Angles are written with a few decimals, so two this close (in degrees) are one
@@ -154,6 +158,8 @@ const
   // They keep a cut this far (in mm) from the ends of a curve
   CUT_MARGIN = 1;
   FULL_TURN = 360;
+  // A straight line's turn may come out a little over 180, and is still that way
+  JUST_PAST_STRAIGHT = '180.000001';
   BACKWARD = 'backward';
   UPRIGHT_AXIS = '1';
   // Objects one tool may add, with the parts of curves its formulas read
@@ -292,6 +298,7 @@ type
     procedure Report(Lines: TStringList; var More: integer; const Line: string);
     procedure LeaveOut(const What, Reason: string);
     procedure LeaveOutObject(Element: TDOMElement; const Reason: string);
+    function CurveLeftOut(Element: TDOMElement): TPlacedObject;
     function TranslatedText(Element: TDOMElement; const Text, CurrentLength, What: string; out Formula: string): boolean;
     function Translated(Element: TDOMElement; const Attribute, CurrentLength, What: string; out Formula: string): boolean;
     procedure ReadVariables(Root: TDOMNode);
@@ -328,7 +335,7 @@ type
     procedure ReadShoulder(Element: TDOMElement);
     procedure ReadCircles(Element: TDOMElement);
     function FinishAs(const Id, SeamlyName: string; Point: TPointObject): TPlacedObject;
-    function KnownNow(Point: TPointObject): boolean;
+    function KnownNow(Point: TPointObject; const Unsure: string): boolean;
     function ArcCentre(const Arc: TPlacedObject): string;
     function PlacedCentre(Element: TDOMElement; const Arc: TPlacedObject; out Centre: TPlacedObject): boolean;
     function PositionOf(const Key: string): TVec2;
@@ -345,7 +352,7 @@ type
     procedure ReadCurvePath(Element: TDOMElement);
     procedure ReadCurvePathByPoints(Element: TDOMElement);
     procedure ReadArc(Element: TDOMElement; ByLength: boolean);
-    procedure ReadCut(Element: TDOMElement; const Attribute: string);
+    procedure ReadCut(Element: TDOMElement);
     procedure ReadCurveCrossing(Element: TDOMElement);
     procedure RememberParts(Element: TDOMElement; const Curve, Point: TPlacedObject);
     procedure KeepInside(Point: TAlongEdgePoint; const Curve: TPlacedObject; const LengthText: string);
@@ -440,7 +447,8 @@ var
 begin
   if TextToFiniteFloat(AngleText, Angle) then
     Result := AngleNumber(NormalizeAngle(Angle + 180))
-  else if AngleText.EndsWith(' + 180') then
+  // Unless it ends only one of a condition's choices
+  else if AngleText.EndsWith(' + 180') and (FormulaTerm(AngleText) = AngleText) then
     Result := Copy(AngleText, 1, Length(AngleText) - Length(' + 180'))
   else
     Result := InBrackets(AngleText) + ' + 180';
@@ -479,6 +487,50 @@ begin
     Exit;
   LengthText := Format('distance(%s, %s)', [From.Name, Till.Name]);
   AngleText := Format('direction(%s, %s)', [From.Name, Till.Name]);
+end;
+
+// A curve's place in the report's and formulas' names, between two points
+function CurveBetween(const Prefix: string; const First, Last: TPlacedObject): TPlacedObject;
+begin
+  Result := Default(TPlacedObject);
+  Result.Prefix := Prefix;
+  Result.FirstName := First.SeamlyName;
+  Result.LastName := Last.SeamlyName;
+end;
+
+// The name formulas read Curve with, which Element draws
+function CurveNameOf(Element: TDOMElement; const Curve: TPlacedObject): string;
+var
+  Duplicate: string;
+begin
+  Result := Curve.Prefix + Curve.FirstName + '_';
+  if CentreNamed(Curve.Prefix) then
+    Result := Result + AttributeOf(Element, 'id')
+  else
+    Result := Result + Curve.LastName;
+  Duplicate := AttributeOf(Element, 'duplicate');
+  if (Duplicate <> '') and (Duplicate <> '0') then
+    Result := Result + '_' + Duplicate;
+end;
+
+// Whether a spline of this kind has any number of points
+function IsPathKind(const Kind: string): boolean;
+begin
+  Result := (Kind = 'path') or (Kind = 'pathInteractive') or (Kind = PATH_BY_POINTS);
+end;
+
+// The attribute that names the curve a point of this kind cuts in two; '' for
+// a kind that cuts none
+function CutAttribute(const Kind: string): string;
+begin
+  case Kind of
+    'cutSpline': Result := 'spline';
+    'cutSplinePath': Result := 'splinePath';
+    'cutArc': Result := 'arc';
+    'curveIntersectAxis': Result := 'curve';
+    else
+      Result := '';
+  end;
 end;
 
 { TSeamlyPatternReader }
@@ -548,19 +600,70 @@ begin
 end;
 
 // Leaves the object out and remembers that, so what is built on it is too, and
-// a formula never reads an earlier point of the same name in its place
+// a formula never reads an earlier point or curve of the same name in its place
 procedure TSeamlyPatternReader.LeaveOutObject(Element: TDOMElement; const Reason: string);
 var
-  Item: TPlacedObject;
+  Item, Curve: TPlacedObject;
   Name: string;
 begin
-  Item := Default(TPlacedObject);
-  Item.SeamlyName := LabelOf(Element);
+  Item := CurveLeftOut(Element);
+  if Item.SeamlyName <> '' then
+    FCurves.AddOrSetValue(Item.SeamlyName, Item)
+  else
+    Item.SeamlyName := LabelOf(Element);
   FObjects.AddOrSetValue(AttributeOf(Element, 'id'), Item);
   Name := AttributeOf(Element, 'name');
   if (Name <> '') and IsElement(Element, ['point']) then
+  begin
     FPoints.AddOrSetValue(Name, Item);
+    if FObjects.TryGetValue(AttributeOf(Element, CutAttribute(AttributeOf(Element, 'type'))), Curve) then
+      RememberParts(Element, Curve, Item);
+  end;
   LeaveOut(Item.SeamlyName, Reason);
+end;
+
+// What a curve that is not made would be called, with SeamlyName the name
+// formulas read it with; '' for what is no curve, or has no known ends
+function TSeamlyPatternReader.CurveLeftOut(Element: TDOMElement): TPlacedObject;
+var
+  First, Last: TPlacedObject;
+  Kind: string;
+  Points: TStringArray;
+  Child: TDOMNode;
+begin
+  Result := Default(TPlacedObject);
+  Kind := AttributeOf(Element, 'type');
+  Points := nil;
+  if IsElement(Element, ['arc', 'elArc']) then
+    Points := [AttributeOf(Element, 'center'), AttributeOf(Element, 'center')]
+  else if not IsElement(Element, ['spline']) then
+    Exit
+  else if IsPathKind(Kind) then
+  begin
+    Child := NextElement(Element.FirstChild);
+    while Assigned(Child) do
+    begin
+      if IsElement(Child, ['pathPoint']) then
+        Insert(AttributeOf(TDOMElement(Child), 'pSpline'), Points, Length(Points));
+      Child := NextElement(Child.NextSibling);
+    end;
+    // Points after the last whole curve are not used
+    if (Kind = PATH_BY_POINTS) and (Length(Points) > 0) then
+      SetLength(Points, (Length(Points) - 1) div 3 * 3 + 1);
+  end
+  else
+    Points := [AttributeOf(Element, 'point1'), AttributeOf(Element, 'point4')];
+  if (Length(Points) = 0) or not FObjects.TryGetValue(Points[0], First) or not FObjects.TryGetValue(Points[High(Points)], Last) then
+    Exit;
+  if IsElement(Element, ['arc']) then
+    Result := CurveBetween(ARC_PREFIX, First, Last)
+  else if IsElement(Element, ['elArc']) then
+    Result := CurveBetween(ELLIPSE_PREFIX, First, Last)
+  else if IsPathKind(Kind) then
+    Result := CurveBetween(PATH_PREFIX, First, Last)
+  else
+    Result := CurveBetween(CURVE_PREFIX, First, Last);
+  Result.SeamlyName := CurveNameOf(Element, Result);
 end;
 
 // Their name for it, or its kind and ID when it has none
@@ -803,7 +906,7 @@ begin
     if Items.Count > VARIABLES_MAX_ITEMS then
     begin
       Items.Count := VARIABLES_MAX_ITEMS;
-      Report(FNotes, FMoreNotes, rsSeamlyPatternFull);
+      Report(FLeftOut, FMoreLeftOut, rsSeamlyPatternFull);
     end;
     NameVariables(Items);
     for Index := 0 to Items.Count - 1 do
@@ -1102,6 +1205,14 @@ begin
     DrawLine(Element, Base, Finish(Element, FPattern.AddOffsetPoint(PointName(Element), Base.Key, omPolar, LengthText, AngleText)));
 end;
 
+// A number of theirs that may end with its point, which ours may not
+function WithoutLastPoint(const Number: string): string;
+begin
+  Result := Number;
+  if Result.EndsWith('.') then
+    SetLength(Result, Length(Result) - 1);
+end;
+
 // Whether Text, a formula of theirs, is only a share of the line from First to
 // Second, such as CurrentLength / 2 or 0.25 * Line_A_B; Share is then ours,
 // from 0 to 1
@@ -1131,7 +1242,7 @@ begin
       begin
         if Value < 1 then
           Exit;
-        Share := '1 / ' + Rest;
+        Share := '1 / ' + WithoutLastPoint(Rest);
         Exit(True);
       end;
     end
@@ -1141,7 +1252,7 @@ begin
       Continue;
     Result := IsPlainNumber(Rest, Value) and (Value >= 0) and (Value <= 1);
     if Result then
-      Share := Rest;
+      Share := WithoutLastPoint(Rest);
     Exit;
   end;
 end;
@@ -1177,6 +1288,7 @@ begin
   begin
     if not Translated(Element, 'angle', '', '', AngleText) then
       Exit;
+    AngleText := FormulaTerm(AngleText);
     if AngleText.StartsWith('-') then
       AngleText := '(' + AngleText + ')';
     if AngleText <> '0' then
@@ -1188,13 +1300,29 @@ end;
 procedure TSeamlyPatternReader.ReadBisector(Element: TDOMElement);
 var
   First, Corner, Third: TPlacedObject;
-  LengthText, Halfway: string;
+  LengthText, Halfway, Forward, Turned: string;
+  Point: TOffsetPoint;
+  Turn: double;
 begin
   if not PlacedPair(Element, 'firstPoint', 'secondPoint', First, Corner) or not Placed(Element, 'thirdPoint', Third) or not
     Translated(Element, 'length', '', '', LengthText) then
     Exit;
-  Halfway := Format('bisect(direction(%s, %s), direction(%s, %s))', [Corner.Name, First.Name, Corner.Name, Third.Name]);
-  DrawLine(Element, Corner, Finish(Element, FPattern.AddOffsetPoint(PointName(Element), Corner.Key, omPolar, LengthText, Halfway)));
+  Forward := Format('direction(%s, %s)', [Corner.Name, First.Name]);
+  Turned := Format('direction(%s, %s)', [Corner.Name, Third.Name]);
+  Halfway := Format('bisect(%s, %s)', [Forward, Turned]);
+  Point := FPattern.AddOffsetPoint(PointName(Element), Corner.Key, omPolar, LengthText, Halfway);
+  if Assigned(Point) and (FChosen < MAX_CHOSEN_CROSSINGS) then
+  begin
+    Inc(FChosen);
+    FPattern.Evaluate;
+    // A straight line has no direction halfway: theirs then goes half the turn
+    // on from the first. Written out, it is the same for any corner.
+    Turned := Turned + ' - ' + Forward;
+    if (Point.State = esError) and FPattern.EvaluateText(Turned, Turn) and not FPattern.EvaluateText(Halfway, Turn) and
+      FPattern.SetFormula(Point, 'angle', Format('%s + (%s - mod(%1:s - (%s), 360)) / 2', [Forward, JUST_PAST_STRAIGHT, Turned])) then
+      Report(FNotes, FMoreNotes, Format(rsSeamlyStraightCorner, [Point.Name]));
+  end;
+  DrawLine(Element, Corner, Finish(Element, Point));
 end;
 
 // Level with one point and square to the other
@@ -1362,36 +1490,17 @@ end;
 // Remembers the curve made for Element, by its ID and by the name formulas read
 // it with, or leaves it out when there is none
 procedure TSeamlyPatternReader.FinishCurve(Element: TDOMElement; Edge: TEdgeObject; var Item: TPlacedObject);
-var
-  Id, Duplicate: string;
 begin
   if not Assigned(Edge) then
   begin
     LeaveOutObject(Element, FPattern.LastError);
     Exit;
   end;
-  Id := AttributeOf(Element, 'id');
   Item.Key := Edge.Key;
   Item.Source := Edge.Key;
-  Item.SeamlyName := Item.Prefix + Item.FirstName + '_';
-  if CentreNamed(Item.Prefix) then
-    Item.SeamlyName := Item.SeamlyName + Id
-  else
-    Item.SeamlyName := Item.SeamlyName + Item.LastName;
-  Duplicate := AttributeOf(Element, 'duplicate');
-  if (Duplicate <> '') and (Duplicate <> '0') then
-    Item.SeamlyName := Item.SeamlyName + '_' + Duplicate;
-  FObjects.AddOrSetValue(Id, Item);
+  Item.SeamlyName := CurveNameOf(Element, Item);
+  FObjects.AddOrSetValue(AttributeOf(Element, 'id'), Item);
   FCurves.AddOrSetValue(Item.SeamlyName, Item);
-end;
-
-// A curve's place in the report's and formulas' names, between two points
-function CurveBetween(const Prefix: string; const First, Last: TPlacedObject): TPlacedObject;
-begin
-  Result := Default(TPlacedObject);
-  Result.Prefix := Prefix;
-  Result.FirstName := First.SeamlyName;
-  Result.LastName := Last.SeamlyName;
 end;
 
 procedure TSeamlyPatternReader.ReadCurve(Element: TDOMElement);
@@ -1552,7 +1661,10 @@ begin
       Place := Index * 3;
       Keys[Index] := Points[Place].Key;
       if Index < Last then
-        HandleTo(Points[Place], Points[Place + 1], LengthsOut[Index], Angles[Index]);
+        HandleTo(Points[Place], Points[Place + 1], LengthsOut[Index], Angles[Index])
+      else
+        // Read only when it has no handle either
+        Angles[Index] := '0';
       if Index = 0 then
         Continue;
       HandleTo(Points[Place], Points[Place - 1], LengthsIn[Index], Unused);
@@ -1577,6 +1689,8 @@ procedure TSeamlyPatternReader.ReadArc(Element: TDOMElement; ByLength: boolean);
 var
   Centre, Item: TPlacedObject;
   RadiusText, StartText, EndText, Name: string;
+  // As their formulas read it, without what makes ours run anticlockwise
+  TheirEnd: string;
   StartAngle, EndAngle, Sweep: double;
 begin
   if not Placed(Element, 'center', Centre) or not Translated(Element, 'radius', '', '', RadiusText) or not
@@ -1589,18 +1703,20 @@ begin
     if not Translated(Element, 'length', '', '', EndText) then
       Exit;
     EndText := Format('%s + %s / %s * 180 / PI', [InBrackets(StartText), InBrackets(EndText), InBrackets(RadiusText)]);
+    TheirEnd := Format('mod(%s, 360)', [EndText]);
   end
   else
   begin
     if not Translated(Element, 'angle2', '', '', EndText) then
       Exit;
+    TheirEnd := EndText;
     if TextToFiniteFloat(StartText, StartAngle) and TextToFiniteFloat(EndText, EndAngle) then
     begin
       Sweep := NormalizeAngle(EndAngle - StartAngle);
       if SameDirection(StartText, EndText) then
       begin
         Item.Handles[0] := StartText;
-        Item.Handles[1] := EndText;
+        Item.Handles[1] := TheirEnd;
         FinishCurve(Element, FPattern.AddCircle(Centre.Key, RadiusText, erConstruction, Name), Item);
         if (Item.Key <> '') and not SameDirection(StartText, '0') then
           Report(FNotes, FMoreNotes, Format(rsSeamlyFullCircle, [Name, StartText]));
@@ -1614,26 +1730,30 @@ begin
       EndText := Format('%s + mod(%s - %0:s, 360)', [InBrackets(StartText), InBrackets(EndText)]);
   end;
   Item.Handles[0] := StartText;
-  Item.Handles[1] := EndText;
+  Item.Handles[1] := TheirEnd;
   FinishCurve(Element, FPattern.AddArc(Centre.Key, RadiusText, StartText, EndText, erConstruction, Name), Item);
 end;
 
 // The two parts of a curve cut at a point have the IDs after the point's.
-// Formulas read them by the names of their ends, as any curve.
+// Formulas read them by the names of their ends, as any curve. When the point
+// was left out, so are they.
 procedure TSeamlyPatternReader.RememberParts(Element: TDOMElement; const Curve, Point: TPlacedObject);
 var
   Item: TPlacedObject;
   Id: int64;
   Part: integer;
 begin
-  if (Point.Key = '') or not TryStrToInt64(AttributeOf(Element, 'id'), Id) or (Id < 0) or (Id > MaxInt) then
+  if (Curve.Prefix = '') or not TryStrToInt64(AttributeOf(Element, 'id'), Id) or (Id < 0) or (Id > MaxInt) then
     Exit;
   for Part := 1 to 2 do
   begin
     Item := Default(TPlacedObject);
     Item.Prefix := Curve.Prefix;
-    Item.CutEdge := Curve.Key;
-    Item.CutPoint := Point.Key;
+    if Point.Key <> '' then
+    begin
+      Item.CutEdge := Curve.Key;
+      Item.CutPoint := Point.Key;
+    end;
     Item.Part := Part;
     Item.FirstName := Curve.FirstName;
     Item.LastName := Curve.LastName;
@@ -1666,11 +1786,10 @@ var
   Ours, Text: string;
   Value, Margin: double;
 begin
-  if FChosen >= MAX_CHOSEN_CROSSINGS then
-    Exit;
-  Inc(FChosen);
-  FPattern.Evaluate;
   Edge := TEdgeObject(FPattern.FindNode(Curve.Key));
+  // One past the end may be invalid until this keeps it inside
+  if not KnownNow(Point, Format(rsSeamlyUnsureCut, [Point.Name, Edge.DisplayName])) and (Point.State <> esInvalid) then
+    Exit;
   if (Edge.State <> esValid) or not FPattern.EvaluateText(LengthText, Value) then
     Exit;
   Margin := CUT_MARGIN - ON_LINE_TOLERANCE;
@@ -1687,18 +1806,20 @@ begin
     Report(FNotes, FMoreNotes, Format(rsSeamlyCutAtEnd, [Point.Name, Ours]));
 end;
 
-procedure TSeamlyPatternReader.ReadCut(Element: TDOMElement; const Attribute: string);
+procedure TSeamlyPatternReader.ReadCut(Element: TDOMElement);
 var
-  Curve: TPlacedObject;
+  Curve, Placing: TPlacedObject;
   LengthText: string;
   Point: TAlongEdgePoint;
 begin
-  if not Placed(Element, Attribute, Curve) or not Translated(Element, 'length', '', '', LengthText) then
+  if not Placed(Element, CutAttribute(AttributeOf(Element, 'type')), Curve) or not Translated(Element, 'length', '', '', LengthText) then
     Exit;
   Point := FPattern.AddAlongEdgePoint(PointName(Element), Curve.Key, AttributeOf(Element, 'direction') = BACKWARD, amLength, LengthText);
   if Assigned(Point) then
     KeepInside(Point, Curve, LengthText);
-  RememberParts(Element, Curve, Finish(Element, Point));
+  Placing := Finish(Element, Point);
+  if Placing.Key <> '' then
+    RememberParts(Element, Curve, Placing);
 end;
 
 // They look ahead along the angle first, and behind only when nothing is there.
@@ -1716,11 +1837,8 @@ var
   Line: TLineObject;
 begin
   Result := Point;
-  if FChosen >= MAX_CHOSEN_CROSSINGS then
-    Exit;
-  Inc(FChosen);
-  FPattern.Evaluate;
-  if (Point.State <> esValid) or not FPattern.EvaluateText(AngleText, Angle) then
+  if not KnownNow(Point, Format(rsSeamlyNearestCrossing, [Point.Name, FPattern.FindNode(Curve.Key).DisplayName])) or not
+    FPattern.EvaluateText(AngleText, Angle) then
     Exit;
   From := TPointObject(FPattern.FindNode(Base.Key)).Position;
   Along := nil;
@@ -1759,7 +1877,8 @@ begin
     Crossing := CrossAhead(Element, Point, Base, Curve, AngleText);
   Placing := Finish(Element, Crossing);
   DrawLine(Element, Base, Placing);
-  RememberParts(Element, Curve, Placing);
+  if Placing.Key <> '' then
+    RememberParts(Element, Curve, Placing);
 end;
 
 // What an operation does, without what it does it to
@@ -1988,8 +2107,8 @@ begin
 end;
 
 // Whether Point, just made, can be worked out at the values now, so the crossing
-// it takes can be chosen. Listed when it may be the wrong one.
-function TSeamlyPatternReader.KnownNow(Point: TPointObject): boolean;
+// it takes can be chosen. Otherwise Unsure is listed, as it may be the wrong one.
+function TSeamlyPatternReader.KnownNow(Point: TPointObject; const Unsure: string): boolean;
 begin
   if FChosen < MAX_CHOSEN_CROSSINGS then
   begin
@@ -1999,7 +2118,7 @@ begin
   Result := Point.State = esValid;
   // Two that do not meet are a problem to list, not a choice
   if not Result and (Point.State <> esInvalid) then
-    Report(FNotes, FMoreNotes, Format(rsSeamlySeveralCrossings, [Point.Name]));
+    Report(FNotes, FMoreNotes, Unsure);
 end;
 
 function TSeamlyPatternReader.PositionOf(const Key: string): TVec2;
@@ -2192,7 +2311,7 @@ begin
   end;
   RadiusText := Format('distance(%s, %s) / 2', [From.Name, Centre.Name]);
   Point := FPattern.AddCircleEdgePoint(PointName(Element), Middle.Key, RadiusText, Arc.Key, False, 1);
-  if Assigned(Point) and KnownNow(Point) then
+  if Assigned(Point) and KnownNow(Point, Format(rsSeamlySeveralCrossings, [Point.Name])) then
   begin
     Crossings := CrossCircleEdge(Middle.Position, Distance(Middle.Position, PositionOf(From.Key)), TEdgeObject(FPattern.FindNode(Arc.Key)), False);
     Pick := SidePick(Crossings, PositionOf(From.Key), PositionOf(Centre.Key), AttributeOf(Element, 'crossPoint') <> SECOND_CHOICE);
@@ -2213,7 +2332,7 @@ begin
     PlacedCentre(Element, Second, SecondCentre) then
     Exit;
   Point := FPattern.AddIntersectPoint(PointName(Element), First.Key, Second.Key, False, False, 1);
-  if Assigned(Point) and KnownNow(Point) then
+  if Assigned(Point) and KnownNow(Point, Format(rsSeamlySeveralCrossings, [Point.Name])) then
   begin
     Crossings := CrossEdges(TEdgeObject(FPattern.FindNode(First.Key)), False, TEdgeObject(FPattern.FindNode(Second.Key)), False);
     Pick := SidePick(Crossings, PositionOf(FirstCentre.Key), PositionOf(SecondCentre.Key), AttributeOf(Element, 'crossPoint') <> SECOND_CHOICE);
@@ -2233,7 +2352,7 @@ begin
   if not PlacedPair(Element, 'curve1', 'curve2', First, Second) then
     Exit;
   Point := FPattern.AddIntersectPoint(PointName(Element), First.Key, Second.Key, False, False, 1);
-  if Assigned(Point) and KnownNow(Point) then
+  if Assigned(Point) and KnownNow(Point, Format(rsSeamlySeveralCrossings, [Point.Name])) then
   begin
     Crossings := CrossEdges(TEdgeObject(FPattern.FindNode(First.Key)), False, TEdgeObject(FPattern.FindNode(Second.Key)), False);
     Pick := HeightPick(Crossings, AttributeOf(Element, 'vCrossPoint') = SECOND_CHOICE, AttributeOf(Element, 'hCrossPoint') = SECOND_CHOICE);
@@ -2432,9 +2551,7 @@ begin
     'pointOfContact': ReadContact(Element);
     'shoulder': ReadShoulder(Element);
     'pointOfIntersectionCircles': ReadCircles(Element);
-    'cutSpline': ReadCut(Element, 'spline');
-    'cutSplinePath': ReadCut(Element, 'splinePath');
-    'cutArc': ReadCut(Element, 'arc');
+    'cutSpline', 'cutSplinePath', 'cutArc': ReadCut(Element);
     'curveIntersectAxis': ReadCurveCrossing(Element);
     'triangle': ReadTriangle(Element);
     'pointFromCircleAndTangent': ReadCircleTangent(Element);
@@ -2484,7 +2601,7 @@ begin
   begin
     if FPattern.ObjectCount > OBJECTS_MAX_ITEMS - TOOL_MAX_OBJECTS then
     begin
-      Report(FNotes, FMoreNotes, rsSeamlyPatternFull);
+      Report(FLeftOut, FMoreLeftOut, rsSeamlyPatternFull);
       Exit;
     end;
     if Item is TDOMElement then

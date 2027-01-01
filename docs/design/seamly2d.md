@@ -35,7 +35,8 @@ first save puts the converted file beside the pattern.
 
 It is best to give the measurements during the import. Some tools can cross a
 line in two places, and the app needs the measurements to choose the same
-crossing as Seamly2D. Without them it takes the first, and lists it to check.
+crossing as Seamly2D. Without them it takes the first or the nearest, and lists
+it to check.
 
 ## What is imported
 

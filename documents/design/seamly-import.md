@@ -61,7 +61,7 @@ Every tool maps to operations we have. The number is how often it is used.
 | `curveIntersectAxis`, `lineIntersectAxis` | 75 | Point projected at an angle |
 | `height` | 36 | Point projected square to the edge |
 | `cubicBezier`, `cubicBezierPath` | 25 | Curve or curve path, its handles read from the control points with `distance` and `direction` |
-| `bisector` | 19 | Offset at `bisect(direction(B, A), direction(B, C))` |
+| `bisector` | 19 | Offset at `bisect(direction(B, A), direction(B, C))`. Of a straight line, a quarter turn on from the first direction, and listed |
 | `pointOfContact`, `shoulder` | 33 | Circle and edge, extended |
 | `rotation`, `moving`, `flippingByLine`, `flippingByAxis` | 22 | Rotate, move, mirror, with the same suffix. More than 100 things copied at once are several operations |
 | `simple` arc, `arcWithLength` | 19 | Arc, always anticlockwise, so the end angle is the start plus the turn to it. The second's is worked out from its length |
@@ -99,7 +99,7 @@ Rules for all of them:
     - `pointOfIntersectionCurves` takes the highest or the lowest, and of two as high, the one furthest left or right.
     - `triangle` takes the crossing ahead along the axis. Seamly2D finds it in steps of a quarter of a millimetre, and ours is exact. When the axis does not cross between the two points there is no right angle, and ours is an error.
     - `curveIntersectAxis` looks ahead along its angle first, and behind only when nothing is there. Ours takes the nearest either way. Where they differ, the point is made where a line crosses the curve.
-- **A cut** past an end of its curve is kept 1 mm inside, as theirs is, and listed. Only a cut that needs it at the values now has this in its formula.
+- **A cut** past an end of its curve is kept 1 mm inside, as theirs is, and listed. Only a cut that needs it at the values now has this in its formula. Without measurements that cannot be told, so the cut is listed.
 - **The two parts of a cut** are made when a formula, a tool or a piece uses one. Seamly2D does not draw them, and unused ones would hide the curve.
     - Files refer to them by the point's ID plus 1 and 2. Formulas read them by the names of their ends.
 - **A full circle** starts at 0° in ours. One that starts elsewhere is listed, as cuts are measured from the start.
@@ -118,7 +118,7 @@ The formulas are read as Seamly2D reads them and written in ours. They are never
 | `Line_A_B`, `AngleLine_A_B` | `distance(A, B)`, `direction(A, B)` |
 | `CurrentLength` | `distance` of the line's two points. All 86 uses are in `alongLine`; `CurrentLength / 2` becomes the ratio 0.5 |
 | `Spl_A_B`, `SplPath_A_B`, `Arc_A` | The edge's `.length` |
-| `Angle1Spl_A_B`, `RadiusArc_A` and the like | The edge's `.angle1`, `.angle2`, `.radius`. An arc's angles are its own formulas, as theirs are measured from the centre |
+| `Angle1Spl_A_B`, `RadiusArc_A` and the like | The edge's `.angle1`, `.angle2`, `.radius`. An arc's angles are its own formulas, as theirs are measured from the centre. The end angle is as they wrote it, without the turns ours adds |
 | `C1LengthSpl_A_B` | The curve's handle length formula, written out: ours has no such property |
 | `SplPath_A_B_Seg_4`, one part of a curve path | The `.length` of a curve drawn along that part, with the path's own handles, as ours has only the whole length. It is made when a formula reads it |
 | `sinD(x)`, `asinD(x)` | `sin(x)`, `asin(x)` |
@@ -149,16 +149,17 @@ Ours are letters, digits and underscore, and `a` is the same as `A`. Three thing
 - A name that can stay does, even when an earlier one would become the same: with `А` in Cyrillic and `A` in Latin letters, the Latin one keeps its name.
 - Names of functions and `PI` are numbered as when any pattern opens.
 - Formulas hold IDs, so a changed name breaks nothing.
+- Seamly2D's formulas use names, and the last one drawn counts. When that one was left out, so is what reads it: an earlier point or curve of the same name is never used instead.
 - A curve is given its Seamly2D name, `Spl_A_B`, so the user finds it.
 - A copy is named as Seamly2D names it, its source's name with the suffix, and follows the same rules.
 
 ## Measurements
 
 - A key is translated with the catalogue, by the same code that imports a measurement file, so the two always agree.
-- A name the catalogue does not know is written in Latin letters, as a point's is. Two names may then have one key, as with `@reach` and `@réach`. Each import numbers them in the order it meets them, so the report asks the user to check.
+- A name the catalogue does not know is written in Latin letters, as a point's is. One that is a valid key already stays, even `_1`, which has no letter. Two names may then have one key, as with `@reach` and `@réach`. Each import numbers them in the order it meets them, so the report asks the user to check.
 - When the measurement file the pattern names is beside it, the import converts it too, and the first save puts it beside the pattern. When it is not there, the desktop app asks for it.
 - Only the pattern's own folder is looked in, by the file's name. A pattern from someone else never makes the import read a file elsewhere.
-- Without it the pattern still opens. Its measurements are missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, and the report says so.
+- Without it the pattern still opens. Its measurements are missing, as for any pattern. The crossings cannot be chosen then, so the first is taken, or for a curve and an axis the nearest, and the report says so.
 
 ## Pieces
 
@@ -195,7 +196,7 @@ A Seamly2D piece lists points and curves, in order round it.
 The import ends with a report, in the form the measurement import has. It lists:
 
 - names changed, old and new
-- what was left out, and why
+- what was left out, and why, with the rest of a file that has more than a pattern can hold
 - what the user should check: crossings chosen without measurements, a fold to set, points in one place
 - objects that are in error once evaluated
 - measurements the pattern uses and its file does not have
@@ -214,7 +215,7 @@ In a window, what was left out comes first. Names changed come last, as there ar
 | `Sloper.Editor.SeamlyImport` | Opens one in a document with its measurements, and writes the report's lines. The windows and the API use it |
 | `Sloper.UI.ReportWindow` | The desktop's report window, for measurement files too |
 
-- **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are. Elements more than 100 deep are refused, as freeing them would run out of stack.
+- **Safety.** The file comes from anyone, so it is read with the limits of [Data standards](data-standards.md) and no external entities, as measurement files are. Elements more than 100 deep are refused, as freeing them would run out of stack. So is text that is not in UTF-8, whose depth is not checked.
 - **Desktop:** **File → Import Seamly2D Pattern…**
     - The pattern takes the place of the one open, which is saved first if the user wants.
     - It is new and has no file, so Save asks where.
