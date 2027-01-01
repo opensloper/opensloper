@@ -161,19 +161,27 @@ A Seamly2D piece lists points and curves, in order round it.
 | --- | --- |
 | Two points in a row | The line between them. 434 of about 1,100 such sides are not drawn, so an outline line is added |
 | A curve | The edge, reversed when it is marked so |
+| A curve with the node next to it partway along | The split part. Seamly2D uses the curve only from or to that node |
+| An arc that meets nothing at an end | A point is made at that end, for the line to the next node |
 | Part of a cut curve | The split part |
 | Seam allowance width | The piece's allowance, or none when it is turned off |
 | Width before and after a node | The edge's own allowance. An edge with two different widths takes the first, and is listed |
 | Notch on a node | Notch at the point. Its shape is ours |
-| Grainline, when shown | Grainline at its angle |
-| Internal paths | Marking lines |
-| Quantity, material | Cut count, and a material named as theirs: fabric, lining, interfacing, interlining |
+| Grainline, when shown | Grainline at its angle, or between its two anchor points. When not shown, upright, as for any new piece |
+| Internal paths | Marking lines: cut lines when marked so, and otherwise placement lines |
+| Quantity, material | Cut count, and a material named as theirs: fabric, lining, interfacing, interlining. A piece cut from several takes the first, and is listed |
 | On fold | Listed, for the user to choose the fold edge |
+| Seam allowance that follows its own path, or is part of the outline already | Left out, and listed |
 | Labels, letter, place in the layout | Left out |
 
 - Edges round a piece are outlines, and other edges construction.
-- A piece whose outline does not close is not made. Its edges stay.
-- United pieces are not made, as their outline is not in the drawing. The pieces they came from are.
+- Whether two nodes meet is measured at the values now. Without measurements it is worked out from the points the edges end at, and the piece is listed to check when that is not enough.
+- A piece is not made, and is listed, when:
+    - something on its outline was left out
+    - it uses one edge twice, as for a line out and back
+- United pieces are not made, as their outline is not in the drawing. The pieces they came from are, when the file still has them.
+- A line on a piece's outline cannot be a marking line too, so that part of an internal path is left out.
+- Every edge is cut and drawn before the first piece is made, as cutting an edge changes the pieces already on it.
 
 ## The report
 
@@ -222,7 +230,7 @@ Each is one pull request.
     1. The import itself and the CLI's `import`. Something to try. **Built.**
     2. The API's `import_pattern`. **Built.**
 3. Curves, cuts, arcs and transforms. **Built.**
-4. Pieces.
+4. Pieces. **Built.**
 5. The rare tools.
 6. The desktop app.
 7. The web app.
