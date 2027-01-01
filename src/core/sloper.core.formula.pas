@@ -1051,6 +1051,8 @@ var
   Ref: TFormulaReference;
   Func: TFormulaFunction;
   Parser: TFormulaParser;
+  // InPointPlace for each token read so far
+  PointPlaces: array of boolean;
   // Each reference's index, by its kind, ID and property, ignoring case
   Seen: specialize TDictionary<string, integer>;
 
@@ -1079,13 +1081,16 @@ var
   end;
 
   // Whether the token is where distance and direction have a point: after the
-  // function's bracket, or after a point there and a comma
+  // function's bracket, or after a point there and a comma. Known already for
+  // the tokens before it.
   function InPointPlace(TokenIndex: integer): boolean;
   begin
-    while (TokenIndex > 2) and (Tokens[TokenIndex - 1].Kind = ftOperator) and (Tokens[TokenIndex - 1].Op = ',') do
-      Dec(TokenIndex, 2);
-    Result := (TokenIndex >= 2) and (Tokens[TokenIndex - 1].Kind = ftOperator) and (Tokens[TokenIndex - 1].Op = '(') and
-      (Tokens[TokenIndex - 2].Kind = ftName) and IsPointFunction(Tokens[TokenIndex - 2].Name);
+    if (TokenIndex < 2) or (Tokens[TokenIndex - 1].Kind <> ftOperator) then
+      Exit(False);
+    if Tokens[TokenIndex - 1].Op = ',' then
+      Exit(PointPlaces[TokenIndex - 2]);
+    Result := (Tokens[TokenIndex - 1].Op = '(') and (Tokens[TokenIndex - 2].Kind = ftName) and
+      IsPointFunction(Tokens[TokenIndex - 2].Name);
   end;
 
   // Resolves names; False with the error set when one is unknown
@@ -1096,6 +1101,7 @@ var
     for TokenIndex := 0 to High(Tokens) do
     begin
       FTokenRefs[TokenIndex] := -1;
+      PointPlaces[TokenIndex] := InPointPlace(TokenIndex);
       Ref := Default(TFormulaReference);
       case Tokens[TokenIndex].Kind of
         ftMeasurement:
@@ -1133,7 +1139,7 @@ var
         end;
         ftIdRef:
         begin
-          if (Tokens[TokenIndex].Prop = '') and InPointPlace(TokenIndex) then
+          if (Tokens[TokenIndex].Prop = '') and PointPlaces[TokenIndex] then
             Ref.Kind := rkPoint
           else if Tokens[TokenIndex].Prop = '' then
             Ref.Kind := rkVariable
@@ -1149,7 +1155,7 @@ var
             Name := Tokens[TokenIndex].Name;
             if Form = ffStored then
               Exit(Fail(rsFormulaNamesNotIds, Tokens[TokenIndex].Pos));
-            if InPointPlace(TokenIndex) and Resolver.ResolveObject(Name, Id) then
+            if PointPlaces[TokenIndex] and Resolver.ResolveObject(Name, Id) then
             begin
               // Only points have a place across
               if not Resolver.ResolveProperty(Id, 'x', Prop) then
@@ -1179,6 +1185,8 @@ begin
 
   // Resolve names and collect references
   SetLength(FTokenRefs, Length(Tokens));
+  PointPlaces := nil;
+  SetLength(PointPlaces, Length(Tokens));
   ReferenceCount := 0;
   Seen := specialize TDictionary<string, integer>.Create;
   try

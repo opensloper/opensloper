@@ -646,7 +646,8 @@ var
 begin
   Report := Default(TImportReport);
   Measurements.Clear;
-  if not ReadSeamlyXML(Text, Document, ErrorMessage) then
+  if not CheckFileSize(Text, MEASUREMENTS_MAX_BYTES, rsLimitMeasurements, ErrorMessage) or not
+    ReadSeamlyXML(Text, Document, ErrorMessage) then
     Exit(False);
   Result := False;
   SavedMask := GetExceptionMask;
@@ -675,7 +676,7 @@ var
 begin
   Report := Default(TImportReport);
   Measurements.Clear;
-  if not ReadTextFile(FileName, Text, ErrorMessage) then
+  if not ReadTextFileWithin(FileName, MEASUREMENTS_MAX_BYTES, rsLimitMeasurements, Text, ErrorMessage) then
     Exit(False);
   Result := ImportSeamly(Text, Catalogue, Measurements, Report, ErrorMessage);
   if Result and (Measurements.Name = '') then

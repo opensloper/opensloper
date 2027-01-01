@@ -25,6 +25,14 @@ unit Sloper.Core.SeamlyFormula;
 
 interface
 
+uses
+  Sloper.Core.FileLimits;
+
+const
+  // Of one of theirs, in bytes. Names in other alphabets take more there than
+  // in ours, so it may be longer than ours can be.
+  SEAMLY_FORMULA_MAX_LENGTH = 2 * FORMULA_MAX_LENGTH;
+
 type
   // What their formulas read from a curve, an arc or an elliptical arc
   TSeamlyCurveValue = (scLength, scAngle1, scAngle2, scHandle1, scHandle2, scRadius, scRadius1, scRadius2);
@@ -59,7 +67,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Math, Sloper.Core.FileLimits, Sloper.Core.Formula;
+  SysUtils, Math, Sloper.Core.Formula;
 
 const
   SPACES = [' ', #9, #10, #13];
@@ -582,6 +590,12 @@ var
 begin
   Formula := '';
   ErrorMessage := '';
+  // Before it is read, as a name's underscores are each tried
+  if Length(Text) > SEAMLY_FORMULA_MAX_LENGTH then
+  begin
+    ErrorMessage := Format(rsSeamlyFormulaTooLong, [SEAMLY_FORMULA_MAX_LENGTH]);
+    Exit(False);
+  end;
   Parser := TSeamlyParser.Create(Text, Names, CurrentLength);
   try
     try

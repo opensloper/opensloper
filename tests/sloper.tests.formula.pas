@@ -647,6 +647,8 @@ begin
   AssertParseError('direction(12, B)', Format(rsFormulaNeedsPoints, ['direction']), 11);
   AssertParseError('distance(A)', Format(rsFormulaArgCount, ['distance', 2]), 1);
   AssertParseError('distance(A, B, A)', Format(rsFormulaArgCount, ['distance', 2]), 1);
+  // Read once, however many there are
+  AssertParseError('distance(' + DupeString('A, ', 100000) + 'A)', Format(rsFormulaArgCount, ['distance', 2]), 1);
   AssertParseError('distance(A, B + 1)', Format(rsFormulaNeedsPoints, ['distance']), 15);
   AssertParseError('distance(A, B', rsFormulaExpectedClose, 14);
   AssertParseError('distance(', Format(rsFormulaNeedsPoints, ['distance']), 10);
