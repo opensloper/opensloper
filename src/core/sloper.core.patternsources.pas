@@ -29,7 +29,7 @@ unit Sloper.Core.PatternSources;
 interface
 
 uses
-  SysUtils, Generics.Collections, fpjson, Sloper.Core.Pattern, Sloper.Core.Measurements;
+  SysUtils, Generics.Collections, fpjson, Sloper.Core.Pattern, Sloper.Core.Measurements, Sloper.Core.SizedPatterns;
 
 type
   // A pattern file with its measurement set. The stored paths are as written
@@ -38,6 +38,14 @@ type
   public
     Id: integer;
     PatternFile, MeasurementFile, Size: string;
+    // The sizes drawn over each other, as written in the file; fewer than two
+    // are a single size, Size
+    Sizes: TStringArray;
+    // Once read: those sizes in the table's order and as it writes them, with
+    // any it does not have last; none for a single size. Pattern is at the
+    // main size, which is one of them, and the others are in OtherSizes.
+    NestSizes: TStringArray;
+    OtherSizes: TSizedPatterns;
     Pattern: TPattern;
     Measurements: TMeasurementSet;
     // Why the source could not be read; empty when it is ready
@@ -50,6 +58,9 @@ type
     InMemory: boolean;
     // The files' stamps now; differs from LoadedStamp once either is saved
     function CurrentStamp: string;
+    // Draws the pattern at these sizes, or at one. The main size is kept when
+    // it is one of them, else the middle one becomes it. Load it afterwards.
+    procedure ChooseSizes(const Chosen: array of string);
     destructor Destroy; override;
     procedure Unload;
   end;
@@ -79,9 +90,13 @@ type
     FNextId: integer;
     FFiles: TSourceFiles;
     FUnnamedFolder: string;
+    FNests: boolean;
     // The lowest ID no source has, once the counter is past JSON_MAX_ID
     function LowestFreeId: integer;
     procedure LoadFromFiles(Source: TPatternSource);
+    // Reads the source's size, or its sizes, and works the pattern out
+    procedure EvaluateSizes(Source: TPatternSource);
+    procedure FinishInMemory(Source: TPatternSource; const MeasurementText: string);
   public
     constructor Create;
     destructor Destroy; override;
@@ -121,6 +136,9 @@ type
     // Reads "sources" and "nextId"; on failure the sources are cleared
     function LoadFrom(Root: TJSONObject; out ErrorMessage: string): boolean;
     property Items: TPatternSourceList read FItems;
+    // Whether the owning file may list several sizes for a source. They are
+    // neither read nor written otherwise.
+    property Nests: boolean read FNests write FNests;
     // A folder that means nothing to the user: a problem with a file in it
     // gives the file's name alone. '' for none.
     property UnnamedFolder: string read FUnnamedFolder write FUnnamedFolder;
@@ -154,8 +172,10 @@ function FileStamp(const Path: string): string;
 resourcestring
   rsPatternSourcesList = 'The file has no valid "sources" list';
   rsPatternSourcesBad = 'Source %d has a missing, invalid or repeated ID, or no pattern';
+  rsPatternSourcesSizes = 'Source %d has no valid "sizes" list';
   rsPatternSourcesNextId = '"nextId" must be a whole number above every source ID';
   rsPatternSourcesNoFile = 'File not found: %s';
+  rsPatternSourcesMainSize = 'Size %s is not one of the sizes it is laid out at: %s';
 
 implementation
 
@@ -343,6 +363,46 @@ begin
     Result := FileStamp(PatternPath) + ' ' + FileStamp(MeasurementPath);
 end;
 
+// The sizes without repeats, in the table's order and as it writes them; those
+// it does not have come last, as they were
+function TableOrder(Table: TMeasurementSet; const Sizes: array of string): TStringArray;
+var
+  Index: integer;
+  Size: string;
+begin
+  Result := nil;
+  if Assigned(Table) then
+    for Index := 0 to Table.SizeCount - 1 do
+      if IndexText(Table.Sizes[Index], Sizes) >= 0 then
+        Insert(Table.Sizes[Index], Result, Length(Result));
+  for Size in Sizes do
+    if IndexText(Size, Result) < 0 then
+      Insert(Size, Result, Length(Result));
+end;
+
+// The lower of the two in the middle when they are even in number
+function MiddleSize(const Ordered: TStringArray): string;
+begin
+  Result := Ordered[High(Ordered) div 2];
+end;
+
+procedure TPatternSource.ChooseSizes(const Chosen: array of string);
+var
+  Ordered: TStringArray;
+  Main: string;
+begin
+  Ordered := TableOrder(Measurements, Chosen);
+  Main := Size;
+  if (Main = '') and Assigned(Measurements) then
+    Main := Measurements.SizeName;
+  if (Length(Ordered) > 0) and (IndexText(Main, Ordered) < 0) then
+    Main := MiddleSize(Ordered);
+  Size := Main;
+  Sizes := nil;
+  if Length(Ordered) > 1 then
+    Sizes := Ordered;
+end;
+
 destructor TPatternSource.Destroy;
 begin
   Unload;
@@ -352,6 +412,8 @@ end;
 // The pattern reads the measurement set, so it goes first
 procedure TPatternSource.Unload;
 begin
+  NestSizes := nil;
+  FreeAndNil(OtherSizes);
   FreeAndNil(Pattern);
   FreeAndNil(Measurements);
 end;
@@ -435,6 +497,38 @@ begin
     Result := ExtractFileName(Path);
 end;
 
+procedure TPatternSources.EvaluateSizes(Source: TPatternSource);
+var
+  Ordered, Others: TStringArray;
+  Main, Size: string;
+begin
+  Ordered := nil;
+  if FNests then
+    Ordered := TableOrder(Source.Measurements, Source.Sizes);
+  Main := Source.Size;
+  if (Main = '') and (Length(Ordered) > 1) then
+    Main := MiddleSize(Ordered);
+  if (Main <> '') and not Source.Measurements.SelectSize(Main) then
+  begin
+    Source.LoadError := Format(rsMeasurementUnknownSize, [Main]);
+    Exit;
+  end;
+  if (Length(Ordered) > 1) and (IndexText(Main, Ordered) < 0) then
+  begin
+    Source.LoadError := Format(rsPatternSourcesMainSize, [Main, string.Join(', ', Ordered)]);
+    Exit;
+  end;
+  Source.Pattern.Evaluate;
+  if Length(Ordered) < 2 then
+    Exit;
+  Others := nil;
+  for Size in Ordered do
+    if not SameText(Size, Main) then
+      Insert(Size, Others, Length(Others));
+  Source.NestSizes := Ordered;
+  Source.OtherSizes := TSizedPatterns.Create(Source.Pattern, Others);
+end;
+
 procedure TPatternSources.Load(Source: TPatternSource; const OwnerFile: string);
 var
   Err: string;
@@ -484,12 +578,7 @@ begin
     end;
     Source.Pattern.Measurements := Source.Measurements;
   end;
-  if (Source.Size <> '') and not Source.Measurements.SelectSize(Source.Size) then
-  begin
-    Source.LoadError := Format(rsMeasurementUnknownSize, [Source.Size]);
-    Exit;
-  end;
-  Source.Pattern.Evaluate;
+  EvaluateSizes(Source);
 end;
 
 // Unloads the source, to be read from text
@@ -512,7 +601,7 @@ begin
 end;
 
 // The set, its size, and the pattern evaluated with them
-procedure FinishInMemory(Source: TPatternSource; const MeasurementText: string);
+procedure TPatternSources.FinishInMemory(Source: TPatternSource; const MeasurementText: string);
 begin
   if MeasurementText <> '' then
   begin
@@ -520,12 +609,7 @@ begin
       Exit;
     Source.Pattern.Measurements := Source.Measurements;
   end;
-  if (Source.Size <> '') and not Source.Measurements.SelectSize(Source.Size) then
-  begin
-    Source.LoadError := Format(rsMeasurementUnknownSize, [Source.Size]);
-    Exit;
-  end;
-  Source.Pattern.Evaluate;
+  EvaluateSizes(Source);
 end;
 
 procedure TPatternSources.LoadText(Source: TPatternSource; const PatternText, MeasurementText: string);
@@ -666,9 +750,10 @@ end;
 
 procedure TPatternSources.SaveTo(Root: TJSONObject);
 var
-  List: TJSONArray;
+  List, SizeList: TJSONArray;
   Item: TJSONObject;
   Source: TPatternSource;
+  Size: string;
 begin
   Root.Add('nextId', FNextId);
   List := TJSONArray.Create;
@@ -683,7 +768,35 @@ begin
       Item.Add('measurementFile', Source.MeasurementFile);
     if Source.Size <> '' then
       Item.Add('size', Source.Size);
+    if FNests and (Length(Source.Sizes) > 1) then
+    begin
+      SizeList := TJSONArray.Create;
+      Item.Add('sizes', SizeList);
+      for Size in Source.Sizes do
+        SizeList.Add(Size);
+    end;
   end;
+end;
+
+// False when the member is there but is no list of text
+function ReadSizes(Item: TJSONObject; out Sizes: TStringArray): boolean;
+var
+  List: TJSONData;
+  Index: integer;
+begin
+  Sizes := nil;
+  List := Item.Find('sizes');
+  if not Assigned(List) then
+    Exit(True);
+  if List.JSONType <> jtArray then
+    Exit(False);
+  for Index := 0 to List.Count - 1 do
+  begin
+    if List.Items[Index].JSONType <> jtString then
+      Exit(False);
+    Insert(List.Items[Index].AsString, Sizes, Length(Sizes));
+  end;
+  Result := True;
 end;
 
 function TPatternSources.LoadFrom(Root: TJSONObject; out ErrorMessage: string): boolean;
@@ -721,6 +834,8 @@ begin
     Source.PatternFile := PatternText;
     GetJSONString(Item, 'measurementFile', Source.MeasurementFile);
     GetJSONString(Item, 'size', Source.Size);
+    if FNests and not ReadSizes(Item, Source.Sizes) then
+      Exit(Fail(Format(rsPatternSourcesSizes, [Id])));
     Top := Max(Top, Id);
   end;
   FNextId := Top + 1;

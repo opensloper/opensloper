@@ -181,8 +181,8 @@ begin
   Best := Infinity;
   for Index := 0 to High(Shapes) do
   begin
-    Size := Abs(SignedArea(Shapes[Index].CutLine));
-    if (Size < Best) and PointInPolygon(At, Shapes[Index].CutLine) then
+    Size := Abs(SignedArea(Shapes[Index].Outline));
+    if (Size < Best) and PointInPolygon(At, Shapes[Index].Outline) then
     begin
       Best := Size;
       Result := Index;

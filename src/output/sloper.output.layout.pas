@@ -32,7 +32,7 @@ uses
   SysUtils, Generics.Collections, Sloper.Core.Geometry, Sloper.Core.Materials, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
   Sloper.Core.Measurements, Sloper.Core.PatternSources,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Settings, Sloper.Core.Draft, Sloper.Core.TextFields, Sloper.Core.Note,
-  Sloper.Core.FileVersions, Sloper.Core.Stamp, Sloper.Output.Tiling;
+  Sloper.Core.FileVersions, Sloper.Core.Stamp, Sloper.Output.Tiling, Sloper.Output.PieceOutline;
 
 const
   LAYOUT_FORMAT = 'layout';
@@ -132,6 +132,11 @@ type
     Caption: string;
     Look: TPieceLook;
     CutLine, SeamLine: TVec2Array;
+    // In a nest, the cutting line at every size, CutLine's among them; none
+    // for a single size
+    Sizes: TSizedOutlineArray;
+    // The shape others keep clear of: round every size, or CutLine
+    Outline: TVec2Array;
     // Grainline, fold, notches and holes as plain strokes, for paper
     Marks: TLine2Array;
     // Marking lines, each whole, for paper and the preview
@@ -143,6 +148,7 @@ type
     LabelAt: TVec2;
     // False when the output profile leaves labels out; Caption still names it
     ShowLabel: boolean;
+    // Round every size's cutting line
     Bounds: TRect2;
     // The pattern's notes that print with the piece, upright in layout space
     Notes: TSheetNoteArray;
@@ -193,7 +199,7 @@ type
     // as title blocks ask for it on every page
     FNeedKey, FNeedSummary: string;
     // False when the item cannot be placed, as when its piece has gone since
-    function NewPlacement(const Item: TUnplacedCopy; out Placement: TPlacement; out Piece: TPieceObject): boolean;
+    function NewPlacement(const Item: TUnplacedCopy; out Placement: TPlacement; out Shape: TPlacedPiece): boolean;
     function IsPlaced(SourceId: integer; const PieceKey: string; Copy: integer): boolean;
     procedure AddOverlapProblems(const Shapes: TPlacedPieceArray; var Problems: TLayoutProblemArray);
     procedure AddFontProblems(const Shapes: TPlacedPieceArray; var Problems: TLayoutProblemArray);
@@ -319,9 +325,6 @@ function NoteLineLeft(const Note: TSheetNote; const Values: TFieldValues; const 
 function TitleFieldsWith(const Fields: TStringArray; const Field: string; Shown: boolean): TStringArray;
 // The layout's own notes, then the pattern notes printed with each piece
 function PrintedNotes(Layout: TLayout; const Shapes: TPlacedPieceArray): TSheetNoteArray;
-// A half piece with its mirror image across the fold, joined into one
-// outline; the half as it is when the two enclose nothing
-function WholeOutline(const Points: TVec2Array; const Fold: TLine2): TVec2Array;
 
 // What the publish app should open for a pattern: its layout, when there is
 // one beside it, otherwise the pattern itself
@@ -360,6 +363,8 @@ resourcestring
   rsLayoutTooManyPages = 'The layout would print on more than %d pages; move what lies far out, or use larger paper or smaller margins';
   rsLayoutSetAndSize = '%s, size %s';
   rsLayoutSourceProblem = '%s: %s';
+  rsLayoutNestCut = '%s is laid out at several sizes, and what is cut as it lies needs one. Choose one size';
+  rsLayoutNestNotYet = 'A layout with several sizes cannot be printed or exported yet. Choose one size';
   rsLayoutPieceGone = '%s: piece %s no longer exists';
   rsLayoutPieceFailing = '%s: %s cannot be printed: %s';
   rsLayoutOffGrain = '%s: %s is turned %d°; pieces turn in 90° steps, to keep the grainline square to the sheet';
@@ -411,8 +416,6 @@ const
   SEAM_FLATNESS = 0.05;
   // Overlaps smaller than this (in mm²) are rounding, not a problem
   OVERLAP_AREA = 1;
-  // Clipper rounds to this many decimals, and a cut line deserves better than 0.01 mm
-  OUTLINE_KEPT_DECIMALS = 4;
 
 function PublishTargetFor(const PatternFile: string): string;
 begin
@@ -558,6 +561,7 @@ end;
 constructor TLayout.Create;
 begin
   FSources := TPatternSources.Create;
+  FSources.Nests := True;
   Calibration := NoCalibration;
   Clear;
 end;
@@ -648,7 +652,8 @@ var
 begin
   Result := '';
   for Source in FSources.Items do
-    Result := Result + Source.PatternFile + #0 + Source.Size + #0 + Source.LoadedStamp + #0 + IntToHex(PtrUInt(Source.Pattern)) + #1;
+    Result := Result + Source.PatternFile + #0 + Source.Size + #0 + string.Join(#2, Source.Sizes) + #0 + Source.LoadedStamp +
+      #0 + IntToHex(PtrUInt(Source.Pattern)) + #1;
 end;
 
 function TLayout.MaterialNeeded: string;
@@ -1179,48 +1184,12 @@ begin
     Piece := TPieceObject(Node);
 end;
 
-function ClipperPaths(const Points: TVec2Array): TPathsD;
-var
-  Index: integer;
-begin
-  Result := nil;
-  SetLength(Result, 1);
-  SetLength(Result[0], Length(Points));
-  for Index := 0 to High(Points) do
-  begin
-    Result[0][Index].X := Points[Index].X;
-    Result[0][Index].Y := Points[Index].Y;
-  end;
-end;
-
-function WholeOutline(const Points: TVec2Array; const Fold: TLine2): TVec2Array;
-var
-  Mirrored: TVec2Array;
-  Joined: TPathsD;
-  Index, Best: integer;
-begin
-  Mirrored := nil;
-  SetLength(Mirrored, Length(Points));
-  for Index := 0 to High(Points) do
-    Mirrored[Index] := MirrorPoint(Points[Index], Fold.P1, Fold.P2);
-  Joined := Union(ClipperPaths(Points), ClipperPaths(Mirrored), frNonZero, OUTLINE_KEPT_DECIMALS);
-  if Length(Joined) = 0 then
-    Exit(Copy(Points));
-  Best := 0;
-  for Index := 1 to High(Joined) do
-    if Abs(Area(Joined[Index])) > Abs(Area(Joined[Best])) then
-      Best := Index;
-  Result := nil;
-  SetLength(Result, Length(Joined[Best]));
-  for Index := 0 to High(Result) do
-    Result[Index] := Vec2(Joined[Best][Index].X, Joined[Best][Index].Y);
-end;
-
 // Only what the output profile includes; with its allowance none, the seam
 // line is the cutting line, so every export, overlap check and packing agrees
 // Notes are placed upright, centred where their text's middle goes, with
-// the fields in Values (the piece's own and its size) filled in
-function PlaceShape(Piece: TPieceObject; const Placement: TPlacement; Whole: boolean; const Profile: TOutputProfile;
+// the fields in Values (the piece's own and its size) filled in.
+// Nest is as NestOutlines gives it, and is placed as one.
+function PlaceShape(Piece: TPieceObject; const Nest: TSizedOutlineArray; const Placement: TPlacement; Whole: boolean; const Profile: TOutputProfile;
   const Notes: TNoteObjectArray; const Values: TFieldValues): TPlacedPiece;
 var
   Offset: TVec2;
@@ -1279,6 +1248,18 @@ var
     SetLength(Result.Holes, Length(Result.Holes) + 1);
     Result.Holes[High(Result.Holes)].Centre := Moved(Centre);
     Result.Holes[High(Result.Holes)].Diameter := Diameter;
+  end;
+
+  // The box's top left takes in the line, turned but not yet moved
+  procedure ReachTo(const Points: TVec2Array);
+  var
+    Point: TVec2;
+  begin
+    for Point in Points do
+    begin
+      Result.Bounds.MinX := Min(Result.Bounds.MinX, Turned(Point).X);
+      Result.Bounds.MinY := Min(Result.Bounds.MinY, Turned(Point).Y);
+    end;
   end;
 
   procedure AddMark(const Stroke: TLine2);
@@ -1374,6 +1355,8 @@ var
   Stroke: TLine2;
   Mark: TNotchMark;
   Marking: TMarkingMark;
+  Sized: TSizedOutline;
+  Index: integer;
   Cut, Seam: TVec2Array;
   Note: TNoteObject;
   Box: TRect2;
@@ -1382,22 +1365,15 @@ begin
   Result := Default(TPlacedPiece);
   Opened := Whole and Piece.OnFold;
   Mirroring := False;
-  Cut := Piece.CutLine;
+  Cut := PieceCutLine(Piece, Whole, Profile);
   Seam := Piece.Outline;
-  if Profile.Allowance = apNone then
-    Cut := Seam;
   if Opened then
-  begin
-    Cut := WholeOutline(Cut, Piece.FoldLine);
     Seam := WholeOutline(Seam, Piece.FoldLine);
-  end;
   Result.Bounds.MinX := Infinity;
   Result.Bounds.MinY := Infinity;
-  for Point in Cut do
-  begin
-    Result.Bounds.MinX := Min(Result.Bounds.MinX, Turned(Point).X);
-    Result.Bounds.MinY := Min(Result.Bounds.MinY, Turned(Point).Y);
-  end;
+  ReachTo(Cut);
+  for Sized in Nest do
+    ReachTo(Sized.CutLine);
   Offset := Vec2(Placement.X - Result.Bounds.MinX, Placement.Y - Result.Bounds.MinY);
   Result.Bounds := Default(TRect2);
   Result.Bounds.MinX := Infinity;
@@ -1408,7 +1384,18 @@ begin
   // Cut on the seam line, it is not drawn again
   if (pkSeamLine in Profile.PieceMarks) and (Profile.Allowance = apKeep) then
     Result.SeamLine := MovedAll(Seam);
-  for Point in Result.CutLine do
+  Result.Outline := Result.CutLine;
+  if Length(Nest) > 0 then
+  begin
+    SetLength(Result.Sizes, Length(Nest));
+    for Index := 0 to High(Nest) do
+    begin
+      Result.Sizes[Index].Size := Nest[Index].Size;
+      Result.Sizes[Index].CutLine := MovedAll(Nest[Index].CutLine);
+    end;
+    Result.Outline := NestOutline(Result.Sizes);
+  end;
+  for Point in Result.Outline do
   begin
     Result.Bounds.MinX := Min(Result.Bounds.MinX, Point.X);
     Result.Bounds.MinY := Min(Result.Bounds.MinY, Point.Y);
@@ -1461,10 +1448,12 @@ begin
     end;
 end;
 
-// Even copies are the other side of a mirrored pair
-function TLayout.NewPlacement(const Item: TUnplacedCopy; out Placement: TPlacement; out Piece: TPieceObject): boolean;
+// Even copies are the other side of a mirrored pair. Shape is it at (0, 0),
+// without its notes.
+function TLayout.NewPlacement(const Item: TUnplacedCopy; out Placement: TPlacement; out Shape: TPlacedPiece): boolean;
 var
   Source: TPatternSource;
+  Piece: TPieceObject;
 begin
   Placement := Default(TPlacement);
   Placement.SourceId := Item.SourceId;
@@ -1472,14 +1461,16 @@ begin
   Placement.Copy := Item.Copy;
   // The item may be older than the pattern, which a reload changes
   Result := Item.CanPlace and FindPiece(Placement, Source, Piece) and (Piece.State = esValid) and (Length(Piece.CutLine) > 0);
-  if Result then
-    Placement.Flipped := Piece.Mirrored and not Piece.OnFold and not Odd(Item.Copy);
+  if not Result then
+    Exit;
+  Placement.Flipped := Piece.Mirrored and not Piece.OnFold and not Odd(Item.Copy);
+  Shape := PlaceShape(Piece, NestOutlines(Source, Piece, OpensFolds, ActiveOutputProfile), Placement, OpensFolds, ActiveOutputProfile,
+    nil, Default(TFieldValues));
 end;
 
 function TLayout.PlaceCopies(const Copies: TUnplacedCopyArray): integer;
 var
   Item: TUnplacedCopy;
-  Piece: TPieceObject;
   Placement: TPlacement;
   Shape: TPlacedPiece;
   RowX, RowY, RowHeight, RowLimit: double;
@@ -1496,9 +1487,8 @@ begin
     RowY := Max(RowY, Shape.Bounds.MaxY + SHELF_GAP);
   for Item in Copies do
   begin
-    if not NewPlacement(Item, Placement, Piece) then
+    if not NewPlacement(Item, Placement, Shape) then
       Continue;
-    Shape := PlaceShape(Piece, Placement, OpensFolds, ActiveOutputProfile, nil, Default(TFieldValues));
     if (RowX > 0) and (RowX + Shape.Bounds.MaxX - Shape.Bounds.MinX > RowLimit) then
     begin
       RowX := 0;
@@ -1522,13 +1512,11 @@ end;
 
 function TLayout.PlaceCopyAt(const Item: TUnplacedCopy; const At: TVec2; Step: double): integer;
 var
-  Piece: TPieceObject;
   Placement: TPlacement;
   Shape: TPlacedPiece;
 begin
-  if not NewPlacement(Item, Placement, Piece) then
+  if not NewPlacement(Item, Placement, Shape) then
     Exit(-1);
-  Shape := PlaceShape(Piece, Placement, OpensFolds, ActiveOutputProfile, nil, Default(TFieldValues));
   Placement.X := Max(0, Round((At.X - (Shape.Bounds.MaxX - Shape.Bounds.MinX) / 2) / Step) * Step);
   Placement.Y := Max(0, Round((At.Y - (Shape.Bounds.MaxY - Shape.Bounds.MinY) / 2) / Step) * Step);
   SetLength(Placements, Length(Placements) + 1);
@@ -1560,7 +1548,8 @@ begin
       if Assigned(Source.Measurements) then
         Values.Size := Source.Measurements.SizeName;
       Values := PieceFieldValues(Source.Pattern, Piece, Values, OpensFolds);
-      Result[Count] := PlaceShape(Piece, Placements[Index], OpensFolds, Profile, Source.Pattern.PieceNotes(Piece), Values);
+      Result[Count] := PlaceShape(Piece, NestOutlines(Source, Piece, OpensFolds, Profile), Placements[Index], OpensFolds,
+        Profile, Source.Pattern.PieceNotes(Piece), Values);
       Result[Count].Placement := Index;
       Result[Count].Caption := Source.Pattern.PieceCaption(Piece, OpensFolds);
       Result[Count].Look := Source.Pattern.PieceLook(Piece);
@@ -1636,7 +1625,7 @@ begin
   Bottom := 0;
   for Shape in PlacedPieces do
   begin
-    Used := Used + Abs(SignedArea(Shape.CutLine));
+    Used := Used + Abs(SignedArea(Shape.Outline));
     Bottom := Max(Bottom, Shape.Bounds.MaxY);
   end;
   if Output.MaterialLength > 0 then
@@ -1663,6 +1652,8 @@ end;
 function TLayout.Refusal: string;
 var
   Problem: TLayoutProblem;
+  Source: TPatternSource;
+  Nests: boolean;
 begin
   Result := '';
   for Problem in Problems do
@@ -1671,6 +1662,13 @@ begin
   // Problems leaves this out while there are no patterns
   if (FSources.Items.Count = 0) and (Length(Placements) = 0) then
     Result := Result + LineEnding + '  ' + rsLayoutNothingPlaced;
+  // Until the exports draw every size (#625), as the main size alone would pass
+  // for the nest
+  Nests := False;
+  for Source in FSources.Items do
+    Nests := Nests or (Length(Source.NestSizes) > 0);
+  if Nests then
+    Result := Result + LineEnding + '  ' + rsLayoutNestNotYet;
   if Result <> '' then
     Result := rsLayoutRefused + Result;
 end;
@@ -1746,6 +1744,16 @@ begin
   end;
 end;
 
+// Whether any size's cutting line, or what it encloses, is in the area
+function ShapeTouches(const Shape: TPlacedPiece; const Area: TRect2): boolean;
+var
+  Sized: TSizedOutline;
+begin
+  Result := PolygonTouches(Shape.CutLine, Area);
+  for Sized in Shape.Sizes do
+    Result := Result or PolygonTouches(Sized.CutLine, Area);
+end;
+
 function TLayout.Pages(const Shapes: TPlacedPieceArray; out RowCount, ColumnCount: integer): TTilePageArray;
 var
   Extent: TVec2;
@@ -1779,7 +1787,7 @@ begin
     Result[Index].Excluded := PageIsExcluded(Result[Index].Caption);
     Result[Index].Blank := True;
     for Shape in Shapes do
-      if PolygonTouches(Shape.CutLine, Result[Index].Area) then
+      if ShapeTouches(Shape, Result[Index].Area) then
       begin
         Result[Index].Blank := False;
         Break;
@@ -1836,7 +1844,7 @@ begin
   Values := FieldValues('', '');
   for NoteIndex := 0 to High(Notes) do
     for First := 0 to High(Shapes) do
-      if PolygonTouches(Shapes[First].CutLine, NoteBounds(Notes[NoteIndex], Values)) then
+      if PolygonTouches(Shapes[First].Outline, NoteBounds(Notes[NoteIndex], Values)) then
         Add(Format(rsLayoutNoteOverlap, [TextLines(Notes[NoteIndex].Text)[0], Shapes[First].Caption]), -1, NoteIndex);
   for First := 0 to High(Shapes) do
   begin
@@ -1853,7 +1861,7 @@ begin
     for Second := First + 1 to High(Shapes) do
       if (Shapes[First].Bounds.MaxX > Shapes[Second].Bounds.MinX) and (Shapes[Second].Bounds.MaxX > Shapes[First].Bounds.MinX) and
         (Shapes[First].Bounds.MaxY > Shapes[Second].Bounds.MinY) and (Shapes[Second].Bounds.MaxY > Shapes[First].Bounds.MinY) and
-        (Abs(Area(Intersect(ClipperPaths(Shapes[First].CutLine), ClipperPaths(Shapes[Second].CutLine), frNonZero))) > OVERLAP_AREA) then
+        (Abs(Area(Intersect(ClipperPaths(Shapes[First].Outline), ClipperPaths(Shapes[Second].Outline), frNonZero))) > OVERLAP_AREA) then
         Add(Format(rsLayoutOverlap, [Shapes[First].Caption, Shapes[Second].Caption]), Shapes[Second].Placement, -1);
   end;
 end;
@@ -1881,7 +1889,8 @@ var
   Profile: TMachineProfile;
   Chosen: TOutputProfile;
   Shapes: TPlacedPieceArray;
-  PlacementIndex: integer;
+  PlacementIndex, Index: integer;
+  Text: string;
 
 // About the placement PlacementIndex, -1 outside the loop over them
   procedure Add(const Text: string; Blocking: boolean);
@@ -1921,6 +1930,14 @@ begin
     begin
       Add(Format(rsLayoutSourceProblem, [ExtractFileName(Source.PatternFile), Source.LoadError]), True);
       AllRead := False;
+    end
+    else if Length(Source.NestSizes) > 0 then
+    begin
+      for Index := 0 to Source.OtherSizes.Count - 1 do
+        if not Assigned(Source.OtherSizes[Index].Pattern) then
+          Add(Format(rsLayoutSourceProblem, [ExtractFileName(Source.PatternFile), Source.OtherSizes[Index].Problem]), True);
+      if OpensFolds then
+        Add(Format(rsLayoutNestCut, [ExtractFileName(Source.PatternFile)]), True);
     end;
   for PlacementIndex := 0 to High(Placements) do
   begin
@@ -1934,7 +1951,10 @@ begin
       Continue;
     end;
     if Piece.State <> esValid then
-      Add(Format(rsLayoutPieceFailing, [ExtractFileName(Source.PatternFile), Piece.DisplayName, Piece.Message]), True);
+      Add(Format(rsLayoutPieceFailing, [ExtractFileName(Source.PatternFile), Piece.DisplayName, Piece.Message]), True)
+    else
+      for Text in NestProblems(Source, Piece) do
+        Add(Format(rsLayoutSourceProblem, [ExtractFileName(Source.PatternFile), Text]), True);
     if (Placement.Rotation mod 90) <> 0 then
       Add(Format(rsLayoutOffGrain, [ExtractFileName(Source.PatternFile), Piece.DisplayName, Placement.Rotation]), False);
     if not InMaterial(Source, Piece) then

@@ -54,6 +54,15 @@
             "description": "The size, for a size table; its first size when left out",
             "type": "string",
             "maxLength": 32
+          },
+          "sizes": {
+            "description": "The sizes each piece is drawn at, over each other as one nest, for a size table; fewer than two are a single size. `size` is then the main one, which must be listed; the middle one when left out",
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            }
           }
         },
         "required": [

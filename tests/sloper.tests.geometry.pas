@@ -54,6 +54,8 @@ type
     procedure TestLargeCirclesCrossingClose;
     procedure TestSignedAreaAndOrientation;
     procedure TestPointInPolygon;
+    procedure TestConvexHull;
+    procedure TestConvexHullOfNothing;
     procedure TestPolylineLength;
   end;
 
@@ -305,6 +307,23 @@ begin
     Rev[I] := Pts[High(Pts) - I];
   AssertNear('clockwise area', -10000, SignedArea(Rev));
   AssertTrue('clockwise', IsClockwise(Rev));
+end;
+
+procedure TTestGeometry.TestConvexHull;
+var
+  Hull: TVec2Array;
+begin
+  // A square with a dent, a point inside, one on a side and a corner twice
+  Hull := ConvexHull([Vec2(0, 0), Vec2(10, 0), Vec2(5, 3), Vec2(10, 10), Vec2(10, 5), Vec2(0, 10), Vec2(0, 0)]);
+  AssertEquals('corners', 4, Length(Hull));
+  AssertEquals('area', 100, Abs(SignedArea(Hull)), 1e-9);
+end;
+
+procedure TTestGeometry.TestConvexHullOfNothing;
+begin
+  AssertEquals('on one line', 3, Length(ConvexHull([Vec2(0, 0), Vec2(5, 5), Vec2(10, 10)])));
+  AssertEquals('two points', 2, Length(ConvexHull([Vec2(0, 0), Vec2(5, 5)])));
+  AssertEquals('none', 0, Length(ConvexHull(nil)));
 end;
 
 procedure TTestGeometry.TestPointInPolygon;

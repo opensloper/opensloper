@@ -82,7 +82,7 @@ type
   TPackItem = record
     Placement: integer;
     Width, Height: double;
-    // Its cutting line's shape, for nesting; boxes have none
+    // Its outline's shape, for nesting; boxes have none
     Shape: integer;
   end;
 
@@ -110,7 +110,7 @@ begin
   Result := First.Placement < Second.Placement;
 end;
 
-// Each piece's cutting line as it lies, its top left at 0, 0
+// Each piece's outline as it lies, its top left at 0, 0
 function ItemsFrom(Layout: TLayout; Shapes: TNestShapes): TPackItemArray;
 var
   Shape: TPlacedPiece;
@@ -125,9 +125,9 @@ begin
     Item.Width := Shape.Bounds.MaxX - Shape.Bounds.MinX;
     Item.Height := Shape.Bounds.MaxY - Shape.Bounds.MinY;
     Outline := nil;
-    SetLength(Outline, Length(Shape.CutLine));
+    SetLength(Outline, Length(Shape.Outline));
     for Index := 0 to High(Outline) do
-      Outline[Index] := Shape.CutLine[Index] - Vec2(Shape.Bounds.MinX, Shape.Bounds.MinY);
+      Outline[Index] := Shape.Outline[Index] - Vec2(Shape.Bounds.MinX, Shape.Bounds.MinY);
     Item.Shape := Shapes.Add(Outline);
     Place := Length(Result);
     while (Place > 0) and ComesFirst(Item, Result[Place - 1]) do

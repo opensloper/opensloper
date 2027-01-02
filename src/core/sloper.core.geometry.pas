@@ -133,6 +133,9 @@ function IsClockwise(const Pts: TVec2Array): boolean;
 // Non-zero winding rule; points exactly on the boundary may go either way
 function PointInPolygon(const P: TVec2; const Pts: TVec2Array): boolean;
 function PolylineLength(const Pts: TVec2Array): double;
+// The outline of a band stretched round the points, without repeated points or
+// ones along a side; the points themselves when they enclose nothing
+function ConvexHull(const Points: TVec2Array): TVec2Array;
 
 procedure SortIntersections(var Hits: TIntersectionArray);
 procedure AddIntersection(var Hits: TIntersectionArray; const P: TVec2; T1, T2: double);
@@ -511,6 +514,75 @@ begin
   First := Foot + Across;
   Second := Foot - Across;
   Result := 2;
+end;
+
+function ConvexHull(const Points: TVec2Array): TVec2Array;
+var
+  Sorted: TVec2Array;
+  Count: integer;
+
+  function ComesBefore(const First, Second: TVec2): boolean;
+  begin
+    Result := (First.X < Second.X) or ((First.X = Second.X) and (First.Y < Second.Y));
+  end;
+
+  procedure Sort(First, Last: integer);
+  var
+    Left, Right: integer;
+    Pivot, Swapped: TVec2;
+  begin
+    Left := First;
+    Right := Last;
+    Pivot := Sorted[(First + Last) div 2];
+    repeat
+      while ComesBefore(Sorted[Left], Pivot) do
+        Inc(Left);
+      while ComesBefore(Pivot, Sorted[Right]) do
+        Dec(Right);
+      if Left <= Right then
+      begin
+        Swapped := Sorted[Left];
+        Sorted[Left] := Sorted[Right];
+        Sorted[Right] := Swapped;
+        Inc(Left);
+        Dec(Right);
+      end;
+    until Left > Right;
+    if First < Right then
+      Sort(First, Right);
+    if Left < Last then
+      Sort(Left, Last);
+  end;
+
+  // Drops the points that a way round through Point leaves inside, down to Kept
+  procedure Take(const Point: TVec2; Kept: integer);
+  begin
+    while (Count > Kept) and (Cross(Result[Count - 1] - Result[Count - 2], Point - Result[Count - 2]) <= 0) do
+      Dec(Count);
+    Result[Count] := Point;
+    Inc(Count);
+  end;
+
+var
+  Index, Turn: integer;
+begin
+  if Length(Points) < 3 then
+    Exit(Copy(Points));
+  Sorted := Copy(Points);
+  Sort(0, High(Sorted));
+  Result := nil;
+  SetLength(Result, 2 * Length(Sorted));
+  Count := 0;
+  // One side from the first point to the last, then the other side back
+  for Index := 0 to High(Sorted) do
+    Take(Sorted[Index], 1);
+  Turn := Count;
+  for Index := High(Sorted) - 1 downto 0 do
+    Take(Sorted[Index], Turn);
+  // It ends where it began
+  SetLength(Result, Count - 1);
+  if Length(Result) < 3 then
+    Result := Copy(Points);
 end;
 
 function SignedArea(const Pts: TVec2Array): double;

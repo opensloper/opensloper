@@ -125,6 +125,8 @@ resourcestring
   rsFileSourceMeasurementFile = 'The measurement file, relative to the layout''s folder, with / between folders; the pattern''s own when ' +
     'left out';
   rsFileSourceSize = 'The size, for a size table; its first size when left out';
+  rsFileSourceSizes = 'The sizes each piece is drawn at, over each other as one nest, for a size table; fewer than two are a ' +
+    'single size. `size` is then the main one, which must be listed; the middle one when left out';
   rsFileLayoutOutput = 'What the layout prints on and how';
   rsFileOutputKind = 'tiled: pages taped together; large: a roll; projector: shown on the material; material: a ' +
     'sheet of material for a cutting machine';
@@ -885,6 +887,9 @@ begin
   LimitLength(FILE_PATH_MAX_LENGTH);
   M('sources[].size', mkText, rsFileSourceSize);
   LimitLength(SIZE_NAME_MAX_LENGTH);
+  M('sources[].sizes[]', mkText, rsFileSourceSizes);
+  LimitLength(SIZE_NAME_MAX_LENGTH);
+  LimitItems(SIZES_MAX_ITEMS);
   M('output', mkGroup, rsFileLayoutOutput);
   M('output.kind', mkChoice, rsFileOutputKind, 'tiled, large, projector, material');
   M('output.rollWidth', mkSize, rsFileOutputRollWidth);

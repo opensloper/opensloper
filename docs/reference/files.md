@@ -191,6 +191,7 @@ Version 1. JSON Schema, for files of this version: [layout.schema.json](schemas/
 | `sources[].pattern` | text, at most 1024 characters | yes | The pattern file, relative to the layout's folder, with / between folders |
 | `sources[].measurementFile` | text, at most 1024 characters |  | The measurement file, relative to the layout's folder, with / between folders; the pattern's own when left out |
 | `sources[].size` | text, at most 32 characters |  | The size, for a size table; its first size when left out |
+| `sources[].sizes[]` | list of at most 100 items, each text, at most 32 characters |  | The sizes each piece is drawn at, over each other as one nest, for a size table; fewer than two are a single size. `size` is then the main one, which must be listed; the middle one when left out |
 | `output` | group |  | What the layout prints on and how |
 | `output.kind` | one of: `tiled`, `large`, `projector`, `material` |  | tiled: pages taped together; large: a roll; projector: shown on the material; material: a sheet of material for a cutting machine |
 | `output.rollWidth` | number |  | The roll's width, for large |

@@ -148,9 +148,14 @@ type
     function AddPattern(const Path: string): integer;
     procedure RemovePattern(Source: TPatternSource);
     // The measurement file to use, '' for the one the pattern names; the
-    // size goes back to the file's first, as a size belongs to its file
+    // size goes back to the file's first, and a nest to one size, as sizes
+    // belong to their file
     procedure SetMeasurements(Source: TPatternSource; const MeasurementFile: string);
+    // The size to draw at; a nest's main size, which joins it when it is not
+    // one of its sizes
     procedure SetSize(Source: TPatternSource; const Size: string);
+    // As TPatternSource.ChooseSizes: a nest of two sizes or more, else one size
+    procedure SetSizes(Source: TPatternSource; const Sizes: array of string);
     // The Notes tab's edits, each one undo step. A new note goes at the left,
     // below the pieces; its index.
     function AddNote: integer;
@@ -201,6 +206,7 @@ resourcestring
   rsLayoutRemovePattern = 'Remove pattern';
   rsLayoutChangeMeasurements = 'Change measurements';
   rsLayoutChangeSize = 'Change size';
+  rsLayoutChangeSizes = 'Change sizes';
   rsLayoutTogglePage = 'Leave page out';
   rsLayoutCannotPlace = 'This piece has a problem in the pattern, so it cannot be placed yet';
 
@@ -641,6 +647,7 @@ begin
   BeginChange(rsLayoutChangeMeasurements);
   Source.MeasurementFile := MeasurementFile;
   Source.Size := '';
+  Source.Sizes := nil;
   FLayout.LoadSources;
   EndChange;
 end;
@@ -649,6 +656,16 @@ procedure TLayoutDocument.SetSize(Source: TPatternSource; const Size: string);
 begin
   BeginChange(rsLayoutChangeSize);
   Source.Size := Size;
+  if (Size <> '') and (Length(Source.Sizes) > 1) then
+    Source.ChooseSizes(Concat(Source.Sizes, [Size]));
+  FLayout.LoadSources;
+  EndChange;
+end;
+
+procedure TLayoutDocument.SetSizes(Source: TPatternSource; const Sizes: array of string);
+begin
+  BeginChange(rsLayoutChangeSizes);
+  Source.ChooseSizes(Sizes);
   FLayout.LoadSources;
   EndChange;
 end;

@@ -73,7 +73,7 @@ const
     ' "measurements": [{"key": "waist", "values": [700, null], "description": "Waist"}]}';
   FULL_LAYOUT =
     '{"format": "layout", "version": 1, "units": "mm", "name": "Skirt", "nextId": 2,' +
-    ' "sources": [{"id": 1, "pattern": "skirt.sloper", "measurementFile": "sizes.slm", "size": "38"}],' +
+    ' "sources": [{"id": 1, "pattern": "skirt.sloper", "measurementFile": "sizes.slm", "size": "38", "sizes": ["36", "38"]}],' +
     ' "output": {"kind": "material", "rollWidth": 900, "paper": "Mine", "paperWidth": 200, "paperHeight": 300,' +
     ' "margin": 5, "overlap": 8, "marks": "halfCircle", "fill": "tint", "profile": "Laser", "outputProfile": "Leather",' +
     ' "materialWidth": 600, "materialLength": 400, "allowTurns": true, "material": "Main", "excludedPages": ["A1"]},' +

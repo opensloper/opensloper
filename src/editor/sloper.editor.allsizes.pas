@@ -134,28 +134,6 @@ begin
   Result := '#' + IntToHex(Colour.Red, 2) + IntToHex(Colour.Green, 2) + IntToHex(Colour.Blue, 2);
 end;
 
-// What a failing object fails for: a blocked one waits for another, so that
-// one's message says more
-function FailureText(Node: TEvalNode): string;
-var
-  Dep, Blocker: TEvalNode;
-begin
-  while Node.State = esBlocked do
-  begin
-    Blocker := nil;
-    for Dep in Node.Deps do
-      if Dep.State <> esValid then
-      begin
-        Blocker := Dep;
-        Break;
-      end;
-    if not Assigned(Blocker) then
-      Break;
-    Node := Blocker;
-  end;
-  Result := Node.Message;
-end;
-
 { TAllSizes }
 
 constructor TAllSizes.Create(Pattern: TPattern);
