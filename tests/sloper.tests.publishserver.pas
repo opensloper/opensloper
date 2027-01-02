@@ -277,6 +277,7 @@ begin
   AssertEquals('the first placement', 0, Piece.Integers['placement']);
   AssertTrue('an outline', Piece.Arrays['cutLine'].Count >= 6);
   AssertEquals('as x, y pairs', 0, Piece.Arrays['cutLine'].Count mod 2);
+  AssertTrue('a single size', Piece.Find('nest').JSONType = jtNull);
   AssertTrue('labelled', Piece.Find('label').JSONType = jtObject);
   AssertTrue('a new layout''s information block', Scene.Arrays['titleBoxes'].Count > 0);
   AssertTrue('its lines', Scene.Objects['title'].Arrays['lines'].Count > 0);
@@ -675,11 +676,26 @@ begin
   AssertEquals('the middle one, as 8 is not among them', '12', Item.Strings['size']);
   AssertEquals('every size still offered', 5, Item.Arrays['sizes'].Count);
   AssertEquals(SHIRT + ', sizes 10–14', Item.Strings['caption']);
+  // None was placed on opening, as the pattern had no measurements yet
+  Call('publish_place_pieces', TJSONObject.Create);
+  Call('publish_scene', TJSONObject.Create);
+  Item := Answer.Arrays['pieces'].Objects[0].Objects['nest'];
+  AssertEquals('every size drawn', 3, Item.Arrays['sizes'].Count);
+  AssertTrue('round them all', Item.Arrays['outline'].Count >= 6);
+  AssertTrue('on a fold', Item.Arrays['foldEdge'].Count >= 4);
+  AssertEquals('the first solid', 0, Item.Arrays['sizes'].Objects[0].Arrays['dashes'].Count);
+  AssertTrue('the next dashed', Item.Arrays['sizes'].Objects[1].Arrays['dashes'].Count > 0);
+  AssertTrue('in colours', Item.Arrays['sizes'].Objects[0].Strings['colour'] <> Item.Arrays['sizes'].Objects[1].Strings['colour']);
+  AssertTrue('less the fold', Item.Arrays['sizes'].Objects[0].Arrays['cutRuns'].Count > 0);
+  AssertEquals('no seam lines', 0, Item.Arrays['sizes'].Objects[0].Arrays['seamLine'].Count);
   Call('publish_materials', TJSONObject.Create);
   AssertEquals('10', Answer.Arrays['needs'].Objects[0].Strings['patternSize']);
   Call('publish_set_output', TJSONObject.Create(['nestSeamLines', True]));
   AssertTrue(Answer.Booleans['nestSeamLines']);
   AssertTrue(Answer.Objects['used'].Booleans['nestSeamLines']);
+  Call('publish_scene', TJSONObject.Create);
+  Item := Answer.Arrays['pieces'].Objects[0].Objects['nest'];
+  AssertTrue('seam lines asked for', Item.Arrays['sizes'].Objects[0].Arrays['seamLine'].Count >= 6);
   SetSizes(['10', 'XL']);
   AssertEquals('no such size', RPC_REFUSED, ErrorCode);
   Call('publish_set_sizes', TJSONObject.Create(['source', 1]));

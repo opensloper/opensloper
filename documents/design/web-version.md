@@ -953,7 +953,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
 - `LayoutDocument` (`document/layoutDocument.ts`) is the open layout, as the desktop's `TLayoutDocument`.
 - The engine says which files the sources still need, by their paths from the layout. The chosen files have names only, so each is matched by name and given. A pattern found may name a measurement file, which is looked for in turn.
 - The title names the layout. The status bar has a message and the problems' count, as on the desktop, with how many stop printing. After each change the message sums up the pages, blank and left out, or the one sheet's size, or the material used (`PreviewSummary`), unless a command says what it did.
-- **The preview** (`PreviewCanvas` in `ui/previewCanvas.ts`, as `Sloper.Publish.PreviewCanvas`) is drawn with Canvas2D from `publish_scene`: the cover, the pages (blank ones grey, left-out ones crossed), the pieces with their tint, seam line, marks, lines and label, and the information block's boxes, with its text once it is large enough to read.
+- **The preview** (`PreviewCanvas` in `ui/previewCanvas.ts`, as `Sloper.Publish.PreviewCanvas`) is drawn with Canvas2D from `publish_scene`: the cover, the pages (blank ones grey, left-out ones crossed), the pieces with their tint, seam line, marks, lines and label (a nest with each size in its own colour and dashes, which the engine gives), and the information block's boxes, with its text once it is large enough to read.
 - Fit Pages, Zoom In, Zoom Out and Zoom Area are on the toolbar. The wheel zooms about the pointer, and the middle button or Space with a drag pans. A new layout is fitted.
   - Zoom Area zooms to a box dragged, in on a click, out on a Shift+click; pieces cannot be pressed while it is on. Escape or its key turns it off.
 - **Keys** come from the engine's tables (`publish_tables`, the desktop's `saPublish` shortcuts), as the design page's do:
@@ -984,9 +984,10 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
   - The patterns in the layout, each captioned with its size once one is chosen, in red when it cannot be read.
   - Add pattern… and Remove pattern. Choosing a pattern adds it with its copies in the tray, one undo step each, and says how many.
   - For the pattern chosen: its measurement file, Choose measurements…, Use the pattern's own, and its size.
+  - **Sizes…** (`ui/sizesDialog.ts`) opens the sizes of its table to tick, with All and None, as the desktop's does. Two or more are laid out as one nest, and the size then chooses the main one.
   - Files come from the browser's file picker and are given to the engine by name, as Open gives them. A pattern added may name a measurement file the layout lacks; one chosen with it is found by name, else the engine says it is missing.
-  - The edits are `TLayoutDocument`'s (`AddPattern`, `RemovePattern`, `SetMeasurements`, `SetSize`), which the desktop calls too.
-- The Materials tab (`publish/materialsTab.ts`), as the desktop's: a row for each material the patterns need, with its size, pieces and how much, then each material's notes and how the estimate is made. It only reads (`LayoutMaterialNeeds`).
+  - The edits are `TLayoutDocument`'s (`AddPattern`, `RemovePattern`, `SetMeasurements`, `SetSize`, `SetSizes`), which the desktop calls too.
+- The Materials tab (`publish/materialsTab.ts`), as the desktop's: a row for each material the patterns need, or for each size of a nest, with its size, pieces and how much, then each material's notes and how the estimate is made. It only reads (`LayoutMaterialNeeds`).
 - The Info tab (`publish/infoTab.ts`), as the desktop's Information Block tab: Show, the fields it shows, On every page and the corner.
   - The fields are greyed while the block is hidden; the corner and every page while the output is not tiled (`OutputSettingUsed`).
   - A field shown anew prints last (`TitleFieldsWith`). Each change is `TLayoutDocument.ChangeTitle`, one undo step, which the desktop calls too.
@@ -1004,7 +1005,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
 - The Output tab (`publish/outputTab.ts`), last above Problems, as on the desktop:
   - Output: tiled pages, large format, projector or material sheet, with the roll's or material's sizes and quarter turns.
   - Paper: A4, A3, Letter or a custom size, the margin, the overlap and the alignment marks.
-  - Content: the piece fill, the output profile and the material the layout is limited to.
+  - Content: the piece fill, **Seam lines in nests**, the output profile and the material the layout is limited to.
   - Export: PDF, SVG and DXF, as on the toolbar. Print joins them once the web can print.
   - Settings that do not apply to the kind of output are greyed (`OutputSettingUsed`). A number is sent once typed or stepped.
   - Each change is `TLayoutDocument.ChangeOutput`, as the desktop's: changes within a second join one undo step; pages left out are forgotten once the page grid moves; a new material or kind takes its material's size. A change leaving nothing to print on is refused, said in the status bar and put back.
@@ -1025,7 +1026,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
 | `publish_patterns` | The Patterns tab's list: each pattern's source id, caption, measurement file, whether the layout chose it, its size and sizes, and its problem |
 | `publish_add_pattern` | Adds a pattern by its path, with files for it to read; one undo step |
 | `publish_remove_pattern`, `publish_set_size` | Removes a pattern, or reads it at another size, by its source id; one undo step |
-| `publish_set_sizes` | Lays a pattern out at several sizes, as one nest, by its source id; one undo step. The page does not use it yet |
+| `publish_set_sizes` | Lays a pattern out at several sizes, as one nest, by its source id; one undo step |
 | `publish_set_measurements` | Reads a pattern with another measurement file, given with it, or its own for an empty path; one undo step |
 | `publish_add_note`, `publish_delete_note` | Adds a sheet note below the pieces, or deletes one by its index; one undo step |
 | `publish_note` | A sheet note as typed, for the Notes tab |

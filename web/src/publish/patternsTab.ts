@@ -1,14 +1,16 @@
-// The Patterns tab of the Publish app's side panel, as the desktop builds it
-// in Sloper.Publish.MainForm (BuildPatternsTab): the patterns in the layout,
-// with Add pattern… and Remove pattern; and for the one chosen, its
-// measurement file, Choose measurements…, Use the pattern's own, and its
-// size. The browser has no disk, so the files are chosen with the browser's
-// file picker and given to the engine as text, found by name as Open finds
-// them. The engine makes each change (publish_ methods), one undo step.
+// The Patterns tab of the Publish app's side panel, as the desktop builds
+// it in Sloper.Publish.MainForm (BuildPatternsTab): the patterns in the
+// layout, with Add pattern… and Remove pattern; and for the one chosen, its
+// measurement file, Choose measurements…, Use the pattern's own, its size,
+// and Sizes…, which lays it out at several sizes as one nest. The browser
+// has no disk, so the files are chosen with the browser's file picker and
+// given to the engine as text, found by name as Open finds them. The engine
+// makes each change (publish_ methods), one undo step.
 import type { LayoutDocument } from '../document/layoutDocument.ts';
 import { booleanField, numberField, recordsField, stringField, stringsField } from '../engine/replies.ts';
 import { LatestOnly } from '../ui/latestOnly.ts';
 import type { SideTabContent } from '../ui/sideTabs.ts';
+import { chooseLayoutSizes } from '../ui/sizesDialog.ts';
 import { STRINGS } from '../ui/strings.ts';
 
 export interface PatternsTabEvents {
@@ -25,6 +27,8 @@ interface ListedPattern {
   ownSet: boolean;
   size: string;
   sizes: string[];
+  // The sizes laid out over each other, empty for a single size
+  nest: string[];
   problem: string;
 }
 
@@ -77,6 +81,7 @@ export class PatternsTab implements SideTabContent {
   private readonly chooseSetButton: HTMLButtonElement;
   private readonly ownSetButton: HTMLButtonElement;
   private readonly sizeBox: HTMLSelectElement;
+  private readonly sizesButton: HTMLButtonElement;
   private readonly addPicker: HTMLInputElement;
   private readonly setPicker: HTMLInputElement;
   private readonly reads: LatestOnly<number>;
@@ -155,7 +160,13 @@ export class PatternsTab implements SideTabContent {
     const sizeCaption = document.createElement('span');
     sizeCaption.textContent = STRINGS.sourceSize;
     size.append(sizeCaption, this.sizeBox);
-    set.append(this.setName, setButtons, size, this.setPicker);
+    this.sizesButton = button(STRINGS.chooseSizes, () => {
+      this.run(this.chooseSizes());
+    });
+    const sizeButtons = document.createElement('div');
+    sizeButtons.className = 'patterns-buttons';
+    sizeButtons.append(this.sizesButton);
+    set.append(this.setName, setButtons, size, sizeButtons, this.setPicker);
     this.element.append(patterns, set);
     layoutDocument.addListener(this.listener);
     this.show();
@@ -231,6 +242,23 @@ export class PatternsTab implements SideTabContent {
     }
   }
 
+  // As the desktop's ChooseSizesClick
+  private async chooseSizes(): Promise<void> {
+    const pattern = this.current;
+    if (pattern === undefined) {
+      return;
+    }
+    const chosen = pattern.nest.length > 0 ? pattern.nest : [pattern.size];
+    const ticked = await chooseLayoutSizes(pattern.sizes, chosen);
+    // None ticked leaves a single size as it was
+    if (ticked === undefined || (ticked.length === 0 && chosen.length < 2)) {
+      return;
+    }
+    if (JSON.stringify(ticked) !== JSON.stringify(chosen)) {
+      await this.document.call('publish_set_sizes', { source: pattern.id, sizes: ticked });
+    }
+  }
+
   private async load(): Promise<void> {
     const answer = await this.document.read('publish_patterns');
     this.patterns = recordsField(answer, 'patterns').map((item) => ({
@@ -240,6 +268,7 @@ export class PatternsTab implements SideTabContent {
       ownSet: booleanField(item, 'ownSet') ?? false,
       size: stringField(item, 'size') ?? '',
       sizes: stringsField(item, 'sizes') ?? [],
+      nest: stringsField(item, 'nest') ?? [],
       problem: stringField(item, 'problem') ?? '',
     }));
     this.show();
@@ -269,7 +298,9 @@ export class PatternsTab implements SideTabContent {
     this.ownSetButton.disabled = pattern?.ownSet !== true;
     this.setName.textContent =
       pattern === undefined || pattern.measurements === '' ? STRINGS.noSet : pattern.measurements;
-    const sizes = pattern?.sizes ?? [];
+    const table = pattern?.sizes ?? [];
+    // In a nest it chooses the main size, which is one of the nest's
+    const sizes = pattern !== undefined && pattern.nest.length > 0 ? pattern.nest : table;
     this.sizeBox.replaceChildren(
       ...sizes.map((size) => {
         const option = document.createElement('option');
@@ -280,5 +311,6 @@ export class PatternsTab implements SideTabContent {
     );
     this.sizeBox.value = pattern?.size ?? '';
     this.sizeBox.disabled = sizes.length === 0;
+    this.sizesButton.disabled = table.length < 2;
   }
 }

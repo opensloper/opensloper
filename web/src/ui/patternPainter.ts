@@ -23,7 +23,7 @@ import type {
 } from '../editor/scene.ts';
 import type { SizeOutlines } from '../editor/allSizes.ts';
 import { gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
-import { styleDashes, type Preferences } from '../editor/preferences.ts';
+import { DASH_PIXELS_PER_MILLIMETRE, styleDashes, type Preferences } from '../editor/preferences.ts';
 import type { EndGrip } from '../editor/endGrips.ts';
 import type { Rect2, Vec2, ViewTransform } from '../editor/view.ts';
 import { SNAP_RING_RADIUS, snapRingHandle } from '../editor/snapRing.ts';
@@ -40,8 +40,6 @@ const GRIP_SIZE = 4;
 const HANDLE_HOVER_GROWTH = 1.5;
 // A copied point's diamond reaches this many dot radii from its centre
 const DIAMOND_SCALE = 1.6;
-// A role's dashes are this many pixels a millimetre of its pattern, at any zoom
-const DASH_PIXELS_PER_MILLIMETRE = 2.5;
 // psDash, in line widths
 const CONSTRUCTION_DASH = [3, 1];
 // psDot, for the guide to the point a snap lines up with, in pixels

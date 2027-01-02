@@ -394,7 +394,7 @@ uses
   Sloper.Core.SvgImport, Sloper.Document.MeasurementDocument, Sloper.Editor.Captions, Sloper.Editor.ContextMenu, Sloper.Editor.DeleteChoice,
   Sloper.Editor.Examples,
   Sloper.Editor.MaterialList, Sloper.Editor.ObjectList, Sloper.Editor.PropertyRows, Sloper.Editor.SelectionEdits,
-  Sloper.Editor.SuggestionGrade, Sloper.Editor.ToolEdits, Sloper.Output.DraftPNG, Sloper.Output.LayoutDocument;
+  Sloper.Editor.SuggestionGrade, Sloper.Editor.ToolEdits, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Output.LayoutDocument;
 
 function WebText: TStringArray;
 begin
@@ -539,6 +539,8 @@ begin
     Sloper.Core.IconSet.rsIconTabPatterns, Sloper.Editor.Captions.rsPatternsLabel, Sloper.API.WebText.rsAddPattern,
     Sloper.Output.LayoutDocument.rsLayoutRemovePattern, Sloper.API.WebText.rsChooseSet,
     Sloper.Editor.Captions.rsPatternSet, Sloper.Editor.Captions.rsSourceSize, Sloper.API.WebText.rsNoSet,
+    Sloper.Editor.Captions.rsChooseSizes, Sloper.Editor.Captions.rsSizesTitle, Sloper.Editor.Captions.rsSizesHelp,
+    Sloper.Editor.Captions.rsSizesAll, Sloper.Editor.Captions.rsSizesNone, Sloper.Output.Layout.rsLayoutSetAndSize,
     Sloper.API.WebText.rsSourceAdded, Sloper.Editor.Captions.rsNeedSize, Sloper.Editor.Captions.rsNeedNeeded,
     Sloper.Editor.Captions.rsNeedNothing, Sloper.API.WebText.rsNeedHow, Sloper.Core.IconSet.rsIconTabInfo,
     Sloper.Editor.Captions.rsShowTitleBlock, Sloper.Editor.Captions.rsEveryPage, Sloper.Editor.Captions.rsCorner,
@@ -560,7 +562,7 @@ begin
     Sloper.Editor.Captions.rsPaperCustom, Sloper.Editor.Captions.rsPaperWidth, Sloper.Editor.Captions.rsPaperHeight,
     Sloper.Editor.Captions.rsMargin, Sloper.Editor.Captions.rsOverlap, Sloper.Editor.Captions.rsMarks,
     Sloper.Editor.Captions.rsMarksDiamond, Sloper.API.WebText.rsMarksNone, Sloper.Editor.Captions.rsMarksHalfCircle,
-    Sloper.Editor.Captions.rsContent, Sloper.Editor.Captions.rsFill, Sloper.API.WebText.rsFillNone,
+    Sloper.Editor.Captions.rsContent, Sloper.Editor.Captions.rsNestSeamLines, Sloper.Editor.Captions.rsFill, Sloper.API.WebText.rsFillNone,
     Sloper.Editor.Captions.rsFillTint, Sloper.Editor.MaterialList.rsMaterialFillHatch,
     Sloper.Editor.Captions.rsOutputProfile, Sloper.Core.OutputProfiles.rsOutputProfileAll,
     Sloper.Editor.Captions.rsMaterialLimit, Sloper.Editor.Captions.rsMaterialAll,

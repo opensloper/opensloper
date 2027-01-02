@@ -115,8 +115,11 @@ resourcestring
     '`leader` and its `leaderStrokes`, and its `stamp` paths for a drawing; `pages`, each with its `caption`, its area and whether it is `blank` or `excluded`; `pieces`, each with '
     +
     'its `placement` index, `caption`, `fillColor` (empty when not filled), `cutLine` and `seamLine` (flat lists of ' +
-    'x, y), `marks` (flat segments), `lines` (each with flat `points` and `dashed`) and `label` (x, y), or null when ' +
-    'labels are left out; `titleBoxes`, the information block''s boxes; `title`, its `lines`, text `size`, ' +
+    'x, y), `marks` (flat segments), `lines` (each with flat `points` and `dashed`), `label` (x, y), or null when ' +
+    'labels are left out, and `nest`, null for a single size; a nest has its `outline` round every size, the `foldEdge` and ' +
+    '`marks` they share, and `sizes`, each with its `size`, `colour`, `dashes` in mm (empty for solid), `cutLine`, ' +
+    '`cutRuns` (the cutting line without the fold edge, for a fold piece), `seamLine` (empty unless shown), `marks` and ' +
+    '`lines`; `titleBoxes`, the information block''s boxes; `title`, its `lines`, text `size`, ' +
     '`lineHeight` and `padding` in mm';
   rsPublishPress = 'A press on the pages: finds the sheet note at a point of the layout, which lies over pieces, or ' +
     'else the smallest placed piece, and holds it for publish_drag. Changes nothing.';
@@ -251,7 +254,8 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Math, Sloper.Core.FileLimits, Sloper.Core.Shortcuts, Sloper.Core.OutputProfiles, Sloper.Output.MaterialNeeded,
+  Sloper.Core.SizeStyles, Sloper.Output.NestStyle, StrUtils, Math, Sloper.Core.FileLimits, Sloper.Core.Shortcuts,
+  Sloper.Core.OutputProfiles, Sloper.Output.MaterialNeeded,
   Sloper.Core.Note, Sloper.Core.Stamp, Sloper.API.Rpc,
   Sloper.API.Server, Sloper.Core.JSON, Sloper.Core.Geometry,
   Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.TextFields, Sloper.Core.PatternCheck, Sloper.Output.Layout,
@@ -540,10 +544,55 @@ begin
     ReportFloat(Area.MaxX), 'maxY', ReportFloat(Area.MaxY)]);
 end;
 
-function PieceJSON(const Shape: TPlacedPiece): TJSONObject;
+function PlacedLinesJSON(const Lines: TPlacedLineArray): TJSONArray;
 var
-  Lines: TJSONArray;
   Line: TPlacedLine;
+begin
+  Result := TJSONArray.Create;
+  for Line in Lines do
+    Result.Add(TJSONObject.Create(['points', LineToJSON(Line.Points), 'dashed', ROLE_DASHES[Line.Role][0] > 0]));
+end;
+
+// A nest's sizes, each in the colour and dashes it prints with
+function NestJSON(const Shape: TPlacedPiece; const Key: TStringArray; SeamLines: boolean): TJSONObject;
+var
+  Sizes, Dashes, Cuts: TJSONArray;
+  Item: TJSONObject;
+  Sized: TPlacedSize;
+  Run: TVec2Array;
+  Dash: double;
+  Place: integer;
+begin
+  Sizes := TJSONArray.Create;
+  Result := TJSONObject.Create(['outline', LineToJSON(Shape.Outline), 'foldEdge', LineToJSON(Shape.FoldEdge), 'marks',
+    SegmentsToJSON(Shape.CommonMarks), 'sizes', Sizes]);
+  for Sized in Shape.Sizes do
+  begin
+    Place := KeyPlace(Key, Sized.Size);
+    Item := TJSONObject.Create(['size', Sized.Size, 'colour', SizeColourText(SizeColour(Place, Length(Key)))]);
+    Sizes.Add(Item);
+    Dashes := TJSONArray.Create;
+    Item.Add('dashes', Dashes);
+    for Dash in SizeDashes(Place) do
+      if Dash > 0 then
+        Dashes.Add(ReportFloat(Dash));
+    // Without its fold edge, which the sizes share
+    Cuts := TJSONArray.Create;
+    Item.Add('cutRuns', Cuts);
+    for Run in Sized.CutRuns do
+      Cuts.Add(LineToJSON(Run));
+    Item.Add('cutLine', LineToJSON(Sized.CutLine));
+    if SeamLines then
+      Item.Add('seamLine', LineToJSON(Sized.SeamLine))
+    else
+      Item.Add('seamLine', TJSONArray.Create);
+    Item.Add('marks', SegmentsToJSON(Sized.Marks));
+    Item.Add('lines', PlacedLinesJSON(Sized.Lines));
+  end;
+end;
+
+// Key is the layout's sizes in their order, empty without a nest
+function PieceJSON(const Shape: TPlacedPiece; const Key: TStringArray; SeamLines: boolean): TJSONObject;
 begin
   Result := TJSONObject.Create(['placement', Shape.Placement, 'caption', Shape.Caption]);
   if Shape.Look.Filled then
@@ -553,10 +602,11 @@ begin
   Result.Add('cutLine', LineToJSON(Shape.CutLine));
   Result.Add('seamLine', LineToJSON(Shape.SeamLine));
   Result.Add('marks', SegmentsToJSON(Shape.Marks));
-  Lines := TJSONArray.Create;
-  Result.Add('lines', Lines);
-  for Line in Shape.Lines do
-    Lines.Add(TJSONObject.Create(['points', LineToJSON(Line.Points), 'dashed', ROLE_DASHES[Line.Role][0] > 0]));
+  Result.Add('lines', PlacedLinesJSON(Shape.Lines));
+  if Length(Shape.Sizes) > 0 then
+    Result.Add('nest', NestJSON(Shape, Key, SeamLines))
+  else
+    Result.Add('nest', TJSONNull.Create);
   if Shape.ShowLabel then
     Result.Add('label', TJSONObject.Create(['x', ReportFloat(Shape.LabelAt.X), 'y', ReportFloat(Shape.LabelAt.Y)]))
   else
@@ -634,8 +684,10 @@ var
   Tiled: boolean;
   Text: string;
   Note: TSheetNote;
+  Key: TStringArray;
 begin
   Layout := FDocument.Layout;
+  Key := NestKey(Layout);
   Shapes := Layout.PlacedPieces;
   Pages := Layout.Pages(Shapes, Rows, Columns);
   Values := Layout.FieldValues('', '');
@@ -659,7 +711,7 @@ begin
     List := TJSONArray.Create;
     Answer.Add('pieces', List);
     for Shape in Shapes do
-      List.Add(PieceJSON(Shape));
+      List.Add(PieceJSON(Shape, Key, Layout.Output.NestSeamLines));
     List := TJSONArray.Create;
     Answer.Add('notes', List);
     for Index := 0 to High(Layout.Notes) do

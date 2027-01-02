@@ -15,7 +15,7 @@ Changed, Fixed and Removed under each version.
 
 - **View → All Sizes**, or the All Sizes button in the web Design app, draws the pattern at every size of its size table behind the size you work on, each in its own colour, so you can check how it grades. The Problems tab then also lists the pieces that fail at another size (#625).
 - A piece can name one point that its sizes line up at, under **Align sizes at** in its properties. Without one they lie as drafted. A piece on a fold always lines up along its fold (#625).
-- The desktop Publish app can print several sizes over each other, as one nest. Choose them with **Sizes…** in the Patterns tab. Each size has its own dashes, colour and name along its cutting line, and a key lists them. The PDF has a layer for each size, SVG a group and DXF-AAMA a block. **Seam lines in nests**, in the Output tab, shows their seam lines too (#625).
+- The Publish app, on the desktop and the web, can print several sizes over each other, as one nest. Choose them with **Sizes…** in the Patterns tab. Each size has its own dashes, colour and name along its cutting line, and a key lists them. The PDF has a layer for each size, SVG a group and DXF-AAMA a block. **Seam lines in nests**, in the Output tab, shows their seam lines too (#625).
 - With a nest, the Materials tab, the `{materialneeded}` field and `opensloper-cli materials` give the amount for each size (#625).
 - `opensloper-cli layout` has `--sizes`, with a list such as `8,10,12`, or `all` (#625).
 

@@ -31,6 +31,7 @@ Agreed, but not built.
 **Publish app**
 
 - **True-shape material needed**: the estimate still packs bounding boxes; nesting needs its fold halves and mirrored pairs as shapes.
+- **Line styles of sizes in Preferences**: the dashes, colour and line width of each size in a nest, if anyone needs others. Built in until then (`Sloper.Core.SizeStyles`).
 - **Raising the publish window on Wayland** (#59), which needs an `xdg-activation` token Qt 5 cannot use.
 
 **Drape app**

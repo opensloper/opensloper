@@ -44,6 +44,9 @@ const PEN_DASHES: Readonly<Record<Exclude<RoleDash, 'default'>, readonly number[
   dashDot: [3, 1, 1, 1],
 };
 
+// A role's or size's dashes are this many pixels a millimetre of its pattern, at any zoom
+export const DASH_PIXELS_PER_MILLIMETRE = 2.5;
+
 // The dashes for a style the user chose, in pixels for a line Width wide;
 // undefined for 'default', which keeps the role's own
 export function styleDashes(dash: RoleDash, width: number): number[] | undefined {
