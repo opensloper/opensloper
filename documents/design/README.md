@@ -15,6 +15,7 @@ The design of OpenSloper and the reasons behind it, a file per app and the Autom
 | [Claude through a host](claude-through-a-host.md) | The Claude tab in the web apps, and Claude through a host in the desktop apps: the host's API, the conversation in steps, Continue |
 | [Backups](backups.md) | Backups in the desktop apps: earlier versions of files, and work not saved, offered after a crash |
 | [Importing Seamly2D patterns](seamly-import.md) | The import of `.sm2d` and `.val` patterns: how tools, formulas, names, measurements and pieces map to ours |
+| [Multi-size output](multi-size.md) | The planned nests: every size of a pattern on the canvas to check its grading, and over each other on one sheet |
 | [Data standards](data-standards.md) | Standards every file meets: limits on text, lists and file size, and checking one file on its own |
 | [Open items](open-items.md) | Roadmap, to do, open questions and future ideas |
 
