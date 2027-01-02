@@ -173,6 +173,8 @@ type
     ShowProblems: boolean;
     // Dependency arrows also go to what reads an object
     ShowDependents: boolean;
+    // The design canvas draws the pattern at every size of its size table
+    ShowAllSizes: boolean;
     // The width of the Materials dialog's list, at 96 pixels per inch; 0 for the default
     MaterialDialogSplit: integer;
     // Besides the built-in Standard
@@ -379,6 +381,7 @@ begin
   ShowPieceFills := True;
   ShowProblems := True;
   ShowDependents := False;
+  ShowAllSizes := False;
   MaterialDialogSplit := 0;
   Preferences := DefaultPreferences;
   MachineProfiles := nil;
@@ -667,6 +670,7 @@ begin
     Obj.Add('showPieceFills', ShowPieceFills);
     Obj.Add('showProblems', ShowProblems);
     Obj.Add('showDependents', ShowDependents);
+    Obj.Add('showAllSizes', ShowAllSizes);
     if TourHintClosed then
       Obj.Add('tourHintClosed', True);
     if TourSpeed <> TOUR_SPEED_DEFAULT then
@@ -767,6 +771,8 @@ begin
       TourSpeed := Max(TOUR_SPEED_MIN, Min(Split, TOUR_SPEED_MAX));
     if GetJSONBoolean(Obj, 'showDependents', Shown) then
       ShowDependents := Shown;
+    if GetJSONBoolean(Obj, 'showAllSizes', Shown) then
+      ShowAllSizes := Shown;
     if GetJSONInteger(Obj, 'materialDialogSplit', Split) and (Split > 0) then
       MaterialDialogSplit := Split;
     ReadPreferences(Obj, Preferences);

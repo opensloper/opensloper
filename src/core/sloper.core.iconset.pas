@@ -56,6 +56,8 @@ type
     aiProblems,
     // Dependency arrows to what reads an object
     aiDependents,
+    // The pattern at every size
+    aiAllSizes,
     // The side panel's tabs, those the commands above do not already give
     aiPropertiesTab, aiObjectsTab, aiGarmentTab, aiVariablesTab, aiLinesTab, aiMaterialsTab,
     aiPatternsTab, aiPiecesTab, aiInfoTab, aiClaudeTab, aiFeaturesTab, aiFitMap, aiCloudTab, aiExamplesTab, aiBodyTab);
@@ -78,7 +80,7 @@ const
     'eye-off', 'eye', 'focus-2', 'stack-front', 'stack-back', 'lock', 'lock-open',
     'wand',
     'arrow-narrow-right', 'arrow-narrow-left',
-    'alert-triangle', 'sitemap',
+    'alert-triangle', 'sitemap', 'layers-intersect',
     'adjustments-horizontal', 'list-tree', 'shirt', 'variable', 'brush', 'texture',
     'files', 'puzzle', 'id-badge', 'message-question', 'components', 'gauge', 'cloud', 'folders', 'man');
 
@@ -167,6 +169,7 @@ resourcestring
   rsIconSendToBack = 'Send to Back';
   rsIconProblems = 'Problems';
   rsIconDependents = 'Dependents';
+  rsIconAllSizes = 'All Sizes';
   rsIconSelect = 'Select';
   rsIconZoom = 'Zoom';
   rsIconPoint = 'Point';
@@ -301,6 +304,7 @@ resourcestring
   rsIconTabPublishProblemsText = 'What stops the layout printing, and the warnings; choose one to select its piece or note';
   rsIconProblemsText = 'Mark the objects with problems on the canvas; pointing at one says what is wrong';
   rsIconDependentsText = 'Arrows from the hovered or selected object also go to what reads it, not only to what it reads';
+  rsIconAllSizesText = 'Draw the pattern at every size of its size table behind the size you work on, to check its grading';
   rsIconSelectText = 'Select points, edges and pieces; drag to move points';
   rsIconZoomText = 'Zoom in a step; Shift and click zooms out, and dragging a box zooms to it';
   rsIconPointText = 'Add a point';
@@ -527,6 +531,7 @@ begin
   Add(aiSendToBack, rsIconSendToBack, rsIconSendToBackText);
   Add(aiProblems, rsIconProblems, rsIconProblemsText);
   Add(aiDependents, rsIconDependents, rsIconDependentsText);
+  Add(aiAllSizes, rsIconAllSizes, rsIconAllSizesText);
   Add(aiFitMap, rsIconFitMap, rsIconFitMapText);
   // On the menu only, as on the toolbar they would look like the Line and
   // Curve tools and the two offsets

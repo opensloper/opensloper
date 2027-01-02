@@ -31,19 +31,24 @@ uses
 type
   // A piece as wide as @wide and 200 high, its left edge at @left, drafted at
   // sizes S, M and L: 80, 100 and 120 wide, from 0, 10 and 20. M is shown.
-  TTestSizedPatterns = class(TPatternTestCase)
-  private
+  TSizedPatternTestCase = class(TPatternTestCase)
+  protected
     FSet: TMeasurementSet;
     FPiece: TPieceObject;
-    FSized: TSizedPatterns;
     procedure AddMeasurement(const Key: string; const Values: array of double);
     // The piece with corners at these formulas, clockwise from the top left
     procedure DraftPiece(const Xs, Ys: array of string);
+    procedure SetUp; override;
+    procedure TearDown; override;
+  end;
+
+  TTestSizedPatterns = class(TSizedPatternTestCase)
+  private
+    FSized: TSizedPatterns;
     // FSized, made of every size as the pattern is now
     procedure MakeSized;
     procedure AssertOffset(const Msg: string; Index: integer; X, Y: double);
   protected
-    procedure SetUp; override;
     procedure TearDown; override;
   published
     procedure TestPatternSizes;
@@ -75,7 +80,7 @@ const
   LARGE = 2;
   SCALE = 1.1;
 
-procedure TTestSizedPatterns.SetUp;
+procedure TSizedPatternTestCase.SetUp;
 begin
   inherited SetUp;
   FSet := TMeasurementSet.Create;
@@ -88,14 +93,13 @@ begin
   FPattern.Measurements := FSet;
 end;
 
-procedure TTestSizedPatterns.TearDown;
+procedure TSizedPatternTestCase.TearDown;
 begin
-  FreeAndNil(FSized);
   inherited TearDown;
   FreeAndNil(FSet);
 end;
 
-procedure TTestSizedPatterns.AddMeasurement(const Key: string; const Values: array of double);
+procedure TSizedPatternTestCase.AddMeasurement(const Key: string; const Values: array of double);
 var
   Added: TMeasurement;
   Index: integer;
@@ -105,7 +109,7 @@ begin
     Added.SetValueFor(Index, Values[Index]);
 end;
 
-procedure TTestSizedPatterns.DraftPiece(const Xs, Ys: array of string);
+procedure TSizedPatternTestCase.DraftPiece(const Xs, Ys: array of string);
 var
   Path: TPiecePath;
   Corners: array of string;
@@ -122,6 +126,12 @@ begin
   FPiece := TPieceObject(Check(FPattern.AddPiece('Front', Path, '10')));
   FPattern.Evaluate;
   AssertTrue(FPiece.Message, FPiece.State = esValid);
+end;
+
+procedure TTestSizedPatterns.TearDown;
+begin
+  FreeAndNil(FSized);
+  inherited TearDown;
 end;
 
 procedure TTestSizedPatterns.MakeSized;

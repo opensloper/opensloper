@@ -125,6 +125,9 @@ with, and of the points and edges the formula suggestions in view name, All
 shows every name, and None hides them. Hold ++n++ to see every name
 for a moment.
 
+View → All Sizes draws the pattern at every size of its size table behind the
+one you work on (see [See every size](../measure/in-design.md#see-every-size)).
+
 View → Fit Map colours the pieces by how they fitted when the pattern's own
 drape was last draped in Blender: Stretch or Ease (see
 [The fit on the pattern](../drape/blender.md#the-fit-on-the-pattern)).

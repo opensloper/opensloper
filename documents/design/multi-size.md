@@ -69,11 +69,12 @@ Each size is moved, never turned or scaled. So one size cut from a nest is the s
 - **Looks:** thin lines, in colours that run from the first size to the last. A small key in the canvas's corner names them. The selected size keeps its usual look.
 - **Only to look at.** The other sizes cannot be hovered, selected or snapped to. Zoom to Fit takes them in. Export Draft SVG leaves them out.
 - **Off** without a size table of two or more sizes. The command is then disabled.
-- **While dragging,** the other sizes stay as they were, and are worked out again on release. Evaluating every copy for each movement of the pointer would be too slow.
-- **Problems:** while it is on, the Problems tab also lists each piece that fails at another size, with the size's name. Selecting the problem selects the piece.
+- **While dragging,** the other sizes stay as they were. They are worked out again a fifth of a second after the last change: five sizes of the T-shirt take a few tenths of a second, too slow for each movement of the pointer, of the test slider or of a nudge. Switching the command on and Zoom to Fit do not wait.
+- **Problems:** while it is on, the Problems tab also lists each piece that fails at another size, with the size's name. Selecting the problem selects the piece. A piece that waits for something else gives that object's reason. A fold that runs another way at some size is listed too, as the sizes then do not line up.
+- **With the piece:** hiding or isolating a piece does the same to its other sizes. A piece that fails at the selected size has nothing to line up with, so its other sizes are drawn as drafted.
 - The choice is kept as the other View choices are: in the desktop's settings (`showAllSizes`), and for the session on the web.
 
-The outlines come from `src/editor`, so both editors draw the same. The web gets them from `editor_all_sizes`, asked for only when the pattern, its measurements or the choice changes.
+The outlines come from `TAllSizes` in `Sloper.Editor.AllSizes`, so both editors draw the same. The web gets them from `editor_all_sizes`, asked for only when the pattern, its measurements or the choice changes.
 
 ## Nests in a layout
 
@@ -204,7 +205,7 @@ One pull request each:
 
 1. This design (built).
 2. `Sloper.Core.SizedPatterns`, taken from `TGradeCheck`, and lining the sizes up, with `alignPoint` in the pattern file and the piece's properties (built).
-3. All Sizes in the desktop Design app.
+3. All Sizes in the desktop Design app (built).
 4. All Sizes in the web Design app.
 5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems.
 6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks.

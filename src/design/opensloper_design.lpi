@@ -147,6 +147,11 @@
         <UnitName Value="Sloper.Core.SizedPatterns"/>
       </Unit>
       <Unit>
+        <Filename Value="../editor/sloper.editor.allsizes.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.AllSizes"/>
+      </Unit>
+      <Unit>
         <Filename Value="../core/sloper.core.seam.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Core.Seam"/>

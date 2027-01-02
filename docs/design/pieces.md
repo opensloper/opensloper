@@ -85,6 +85,13 @@ turned over, as for a left and a right. **Fold** puts a piece on the fold of
 one of its straight edges: that edge has no allowance and shows a fold mark,
 and the label reads *Front, cut 1 on fold*.
 
+## Lining up the sizes
+
+**Align sizes at** chooses a point that every size of the piece shares when
+[every size is drawn](../measure/in-design.md#see-every-size). Without one the
+sizes lie as they are drafted. A piece on a fold always lines up along its
+fold; a point then only moves the sizes along it.
+
 ## Material
 
 Each piece is cut from a material, which gives it its colour on screen and puts

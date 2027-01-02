@@ -26,7 +26,7 @@ unit Sloper.Core.PatternCheck;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Core.EvalTypes, Sloper.Core.Names, Sloper.Core.Pattern;
+  SysUtils, fpjson, Sloper.Core.EvalTypes, Sloper.Core.Names, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
   // A problem in plain words, and the object it is about
@@ -56,6 +56,9 @@ function StateName(State: TEvalState): string;
 function PatternProblems(Pattern: TPattern; out BlockedCount: integer): TStringArray;
 // The same problems, each with the key of the object it is about
 function PatternProblemList(Pattern: TPattern; out BlockedCount: integer): TPatternProblemArray;
+// The outline edges no piece uses, that have been worked out. An edge split
+// into outline parts is left out, as piece detection uses the parts.
+function LooseOutlineEdges(Pattern: TPattern): TEdgeObjectArray;
 // Every variable's value and every object's position (points), length (edges)
 // areas and perimeter (pieces), or side lengths (seams), with its state; failing ones have a message instead of values.
 // PatternName and MeasurementName are written as given. The caller frees it.
@@ -84,7 +87,7 @@ implementation
 
 uses
   Classes, Math, Generics.Collections, Sloper.Core.JSON, Sloper.Core.Evaluator, Sloper.Core.PatternFile, Sloper.Core.Variables,
-  Sloper.Core.Draft, Sloper.Core.Geometry,
+  Sloper.Core.Geometry,
   Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Note, Sloper.Core.Materials, Sloper.Core.Units;
 
 const
@@ -186,10 +189,7 @@ begin
   end;
 end;
 
-// Outline edges no piece uses, once there is a piece: drawn as outline but
-// left out, often by a piece made before the edge was added. An edge split
-// into outline parts is skipped, as piece detection skips it for them.
-procedure AddOutlineEdgeProblems(Pattern: TPattern; var Problems: TPatternProblemArray);
+function LooseOutlineEdges(Pattern: TPattern): TEdgeObjectArray;
 var
   Index: integer;
   Used: specialize THashSet<string>;
@@ -197,8 +197,7 @@ var
   Entry: TPieceEdge;
   Edge: TEdgeObject;
 begin
-  if Length(Pattern.PieceList) = 0 then
-    Exit;
+  Result := nil;
   Used := specialize THashSet<string>.Create;
   try
     for Index := 0 to Pattern.ObjectCount - 1 do
@@ -217,11 +216,23 @@ begin
       begin
         Edge := TEdgeObject(Pattern.Objects[Index]);
         if (Edge.Role = erOutline) and (Edge.State = esValid) and not Used.Contains(Edge.Key) then
-          AddProblem(Problems, Edge.Key, Format(rsCheckOutlineLoose, [Edge.DisplayName]));
+          Insert(Edge, Result, Length(Result));
       end;
   finally
     FreeAndNil(Used);
   end;
+end;
+
+// Once there is a piece: drawn as outline but left out, often by a piece made
+// before the edge was added
+procedure AddOutlineEdgeProblems(Pattern: TPattern; var Problems: TPatternProblemArray);
+var
+  Edge: TEdgeObject;
+begin
+  if Length(Pattern.PieceList) = 0 then
+    Exit;
+  for Edge in LooseOutlineEdges(Pattern) do
+    AddProblem(Problems, Edge.Key, Format(rsCheckOutlineLoose, [Edge.DisplayName]));
 end;
 
 // Each valid piece on a material with a size, measured as it is cut (see
