@@ -32,7 +32,7 @@ interface
 uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
-  Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
+  Sloper.Editor.SuggestionGrade, Sloper.Editor.AllSizes, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
   Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert, Sloper.API.TourSession, Sloper.Core.Settings;
 
 type
@@ -75,6 +75,8 @@ type
     // changes only by a drag, as making it copies the pattern for every size
     FGrade: TGradeCheck;
     FGradeKey, FGradeField: string;
+    // The pattern at every size, kept until it or its measurements change
+    FAllSizes: TAllSizes;
     // Keeps the Garment tab's pieces, so only those that changed are built again
     FGarment: TGarmentBuilder;
     FPublish: TPublishApiServer;
@@ -88,6 +90,7 @@ type
     function DoGarment(Params: TJSONObject): TJSONData;
     function DoGarmentMarks(Params: TJSONObject): TJSONData;
     function DoProblems: TJSONData;
+    function DoAllSizes: TJSONData;
     // The grade check for the object's field, made again when out of date
     function GradeFor(Node: TEvalNode; const FieldName: string): TGradeCheck;
     function DoTipTo(Params: TJSONObject): TJSONData;
@@ -215,6 +218,7 @@ resourcestring
   rsEditorTolerance = 'How far a curve''s polyline may stray from it, in mm; default 0.1';
   rsEditorSceneReturns = '`unit`, the pattern''s unit (mm, cm or in), which the rulers and grid count in; ' +
     '`isolated`, the piece shown alone or null; `annotations`, whether notes show; `hiddenPieces`, how many are hidden; ' +
+    '`otherSizes`, whether its size table has two sizes or more; ' +
     '`pieces`, each with `id`, `name`, `state`, ' +
     '`locked`, `dimmed`, `fill` (none, tint or hatch), `fillColor` (#RRGGBB) and `hatchAngle` (degrees), ' +
     'its own or its material''s, its `cutLine`, `marks` (grainline, fold and marking strokes) and ' +
@@ -621,6 +625,13 @@ resourcestring
   rsEditorProblemsReturns = '`problems`, each with `text` and `kind`: object (with its `id`, on the canvas or a seam), ' +
     'variable (its `id`), measurement (its `key`) or none; and `blocked`, how many objects fail only because ' +
     'others do, which are counted rather than listed';
+  rsEditorAllSizes = 'The pattern at every size of its size table, lined up with the size shown, as the desktop''s ' +
+    'View > All Sizes draws it behind the pattern. During a drag it is as before the drag.';
+  rsEditorAllSizesReturns = '`sizes`, in the table''s order and none without two or more, each with `size`, its name, `colour` ' +
+    '(#RRGGBB), `shown`, true for the size the pattern is shown at, which has no lines here, and `lines`: each piece''s ' +
+    'seam line and cutting line and the outline edges in no piece, hidden ones left out, each with the `id` of its ' +
+    'piece or edge, `closed`, `dimmed` and `line`, a flat list x, y, x, y in mm; and `problems`, as editor_problems ' +
+    'gives them, the pieces that fail at another size';
   rsEditorGarmentMarks = 'What the Garment tab marks for a selection: selected pieces are outlined, and a selected ' +
     'seam marked on both its sides, with the stitch line of a dart it closes.';
   rsEditorGarmentSelection = 'The canvas''s selection, by ID; any gone since are left out';
@@ -1030,6 +1041,7 @@ begin
     AddApiParam(Built, 'fileName', apText, False, rsEditorFileName);
     AddApiMethod(Built, 'editor_materials', rsEditorMaterials, rsEditorMaterialsReturns, True);
     AddApiMethod(Built, 'editor_problems', rsEditorProblems, rsEditorProblemsReturns, True);
+    AddApiMethod(Built, 'editor_all_sizes', rsEditorAllSizes, rsEditorAllSizesReturns, True);
     AddApiMethod(Built, 'editor_garment', rsEditorGarment, rsEditorGarmentReturns, True);
     AddApiParam(Built, 'material', apText, False, rsEditorGarmentMaterial);
     AddApiMethod(Built, 'editor_garment_marks', rsEditorGarmentMarks, rsEditorGarmentMarksReturns, True);
@@ -1349,6 +1361,7 @@ begin
       Scene.Add('isolated', TJSONNull.Create);
     Scene.Add('annotations', not Pattern.View.HideAnnotations);
     Scene.Add('hiddenPieces', Pattern.HiddenPieceCount);
+    Scene.Add('otherSizes', HasOtherSizes(Pattern));
 
     List := TJSONArray.Create;
     Scene.Add('pieces', List);
@@ -2672,42 +2685,81 @@ begin
     'notes', TextsToJSON(Scene.Notes), 'materials', Materials, 'material', Shown]);
 end;
 
+// A problem in words, with what it is about
+function ProblemToJSON(Pattern: TPattern; const Problem: TPatternProblem): TJSONObject;
+var
+  Node: TEvalNode;
+begin
+  Result := TJSONObject.Create(['text', Problem.Text]);
+  Node := nil;
+  if Problem.Key <> '' then
+    Node := Pattern.FindNode(Problem.Key);
+  if Node is TMeasurementNode then
+  begin
+    Result.Add('kind', 'measurement');
+    // Its key without the @ formulas put before it
+    Result.Add('key', Copy(Node.Key, 2, Length(Node.Key) - 1));
+  end
+  else if Node is TVariable then
+  begin
+    Result.Add('kind', 'variable');
+    Result.Add('id', KeyToJSON(Node.Key));
+  end
+  else if Assigned(Node) then
+  begin
+    Result.Add('kind', 'object');
+    Result.Add('id', KeyToJSON(Node.Key));
+  end
+  else
+    Result.Add('kind', 'none');
+end;
+
 function TEditorApiServer.DoProblems: TJSONData;
 var
   List: TJSONArray;
-  Item: TJSONObject;
   Problem: TPatternProblem;
-  Node: TEvalNode;
   BlockedCount: integer;
 begin
   List := TJSONArray.Create;
   for Problem in PatternProblemList(Document.Pattern, BlockedCount) do
-  begin
-    Item := TJSONObject.Create(['text', Problem.Text]);
-    Node := nil;
-    if Problem.Key <> '' then
-      Node := Document.Pattern.FindNode(Problem.Key);
-    if Node is TMeasurementNode then
-    begin
-      Item.Add('kind', 'measurement');
-      // Its key without the @ formulas put before it
-      Item.Add('key', Copy(Node.Key, 2, Length(Node.Key) - 1));
-    end
-    else if Node is TVariable then
-    begin
-      Item.Add('kind', 'variable');
-      Item.Add('id', KeyToJSON(Node.Key));
-    end
-    else if Assigned(Node) then
-    begin
-      Item.Add('kind', 'object');
-      Item.Add('id', KeyToJSON(Node.Key));
-    end
-    else
-      Item.Add('kind', 'none');
-    List.Add(Item);
-  end;
+    List.Add(ProblemToJSON(Document.Pattern, Problem));
   Result := TJSONObject.Create(['problems', List, 'blocked', BlockedCount]);
+end;
+
+// Worked out once for each change of the pattern or its measurements, so that
+// asking again after a piece is hidden or isolated is quick
+function TEditorApiServer.DoAllSizes: TJSONData;
+var
+  Pattern: TPattern;
+  Sizes, Lines, Problems: TJSONArray;
+  Sized: TSizeOutlines;
+  Line: TSizeLine;
+  Node: TEvalNode;
+  Problem: TPatternProblem;
+begin
+  Pattern := Document.Pattern;
+  Sizes := TJSONArray.Create;
+  Problems := TJSONArray.Create;
+  Result := TJSONObject.Create(['sizes', Sizes, 'problems', Problems]);
+  // Never made during a drag, as it copies the pattern for each size
+  if not Assigned(FAllSizes) and not Document.ChangeOpen then
+    FAllSizes := TAllSizes.Create(Pattern);
+  if not Assigned(FAllSizes) then
+    Exit;
+  for Sized in FAllSizes.Sizes do
+  begin
+    Lines := TJSONArray.Create;
+    for Line in Sized.Lines do
+    begin
+      Node := Pattern.FindNode(Line.Key);
+      if (Node is TDraftObject) and not Pattern.IsHidden(TDraftObject(Node)) then
+        Lines.Add(TJSONObject.Create(['id', KeyToJSON(Line.Key), 'closed', Line.Closed, 'dimmed', Pattern.IsDimmed(TDraftObject(Node)),
+          'line', LineToJSON(Line.Points)]));
+    end;
+    Sizes.Add(TJSONObject.Create(['size', Sized.Size, 'colour', SizeColourText(Sized.Colour), 'shown', Sized.Shown, 'lines', Lines]));
+  end;
+  for Problem in FAllSizes.Problems do
+    Problems.Add(ProblemToJSON(Pattern, Problem));
 end;
 
 function TEditorApiServer.DoGarmentMarks(Params: TJSONObject): TJSONData;
@@ -2996,6 +3048,7 @@ begin
   FreeAndNil(FSelectionDrag);
   FreeAndNil(FPending);
   FreeAndNil(FGrade);
+  FreeAndNil(FAllSizes);
   FreeAndNil(FGarment);
   FreeAndNil(FMeasurements);
   FreeAndNil(FPublish);
@@ -3010,7 +3063,10 @@ begin
     Inc(FSaveRevision);
   // A drag changes only the field's own object, which no candidate reads
   if (Changes * [dcPattern, dcObjectsReplaced, dcMeasurements] <> []) and not ADocument.ChangeOpen then
+  begin
     FreeAndNil(FGrade);
+    FreeAndNil(FAllSizes);
+  end;
 end;
 
 function TEditorApiServer.DoChanges: TJSONData;
@@ -4125,6 +4181,7 @@ begin
     'editor_print': Result := DoPrint(Params);
     'editor_materials': Result := DoMaterials;
     'editor_problems': Result := DoProblems;
+    'editor_all_sizes': Result := DoAllSizes;
     'editor_garment': Result := DoGarment(Params);
     'editor_garment_marks': Result := DoGarmentMarks(Params);
     'editor_material': Result := DoMaterial(Params);

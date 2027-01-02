@@ -13,7 +13,7 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
-- **View → All Sizes** in the desktop Design app draws the pattern at every size of its size table behind the size you work on, each in its own colour, so you can check how it grades. The Problems tab then also lists the pieces that fail at another size (#625).
+- **View → All Sizes**, or the All Sizes button in the web Design app, draws the pattern at every size of its size table behind the size you work on, each in its own colour, so you can check how it grades. The Problems tab then also lists the pieces that fail at another size (#625).
 - A piece can name one point that its sizes line up at, under **Align sizes at** in its properties. Without one they lie as drafted. A piece on a fold always lines up along its fold (#625).
 
 ## 0.17.0 — 2027-01-01

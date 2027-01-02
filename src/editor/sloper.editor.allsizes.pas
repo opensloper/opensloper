@@ -83,6 +83,8 @@ function HasOtherSizes(Pattern: TPattern): boolean;
 // The colour of size Index of Count: from purple for the first, through
 // green, to orange for the last
 function SizeColour(Index, Count: integer): TSizeColour;
+// As #RRGGBB, for the web
+function SizeColourText(const Colour: TSizeColour): string;
 
 resourcestring
   rsAllSizesPieceFails = '%s at size %s: %s';
@@ -125,6 +127,11 @@ begin
   Result.Red := Mixed(RAMP_COLOURS[First].Red, RAMP_COLOURS[First + 1].Red);
   Result.Green := Mixed(RAMP_COLOURS[First].Green, RAMP_COLOURS[First + 1].Green);
   Result.Blue := Mixed(RAMP_COLOURS[First].Blue, RAMP_COLOURS[First + 1].Blue);
+end;
+
+function SizeColourText(const Colour: TSizeColour): string;
+begin
+  Result := '#' + IntToHex(Colour.Red, 2) + IntToHex(Colour.Green, 2) + IntToHex(Colour.Blue, 2);
 end;
 
 // What a failing object fails for: a blocked one waits for another, so that

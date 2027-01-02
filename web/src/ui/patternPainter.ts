@@ -21,6 +21,7 @@ import type {
   ScenePiece,
   Tables,
 } from '../editor/scene.ts';
+import type { SizeOutlines } from '../editor/allSizes.ts';
 import { gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
 import { styleDashes, type Preferences } from '../editor/preferences.ts';
 import type { EndGrip } from '../editor/endGrips.ts';
@@ -100,6 +101,15 @@ const DIM_WASH_ALPHA = 200;
 const FIELD_GUIDE_WIDTH = 1;
 const GHOST_RADIUS = 6;
 const GHOST_WIDTH = 1.5;
+// The other sizes' lines, and the key to them in the corner: its samples,
+// thicker than the lines so that their colours can be told apart, its rows,
+// and the space in it and from the canvas's corner, in pixels
+const SIZE_LINE_WIDTH = 1;
+const SIZE_SAMPLE_WIDTH = 3;
+const SIZE_SAMPLE_LENGTH = 18;
+const SIZE_ROW_HEIGHT = LABEL_FONT_HEIGHT + 3;
+const LEGEND_PAD = 6;
+const LEGEND_MARGIN = 10;
 
 interface Rgba {
   red: number;
@@ -206,6 +216,8 @@ export interface CopyLink {
 }
 
 export interface PaintState {
+  // The pattern at its other sizes, drawn behind it; none when they are off
+  allSizes: readonly SizeOutlines[];
   dependencyArrows: readonly DependencyArrow[];
   // Faint dashed lines from the hovered and selected copies to their
   // sources, which are lit as if hovered
@@ -1085,11 +1097,70 @@ export class PatternPainter {
     }
   }
 
+  // Behind the pattern; one goes faint with its piece or edge
+  private drawOtherSizes(dimmed: boolean): void {
+    const context = this.context;
+    context.lineWidth = SIZE_LINE_WIDTH;
+    context.setLineDash([]);
+    for (const sized of this.paintState().allSizes) {
+      context.strokeStyle = sized.colour;
+      for (const line of sized.lines.filter((each) => each.dimmed === dimmed)) {
+        this.tracePolyline(line.line);
+        if (line.closed) {
+          context.closePath();
+        }
+        context.stroke();
+      }
+    }
+  }
+
+  // The sizes' names and colours, in the corner: a row each, in more columns
+  // when they are too many for the height, as TPatternPainter.DrawSizeKey
+  drawSizeKey(): void {
+    const sizes = this.paintState().allSizes;
+    if (sizes.length === 0) {
+      return;
+    }
+    const context = this.context;
+    context.font = LABEL_FONT;
+    context.textAlign = 'left';
+    context.textBaseline = 'middle';
+    const fitting = Math.floor((this.height - 2 * LEGEND_MARGIN - 2 * LEGEND_PAD) / SIZE_ROW_HEIGHT);
+    const rows = Math.max(1, Math.min(sizes.length, fitting));
+    const nameWidth = Math.max(...sizes.map((sized) => context.measureText(sized.size).width));
+    const columnWidth = Math.ceil(nameWidth) + SIZE_SAMPLE_LENGTH + 2 * LEGEND_PAD;
+    const width = Math.ceil(sizes.length / rows) * columnWidth + LEGEND_PAD;
+    const height = rows * SIZE_ROW_HEIGHT + 2 * LEGEND_PAD;
+    const left = this.width - LEGEND_MARGIN - width;
+    const top = this.height - LEGEND_MARGIN - height;
+    context.fillStyle = css(PAPER);
+    context.fillRect(left, top, width, height);
+    context.setLineDash([]);
+    context.lineWidth = 1;
+    context.strokeStyle = css(CONSTRUCTION_INK);
+    context.strokeRect(left + 0.5, top + 0.5, width, height);
+    context.lineWidth = SIZE_SAMPLE_WIDTH;
+    context.lineCap = 'butt';
+    for (const [index, sized] of sizes.entries()) {
+      const rowLeft = left + LEGEND_PAD + Math.floor(index / rows) * columnWidth;
+      const middle = top + LEGEND_PAD + ((index % rows) + 0.5) * SIZE_ROW_HEIGHT;
+      // The size shown has its usual look on the canvas
+      context.strokeStyle = sized.shown ? css(INK) : sized.colour;
+      context.beginPath();
+      context.moveTo(rowLeft, middle);
+      context.lineTo(rowLeft + SIZE_SAMPLE_LENGTH, middle);
+      context.stroke();
+      context.fillStyle = css(INK);
+      context.fillText(sized.size, rowLeft + SIZE_SAMPLE_LENGTH + LEGEND_PAD, middle);
+    }
+  }
+
   private drawLayer(scene: Scene, tables: Tables, dimmed: boolean): void {
     const state = this.paintState();
     const context = this.context;
     context.lineJoin = 'round';
     context.lineCap = 'round';
+    this.drawOtherSizes(dimmed);
     for (const piece of scene.pieces) {
       if (piece.dimmed !== dimmed || piece.cutLine.length < 2) {
         continue;
