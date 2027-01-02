@@ -34,7 +34,8 @@ uses
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
   Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.SelectionDrag, Sloper.Editor.PieceView,
   Sloper.UI.PatternPainter, Sloper.UI.CanvasTools, Sloper.Editor.ContextMenu,
-  Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Editor.TransformPlace, Sloper.Core.Stamp, Sloper.Core.DrapeFit;
+  Sloper.Editor.EndGrips, Sloper.Editor.AllSizes, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Editor.TransformPlace,
+  Sloper.Core.Stamp, Sloper.Core.DrapeFit;
 
 type
   TCursorMoveEvent = procedure(Sender: TObject; const ModelPos: TVec2) of object;
@@ -105,6 +106,12 @@ type
     // The problems the overlay marks, worked out again after each change
     FShowProblems, FProblemsStale: boolean;
     FShowDependents: boolean;
+    // The pattern at its other sizes, worked out again once its changes pause:
+    // every size again for each movement of a drag or a slider would be too slow
+    FShowAllSizes, FAllSizesStale: boolean;
+    FAllSizes: TAllSizes;
+    FAllSizesTimer: TTimer;
+    FOnAllSizesChange: TNotifyEvent;
     // The note whose text is being typed in the properties, and what it shows
     FPreviewNoteKey, FPreviewNoteText: string;
     FOnNoteEdit: TNotifyEvent;
@@ -198,6 +205,11 @@ type
     procedure SetFitMapKind(Value: TFitMapKind);
     procedure SetShowProblems(Value: boolean);
     procedure SetShowDependents(Value: boolean);
+    procedure SetShowAllSizes(Value: boolean);
+    function CurrentAllSizes: TAllSizes;
+    procedure UpdateAllSizes;
+    procedure AllSizesTimerFired(Sender: TObject);
+    function DrawnBounds(out Bounds: TRect2): boolean;
     function Problems: TPatternProblemArray;
     // What is wrong with the object, in the overlay's words; empty when nothing is
     function ProblemText(const Key: string): string;
@@ -350,6 +362,12 @@ type
     property ShowProblems: boolean read FShowProblems write SetShowProblems;
     // Dependency arrows also go to what reads the hovered and selected objects
     property ShowDependents: boolean read FShowDependents write SetShowDependents;
+    // Draws the pattern at every size of its size table, behind the size shown
+    property ShowAllSizes: boolean read FShowAllSizes write SetShowAllSizes;
+    // The pieces that fail at another size; none unless every size is shown
+    function OtherSizeProblems: TPatternProblemArray;
+    // After the other sizes are worked out again, often a moment after a change
+    property OnAllSizesChange: TNotifyEvent read FOnAllSizesChange write FOnAllSizesChange;
     // Draws the note with NoteKey showing Typed, its text in display form as
     // it is being typed, until called with an empty key
     procedure PreviewNoteText(const NoteKey, Typed: string);
@@ -378,6 +396,8 @@ uses
   Sloper.Core.DeleteInUse, Sloper.Editor.ObjectList, Sloper.Editor.ToolEdits, Sloper.UI.DeleteDialog;
 
 const
+  // How long after the last change the other sizes are worked out, in ms
+  ALL_SIZES_PAUSE = 200;
   // Between an object's problems in the status bar
   PROBLEM_GAP = '; ';
   // Screen pixels
@@ -489,6 +509,10 @@ begin
   FHoldTimer := TTimer.Create(Self);
   FHoldTimer.Enabled := False;
   FHoldTimer.OnTimer := @HoldTimerFired;
+  FAllSizesTimer := TTimer.Create(Self);
+  FAllSizesTimer.Enabled := False;
+  FAllSizesTimer.Interval := ALL_SIZES_PAUSE;
+  FAllSizesTimer.OnTimer := @AllSizesTimerFired;
   FToolHost := TCanvasHost.Create(Self);
   FTools := CreateCanvasTools(FToolHost);
   for KeyTool := Low(TCanvasTool) to High(TCanvasTool) do
@@ -505,6 +529,7 @@ begin
   FreeCanvasTools(FTools);
   FreeAndNil(FToolHost);
   FreeAndNil(FPainter);
+  FreeAndNil(FAllSizes);
   inherited Destroy;
 end;
 
@@ -520,6 +545,8 @@ begin
   if Assigned(FDocument) then
     FDocument.RemoveListener(@DocumentChanged);
   FDocument := ADocument;
+  FreeAndNil(FAllSizes);
+  FAllSizesStale := True;
   FSelection := nil;
   FHoverKey := '';
   if Assigned(FDocument) then
@@ -551,6 +578,7 @@ begin
     if Document.Generation <> FGeneration then
     begin
       FGeneration := Document.Generation;
+      FreeAndNil(FAllSizes);
       EndPicking;
       ActiveTool.Reset;
     end
@@ -565,6 +593,13 @@ begin
     FTipSnapShown := False;
   end;
   FProblemsStale := True;
+  if Changes * [dcPattern, dcObjectsReplaced, dcMeasurements] <> [] then
+  begin
+    FAllSizesStale := True;
+    // From the start again, so it waits for the last of a run of changes
+    FAllSizesTimer.Enabled := False;
+    FAllSizesTimer.Enabled := FShowAllSizes;
+  end;
   Invalidate;
 end;
 
@@ -843,11 +878,26 @@ begin
   Invalidate;
 end;
 
+// Everything drawn, the other sizes too
+function TPatternCanvas.DrawnBounds(out Bounds: TRect2): boolean;
+var
+  Sizes: TAllSizes;
+begin
+  Bounds := Default(TRect2);
+  Result := Assigned(FDocument) and PatternBounds(FDocument.Pattern, Bounds, not FDocument.Pattern.View.HideAnnotations);
+  if not Result then
+    Exit;
+  Sizes := CurrentAllSizes;
+  if Assigned(Sizes) then
+    Sizes.IncludeIn(Bounds);
+end;
+
 procedure TPatternCanvas.ZoomToFit;
 var
   Bounds: TRect2;
 begin
-  if Assigned(FDocument) and PatternBounds(FDocument.Pattern, Bounds, not FDocument.Pattern.View.HideAnnotations) then
+  UpdateAllSizes;
+  if DrawnBounds(Bounds) then
     FView.Fit(Bounds, ClientWidth, ClientHeight, FIT_MARGIN)
   else
     FView := DefaultView;
@@ -1453,6 +1503,55 @@ procedure TPatternCanvas.SetShowDependents(Value: boolean);
 begin
   FShowDependents := Value;
   Invalidate;
+end;
+
+procedure TPatternCanvas.SetShowAllSizes(Value: boolean);
+begin
+  FShowAllSizes := Value;
+  UpdateAllSizes;
+  Invalidate;
+end;
+
+// nil when they are off, or there is only one size
+function TPatternCanvas.CurrentAllSizes: TAllSizes;
+begin
+  Result := nil;
+  if FShowAllSizes and Assigned(FDocument) and HasOtherSizes(FDocument.Pattern) then
+    Result := FAllSizes;
+end;
+
+// At once, if they are out of date. During a change, such as a drag, they stay
+// as they were.
+procedure TPatternCanvas.UpdateAllSizes;
+begin
+  if not FShowAllSizes or not FAllSizesStale or not Assigned(FDocument) or FDocument.ChangeOpen or not HasOtherSizes(FDocument.Pattern) then
+    Exit;
+  FAllSizesTimer.Enabled := False;
+  FreeAndNil(FAllSizes);
+  FAllSizes := TAllSizes.Create(FDocument.Pattern);
+  FAllSizesStale := False;
+  Invalidate;
+  if Assigned(FOnAllSizesChange) then
+    FOnAllSizesChange(Self);
+end;
+
+// Goes on ticking until a change under way has ended
+procedure TPatternCanvas.AllSizesTimerFired(Sender: TObject);
+begin
+  if Assigned(FDocument) and FDocument.ChangeOpen then
+    Exit;
+  FAllSizesTimer.Enabled := False;
+  UpdateAllSizes;
+end;
+
+function TPatternCanvas.OtherSizeProblems: TPatternProblemArray;
+var
+  Sizes: TAllSizes;
+begin
+  Result := nil;
+  Sizes := CurrentAllSizes;
+  if Assigned(Sizes) then
+    Result := Sizes.Problems;
 end;
 
 procedure TPatternCanvas.PreviewNoteText(const NoteKey, Typed: string);
@@ -2139,7 +2238,7 @@ var
 begin
   if not Assigned(FHorzBar) or not Assigned(FVertBar) or FThumbHeld then
     Exit;
-  if Assigned(FDocument) and PatternBounds(FDocument.Pattern, Bounds, not FDocument.Pattern.View.HideAnnotations) then
+  if DrawnBounds(Bounds) then
   begin
     TopLeft := FView.ToScreen(Vec2(Bounds.MinX, Bounds.MinY));
     BottomRight := FView.ToScreen(Vec2(Bounds.MaxX, Bounds.MaxY));
@@ -2186,6 +2285,7 @@ begin
   Result.FitMap := FFitMap;
   Result.FitMapTitle := FFitMapTitle;
   Result.ShowDependents := FShowDependents;
+  Result.AllSizes := CurrentAllSizes;
   Result.PreviewNoteKey := FPreviewNoteKey;
   Result.PreviewNoteText := FPreviewNoteText;
   if FShowProblems then
@@ -2257,6 +2357,7 @@ begin
         FPainter.DrawGhost(FGhost);
     end;
     FPainter.DrawFitLegend;
+    FPainter.DrawSizeKey;
   end;
   FPainter.EndFrame(Canvas);
   if not IsNan(FTourPointer.X) then

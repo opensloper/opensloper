@@ -84,6 +84,7 @@ uses
   Sloper.Tests.Reconnect,
   Sloper.Tests.OutlineReplace,
   Sloper.Tests.SizedPatterns,
+  Sloper.Tests.AllSizes,
   Sloper.Tests.CurveNodes,
   Sloper.Tests.EndGrips,
   Sloper.Tests.TransformPlace,

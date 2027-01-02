@@ -55,3 +55,22 @@ in the measurements app.
 so you can see how the pattern grows and shrinks before you trust it with
 other people's measurements. Nothing is saved, and **Reset** goes back to the
 file's values. It is paused while edits are waiting to be saved.
+
+## See every size
+
+With a [size table](size-tables.md) of two sizes or more, **View → All Sizes**
+in the desktop design app draws the pattern at every size, behind the one
+chosen in the **Size** box.
+
+- Each size has its own colour. The key in the corner of the canvas names them.
+- The lines are only to look at. You work on the chosen size as usual.
+- While you drag, the other sizes wait, and follow a moment after you let go.
+- The Problems tab also lists each piece that fails at another size, with the
+  size's name. Choose it to select the piece.
+
+Look for lines that step evenly from size to size. Lines that cross or bunch
+up show where a formula does not grade well.
+
+The sizes lie as they are drafted. To line a piece's sizes up at a point, such
+as the shoulder, choose it under **Align sizes at** in the piece's properties.
+A piece on a fold always lines up along its fold.

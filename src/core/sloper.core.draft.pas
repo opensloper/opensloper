@@ -354,6 +354,8 @@ type
     property Segments: TEdgeSegmentArray read FSegments;
   end;
 
+  TEdgeObjectArray = array of TEdgeObject;
+
   TLineObject = class(TEdgeObject)
   private
     function GetLine: TLine2;

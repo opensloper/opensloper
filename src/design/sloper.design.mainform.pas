@@ -122,7 +122,7 @@ type
     FCommands: TCommandSet;
     // The drafting tools down the left
     FToolBar: TToolBar;
-    FUndoAction, FRedoAction, FPieceFillsAction, FProblemsAction, FDependentsAction, FSideAction, FRulersAction, FAnnotationsAction: TAction;
+    FUndoAction, FRedoAction, FPieceFillsAction, FProblemsAction, FDependentsAction, FAllSizesAction, FSideAction, FRulersAction, FAnnotationsAction: TAction;
     FHidePieceAction, FShowPiecesAction, FIsolateAction, FBringToFrontAction, FSendToBackAction: TAction;
     // Enabled only while there is something for them to work on
     FSaveAction, FSaveAsAction, FExportDraftAction, FPublishAction, FDrapeAction, FFitAction: TAction;
@@ -240,6 +240,8 @@ type
     procedure ProblemsClick(Sender: TObject);
     procedure PropertiesNotePreview(Sender: TObject; const NoteKey, Typed: string);
     procedure DependentsClick(Sender: TObject);
+    procedure AllSizesClick(Sender: TObject);
+    procedure CanvasAllSizesChange(Sender: TObject);
     procedure AnnotationsClick(Sender: TObject);
     procedure PieceViewClick(Sender: TObject);
     procedure CanvasNoteAdded(Sender: TObject);
@@ -342,7 +344,7 @@ uses
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
   Sloper.Core.Names, Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
   Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.UI.ToursDialog, Sloper.Editor.TransformPlace,
-  Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice, Sloper.Core.DrapeFit, Sloper.Output.DrapeExport, Sloper.Net.Host,
+  Sloper.Editor.AllSizes, Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice, Sloper.Core.DrapeFit, Sloper.Output.DrapeExport, Sloper.Net.Host,
   Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.Core.FileLimits, Sloper.Core.SeamlyPattern, Sloper.Editor.SeamlyImport, Sloper.UI.ReportWindow;
 
 const
@@ -447,6 +449,7 @@ resourcestring
   rsMenuViewPieceFills = 'Piece &Fills';
   rsMenuViewProblems = 'Probl&ems';
   rsMenuViewDependents = '&Dependents';
+  rsMenuViewAllSizes = 'All Si&zes';
   rsMenuViewAnnotations = '&Annotations';
   rsMenuViewHidePiece = '&Hide Piece';
   rsMenuViewShowPieces = 'Show All &Pieces';
@@ -598,6 +601,7 @@ begin
   FCanvas.OnContextMenu := @CanvasContextMenu;
   FCanvas.OnNoteAdded := @CanvasNoteAdded;
   FCanvas.OnNoteEdit := @CanvasNoteAdded;
+  FCanvas.OnAllSizesChange := @CanvasAllSizesChange;
   FProperties.OnNotePreview := @PropertiesNotePreview;
   SetLabelMode(FSettings.LabelMode);
   SetDrawRole(erOutline);
@@ -607,6 +611,8 @@ begin
   FCanvas.ShowProblems := FSettings.ShowProblems;
   FDependentsAction.Checked := FSettings.ShowDependents;
   FCanvas.ShowDependents := FSettings.ShowDependents;
+  FAllSizesAction.Checked := FSettings.ShowAllSizes;
+  FCanvas.ShowAllSizes := FSettings.ShowAllSizes;
   SetSideShown(FSettings.ShowSidePanel);
   SetRulersShown(FSettings.ShowRulers);
   FDocument.NewPattern(FPreferences.MeasureUnit);
@@ -664,6 +670,7 @@ begin
   FSettings.ShowPieceFills := FCanvas.ShowPieceFills;
   FSettings.ShowProblems := FCanvas.ShowProblems;
   FSettings.ShowDependents := FCanvas.ShowDependents;
+  FSettings.ShowAllSizes := FCanvas.ShowAllSizes;
   FSettings.ShowSidePanel := FSidePanel.Visible;
   FSettings.SideTab := FSidePanel.KeptKey;
   FSettings.ShowRulers := FRulersAction.Checked;
@@ -1203,6 +1210,8 @@ begin
   FCommands.AddMenuItem(MenuView, FProblemsAction);
   FDependentsAction := FCommands.NewAction(rsMenuViewDependents, aiDependents, @DependentsClick);
   FCommands.AddMenuItem(MenuView, FDependentsAction);
+  FAllSizesAction := FCommands.NewAction(rsMenuViewAllSizes, aiAllSizes, @AllSizesClick);
+  FCommands.AddMenuItem(MenuView, FAllSizesAction);
   MenuFitMap := TMenuItem.Create(MainMenu);
   MenuFitMap.Caption := rsMenuViewFitMap;
   MenuFitMap.ImageIndex := Ord(aiFitMap);
@@ -1274,6 +1283,19 @@ procedure TMainForm.DependentsClick(Sender: TObject);
 begin
   FDependentsAction.Checked := not FDependentsAction.Checked;
   FCanvas.ShowDependents := FDependentsAction.Checked;
+end;
+
+// The Problems tab lists the pieces that fail at the other sizes too
+procedure TMainForm.AllSizesClick(Sender: TObject);
+begin
+  FAllSizesAction.Checked := not FAllSizesAction.Checked;
+  FCanvas.ShowAllSizes := FAllSizesAction.Checked;
+  UpdateStatus;
+end;
+
+procedure TMainForm.CanvasAllSizesChange(Sender: TObject);
+begin
+  UpdateStatus;
 end;
 
 procedure TMainForm.LabelModeClick(Sender: TObject);
@@ -2146,6 +2168,7 @@ begin
   FPublishAction.Enabled := Length(FDocument.Pattern.PieceList) > 0;
   FDrapeAction.Enabled := FPublishAction.Enabled;
   FFitAction.Enabled := HasObjects;
+  FAllSizesAction.Enabled := HasOtherSizes(FDocument.Pattern);
   FDeleteAction.Enabled := HasSelection;
   FLockAction.Enabled := HasSelection;
   FUnlockAction.Enabled := HasSelection;
@@ -2200,7 +2223,7 @@ var
   end;
 
 begin
-  Problems := PatternProblemList(FDocument.Pattern, BlockedCount);
+  Problems := Concat(PatternProblemList(FDocument.Pattern, BlockedCount), FCanvas.OtherSizeProblems);
   ListProblems;
   if Length(Problems) = 0 then
     ProblemText := rsNoProblems

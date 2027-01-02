@@ -116,6 +116,11 @@
         <UnitName Value="Sloper.Tests.SizedPatterns"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.allsizes.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.AllSizes"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.outlinereplace.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.OutlineReplace"/>

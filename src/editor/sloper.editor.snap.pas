@@ -200,9 +200,6 @@ begin
   Result := LengthText(Pattern, Millimetres) + ' ' + MEASURE_UNIT_NAMES[Pattern.Units];
 end;
 
-type
-  TEdgeObjectArray = array of TEdgeObject;
-
 // The edge a split part was cut from, followed back to the original
 function RootEdge(Edge: TEdgeObject; Pattern: TPattern): TEdgeObject;
 var

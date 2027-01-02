@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, Graphics, BGRABitmap, BGRABitmapTypes, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Pattern, Sloper.Core.Units, Sloper.Core.TextFields, Sloper.Core.Note, Sloper.Core.Drag, Sloper.Core.LabelPlacement, Sloper.Editor.View,
   Sloper.Core.Stamp, Sloper.Core.Settings, Sloper.Editor.EndGrips, Sloper.Editor.SuggestionGrade, Sloper.Editor.Snap, Sloper.Editor.Scene,
-  Sloper.Core.DrapeFit;
+  Sloper.Editor.AllSizes, Sloper.Core.DrapeFit;
 
 type
   // What a drawing tool's second click would make, drawn from its first
@@ -67,6 +67,8 @@ type
     FitMapKind: TFitMapKind;
     FitMap: TFitMap;
     FitMapTitle: string;
+    // The pattern at its other sizes, drawn behind it; nil when they are off
+    AllSizes: TAllSizes;
   end;
 
   TPatternPainter = class
@@ -100,6 +102,7 @@ type
     procedure DrawCopyLinks;
     procedure DrawDependencyLinks;
     procedure DrawMarker(DraftObject: TDraftObject);
+    procedure DrawOtherSizes(Dimmed: boolean);
     procedure DrawLayer(Dimmed: boolean);
   public
     constructor Create;
@@ -141,6 +144,8 @@ type
     procedure DrawTransformGhost(const Lines: array of TVec2Array; const Points: TVec2Array; HasMark: boolean; const Mark: TVec2);
     // The fit map's colours and what they stand for, in a corner
     procedure DrawFitLegend;
+    // The sizes' names and colours, in the opposite corner
+    procedure DrawSizeKey;
   end;
 
 // Draws text from here on in a note's font, or in DefaultFont when it names none
@@ -224,6 +229,12 @@ const
   LEGEND_BAR_HEIGHT = 12;
   LEGEND_PAD = 6;
   LEGEND_MARGIN = 10;
+  // The key to the sizes: its samples, thicker than the
+  // lines so that their colours can be told apart, and the width of the lines
+  SIZE_SAMPLE_LENGTH = 18;
+  SIZE_SAMPLE_WIDTH = 3;
+  SIZE_LINE_WIDTH = 1;
+  SIZE_ROW_HEIGHT = LABEL_FONT_HEIGHT + 3;
 
 function Paper: TBGRAPixel;
 begin
@@ -644,6 +655,80 @@ begin
   FBitmap.TextOut(Left + LEGEND_PAD + LEGEND_BAR_WIDTH, TextTop, HighText, Ink, taRightJustify);
 end;
 
+function SizePixel(const Colour: TSizeColour): TBGRAPixel;
+begin
+  Result := BGRA(Colour.Red, Colour.Green, Colour.Blue);
+end;
+
+// Lines only, which nothing hovers, selects or snaps to. One goes out of
+// sight, or faint, with its piece or edge.
+procedure TPatternPainter.DrawOtherSizes(Dimmed: boolean);
+var
+  Sized: TSizeOutlines;
+  Line: TSizeLine;
+  Node: TEvalNode;
+  Screen: array of TPointF;
+  Index: integer;
+begin
+  if not Assigned(FState.AllSizes) then
+    Exit;
+  for Sized in FState.AllSizes.Sizes do
+    for Line in Sized.Lines do
+    begin
+      Node := FPattern.FindNode(Line.Key);
+      // While a drag is under way the lines are from before it
+      if not (Node is TDraftObject) or FPattern.IsHidden(TDraftObject(Node)) or (FPattern.IsDimmed(TDraftObject(Node)) <> Dimmed) then
+        Continue;
+      Screen := nil;
+      SetLength(Screen, Length(Line.Points));
+      for Index := 0 to High(Screen) do
+        Screen[Index] := ScreenPoint(FState.View.ToScreen(Line.Points[Index]));
+      if Line.Closed then
+        FBitmap.DrawPolygonAntialias(Screen, SizePixel(Sized.Colour), SIZE_LINE_WIDTH)
+      else
+        FBitmap.DrawPolyLineAntialias(Screen, SizePixel(Sized.Colour), SIZE_LINE_WIDTH);
+    end;
+end;
+
+// A row per size, in more columns when they are too many for the height
+procedure TPatternPainter.DrawSizeKey;
+var
+  Sizes: TSizeOutlinesArray;
+  Index, Rows, Columns, ColumnWidth, KeyWidth, KeyHeight, KeyLeft, KeyTop, RowLeft, RowTop: integer;
+  SampleTop: single;
+  SampleColour: TBGRAPixel;
+begin
+  if not Assigned(FState.AllSizes) then
+    Exit;
+  Sizes := FState.AllSizes.Sizes;
+  if Length(Sizes) = 0 then
+    Exit;
+  Rows := Max(1, Min(Length(Sizes), (FBitmap.Height - 2 * LEGEND_MARGIN - 2 * LEGEND_PAD) div SIZE_ROW_HEIGHT));
+  Columns := (Length(Sizes) + Rows - 1) div Rows;
+  ColumnWidth := 0;
+  for Index := 0 to High(Sizes) do
+    ColumnWidth := Max(ColumnWidth, FBitmap.TextSize(Sizes[Index].Size).cx);
+  ColumnWidth := ColumnWidth + SIZE_SAMPLE_LENGTH + 2 * LEGEND_PAD;
+  KeyWidth := Columns * ColumnWidth + LEGEND_PAD;
+  KeyHeight := Rows * SIZE_ROW_HEIGHT + 2 * LEGEND_PAD;
+  KeyLeft := FBitmap.Width - LEGEND_MARGIN - KeyWidth;
+  KeyTop := FBitmap.Height - LEGEND_MARGIN - KeyHeight;
+  FBitmap.FillRect(KeyLeft, KeyTop, KeyLeft + KeyWidth, KeyTop + KeyHeight, Paper, dmSet);
+  FBitmap.Rectangle(KeyLeft, KeyTop, KeyLeft + KeyWidth, KeyTop + KeyHeight, ConstructionInk, dmSet);
+  for Index := 0 to High(Sizes) do
+  begin
+    RowLeft := KeyLeft + LEGEND_PAD + (Index div Rows) * ColumnWidth;
+    RowTop := KeyTop + LEGEND_PAD + (Index mod Rows) * SIZE_ROW_HEIGHT;
+    SampleTop := RowTop + SIZE_ROW_HEIGHT / 2;
+    // The size shown has its usual look on the canvas
+    SampleColour := SizePixel(Sizes[Index].Colour);
+    if Sizes[Index].Shown then
+      SampleColour := Ink;
+    FBitmap.DrawLineAntialias(RowLeft, SampleTop, RowLeft + SIZE_SAMPLE_LENGTH, SampleTop, SampleColour, SIZE_SAMPLE_WIDTH);
+    FBitmap.TextOut(RowLeft + SIZE_SAMPLE_LENGTH + LEGEND_PAD, RowTop, Sizes[Index].Size, Ink);
+  end;
+end;
+
 // The cutting line, filled with its material; the seam line is the edges drawn over it
 procedure TPatternPainter.DrawPiece(Piece: TPieceObject);
 var
@@ -1053,6 +1138,7 @@ begin
     FCopyLinks := CopyLinks(FPattern, FState.Selection, FState.HoverKey)
   else
     FCopyLinks := nil;
+  DrawOtherSizes(Dimmed);
   // In the view's drawing order
   for Piece in FPattern.PiecesInDrawOrder do
     if Piece.HasResult and not FPattern.IsHidden(Piece) and (FPattern.IsDimmed(Piece) = Dimmed) then
