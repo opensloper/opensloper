@@ -385,6 +385,8 @@ type
     // Cuts the piece on the fold along a straight edge of it; an empty EdgeId
     // clears the fold
     function SetFoldEdge(Piece: TPieceObject; const EdgeId: string): boolean;
+    // The point all sizes of the piece share; '' leaves them as drafted
+    function SetAlignPoint(Piece: TPieceObject; const PointId: string): boolean;
     // A seam between two sides. An empty name takes the next free one: Seam,
     // Seam2 and so on. Nil with LastError set when refused.
     function AddSeam(const AName: string; const SideA, SideB: TSeamSide; const Ease: string = DEFAULT_SEAM_EASE;
@@ -3249,6 +3251,16 @@ begin
       Exit(SetError(Format(rsPatternFoldNotStraight, [FindNode(EdgeId).DisplayName])));
   end;
   Piece.FoldEdgeKey := EdgeId;
+  Result := True;
+end;
+
+function TPattern.SetAlignPoint(Piece: TPieceObject; const PointId: string): boolean;
+begin
+  if (PointId <> '') and not CheckPoint(PointId) then
+    Exit(False);
+  Piece.AlignPointKey := PointId;
+  if PointId <> '' then
+    KeepInputsBefore(Piece);
   Result := True;
 end;
 

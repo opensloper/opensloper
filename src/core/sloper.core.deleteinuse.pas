@@ -61,7 +61,7 @@ const
   // Detaching makes an offset point an offset from the first base left, across
   // and down, and any other point a free point; a formula takes the current
   // value of what it read; a note goes free; a piece loses the markings,
-  // notches and grainline that read it; a curve path loses an inner node. What
+  // notches, grainline and align point that read it; a curve path loses an inner node. What
   // cannot do without it (a line with
   // no end, a part with no source) goes too. Refused for a piece's outline, a
   // seam's piece, and a user that has no place or value to keep.
@@ -680,6 +680,8 @@ var
 begin
   if (Piece.GrainKind = gkPoints) and (FDoomed.ContainsKey(Piece.GrainStartKey) or FDoomed.ContainsKey(Piece.GrainEndKey)) then
     FPattern.ClearGrain(Piece);
+  if FDoomed.ContainsKey(Piece.AlignPointKey) then
+    Piece.AlignPointKey := '';
   for Index := High(Piece.Notches) downto 0 do
     if FDoomed.ContainsKey(Piece.Notches[Index].PointKey) then
       Piece.RemoveNotch(Index);

@@ -524,11 +524,13 @@ begin
   AssertTrue(FPattern.LastError, FPattern.SetMarker(G, pmHole, '4'));
   AssertTrue(FPattern.LastError, FPattern.AddPointMarking(Piece, G) or (Piece.PointMarkingOf(G) >= 0));
   AssertTrue(FPattern.LastError, FPattern.SetGrainPoints(Piece, G, N));
+  AssertTrue(FPattern.LastError, FPattern.SetAlignPoint(Piece, G));
   Done := Apply([N, G, Ease], iuDetach);
   AssertEquals(1, Length(Done.Detached));
   AssertEquals('notches', 0, Length(Piece.Notches));
   AssertEquals('markings', 0, Length(Piece.Markings));
   AssertTrue('no grainline', Piece.GrainKind = gkNone);
+  AssertEquals('no align point', '', Piece.AlignPointKey);
   AssertEquals('12', FPattern.FormulaText(Piece, 'allowance'));
 end;
 

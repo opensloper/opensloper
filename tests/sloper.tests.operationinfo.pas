@@ -169,6 +169,7 @@ begin
   AssertTrue(FPattern.LastError, FPattern.AddLineMarking(Piece, Placement));
   AssertTrue(FPattern.LastError, FPattern.SetCut(Piece, 2, True));
   AssertTrue(FPattern.LastError, FPattern.SetFoldEdge(Piece, DA));
+  AssertTrue(FPattern.LastError, FPattern.SetAlignPoint(Piece, S2));
   FPattern.SetPieceMaterial(Piece, TPatternMaterial(Check(FPattern.AddMaterial('Lining'))));
   AssertTrue(FPattern.LastError, FPattern.SetPieceFill(Piece, '#ff0000', pfHatch));
   Side := [Default(TSeamEntry)];

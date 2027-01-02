@@ -29,7 +29,7 @@ unit Sloper.Editor.SuggestionGrade;
 interface
 
 uses
-  SysUtils, Generics.Collections, Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.Units,
+  SysUtils, Generics.Collections, Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Core.Pattern, Sloper.Core.SizedPatterns, Sloper.Core.Units,
   Sloper.Editor.Suggestion;
 
 type
@@ -48,11 +48,8 @@ type
 
   TGradeCheck = class
   private
-    // One copy of the pattern for each size, with its own measurements,
-    // evaluated at that size
-    FPatterns: specialize TObjectList<TPattern>;
-    FSets: specialize TObjectList<TMeasurementSet>;
-    FSizes: TStringArray;
+    // The pattern at every size, or nil when there is nothing to check
+    FSized: TSizedPatterns;
     FNodeKey, FFieldName, FOriginal: string;
     FKind: TSuggestionKind;
     FCache: specialize TDictionary<string, TSizeValues>;
@@ -91,7 +88,7 @@ resourcestring
 implementation
 
 uses
-  Math, Sloper.Core.EvalTypes, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.PatternFile;
+  Math, Sloper.Core.EvalTypes, Sloper.Core.Draft, Sloper.Core.Piece;
 
 const
   // How closely an edge's ghost follows a curve, in mm
@@ -99,68 +96,45 @@ const
 
 constructor TGradeCheck.Create(Pattern: TPattern; Node: TEvalNode; const FieldName: string);
 var
-  Text, SetText, Reason: string;
-  Index: integer;
-  Copied: TPattern;
-  CopiedSet: TMeasurementSet;
+  TableSizes: TStringArray;
 begin
   inherited Create;
-  FPatterns := specialize TObjectList<TPattern>.Create(True);
-  FSets := specialize TObjectList<TMeasurementSet>.Create(True);
   FCache := specialize TDictionary<string, TSizeValues>.Create;
   FNodeKey := Node.Key;
   FFieldName := FieldName;
   FKind := SuggestionKind(Node, FieldName);
-  if not Assigned(Pattern.Measurements) or (Pattern.Measurements.SizeCount < 2) then
+  TableSizes := PatternSizes(Pattern);
+  if Length(TableSizes) < 2 then
     Exit;
   FOriginal := Pattern.FormulaText(Node, FieldName);
-  Text := SavePatternToText(Pattern);
-  SetText := Pattern.Measurements.SaveToText;
-  SetLength(FSizes, Pattern.Measurements.SizeCount);
-  for Index := 0 to High(FSizes) do
-  begin
-    FSizes[Index] := Pattern.Measurements.Sizes[Index];
-    // Each goes into its list first, which then owns it
-    CopiedSet := TMeasurementSet.Create;
-    FSets.Add(CopiedSet);
-    Copied := TPattern.Create;
-    FPatterns.Add(Copied);
-    if not CopiedSet.LoadFromText(SetText, Reason) or not CopiedSet.SelectSize(FSizes[Index]) or not LoadPatternFromText(Copied, Text, Reason) then
-    begin
-      // A copy that cannot be made leaves nothing to check
-      FPatterns.Clear;
-      FSets.Clear;
-      FSizes := nil;
-      Exit;
-    end;
-    Copied.Measurements := CopiedSet;
-    Copied.MeasurementScale := Pattern.MeasurementScale;
-    Copied.Evaluate;
-  end;
+  FSized := TSizedPatterns.Create(Pattern, TableSizes);
+  // A copy that cannot be made leaves nothing to check
+  if not FSized.Complete then
+    FreeAndNil(FSized);
 end;
 
 destructor TGradeCheck.Destroy;
 begin
-  // The patterns read their sets, so they go first
-  FreeAndNil(FPatterns);
-  FreeAndNil(FSets);
+  FreeAndNil(FSized);
   FreeAndNil(FCache);
   inherited Destroy;
 end;
 
 function TGradeCheck.Available: boolean;
 begin
-  Result := Length(FSizes) > 1;
+  Result := Assigned(FSized);
 end;
 
 function TGradeCheck.GetSizeCount: integer;
 begin
-  Result := Length(FSizes);
+  Result := 0;
+  if Assigned(FSized) then
+    Result := FSized.Count;
 end;
 
 function TGradeCheck.GetSize(Index: integer): string;
 begin
-  Result := FSizes[Index];
+  Result := FSized[Index].Size;
 end;
 
 // A candidate never reads the field's object, so its values do not change
@@ -173,12 +147,12 @@ begin
   if FCache.TryGetValue(FormulaText, Result) then
     Exit;
   Result := nil;
-  SetLength(Result, Length(FSizes));
-  for Index := 0 to High(FSizes) do
-    if FPatterns[Index].EvaluateText(FormulaText, Value) and not IsNan(Value) and not IsInfinite(Value) then
+  SetLength(Result, SizeCount);
+  for Index := 0 to High(Result) do
+    if FSized[Index].Pattern.EvaluateText(FormulaText, Value) and not IsNan(Value) and not IsInfinite(Value) then
     begin
       if FKind = skLength then
-        Value := Value * MILLIMETRES_PER_UNIT[FPatterns[Index].Units];
+        Value := Value * MILLIMETRES_PER_UNIT[FSized[Index].Pattern.Units];
       Result[Index] := Value;
     end
     else
@@ -203,7 +177,7 @@ var
   UsedByPiece: boolean;
 begin
   Result := Default(TGradeGhost);
-  Copied := FPatterns[SizeIndex];
+  Copied := FSized[SizeIndex].Pattern;
   Node := Copied.FindNode(FNodeKey);
   if not Assigned(Node) or not Copied.SetFormula(Node, FFieldName, FormulaText) then
     Exit;
@@ -243,7 +217,7 @@ begin
   Result := nil;
   if not Available then
     Exit;
-  Result := [GhostAt(0, FormulaText), GhostAt(High(FSizes), FormulaText)];
+  Result := [GhostAt(0, FormulaText), GhostAt(SizeCount - 1, FormulaText)];
 end;
 
 function ValueText(Value: double; Kind: TSuggestionKind; Units: TMeasureUnit): string;

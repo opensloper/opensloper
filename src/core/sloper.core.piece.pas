@@ -161,6 +161,7 @@ type
     FCutCount: integer;
     FMirrored: boolean;
     FFoldEdgeKey: string;
+    FAlignPointKey: string;
     FFoldLine: TLine2;
     FFoldInwards: double;
     FMaterialKey: string;
@@ -281,6 +282,10 @@ type
     // The edge the piece is cut on the fold along, or '' when none. It has no
     // seam allowance, whatever its allowance says.
     property FoldEdgeKey: string read FFoldEdgeKey write FFoldEdgeKey;
+    // The point that falls in the same place at every size when the sizes are
+    // drawn over each other, or '' to leave each size where it is drafted
+    // (see Sloper.Core.SizedPatterns)
+    property AlignPointKey: string read FAlignPointKey write FAlignPointKey;
     // Last good line of the fold, along its edge
     property FoldLine: TLine2 read FFoldLine;
     function OnFold: boolean;
@@ -366,6 +371,8 @@ begin
     System.Insert(FGrainStartKey, Result, Length(Result));
     System.Insert(FGrainEndKey, Result, Length(Result));
   end;
+  if FAlignPointKey <> '' then
+    System.Insert(FAlignPointKey, Result, Length(Result));
   for Index := 0 to High(FNotches) do
     if FNotches[Index].PointKey <> '' then
       System.Insert(FNotches[Index].PointKey, Result, Length(Result));
@@ -382,6 +389,7 @@ var
 begin
   RedirectKey(FGrainStartKey, OldKey, NewKey);
   RedirectKey(FGrainEndKey, OldKey, NewKey);
+  RedirectKey(FAlignPointKey, OldKey, NewKey);
   for Index := 0 to High(FNotches) do
     RedirectKey(FNotches[Index].PointKey, OldKey, NewKey);
   for Index := 0 to High(FMarkings) do

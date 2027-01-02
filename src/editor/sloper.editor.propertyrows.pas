@@ -113,6 +113,7 @@ const
   PROPERTY_ROW_GRAIN = 'grain';
   PROPERTY_ROW_GRAIN_FROM = 'grainFrom';
   PROPERTY_ROW_GRAIN_TO = 'grainTo';
+  PROPERTY_ROW_ALIGN = 'alignPoint';
   PROPERTY_ROW_MATERIAL = 'material';
   PROPERTY_ROW_FILL = 'fill';
   PROPERTY_ROW_FILL_COLOR = 'fillColor';
@@ -194,6 +195,9 @@ function EdgesWithEnds(Piece: TPieceObject; Value: TAllowanceEnd): TPathIndexArr
 function GrainPointKeys(Pattern: TPattern): TStringArray;
 // Their names, after the prompt to choose one
 function GrainPointChoices(Pattern: TPattern): TStringArray;
+// The points all sizes of a piece can share: '' for as drafted, then every point
+function AlignPointKeys(Pattern: TPattern): TStringArray;
+function AlignPointChoices(Pattern: TPattern): TStringArray;
 // The colour a piece is filled with, its own or its material's, or '' when it has none
 function PieceDrawnColor(Pattern: TPattern; Piece: TPieceObject): string;
 
@@ -258,6 +262,8 @@ function SetAllowanceEndStep(Document: TPatternDocument; Node: TEvalNode; PathIn
 // The points are only used for gkPoints; an angle starts at DEFAULT_GRAIN_ANGLE
 function SetGrainStep(Document: TPatternDocument; Node: TEvalNode; Kind: TGrainKind; const StartKey, EndKey: string;
   out Reason: string): boolean;
+// PointKey '' for as drafted
+function SetAlignPointStep(Document: TPatternDocument; Node: TEvalNode; const PointKey: string; out Reason: string): boolean;
 // MaterialIndex -1 for none
 function SetPieceMaterialStep(Document: TPatternDocument; Node: TEvalNode; MaterialIndex: integer;
   out Reason: string): boolean;
@@ -387,6 +393,11 @@ resourcestring
   rsPropGrainFrom = 'Grainline from';
   rsPropGrainTo = 'Grainline to';
   rsPropGrainChoose = 'Choose...';
+  rsPropAlign = 'Align sizes at';
+  rsPropAlignAsDrafted = 'As drafted';
+  rsPropAlignHint = 'When every size is drawn over the others, this point falls in the same place in all of them. A piece ' +
+    'on a fold always lines up on its fold.';
+  rsPropChangeAlign = 'Change where sizes line up';
   rsPropChangeGrainline = 'Change grainline';
   rsPropOwnAllowance = 'Own allowance';
   rsPropOwnAllowancePrompt = 'Add for an edge...';
@@ -983,13 +994,29 @@ begin
     Insert(Point.Key, Result, Length(Result));
 end;
 
-function GrainPointChoices(Pattern: TPattern): TStringArray;
+// The points' names, in the order of GrainPointKeys, after First
+function PointChoices(Pattern: TPattern; const First: string): TStringArray;
 var
   Point: TPointObject;
 begin
-  Result := [rsPropGrainChoose];
+  Result := [First];
   for Point in Pattern.AllPoints do
     Insert(Point.DisplayName, Result, Length(Result));
+end;
+
+function GrainPointChoices(Pattern: TPattern): TStringArray;
+begin
+  Result := PointChoices(Pattern, rsPropGrainChoose);
+end;
+
+function AlignPointKeys(Pattern: TPattern): TStringArray;
+begin
+  Result := GrainPointKeys(Pattern);
+end;
+
+function AlignPointChoices(Pattern: TPattern): TStringArray;
+begin
+  Result := PointChoices(Pattern, rsPropAlignAsDrafted);
 end;
 
 function PieceDrawnColor(Pattern: TPattern; Piece: TPieceObject): string;
@@ -1013,7 +1040,8 @@ begin
 end;
 
 // How many to cut, the fold, the darts' caps, the edges' own allowances and
-// ends, the grainline, and the material and fill, as TPieceSection
+// ends, the grainline, where sizes line up, and the material and fill, as
+// TPieceSection
 procedure AddPieceRows(var Builder: TRowBuilder; Pattern: TPattern; Piece: TPieceObject);
 var
   Keys, Choices: TStringArray;
@@ -1073,6 +1101,9 @@ begin
     Builder.AddChoice(PROPERTY_ROW_GRAIN_TO, rsPropGrainTo, Choices, 0);
     Builder.Last^.Enabled := False;
   end;
+  Builder.AddChoice(PROPERTY_ROW_ALIGN, rsPropAlign, AlignPointChoices(Pattern),
+    Max(0, IndexOfText(AlignPointKeys(Pattern), Piece.AlignPointKey)));
+  Builder.Last^.Hint := rsPropAlignHint;
   Choices := nil;
   for Index := 0 to Pattern.MaterialCount - 1 do
     Insert(Pattern.Materials[Index].Name, Choices, Length(Choices));
@@ -1596,6 +1627,17 @@ begin
   Result := FinishStep(Document, Done, Reason);
 end;
 
+function SetAlignPointStep(Document: TPatternDocument; Node: TEvalNode; const PointKey: string; out Reason: string): boolean;
+begin
+  Reason := '';
+  if not (Node is TPieceObject) then
+    Exit(Refuse(Reason));
+  if TPieceObject(Node).AlignPointKey = PointKey then
+    Exit(True);
+  Document.BeginChange(rsPropChangeAlign);
+  Result := FinishStep(Document, Document.Pattern.SetAlignPoint(TPieceObject(Node), PointKey), Reason);
+end;
+
 function SetPieceMaterialStep(Document: TPatternDocument; Node: TEvalNode; MaterialIndex: integer;
   out Reason: string): boolean;
 var
@@ -1763,6 +1805,13 @@ begin
     Keys := FoldKeys(Pattern, Piece);
     if not BadChoice(Value, Length(Keys), Reason) then
       Result := SetFoldStep(Document, Piece, Keys[Value], Reason);
+    Exit;
+  end;
+  if RowId = PROPERTY_ROW_ALIGN then
+  begin
+    Keys := AlignPointKeys(Pattern);
+    if not BadChoice(Value, Length(Keys), Reason) then
+      Result := SetAlignPointStep(Document, Piece, Keys[Value], Reason);
     Exit;
   end;
   // The prompts choose an edge, after themselves; choosing the prompt does nothing

@@ -141,6 +141,7 @@ type
     function DoRemoveMarking(Params: TJSONObject): TJSONData;
     function DoSetCut(Params: TJSONObject): TJSONData;
     function DoSetFold(Params: TJSONObject): TJSONData;
+    function DoSetAlignPoint(Params: TJSONObject): TJSONData;
     function DoConvertEdge(Params: TJSONObject): TJSONData;
     function DoConvertPoint(Params: TJSONObject): TJSONData;
     function DoSetRole(Params: TJSONObject): TJSONData;
@@ -319,6 +320,7 @@ resourcestring
   rsApiAddRepeat = 'Add repeat';
   rsApiCut = 'Change cut';
   rsApiFold = 'Change fold';
+  rsApiAlign = 'Change where sizes line up';
   rsApiRole = 'Change role';
   rsApiMarker = 'Change marker';
   rsApiMarkerNoAngle = 'Only a buttonhole has an angle and an offset';
@@ -331,6 +333,7 @@ resourcestring
   rsApiMaterialOrNone = 'Give a "material", or "none": true';
   rsApiTransform = 'Add transform';
   rsApiBadAxis = 'A mirror needs an "axis" with an "edge", or "a" and "b", or "a" and an "angle"';
+  rsApiBadAlign = 'Give a "point", or "none": true';
   rsApiBadFold = 'Give an "edge", or "none": true';
   rsApiBadGrainline = 'Give an "angle", a "start" and "end" point, or "none": true';
   rsApiBadNotch = 'Give a "point", or an "edge" and a "position"';
@@ -646,6 +649,8 @@ begin
         Result.Add('cutCount', TPieceObject(Node).CutCount);
         Result.Add('mirrored', TPieceObject(Node).Mirrored);
         Result.Add('onFold', TPieceObject(Node).OnFold);
+        if TPieceObject(Node).AlignPointKey <> '' then
+          Result.Add('alignPoint', Document.Pattern.FindNode(TPieceObject(Node).AlignPointKey).DisplayName);
         if Assigned(Document.Pattern.MaterialOf(TPieceObject(Node))) then
           Result.Add('material', Document.Pattern.MaterialOf(TPieceObject(Node)).Name);
         Result.Add('fillColor', TPieceObject(Node).FillColor);
@@ -2826,6 +2831,25 @@ begin
   Result := AddedNode(Piece);
 end;
 
+function TApiServer.DoSetAlignPoint(Params: TJSONObject): TJSONData;
+var
+  Piece: TPieceObject;
+  Point: string;
+begin
+  Piece := TargetPiece(Params);
+  Point := '';
+  if not BooleanParam(Params, 'none') then
+  begin
+    if not Assigned(Params.Find('point')) then
+      raise EApiError.Create(RPC_INVALID_PARAMS, rsApiBadAlign);
+    Point := Reference(Params, 'point');
+  end;
+  BeginChange(rsApiAlign);
+  if not FDocument.Pattern.SetAlignPoint(Piece, Point) then
+    RefuseChange;
+  Result := AddedNode(Piece);
+end;
+
 // In place: the edge keeps its ID, so whatever used it still does
 function TApiServer.DoConvertEdge(Params: TJSONObject): TJSONData;
 var
@@ -3550,6 +3574,7 @@ begin
     'remove_marking': Result := DoRemoveMarking(Params);
     'set_cut': Result := DoSetCut(Params);
     'set_fold': Result := DoSetFold(Params);
+    'set_align_point': Result := DoSetAlignPoint(Params);
     'convert_edge': Result := DoConvertEdge(Params);
     'convert_point': Result := DoConvertPoint(Params);
     'set_role': Result := DoSetRole(Params);

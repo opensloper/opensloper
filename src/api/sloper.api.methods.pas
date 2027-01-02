@@ -422,6 +422,10 @@ resourcestring
   rsApiSetFold = 'Puts a piece on the fold of one of its straight edges, or takes it off.';
   rsApiFoldEdge = 'The edge';
   rsApiFoldNone = 'Off the fold';
+  rsApiSetAlignPoint = 'Sets the point that falls in the same place at every size when sizes are drawn over each other, or ' +
+    'leaves each size where it is drafted. A piece on a fold always lines up on its fold.';
+  rsApiAlignPoint = 'The point';
+  rsApiAlignNone = 'As drafted';
   rsApiSetPieceMaterial = 'Sets the material a piece is cut from.';
   rsApiPieceMaterial = 'The material';
   rsApiPieceMaterialNone = 'No material';
@@ -915,6 +919,11 @@ begin
   PieceTarget;
   P('edge', apReference, False, rsApiFoldEdge);
   P('none', apFlag, False, rsApiFoldNone);
+  Method('set_align_point', agPieces, rsApiSetAlignPoint, rsApiReturnsPiece);
+  ForTours;
+  PieceTarget;
+  P('point', apReference, False, rsApiAlignPoint);
+  P('none', apFlag, False, rsApiAlignNone);
   Method('replace_in_outline', agPieces, rsApiReplaceInOutline, rsApiReplaceReturns);
   ForTours;
   PieceTarget;

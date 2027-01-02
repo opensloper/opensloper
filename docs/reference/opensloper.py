@@ -1443,6 +1443,30 @@ class OpenSloper:
             "none": none,
         })
 
+    def set_align_point(
+        self,
+        target: int | str,
+        *,
+        point: int | str | None = None,
+        none: bool | None = None,
+    ) -> Any:
+        """Sets the point that falls in the same place at every size when sizes are drawn over each
+        other, or leaves each size where it is drafted. A piece on a fold always lines up on its
+        fold.
+
+        Args:
+            target: The piece, by its ID or its name.
+            point: The point.
+            none: As drafted.
+
+        Returns:
+            The piece, as `get_object` gives it.
+        """
+        return self._send("set_align_point", _target(target), {
+            "point": point,
+            "none": none,
+        })
+
     def replace_in_outline(
         self,
         target: int | str,

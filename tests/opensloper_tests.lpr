@@ -83,6 +83,7 @@ uses
   Sloper.Tests.DeleteInUse,
   Sloper.Tests.Reconnect,
   Sloper.Tests.OutlineReplace,
+  Sloper.Tests.SizedPatterns,
   Sloper.Tests.CurveNodes,
   Sloper.Tests.EndGrips,
   Sloper.Tests.TransformPlace,
