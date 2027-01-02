@@ -202,7 +202,7 @@ implementation
 uses
   Classes, Math, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.FileVersions, Sloper.Core.Draft, Sloper.Core.Measurements,
   Sloper.Core.PatternFile, Sloper.Core.PieceDetect,
-  Sloper.Output.LayoutDocument, Sloper.Output.LayoutPDF, Sloper.Output.PDFWriter, Sloper.Output.Preview, Sloper.Output.LayoutSVG,
+  Sloper.Output.LayoutDocument, Sloper.Output.PieceOutline, Sloper.Output.LayoutPDF, Sloper.Output.PDFWriter, Sloper.Output.Preview, Sloper.Output.LayoutSVG,
   Sloper.Core.Note, Sloper.Core.Settings, Sloper.Output.TitleBlock, Sloper.Core.Stamp, Sloper.Core.SvgImport;
 
 const

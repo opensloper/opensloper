@@ -1,6 +1,6 @@
 # Multi-size output
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size and lining the sizes up are built; the rest is not.
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes and placing nests are built; drawing nests, and choosing their sizes in the apps, is not.
 
 A pattern is seen and printed at every size of its size table together:
 
@@ -85,7 +85,7 @@ A source in a layout (`.slayout`) has an optional list, `sizes`, beside `size`:
 ```
 
 - **`sizes`** is what the nest draws, in the table's order whatever order the file has. With fewer than two it is left out, and the source is a single size as now.
-- **`size`** is the **main size**: the one the grainline, text and notes come from, and the one the others line up with. It must be in the list. When it is taken out of the list, the middle size becomes the main one.
+- **`size`** is the **main size**: the one the grainline, text and notes come from, and the one the others line up with. It must be in the list. When it is taken out of the list, or the file leaves it out, the middle size is the main one: the lower of two. Choosing a main size that is not in the list adds it.
 - Choosing another measurement file clears `sizes`, as it clears `size`.
 - The layout's file version stays 1. A layout without `sizes` is written exactly as before.
 - Drape files share the source's code, but not this member. A drape is one size.
@@ -104,7 +104,11 @@ A source in a layout (`.slayout`) has an optional list, `sizes`, beside `size`:
 - its fold lines cannot be brought together
 - the output is for cutting as it lies: a material sheet, or a machine export. A cutter needs one size
 
-Each names the piece and the size.
+Each names the piece and the size, except the last, which is about the whole pattern.
+
+**In the code.** `TPatternSource` holds the sizes and, in `OtherSizes`, the pattern at each size but the main one, read again with the source. `Sloper.Output.PieceOutline` lines the cutting lines up and makes the outline round them. A placed piece has both (`Sizes`, `Outline`).
+
+Until the exports draw every size (step 6), they refuse a layout with a nest. Printing the main size alone would pass for the nest.
 
 ## What a nest draws
 
@@ -207,7 +211,7 @@ One pull request each:
 2. `Sloper.Core.SizedPatterns`, taken from `TGradeCheck`, and lining the sizes up, with `alignPoint` in the pattern file and the piece's properties (built).
 3. All Sizes in the desktop Design app (built).
 4. All Sizes in the web Design app (built).
-5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems.
+5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems (built).
 6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks.
 7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API.
 8. The same in the web Publish app.

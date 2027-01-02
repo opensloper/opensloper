@@ -26,7 +26,7 @@ unit Sloper.Core.PatternCheck;
 interface
 
 uses
-  SysUtils, fpjson, Sloper.Core.EvalTypes, Sloper.Core.Names, Sloper.Core.Draft, Sloper.Core.Pattern;
+  SysUtils, fpjson, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Names, Sloper.Core.Draft, Sloper.Core.Pattern;
 
 type
   // A problem in plain words, and the object it is about
@@ -59,6 +59,9 @@ function PatternProblemList(Pattern: TPattern; out BlockedCount: integer): TPatt
 // The outline edges no piece uses, that have been worked out. An edge split
 // into outline parts is left out, as piece detection uses the parts.
 function LooseOutlineEdges(Pattern: TPattern): TEdgeObjectArray;
+// What a failing object fails for: a blocked one waits for another, so that
+// one's message says more
+function FailureText(Node: TEvalNode): string;
 // Every variable's value and every object's position (points), length (edges)
 // areas and perimeter (pieces), or side lengths (seams), with its state; failing ones have a message instead of values.
 // PatternName and MeasurementName are written as given. The caller frees it.
@@ -86,7 +89,7 @@ resourcestring
 implementation
 
 uses
-  Classes, Math, Generics.Collections, Sloper.Core.JSON, Sloper.Core.Evaluator, Sloper.Core.PatternFile, Sloper.Core.Variables,
+  Classes, Math, Generics.Collections, Sloper.Core.JSON, Sloper.Core.PatternFile, Sloper.Core.Variables,
   Sloper.Core.Geometry,
   Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Note, Sloper.Core.Materials, Sloper.Core.Units;
 
@@ -96,6 +99,26 @@ const
   REPORT_DECIMALS = 6;
   SEAM_FORMAT = '0.#';
   RENAMED_KIND_NAMES: array[TRenamedKind] of string = ('object', 'variable', 'material');
+
+function FailureText(Node: TEvalNode): string;
+var
+  Dep, Blocker: TEvalNode;
+begin
+  while Node.State = esBlocked do
+  begin
+    Blocker := nil;
+    for Dep in Node.Deps do
+      if Dep.State <> esValid then
+      begin
+        Blocker := Dep;
+        Break;
+      end;
+    if not Assigned(Blocker) then
+      Break;
+    Node := Blocker;
+  end;
+  Result := Node.Message;
+end;
 
 function StateName(State: TEvalState): string;
 begin
