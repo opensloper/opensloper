@@ -216,6 +216,8 @@ export const STRINGS = {
   rulers: 'Sloper.Core.IconSet.rsIconRulers',
   dependents: 'Sloper.Core.IconSet.rsIconDependents',
   dependentsHint: 'Sloper.API.WebText.rsDependentsHint',
+  allSizes: 'Sloper.Core.IconSet.rsIconAllSizes',
+  allSizesHint: 'Sloper.Core.IconSet.rsIconAllSizesText',
   pieceFills: 'Sloper.Core.IconSet.rsIconPieceFills',
   pieceFillsHint: 'Sloper.Core.IconSet.rsIconPieceFillsText',
   annotations: 'Sloper.Core.IconSet.rsIconAnnotations',

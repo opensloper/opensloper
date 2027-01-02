@@ -152,6 +152,8 @@ export interface Scene {
   isolated: string;
   // Whether notes show; the engine leaves them out of notes while they do not
   annotations: boolean;
+  // Its size table has two sizes or more, for All Sizes
+  otherSizes: boolean;
   hiddenPieces: number;
   pieces: ScenePiece[];
   edges: SceneEdge[];
@@ -268,6 +270,7 @@ export const EMPTY_SCENE: Scene = {
   unit: 'mm',
   isolated: '',
   annotations: true,
+  otherSizes: false,
   hiddenPieces: 0,
   pieces: [],
   edges: [],
@@ -353,6 +356,7 @@ export function parseScene(result: JsonRecord): Scene {
     unit,
     isolated: idField(result, 'isolated') ?? '',
     annotations: booleanField(result, 'annotations') ?? true,
+    otherSizes: booleanField(result, 'otherSizes') ?? false,
     hiddenPieces: numberField(result, 'hiddenPieces') ?? 0,
     pieces,
     edges,
@@ -472,8 +476,9 @@ export function parseTables(result: JsonRecord): Tables {
   };
 }
 
-// The extent of everything in the scene, or undefined when it is empty
-export function sceneBounds(scene: Scene): Rect2 | undefined {
+// The extent of everything in the scene, with the other sizes' lines when they
+// show, or undefined when the scene is empty
+export function sceneBounds(scene: Scene, otherLines: readonly (readonly number[])[] = []): Rect2 | undefined {
   let bounds: Rect2 | undefined;
   const add = (x: number, y: number): void => {
     bounds =
@@ -486,7 +491,7 @@ export function sceneBounds(scene: Scene): Rect2 | undefined {
             maxY: Math.max(bounds.maxY, y),
           };
   };
-  const addLine = (line: number[]): void => {
+  const addLine = (line: readonly number[]): void => {
     for (let index = 0; index + 1 < line.length; index += 2) {
       add(line[index] ?? 0, line[index + 1] ?? 0);
     }
@@ -499,6 +504,12 @@ export function sceneBounds(scene: Scene): Rect2 | undefined {
   }
   for (const point of scene.points) {
     add(point.x, point.y);
+  }
+  // Nothing to fit without a pattern, whatever its other sizes
+  if (bounds !== undefined) {
+    for (const line of otherLines) {
+      addLine(line);
+    }
   }
   return bounds;
 }

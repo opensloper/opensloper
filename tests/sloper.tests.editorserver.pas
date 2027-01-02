@@ -114,6 +114,9 @@ type
     procedure TestGarment;
     procedure TestPreferences;
     procedure TestProblems;
+    procedure TestAllSizes;
+    procedure TestAllSizesNeedSizeTable;
+    procedure TestAllSizesDuringDrag;
     // Copy gives the fragment's text, paste makes copies of it; cut is copy and delete
     procedure TestCopyAndPaste;
     // The Variables tab's Import…, from the other file's text
@@ -2074,6 +2077,83 @@ begin
   AssertEquals('the point reading the hip, counted', 1, Answer.Integers['blocked']);
   AssertEquals('the variable by ID', IdOf('ease'), Problems.Objects[1].Integers['id']);
   AssertEquals('the edge by ID', IdOf('Line_A_C'), Problems.Objects[2].Integers['id']);
+end;
+
+const
+  // Size L has no height, so what reads it fails there
+  THREE_SIZES = '{"format": "measurements", "version": 1, "units": "mm", "sizes": ["S", "M", "L"], "measurements": [' +
+    '{"key": "wide", "values": [80, 100, 120]}, {"key": "high", "values": [90, 100, null]}]}';
+
+// The pattern at each size, for the canvas: the size shown has no lines, and
+// a piece that fails at another is a problem
+procedure TTestEditorServer.TestAllSizes;
+var
+  Sizes, Lines: TJSONArray;
+  Flap: integer;
+begin
+  AddSquare;
+  Flap := IdOf('Flap');
+  Call('use_measurements', '{"text": "' + StringToJSONString(THREE_SIZES) + '", "file": "sizes.slm"}');
+  Call('set_formula', '{"name": "B", "field": "x", "formula": "@wide"}');
+  Call('editor_scene');
+  AssertTrue('the page can offer it', Answer.Booleans['otherSizes']);
+  Call('editor_all_sizes');
+  Sizes := Answer.Arrays['sizes'];
+  AssertEquals('every size', 3, Sizes.Count);
+  AssertEquals('S', Sizes.Objects[0].Strings['size']);
+  AssertTrue('the first size is used', Sizes.Objects[0].Booleans['shown']);
+  AssertEquals('so has no lines', 0, Sizes.Objects[0].Arrays['lines'].Count);
+  AssertFalse(Sizes.Objects[1].Booleans['shown']);
+  AssertEquals('#', Copy(Sizes.Objects[1].Strings['colour'], 1, 1));
+  AssertEquals(7, Length(Sizes.Objects[1].Strings['colour']));
+  Lines := Sizes.Objects[1].Arrays['lines'];
+  AssertEquals('seam and cutting line', 2, Lines.Count);
+  AssertEquals('of the piece', Flap, Lines.Objects[0].Integers['id']);
+  AssertTrue(Lines.Objects[0].Booleans['closed']);
+  AssertFalse(Lines.Objects[0].Booleans['dimmed']);
+  AssertEquals('no problems', 0, Answer.Arrays['problems'].Count);
+
+  // The pattern changes, so they are worked out again
+  Call('set_formula', '{"name": "C", "field": "y", "formula": "@high"}');
+  Call('editor_all_sizes');
+  AssertEquals('large fails', 1, Answer.Arrays['problems'].Count);
+  AssertEquals('object', Answer.Arrays['problems'].Objects[0].Strings['kind']);
+  AssertEquals(Flap, Answer.Arrays['problems'].Objects[0].Integers['id']);
+  AssertTrue(Pos('Flap at size L: ', Answer.Arrays['problems'].Objects[0].Strings['text']) = 1);
+  AssertEquals('and has no lines', 0, Answer.Arrays['sizes'].Objects[2].Arrays['lines'].Count);
+
+  Call('editor_piece_view', '{"selection": [' + IntToStr(Flap) + '], "command": "hide"}');
+  Call('editor_all_sizes');
+  AssertEquals('hidden with its piece', 0, Answer.Arrays['sizes'].Objects[1].Arrays['lines'].Count);
+end;
+
+procedure TTestEditorServer.TestAllSizesNeedSizeTable;
+begin
+  AddSquare;
+  Call('editor_scene');
+  AssertFalse('nothing to offer', Answer.Booleans['otherSizes']);
+  Call('editor_all_sizes');
+  AssertEquals(0, Answer.Arrays['sizes'].Count);
+  AssertEquals(0, Answer.Arrays['problems'].Count);
+end;
+
+// A drag leaves the other sizes as they were until it ends
+procedure TTestEditorServer.TestAllSizesDuringDrag;
+var
+  Before, During: string;
+begin
+  AddSquare;
+  Call('use_measurements', '{"text": "' + StringToJSONString(THREE_SIZES) + '", "file": "sizes.slm"}');
+  Call('editor_all_sizes');
+  Before := Answer.AsJSON;
+  Call('editor_drag_begin', '{"id": ' + IntToStr(IdOf('B')) + '}');
+  Call('editor_drag_to', '{"x": 150, "y": 0}');
+  Call('editor_all_sizes');
+  During := Answer.AsJSON;
+  AssertEquals('as before', Before, During);
+  Call('editor_drag_end');
+  Call('editor_all_sizes');
+  AssertTrue('worked out again', Before <> Answer.AsJSON);
 end;
 
 procedure TTestEditorServer.TestCopyAndPaste;

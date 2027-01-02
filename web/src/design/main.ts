@@ -108,6 +108,7 @@ const ICONS = {
   trueSize: 'zoom-reset',
   rulers: 'ruler-2',
   dependents: 'sitemap',
+  allSizes: 'layers-intersect',
   pieceFills: 'bucket',
   annotations: 'notes',
   selectNext: 'arrow-narrow-right',
@@ -347,6 +348,9 @@ class DesignApp {
   // The Problems tab's subjects by the keys it was given
   private problemSubjects = new Map<string, ProblemSubject>();
   private readonly problemLoads: LatestOnly<number>;
+  // The pattern's own problems, and the pieces that fail at another size
+  private patternProblems: readonly JsonRecord[] = [];
+  private sizeProblems: readonly JsonRecord[] = [];
   private readonly materialsDialog: MaterialsDialog;
   private readonly printDialog: PrintDialog;
   private readonly measurements: MeasurementsPanel;
@@ -452,6 +456,11 @@ class DesignApp {
     const annotations = toggleButton(ICONS.annotations, STRINGS.annotations, STRINGS.annotationsHint, true, (show) => {
       this.run(this.canvas.setAnnotations(show));
     });
+    // As View → All Sizes, for the session; only with a size table, as the scene says
+    const allSizes = toggleButton(ICONS.allSizes, STRINGS.allSizes, STRINGS.allSizesHint, false, (show) => {
+      this.canvas.setAllSizes(show);
+    });
+    allSizes.disabled = true;
     this.canvas = new PatternCanvas(canvasElement, this.document, tables, preferences ?? DEFAULT_PREFERENCES, {
       message: showMessage,
       selectionChanged: (ids) => {
@@ -473,9 +482,14 @@ class DesignApp {
       },
       viewShown: (scene) => {
         showPressed(annotations, scene.annotations);
+        allSizes.disabled = !scene.otherSizes;
         this.shownScene = scene;
         this.showPieceView(scene);
         this.showBoxes();
+      },
+      sizeProblems: (problems) => {
+        this.sizeProblems = problems;
+        this.listProblems();
       },
       failed: showFailure,
       painted: (view, unit) => {
@@ -780,6 +794,7 @@ class DesignApp {
       trueSize,
       this.rulersButton,
       dependents,
+      allSizes,
       pieceFills,
       annotations,
       problemHalos,
@@ -824,6 +839,7 @@ class DesignApp {
       trueSize,
       this.rulersButton,
       dependents,
+      allSizes,
       pieceFills,
       annotations,
       problemHalos,
@@ -1581,16 +1597,26 @@ class DesignApp {
     const generation = this.document.state.generation;
     const answer = await this.document.read('editor_problems');
     if (generation !== this.document.state.generation) return;
+    this.patternProblems = recordsField(answer, 'problems');
+    this.canvas.showProblems(
+      this.patternProblems.flatMap((problem) => {
+        const subject = parseSubject(problem);
+        return subject.kind === 'object' ? [subject.id] : [];
+      }),
+    );
+    this.listProblems();
+  }
+
+  // The pattern's problems, then those of its other sizes while All Sizes is
+  // on. Only the first are marked on the canvas, as on the desktop.
+  private listProblems(): void {
     this.problemSubjects = new Map();
-    const listed = recordsField(answer, 'problems').map((problem) => {
+    const listed = [...this.patternProblems, ...this.sizeProblems].map((problem) => {
       const subject = parseSubject(problem);
       const key = subject.kind === 'none' ? '' : JSON.stringify(subject);
       this.problemSubjects.set(key, subject);
       return { key, text: stringField(problem, 'text') ?? '', blocking: false };
     });
-    this.canvas.showProblems(
-      [...this.problemSubjects.values()].flatMap((subject) => (subject.kind === 'object' ? [subject.id] : [])),
-    );
     this.problems.setProblems(listed);
     this.side.setCount('problems', listed.length);
     this.side.setCaption(

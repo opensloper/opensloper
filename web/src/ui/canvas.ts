@@ -43,6 +43,7 @@ import {
   type EndGrip,
   type EndRef,
 } from '../editor/endGrips.ts';
+import { parseAllSizes, type SizeOutlines } from '../editor/allSizes.ts';
 import type { MeasureUnit } from '../editor/rulerTicks.ts';
 import { trueScale, ViewTransform, ZOOM_STEP, type Rect2, type Vec2 } from '../editor/view.ts';
 import {
@@ -92,6 +93,9 @@ const DRAWING_MARGIN = 80;
 const ZOOM_UNCHANGED = 0.01;
 // After the wheel stops this long, in ms, curves are flattened again for the new zoom
 const ZOOM_SETTLE_MS = 150;
+// How long after the last change the other sizes are asked for, in ms, as
+// ALL_SIZES_PAUSE in Sloper.UI.Canvas: each asking takes the engine a while
+const ALL_SIZES_PAUSE_MS = 200;
 const MIDDLE_BUTTON = 1;
 const LEFT_BUTTON = 0;
 const RIGHT_BUTTON = 2;
@@ -125,6 +129,9 @@ export interface CanvasEvents {
   selectionChanged(ids: readonly string[]): void;
   // What the pattern's view shows, after each scene
   viewShown(scene: Scene): void;
+  // The pieces that fail at another size, as editor_problems gives problems;
+  // none once All Sizes is off
+  sizeProblems(problems: readonly JsonRecord[]): void;
   failed(error: unknown): void;
   // After each frame: the view drawn and the pattern's unit, for the rulers
   painted(view: ViewTransform, unit: MeasureUnit): void;
@@ -212,6 +219,11 @@ export class PatternCanvas implements CanvasToolHost {
   private copyLinks: CopyLink[] = [];
   private sourceIds: ReadonlySet<string> = new Set();
   private showDependents = false;
+  // The pattern at its other sizes, asked for again once its changes pause
+  private showAllSizes = false;
+  private allSizes: readonly SizeOutlines[] = [];
+  private allSizesTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly allSizesQueue: LatestOnly<number>;
   private showPieceFills = true;
   private showProblemHalos = true;
   private labelMode: LabelMode = 'contextual';
@@ -325,6 +337,7 @@ export class PatternCanvas implements CanvasToolHost {
       this.report(error);
     };
     this.scenes = new LatestOnly(async (tolerance) => this.loadScene(tolerance), fail);
+    this.allSizesQueue = new LatestOnly(async () => this.loadAllSizes(), fail);
     this.hovers = new LatestOnly(async (at) => this.updateHover(at), fail);
     this.drags = new LatestOnly(async (at) => this.dragTo(at), fail);
     this.labelQueue = new LatestOnly(async () => this.loadLabels(), fail);
@@ -351,6 +364,7 @@ export class PatternCanvas implements CanvasToolHost {
   // Stops listening to the document, so a closed canvas is not kept alive
   dispose(): void {
     this.document.removeListener(this.listener);
+    clearTimeout(this.allSizesTimer);
     this.resizer.disconnect();
   }
 
@@ -382,7 +396,10 @@ export class PatternCanvas implements CanvasToolHost {
 
   // Shows everything, as the Fit command
   fitAll(): void {
-    const bounds = sceneBounds(this.scene);
+    const bounds = sceneBounds(
+      this.scene,
+      this.allSizes.flatMap((sized) => sized.lines.map((line) => line.line)),
+    );
     if (bounds === undefined) {
       return;
     }
@@ -955,6 +972,50 @@ export class PatternCanvas implements CanvasToolHost {
     this.relabel();
   }
 
+  // The pattern at every size of its size table, as View > All Sizes
+  setAllSizes(show: boolean): void {
+    this.showAllSizes = show;
+    clearTimeout(this.allSizesTimer);
+    if (show) {
+      this.allSizesQueue.push(0);
+    } else {
+      this.clearAllSizes();
+    }
+  }
+
+  private clearAllSizes(): void {
+    this.allSizes = [];
+    this.events.sizeProblems([]);
+    this.repaint();
+  }
+
+  // Once the changes pause and no drag is under way
+  private allSizesLater(): void {
+    clearTimeout(this.allSizesTimer);
+    this.allSizesTimer = setTimeout(() => {
+      if (this.busy) {
+        this.allSizesLater();
+      } else {
+        this.allSizesQueue.push(0);
+      }
+    }, ALL_SIZES_PAUSE_MS);
+  }
+
+  private async loadAllSizes(): Promise<void> {
+    const answer = await this.document.read('editor_all_sizes');
+    // Turned off, or another pattern opened, while the engine worked; the
+    // other pattern's are on their way
+    if (!this.showAllSizes || this.document.state.generation !== this.generation) {
+      return;
+    }
+    this.allSizes = parseAllSizes(answer);
+    this.events.sizeProblems(recordsField(answer, 'problems'));
+    if (this.autoFit) {
+      this.fitAll();
+    }
+    this.repaint();
+  }
+
   private relabel(): void {
     this.labelsRevision += 1;
     this.labelQueue.push(0);
@@ -1010,6 +1071,7 @@ export class PatternCanvas implements CanvasToolHost {
   private paint(): void {
     const box: [Vec2, Vec2] | undefined = this.mode === 'boxing' ? [this.pressAt, this.lastAt] : this.toolBox;
     this.painter.beginFrame(this.element.clientWidth, this.element.clientHeight, {
+      allSizes: this.allSizes,
       dependencyArrows: this.dependencyArrows,
       copyLinks: this.copyLinks,
       sourceIds: this.sourceIds,
@@ -1058,6 +1120,7 @@ export class PatternCanvas implements CanvasToolHost {
     this.painter.drawBox();
     this.painter.drawFieldGuide();
     this.painter.drawSuggestPreview();
+    this.painter.drawSizeKey();
     this.events.painted(this.view, this.scene.unit);
   }
 
@@ -1147,6 +1210,7 @@ export class PatternCanvas implements CanvasToolHost {
       this.noteEditor.close();
       this.selection.clear();
       this.problemIds.clear();
+      this.clearAllSizes();
       this.events.selectionChanged([]);
     } else if (changes.has('pattern') && !changes.has('measurements')) {
       // An edit: the view stays where the user is working
@@ -1159,6 +1223,15 @@ export class PatternCanvas implements CanvasToolHost {
       changes.has('view')
     ) {
       this.reloadScene();
+    }
+    if (!this.showAllSizes) {
+      return;
+    }
+    if (changes.has('pattern') || changes.has('objectsReplaced') || changes.has('measurements')) {
+      this.allSizesLater();
+    } else if (changes.has('view')) {
+      // A piece hidden or isolated: the engine has the sizes worked out
+      this.allSizesQueue.push(0);
     }
   }
 

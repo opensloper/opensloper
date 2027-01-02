@@ -59,8 +59,8 @@ file's values. It is paused while edits are waiting to be saved.
 ## See every size
 
 With a [size table](size-tables.md) of two sizes or more, **View → All Sizes**
-in the desktop design app draws the pattern at every size, behind the one
-chosen in the **Size** box.
+draws the pattern at every size, behind the one chosen in the **Size** box. In
+the web app it is the All Sizes button on the toolbar.
 
 - Each size has its own colour. The key in the corner of the canvas names them.
 - The lines are only to look at. You work on the chosen size as usual.

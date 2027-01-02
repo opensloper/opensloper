@@ -74,7 +74,7 @@ Each size is moved, never turned or scaled. So one size cut from a nest is the s
 - **With the piece:** hiding or isolating a piece does the same to its other sizes. A piece that fails at the selected size has nothing to line up with, so its other sizes are drawn as drafted.
 - The choice is kept as the other View choices are: in the desktop's settings (`showAllSizes`), and for the session on the web.
 
-The outlines come from `TAllSizes` in `Sloper.Editor.AllSizes`, so both editors draw the same. The web gets them from `editor_all_sizes`, asked for only when the pattern, its measurements or the choice changes.
+The outlines come from `TAllSizes` in `Sloper.Editor.AllSizes`, so both editors draw the same. The web gets them from `editor_all_sizes`, asked for only when the pattern, its measurements, the pieces shown or the choice changes. The engine keeps the sizes until the pattern or its measurements change, so hiding a piece works nothing out again. On the web it is a button that stays pressed, and the scene's `otherSizes` says when it is enabled.
 
 ## Nests in a layout
 
@@ -206,7 +206,7 @@ One pull request each:
 1. This design (built).
 2. `Sloper.Core.SizedPatterns`, taken from `TGradeCheck`, and lining the sizes up, with `alignPoint` in the pattern file and the piece's properties (built).
 3. All Sizes in the desktop Design app (built).
-4. All Sizes in the web Design app.
+4. All Sizes in the web Design app (built).
 5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems.
 6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks.
 7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API.

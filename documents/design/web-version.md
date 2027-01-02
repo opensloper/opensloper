@@ -145,6 +145,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_materials`, `editor_material`, `editor_material_set`, `editor_material_add`, `editor_material_delete` | The Materials tab's list and the Materials dialog's edits, by the material's place in the list (`MaterialList`, `PanelEdits`) |
 | `editor_features`, `editor_feature_apply` | The Features tab's forms and Apply (`FeatureForms`) |
 | `editor_problems` | The Problems tab: `PatternProblemList` in words, each with what it is about (an object or variable by ID, or a measurement by key), and the count of blocked objects |
+| `editor_all_sizes` | View > All Sizes: the pattern's lines at every size of its size table, each size's colour, and the pieces that fail at another size (`TAllSizes`). The server keeps them until the pattern or its measurements change, and during a drag |
 | `editor_garment` | The Garment tab: the pieces as the canvas shows them, of one material or all, drawn as the desktop's SVG export draws them. With each piece's outline, the box round them, notes on what was left out and the materials to choose from. The server keeps a `TGarmentBuilder`, so only changed pieces are built again |
 | `editor_garment_marks` | What a selection marks in the Garment tab: the selected pieces shown and the lines of selected seams (`Sloper.Editor.Garment`) |
 
@@ -821,7 +822,8 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - A click again in the same place goes on to the next edge there, and Alt+click to the next of everything there. The status bar says which it is of how many.
 - The right-click menu, as the desktop's (`ui/contextMenu.ts`, from `editor_context_menu`), with the Select tool: the commands that fit, Change Point To, Select Here and Connected. Its submenus open on hover or a click. With a drawing tool, a right-click stops it, as on the desktop.
 - Problem halos: a faint red halo under each object the Problems tab lists, as the desktop's, under the hover and selection paint. The Problem Marks button hides and shows them.
-- The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other two buttons last for the session.
+- The All Sizes button draws the pattern at every size of its size table behind it, with the key in the corner, as the desktop's (see [Multi-size output](multi-size.md)). The canvas asks for `editor_all_sizes` a fifth of a second after the last change, and not during a drag. The Problems tab lists the pieces that fail at another size after the pattern's own problems.
+- The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other buttons last for the session.
 - Notes are drawn in the browser's sans-serif, as the desktop canvas uses the system's font. Their boxes come from the engine, which in Wasm has no font files and estimates text widths, so a box may be a little wider or narrower than its text.
 
 **Commands:**
