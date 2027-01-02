@@ -1622,7 +1622,7 @@ begin
     gkAngle:
       Done := Pattern.SetGrainAngle(Piece, DEFAULT_GRAIN_ANGLE);
     else
-      Done := Pattern.SetGrainPoints(Piece, StartKey, EndKey);
+      Done := Pattern.SetGrainPoints(Piece, Pattern.UsePoint(StartKey), Pattern.UsePoint(EndKey));
   end;
   Result := FinishStep(Document, Done, Reason);
 end;
@@ -1635,7 +1635,7 @@ begin
   if TPieceObject(Node).AlignPointKey = PointKey then
     Exit(True);
   Document.BeginChange(rsPropChangeAlign);
-  Result := FinishStep(Document, Document.Pattern.SetAlignPoint(TPieceObject(Node), PointKey), Reason);
+  Result := FinishStep(Document, Document.Pattern.SetAlignPoint(TPieceObject(Node), Document.Pattern.UsePoint(PointKey)), Reason);
 end;
 
 function SetPieceMaterialStep(Document: TPatternDocument; Node: TEvalNode; MaterialIndex: integer;

@@ -61,6 +61,12 @@ type
     // Draws the pattern at these sizes, or at one. The main size is kept when
     // it is one of them, else the middle one becomes it. Load it afterwards.
     procedure ChooseSizes(const Chosen: array of string);
+    // The sizes it is drawn at: those of its nest, or the one it is at. Empty
+    // with no measurements.
+    function SizesInUse: TStringArray;
+    // Choosing these sizes would change nothing: they are those in use, or
+    // none and it has no nest
+    function DrawnAt(const Chosen: array of string): boolean;
     // The pattern at one of NestSizes; nil when that size could not be read
     function PatternAt(const ASize: string): TPattern;
     // The size it is drawn at, or a nest's sizes, as text; '' without any
@@ -405,6 +411,20 @@ begin
   Sizes := nil;
   if Length(Ordered) > 1 then
     Sizes := Ordered;
+end;
+
+function TPatternSource.SizesInUse: TStringArray;
+begin
+  Result := Copy(NestSizes);
+  if (Length(Result) = 0) and Assigned(Measurements) then
+    Result := [Measurements.SizeName];
+end;
+
+function TPatternSource.DrawnAt(const Chosen: array of string): boolean;
+begin
+  if Length(Chosen) = 0 then
+    Exit(Length(NestSizes) = 0);
+  Result := string.Join(#10, TableOrder(Measurements, Chosen)) = string.Join(#10, SizesInUse);
 end;
 
 function TPatternSource.PatternAt(const ASize: string): TPattern;

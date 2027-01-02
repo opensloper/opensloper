@@ -74,6 +74,8 @@ type
     procedure TestBadListRefused;
     procedure TestDrapeHasOneSize;
     procedure TestChooseSizes;
+    procedure TestChooseSizesOfBrokenNest;
+    procedure TestSameSizesAreNoChange;
     procedure TestMainSizeJoinsNest;
     procedure TestOtherMeasurementsEndNest;
     procedure TestMaterialForEachSize;
@@ -524,6 +526,64 @@ begin
     Document.SetSizes(Source, []);
     AssertEquals('none is the main size alone', 'M', Source.Size);
     AssertEquals(0, Length(Source.Sizes));
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+// The main size went from the table, which then shows its first: choosing that
+// one mends the layout
+procedure TTestLayoutNests.TestChooseSizesOfBrokenNest;
+var
+  Document: TLayoutDocument;
+  Source: TPatternSource;
+begin
+  DraftFront;
+  Document := TLayoutDocument.Create;
+  try
+    FPattern.MeasurementFile := SET_NAME;
+    Document.SourceFiles.Add(PATTERN_NAME, SavePatternToText(FPattern));
+    Document.SourceFiles.Add(SET_NAME, FSet.SaveToText);
+    Document.NewForPattern(PATTERN_NAME);
+    Source := Document.Layout.Sources[0];
+    Document.SetSizes(Source, SIZES);
+    Document.SetSize(Source, 'L');
+    FSet.DeleteSize(FSet.IndexOfSize('L'));
+    Document.SourceFiles.Add(SET_NAME, FSet.SaveToText);
+    Document.Layout.LoadSources;
+    AssertTrue('broken', Source.LoadError <> '');
+    AssertEquals('ticked in the dialog', 'S', string.Join(', ', Source.SizesInUse));
+    Document.SetSizes(Source, ['S']);
+    AssertEquals('mended', '', Source.LoadError);
+    AssertEquals('S', Source.Size);
+    AssertEquals(0, Length(Source.Sizes));
+  finally
+    FreeAndNil(Document);
+  end;
+end;
+
+procedure TTestLayoutNests.TestSameSizesAreNoChange;
+var
+  Document: TLayoutDocument;
+  Source: TPatternSource;
+begin
+  DraftFront;
+  Document := TLayoutDocument.Create;
+  try
+    FPattern.MeasurementFile := SET_NAME;
+    Document.SourceFiles.Add(PATTERN_NAME, SavePatternToText(FPattern));
+    Document.SourceFiles.Add(SET_NAME, FSet.SaveToText);
+    Document.NewForPattern(PATTERN_NAME);
+    Source := Document.Layout.Sources[0];
+    Document.SetSizes(Source, ['S']);
+    AssertFalse('the size it is at', Document.CanUndo);
+    Document.SetSizes(Source, []);
+    AssertFalse('none', Document.CanUndo);
+    Document.SetSizes(Source, ['S', 'L']);
+    AssertTrue('a nest', Document.CanUndo);
+    Document.Undo;
+    Document.SetSizes(Source, ['S']);
+    AssertFalse('back to one', Document.CanUndo);
   finally
     FreeAndNil(Document);
   end;

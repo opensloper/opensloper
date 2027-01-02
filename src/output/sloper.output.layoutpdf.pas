@@ -58,6 +58,8 @@ const
   TEST_SQUARE_SIDE = METRIC_TEST_SQUARE_SIDE;
   LETTER_TEST_SQUARE_SIDE = INCH_TEST_SQUARE_SIDE;
   MAP_CELL = 12;
+  // Below the test square, in mm
+  MAP_TOP = 15;
   CAPTION_SIZE = 9;
   PIECE_LABEL_SIZE = 11;
   TITLE_SIZE = 16;
@@ -207,16 +209,21 @@ end;
 
 procedure TLayoutPrinter.DrawCover;
 var
-  Bottom, KeyWidth, KeyHeight: double;
+  Bottom: double;
   Printed, Blank, Excluded: integer;
   Page: TTilePage;
+  Map: TRect2;
+  KeySpot: TVec2;
+  Counts: string;
 begin
   FWriter.BeginPage(FLayout.Output.Tiles.PaperWidth, FLayout.Output.Tiles.PaperHeight);
   FWriter.SetLineWidth(MARK_LINE_WIDTH);
   Bottom := DrawCheckBlock(COVER_MARGIN, COVER_MARGIN);
-  // Down to the test square's foot, clear of a title block in the corner above
-  KeyEntries(FKey, KeyWidth, KeyHeight);
-  DrawKey(KeyLeft(FLayout), Bottom - KeyHeight);
+  // The map, with the line that counts the pages
+  Map.MinX := COVER_MARGIN;
+  Map.MinY := Bottom + 5;
+  Map.MaxX := COVER_MARGIN + FColumnCount * MAP_CELL;
+  Map.MaxY := Bottom + MAP_TOP + FRowCount * MAP_CELL;
   Printed := 0;
   Blank := 0;
   Excluded := 0;
@@ -227,8 +234,12 @@ begin
       Inc(Excluded)
     else
       Inc(Printed);
-  FWriter.Text(COVER_MARGIN, Bottom + 10, BODY_SIZE, Format(rsPDFPages, [Printed, Blank, Excluded]));
-  DrawMap(Bottom + 15);
+  Counts := Format(rsPDFPages, [Printed, Blank, Excluded]);
+  Map.MaxX := Max(Map.MaxX, COVER_MARGIN + TextWidth(Counts, BODY_SIZE));
+  KeySpot := CoverKeySpot(FLayout, FKey, Bottom, Map);
+  DrawKey(KeySpot.X, KeySpot.Y);
+  FWriter.Text(COVER_MARGIN, Bottom + 10, BODY_SIZE, Counts);
+  DrawMap(Bottom + MAP_TOP);
   DrawTitleInCorner(FLayout.Output.Tiles.PaperWidth, FLayout.Output.Tiles.PaperHeight, COVER_MARGIN);
 end;
 
@@ -241,10 +252,11 @@ var
   Page: TTilePage;
   Printable, Whole: TRect2;
   Index: integer;
+  KeySpot: TVec2;
 begin
   Margin := FLayout.Output.Tiles.Margin;
   Page := FPages[0];
-  Bottom := Margin + LARGE_HEADER_HEIGHT;
+  Bottom := Margin + SheetHeaderHeight(FLayout);
   SheetWidth := OneSheetWidth(FLayout, Page.Area.MaxX - Page.Area.MinX);
   SheetLength := LargeSheetLength(FLayout, Page.Area.MaxY - Page.Area.MinY);
   FWriter.BeginPage(SheetWidth, SheetLength);
@@ -261,7 +273,8 @@ begin
   DrawCheckBlock(Margin, Margin);
   // Beside the test square, clear of the pieces
   DrawTitle(Margin + LETTER_TEST_SQUARE_SIDE * FLayout.Calibration.X + TITLE_GAP, Margin + CHECK_SQUARE_TOP, False);
-  DrawKey(KeyLeft(FLayout), Margin + CHECK_SQUARE_TOP);
+  KeySpot := SheetKeySpot(FLayout);
+  DrawKey(KeySpot.X, KeySpot.Y);
   FOrigin := Vec2(Margin, Bottom);
   Printable.MinX := Margin;
   Printable.MinY := Bottom;
@@ -803,7 +816,7 @@ end;
 
 function LargeSheetLength(Layout: TLayout; const PageHeight: double): double;
 begin
-  Result := 2 * Layout.Output.Tiles.Margin + LARGE_HEADER_HEIGHT + PageHeight * Layout.Calibration.Y;
+  Result := 2 * Layout.Output.Tiles.Margin + SheetHeaderHeight(Layout) + PageHeight * Layout.Calibration.Y;
 end;
 
 function LayoutToPDF(Layout: TLayout): rawbytestring;

@@ -69,6 +69,14 @@ function KeyEntries(const Key: TStringArray; out Width, Height: double): TKeyEnt
 // Where the key's left edge goes on the cover, or above one sheet: beside the
 // test square, and there beside the title block too
 function KeyLeft(Layout: TLayout): double;
+// The room above one sheet, for the test square, the title block and the key
+function SheetHeaderHeight(Layout: TLayout): double;
+// The key's top left above one sheet: beside the title block, or on a row of
+// its own below it where the sheet is too narrow
+function SheetKeySpot(Layout: TLayout): TVec2;
+// The key's top left on the cover of tiled output, clear of the title block.
+// SquareFoot is the foot of the test square, and Map is the map of the pages.
+function CoverKeySpot(Layout: TLayout; const Key: TStringArray; SquareFoot: double; const Map: TRect2): TVec2;
 
 resourcestring
   rsKeyHeading = 'Sizes';
@@ -102,6 +110,8 @@ const
   KEY_SAMPLE_LENGTH = 25;
   KEY_SAMPLE_GAP = 2;
   KEY_COLUMN_GAP = 6;
+  // Between the key and what is round it on the cover
+  KEY_CLEARANCE = 4;
   // How far down its row a name's baseline is
   KEY_BASELINE = 0.7;
 
@@ -326,6 +336,103 @@ begin
   Result := Layout.Output.Tiles.Margin + INCH_TEST_SQUARE_SIDE * Layout.Calibration.X + TITLE_GAP;
   if TitleBlockSize(Layout, Layout.FieldValues('1', '1'), TitleWidth, TitleHeight) then
     Result := Result + TitleWidth + TITLE_GAP;
+end;
+
+// Beside the title block, the key would reach past a roll's margin. A
+// projector's sheet is made wide enough instead.
+function KeyHasOwnRow(Layout: TLayout; out KeyHeight: double): boolean;
+var
+  KeyWidth, Room: double;
+begin
+  KeyEntries(NestKey(Layout), KeyWidth, KeyHeight);
+  case Layout.Output.Kind of
+    okLarge: Room := Layout.Output.RollWidth - Layout.Output.Tiles.Margin;
+    okMaterial: Room := Layout.Output.MaterialWidth + Layout.Output.Tiles.Margin;
+    else
+      Exit(False);
+  end;
+  Result := (KeyWidth > 0) and (KeyLeft(Layout) + KeyWidth > Room);
+end;
+
+// The header without a row for the key
+function HeaderAboveKey(Layout: TLayout): double;
+var
+  TitleWidth, TitleHeight: double;
+begin
+  Result := LARGE_HEADER_HEIGHT;
+  if TitleBlockSize(Layout, Layout.FieldValues('1', '1'), TitleWidth, TitleHeight) then
+    Result := Max(Result, CHECK_SQUARE_TOP + TitleHeight + TITLE_GAP);
+end;
+
+function SheetHeaderHeight(Layout: TLayout): double;
+var
+  KeyHeight: double;
+begin
+  Result := HeaderAboveKey(Layout);
+  if KeyHasOwnRow(Layout, KeyHeight) then
+    Result := Result + KeyHeight + TITLE_GAP;
+end;
+
+function SheetKeySpot(Layout: TLayout): TVec2;
+var
+  KeyHeight, Margin: double;
+begin
+  Margin := Layout.Output.Tiles.Margin;
+  if KeyHasOwnRow(Layout, KeyHeight) then
+    Result := Vec2(Margin, Margin + HeaderAboveKey(Layout))
+  else
+    Result := Vec2(KeyLeft(Layout), Margin + CHECK_SQUARE_TOP);
+end;
+
+function CoverKeySpot(Layout: TLayout; const Key: TStringArray; SquareFoot: double; const Map: TRect2): TVec2;
+var
+  KeyWidth, KeyHeight, PageWidth, PageHeight: double;
+  Title: TRect2;
+  HasTitle: boolean;
+
+  function Overlaps(const At: TVec2; const Box: TRect2): boolean;
+  begin
+    Result := (At.X < Box.MaxX) and (At.X + KeyWidth > Box.MinX) and (At.Y < Box.MaxY) and (At.Y + KeyHeight > Box.MinY);
+  end;
+
+  // On the paper, below the reminder across its top, and over nothing else
+  function Clear(const At: TVec2): boolean;
+  begin
+    Result := (At.X + KeyWidth <= PageWidth - COVER_MARGIN) and (At.Y + KeyHeight <= PageHeight - COVER_MARGIN) and
+      (At.Y >= COVER_MARGIN + COVER_REMINDER_HEIGHT) and not Overlaps(At, Map) and not (HasTitle and Overlaps(At, Title));
+  end;
+
+var
+  Spots: array[0..5] of TVec2;
+  Spot: TVec2;
+  TitleWidth, TitleHeight, Left: double;
+begin
+  KeyEntries(Key, KeyWidth, KeyHeight);
+  PageWidth := Layout.Output.Tiles.PaperWidth;
+  PageHeight := Layout.Output.Tiles.PaperHeight;
+  Title := Default(TRect2);
+  HasTitle := TitleBlockSize(Layout, Layout.FieldValues('1', '1'), TitleWidth, TitleHeight);
+  if HasTitle then
+  begin
+    Spot := TitleCornerSpot(Layout.Title.Corner, PageWidth, PageHeight, COVER_MARGIN, TitleWidth, TitleHeight);
+    Title.MinX := Spot.X;
+    Title.MinY := Spot.Y;
+    Title.MaxX := Spot.X + TitleWidth;
+    Title.MaxY := Spot.Y + TitleHeight;
+  end;
+  Left := KeyLeft(Layout);
+  // Down to the test square's foot, level with its top, below the title
+  // block, beside the map, below the map, and in the corner opposite
+  Spots[0] := Vec2(Left, SquareFoot - KeyHeight);
+  Spots[1] := Vec2(Left, COVER_MARGIN + CHECK_SQUARE_TOP);
+  Spots[2] := Vec2(Left, Title.MaxY + KEY_CLEARANCE);
+  Spots[3] := Vec2(Map.MaxX + KEY_CLEARANCE, Map.MinY);
+  Spots[4] := Vec2(COVER_MARGIN, Map.MaxY + KEY_CLEARANCE);
+  Spots[5] := Vec2(PageWidth - COVER_MARGIN - KeyWidth, PageHeight - COVER_MARGIN - KeyHeight);
+  for Spot in Spots do
+    if Clear(Spot) then
+      Exit(Spot);
+  Result := Spots[0];
 end;
 
 end.

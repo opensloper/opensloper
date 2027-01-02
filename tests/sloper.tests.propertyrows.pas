@@ -27,7 +27,7 @@ unit Sloper.Tests.PropertyRows;
 interface
 
 uses
-  SysUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Evaluator, Sloper.Core.Geometry, Sloper.Core.Draft,
+  SysUtils, StrUtils, fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Evaluator, Sloper.Core.Geometry, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Note, Sloper.Core.Materials,
   Sloper.Document.PatternDocument, Sloper.Editor.PropertyRows;
 
@@ -58,6 +58,7 @@ type
     procedure TestEdgeEnds;
     procedure TestGrainline;
     procedure TestAlignPoint;
+    procedure TestPointsOfARepeat;
     procedure TestMaterialAndFill;
     procedure TestNoteLook;
     procedure TestUnchangedMakesNoStep;
@@ -353,6 +354,28 @@ begin
   AssertTrue(FDocument.Redo);
   AssertTrue(Reason, CommitPropertyRow(FDocument, Piece, PROPERTY_ROW_ALIGN, 0, Reason));
   AssertEquals('as drafted again', '', Piece.AlignPointKey);
+end;
+
+// A point of a repeat that nothing uses yet is made when it is chosen
+procedure TTestPropertyRows.TestPointsOfARepeat;
+var
+  Keys: TStringArray;
+  Reason, FirstKey, Made: string;
+  Index: integer;
+begin
+  Keys := AlignPointKeys(FDocument.Pattern);
+  Index := IndexStr(TRepeatObject(Node(FRepeatKey)).Item(2).Key, Keys);
+  AssertTrue('offered', Index > 0);
+  AssertTrue(Reason, CommitPropertyRow(FDocument, Piece, PROPERTY_ROW_ALIGN, Index, Reason));
+  Made := Piece.AlignPointKey;
+  AssertTrue('a point of the repeat', Node(Made) is TRepeatPoint);
+  AssertFalse('made', TRepeatPoint(Node(Made)).IsVirtual);
+  AssertTrue(FDocument.Undo);
+  AssertEquals('undone', '', Piece.AlignPointKey);
+  FirstKey := TRepeatObject(Node(FRepeatKey)).Item(1).Key;
+  AssertTrue(Reason, SetGrainStep(FDocument, Piece, gkPoints, FirstKey, TRepeatObject(Node(FRepeatKey)).Item(3).Key, Reason));
+  AssertTrue('the grainline''s start', Node(Piece.GrainStartKey) is TRepeatPoint);
+  AssertTrue('and its end', Node(Piece.GrainEndKey) is TRepeatPoint);
 end;
 
 procedure TTestPropertyRows.TestMaterialAndFill;
