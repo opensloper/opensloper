@@ -16,6 +16,7 @@ into pages that overlap, to be trimmed and taped together.
 | Overlap (mm) | How far neighbouring pages overlap |
 | Alignment marks | Diamonds, half circles or none, to line pages up |
 | Piece fill | None, a light tint of each piece's colour, or hatching for black-and-white printers |
+| Seam lines in nests | Whether pieces printed in [several sizes](sizes.md) show their seam lines |
 
 Pages are named by row and column, A1, A2, B1 and so on, and pages with
 nothing on them are left out. To reprint some pages, or leave some out,
@@ -90,7 +91,8 @@ each material has in the design app's Materials window: a width for a roll,
 or a width and length for a sheet. It lists every material the patterns use,
 with its size, how many pieces are cut from it, and how much is needed. The
 information block's **Material needed** line and the `{materialneeded}`
-field print the same, such as "Main: 100 cm of a 150 cm roll".
+field print the same, such as "Main: 100 cm of a 150 cm roll". With
+[several sizes on one sheet](sizes.md), there is an amount for each size.
 
 It counts every piece in the patterns with its cut count, whether or not it
 is placed on the sheet, and lays each with its grainline along the material,

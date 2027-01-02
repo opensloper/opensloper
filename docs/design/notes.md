@@ -85,7 +85,7 @@ renaming what it reads changes the text to match.
 
 A few names in braces are filled in when the pattern is printed:
 `{pattern.name}`, `{measurements.name}`, `{size}` (the size chosen from a
-size table), `{date}`, `{cutlist}` and `{materials}`.
+size table, or all those [printed together](../publish/sizes.md)), `{date}`, `{cutlist}` and `{materials}`.
 
 A note that prints with a piece (see below) can also name the piece, which
 makes a label of your own:

@@ -1,6 +1,6 @@
 # Multi-size output
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes, and nests in both Publish apps, the command line and the API are built; the user guide is not written.
+Part of the [OpenSloper design](../opensloper-design-document.md). Built (issue #625).
 
 A pattern is seen and printed at every size of its size table together:
 
@@ -214,6 +214,4 @@ One pull request each:
 6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks (built).
 7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API (built).
 8. The same in the web Publish app (built).
-9. The user guide, with the T-shirt as a nested layout.
-
-Steps 1 to 4 are useful on their own.
+9. The user guide, with the T-shirt as a nested layout (built).

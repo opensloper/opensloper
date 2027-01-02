@@ -437,6 +437,7 @@ export const STRINGS = {
   layoutOpened: (name: string): string => fill('Sloper.API.WebText.rsLayoutOpened', name),
   publishExamplesHint: 'Sloper.Editor.Captions.rsPublishExamplesHint',
   publishExampleCircleSkirt: 'Sloper.Editor.Examples.rsExampleCircleSkirt',
+  publishExampleTShirt: 'Sloper.Editor.Examples.rsExampleTShirtSizes',
   layoutStarted: (name: string): string => fill('Sloper.API.WebText.rsLayoutStarted', name),
   layoutNeedsFiles: (files: string[]): string => fill('Sloper.API.WebText.rsLayoutNeedsFiles', files.join(', ')),
   noProblems: 'Sloper.Editor.Captions.rsNoProblems',

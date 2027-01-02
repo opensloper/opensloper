@@ -41,6 +41,8 @@ resourcestring
   rsExampleBodiceCurvePaths = 'Bodice block with curve paths';
   rsExampleBodiceSleeve = 'Bodice and sleeve block';
   rsExampleTShirt = 'T-shirt';
+  // The layout of every size over each other
+  rsExampleTShirtSizes = 'T-shirt, sizes 8 to 16';
   rsExampleTrouserBlock = 'Trouser block';
   rsExampleCircleSkirt = 'Circle skirt';
   rsExampleToteBag = 'Tote bag';
@@ -136,7 +138,8 @@ end;
 function LayoutExamples: TExampleArray;
 begin
   Result := [
-    Example(rsExampleCircleSkirt, 'circle-skirt/circle-skirt.slayout', ['circle-skirt/circle-skirt.sloper', 'measurements/size-table.slm'])];
+    Example(rsExampleCircleSkirt, 'circle-skirt/circle-skirt.slayout', ['circle-skirt/circle-skirt.sloper', 'measurements/size-table.slm']),
+    Example(rsExampleTShirtSizes, 't-shirt/t-shirt.slayout', ['t-shirt/t-shirt.sloper', 'measurements/size-table.slm'])];
 end;
 
 function DrapeExamples: TExampleArray;

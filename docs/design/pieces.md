@@ -88,8 +88,8 @@ and the label reads *Front, cut 1 on fold*.
 ## Lining up the sizes
 
 **Align sizes at** chooses a point that every size of the piece shares when
-[every size is drawn](../measure/in-design.md#see-every-size). Without one the
-sizes lie as they are drafted. A piece on a fold always lines up along its
+[every size is drawn](../measure/in-design.md#see-every-size) or
+[printed on one sheet](../publish/sizes.md). Without one the sizes lie as they are drafted. A piece on a fold always lines up along its
 fold; a point then only moves the sizes along it.
 
 ## Material

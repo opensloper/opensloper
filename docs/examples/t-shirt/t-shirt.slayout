@@ -1,0 +1,84 @@
+{
+  "format": "layout",
+  "version": 1,
+  "units": "mm",
+  "name": "t-shirt",
+  "nextId": 2,
+  "sources": [
+    {
+      "id": 1,
+      "pattern": "t-shirt.sloper",
+      "sizes": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16"
+      ]
+    }
+  ],
+  "output": {
+    "kind": "tiled",
+    "rollWidth": 914,
+    "paper": "A4",
+    "margin": 6,
+    "overlap": 10,
+    "marks": "diamond"
+  },
+  "placements": [
+    {
+      "source": 1,
+      "piece": 91,
+      "copy": 1,
+      "x": 701,
+      "y": 0,
+      "rotation": 0,
+      "flipped": false
+    },
+    {
+      "source": 1,
+      "piece": 88,
+      "copy": 1,
+      "x": 231.5,
+      "y": 270.5,
+      "rotation": 90,
+      "flipped": false
+    },
+    {
+      "source": 1,
+      "piece": 89,
+      "copy": 1,
+      "x": 0,
+      "y": 0,
+      "rotation": 90,
+      "flipped": false
+    },
+    {
+      "source": 1,
+      "piece": 90,
+      "copy": 1,
+      "x": 0,
+      "y": 565,
+      "rotation": 0,
+      "flipped": false
+    },
+    {
+      "source": 1,
+      "piece": 90,
+      "copy": 2,
+      "x": 618,
+      "y": 565,
+      "rotation": 0,
+      "flipped": true
+    }
+  ],
+  "titleBlock": {
+    "corner": "bottomRight",
+    "fields": [
+      "pattern.name",
+      "measurements.name",
+      "date"
+    ],
+    "everyPage": false
+  }
+}

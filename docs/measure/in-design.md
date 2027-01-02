@@ -73,4 +73,5 @@ up show where a formula does not grade well.
 
 The sizes lie as they are drafted. To line a piece's sizes up at a point, such
 as the shoulder, choose it under **Align sizes at** in the piece's properties.
-A piece on a fold always lines up along its fold.
+A piece on a fold always lines up along its fold. They line up the same way when
+you [print several sizes on one sheet](../publish/sizes.md).

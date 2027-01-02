@@ -26,7 +26,7 @@ site.
 You can also open the publish app on its own: File → Open… takes a layout, or
 a pattern to start a layout for.
 
-The **Examples** tab has an example layout. Double-click it and choose a folder: the
+The **Examples** tab has example layouts. Double-click one and choose a folder: the
 layout is copied there with its pattern and measurement file, and opens. Files
 already in the folder are kept as they are.
 
@@ -42,8 +42,8 @@ already in the folder are kept as they are.
 
     | Tab | What it holds |
     | --- | --- |
-    | Files | The example layout, to copy to a folder and open, and your files [in cloud storage](../getting-started/cloud.md) |
-    | Patterns | The patterns in the layout, each with its measurements and size |
+    | Files | The example layouts, to copy to a folder and open, and your files [in cloud storage](../getting-started/cloud.md) |
+    | Patterns | The patterns in the layout, each with its measurements and size, or [several sizes](sizes.md) |
     | Pieces | The selected piece (Turn 90°, Flip, Back to tray), Place new pieces, Pack pieces, and the tray of pieces not yet placed |
     | Materials | How much of each material the patterns need, and notes on it (see [Material needed](printing.md#material-needed)) |
     | Information Block | The pattern, measurements, date and other details, printed in a page corner |
@@ -70,6 +70,8 @@ different sizes. On the Patterns tab, **Add pattern…** and **Remove pattern**
 change the list. For the pattern selected there, **Choose measurements…** picks
 the measurement file to draw it with, **Use the pattern's own** goes back to
 the file the pattern names, and **Size** chooses the size of a size table.
+**Sizes…** prints several sizes over each other (see
+[Several sizes on one sheet](sizes.md)).
 
 The layout follows its patterns. When a pattern or measurement file is saved,
 the layout reads it again within a second or two, and new pieces wait in the
@@ -87,7 +89,7 @@ both.
 - **Open** takes a layout together with its patterns and measurement files,
   or patterns alone to start a layout. The app asks for any file the layout
   still needs.
-- The **Files** tab has the example layout and, on a site that keeps files for
+- The **Files** tab has the example layouts and, on a site that keeps files for
   you, those in the cloud; see [Saving in the web
   app](../getting-started/files.md#saving-in-the-web-app).
 - The keys are the desktop's.
