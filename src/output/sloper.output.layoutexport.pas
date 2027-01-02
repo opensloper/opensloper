@@ -45,6 +45,7 @@ function LayoutBytes(Layout: TLayout; AFormat: TExportFormat; out Bytes: rawbyte
 function ExportLayout(Layout: TLayout; AFormat: TExportFormat; const FileName: string; out ErrorMessage: string): boolean;
 
 resourcestring
+  rsExportNestCut = 'The layout has pieces at several sizes, and a cutting machine needs one. Choose one size';
   rsExportBadFormat = 'Say pdf, svg, dxf or machine-dxf, or end the file name with .pdf, .svg or .dxf';
 
 implementation
@@ -78,6 +79,13 @@ begin
   ErrorMessage := Layout.Refusal;
   if ErrorMessage <> '' then
     Exit(False);
+  // A layout with a machine profile is refused already; without one, a cutter
+  // would still cut every line
+  if (AFormat = efMachineDXF) and Layout.HasNest then
+  begin
+    ErrorMessage := rsExportNestCut;
+    Exit(False);
+  end;
   // The wrong colours would cut the wrong lines, so this never falls back
   if ((AFormat = efMachineDXF) or ((AFormat = efSVG) and (Layout.Output.Profile <> ''))) and not Layout.ChosenProfile(Profile) then
   begin

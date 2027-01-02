@@ -76,6 +76,8 @@ type
     MaterialWidth, MaterialLength: double;
     // Whether packing may turn pieces across a material with no grain
     AllowTurns: boolean;
+    // Whether a nest shows its seam lines too
+    NestSeamLines: boolean;
     // Limits the layout to this material, by name; empty for all
     Material: string;
   end;
@@ -126,15 +128,35 @@ type
 
   TPlacedLineArray = array of TPlacedLine;
 
+  // A piece of a nest at one size, in layout space
+  TPlacedSize = record
+    Size: string;
+    CutLine: TVec2Array;
+    // A fold piece's cutting line without its fold edge, which every size
+    // shares (TPlacedPiece.FoldEdge), as open lines; none for other pieces
+    CutRuns: TPolylineArray;
+    // None when the output profile leaves it out
+    SeamLine: TVec2Array;
+    // Notches, holes and point markers
+    Marks: TLine2Array;
+    Lines: TPlacedLineArray;
+  end;
+
+  TPlacedSizeArray = array of TPlacedSize;
+
   // A placed piece in layout space, ready to draw
   TPlacedPiece = record
     Placement: integer;
     Caption: string;
     Look: TPieceLook;
     CutLine, SeamLine: TVec2Array;
-    // In a nest, the cutting line at every size, CutLine's among them; none
-    // for a single size
-    Sizes: TSizedOutlineArray;
+    // In a nest, what each size draws, in the table's order; none for a single
+    // size. The members above and Marks and Lines are at the main size.
+    Sizes: TPlacedSizeArray;
+    // What a nest draws once: the longest size's fold edge, as its two ends,
+    // none off a fold; and the main size's grainline and fold bracket
+    FoldEdge: TVec2Array;
+    CommonMarks: TLine2Array;
     // The shape others keep clear of: round every size, or CutLine
     Outline: TVec2Array;
     // Grainline, fold, notches and holes as plain strokes, for paper
@@ -303,6 +325,8 @@ type
     function SourcesKey: string;
     // How wide a sheet pieces can be laid across; large format and material only
     function UsableWidth: double;
+    // Whether any pattern is laid out at several sizes
+    function HasNest: boolean;
     // For a material sheet, how much of it the pieces take; '' for other kinds
     function MaterialUse: string;
     // The blocking problems as one message, or empty when export can go ahead
@@ -325,6 +349,9 @@ function NoteLineLeft(const Note: TSheetNote; const Values: TFieldValues; const 
 function TitleFieldsWith(const Fields: TStringArray; const Field: string; Shown: boolean): TStringArray;
 // The layout's own notes, then the pattern notes printed with each piece
 function PrintedNotes(Layout: TLayout; const Shapes: TPlacedPieceArray): TSheetNoteArray;
+
+// Whether the piece, at any of its sizes, is in the area
+function ShapeTouches(const Shape: TPlacedPiece; const Area: TRect2): boolean;
 
 // What the publish app should open for a pattern: its layout, when there is
 // one beside it, otherwise the pattern itself
@@ -362,9 +389,9 @@ resourcestring
   rsLayoutNoPrintArea = 'The margin and overlap leave nothing to print on';
   rsLayoutTooManyPages = 'The layout would print on more than %d pages; move what lies far out, or use larger paper or smaller margins';
   rsLayoutSetAndSize = '%s, size %s';
+  rsLayoutSetAndSizes = '%s, sizes %s';
   rsLayoutSourceProblem = '%s: %s';
   rsLayoutNestCut = '%s is laid out at several sizes, and what is cut as it lies needs one. Choose one size';
-  rsLayoutNestNotYet = 'A layout with several sizes cannot be printed or exported yet. Choose one size';
   rsLayoutPieceGone = '%s: piece %s no longer exists';
   rsLayoutPieceFailing = '%s: %s cannot be printed: %s';
   rsLayoutOffGrain = '%s: %s is turned %d°; pieces turn in 90° steps, to keep the grainline square to the sheet';
@@ -630,11 +657,12 @@ begin
       SetName := Source.Measurements.Name;
     if SetName = '' then
       SetName := ChangeFileExt(ExtractFileName(Source.MeasurementPath), '');
-    if Assigned(Source.Measurements) and (Source.Measurements.SizeName <> '') then
+    if Length(Source.NestSizes) > 0 then
+      SetName := Format(rsLayoutSetAndSizes, [SetName, Source.SizeText])
+    else if Assigned(Source.Measurements) and (Source.Measurements.SizeName <> '') then
       SetName := Format(rsLayoutSetAndSize, [SetName, Source.Measurements.SizeName]);
     AddOnce(SetName, MeasurementNames, Result.MeasurementsName);
-    if Assigned(Source.Measurements) then
-      AddOnce(Source.Measurements.SizeName, SizeNames, Result.Size);
+    AddOnce(Source.SizeText, SizeNames, Result.Size);
     if not Assigned(Source.Pattern) then
       Continue;
     if (Result.CutList <> '') and (Source.Pattern.CutList <> '') then
@@ -801,6 +829,8 @@ begin
       Result.Add('materialWidth', JSONFloat(Output.MaterialWidth));
     if Output.MaterialLength > 0 then
       Result.Add('materialLength', JSONFloat(Output.MaterialLength));
+    if Output.NestSeamLines then
+      Result.Add('nestSeamLines', True);
     if Output.AllowTurns then
       Result.Add('allowTurns', True);
     if Output.Material <> '' then
@@ -978,6 +1008,8 @@ begin
   ReadOptionalNumber(Item, 'materialLength', Output.MaterialLength);
   if not GetJSONBoolean(Item, 'allowTurns', Output.AllowTurns) then
     Output.AllowTurns := False;
+  if not GetJSONBoolean(Item, 'nestSeamLines', Output.NestSeamLines) then
+    Output.NestSeamLines := False;
   if (Output.MaterialWidth <= 0) or (Output.MaterialLength < 0) then
   begin
     ErrorMessage := rsLayoutBadMaterial;
@@ -1194,6 +1226,10 @@ function PlaceShape(Piece: TPieceObject; const Nest: TSizedOutlineArray; const P
 var
   Offset: TVec2;
   Opened, Mirroring: boolean;
+  // What is being placed: Piece, or the same piece at a size of the nest,
+  // moved by Shift to line up
+  Current: TPieceObject;
+  Shift: TVec2;
 
 // Model space to layout space, both y down, with the top left of the
 // cutting line at (X, Y). A flip mirrors left to right before the rotation,
@@ -1208,7 +1244,7 @@ var
 
   function Moved(const Point: TVec2): TVec2;
   begin
-    Result := Turned(Point) + Offset;
+    Result := Turned(Point + Shift) + Offset;
   end;
 
   function MovedAll(const Points: TVec2Array): TVec2Array;
@@ -1223,7 +1259,7 @@ var
 
   function Mirror(const Point: TVec2): TVec2;
   begin
-    Result := MirrorPoint(Point, Piece.FoldLine.P1, Piece.FoldLine.P2);
+    Result := MirrorPoint(Point, Current.FoldLine.P1, Current.FoldLine.P2);
   end;
 
   function OnTheFold(const Point: TVec2): boolean;
@@ -1350,12 +1386,58 @@ var
           AddTo(Result.MarkLines, Stroke);
   end;
 
+  // What is drawn at every size besides the cutting line
+  procedure AddSizeMarks;
+  var
+    Marking: TMarkingMark;
+    Mark: TNotchMark;
+  begin
+    for Marking in Current.MarkingMarks do
+      AddMarkingTypes(Marking);
+    // Cut on the seam line, a notch starts there
+    if pkNotches in Profile.PieceMarks then
+      for Mark in Current.NotchMarks do
+        if Profile.Allowance = apNone then
+          AddMark(Line2(Mark.Seam, Mark.Seam + (Mark.Tip - Mark.Cut)))
+        else
+          AddMark(Line2(Mark.Cut, Mark.Tip));
+  end;
+
+  // Seam lines and marks for each size of the nest, its cutting lines being
+  // placed already; the piece's own stay as they are
+  procedure AddNestMarks;
+  var
+    Kept: TPlacedPiece;
+    Each: integer;
+  begin
+    Kept := Result;
+    for Each := 0 to High(Nest) do
+    begin
+      Result := Default(TPlacedPiece);
+      Current := Nest[Each].Piece;
+      Shift := Nest[Each].Offset;
+      AddSizeMarks;
+      Kept.Sizes[Each].Marks := Result.Marks;
+      Kept.Sizes[Each].Lines := Result.Lines;
+      if Length(Kept.SeamLine) > 0 then
+        if Opened then
+          Kept.Sizes[Each].SeamLine := MovedAll(WholeOutline(Current.Outline, Current.FoldLine))
+        else
+          Kept.Sizes[Each].SeamLine := MovedAll(Current.Outline);
+      if Current.OnFold and not Opened then
+        SplitAtFold(Kept.Sizes[Each].CutLine, Line2(Moved(Current.FoldLine.P1), Moved(Current.FoldLine.P2)),
+          Kept.Sizes[Each].CutRuns, Kept.FoldEdge);
+    end;
+    Current := Piece;
+    Shift := Vec2(0, 0);
+    Result := Kept;
+  end;
+
 var
   Point: TVec2;
   Stroke: TLine2;
-  Mark: TNotchMark;
-  Marking: TMarkingMark;
   Sized: TSizedOutline;
+  CutLines: TPolylineArray;
   Index: integer;
   Cut, Seam: TVec2Array;
   Note: TNoteObject;
@@ -1363,6 +1445,8 @@ var
   Placed: TSheetNote;
 begin
   Result := Default(TPlacedPiece);
+  Current := Piece;
+  Shift := Vec2(0, 0);
   Opened := Whole and Piece.OnFold;
   Mirroring := False;
   Cut := PieceCutLine(Piece, Whole, Profile);
@@ -1388,12 +1472,14 @@ begin
   if Length(Nest) > 0 then
   begin
     SetLength(Result.Sizes, Length(Nest));
+    CutLines := nil;
     for Index := 0 to High(Nest) do
     begin
       Result.Sizes[Index].Size := Nest[Index].Size;
       Result.Sizes[Index].CutLine := MovedAll(Nest[Index].CutLine);
+      Insert(Result.Sizes[Index].CutLine, CutLines, Index);
     end;
-    Result.Outline := NestOutline(Result.Sizes);
+    Result.Outline := NestOutline(CutLines);
   end;
   for Point in Result.Outline do
   begin
@@ -1413,15 +1499,12 @@ begin
     else
       for Stroke in Piece.FoldArrow do
         AddMark(Stroke);
-  for Marking in Piece.MarkingMarks do
-    AddMarkingTypes(Marking);
-  // Cut on the seam line, a notch starts there
-  if pkNotches in Profile.PieceMarks then
-    for Mark in Piece.NotchMarks do
-      if Profile.Allowance = apNone then
-        AddMark(Line2(Mark.Seam, Mark.Seam + (Mark.Tip - Mark.Cut)))
-      else
-        AddMark(Line2(Mark.Cut, Mark.Tip));
+  if Length(Nest) > 0 then
+  begin
+    Result.CommonMarks := Copy(Result.Marks);
+    AddNestMarks;
+  end;
+  AddSizeMarks;
   Result.ShowLabel := pkLabels in Profile.PieceMarks;
   Result.LabelAt := Moved(Piece.Middle);
   if Opened then
@@ -1545,8 +1628,7 @@ begin
     if FindPiece(Placements[Index], Source, Piece) and Piece.HasResult and (Length(Piece.CutLine) > 0) and InMaterial(Source, Piece) then
     begin
       Values := Default(TFieldValues);
-      if Assigned(Source.Measurements) then
-        Values.Size := Source.Measurements.SizeName;
+      Values.Size := Source.SizeText;
       Values := PieceFieldValues(Source.Pattern, Piece, Values, OpensFolds);
       Result[Count] := PlaceShape(Piece, NestOutlines(Source, Piece, OpensFolds, Profile), Placements[Index], OpensFolds,
         Profile, Source.Pattern.PieceNotes(Piece), Values);
@@ -1606,6 +1688,16 @@ begin
   end;
 end;
 
+function TLayout.HasNest: boolean;
+var
+  Source: TPatternSource;
+begin
+  for Source in FSources.Items do
+    if Length(Source.NestSizes) > 0 then
+      Exit(True);
+  Result := False;
+end;
+
 function TLayout.UsableWidth: double;
 begin
   if Output.Kind = okMaterial then
@@ -1652,8 +1744,6 @@ end;
 function TLayout.Refusal: string;
 var
   Problem: TLayoutProblem;
-  Source: TPatternSource;
-  Nests: boolean;
 begin
   Result := '';
   for Problem in Problems do
@@ -1662,13 +1752,6 @@ begin
   // Problems leaves this out while there are no patterns
   if (FSources.Items.Count = 0) and (Length(Placements) = 0) then
     Result := Result + LineEnding + '  ' + rsLayoutNothingPlaced;
-  // Until the exports draw every size (#625), as the main size alone would pass
-  // for the nest
-  Nests := False;
-  for Source in FSources.Items do
-    Nests := Nests or (Length(Source.NestSizes) > 0);
-  if Nests then
-    Result := Result + LineEnding + '  ' + rsLayoutNestNotYet;
   if Result <> '' then
     Result := rsLayoutRefused + Result;
 end;
@@ -1744,10 +1827,9 @@ begin
   end;
 end;
 
-// Whether any size's cutting line, or what it encloses, is in the area
 function ShapeTouches(const Shape: TPlacedPiece; const Area: TRect2): boolean;
 var
-  Sized: TSizedOutline;
+  Sized: TPlacedSize;
 begin
   Result := PolygonTouches(Shape.CutLine, Area);
   for Sized in Shape.Sizes do

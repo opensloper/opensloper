@@ -126,6 +126,11 @@
         <UnitName Value="Sloper.Tests.LayoutNests"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.nestexports.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.NestExports"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.outlinereplace.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.OutlineReplace"/>

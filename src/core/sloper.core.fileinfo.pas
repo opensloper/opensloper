@@ -138,6 +138,7 @@ resourcestring
   rsFileOutputOverlap = 'How far tiles overlap';
   rsFileOutputMarks = 'The marks for lining up tiles';
   rsFileOutputFill = 'How pieces are filled; none when left out';
+  rsFileOutputNestSeamLines = 'Whether a nest shows the seam line of each of its sizes; when left out it does not';
   rsFileOutputProfile = 'The cutting machine profile, from the settings';
   rsFileOutputOutputProfile = 'The output profile, from the settings, which chooses what prints';
   rsFileOutputMaterialWidth = 'The material''s width, for material';
@@ -901,6 +902,7 @@ begin
   M('output.overlap', mkSize, rsFileOutputOverlap);
   M('output.marks', mkChoice, rsFileOutputMarks, 'diamond, none, halfCircle');
   M('output.fill', mkChoice, rsFileOutputFill, 'none, tint, hatch');
+  M('output.nestSeamLines', mkFlag, rsFileOutputNestSeamLines);
   M('output.profile', mkText, rsFileOutputProfile);
   LimitLength(SHORT_TEXT_MAX_LENGTH);
   M('output.outputProfile', mkText, rsFileOutputOutputProfile);

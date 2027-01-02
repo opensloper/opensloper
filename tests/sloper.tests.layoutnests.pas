@@ -27,24 +27,28 @@ uses
   SysUtils, fpcunit, testregistry, Sloper.Tests.SizedPatterns, Sloper.Core.Geometry, Sloper.Core.PatternSources, Sloper.Output.Layout;
 
 type
-  // The piece of TSizedPatternTestCase, 10 mm allowance all round: as drafted,
-  // its cutting line is from -10 to 90 at S, 0 to 120 at M and 10 to 150 at L
-  TTestLayoutNests = class(TSizedPatternTestCase)
-  private
+  // A layout of the piece of TSizedPatternTestCase, 10 mm allowance all round:
+  // as drafted, its cutting line is from -10 to 90 at S, 0 to 120 at M and 10
+  // to 150 at L
+  TLayoutNestTestCase = class(TSizedPatternTestCase)
+  protected
     FLayout: TLayout;
     FSource: TPatternSource;
     procedure DraftFront;
     // A layout of the pattern at these sizes, read as the browser reads it
     procedure LayOut(const Main: string; const Sizes: array of string);
     procedure LoadAgain;
+    procedure SetUp; override;
+    procedure TearDown; override;
+  end;
+
+  TTestLayoutNests = class(TLayoutNestTestCase)
+  private
     // The problems' texts that block an export
     function BlockingText: string;
     // Each size's line in Nest's piece is the line of a layout at that size
     // alone, moved
     procedure AssertSizesAsAlone(const PatternText, SetText: string; Rotation: integer; Flipped: boolean);
-  protected
-    procedure SetUp; override;
-    procedure TearDown; override;
   published
     procedure TestSizesInTableOrder;
     procedure TestOneSizeIsNoNest;
@@ -66,7 +70,6 @@ type
     procedure TestFailingSizeBlocks;
     procedure TestFoldTurnedBlocks;
     procedure TestCuttingNeedsOneSize;
-    procedure TestExportWaits;
     procedure TestFileRoundTrip;
     procedure TestBadListRefused;
     procedure TestDrapeHasOneSize;
@@ -100,29 +103,29 @@ begin
   end;
 end;
 
-procedure TTestLayoutNests.SetUp;
+procedure TLayoutNestTestCase.SetUp;
 begin
   inherited SetUp;
   FLayout := TLayout.Create;
 end;
 
-procedure TTestLayoutNests.TearDown;
+procedure TLayoutNestTestCase.TearDown;
 begin
   FreeAndNil(FLayout);
   inherited TearDown;
 end;
 
-procedure TTestLayoutNests.DraftFront;
+procedure TLayoutNestTestCase.DraftFront;
 begin
   DraftPiece(['@left', '@left + @wide', '@left + @wide', '@left'], ['0', '0', '200', '200']);
 end;
 
-procedure TTestLayoutNests.LoadAgain;
+procedure TLayoutNestTestCase.LoadAgain;
 begin
   FLayout.LoadSourceText(FSource, SavePatternToText(FPattern), FSet.SaveToText);
 end;
 
-procedure TTestLayoutNests.LayOut(const Main: string; const Sizes: array of string);
+procedure TLayoutNestTestCase.LayOut(const Main: string; const Sizes: array of string);
 var
   Size: string;
 begin
@@ -444,14 +447,6 @@ begin
   AssertEquals('', BlockingText);
   FLayout.Output.Kind := okMaterial;
   AssertEquals(Format(rsLayoutNestCut, [PATTERN_NAME]) + '|', BlockingText);
-end;
-
-// Until the exports draw every size, none may pass the main size for the nest
-procedure TTestLayoutNests.TestExportWaits;
-begin
-  DraftFront;
-  LayOut('M', ['S', 'M']);
-  AssertTrue(FLayout.Refusal, Pos(rsLayoutNestNotYet, FLayout.Refusal) > 0);
 end;
 
 procedure TTestLayoutNests.TestFileRoundTrip;

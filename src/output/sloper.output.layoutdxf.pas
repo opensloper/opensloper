@@ -454,10 +454,21 @@ var
   Writer: TDXFWriter;
   Seen, Names: TKeySet;
   Blocks: TStringArray;
-  BlockName, SizeName, Key: string;
+  BlockName, Key, Size: string;
   Placement: TPlacement;
   Source: TPatternSource;
   Piece: TPieceObject;
+
+  procedure AddPiece(Pattern: TPattern; SizedPiece: TPieceObject; const SizeName: string; Named: boolean);
+  begin
+    BlockName := BlockNameFrom(SizedPiece.DisplayName);
+    if Named and (SizeName <> '') then
+      BlockName := BlockName + '_' + BlockNameFrom(SizeName);
+    BlockName := FreeBlockName(BlockName, Names);
+    WritePieceBlock(Writer, Pattern, SizedPiece, BlockName, SizeName, Layout.ActiveOutputProfile);
+    System.Insert(BlockName, Blocks, Length(Blocks));
+  end;
+
 begin
   Blocks := nil;
   Names := nil;
@@ -474,15 +485,11 @@ begin
       if Seen.Contains(Key) or not Layout.FindPiece(Placement, Source, Piece) or not Piece.HasResult or not Layout.InMaterial(Source, Piece) then
         Continue;
       Seen.Add(Key);
-      SizeName := '';
-      if Assigned(Source.Measurements) then
-        SizeName := Source.Measurements.SizeName;
-      BlockName := BlockNameFrom(Piece.DisplayName);
-      if (Layout.Sources.Count > 1) and (SizeName <> '') then
-        BlockName := BlockName + '_' + BlockNameFrom(SizeName);
-      BlockName := FreeBlockName(BlockName, Names);
-      WritePieceBlock(Writer, Source.Pattern, Piece, BlockName, SizeName, Layout.ActiveOutputProfile);
-      System.Insert(BlockName, Blocks, Length(Blocks));
+      if Length(Source.NestSizes) = 0 then
+        AddPiece(Source.Pattern, Piece, Source.SizeText, Layout.Sources.Count > 1);
+      // A nest's sizes are blocks of their own, each as it was drafted
+      for Size in Source.NestSizes do
+        AddPiece(Source.PatternAt(Size), TPieceObject(Source.PatternAt(Size).FindNode(Piece.Key)), Size, True);
     end;
     Writer.EndSection;
     Writer.StartSection('ENTITIES');

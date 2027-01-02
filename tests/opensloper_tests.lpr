@@ -86,6 +86,7 @@ uses
   Sloper.Tests.SizedPatterns,
   Sloper.Tests.AllSizes,
   Sloper.Tests.LayoutNests,
+  Sloper.Tests.NestExports,
   Sloper.Tests.CurveNodes,
   Sloper.Tests.EndGrips,
   Sloper.Tests.TransformPlace,

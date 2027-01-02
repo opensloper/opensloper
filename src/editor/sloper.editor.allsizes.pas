@@ -28,14 +28,10 @@ unit Sloper.Editor.AllSizes;
 interface
 
 uses
-  SysUtils, Sloper.Core.Geometry, Sloper.Core.Pattern, Sloper.Core.PatternCheck, Sloper.Core.SizedPatterns;
+  SysUtils, Sloper.Core.Geometry, Sloper.Core.Pattern, Sloper.Core.PatternCheck, Sloper.Core.SizedPatterns,
+  Sloper.Core.SizeStyles;
 
 type
-  // The red, green and blue a size is drawn in
-  TSizeColour = record
-    Red, Green, Blue: byte;
-  end;
-
   // A line of a piece, or an outline edge in no piece
   TSizeLine = record
     // The piece or edge it is of, the same key as in the pattern shown
@@ -80,11 +76,6 @@ type
 
 // The pattern has a size table of two sizes or more
 function HasOtherSizes(Pattern: TPattern): boolean;
-// The colour of size Index of Count: from purple for the first, through
-// green, to orange for the last
-function SizeColour(Index, Count: integer): TSizeColour;
-// As #RRGGBB, for the web
-function SizeColourText(const Colour: TSizeColour): string;
 
 resourcestring
   rsAllSizesPieceFails = '%s at size %s: %s';
@@ -99,39 +90,10 @@ uses
 const
   // How closely curves are followed, in mm
   OUTLINE_TOLERANCE = 0.1;
-  // Dark enough to read as thin lines on the canvas's paper, and away from
-  // the blue of what is selected and the red of what fails
-  RAMP_COLOURS: array[0..2] of TSizeColour = ((Red: 120; Green: 60; Blue: 170), (Red: 0; Green: 140; Blue: 110), (Red: 205; Green: 110; Blue: 0));
 
 function HasOtherSizes(Pattern: TPattern): boolean;
 begin
   Result := Assigned(Pattern.Measurements) and (Pattern.Measurements.SizeCount > 1);
-end;
-
-function SizeColour(Index, Count: integer): TSizeColour;
-var
-  Place, Share: double;
-  First: integer;
-
-  function Mixed(FromValue, ToValue: byte): byte;
-  begin
-    Result := Round(FromValue + Share * (ToValue - FromValue));
-  end;
-
-begin
-  if Count < 2 then
-    Exit(RAMP_COLOURS[0]);
-  Place := Index / (Count - 1) * High(RAMP_COLOURS);
-  First := Min(Trunc(Place), High(RAMP_COLOURS) - 1);
-  Share := Place - First;
-  Result.Red := Mixed(RAMP_COLOURS[First].Red, RAMP_COLOURS[First + 1].Red);
-  Result.Green := Mixed(RAMP_COLOURS[First].Green, RAMP_COLOURS[First + 1].Green);
-  Result.Blue := Mixed(RAMP_COLOURS[First].Blue, RAMP_COLOURS[First + 1].Blue);
-end;
-
-function SizeColourText(const Colour: TSizeColour): string;
-begin
-  Result := '#' + IntToHex(Colour.Red, 2) + IntToHex(Colour.Green, 2) + IntToHex(Colour.Blue, 2);
 end;
 
 { TAllSizes }

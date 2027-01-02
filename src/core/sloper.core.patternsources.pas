@@ -61,6 +61,10 @@ type
     // Draws the pattern at these sizes, or at one. The main size is kept when
     // it is one of them, else the middle one becomes it. Load it afterwards.
     procedure ChooseSizes(const Chosen: array of string);
+    // The pattern at one of NestSizes; nil when that size could not be read
+    function PatternAt(const ASize: string): TPattern;
+    // The size it is drawn at, or a nest's sizes, as text; '' without any
+    function SizeText: string;
     destructor Destroy; override;
     procedure Unload;
   end;
@@ -180,7 +184,7 @@ resourcestring
 implementation
 
 uses
-  Math, StrUtils, crc, Sloper.Core.JSON, Sloper.Core.PatternFile;
+  Math, StrUtils, crc, Sloper.Core.JSON, Sloper.Core.PatternFile, Sloper.Core.SizeStyles;
 
 function FileStamp(const Path: string): string;
 var
@@ -401,6 +405,25 @@ begin
   Sizes := nil;
   if Length(Ordered) > 1 then
     Sizes := Ordered;
+end;
+
+function TPatternSource.PatternAt(const ASize: string): TPattern;
+var
+  Index: integer;
+begin
+  for Index := 0 to OtherSizes.Count - 1 do
+    if OtherSizes[Index].Size = ASize then
+      Exit(OtherSizes[Index].Pattern);
+  Result := Pattern;
+end;
+
+function TPatternSource.SizeText: string;
+begin
+  Result := '';
+  if Length(NestSizes) > 0 then
+    Result := SizeListText(NestSizes, PatternSizes(Pattern))
+  else if Assigned(Measurements) then
+    Result := Measurements.SizeName;
 end;
 
 destructor TPatternSource.Destroy;

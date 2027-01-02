@@ -126,6 +126,10 @@
             "hatch"
           ]
         },
+        "nestSeamLines": {
+          "description": "Whether a nest shows the seam line of each of its sizes; when left out it does not",
+          "type": "boolean"
+        },
         "profile": {
           "description": "The cutting machine profile, from the settings",
           "type": "string",

@@ -53,10 +53,13 @@ type
     FPageWidths, FPageHeights: array of double;
     FContents: array of rawbytestring;
     FFonts: array of TPDFFont;
+    FLayers: TStringArray;
     function StandardFont(const AName: string): integer;
     function EmbeddedFont(Face: TFontFace): integer;
-    procedure StandardText(AX, AY, Size: double; const AText: string; ABold, AItalic: boolean);
-    procedure EmbeddedText(AX, AY, Size: double; const AText: string; Face: TFontFace; ABold, AItalic: boolean);
+    procedure StandardText(AX, AY, Size, Angle: double; const AText: string; ABold, AItalic: boolean);
+    procedure EmbeddedText(AX, AY, Size, Angle: double; const AText: string; Face: TFontFace; ABold, AItalic: boolean);
+    // Text's place as an operator: where it starts, turned and slanted
+    function TextPlace(AX, AY, Angle, Slant: double): string;
     function FontObjects(FirstId: integer; out Resources: rawbytestring; out Offsets: TIntegerArray): rawbytestring;
     function GetPageCount: integer;
     procedure Add(const Text: rawbytestring);
@@ -97,6 +100,13 @@ type
     procedure Text(AX, AY, Size: double; const AText: string); overload;
     // In Style's font, or the default font when it cannot be embedded
     procedure Text(AX, AY, Size: double; const AText: string; const Style: TTextStyle); overload;
+    // In the default font, running at Angle, anticlockwise in degrees
+    procedure TurnedText(AX, AY, Size, Angle: double; const AText: string);
+    // Everything until EndLayer is in the layer of this name, which a viewer
+    // can hide. They cannot lie in each other, and colours, widths and dashes
+    // set in one stay set after it. A file without any is PDF 1.4.
+    procedure BeginLayer(const AName: string);
+    procedure EndLayer;
     // Everything until PopClip is cut off at Area
     procedure PushClip(const Area: TRect2);
     procedure PopClip;
@@ -108,7 +118,7 @@ type
 implementation
 
 uses
-  Classes, zstream, crc, fpparsettf, Sloper.Output.FontSubset;
+  Classes, Math, StrUtils, zstream, crc, fpparsettf, Sloper.Output.FontSubset;
 
 const
   POINTS_PER_MM = 72 / 25.4;
@@ -134,6 +144,9 @@ const
   LATIN_PRINTABLE_LAST = 126;
   LATIN_UPPER_FIRST = 160;
   LATIN_UPPER_LAST = 255;
+  // The dash of a range such as 8–16, which WinAnsi has elsewhere
+  EN_DASH = $2013;
+  WINANSI_EN_DASH = 150;
   SPACE_CODE = 32;
   SUPPLEMENTARY_FIRST = $10000;
   HIGH_SURROGATE_FIRST = $D800;
@@ -518,6 +531,8 @@ begin
       Result := Result + '\' + chr(Code)
     else if (Code >= SPACE_CODE) and (Code <= LATIN_PRINTABLE_LAST) or (Code >= LATIN_UPPER_FIRST) and (Code <= LATIN_UPPER_LAST) then
       Result := Result + chr(Code)
+    else if Code = EN_DASH then
+      Result := Result + chr(WINANSI_EN_DASH)
     else
       Result := Result + '?';
 end;
@@ -528,7 +543,7 @@ var
   Code: cardinal;
 begin
   for Code in TextCodePoints(AText) do
-    if (Code > LATIN_PRINTABLE_LAST) and ((Code < LATIN_UPPER_FIRST) or (Code > LATIN_UPPER_LAST)) then
+    if (Code > LATIN_PRINTABLE_LAST) and ((Code < LATIN_UPPER_FIRST) or (Code > LATIN_UPPER_LAST)) and (Code <> EN_DASH) then
       Exit(False);
   Result := True;
 end;
@@ -556,20 +571,31 @@ begin
   SetLength(FFonts[Result].Used, Face.Info.MaxP.numGlyphs);
 end;
 
+function TPDFWriter.TextPlace(AX, AY, Angle, Slant: double): string;
+var
+  Across, Up: double;
+begin
+  if (Angle = 0) and (Slant = 0) then
+    Exit(PageX(AX) + ' ' + PageY(AY) + ' Td');
+  SinCos(DegToRad(Angle), Up, Across);
+  Result := PointsText(Across) + ' ' + PointsText(Up) + ' ' + PointsText(Slant * Across - Up) + ' ' + PointsText(Slant * Up + Across) +
+    ' ' + PageX(AX) + ' ' + PageY(AY) + ' Tm';
+end;
+
 // Helvetica is always font 1, so a file with no other font is as it always was
-procedure TPDFWriter.StandardText(AX, AY, Size: double; const AText: string; ABold, AItalic: boolean);
+procedure TPDFWriter.StandardText(AX, AY, Size, Angle: double; const AText: string; ABold, AItalic: boolean);
 var
   Font: integer;
 begin
   StandardFont(HELVETICA_NAMES[False, False]);
   Font := StandardFont(HELVETICA_NAMES[ABold, AItalic]);
-  Add('BT /F' + IntToStr(Font + 1) + ' ' + PointsText(Size) + ' Tf ' + PageX(AX) + ' ' + PageY(AY) + ' Td (' + EscapedText(AText) +
+  Add('BT /F' + IntToStr(Font + 1) + ' ' + PointsText(Size) + ' Tf ' + TextPlace(AX, AY, Angle, 0) + ' (' + EscapedText(AText) +
     ') Tj ET');
 end;
 
 // Each glyph by its number in the face (Identity-H); a style the face lacks
 // is drawn
-procedure TPDFWriter.EmbeddedText(AX, AY, Size: double; const AText: string; Face: TFontFace; ABold, AItalic: boolean);
+procedure TPDFWriter.EmbeddedText(AX, AY, Size, Angle: double; const AText: string; Face: TFontFace; ABold, AItalic: boolean);
 var
   Font: integer;
   Code: cardinal;
@@ -588,9 +614,9 @@ begin
     Glyphs := Glyphs + HexWord(Glyph);
   end;
   if AItalic and not Face.Italic then
-    Place := '1 0 ' + PointsText(FAKE_ITALIC_SLANT) + ' 1 ' + PageX(AX) + ' ' + PageY(AY) + ' Tm'
+    Place := TextPlace(AX, AY, Angle, FAKE_ITALIC_SLANT)
   else
-    Place := PageX(AX) + ' ' + PageY(AY) + ' Td';
+    Place := TextPlace(AX, AY, Angle, 0);
   FakeBold := ABold and not Face.Bold;
   if FakeBold then
     Add('q ' + PointsText(Size * FAKE_BOLD_STROKE) + ' w BT /F' + IntToStr(Font + 1) + ' ' + PointsText(Size) + ' Tf 2 Tr ' + Place +
@@ -609,11 +635,37 @@ var
   Face: TFontFace;
 begin
   if (Style.Font <> '') and (FindFontFace(Style, Face) = flFound) then
-    EmbeddedText(AX, AY, Size, AText, Face, Style.Bold, Style.Italic)
+    EmbeddedText(AX, AY, Size, 0, AText, Face, Style.Bold, Style.Italic)
   else if not HelveticaPrints(AText) and Assigned(BundledFontFace) then
-    EmbeddedText(AX, AY, Size, AText, BundledFontFace, Style.Bold, Style.Italic)
+    EmbeddedText(AX, AY, Size, 0, AText, BundledFontFace, Style.Bold, Style.Italic)
   else
-    StandardText(AX, AY, Size, AText, Style.Bold, Style.Italic);
+    StandardText(AX, AY, Size, 0, AText, Style.Bold, Style.Italic);
+end;
+
+procedure TPDFWriter.TurnedText(AX, AY, Size, Angle: double; const AText: string);
+begin
+  if not HelveticaPrints(AText) and Assigned(BundledFontFace) then
+    EmbeddedText(AX, AY, Size, Angle, AText, BundledFontFace, False, False)
+  else
+    StandardText(AX, AY, Size, Angle, AText, False, False);
+end;
+
+procedure TPDFWriter.BeginLayer(const AName: string);
+var
+  Layer: integer;
+begin
+  Layer := IndexStr(AName, FLayers);
+  if Layer < 0 then
+  begin
+    Layer := Length(FLayers);
+    Insert(AName, FLayers, Layer);
+  end;
+  Add('/OC /L' + IntToStr(Layer + 1) + ' BDC');
+end;
+
+procedure TPDFWriter.EndLayer;
+begin
+  Add('EMC');
 end;
 
 procedure TPDFWriter.PushClip(const Area: TRect2);
@@ -630,8 +682,9 @@ end;
 function TPDFWriter.Finish: rawbytestring;
 var
   Offsets: array of integer;
-  Index, ObjectCount, FontsId, Position: integer;
-  Kids, Resources, Fonts: rawbytestring;
+  Index, ObjectCount, FontsId, LayersId, Position: integer;
+  Kids, Resources, Fonts, Layers, LayerNames, LayerName, Version: rawbytestring;
+  Code: cardinal;
   FontOffsets: TIntegerArray;
 
   procedure AddObject(Id: integer; const Body: rawbytestring);
@@ -643,20 +696,36 @@ var
 begin
   FontsId := FIRST_PAGE_ID + 2 * Length(FContents);
   Fonts := FontObjects(FontsId, Resources, FontOffsets);
-  ObjectCount := FontsId + Length(FontOffsets);
+  LayersId := FontsId + Length(FontOffsets);
+  ObjectCount := LayersId + Length(FLayers);
+  Version := '1.4';
+  Layers := '';
+  LayerNames := '';
+  if Length(FLayers) > 0 then
+  begin
+    // Optional content came in 1.5
+    Version := '1.5';
+    for Index := 0 to High(FLayers) do
+    begin
+      Layers := Layers + IntToStr(LayersId + Index) + ' 0 R ';
+      LayerNames := LayerNames + '/L' + IntToStr(Index + 1) + ' ' + IntToStr(LayersId + Index) + ' 0 R ';
+    end;
+    Layers := ' /OCProperties << /OCGs [' + Trim(Layers) + '] /D << /Order [' + Trim(Layers) + '] /ON [' + Trim(Layers) + '] >> >>';
+    LayerNames := ' /Properties << ' + Trim(LayerNames) + ' >>';
+  end;
   Offsets := nil;
   SetLength(Offsets, ObjectCount);
-  Result := '%PDF-1.4' + #10;
+  Result := '%PDF-' + Version + #10;
   Kids := '';
   for Index := 0 to High(FContents) do
     Kids := Kids + IntToStr(FIRST_PAGE_ID + 2 * Index) + ' 0 R ';
-  AddObject(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  AddObject(1, '<< /Type /Catalog /Pages 2 0 R' + Layers + ' >>');
   AddObject(2, '<< /Type /Pages /Count ' + IntToStr(Length(FContents)) + ' /Kids [' + Trim(Kids) + '] >>');
   AddObject(FONT_ID, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   for Index := 0 to High(FContents) do
   begin
     AddObject(FIRST_PAGE_ID + 2 * Index, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PointsText(FPageWidths[Index] * POINTS_PER_MM) +
-      ' ' + PointsText(FPageHeights[Index] * POINTS_PER_MM) + '] /Resources << /Font << ' + Resources + ' >> >> /Contents ' +
+      ' ' + PointsText(FPageHeights[Index] * POINTS_PER_MM) + '] /Resources << /Font << ' + Resources + ' >>' + LayerNames + ' >> /Contents ' +
       IntToStr(FIRST_PAGE_ID + 2 * Index + 1) + ' 0 R >>');
     AddObject(FIRST_PAGE_ID + 2 * Index + 1, '<< /Length ' + IntToStr(Length(FContents[Index])) + ' >>' + #10 + 'stream' + #10 +
       FContents[Index] + 'endstream');
@@ -665,6 +734,14 @@ begin
   Result := Result + Fonts;
   for Index := 0 to High(FontOffsets) do
     Offsets[FontsId + Index] := Position + FontOffsets[Index];
+  for Index := 0 to High(FLayers) do
+  begin
+    // As UTF-16, for any size's name
+    LayerName := '';
+    for Code in TextCodePoints(FLayers[Index]) do
+      LayerName := LayerName + UTF16Hex(Code);
+    AddObject(LayersId + Index, '<< /Type /OCG /Name <FEFF' + LayerName + '> >>');
+  end;
   Index := Length(Result);
   Result := Result + 'xref' + #10 + '0 ' + IntToStr(ObjectCount) + #10 + '0000000000 65535 f ' + #10;
   for ObjectCount := 1 to High(Offsets) do

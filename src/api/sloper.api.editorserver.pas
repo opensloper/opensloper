@@ -32,7 +32,7 @@ interface
 uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
-  Sloper.Editor.SuggestionGrade, Sloper.Editor.AllSizes, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
+  Sloper.Editor.SuggestionGrade, Sloper.Editor.AllSizes, Sloper.Core.SizeStyles, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
   Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert, Sloper.API.TourSession, Sloper.Core.Settings;
 
 type

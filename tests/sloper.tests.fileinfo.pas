@@ -75,7 +75,7 @@ const
     '{"format": "layout", "version": 1, "units": "mm", "name": "Skirt", "nextId": 2,' +
     ' "sources": [{"id": 1, "pattern": "skirt.sloper", "measurementFile": "sizes.slm", "size": "38", "sizes": ["36", "38"]}],' +
     ' "output": {"kind": "material", "rollWidth": 900, "paper": "Mine", "paperWidth": 200, "paperHeight": 300,' +
-    ' "margin": 5, "overlap": 8, "marks": "halfCircle", "fill": "tint", "profile": "Laser", "outputProfile": "Leather",' +
+    ' "margin": 5, "overlap": 8, "marks": "halfCircle", "fill": "tint", "nestSeamLines": true, "profile": "Laser", "outputProfile": "Leather",' +
     ' "materialWidth": 600, "materialLength": 400, "allowTurns": true, "material": "Main", "excludedPages": ["A1"]},' +
     ' "placements": [{"source": 1, "piece": 42, "copy": 2, "x": 20, "y": 30, "rotation": 90, "flipped": true}],' +
     ' "sheetNotes": [{"text": "Cut 2", "x": 10, "y": 10, "size": 14, "align": "centre", "box": true, "font": "DejaVu Sans",' +

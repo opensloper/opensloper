@@ -32,9 +32,14 @@ type
   TSizedOutline = record
     Size: string;
     CutLine: TVec2Array;
+    // The piece at that size, and how far it is moved to line up; CutLine is
+    // moved already
+    Piece: TPieceObject;
+    Offset: TVec2;
   end;
 
   TSizedOutlineArray = array of TSizedOutline;
+  TPolylineArray = array of TVec2Array;
 
 // A half piece with its mirror image across the fold, joined into one
 // outline; the half as it is when the two enclose nothing
@@ -49,10 +54,14 @@ function PieceCutLine(Piece: TPieceObject; Whole: boolean; const Profile: TOutpu
 function NestOutlines(Source: TPatternSource; Piece: TPieceObject; Whole: boolean; const Profile: TOutputProfile): TSizedOutlineArray;
 // One outline round them all: their union, or the convex hull when they do
 // not all touch
-function NestOutline(const Nest: TSizedOutlineArray): TVec2Array;
+function NestOutline(const CutLines: TPolylineArray): TVec2Array;
 // Why the source's other sizes of Piece, which is valid, cannot print with it;
 // none for a single size
 function NestProblems(Source: TPatternSource; Piece: TPieceObject): TStringArray;
+// A half piece's cutting line without its fold edge, as open lines in Runs;
+// none when nothing of it lies on Fold. Along, its two ends, is made long
+// enough for this fold edge as well.
+procedure SplitAtFold(const Points: TVec2Array; const Fold: TLine2; out Runs: TPolylineArray; var Along: TVec2Array);
 // The outline as Clipper takes it
 function ClipperPaths(const Points: TVec2Array): TPathsD;
 
@@ -63,11 +72,13 @@ resourcestring
 implementation
 
 uses
-  Clipper, Sloper.Core.EvalTypes, Sloper.Core.PatternCheck, Sloper.Core.SizedPatterns;
+  Clipper, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.PatternCheck, Sloper.Core.SizedPatterns;
 
 const
   // Clipper rounds to this many decimals, and a cut line deserves better than 0.01 mm
   OUTLINE_KEPT_DECIMALS = 4;
+  // In mm: points this near the fold lie on it
+  ON_FOLD = 0.01;
 
 function ClipperPaths(const Points: TVec2Array): TPathsD;
 var
@@ -122,65 +133,50 @@ begin
     Result := WholeOutline(Result, Piece.FoldLine);
 end;
 
-// The source's pattern at a size of its nest other than the main one; its
-// Pattern is nil when that size could not be read
-function OtherSize(Source: TPatternSource; const Size: string): TSizedPattern;
-var
-  Index: integer;
-begin
-  for Index := 0 to Source.OtherSizes.Count - 1 do
-    if Source.OtherSizes[Index].Size = Size then
-      Exit(Source.OtherSizes[Index]);
-  Result := nil;
-end;
-
 function NestOutlines(Source: TPatternSource; Piece: TPieceObject; Whole: boolean; const Profile: TOutputProfile): TSizedOutlineArray;
 var
   Size: string;
-  Sized: TSizedPattern;
+  Pattern: TPattern;
   Outline: TSizedOutline;
-  SizedPiece: TPieceObject;
-  Offset: TVec2;
   Index: integer;
 begin
   Result := nil;
   for Size in Source.NestSizes do
   begin
+    Pattern := Source.PatternAt(Size);
+    if not Assigned(Pattern) then
+      Continue;
     Outline.Size := Size;
-    Sized := OtherSize(Source, Size);
-    if not Assigned(Sized) then
-      Outline.CutLine := PieceCutLine(Piece, Whole, Profile)
-    else
+    Outline.Piece := TPieceObject(Pattern.FindNode(Piece.Key));
+    Outline.Offset := Vec2(0, 0);
+    if Outline.Piece <> Piece then
     begin
-      if not Assigned(Sized.Pattern) then
+      if Outline.Piece.State <> esValid then
         Continue;
-      SizedPiece := TPieceObject(Sized.Pattern.FindNode(Piece.Key));
-      if SizedPiece.State <> esValid then
-        Continue;
-      AlignSizedPiece(Source.Pattern, Sized.Pattern, Piece.Key, Offset);
-      // A copy, as the piece keeps its own
-      Outline.CutLine := Copy(PieceCutLine(SizedPiece, Whole, Profile));
-      for Index := 0 to High(Outline.CutLine) do
-        Outline.CutLine[Index] := Outline.CutLine[Index] + Offset;
+      AlignSizedPiece(Source.Pattern, Pattern, Piece.Key, Outline.Offset);
     end;
+    // A copy, as the piece keeps its own
+    Outline.CutLine := Copy(PieceCutLine(Outline.Piece, Whole, Profile));
+    for Index := 0 to High(Outline.CutLine) do
+      Outline.CutLine[Index] := Outline.CutLine[Index] + Outline.Offset;
     Insert(Outline, Result, Length(Result));
   end;
 end;
 
-function NestOutline(const Nest: TSizedOutlineArray): TVec2Array;
+function NestOutline(const CutLines: TPolylineArray): TVec2Array;
 var
   Lines, Joined: TPathsD;
   Path: TPathD;
   Every: TVec2Array;
   Index, Outer: integer;
 begin
-  if Length(Nest) = 1 then
-    Exit(Nest[0].CutLine);
+  if Length(CutLines) = 1 then
+    Exit(CutLines[0]);
   Lines := nil;
-  SetLength(Lines, Length(Nest));
-  for Index := 0 to High(Nest) do
+  SetLength(Lines, Length(CutLines));
+  for Index := 0 to High(CutLines) do
   begin
-    Lines[Index] := ClipperPaths(Nest[Index].CutLine)[0];
+    Lines[Index] := ClipperPaths(CutLines[Index])[0];
     // All one way round, or one would cancel another where they overlap
     if Area(Lines[Index]) < 0 then
       Lines[Index] := ReversePath(Lines[Index]);
@@ -198,15 +194,15 @@ begin
   if Outer = 1 then
     Exit;
   Every := nil;
-  for Index := 0 to High(Nest) do
-    Every := Concat(Every, Nest[Index].CutLine);
+  for Index := 0 to High(CutLines) do
+    Every := Concat(Every, CutLines[Index]);
   Result := ConvexHull(Every);
 end;
 
 function NestProblems(Source: TPatternSource; Piece: TPieceObject): TStringArray;
 var
   Size: string;
-  Sized: TSizedPattern;
+  Pattern: TPattern;
   SizedPiece: TPieceObject;
   Offset: TVec2;
   Text: string;
@@ -214,18 +210,71 @@ begin
   Result := nil;
   for Size in Source.NestSizes do
   begin
-    Sized := OtherSize(Source, Size);
-    if not Assigned(Sized) or not Assigned(Sized.Pattern) then
+    Pattern := Source.PatternAt(Size);
+    if not Assigned(Pattern) or (Pattern = Source.Pattern) then
       Continue;
-    SizedPiece := TPieceObject(Sized.Pattern.FindNode(Piece.Key));
+    SizedPiece := TPieceObject(Pattern.FindNode(Piece.Key));
     if SizedPiece.State <> esValid then
       Text := Format(rsNestPieceFails, [Piece.DisplayName, Size, FailureText(SizedPiece)])
-    else if AlignSizedPiece(Source.Pattern, Sized.Pattern, Piece.Key, Offset) = saFoldTurned then
+    else if AlignSizedPiece(Source.Pattern, Pattern, Piece.Key, Offset) = saFoldTurned then
       Text := Format(rsNestFoldTurned, [Piece.DisplayName, Size, Source.Measurements.SizeName])
     else
       Continue;
     Insert(Text, Result, Length(Result));
   end;
+end;
+
+procedure SplitAtFold(const Points: TVec2Array; const Fold: TLine2; out Runs: TPolylineArray; var Along: TVec2Array);
+var
+  Index, Start, Count: integer;
+  Run: TVec2Array;
+
+  function OnFold(Place: integer): boolean;
+  begin
+    Result := Distance(Points[Place mod Count], Fold.ClosestPoint(Points[Place mod Count], True)) < ON_FOLD;
+  end;
+
+  // Along runs from the point furthest back to the one furthest on
+  procedure Reach(const Point: TVec2);
+  var
+    Direction: TVec2;
+  begin
+    if Length(Along) = 0 then
+      Along := TVec2Array.Create(Point, Point);
+    Direction := Fold.P2 - Fold.P1;
+    if Dot(Point - Along[0], Direction) < 0 then
+      Along[0] := Point;
+    if Dot(Point - Along[1], Direction) > 0 then
+      Along[1] := Point;
+  end;
+
+begin
+  Runs := nil;
+  Count := Length(Points);
+  // A stretch off the fold that comes after one on it
+  Start := 0;
+  while (Start < Count) and not (OnFold(Start) and OnFold(Start + Count - 1) and not OnFold(Start + 1)) do
+    Inc(Start);
+  if Start = Count then
+    Exit;
+  Run := nil;
+  for Index := Start to Start + Count - 1 do
+    if OnFold(Index) and OnFold(Index + 1) then
+    begin
+      Reach(Points[Index mod Count]);
+      Reach(Points[(Index + 1) mod Count]);
+      if Length(Run) > 0 then
+        Insert(Run, Runs, Length(Runs));
+      Run := nil;
+    end
+    else
+    begin
+      if Length(Run) = 0 then
+        Insert(Points[Index mod Count], Run, 0);
+      Insert(Points[(Index + 1) mod Count], Run, Length(Run));
+    end;
+  if Length(Run) > 0 then
+    Insert(Run, Runs, Length(Runs));
 end;
 
 end.

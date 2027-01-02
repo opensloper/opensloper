@@ -30,7 +30,7 @@ uses
   Classes, SysUtils, Graphics, BGRABitmap, BGRABitmapTypes, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Pattern, Sloper.Core.Units, Sloper.Core.TextFields, Sloper.Core.Note, Sloper.Core.Drag, Sloper.Core.LabelPlacement, Sloper.Editor.View,
   Sloper.Core.Stamp, Sloper.Core.Settings, Sloper.Editor.EndGrips, Sloper.Editor.SuggestionGrade, Sloper.Editor.Snap, Sloper.Editor.Scene,
-  Sloper.Editor.AllSizes, Sloper.Core.DrapeFit;
+  Sloper.Editor.AllSizes, Sloper.Core.SizeStyles, Sloper.Core.DrapeFit;
 
 type
   // What a drawing tool's second click would make, drawn from its first

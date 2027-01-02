@@ -52,7 +52,7 @@ implementation
 
 uses
   SysUtils, Math, Classes, Sloper.Core.Geometry, Sloper.Core.Materials, Sloper.Core.Settings, Sloper.Core.Draft, Sloper.Core.Note, Sloper.Core.Stamp,
-  Sloper.Output.PDFWriter, Sloper.Output.Tiling, Sloper.Output.TitleBlock;
+  Sloper.Core.SizeStyles, Sloper.Output.PDFWriter, Sloper.Output.Tiling, Sloper.Output.TitleBlock, Sloper.Output.NestStyle;
 
 const
   TEST_SQUARE_SIDE = METRIC_TEST_SQUARE_SIDE;
@@ -85,11 +85,14 @@ type
     FLayout: TLayout;
     FWriter: TPDFWriter;
     FShapes: TPlacedPieceArray;
+    // The sizes of the layout's nests, and for each shape its sizes' names
+    FKey: TStringArray;
+    FNames: array of TSizeNameArray;
     FPages: TTilePageArray;
     FRowCount, FColumnCount: integer;
     // Where the top left of the page's area lands on the paper
     FOrigin: TVec2;
-    FCutWidth, FSeamWidth, FMarkWidth, FLabelSize: double;
+    FCutWidth, FSeamWidth, FMarkWidth, FLabelSize, FNameSize: double;
     // Pages in the file, and the page being drawn, for {page} and {pages}
     FPageCount, FPageNumber: integer;
     function PagePoint(const Page: TTilePage; const Point: TVec2): TVec2;
@@ -100,7 +103,16 @@ type
     procedure DrawOneSheet;
     procedure DrawTile(const Page: TTilePage);
     procedure DrawFill(const Page: TTilePage; const Shape: TPlacedPiece);
-    procedure DrawShape(const Page: TTilePage; const Shape: TPlacedPiece);
+    // The ink: black, or white on a projector's black sheet
+    procedure SetInk;
+    procedure SetSizeInk(Place: integer);
+    procedure DrawKey(Left, Top: double);
+    procedure DrawPolyline(const Page: TTilePage; const Points: TVec2Array; Closed: boolean);
+    procedure DrawMarkStrokes(const Page: TTilePage; const Strokes: TLine2Array);
+    procedure DrawNestSize(const Page: TTilePage; const Sized: TPlacedSize);
+    procedure DrawNest(const Page: TTilePage; Index: integer);
+    procedure DrawOneSize(const Page: TTilePage; const Shape: TPlacedPiece);
+    procedure DrawShape(const Page: TTilePage; Index: integer);
     procedure DrawDiamond(const Page: TTilePage; const Centre: TVec2);
     procedure DrawHalfCircle(const Page: TTilePage; const Centre: TVec2; Inward: double);
     procedure DrawMark(const Page: TTilePage; const Centre: TVec2; Inward: double);
@@ -195,13 +207,16 @@ end;
 
 procedure TLayoutPrinter.DrawCover;
 var
-  Bottom: double;
+  Bottom, KeyWidth, KeyHeight: double;
   Printed, Blank, Excluded: integer;
   Page: TTilePage;
 begin
   FWriter.BeginPage(FLayout.Output.Tiles.PaperWidth, FLayout.Output.Tiles.PaperHeight);
   FWriter.SetLineWidth(MARK_LINE_WIDTH);
   Bottom := DrawCheckBlock(COVER_MARGIN, COVER_MARGIN);
+  // Down to the test square's foot, clear of a title block in the corner above
+  KeyEntries(FKey, KeyWidth, KeyHeight);
+  DrawKey(KeyLeft(FLayout), Bottom - KeyHeight);
   Printed := 0;
   Blank := 0;
   Excluded := 0;
@@ -225,7 +240,7 @@ var
   Margin, Bottom, SheetWidth, SheetLength: double;
   Page: TTilePage;
   Printable, Whole: TRect2;
-  Shape: TPlacedPiece;
+  Index: integer;
 begin
   Margin := FLayout.Output.Tiles.Margin;
   Page := FPages[0];
@@ -246,14 +261,15 @@ begin
   DrawCheckBlock(Margin, Margin);
   // Beside the test square, clear of the pieces
   DrawTitle(Margin + LETTER_TEST_SQUARE_SIDE * FLayout.Calibration.X + TITLE_GAP, Margin + CHECK_SQUARE_TOP, False);
+  DrawKey(KeyLeft(FLayout), Margin + CHECK_SQUARE_TOP);
   FOrigin := Vec2(Margin, Bottom);
   Printable.MinX := Margin;
   Printable.MinY := Bottom;
   Printable.MaxX := SheetWidth - Margin;
   Printable.MaxY := SheetLength - Margin;
   FWriter.PushClip(Printable);
-  for Shape in FShapes do
-    DrawShape(Page, Shape);
+  for Index := 0 to High(FShapes) do
+    DrawShape(Page, Index);
   DrawNotes(Page);
   FWriter.PopClip;
 end;
@@ -431,7 +447,7 @@ begin
     begin
       Tint := MaterialTint(Shape.Look.Color);
       FWriter.SetColor(Tint.Red / 255, Tint.Green / 255, Tint.Blue / 255);
-      FWriter.FillPolygon(PagePoints(Page, Shape.CutLine));
+      FWriter.FillPolygon(PagePoints(Page, Shape.Outline));
       FWriter.SetGray(0);
     end;
     lfHatch:
@@ -439,7 +455,7 @@ begin
       FWriter.SetDash(0);
       FWriter.SetLineWidth(FMarkWidth);
       FWriter.SetGray(HATCH_GRAY);
-      for Stroke in HatchLines(Shape.CutLine, HATCH_SPACING, Shape.Look.HatchAngle) do
+      for Stroke in HatchLines(Shape.Outline, HATCH_SPACING, Shape.Look.HatchAngle) do
         FWriter.Line(PagePoint(Page, Stroke.P1), PagePoint(Page, Stroke.P2));
       FWriter.SetGray(0);
     end;
@@ -452,13 +468,153 @@ begin
   Result := StrToIntDef('$' + Copy(Color, 2 + 2 * Part, 2), 0) / 255;
 end;
 
-procedure TLayoutPrinter.DrawShape(const Page: TTilePage; const Shape: TPlacedPiece);
+procedure TLayoutPrinter.SetInk;
+begin
+  if FLayout.Output.Kind = okProjector then
+    FWriter.SetGray(1)
+  else
+    FWriter.SetGray(0);
+end;
+
+procedure TLayoutPrinter.SetSizeInk(Place: integer);
 var
+  Colour: TSizeColour;
+begin
+  Colour := SizeColour(Place, Length(FKey));
+  if FLayout.Output.Kind = okProjector then
+    Colour := LightSizeColour(Colour);
+  FWriter.SetColor(Colour.Red / High(byte), Colour.Green / High(byte), Colour.Blue / High(byte));
+end;
+
+// Each size's line and name under a heading; nothing without a nest
+procedure TLayoutPrinter.DrawKey(Left, Top: double);
+var
+  Entries: TKeyEntryArray;
+  Width, Height: double;
+  Corner: TVec2;
+  Index: integer;
+begin
+  Entries := KeyEntries(FKey, Width, Height);
+  if Length(Entries) = 0 then
+    Exit;
+  Corner := Vec2(Left, Top);
+  FWriter.Text(Left, Top + LineHeight(KEY_TEXT_SIZE) / 2, KEY_TEXT_SIZE, rsKeyHeading);
+  FWriter.SetLineWidth(FCutWidth);
+  for Index := 0 to High(Entries) do
+  begin
+    SetSizeInk(Index);
+    FWriter.SetDashPattern(SizeDashes(Index));
+    FWriter.Line(Corner + Entries[Index].Sample.P1, Corner + Entries[Index].Sample.P2);
+    SetInk;
+    FWriter.Text(Left + Entries[Index].NameAt.X, Top + Entries[Index].NameAt.Y, KEY_TEXT_SIZE, FKey[Index]);
+  end;
+  FWriter.SetDash(0);
+  FWriter.SetLineWidth(FMarkWidth);
+end;
+
+procedure TLayoutPrinter.DrawPolyline(const Page: TTilePage; const Points: TVec2Array; Closed: boolean);
+begin
+  FWriter.Polyline(PagePoints(Page, Points), Closed);
+end;
+
+procedure TLayoutPrinter.DrawMarkStrokes(const Page: TTilePage; const Strokes: TLine2Array);
+var
+  Stroke: TLine2;
+begin
+  FWriter.SetDash(0);
+  FWriter.SetLineWidth(FMarkWidth);
+  for Stroke in Strokes do
+    FWriter.Line(PagePoint(Page, Stroke.P1), PagePoint(Page, Stroke.P2));
+end;
+
+// A nest's lines at one size: its colour, and its dashes but for what is too
+// short for them. A marking line keeps its role's colour and width.
+procedure TLayoutPrinter.DrawNestSize(const Page: TTilePage; const Sized: TPlacedSize);
+var
+  Place: integer;
+  Run: TVec2Array;
   Line: TPlacedLine;
-  Mark: TLine2;
+begin
+  Place := KeyPlace(FKey, Sized.Size);
+  for Line in Sized.Lines do
+  begin
+    SetInk;
+    FWriter.SetLineWidth(FMarkWidth);
+    if Line.Style.Custom then
+    begin
+      FWriter.SetLineWidth(Line.Style.Width);
+      FWriter.SetColor(HexPart(Line.Style.Color, 0), HexPart(Line.Style.Color, 1), HexPart(Line.Style.Color, 2));
+    end
+    else if Line.Role = erCut then
+      FWriter.SetLineWidth(FCutWidth);
+    FWriter.SetDashPattern(SizeDashes(Place));
+    DrawPolyline(Page, Line.Points, False);
+  end;
+  SetSizeInk(Place);
+  FWriter.SetDashPattern(SizeDashes(Place));
+  FWriter.SetLineWidth(FCutWidth);
+  if Length(Sized.CutRuns) = 0 then
+    DrawPolyline(Page, Sized.CutLine, True);
+  for Run in Sized.CutRuns do
+    DrawPolyline(Page, Run, False);
+  if FLayout.Output.NestSeamLines and (Length(Sized.SeamLine) > 0) then
+  begin
+    FWriter.SetLineWidth(FSeamWidth);
+    DrawPolyline(Page, Sized.SeamLine, True);
+  end;
+  DrawMarkStrokes(Page, Sized.Marks);
+end;
+
+// Each size in its own layer, then what belongs to none
+procedure TLayoutPrinter.DrawNest(const Page: TTilePage; Index: integer);
+var
+  Shape: TPlacedPiece;
+  Size: integer;
+  Name: TSizeName;
   Spot: TVec2;
 begin
+  Shape := FShapes[Index];
+  for Size := 0 to High(Shape.Sizes) do
+  begin
+    FWriter.BeginLayer(Format(rsKeySize, [Shape.Sizes[Size].Size]));
+    DrawNestSize(Page, Shape.Sizes[Size]);
+    for Name in FNames[Index] do
+      if Name.Size = Size then
+      begin
+        Spot := PagePoint(Page, Name.At);
+        FWriter.TurnedText(Spot.X, Spot.Y, FNameSize, Name.Angle, Shape.Sizes[Size].Size);
+      end;
+    FWriter.EndLayer;
+  end;
+  SetInk;
+  FWriter.SetDash(0);
+  FWriter.SetLineWidth(FCutWidth);
+  DrawPolyline(Page, Shape.FoldEdge, False);
+  DrawMarkStrokes(Page, Shape.CommonMarks);
+end;
+
+procedure TLayoutPrinter.DrawShape(const Page: TTilePage; Index: integer);
+var
+  Shape: TPlacedPiece;
+  Spot: TVec2;
+begin
+  Shape := FShapes[Index];
   DrawFill(Page, Shape);
+  if Length(Shape.Sizes) > 0 then
+    DrawNest(Page, Index)
+  else
+    DrawOneSize(Page, Shape);
+  if Shape.ShowLabel then
+  begin
+    Spot := PagePoint(Page, Shape.LabelAt);
+    FWriter.Text(Spot.X, Spot.Y, FLabelSize, Shape.Caption);
+  end;
+end;
+
+procedure TLayoutPrinter.DrawOneSize(const Page: TTilePage; const Shape: TPlacedPiece);
+var
+  Line: TPlacedLine;
+begin
   FWriter.SetDash(0);
   FWriter.SetLineWidth(FCutWidth);
   FWriter.Polyline(PagePoints(Page, Shape.CutLine), True);
@@ -468,10 +624,7 @@ begin
     FWriter.SetLineWidth(FSeamWidth);
     FWriter.Polyline(PagePoints(Page, Shape.SeamLine), True);
   end;
-  FWriter.SetDash(0);
-  FWriter.SetLineWidth(FMarkWidth);
-  for Mark in Shape.Marks do
-    FWriter.Line(PagePoint(Page, Mark.P1), PagePoint(Page, Mark.P2));
+  DrawMarkStrokes(Page, Shape.Marks);
   for Line in Shape.Lines do
   begin
     // An output profile's own look, or the built-in one
@@ -490,18 +643,10 @@ begin
         FWriter.SetLineWidth(FMarkWidth);
     end;
     FWriter.Polyline(PagePoints(Page, Line.Points), False);
-    // Back to the ink: white on a projector's black sheet
-    if Line.Style.Custom and (FLayout.Output.Kind = okProjector) then
-      FWriter.SetGray(1)
-    else if Line.Style.Custom then
-      FWriter.SetGray(0);
+    if Line.Style.Custom then
+      SetInk;
   end;
   FWriter.SetDash(0);
-  if Shape.ShowLabel then
-  begin
-    Spot := PagePoint(Page, Shape.LabelAt);
-    FWriter.Text(Spot.X, Spot.Y, FLabelSize, Shape.Caption);
-  end;
 end;
 
 procedure TLayoutPrinter.DrawDiamond(const Page: TTilePage; const Centre: TVec2);
@@ -571,7 +716,7 @@ procedure TLayoutPrinter.DrawTile(const Page: TTilePage);
 var
   Tiles: TTileSettings;
   Printable: TRect2;
-  Shape: TPlacedPiece;
+  Index: integer;
 begin
   Tiles := FLayout.Output.Tiles;
   FWriter.BeginPage(Tiles.PaperWidth, Tiles.PaperHeight);
@@ -585,9 +730,9 @@ begin
   FWriter.SetDash(0);
   FWriter.Text(Tiles.Margin + 1, Tiles.Margin + 4, CAPTION_SIZE, Page.Caption);
   FWriter.PushClip(Printable);
-  for Shape in FShapes do
-    if PolygonTouches(Shape.CutLine, Page.Area) then
-      DrawShape(Page, Shape);
+  for Index := 0 to High(FShapes) do
+    if ShapeTouches(FShapes[Index], Page.Area) then
+      DrawShape(Page, Index);
   DrawMarks(Page);
   DrawNotes(Page);
   FWriter.PopClip;
@@ -601,19 +746,25 @@ var
 begin
   FShapes := FLayout.PlacedPieces;
   FPages := FLayout.Pages(FShapes, FRowCount, FColumnCount);
+  FKey := NestKey(FLayout);
   FPageCount := 1;
   FPageNumber := 1;
   FCutWidth := CUT_LINE_WIDTH;
   FSeamWidth := SEAM_LINE_WIDTH;
   FMarkWidth := MARK_LINE_WIDTH;
   FLabelSize := PIECE_LABEL_SIZE;
+  FNameSize := SIZE_NAME_TEXT_SIZE;
   if FLayout.Output.Kind = okProjector then
   begin
     FCutWidth := PROJECTOR_CUT_WIDTH;
     FSeamWidth := PROJECTOR_SEAM_WIDTH;
     FMarkWidth := PROJECTOR_MARK_WIDTH;
     FLabelSize := PROJECTOR_LABEL_SIZE;
+    FNameSize := PROJECTOR_SIZE_NAME_TEXT_SIZE;
   end;
+  SetLength(FNames, Length(FShapes));
+  for Index := 0 to High(FShapes) do
+    FNames[Index] := SizeNames(FShapes[Index], FNameSize);
   if FLayout.Output.Kind <> okTiled then
   begin
     DrawOneSheet;
@@ -633,13 +784,21 @@ begin
 end;
 
 function OneSheetWidth(Layout: TLayout; const PageWidth: double): double;
+var
+  KeyWidth, KeyHeight: double;
 begin
   if Layout.Output.Kind = okLarge then
     Result := Layout.Output.RollWidth
   else if Layout.Output.Kind = okMaterial then
     Result := Layout.Output.MaterialWidth + 2 * Layout.Output.Tiles.Margin
   else
+  begin
     Result := Max(MIN_PROJECTOR_WIDTH, 2 * Layout.Output.Tiles.Margin + PageWidth * Layout.Calibration.X);
+    // Room for the key in the header
+    KeyEntries(NestKey(Layout), KeyWidth, KeyHeight);
+    if KeyWidth > 0 then
+      Result := Max(Result, KeyLeft(Layout) + KeyWidth + Layout.Output.Tiles.Margin);
+  end;
 end;
 
 function LargeSheetLength(Layout: TLayout; const PageHeight: double): double;
