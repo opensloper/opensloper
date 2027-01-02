@@ -20,6 +20,10 @@ Agreed, but not built.
     - It touches the name rules, the formula reader, comparing names without regard to case, the file schemas, and the desktop and web editors.
     - Until then the Seamly2D import writes such names in Latin letters (see [Importing Seamly2D patterns](seamly-import.md#names)). After it, the import keeps them.
 
+**Design and Publish apps**
+
+- **Multi-size output** (#625): every size of a pattern on the canvas, and nested on one sheet. Planned in [Multi-size output](multi-size.md), in nine steps.
+
 **Design app**
 
 - **Importing Seamly2D patterns in the web app**: only if it is asked for. The desktop app, the CLI and the API have it. See [Importing Seamly2D patterns](seamly-import.md#where-the-code-goes) for what it would need.
@@ -85,7 +89,6 @@ Outside the roadmap; each is taken up only when the core is solid or the communi
 | Idea | Notes |
 | --- | --- |
 | Notions library | More features for the Features tab: hooks and eyes, snaps, eyelets, elastic and pockets, and a notions list for the information block |
-| Multi-size output | Nested sizes on one sheet for published patterns, evaluating the pattern once per size, with a screen-only overlay for checking grading |
 | Scaled body figure | The measurements app's figure scaled to the entered values, so unusual proportions and typos stand out |
 | ISO 8559-1 check | Check catalogue definitions against the standard and add clause references |
 | Ellipse tool | Draws an ellipse as four points and four curves, with formulas from a centre and two radii, as the rectangle tool draws lines. For oval bag bases, hat crowns, pockets and cut-outs. Not a new kind of edge: curves already work with seams, notches, pieces and exports |
