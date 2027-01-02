@@ -237,6 +237,8 @@ function NodeToJSON(Document: TPatternDocument; Node: TEvalNode): TJSONObject;
 // Reading a call's parameters, for this server and the publish and drape
 // apps' tools: each raises EApiError when a parameter is the wrong kind
 function RequireString(Params: TJSONObject; const AName: string): string;
+// A required list of texts; numbers are taken as text
+function TextsParam(Params: TJSONObject; const AName: string): TStringArray;
 function OptionalString(Params: TJSONObject; const AName: string): string;
 // True with Value when the parameter is given
 function OptionalNumber(Params: TJSONObject; const AName: string; var Value: double): boolean;
@@ -386,6 +388,24 @@ function RequireString(Params: TJSONObject; const AName: string): string;
 begin
   if not Assigned(Params) or not GetJSONString(Params, AName, Result) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, [AName]));
+end;
+
+// A list of text, as row keys are given
+function TextsParam(Params: TJSONObject; const AName: string): TStringArray;
+var
+  List: TJSONData;
+  Index: integer;
+begin
+  Result := nil;
+  List := Params.Find(AName);
+  if not Assigned(List) or (List.JSONType <> jtArray) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, [AName]));
+  SetLength(Result, List.Count);
+  for Index := 0 to List.Count - 1 do
+    if List.Items[Index].JSONType in [jtString, jtNumber] then
+      Result[Index] := List.Items[Index].AsString
+    else
+      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, [AName]));
 end;
 
 function OptionalString(Params: TJSONObject; const AName: string): string;

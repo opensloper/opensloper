@@ -69,10 +69,10 @@ type
     FNeedNotes: TMemo;
     FOutputScroll: TScrollBox;
     FKindBox, FPaperBox, FMarksBox, FFillBox, FProfileBox, FOutputProfileBox, FMaterialBox, FSizeBox: TComboBox;
-    FAllowTurnsBox: TCheckBox;
+    FAllowTurnsBox, FNestSeamsBox: TCheckBox;
     FSourceBox: TListBox;
     FSourceSetLabel: TLabel;
-    FRemoveSourceButton, FChooseSetButton, FPatternSetButton: TButton;
+    FRemoveSourceButton, FChooseSetButton, FPatternSetButton, FSizesButton: TButton;
     FPaperWidthEdit, FPaperHeightEdit, FRollEdit, FMaterialWidthEdit, FMaterialLengthEdit, FMarginEdit,
     FOverlapEdit: TFloatSpinEdit;
     FTray: TListBox;
@@ -123,6 +123,7 @@ type
     procedure PatternSetClick(Sender: TObject);
     procedure SourceSelected(Sender: TObject);
     procedure SizeChange(Sender: TObject);
+    procedure ChooseSizesClick(Sender: TObject);
     procedure BuildSide;
     procedure TabsCollapsedChange(Sender: TObject);
     function AddSpin(const ACaption: string; AMax, AIncrement: double; Decimals: integer): TFloatSpinEdit;
@@ -320,7 +321,7 @@ uses
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,
   Sloper.Core.AppPaths, Sloper.Net.CloudFiles, Sloper.UI.CloudPrompts, Sloper.UI.DocumentCloud,
-  Sloper.Publish.PrintDialog, Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.Output.MaterialNeeded;
+  Sloper.Publish.PrintDialog, Sloper.Publish.SizesDialog, Sloper.Core.SizedPatterns, Sloper.Core.JSON, Sloper.API.Endpoint, Sloper.Output.MaterialNeeded;
 
 const
   SIDE_WIDTH96 = 490;
@@ -356,6 +357,7 @@ const
   NOTE_KEY = 'note:';
   MATERIALS_SECTION = 'materials';
   NEED_GRID_HEIGHT = 140;
+  MAX_NEED_GRID_HEIGHT = 320;
 
 constructor TPublishForm.Create(AOwner: TComponent);
 var
@@ -1027,6 +1029,10 @@ begin
   FFillBox.Items.Add(rsFillNone);
   FFillBox.Items.Add(rsFillTint);
   FFillBox.Items.Add(rsFillHatch);
+  FNestSeamsBox := TCheckBox.Create(Self);
+  FNestSeamsBox.Caption := rsNestSeamLines;
+  PlaceRow(FNestSeamsBox);
+  FNestSeamsBox.OnClick := @SettingChange;
   FOutputProfileBox := AddChoice(rsOutputProfile);
   FProfileBox := AddChoice(rsProfile);
   FMaterialBox := AddChoice(rsMaterialLimit);
@@ -1062,6 +1068,7 @@ begin
   PlaceRow(FSizeBox);
   FSizeBox.Style := csDropDownList;
   FSizeBox.OnChange := @SizeChange;
+  FSizesButton := AddButton(AddButtonRow, rsChooseSizes, @ChooseSizesClick);
   EndGroup;
 end;
 
@@ -1113,12 +1120,14 @@ begin
   end;
   for Index := 0 to High(Needs) do
   begin
-    FNeedGrid.Cells[0, Index + 1] := Needs[Index].Name;
+    FNeedGrid.Cells[0, Index + 1] := MaterialNeedName(Needs[Index]);
     FNeedGrid.Cells[1, Index + 1] := MaterialNeedSize(Needs[Index]);
     FNeedGrid.Cells[2, Index + 1] := IntToStr(Needs[Index].Copies);
     FNeedGrid.Cells[3, Index + 1] := MaterialNeedText(Needs[Index]);
   end;
   FNeedGrid.AutoSizeColumns;
+  // A nest has a row for each of its sizes, which are to be seen together
+  FNeedGrid.Height := EnsureRange((FNeedGrid.RowCount + 1) * FNeedGrid.DefaultRowHeight, NEED_GRID_HEIGHT, MAX_NEED_GRID_HEIGHT);
   FNeedNotes.Lines.BeginUpdate;
   try
     FNeedNotes.Lines.Clear;
@@ -1196,21 +1205,16 @@ end;
 
 procedure TPublishForm.RefreshPatternsTab;
 var
-  Keep, Index: integer;
+  Keep: integer;
   Source: TPatternSource;
-  Entry: string;
+  Table: TStringArray;
 begin
   Keep := Max(FSourceBox.ItemIndex, 0);
   FSourceBox.Items.BeginUpdate;
   try
     FSourceBox.Items.Clear;
     for Source in FDocument.Layout.Sources do
-    begin
-      Entry := ExtractFileName(Source.PatternFile);
-      if Assigned(Source.Measurements) and (Source.Measurements.SizeName <> '') then
-        Entry := Format(rsLayoutSetAndSize, [Entry, Source.Measurements.SizeName]);
-      FSourceBox.Items.Add(Entry);
-    end;
+      FSourceBox.Items.Add(SourceCaption(Source));
   finally
     FSourceBox.Items.EndUpdate;
   end;
@@ -1223,13 +1227,19 @@ begin
   if Assigned(Source) and (Source.MeasurementPath <> '') then
     FSourceSetLabel.Caption := ExtractFileName(Source.MeasurementPath);
   FSizeBox.Items.Clear;
+  Table := nil;
   if Assigned(Source) and Assigned(Source.Measurements) then
   begin
-    for Index := 0 to Source.Measurements.SizeCount - 1 do
-      FSizeBox.Items.Add(Source.Measurements.Sizes[Index]);
+    Table := PatternSizes(Source.Pattern);
+    // In a nest it chooses the main size, which is one of the nest's
+    if Length(Source.NestSizes) > 0 then
+      FSizeBox.Items.AddStrings(Source.NestSizes)
+    else
+      FSizeBox.Items.AddStrings(Table);
     FSizeBox.ItemIndex := FSizeBox.Items.IndexOf(Source.Measurements.SizeName);
   end;
   FSizeBox.Enabled := FSizeBox.Items.Count > 0;
+  FSizesButton.Enabled := Length(Table) > 1;
 end;
 
 procedure TPublishForm.SourceSelected(Sender: TObject);
@@ -1299,6 +1309,27 @@ begin
   if FRefreshing or not Assigned(CurrentSource) or (FSizeBox.ItemIndex < 0) then
     Exit;
   FDocument.SetSize(CurrentSource, FSizeBox.Text);
+end;
+
+// One size ticked, or none, is a single size again
+procedure TPublishForm.ChooseSizesClick(Sender: TObject);
+var
+  Source: TPatternSource;
+  Chosen, Ticked: TStringArray;
+begin
+  Source := CurrentSource;
+  if not Assigned(Source) or not Assigned(Source.Measurements) then
+    Exit;
+  Chosen := Source.NestSizes;
+  if Length(Chosen) = 0 then
+    Chosen := [Source.Measurements.SizeName];
+  if not ChooseLayoutSizes(Self, PatternSizes(Source.Pattern), Chosen, Ticked) then
+    Exit;
+  // None ticked leaves a single size as it was
+  if (Length(Ticked) = 0) and (Length(Chosen) < 2) then
+    Exit;
+  if string.Join(#0, Ticked) <> string.Join(#0, Chosen) then
+    FDocument.SetSizes(Source, Ticked);
 end;
 
 procedure TPublishForm.BuildPiecesTab;
@@ -1568,6 +1599,8 @@ begin
     FMarksBox.Enabled := OutputSettingUsed(Layout.Output, osMarks);
     FFillBox.ItemIndex := Ord(Layout.Output.Fill);
     FFillBox.Enabled := OutputSettingUsed(Layout.Output, osFill);
+    FNestSeamsBox.Checked := Layout.Output.NestSeamLines;
+    FNestSeamsBox.Enabled := Layout.HasNest;
     RefreshProfiles;
     RefreshMaterials;
     FMaterialWidthEdit.Value := Layout.Output.MaterialWidth;
@@ -1634,6 +1667,7 @@ begin
     PaperSize(Output.Paper, Output.Tiles.PaperWidth, Output.Tiles.PaperHeight);
   Output.Marks := TLayoutMarks(FMarksBox.ItemIndex);
   Output.Fill := TLayoutFill(FFillBox.ItemIndex);
+  Output.NestSeamLines := FNestSeamsBox.Checked;
   Output.MaterialWidth := FMaterialWidthEdit.Value;
   Output.MaterialLength := FMaterialLengthEdit.Value;
   Output.AllowTurns := FAllowTurnsBox.Checked;

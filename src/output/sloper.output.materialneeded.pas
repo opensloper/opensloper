@@ -39,6 +39,8 @@ type
 
   TMaterialNeed = record
     Name: string;
+    // The pattern size it is for, when the layout has a nest; '' otherwise
+    PatternSize: string;
     // The unit of the pattern it was first found in, for showing lengths
     Units: TMeasureUnit;
     Kind: TMaterialNeedKind;
@@ -61,13 +63,18 @@ type
 
   TMaterialNeedArray = array of TMaterialNeed;
 
-// Each material by name, in the order the layout's patterns first use them
+// Each material by name, in the order the layout's patterns first use them.
+// With a nest, each material has one for every size of the nests, as if the
+// layout held only that size.
 function LayoutMaterialNeeds(Layout: TLayout): TMaterialNeedArray;
+// "Main", or "Main, size 12" for one size of a nest
+function MaterialNeedName(const Need: TMaterialNeed): string;
 // "150 cm roll", "50 × 70 cm", or '' with no size
 function MaterialNeedSize(const Need: TMaterialNeed): string;
 // "135 cm", "2 sheets", or the area and narrowest roll with no size
 function MaterialNeedText(const Need: TMaterialNeed): string;
-// "Main: 135 cm of a 150 cm roll · Interfacing: 2 sheets of 50 × 70 cm"
+// "Main: 135 cm of a 150 cm roll · Interfacing: 2 sheets of 50 × 70 cm", on a line
+// for each size of a nest
 function MaterialNeedSummary(const Needs: TMaterialNeedArray): string;
 
 resourcestring
@@ -92,14 +99,18 @@ resourcestring
   rsNeedNoFit = '%s: %s does not fit a %s, so it is left out';
   // Material, piece
   rsNeedFoldAcross = '%s: the fold of %s runs across the grain, so it is cut opened out';
+  // Size, file, size
+  rsNeedSizeMissing = 'Size %s leaves out %s, which has no size %s';
+  // Size, the summary of its materials
+  rsNeedSummarySize = 'Size %s: %s';
   // Material, file, size used, file
   rsNeedSizesDiffer = '%s: %s gives it another size; this uses %s from %s';
 
 implementation
 
 uses
-  Math, Sloper.Core.Geometry, Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Materials, Sloper.Core.EvalTypes,
-  Sloper.Output.Packing;
+  Math, StrUtils, Sloper.Core.Geometry, Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Materials, Sloper.Core.EvalTypes,
+  Sloper.Output.NestStyle, Sloper.Output.Packing;
 
 const
   SUMMARY_GAP: string = ' · ';
@@ -127,6 +138,13 @@ type
   end;
 
   TGatheredArray = array of TGathered;
+
+function MaterialNeedName(const Need: TMaterialNeed): string;
+begin
+  Result := Need.Name;
+  if Need.PatternSize <> '' then
+    Result := Format(rsLayoutSetAndSize, [Result, Need.PatternSize]);
+end;
 
 procedure AddBox(var Boxes: TCutBoxArray; const Size: TVec2; const Caption: string; Count: integer; Copies: integer = 1);
 var
@@ -186,7 +204,7 @@ begin
   end
   else if not SameValue(Width, Group.Need.Width, DEFAULT_TOLERANCE) or not SameValue(Length, Group.Need.Length, DEFAULT_TOLERANCE) or
     (Material.AllowTurns <> Group.Need.AllowTurns) then
-    AddNote(Group.Need, Format(rsNeedSizesDiffer, [Group.Need.Name, FileName, MaterialNeedSize(Group.Need), Group.SizeFile]));
+    AddNote(Group.Need, Format(rsNeedSizesDiffer, [MaterialNeedName(Group.Need), FileName, MaterialNeedSize(Group.Need), Group.SizeFile]));
 end;
 
 procedure GatherPiece(var Group: TGathered; Piece: TPieceObject);
@@ -210,7 +228,7 @@ begin
   else
   begin
     if Piece.OnFold then
-      AddNote(Group.Need, Format(rsNeedFoldAcross, [Group.Need.Name, Piece.DisplayName]));
+      AddNote(Group.Need, Format(rsNeedFoldAcross, [MaterialNeedName(Group.Need), Piece.DisplayName]));
     // Two layers cut a mirrored pair at once; other copies each get a place
     if Piece.Mirrored and not Piece.OnFold then
     begin
@@ -268,7 +286,7 @@ begin
   // Fold pieces go down the fold, one under another
   for Box in Group.FoldBoxes do
     if Box.Size.X > Need.Width / 2 + DEFAULT_TOLERANCE then
-      AddNote(Need, Format(rsNeedNoFit, [Need.Name, Box.Caption, MaterialNeedSize(Need)]))
+      AddNote(Need, Format(rsNeedNoFit, [MaterialNeedName(Need), Box.Caption, MaterialNeedSize(Need)]))
     else
     begin
       SetLength(Column, System.Length(Column) + 1);
@@ -287,10 +305,10 @@ begin
     begin
       // Unfolded, each piece the box cut from two layers needs its own place
       AddBox(Open, Box.Size, Box.Caption, Box.Copies);
-      AddNote(Need, Format(rsNeedUnfolded, [Need.Name, Box.Caption]));
+      AddNote(Need, Format(rsNeedUnfolded, [MaterialNeedName(Need), Box.Caption]));
     end
     else
-      AddNote(Need, Format(rsNeedNoFit, [Need.Name, Box.Caption, MaterialNeedSize(Need)]));
+      AddNote(Need, Format(rsNeedNoFit, [MaterialNeedName(Need), Box.Caption, MaterialNeedSize(Need)]));
   Spots := PackBoxes(Sizes(Folded), Need.Width / 2, Infinity, Need.AllowTurns, Column);
   Need.Needed := Bottom(Folded, Spots);
   if System.Length(Column) > 0 then
@@ -318,7 +336,7 @@ begin
     if FitsMaterial(Box.Size.X, Box.Size.Y, Need.Width, Need.Length, Need.AllowTurns) then
       Insert(Box, Left, System.Length(Left))
     else
-      AddNote(Need, Format(rsNeedNoFit, [Need.Name, Box.Caption, MaterialNeedSize(Need)]));
+      AddNote(Need, Format(rsNeedNoFit, [MaterialNeedName(Need), Box.Caption, MaterialNeedSize(Need)]));
   while System.Length(Left) > 0 do
   begin
     Spots := PackBoxes(Sizes(Left), Need.Width, Need.Length, Need.AllowTurns, []);
@@ -330,7 +348,7 @@ begin
     if System.Length(Next) = System.Length(Left) then
     begin
       for Box in Next do
-        AddNote(Need, Format(rsNeedNoFit, [Need.Name, Box.Caption, MaterialNeedSize(Need)]));
+        AddNote(Need, Format(rsNeedNoFit, [MaterialNeedName(Need), Box.Caption, MaterialNeedSize(Need)]));
       Break;
     end;
     Inc(Need.Sheets);
@@ -347,50 +365,67 @@ begin
     Group.Need.NarrowestRoll := Max(Group.Need.NarrowestRoll, Box.Size.X);
 end;
 
-function LayoutMaterialNeeds(Layout: TLayout): TMaterialNeedArray;
+// For one size: of each nest, its pattern at that size, and every pattern at a
+// single size. '' for a layout without a nest.
+function NeedsAtSize(Layout: TLayout; const Size: string): TMaterialNeedArray;
 var
   Groups: TGatheredArray;
   Source: TPatternSource;
   Index, Place: integer;
   Piece: TPieceObject;
   Material: TPatternMaterial;
-  MaterialName, FileName: string;
+  Pattern: TPattern;
+  MaterialName, FileName, Missing: string;
+  Left: TStringArray;
+
+  function AddGroup(const AName: string): integer;
+  begin
+    Result := System.Length(Groups);
+    SetLength(Groups, Result + 1);
+    Groups[Result] := Default(TGathered);
+    Groups[Result].Need.Name := AName;
+    Groups[Result].Need.PatternSize := Size;
+    Groups[Result].Need.Units := Pattern.Units;
+  end;
+
 begin
   Groups := nil;
+  Left := nil;
   for Source in Layout.Sources do
   begin
     if not Assigned(Source.Pattern) or (Source.LoadError <> '') then
       Continue;
     FileName := ExtractFileName(Source.PatternFile);
-    // In the pattern's own order; those no piece uses are dropped below
-    for Index := 0 to Source.Pattern.MaterialCount - 1 do
-      if FindGathered(Groups, Source.Pattern.Materials[Index].Name) < 0 then
-      begin
-        Place := System.Length(Groups);
-        SetLength(Groups, Place + 1);
-        Groups[Place] := Default(TGathered);
-        Groups[Place].Need.Name := Source.Pattern.Materials[Index].Name;
-        Groups[Place].Need.Units := Source.Pattern.Units;
-      end;
-    for Index := 0 to Source.Pattern.ObjectCount - 1 do
+    Pattern := Source.Pattern;
+    if System.Length(Source.NestSizes) > 0 then
     begin
-      if not (Source.Pattern.Objects[Index] is TPieceObject) or (Source.Pattern.Objects[Index].State <> esValid) then
+      Place := IndexText(Size, Source.NestSizes);
+      if Place < 0 then
+      begin
+        Insert(Format(rsNeedSizeMissing, [Size, FileName, Size]), Left, System.Length(Left));
         Continue;
-      Piece := TPieceObject(Source.Pattern.Objects[Index]);
-      Material := Source.Pattern.MaterialOf(Piece);
+      end;
+      Pattern := Source.PatternAt(Source.NestSizes[Place]);
+      if not Assigned(Pattern) then
+        Continue;
+    end;
+    // In the pattern's own order; those no piece uses are dropped below
+    for Index := 0 to Pattern.MaterialCount - 1 do
+      if FindGathered(Groups, Pattern.Materials[Index].Name) < 0 then
+        AddGroup(Pattern.Materials[Index].Name);
+    for Index := 0 to Pattern.ObjectCount - 1 do
+    begin
+      if not (Pattern.Objects[Index] is TPieceObject) or (Pattern.Objects[Index].State <> esValid) then
+        Continue;
+      Piece := TPieceObject(Pattern.Objects[Index]);
+      Material := Pattern.MaterialOf(Piece);
       MaterialName := rsNeedNoMaterial;
       if Assigned(Material) then
         MaterialName := Material.Name;
       Place := FindGathered(Groups, MaterialName);
       if Place < 0 then
-      begin
-        Place := System.Length(Groups);
-        SetLength(Groups, Place + 1);
-        Groups[Place] := Default(TGathered);
-        Groups[Place].Need.Name := MaterialName;
-        Groups[Place].Need.Units := Source.Pattern.Units;
-      end;
-      TakeSize(Groups[Place], Material, Source.Pattern.Units, FileName);
+        Place := AddGroup(MaterialName);
+      TakeSize(Groups[Place], Material, Pattern.Units, FileName);
       GatherPiece(Groups[Place], Piece);
     end;
   end;
@@ -406,6 +441,39 @@ begin
     end;
     Insert(Groups[Index].Need, Result, System.Length(Result));
   end;
+  // About the size and no one material, so said once
+  if System.Length(Result) > 0 then
+    for Missing in Left do
+      AddNote(Result[0], Missing);
+end;
+
+function LayoutMaterialNeeds(Layout: TLayout): TMaterialNeedArray;
+var
+  Key, Names: TStringArray;
+  BySize: array of TMaterialNeedArray;
+  Need: TMaterialNeed;
+  Index: integer;
+  AName: string;
+begin
+  Key := NestKey(Layout);
+  if System.Length(Key) = 0 then
+    Exit(NeedsAtSize(Layout, ''));
+  Names := nil;
+  BySize := nil;
+  SetLength(BySize, System.Length(Key));
+  for Index := 0 to High(Key) do
+  begin
+    BySize[Index] := NeedsAtSize(Layout, Key[Index]);
+    for Need in BySize[Index] do
+      if IndexText(Need.Name, Names) < 0 then
+        Insert(Need.Name, Names, System.Length(Names));
+  end;
+  Result := nil;
+  for AName in Names do
+    for Index := 0 to High(Key) do
+      for Need in BySize[Index] do
+        if SameText(Need.Name, AName) then
+          Insert(Need, Result, System.Length(Result));
 end;
 
 function MaterialNeedSize(const Need: TMaterialNeed): string;
@@ -439,10 +507,13 @@ end;
 
 function MaterialNeedSummary(const Needs: TMaterialNeedArray): string;
 var
+  Sizes, Lines: TStringArray;
   Need: TMaterialNeed;
+  Place: integer;
   Entry: string;
 begin
-  Result := '';
+  Sizes := nil;
+  Lines := nil;
   for Need in Needs do
   begin
     case Need.Kind of
@@ -451,10 +522,18 @@ begin
       else
         Entry := Format(rsNeedSummaryEntry, [Need.Name, MaterialNeedText(Need)]);
     end;
-    if Result <> '' then
-      Result := Result + SUMMARY_GAP;
-    Result := Result + Entry;
+    Place := IndexText(Need.PatternSize, Sizes);
+    if Place >= 0 then
+      Lines[Place] := Lines[Place] + SUMMARY_GAP + Entry
+    else
+    begin
+      Insert(Need.PatternSize, Sizes, System.Length(Sizes));
+      if Need.PatternSize <> '' then
+        Entry := Format(rsNeedSummarySize, [Need.PatternSize, Entry]);
+      Insert(Entry, Lines, System.Length(Lines));
+    end;
   end;
+  Result := string.Join(#10, Lines);
 end;
 
 end.

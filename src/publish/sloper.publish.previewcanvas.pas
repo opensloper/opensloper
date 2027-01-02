@@ -88,6 +88,10 @@ type
     procedure TogglePageAt(const At: TVec2);
     procedure DrawPage(const Page: TTilePage);
     procedure DrawShape(const Shape: TPlacedPiece);
+    // A nest's sizes, each in the colour and dashes it prints with
+    procedure DrawNest(const Shape: TPlacedPiece; Selected: boolean; LineWidth: single);
+    procedure DrawOneSize(const Shape: TPlacedPiece; Ink: TBGRAPixel; LineWidth: single);
+    procedure DrawMarks(const Marks: TLine2Array; Ink: TBGRAPixel);
     function ScreenPoints(const Points: TVec2Array): specialize TArray<TPointF>;
   protected
     procedure Paint; override;
@@ -130,7 +134,8 @@ type
 implementation
 
 uses
-  Sloper.Editor.Captions, Math, LCLIntf, Forms, Menus, Sloper.Core.Draft, Sloper.Core.Shortcuts, Sloper.UI.Commands, Sloper.UI.PatternPainter;
+  Sloper.Editor.Captions, Sloper.Core.SizeStyles, Sloper.Output.NestStyle, Math, LCLIntf, Forms, Menus, Sloper.Core.Draft,
+  Sloper.Core.Shortcuts, Sloper.UI.Commands, Sloper.UI.PatternPainter;
 
 const
   FIT_MARGIN = 24;
@@ -608,11 +613,67 @@ begin
   FBitmap.TextOut(TopLeft.X + 4, TopLeft.Y + 2, Page.Caption, EdgeInk);
 end;
 
+procedure TPreviewCanvas.DrawMarks(const Marks: TLine2Array; Ink: TBGRAPixel);
+var
+  Mark: TLine2;
+  First, Last: TVec2;
+begin
+  for Mark in Marks do
+  begin
+    First := FView.ToScreen(Mark.P1);
+    Last := FView.ToScreen(Mark.P2);
+    FBitmap.DrawLineAntialias(First.X, First.Y, Last.X, Last.Y, Ink, 1);
+  end;
+end;
+
+procedure TPreviewCanvas.DrawNest(const Shape: TPlacedPiece; Selected: boolean; LineWidth: single);
+var
+  Key: TStringArray;
+  Sized: TPlacedSize;
+  Line: TPlacedLine;
+  Run: TVec2Array;
+  Ink, CommonInk: TBGRAPixel;
+  Place: integer;
+
+  procedure UseDashes(Width: single);
+  begin
+    FBitmap.PenStyle := psSolid;
+    if SizeDashes(Place)[0] > 0 then
+      FBitmap.CustomPenStyle := ScreenDashes(SizeDashes(Place), Width);
+  end;
+
+begin
+  Key := NestKey(FDocument.Layout);
+  CommonInk := PieceInk;
+  if Selected then
+    CommonInk := SelectedInk;
+  for Sized in Shape.Sizes do
+  begin
+    Place := KeyPlace(Key, Sized.Size);
+    Ink := SizePixel(SizeColour(Place, Length(Key)));
+    if Selected then
+      Ink := SelectedInk;
+    UseDashes(1);
+    for Line in Sized.Lines do
+      FBitmap.DrawPolyLineAntialias(ScreenPoints(Line.Points), CommonInk, 1);
+    if FDocument.Layout.Output.NestSeamLines and (Length(Sized.SeamLine) > 0) then
+      FBitmap.DrawPolygonAntialias(ScreenPoints(Sized.SeamLine), Ink, 1);
+    UseDashes(LineWidth);
+    if Length(Sized.CutRuns) = 0 then
+      FBitmap.DrawPolygonAntialias(ScreenPoints(Sized.CutLine), Ink, LineWidth);
+    for Run in Sized.CutRuns do
+      FBitmap.DrawPolyLineAntialias(ScreenPoints(Run), Ink, LineWidth);
+    FBitmap.PenStyle := psSolid;
+    DrawMarks(Sized.Marks, Ink);
+  end;
+  if Length(Shape.FoldEdge) > 0 then
+    FBitmap.DrawPolyLineAntialias(ScreenPoints(Shape.FoldEdge), CommonInk, LineWidth);
+  DrawMarks(Shape.CommonMarks, CommonInk);
+end;
+
 procedure TPreviewCanvas.DrawShape(const Shape: TPlacedPiece);
 var
-  Line: TPlacedLine;
-  Mark: TLine2;
-  First, Last, Spot: TVec2;
+  Spot: TVec2;
   Ink: TBGRAPixel;
   LineWidth: single;
 begin
@@ -624,7 +685,22 @@ begin
     LineWidth := 2.5;
   end;
   if Shape.Look.Filled then
-    FBitmap.FillPolyAntialias(ScreenPoints(Shape.CutLine), PieceTint(Shape.Look));
+    FBitmap.FillPolyAntialias(ScreenPoints(Shape.Outline), PieceTint(Shape.Look));
+  if Length(Shape.Sizes) > 0 then
+    DrawNest(Shape, Shape.Placement = FSelected, LineWidth)
+  else
+    DrawOneSize(Shape, Ink, LineWidth);
+  if not Shape.ShowLabel then
+    Exit;
+  Spot := FView.ToScreen(Shape.LabelAt);
+  FBitmap.FontHeight := LABEL_HEIGHT;
+  FBitmap.TextOut(Spot.X, Spot.Y, Shape.Caption, Ink);
+end;
+
+procedure TPreviewCanvas.DrawOneSize(const Shape: TPlacedPiece; Ink: TBGRAPixel; LineWidth: single);
+var
+  Line: TPlacedLine;
+begin
   FBitmap.DrawPolygonAntialias(ScreenPoints(Shape.CutLine), Ink, LineWidth);
   if Length(Shape.SeamLine) > 0 then
   begin
@@ -632,12 +708,7 @@ begin
     FBitmap.DrawPolygonAntialias(ScreenPoints(Shape.SeamLine), Ink, 1);
     FBitmap.PenStyle := psSolid;
   end;
-  for Mark in Shape.Marks do
-  begin
-    First := FView.ToScreen(Mark.P1);
-    Last := FView.ToScreen(Mark.P2);
-    FBitmap.DrawLineAntialias(First.X, First.Y, Last.X, Last.Y, Ink, 1);
-  end;
+  DrawMarks(Shape.Marks, Ink);
   for Line in Shape.Lines do
   begin
     if ROLE_DASHES[Line.Role][0] > 0 then
@@ -645,11 +716,6 @@ begin
     FBitmap.DrawPolyLineAntialias(ScreenPoints(Line.Points), Ink, 1);
     FBitmap.PenStyle := psSolid;
   end;
-  if not Shape.ShowLabel then
-    Exit;
-  Spot := FView.ToScreen(Shape.LabelAt);
-  FBitmap.FontHeight := LABEL_HEIGHT;
-  FBitmap.TextOut(Spot.X, Spot.Y, Shape.Caption, Ink);
 end;
 
 procedure TPreviewCanvas.DrawZoomBox;

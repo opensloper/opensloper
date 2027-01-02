@@ -86,6 +86,7 @@ resourcestring
   // Material, size, what is needed, pieces
   rsMaterialsEntry = '%s%s: %s (%d pieces)';
   rsMaterialsNone = 'No pieces';
+  rsSizesNeedTable = '%s has no size table to take sizes from';
   rsConnectionUsing = 'Using %s';
   rsConnectionTrustFile = 'Trusting the certificates in %s';
   rsConnectionTrustSystem = 'Trusting the system''s certificates';
@@ -95,7 +96,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, fpjson, ConsoleTools, Sloper.CLI.Arguments, Sloper.Docs.Reference, Sloper.Docs.Tours, Sloper.Core.Version, Sloper.Core.JSON,
+  SysUtils, StrUtils, fpjson, ConsoleTools, Sloper.CLI.Arguments, Sloper.Docs.Reference, Sloper.Docs.Tours, Sloper.Core.Version, Sloper.Core.JSON,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Transform,
   Sloper.Core.Names, Sloper.Core.PatternCheck, Sloper.Core.Settings, Sloper.Output.DraftSVG, Sloper.Output.DraftPNG,
   Sloper.Output.Layout, Sloper.Core.PatternSources,
@@ -373,9 +374,59 @@ begin
   end;
 end;
 
-function RunLayout(const PatternFile, MeasurementOption, SizeOption, OutputOption: string): integer;
+const
+  // --sizes for every size of the table
+  ALL_SIZES = 'all';
+
+// Lays the source out at the sizes of --sizes, and says why it cannot
+function ChooseNest(Layout: TLayout; Source: TPatternSource; const SizesOption: string): boolean;
+var
+  Table, Names, Chosen: TStringArray;
+  Name: string;
+  Index: integer;
+begin
+  Table := nil;
+  if Assigned(Source.Measurements) then
+    for Index := 0 to Source.Measurements.SizeCount - 1 do
+      Insert(Source.Measurements.Sizes[Index], Table, Length(Table));
+  if Length(Table) = 0 then
+  begin
+    WriteLn(CliErr^, Format(rsSizesNeedTable, [Source.PatternFile]));
+    Exit(False);
+  end;
+  Names := Table;
+  if not SameText(SizesOption, ALL_SIZES) then
+    Names := SizesOption.Split([',']);
+  for Index := 0 to High(Names) do
+  begin
+    Names[Index] := Trim(Names[Index]);
+    if IndexText(Names[Index], Table) < 0 then
+    begin
+      WriteLn(CliErr^, Format(rsMeasurementUnknownSize, [Names[Index]]));
+      Exit(False);
+    end;
+  end;
+  Chosen := nil;
+  for Name in Table do
+    if IndexText(Name, Names) >= 0 then
+      Insert(Name, Chosen, Length(Chosen));
+  if (Source.Size <> '') and (IndexText(Source.Size, Chosen) < 0) then
+  begin
+    WriteLn(CliErr^, Format(rsPatternSourcesMainSize, [Source.Size, string.Join(', ', Chosen)]));
+    Exit(False);
+  end;
+  if Length(Chosen) > 1 then
+    Source.Sizes := Chosen
+  else
+    Source.Size := Chosen[0];
+  Layout.LoadSources;
+  Result := True;
+end;
+
+function RunLayout(const PatternFile, MeasurementOption, SizeOption, SizesOption, OutputOption: string): integer;
 var
   Layout: TLayout;
+  Source: TPatternSource;
   Target, Err, Measurements: string;
   Problem: TLayoutProblem;
 begin
@@ -393,8 +444,10 @@ begin
     Measurements := MeasurementOption;
     if Measurements <> '' then
       Measurements := Layout.StoredPath(Measurements);
-    Layout.AddSource(Layout.StoredPath(PatternFile), Measurements, SizeOption);
+    Source := Layout.AddSource(Layout.StoredPath(PatternFile), Measurements, SizeOption);
     Layout.LoadSources;
+    if (SizesOption <> '') and not ChooseNest(Layout, Source, SizesOption) then
+      Exit(EXIT_FAILURE);
     Layout.PlaceNewPieces;
     Layout.UseDefaultTitle;
     if not Layout.SaveToFile(Target, Err) then
@@ -640,6 +693,7 @@ begin
           Item := TJSONObject.Create;
           List.Add(Item);
           Item.Add('name', Need.Name);
+          Item.Add('size', Need.PatternSize);
           Item.Add('kind', KIND_NAMES[Need.Kind]);
           Item.Add('width', JSONFloat(Need.Width));
           Item.Add('length', JSONFloat(Need.Length));
@@ -670,7 +724,7 @@ begin
       Size := MaterialNeedSize(Need);
       if Size <> '' then
         Size := ', ' + Size;
-      WriteLn(CliOut^, Format(rsMaterialsEntry, [Need.Name, Size, MaterialNeedText(Need), Need.Copies]));
+      WriteLn(CliOut^, Format(rsMaterialsEntry, [MaterialNeedName(Need), Size, MaterialNeedText(Need), Need.Copies]));
       for Note in Need.Notes do
         WriteLn(CliOut^, '  ', Note);
     end;
@@ -1251,7 +1305,7 @@ begin
         Parser.IsOption('json'))
     else if CommandName = 'layout' then
       Result := RunLayout(PatternFile, Parser.GetOptionValueAsString('measurements'), Parser.GetOptionValueAsString('size'),
-        Parser.GetOptionValueAsString('output'))
+        Parser.GetOptionValueAsString('sizes'), Parser.GetOptionValueAsString('output'))
     else if CommandName = 'import' then
       Result := RunImport(PatternFile, Parser.GetOptionValueAsString('measurements'), Parser.GetOptionValueAsString('size'),
         Parser.GetOptionValueAsString('output'))

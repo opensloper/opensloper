@@ -76,16 +76,22 @@ type
     procedure TestChooseSizes;
     procedure TestMainSizeJoinsNest;
     procedure TestOtherMeasurementsEndNest;
+    procedure TestMaterialForEachSize;
+    procedure TestMaterialOfNestWithoutTheSize;
+    procedure TestMaterialFieldHasALineForEachSize;
+    procedure TestSourceCaption;
   end;
 
 implementation
 
 uses
   Math, Sloper.Core.AppPaths, Sloper.Core.DrapeFile, Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile,
-  Sloper.Core.SizedPatterns, Sloper.Output.LayoutDocument, Sloper.Output.Packing, Sloper.Output.PieceOutline, Sloper.Output.Preview,
+  Sloper.Core.SizedPatterns, Sloper.Output.LayoutDocument, Sloper.Core.TextFields, Sloper.Output.MaterialNeeded, Sloper.Output.Packing,
+  Sloper.Output.PieceOutline, Sloper.Output.Preview,
   Sloper.Output.Tiling;
 
 const
+  SIZES: array[0..2] of string = ('S', 'M', 'L');
   PATTERN_NAME = 'front.sloper';
   SET_NAME = 'sizes.slm';
   LAYOUT_TEXT = '{"format": "layout", "version": 1, "nextId": 2, "sources": [{"id": 1, "pattern": "front.sloper", %s}]}';
@@ -569,6 +575,83 @@ begin
   finally
     FreeAndNil(Document);
   end;
+end;
+
+// The piece at each size is 220 down the roll, whose half it fits, and as wide
+// as the size: each amount is that of a layout at the size alone
+procedure TTestLayoutNests.TestMaterialForEachSize;
+var
+  Needs, Alone: TMaterialNeedArray;
+  Index: integer;
+begin
+  DraftFront;
+  AssertTrue(FPattern.LastError, FPattern.SetMaterialSize(FPattern.Materials[0], 270, 0));
+  LayOut('M', ['S', 'M', 'L']);
+  Needs := LayoutMaterialNeeds(FLayout);
+  AssertEquals('a size each', 3, Length(Needs));
+  AssertEquals(FPattern.Materials[0].Name + ', size L', MaterialNeedName(Needs[2]));
+  for Index := 0 to High(Needs) do
+  begin
+    AssertEquals(SIZES[Index], Needs[Index].PatternSize);
+    AssertEquals('pieces of one size', 1, Needs[Index].Copies);
+    LayOut(SIZES[Index], []);
+    Alone := LayoutMaterialNeeds(FLayout);
+    AssertEquals(1, Length(Alone));
+    AssertEquals('no size on a single one', '', Alone[0].PatternSize);
+    AssertNear('area', Alone[0].Area, Needs[Index].Area);
+    AssertNear('length', Alone[0].Needed, Needs[Index].Needed);
+    AssertEquals('notes', Length(Alone[0].Notes), Length(Needs[Index].Notes));
+  end;
+  AssertTrue('L is too wide for half the roll', Needs[2].Unfolded > 0);
+  AssertNear('S is not', 0, Needs[0].Unfolded);
+end;
+
+// A pattern at one size counts for every size; a nest only for its own
+procedure TTestLayoutNests.TestMaterialOfNestWithoutTheSize;
+var
+  Needs: TMaterialNeedArray;
+begin
+  DraftFront;
+  LayOut('M', ['S', 'M']);
+  FSource := FLayout.AddSource('back.sloper', '', 'L');
+  LoadAgain;
+  Needs := LayoutMaterialNeeds(FLayout);
+  AssertEquals('S and M', 2, Length(Needs));
+  AssertEquals('with the one at L', 2, Needs[0].Copies);
+  AssertEquals(0, Length(Needs[0].Notes));
+  FSource.Sizes := ['M', 'L'];
+  LoadAgain;
+  Needs := LayoutMaterialNeeds(FLayout);
+  AssertEquals(3, Length(Needs));
+  AssertEquals('S of the first alone', 1, Needs[0].Copies);
+  AssertEquals(Format(rsNeedSizeMissing, ['S', 'back.sloper', 'S']), Needs[0].Notes[0]);
+  AssertEquals('M of both', 2, Needs[1].Copies);
+end;
+
+procedure TTestLayoutNests.TestMaterialFieldHasALineForEachSize;
+var
+  Lines: TStringArray;
+begin
+  DraftFront;
+  LayOut('S', ['S', 'L']);
+  AssertEquals(2, Length(TextLines(FLayout.FieldValues('', '').MaterialNeeded)));
+  FLayout.Title.Fields := [FIELD_MATERIAL_NEEDED];
+  Lines := FLayout.TitleLines(FLayout.FieldValues('', ''));
+  AssertEquals('a heading, then the sizes', 3, Length(Lines));
+  AssertTrue(Lines[1], Lines[1].StartsWith('Size S: '));
+  AssertTrue(Lines[2], Lines[2].StartsWith('Size L: '));
+  LayOut('M', []);
+  FLayout.Title.Fields := [FIELD_MATERIAL_NEEDED];
+  AssertEquals('one line for one size', 1, Length(FLayout.TitleLines(FLayout.FieldValues('', ''))));
+end;
+
+procedure TTestLayoutNests.TestSourceCaption;
+begin
+  DraftFront;
+  LayOut('M', ['S', 'M', 'L']);
+  AssertEquals('front.sloper, sizes S–L', SourceCaption(FSource));
+  LayOut('M', []);
+  AssertEquals('front.sloper, size M', SourceCaption(FSource));
 end;
 
 initialization

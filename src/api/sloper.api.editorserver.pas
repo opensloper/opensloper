@@ -1636,24 +1636,6 @@ begin
     Result := TJSONObject.Create(['bounds', TJSONNull.Create]);
 end;
 
-// A list of text, as row keys are given
-function TextsParam(Params: TJSONObject; const AName: string): TStringArray;
-var
-  List: TJSONData;
-  Index: integer;
-begin
-  Result := nil;
-  List := Params.Find(AName);
-  if not Assigned(List) or (List.JSONType <> jtArray) then
-    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, [AName]));
-  SetLength(Result, List.Count);
-  for Index := 0 to List.Count - 1 do
-    if List.Items[Index].JSONType in [jtString, jtNumber] then
-      Result[Index] := List.Items[Index].AsString
-    else
-      raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, [AName]));
-end;
-
 function DoListClick(Params: TJSONObject): TJSONData;
 var
   Clicked: string;

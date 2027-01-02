@@ -353,6 +353,9 @@ function PrintedNotes(Layout: TLayout; const Shapes: TPlacedPieceArray): TSheetN
 // Whether the piece, at any of its sizes, is in the area
 function ShapeTouches(const Shape: TPlacedPiece; const Area: TRect2): boolean;
 
+// The pattern's file name, with its size or its nest's sizes, as lists show it
+function SourceCaption(Source: TPatternSource): string;
+
 // What the publish app should open for a pattern: its layout, when there is
 // one beside it, otherwise the pattern itself
 function PublishTargetFor(const PatternFile: string): string;
@@ -462,6 +465,15 @@ begin
     else
       Result := True;
   end;
+end;
+
+function SourceCaption(Source: TPatternSource): string;
+begin
+  Result := ExtractFileName(Source.PatternFile);
+  if Length(Source.NestSizes) > 0 then
+    Result := Format(rsLayoutSetAndSizes, [Result, Source.SizeText])
+  else if Source.SizeText <> '' then
+    Result := Format(rsLayoutSetAndSize, [Result, Source.SizeText]);
 end;
 
 function PaperSize(const AName: string; out AWidth, AHeight: double): boolean;
@@ -711,7 +723,17 @@ begin
       FIELD_DATE: Line := Format(rsTitleDate, [Values.Date]);
       FIELD_CUT_LIST: Line := Format(rsTitleCutList, [Values.CutList]);
       FIELD_MATERIALS: Line := Format(rsTitleMaterials, [Values.Materials]);
-      FIELD_MATERIAL_NEEDED: Line := Format(rsTitleMaterialNeeded, [Values.MaterialNeeded]);
+      FIELD_MATERIAL_NEEDED:
+      begin
+        // A nest has a line for each size, below the name
+        if Pos(#10, Values.MaterialNeeded) > 0 then
+        begin
+          Insert(Trim(Format(rsTitleMaterialNeeded, [''])), Result, Length(Result));
+          Result := Concat(Result, TextLines(Values.MaterialNeeded));
+          Continue;
+        end;
+        Line := Format(rsTitleMaterialNeeded, [Values.MaterialNeeded]);
+      end;
       else
         Continue;
     end;

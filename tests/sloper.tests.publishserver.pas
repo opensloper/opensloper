@@ -74,6 +74,7 @@ type
     procedure TestAddRemovePattern;
     procedure TestAddPatternNeedsFile;
     procedure TestMeasurementsAndSize;
+    procedure TestSizes;
     procedure TestAddNote;
     procedure TestSetNote;
     procedure TestSetNoteRefused;
@@ -100,7 +101,7 @@ type
 implementation
 
 uses
-  base64, Sloper.API.Rpc, Sloper.API.MCP, Sloper.API.Methods, Sloper.API.PublishServer, Sloper.Core.JSON,
+  Sloper.Core.AppPaths, base64, Sloper.API.Rpc, Sloper.API.MCP, Sloper.API.Methods, Sloper.API.PublishServer, Sloper.Core.JSON,
   Sloper.API.LayoutServer, Sloper.Output.Layout, Sloper.Output.LayoutDocument, Sloper.Output.Preview,
   Sloper.Core.Geometry, Sloper.Core.TextFields, Math;
 
@@ -635,6 +636,60 @@ begin
   AssertFalse('not chosen', Item.Booleans['ownSet']);
   Call('publish_set_measurements', TJSONObject.Create(['source', 1]));
   AssertEquals('path needed', RPC_INVALID_PARAMS, ErrorCode);
+end;
+
+procedure TTestPublishServer.TestSizes;
+const
+  SHIRT = 't-shirt.sloper';
+var
+  Item: TJSONObject;
+  Table, Given: TJSONArray;
+  Text, Reason: string;
+
+  procedure SetSizes(const Sizes: array of string);
+  var
+    List: TJSONArray;
+    Size: string;
+  begin
+    List := TJSONArray.Create;
+    for Size in Sizes do
+      List.Add(Size);
+    Call('publish_set_sizes', TJSONObject.Create(['source', 1, 'sizes', List]));
+  end;
+
+begin
+  AssertTrue(Reason, ReadTextFile(ConcatPaths([TAppPaths.ExampleDir, 't-shirt', SHIRT]), Text, Reason));
+  Given := TJSONArray.Create;
+  Given.Add(TJSONObject.Create(['path', SHIRT, 'text', Text]));
+  Call('publish_open', TJSONObject.Create(['files', Given, 'pattern', SHIRT]));
+  Table := TJSONArray.Create;
+  Table.Add(TJSONObject.Create(['path', SIZE_TABLE, 'text', SizeTableText]));
+  Call('publish_set_measurements', TJSONObject.Create(['source', 1, 'path', SIZE_TABLE, 'files', Table]));
+  AssertEquals('one size', 0, Answer.Arrays['patterns'].Objects[0].Arrays['nest'].Count);
+  Call('publish_output', TJSONObject.Create);
+  AssertFalse('no nest to show seam lines', Answer.Objects['used'].Booleans['nestSeamLines']);
+  SetSizes(['14', '10', '12']);
+  Item := Answer.Arrays['patterns'].Objects[0];
+  AssertEquals('in the table''s order', '10', Item.Arrays['nest'].Strings[0]);
+  AssertEquals(3, Item.Arrays['nest'].Count);
+  AssertEquals('the middle one, as 8 is not among them', '12', Item.Strings['size']);
+  AssertEquals('every size still offered', 5, Item.Arrays['sizes'].Count);
+  AssertEquals(SHIRT + ', sizes 10–14', Item.Strings['caption']);
+  Call('publish_materials', TJSONObject.Create);
+  AssertEquals('10', Answer.Arrays['needs'].Objects[0].Strings['patternSize']);
+  Call('publish_set_output', TJSONObject.Create(['nestSeamLines', True]));
+  AssertTrue(Answer.Booleans['nestSeamLines']);
+  AssertTrue(Answer.Objects['used'].Booleans['nestSeamLines']);
+  SetSizes(['10', 'XL']);
+  AssertEquals('no such size', RPC_REFUSED, ErrorCode);
+  Call('publish_set_sizes', TJSONObject.Create(['source', 1]));
+  AssertEquals('sizes needed', RPC_INVALID_PARAMS, ErrorCode);
+  SetSizes([]);
+  Item := Answer.Arrays['patterns'].Objects[0];
+  AssertEquals('a single size again', 0, Item.Arrays['nest'].Count);
+  AssertEquals('the main one', '12', Item.Strings['size']);
+  Call('publish_state', TJSONObject.Create);
+  AssertEquals('one undo step', rsLayoutChangeSizes, Answer.Strings['undo']);
 end;
 
 procedure TTestPublishServer.TestAddNote;

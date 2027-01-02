@@ -154,6 +154,11 @@ procedure UseNoteFont(Bitmap: TBGRABitmap; const Style: TTextStyle; const Defaul
 // TopLeft in pixels and PixelsPerMm pixels to each of its mm
 procedure DrawStampOn(Bitmap: TBGRABitmap; const Drawing: TStampDrawing; const TopLeft: TVec2; PixelsPerMm: double; Alpha: byte);
 
+// The paper dashes at a fixed size on screen, whatever the zoom, in the pen
+// widths BGRABitmap counts in; none for a solid line
+function ScreenDashes(const Dashes: array of double; LineWidth: single): TBGRAPenStyle;
+function SizePixel(const Colour: TSizeColour): TBGRAPixel;
+
 implementation
 
 uses
@@ -850,8 +855,6 @@ begin
   end;
 end;
 
-function ScreenDashes(const Dashes: TDashPattern; LineWidth: single): TBGRAPenStyle; forward;
-
 // Screen pixels to move an edge aside by, so lines in the same place show
 // that there is more than one; geometry and output never move
 function TPatternPainter.EdgeShift(const Key: string): TVec2;
@@ -912,9 +915,7 @@ begin
   FBitmap.PenStyle := psSolid;
 end;
 
-// The paper dashes at a fixed size on screen, whatever the zoom, in the pen
-// widths BGRABitmap counts in
-function ScreenDashes(const Dashes: TDashPattern; LineWidth: single): TBGRAPenStyle;
+function ScreenDashes(const Dashes: array of double; LineWidth: single): TBGRAPenStyle;
 var
   Index, Count: integer;
 begin
