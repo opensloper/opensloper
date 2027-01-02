@@ -40,7 +40,10 @@ const
   COVER_MARGIN = 15;
   // The test square's top, below the layout's name, in mm
   CHECK_SQUARE_TOP = 27;
-  // Room for the title, reminder and test square above a large sheet, in mm
+  // The layout's name and the reminder across the top of the cover, in mm
+  COVER_REMINDER_HEIGHT = 24;
+  // Room for the title, reminder and test square above a large sheet, in mm.
+  // SheetHeaderHeight in Sloper.Output.NestStyle has what it takes in all.
   LARGE_HEADER_HEIGHT = 140;
   // Between the cover and the first column of tiles in the preview, in mm
   PREVIEW_COVER_GAP = 20;
@@ -63,7 +66,7 @@ function PreviewTitleBoxes(Layout: TLayout; const Pages: TTilePageArray; const V
 implementation
 
 uses
-  SysUtils, Math, Sloper.Core.Settings;
+  SysUtils, Math, Sloper.Core.Settings, Sloper.Output.NestStyle;
 
 function TitleBlockSize(Layout: TLayout; const Values: TFieldValues; out Width, Height: double): boolean;
 var
@@ -149,7 +152,7 @@ begin
     // The header is above the sheet's area; the test square is on the paper
     // at its calibrated size
     AddBox(Pages[0].Area, Vec2(Tiles.Margin + INCH_TEST_SQUARE_SIDE * Layout.Calibration.X + TITLE_GAP,
-      Tiles.Margin + CHECK_SQUARE_TOP - LARGE_HEADER_HEIGHT));
+      Tiles.Margin + CHECK_SQUARE_TOP - SheetHeaderHeight(Layout)));
     Exit;
   end;
   AddBox(PreviewCover(Layout, Pages), TitleCornerSpot(Layout.Title.Corner, Tiles.PaperWidth, Tiles.PaperHeight, COVER_MARGIN, Width, Height));

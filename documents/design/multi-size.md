@@ -147,6 +147,8 @@ Repeated markings follow the role and the size together:
 - It lists the sizes the layout's nests use, in the order of their size table.
 - A size's dashes and colour go by its place in the key. So size 12 looks the same on every piece of a layout.
 - Nests from different size tables share the key. A name that both tables have is listed once, and the second table's other sizes follow the first's.
+- On the cover it goes beside the test square. Where the title block is in the way, it goes to the first clear place beside or below it.
+- On a roll or material too narrow for it beside the title block, it has a row of its own above the pieces, and the header is longer by it (`SheetHeaderHeight`). The header also grows for a title block longer than the test square.
 - A long key's rows draw closer together, so that it stays on an A4 cover. Past 29 sizes it takes a second column, which A4 has no room for.
 
 ## Exports

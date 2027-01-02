@@ -1315,20 +1315,12 @@ end;
 procedure TPublishForm.ChooseSizesClick(Sender: TObject);
 var
   Source: TPatternSource;
-  Chosen, Ticked: TStringArray;
+  Ticked: TStringArray;
 begin
   Source := CurrentSource;
   if not Assigned(Source) or not Assigned(Source.Measurements) then
     Exit;
-  Chosen := Source.NestSizes;
-  if Length(Chosen) = 0 then
-    Chosen := [Source.Measurements.SizeName];
-  if not ChooseLayoutSizes(Self, PatternSizes(Source.Pattern), Chosen, Ticked) then
-    Exit;
-  // None ticked leaves a single size as it was
-  if (Length(Ticked) = 0) and (Length(Chosen) < 2) then
-    Exit;
-  if string.Join(#0, Ticked) <> string.Join(#0, Chosen) then
+  if ChooseLayoutSizes(Self, PatternSizes(Source.Pattern), Source.SizesInUse, Ticked) then
     FDocument.SetSizes(Source, Ticked);
 end;
 

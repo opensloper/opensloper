@@ -664,6 +664,10 @@ end;
 
 procedure TLayoutDocument.SetSizes(Source: TPatternSource; const Sizes: array of string);
 begin
+  // A source that failed to load shows other sizes than it has, so choosing
+  // those mends it
+  if (Source.LoadError = '') and Source.DrawnAt(Sizes) then
+    Exit;
   BeginChange(rsLayoutChangeSizes);
   Source.ChooseSizes(Sizes);
   FLayout.LoadSources;

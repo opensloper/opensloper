@@ -250,11 +250,8 @@ export class PatternsTab implements SideTabContent {
     }
     const chosen = pattern.nest.length > 0 ? pattern.nest : [pattern.size];
     const ticked = await chooseLayoutSizes(pattern.sizes, chosen);
-    // None ticked leaves a single size as it was
-    if (ticked === undefined || (ticked.length === 0 && chosen.length < 2)) {
-      return;
-    }
-    if (JSON.stringify(ticked) !== JSON.stringify(chosen)) {
+    // The engine changes nothing when they are the sizes in use
+    if (ticked !== undefined) {
       await this.document.call('publish_set_sizes', { source: pattern.id, sizes: ticked });
     }
   }

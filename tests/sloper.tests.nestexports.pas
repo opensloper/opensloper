@@ -32,6 +32,11 @@ type
     procedure DraftOnFold;
     // The T-shirt at these sizes
     procedure LayOutTShirt(const Main: string; const Sizes: array of string);
+    // The PDF's key as a box in mm from the top left of its page, which is
+    // PageHeight long
+    function PrintedKey(PageHeight: double): TRect2;
+    // The title block's box on the cover
+    function CoverTitle: TRect2;
   published
     procedure TestEachSizeHasItsDashes;
     procedure TestSizeListText;
@@ -39,6 +44,9 @@ type
     procedure TestKeyListsSizesInUse;
     procedure TestTwoPatternsShareTheKey;
     procedure TestLongKeyFitsTheCover;
+    procedure TestKeyClearOfTitleOnCover;
+    procedure TestKeyOnNarrowRoll;
+    procedure TestHeaderHoldsTallTitle;
     procedure TestNamesAlongEachSize;
     procedure TestNamesReadableOnFlippedPiece;
     procedure TestFoldEdgeDrawnOnce;
@@ -56,10 +64,12 @@ type
 implementation
 
 uses
-  Classes, Math, DOM, XMLRead, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.PatternSources, Sloper.Core.SizeStyles,
-  Sloper.Output.LayoutDXF, Sloper.Output.LayoutExport, Sloper.Output.LayoutPDF, Sloper.Output.LayoutSVG, Sloper.Output.TitleBlock;
+  Classes, Math, DOM, XMLRead, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.PatternSources, Sloper.Core.Settings, Sloper.Core.SizeStyles,
+  Sloper.Core.TextFields, Sloper.Output.LayoutDXF, Sloper.Output.LayoutExport, Sloper.Output.LayoutPDF, Sloper.Output.LayoutSVG,
+  Sloper.Output.Tiling, Sloper.Output.TitleBlock;
 
 const
+  POINTS_PER_MM = 72 / 25.4;
   // "Size S" as the PDF writes a layer's name, in UTF-16
   LAYER_NAME_S = '<FEFF00530069007A006500200053>';
 
@@ -189,6 +199,124 @@ begin
     AssertTrue('each below the last', Entries[Index].NameAt.Y - Entries[Index - 1].NameAt.Y > 3);
   KeyEntries(nil, Width, Height);
   AssertNear('none has no size', 0, Width + Height);
+end;
+
+function TTestNestExports.PrintedKey(PageHeight: double): TRect2;
+var
+  Text: string;
+  Parts: TStringArray;
+  Width, Height: double;
+  At: integer;
+begin
+  Text := LayoutToPDF(FLayout);
+  At := Pos('(' + rsKeyHeading + ') Tj', Text);
+  AssertTrue('a key', At > 0);
+  // Its place is the two numbers before the operator
+  Parts := Trim(Copy(Text, At - 60, 60)).Split([' ', #10]);
+  KeyEntries(NestKey(FLayout), Width, Height);
+  Result.MinX := StrToFloat(Parts[High(Parts) - 2], DefaultFormatSettings) / POINTS_PER_MM;
+  Result.MinY := PageHeight - StrToFloat(Parts[High(Parts) - 1], DefaultFormatSettings) / POINTS_PER_MM - LineHeight(KEY_TEXT_SIZE) / 2;
+  Result.MaxX := Result.MinX + Width;
+  Result.MaxY := Result.MinY + Height;
+end;
+
+function TTestNestExports.CoverTitle: TRect2;
+var
+  Spot: TVec2;
+  Width, Height: double;
+begin
+  AssertTrue('a title', TitleBlockSize(FLayout, FLayout.FieldValues('1', '1'), Width, Height));
+  Spot := TitleCornerSpot(FLayout.Title.Corner, FLayout.Output.Tiles.PaperWidth, FLayout.Output.Tiles.PaperHeight, COVER_MARGIN, Width, Height);
+  Result.MinX := Spot.X;
+  Result.MinY := Spot.Y;
+  Result.MaxX := Spot.X + Width;
+  Result.MaxY := Spot.Y + Height;
+end;
+
+procedure TTestNestExports.TestKeyClearOfTitleOnCover;
+const
+  // Short of the key, just into it in a corner above, and well into it
+  LINE_COUNTS: array[0..2] of integer = (3, 24, 30);
+var
+  Corner: TTitleCorner;
+  Key, Title: TRect2;
+  Landscape: boolean;
+  Lines: integer;
+  Where: string;
+begin
+  LayOutTShirt('12', ['8', '10', '12', '14', '16']);
+  FLayout.UseDefaultTitle;
+  for Landscape in boolean do
+  begin
+    FLayout.Output.Tiles.PaperWidth := IfThen(Landscape, 297, 210);
+    FLayout.Output.Tiles.PaperHeight := IfThen(Landscape, 210, 297);
+    for Lines in LINE_COUNTS do
+    begin
+      FLayout.Title.Fields := nil;
+      while Length(FLayout.Title.Fields) < Lines do
+        Insert(FIELD_MEASUREMENTS_NAME, FLayout.Title.Fields, 0);
+      for Corner in TTitleCorner do
+      begin
+        FLayout.Title.Corner := Corner;
+        Key := PrintedKey(FLayout.Output.Tiles.PaperHeight);
+        Title := CoverTitle;
+        Where := Format('landscape %s, %d lines, corner %d', [BoolToStr(Landscape, True), Lines, Ord(Corner)]);
+        AssertTrue(Where, (Key.MaxX <= Title.MinX) or (Key.MinX >= Title.MaxX) or (Key.MaxY <= Title.MinY) or (Key.MinY >= Title.MaxY));
+        AssertTrue('on the paper, ' + Where, (Key.MaxX <= FLayout.Output.Tiles.PaperWidth) and (Key.MaxY <= FLayout.Output.Tiles.PaperHeight));
+      end;
+    end;
+  end;
+end;
+
+procedure TTestNestExports.TestKeyOnNarrowRoll;
+
+// The pieces' length down the roll
+  function SheetHeight: double;
+  var
+    Pages: TTilePageArray;
+    Rows, Columns: integer;
+  begin
+    Pages := FLayout.Pages(FLayout.PlacedPieces, Rows, Columns);
+    Result := Pages[0].Area.MaxY - Pages[0].Area.MinY;
+  end;
+
+var
+  Key: TRect2;
+  PageLength: double;
+begin
+  LayOutTShirt('12', ['8', '10', '12', '14', '16']);
+  FLayout.UseDefaultTitle;
+  FLayout.Output.Kind := okLarge;
+  FLayout.Output.RollWidth := 2000;
+  Key := PrintedKey(LargeSheetLength(FLayout, SheetHeight));
+  AssertNear('beside the title when it fits', FLayout.Output.Tiles.Margin + CHECK_SQUARE_TOP, Key.MinY);
+  // Too narrow for the key beside the title
+  FLayout.Output.RollWidth := Key.MaxX;
+  PageLength := LargeSheetLength(FLayout, SheetHeight);
+  Key := PrintedKey(PageLength);
+  AssertTrue('on the roll', Key.MaxX <= FLayout.Output.RollWidth - FLayout.Output.Tiles.Margin + FINE_TOLERANCE);
+  AssertTrue('below the test square', Key.MinY > FLayout.Output.Tiles.Margin + CHECK_SQUARE_TOP + INCH_TEST_SQUARE_SIDE);
+  AssertTrue('above the pieces', Key.MaxY <= PageLength - FLayout.Output.Tiles.Margin - SheetHeight);
+end;
+
+// A line for each size can make the block longer than the test square
+procedure TTestNestExports.TestHeaderHoldsTallTitle;
+var
+  Width, Height: double;
+  Index, Rows, Columns: integer;
+  Pages: TTilePageArray;
+  Boxes: TRect2Array;
+begin
+  LayOutTShirt('12', ['8', '10', '12']);
+  FLayout.Output.Kind := okLarge;
+  FLayout.Title.Enabled := True;
+  for Index := 1 to 35 do
+    Insert(FIELD_DATE, FLayout.Title.Fields, 0);
+  AssertTrue(TitleBlockSize(FLayout, FLayout.FieldValues('1', '1'), Width, Height));
+  AssertTrue('the sheet is longer by it', LargeSheetLength(FLayout, 0) > Height + CHECK_SQUARE_TOP);
+  Pages := FLayout.Pages(FLayout.PlacedPieces, Rows, Columns);
+  Boxes := PreviewTitleBoxes(FLayout, Pages, FLayout.FieldValues('1', '1'));
+  AssertTrue('above the pieces in the preview', Boxes[0].MaxY < Pages[0].Area.MinY);
 end;
 
 procedure TTestNestExports.TestNamesAlongEachSize;

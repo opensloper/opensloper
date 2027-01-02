@@ -19,6 +19,8 @@ Changed, Fixed and Removed under each version.
 - The Publish app has an example layout of the T-shirt in sizes 8 to 16, and the user guide a page on printing several sizes (#625).
 - With a nest, the Materials tab, the `{materialneeded}` field and `opensloper-cli materials` give the amount for each size (#625).
 - `opensloper-cli layout` has `--sizes`, with a list such as `8,10,12`, or `all` (#625).
+- A piece's grainline can run between points of a repeat that nothing else uses yet. Choosing one was refused (#625).
+- On a large format or material sheet, a long information block no longer prints over the pieces: the space above them grows to hold it (#625).
 
 ## 0.17.0 — 2027-01-01
 
