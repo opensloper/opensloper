@@ -93,9 +93,9 @@ File → Export Draft SVG… and `opensloper-cli export-draft` write the draft i
 
 The problems that block a PDF block these too.
 
-**SVG** (`Sloper.Output.LayoutSVG`): one true-scale file at the layout's positions, one group per copy with cut, seam, marks and label groups, so a cutter can leave out the seam line. Paper things (pages, marks, calibration, notes) are left out.
+**SVG** (`Sloper.Output.LayoutSVG`): one true-scale file at the layout's positions, one group per copy with cut, seam, marks and label groups, so a cutter can leave out the seam line. Paper things (pages, marks, calibration, notes) are left out. A nest has a group per size inside each copy's group, and its key below the pieces.
 
-**DXF-AAMA** (`Sloper.Output.LayoutDXF`): ASCII R12 from our own writer, one block per piece in its own coordinates with y up and its cut count as quantity; placed pieces only; sizes as separate blocks. Curves are polylines, a fold piece the half with a mirror line.
+**DXF-AAMA** (`Sloper.Output.LayoutDXF`): ASCII R12 from our own writer, one block per piece in its own coordinates with y up and its cut count as quantity; placed pieces only; sizes as separate blocks, a nest's among them. Curves are polylines, a fold piece the half with a mirror line.
 
 | Layer | Content |
 | --- | --- |

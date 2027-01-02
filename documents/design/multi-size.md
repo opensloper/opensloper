@@ -1,6 +1,6 @@
 # Multi-size output
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes and placing nests are built; drawing nests, and choosing their sizes in the apps, is not.
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes, and placing and exporting nests are built; choosing their sizes in the apps is not.
 
 A pattern is seen and printed at every size of its size table together:
 
@@ -106,9 +106,7 @@ A source in a layout (`.slayout`) has an optional list, `sizes`, beside `size`:
 
 Each names the piece and the size, except the last, which is about the whole pattern.
 
-**In the code.** `TPatternSource` holds the sizes and, in `OtherSizes`, the pattern at each size but the main one, read again with the source. `Sloper.Output.PieceOutline` lines the cutting lines up and makes the outline round them. A placed piece has both (`Sizes`, `Outline`).
-
-Until the exports draw every size (step 6), they refuse a layout with a nest. Printing the main size alone would pass for the nest.
+**In the code.** `TPatternSource` holds the sizes and, in `OtherSizes`, the pattern at each size but the main one, read again with the source. `Sloper.Output.PieceOutline` lines the cutting lines up and makes the outline round them. A placed piece has both (`Sizes`, `Outline`), and each of its sizes has its own seam line, notches and marking lines. `Sloper.Core.SizeStyles` has the colours and dashes, and `Sloper.Output.NestStyle` the key and where the names go.
 
 ## What a nest draws
 
@@ -133,7 +131,7 @@ Until the exports draw every size (step 6), they refuse a layout with a nest. Pr
 A nest has to be readable from a black and white printer. So three things say which size a line is:
 
 1. **Dashes.** There are eight patterns, in a fixed order, the first size solid. The ninth size starts again from the first.
-2. **Its name**, written small along the cutting line on the outside, several times round the piece. Names are placed clear of each other where there is room. This tells two sizes with the same dashes apart.
+2. **Its name**, written small along the cutting line on the outside, several times round the piece. Names are placed clear of each other where there is room. This tells two sizes with the same dashes apart. A projector sheet has larger names.
 3. **Colour**, for a screen or a colour printer. It is never the only difference.
 
 Repeated markings follow the role and the size together:
@@ -144,11 +142,12 @@ Repeated markings follow the role and the size together:
 
 **The fold edge** is the same line at every size, so it is drawn once, solid, as long as the longest.
 
-**A key** shows each size's name beside its line, whenever the layout has a nest. It prints on the cover of tiled output, and above a single sheet, in the same header as the test square.
+**A key** shows each size's name beside its line, whenever the layout has a nest. It prints on the cover of tiled output, and above a single sheet, in the same header as the test square. SVG has no header, so there it goes below the pieces, where it moves none of them.
 
 - It lists the sizes the layout's nests use, in the order of their size table.
 - A size's dashes and colour go by its place in the key. So size 12 looks the same on every piece of a layout.
 - Nests from different size tables share the key. A name that both tables have is listed once, and the second table's other sizes follow the first's.
+- A long key's rows draw closer together, so that it stays on an A4 cover. Past 29 sizes it takes a second column, which A4 has no room for.
 
 ## Exports
 
@@ -197,7 +196,7 @@ A nest's own area means nothing to someone buying fabric. So the amount is worke
 
 ## To try
 
-These need looking at on paper, in step 6:
+These still need looking at on paper:
 
 - **Lines that coincide.** Away from the fold, sizes can share part of a line, such as a neckline or a hem. Different dashes over each other look solid. If that confuses, a stretch that sizes share is drawn once, solid.
 - **The eight dash patterns**, at the line width printed, on a cheap printer.
@@ -212,7 +211,7 @@ One pull request each:
 3. All Sizes in the desktop Design app (built).
 4. All Sizes in the web Design app (built).
 5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems (built).
-6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks.
+6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks (built).
 7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API.
 8. The same in the web Publish app.
 9. The user guide, with the T-shirt as a nested layout.

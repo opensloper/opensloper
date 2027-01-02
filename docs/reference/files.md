@@ -202,6 +202,7 @@ Version 1. JSON Schema, for files of this version: [layout.schema.json](schemas/
 | `output.overlap` | number |  | How far tiles overlap |
 | `output.marks` | one of: `diamond`, `none`, `halfCircle` |  | The marks for lining up tiles |
 | `output.fill` | one of: `none`, `tint`, `hatch` |  | How pieces are filled; none when left out |
+| `output.nestSeamLines` | true or false |  | Whether a nest shows the seam line of each of its sizes; when left out it does not |
 | `output.profile` | text, at most 64 characters |  | The cutting machine profile, from the settings |
 | `output.outputProfile` | text, at most 64 characters |  | The output profile, from the settings, which chooses what prints |
 | `output.materialWidth` | number |  | The material's width, for material |

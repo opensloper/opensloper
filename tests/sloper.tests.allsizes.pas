@@ -26,7 +26,7 @@ interface
 
 uses
   SysUtils, fpcunit, testregistry, Sloper.Tests.SizedPatterns, Sloper.Core.Geometry, Sloper.Core.Measurements, Sloper.Core.Pattern,
-  Sloper.Editor.AllSizes;
+  Sloper.Core.SizeStyles, Sloper.Editor.AllSizes;
 
 type
   // On the piece of TSizedPatternTestCase
