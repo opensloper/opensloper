@@ -76,6 +76,7 @@ type
     procedure TestChooseSizes;
     procedure TestChooseSizesOfBrokenNest;
     procedure TestSameSizesAreNoChange;
+    procedure TestSizesOfWholeLayoutLimited;
     procedure TestMainSizeJoinsNest;
     procedure TestOtherMeasurementsEndNest;
     procedure TestMaterialForEachSize;
@@ -87,7 +88,8 @@ type
 implementation
 
 uses
-  Math, Sloper.Core.AppPaths, Sloper.Core.DrapeFile, Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile,
+  Math, StrUtils, Sloper.Core.AppPaths, Sloper.Core.DrapeFile, Sloper.Core.FileCheck, Sloper.Core.FileLimits, Sloper.Core.JSON,
+  Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.PatternFile,
   Sloper.Core.SizedPatterns, Sloper.Output.LayoutDocument, Sloper.Core.TextFields, Sloper.Output.MaterialNeeded, Sloper.Output.Packing,
   Sloper.Output.PieceOutline, Sloper.Output.Preview,
   Sloper.Output.Tiling;
@@ -587,6 +589,39 @@ begin
   finally
     FreeAndNil(Document);
   end;
+end;
+
+// Each size of each source is a pattern to work out, so a small file could
+// ask for thousands
+procedure TTestLayoutNests.TestSizesOfWholeLayoutLimited;
+
+// Two sources at the most sizes, and a third at Extra
+  function LayoutText(Extra: integer): string;
+  var
+    Source, Index, Count: integer;
+    List: string;
+  begin
+    Result := '';
+    for Source := 1 to 3 do
+    begin
+      Count := (NEST_SIZES_MAX_ITEMS - 2) div 2;
+      if Source = 3 then
+        Count := Extra;
+      List := '';
+      for Index := 1 to Count do
+        List := List + IfThen(List <> '', ', ') + '"' + IntToStr(Index) + '"';
+      Result := Result + IfThen(Result <> '', ', ') + Format('{"id": %d, "pattern": "front.sloper", "sizes": [%s]}', [Source, List]);
+    end;
+    Result := '{"format": "layout", "version": 1, "nextId": 4, "sources": [' + Result + ']}';
+  end;
+
+var
+  Reason: string;
+begin
+  AssertTrue(Reason, FLayout.LoadFromText(LayoutText(2), Reason));
+  AssertEquals(3, FLayout.Sources.Count);
+  AssertFalse('one too many', FLayout.LoadFromText(LayoutText(3), Reason));
+  AssertEquals(Format(rsFileCheckNestSizes, [NEST_SIZES_MAX_ITEMS + 1, NEST_SIZES_MAX_ITEMS]), Reason);
 end;
 
 procedure TTestLayoutNests.TestMainSizeJoinsNest;

@@ -86,6 +86,7 @@ A source in a layout (`.slayout`) has an optional list, `sizes`, beside `size`:
 
 - **`sizes`** is what the nest draws, in the table's order whatever order the file has. With fewer than two it is left out, and the source is a single size as now.
 - **`size`** is the **main size**: the one the grainline, text and notes come from, and the one the others line up with. It must be in the list. When it is taken out of the list, or the file leaves it out, the middle size is the main one: the lower of two. Choosing a main size that is not in the list adds it.
+- All the sources of a layout together have at most 200 sizes. More is refused, in a file and as an edit.
 - Choosing another measurement file clears `sizes`, as it clears `size`.
 - The layout's file version stays 1. A layout without `sizes` is written exactly as before.
 - Drape files share the source's code, but not this member. A drape is one size.

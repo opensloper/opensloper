@@ -68,6 +68,8 @@ const
   ID_LIST_MAX_ITEMS = OBJECTS_MAX_ITEMS;
   MEASUREMENTS_MAX_ITEMS = 2000;
   SIZES_MAX_ITEMS = 100;
+  // Sizes of all a layout's sources together, as each is a pattern to work out
+  NEST_SIZES_MAX_ITEMS = 2 * SIZES_MAX_ITEMS;
   SOURCES_MAX_ITEMS = 100;
   PLACEMENTS_MAX_ITEMS = 5000;
   SHEET_NOTES_MAX_ITEMS = 200;

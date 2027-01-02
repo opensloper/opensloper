@@ -56,7 +56,7 @@
             "maxLength": 32
           },
           "sizes": {
-            "description": "The sizes each piece is drawn at, over each other as one nest, for a size table; fewer than two are a single size. `size` is then the main one, which must be listed; the middle one when left out",
+            "description": "The sizes each piece is drawn at, over each other as one nest, for a size table; fewer than two are a single size. `size` is then the main one, which must be listed; the middle one when left out. All the sources together have at most 200",
             "type": "array",
             "maxItems": 100,
             "items": {
