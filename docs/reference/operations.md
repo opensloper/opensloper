@@ -386,6 +386,7 @@ Formulas can read: `.holes`.
 | `cut.count` | whole number | How many |
 | `cut.mirrored` | true or false | Whether every other one is mirrored |
 | `foldEdge` | edge ID | The edge the piece is cut on the fold of, when it is |
+| `alignPoint` | point ID | The point that falls in the same place at every size when sizes are drawn over each other; left out, each size stays where it is drafted |
 | `material` | material ID | The material it is cut from |
 | `fill` | group | How it is filled on screen, when not as its material |
 | `fill.color` | text, at most 7 characters | Its own colour, as #rrggbb |

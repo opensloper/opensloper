@@ -18,7 +18,7 @@
 
 // A piece's rows in the properties panel: how many to cut and whether
 // mirrored, the fold, the cap of each dart, edges with their own seam
-// allowance, the grainline, and the material and fill.
+// allowance, the grainline, where sizes line up, and the material and fill.
 unit Sloper.UI.PieceProperties;
 
 {$mode ObjFPC}{$H+}
@@ -56,6 +56,9 @@ type
     // when it runs between them: Choose..., then every point by name
     FGrainBox, FGrainStartBox, FGrainEndBox: TComboBox;
     FGrainPointKeys: TStringArray;
+    // The point all sizes share: As drafted, then every point by name
+    FAlignBox: TComboBox;
+    FAlignKeys: TStringArray;
     // One choice per material, then none
     FMaterialBox: TComboBox;
     FFillStyleBox: TComboBox;
@@ -79,6 +82,7 @@ type
     procedure ChangeAllowanceEnd(PathIndex: integer; Value: TAllowanceEnd);
     procedure GrainChange(Sender: TObject);
     procedure ChangeGrain(Kind: TGrainKind);
+    procedure AlignChange(Sender: TObject);
     procedure MaterialChange(Sender: TObject);
     procedure FillStyleChange(Sender: TObject);
     procedure FillColorChange(Sender: TObject);
@@ -144,6 +148,10 @@ begin
   FAllowanceBox.Enabled := Length(FAllowanceIndexes) > 0;
   AddEndRows(Piece);
   AddGrainRows(Piece);
+  FAlignKeys := AlignPointKeys(Pattern);
+  FAlignBox := Panel.AddChoiceRow(rsPropAlign, AlignPointChoices(Pattern), @AlignChange, PROPERTY_ROW_ALIGN);
+  FAlignBox.Hint := rsPropAlignHint;
+  FAlignBox.ShowHint := True;
   FMaterialBox := Panel.AddChoiceRow(rsPropMaterial, [], @MaterialChange, PROPERTY_ROW_MATERIAL);
   // In the order of TPieceFillStyle
   FFillStyleBox := Panel.AddChoiceRow(rsPropFillStyle, [rsPropFromMaterial, rsPropFillTint, rsPropFillHatch], @FillStyleChange, PROPERTY_ROW_FILL);
@@ -268,6 +276,9 @@ begin
     RefreshMaterialRows(Piece);
     RefreshGrainRows(Piece);
     RefreshDartRows(Piece);
+    for Index := 0 to High(FAlignKeys) do
+      if FAlignKeys[Index] = Piece.AlignPointKey then
+        FAlignBox.ItemIndex := Index;
   finally
     FFilling := False;
   end;
@@ -427,6 +438,16 @@ begin
     Exit;
   Panel.BeginStep;
   Panel.EndStep(SetFoldStep(Panel.Document, Panel.SelectedNode, FFoldKeys[FFoldBox.ItemIndex], Reason), Reason);
+end;
+
+procedure TPieceSection.AlignChange(Sender: TObject);
+var
+  Reason: string;
+begin
+  if FFilling or (FAlignBox.ItemIndex < 0) then
+    Exit;
+  Panel.BeginStep;
+  Panel.EndStep(SetAlignPointStep(Panel.Document, Panel.SelectedNode, FAlignKeys[FAlignBox.ItemIndex], Reason), Reason);
 end;
 
 // Adding a field rebuilds the panel, box and all

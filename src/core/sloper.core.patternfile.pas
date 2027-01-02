@@ -198,6 +198,7 @@ type
     function ReadDarts(Item: TJSONObject; Piece: TPieceObject): boolean;
     function ReadCut(Item: TJSONObject; Piece: TPieceObject): boolean;
     function ReadFold(Item: TJSONObject; Piece: TPieceObject): boolean;
+    function ReadAlignPoint(Item: TJSONObject; Piece: TPieceObject): boolean;
     function ReadMaterial(Item: TJSONObject; Piece: TPieceObject): boolean;
     function ReadFill(Item: TJSONObject; Piece: TPieceObject): boolean;
     function LoadMaterials(Data: TJSONData): boolean;
@@ -756,6 +757,8 @@ begin
       Result.Add('cut', SaveCut(TPieceObject(DraftObject)));
       if TPieceObject(DraftObject).OnFold then
         Result.Add('foldEdge', JSONId(TPieceObject(DraftObject).FoldEdgeKey));
+      if TPieceObject(DraftObject).AlignPointKey <> '' then
+        Result.Add('alignPoint', JSONId(TPieceObject(DraftObject).AlignPointKey));
       if TPieceObject(DraftObject).MaterialKey <> '' then
         Result.Add('material', JSONId(TPieceObject(DraftObject).MaterialKey));
       if (TPieceObject(DraftObject).FillColor <> '') or (TPieceObject(DraftObject).FillStyle <> pfMaterial) then
@@ -1634,6 +1637,17 @@ begin
   Result := True;
 end;
 
+function TPatternLoader.ReadAlignPoint(Item: TJSONObject; Piece: TPieceObject): boolean;
+var
+  Key: string;
+begin
+  if not Assigned(Item.Find('alignPoint')) then
+    Exit(True);
+  Result := ReadInput(Item, 'alignPoint', False, Key);
+  if Result then
+    Piece.AlignPointKey := Key;
+end;
+
 function TPatternLoader.CreatePiece(Item: TJSONObject): TDraftObject;
 var
   Entries: TJSONData;
@@ -1695,7 +1709,7 @@ begin
     end;
   end;
   if not ReadGrainline(Item, Piece) or not ReadNotches(Item, Piece) or not ReadMarkings(Item, Piece) or not ReadDarts(Item, Piece) or
-    not ReadCut(Item, Piece) or not ReadFold(Item, Piece) or not ReadMaterial(Item, Piece) or not ReadFill(Item, Piece) then
+    not ReadCut(Item, Piece) or not ReadFold(Item, Piece) or not ReadAlignPoint(Item, Piece) or not ReadMaterial(Item, Piece) or not ReadFill(Item, Piece) then
     FreeAndNil(Result);
 end;
 

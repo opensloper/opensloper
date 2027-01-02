@@ -296,6 +296,8 @@ resourcestring
   rsMemberCutCount = 'How many';
   rsMemberCutMirrored = 'Whether every other one is mirrored';
   rsMemberFoldEdge = 'The edge the piece is cut on the fold of, when it is';
+  rsMemberAlignPoint = 'The point that falls in the same place at every size when sizes are drawn over each other; left ' +
+    'out, each size stays where it is drafted';
   rsMemberDarts = 'Darts whose seam allowance is a cap, shaped as the dart folds';
   rsMemberDartFirst = 'One leg of the dart, an edge of the path';
   rsMemberDartSecond = 'The other leg, next to it in the path, meeting it at the dart''s point';
@@ -636,6 +638,7 @@ begin
   M('cut.count', mkWhole, rsMemberCutCount);
   M('cut.mirrored', mkFlag, rsMemberCutMirrored);
   M('foldEdge', mkEdge, rsMemberFoldEdge);
+  M('alignPoint', mkPoint, rsMemberAlignPoint);
   M('material', mkMaterial, rsMemberMaterial);
   M('fill', mkGroup, rsMemberFill);
   M('fill.color', mkText, rsMemberFillColor);

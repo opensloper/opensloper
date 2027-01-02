@@ -2474,6 +2474,11 @@
           "type": "integer",
           "minimum": 1
         },
+        "alignPoint": {
+          "description": "The point that falls in the same place at every size when sizes are drawn over each other; left out, each size stays where it is drafted",
+          "type": "integer",
+          "minimum": 1
+        },
         "material": {
           "description": "The material it is cut from",
           "type": "integer",

@@ -610,6 +610,18 @@ Puts a piece on the fold of one of its straight edges, or takes it off.
 
 Returns: The piece, as `get_object` gives it.
 
+### `set_align_point`
+
+Sets the point that falls in the same place at every size when sizes are drawn over each other, or leaves each size where it is drafted. A piece on a fold always lines up on its fold.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `id` or `name` | number or text | yes | The piece, by its ID or its name |
+| `point` | ID or name |  | The point |
+| `none` | true or false |  | As drafted |
+
+Returns: The piece, as `get_object` gives it.
+
 ### `replace_in_outline`
 
 Puts redrawn edges in a piece's outline, in place of the edges between the same two corners. The piece keeps its allowances, notches, grainline, markings, cut, material and seams. The old edges stay in the pattern, as construction lines unless another piece uses them.

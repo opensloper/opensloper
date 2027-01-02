@@ -1,6 +1,6 @@
 # Multi-size output
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625), not built.
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size and lining the sizes up are built; the rest is not.
 
 A pattern is seen and printed at every size of its size table together:
 
@@ -39,9 +39,9 @@ The sizes come from the formulas and the size table, as now. There is no grading
 
 ## Evaluating every size
 
-A new core unit, `Sloper.Core.SizedPatterns`, holds a copy of a pattern for each size asked for, each with its own measurement set at that size, evaluated. It never changes the pattern it was made from.
+The core unit `Sloper.Core.SizedPatterns` holds a copy of a pattern for each size asked for, each with its own measurement set at that size, evaluated. It never changes the pattern it was made from. `AlignSizedPiece` in the same unit says how far to move each size.
 
-`TGradeCheck` does this now for the formula suggestions. That part moves to the new unit, and `TGradeCheck` uses it.
+`TGradeCheck` uses it for the formula suggestions.
 
 - A size that cannot be loaded, or is not in the table, gives a reason for that size. The others still work.
 - The copies take the pattern's test size (`MeasurementScale`), as the grade check's do.
@@ -56,9 +56,9 @@ Each size is moved, never turned or scaled. So one size cut from a nest is the s
 3. **On the fold**, for a piece on a fold. Each size is moved square to the fold line until the fold lines coincide. A shared point then moves it only along the fold.
 
 - The point belongs to the piece, in the pattern file, as it is part of how the pattern grades. The Design apps' view and every layout then agree.
-- It is a row in the piece's properties, **Align sizes at**, blank for as drafted. It may be any point of the pattern, not only a corner of the piece.
+- It is a row in the piece's properties, **Align sizes at**, with **As drafted** first. The API has `set_align_point`. It may be any point of the pattern, not only a corner of the piece.
 - It counts as a use of the point, so deleting, merging and copying treat it as they do the piece's other points.
-- Where the point fails at a size, that size stays as drafted and a problem says so.
+- The piece reads the point, as it does its grainline's. Where the point fails at a size, the piece fails at that size, which is a problem already.
 - Where a fold line lies in another direction at some size, moving cannot bring the two together. That is a problem for the nest, as half the piece would be wrong.
 
 ## All Sizes in the Design apps
@@ -202,8 +202,8 @@ These need looking at on paper, in step 6:
 
 One pull request each:
 
-1. This design.
-2. `Sloper.Core.SizedPatterns`, taken from `TGradeCheck`, and lining the sizes up, with `alignPoint` in the pattern file and the piece's properties.
+1. This design (built).
+2. `Sloper.Core.SizedPatterns`, taken from `TGradeCheck`, and lining the sizes up, with `alignPoint` in the pattern file and the piece's properties (built).
 3. All Sizes in the desktop Design app.
 4. All Sizes in the web Design app.
 5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems.

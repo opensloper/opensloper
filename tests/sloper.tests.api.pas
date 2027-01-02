@@ -185,6 +185,7 @@ type
     procedure TestEdgeAllowance;
     procedure TestGrainlineAndNotches;
     procedure TestCutAndFold;
+    procedure TestAlignPoint;
     procedure TestConvertEdge;
     procedure TestConvertPoint;
     procedure TestMergePoints;
@@ -2326,6 +2327,21 @@ begin
   AssertEquals('nothing given', RPC_INVALID_PARAMS, ErrorCode);
   Call('set_fold', '{"name": "Front", "none": true}');
   AssertFalse(Answer.Get('onFold', True));
+end;
+
+procedure TTestAPI.TestAlignPoint;
+begin
+  AddSquare;
+  Call('create_piece', '{"x": 50, "y": 50, "name": "Front"}');
+  AssertFalse('as drafted', Assigned(Answer.Find('alignPoint')));
+  Call('set_align_point', '{"name": "Front", "point": "A"}');
+  AssertEquals('A', Answer.Get('alignPoint', ''));
+  Call('set_align_point', '{"name": "Front"}');
+  AssertEquals('nothing given', RPC_INVALID_PARAMS, ErrorCode);
+  Call('set_align_point', '{"name": "Front", "point": "Line_D_A"}');
+  AssertEquals('not a point', RPC_REFUSED, ErrorCode);
+  Call('set_align_point', '{"name": "Front", "none": true}');
+  AssertFalse('cleared', Assigned(Answer.Find('alignPoint')));
 end;
 
 procedure TTestAPI.TestTransforms;

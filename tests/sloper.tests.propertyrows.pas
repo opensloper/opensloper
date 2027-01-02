@@ -57,6 +57,7 @@ type
     procedure TestDartCap;
     procedure TestEdgeEnds;
     procedure TestGrainline;
+    procedure TestAlignPoint;
     procedure TestMaterialAndFill;
     procedure TestNoteLook;
     procedure TestUnchangedMakesNoStep;
@@ -336,6 +337,24 @@ begin
   AssertEquals('none', Ord(gkNone), Ord(Piece.GrainKind));
 end;
 
+procedure TTestPropertyRows.TestAlignPoint;
+var
+  Keys: TStringArray;
+  Reason: string;
+begin
+  Keys := AlignPointKeys(FDocument.Pattern);
+  AssertEquals('as drafted first', '', Keys[0]);
+  AssertEquals('a name for each', Length(Keys), Length(AlignPointChoices(FDocument.Pattern)));
+  AssertTrue(Reason, CommitPropertyRow(FDocument, Piece, PROPERTY_ROW_ALIGN, 2, Reason));
+  AssertEquals('at the point', Keys[2], Piece.AlignPointKey);
+  AssertRefused(rsPropNoChoice, FPieceKey, PROPERTY_ROW_ALIGN, Length(Keys));
+  AssertTrue(FDocument.Undo);
+  AssertEquals('undone', '', Piece.AlignPointKey);
+  AssertTrue(FDocument.Redo);
+  AssertTrue(Reason, CommitPropertyRow(FDocument, Piece, PROPERTY_ROW_ALIGN, 0, Reason));
+  AssertEquals('as drafted again', '', Piece.AlignPointKey);
+end;
+
 procedure TTestPropertyRows.TestMaterialAndFill;
 var
   Reason: string;
@@ -405,6 +424,7 @@ begin
   Kept('fold', SetFoldStep(FDocument, Piece, Piece.FoldEdgeKey, Reason));
   Kept('own allowance', SetOwnAllowanceStep(FDocument, Piece, 0, False, Reason));
   Kept('grain', SetGrainStep(FDocument, Piece, Piece.GrainKind, Piece.GrainStartKey, Piece.GrainEndKey, Reason));
+  Kept('align point', SetAlignPointStep(FDocument, Piece, Piece.AlignPointKey, Reason));
   Kept('material', SetPieceMaterialStep(FDocument, Piece, 0, Reason));
   Kept('fill', SetPieceFillStep(FDocument, Piece, Piece.FillColor, Piece.FillStyle, Reason));
   Kept('note text', SetNoteTextStep(FDocument, Note, 'Hello', Reason));
