@@ -122,10 +122,22 @@ begin
   inherited Destroy;
 end;
 
+// A DXF is made of lines, so a line break in a name from a file would start
+// another code of its own
+function OneLine(const Text: string): string;
+var
+  Index: integer;
+begin
+  Result := Text;
+  for Index := 1 to Length(Result) do
+    if Result[Index] in [#0..#31, #127] then
+      Result[Index] := ' ';
+end;
+
 procedure TDXFWriter.Pair(Code: integer; const Value: string);
 begin
   FLines.Add(Format('%3d', [Code]));
-  FLines.Add(Value);
+  FLines.Add(OneLine(Value));
 end;
 
 procedure TDXFWriter.Number(Code: integer; Value: double);

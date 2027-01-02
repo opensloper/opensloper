@@ -58,13 +58,16 @@ type
     procedure TestSVGGroupForEachSize;
     procedure TestSVGKeyBelowThePieces;
     procedure TestDXFBlockForEachSize;
+    procedure TestDXFTextKeepsToItsLine;
+    procedure TestManySizesInGoodTime;
     procedure TestMachineDXFRefused;
   end;
 
 implementation
 
 uses
-  Classes, Math, DOM, XMLRead, Sloper.Core.AppPaths, Sloper.Core.JSON, Sloper.Core.PatternSources, Sloper.Core.Settings, Sloper.Core.SizeStyles,
+  Classes, Math, DOM, XMLRead, Sloper.Core.AppPaths, Sloper.Core.FileLimits, Sloper.Core.JSON, Sloper.Core.PatternSources,
+  Sloper.Core.Settings, Sloper.Core.SizeStyles,
   Sloper.Core.TextFields, Sloper.Output.LayoutDXF, Sloper.Output.LayoutExport, Sloper.Output.LayoutPDF, Sloper.Output.LayoutSVG,
   Sloper.Output.Tiling, Sloper.Output.TitleBlock;
 
@@ -537,6 +540,57 @@ begin
   AssertTrue('named with its size', (Pos('_S', Text) > 0) and (Pos('_M', Text) > 0) and (Pos('_L', Text) > 0));
   LayOut('M', []);
   AssertEquals(1, CountOf('ENDBLK', LayoutToDXF(FLayout)));
+end;
+
+// A line break in a name cannot add lines to the file
+procedure TTestNestExports.TestDXFTextKeepsToItsLine;
+const
+  LINE_NAME = 'S' + #13#10 + '  0' + #10 + 'FORGED' + #13 + '  1';
+var
+  Lines: TStringArray;
+  Line: string;
+begin
+  DraftFront;
+  FSet.RenameSize(0, LINE_NAME);
+  LayOut('M', [LINE_NAME, 'M', 'L']);
+  AssertEquals(FSource.LoadError, '', FSource.LoadError);
+  Lines := LayoutToDXF(FLayout).Split([#13#10, #10, #13]);
+  for Line in Lines do
+    AssertFalse('on a line of its own', Trim(Line) = 'FORGED');
+  AssertTrue('kept in the text', Pos('FORGED', string.Join(#10, Lines)) > 0);
+  // Codes and values in turn, and the end of the last line
+  AssertEquals('in pairs', 1, Length(Lines) mod 2);
+end;
+
+// Every name is weighed against every other size's lines, which must not take
+// minutes at the most sizes a table can have
+procedure TTestNestExports.TestManySizesInGoodTime;
+const
+  MAX_MILLISECONDS = 8000;
+var
+  Shape: TPlacedPiece;
+  Index, Corner: integer;
+  Angle, Radius: double;
+  Started: QWord;
+  Names: TSizeNameArray;
+begin
+  Shape := Default(TPlacedPiece);
+  SetLength(Shape.Sizes, SIZES_MAX_ITEMS);
+  for Index := 0 to High(Shape.Sizes) do
+  begin
+    Shape.Sizes[Index].Size := IntToStr(Index);
+    SetLength(Shape.Sizes[Index].CutLine, 400);
+    Radius := 300 + 2 * Index;
+    for Corner := 0 to High(Shape.Sizes[Index].CutLine) do
+    begin
+      Angle := 2 * Pi * Corner / Length(Shape.Sizes[Index].CutLine);
+      Shape.Sizes[Index].CutLine[Corner] := Vec2(600 + Radius * Cos(Angle), 600 + Radius * Sin(Angle));
+    end;
+  end;
+  Started := GetTickCount64;
+  Names := SizeNames(Shape, SIZE_NAME_TEXT_SIZE);
+  AssertTrue('each size named', Length(Names) >= 2 * SIZES_MAX_ITEMS);
+  AssertTrue('in good time', GetTickCount64 - Started < MAX_MILLISECONDS);
 end;
 
 // Refused before a machine profile is chosen too

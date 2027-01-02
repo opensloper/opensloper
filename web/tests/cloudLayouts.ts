@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { FakeCloud } from './fakeCloud.ts';
 import {
+  clickReplaced,
   failNextWrite,
   launchBrowser,
   nameInFilesTab,
@@ -141,23 +142,23 @@ try {
   await waitForStatus(page, `Saved skirt.slayout. ${LEFT}`);
 
   // Closing the picker leaves the offer; a folder that does not hold the layout is refused
-  await page.click('#message button');
+  await clickReplaced(page, '#message button');
   assert.ok((await status(page)).includes(LEFT), 'still offered');
   await queuePicks(page, 'away');
-  await page.click('#message button');
+  await clickReplaced(page, '#message button');
   await waitForStatus(page, 'No copies were saved: the folder chosen does not hold skirt.slayout');
 
   // A folder over it will do; a copy that fails is offered again
   await failNextWrite(page);
   await queuePicks(page, 'home');
-  await page.click('#message button');
+  await clickReplaced(page, '#message button');
   await waitForStatus(page, 'Something went wrong: the disk is full');
   assert.ok(await page.$('#message button'), 'offered again after a failure');
 
   // The folder is not asked for again; a different file there is kept until the user agrees
   await writeOpfs(page, 'home/cut/circle-skirt.sloper', 'another');
   const before = asked.length;
-  await page.click('#message button');
+  await clickReplaced(page, '#message button');
   await waitFor(() => asked.length > before, 'the question');
   // The first answer is yes, and the copies go there
   await waitForStatus(page, 'Saved copies of size-table.slm, circle-skirt.sloper');
@@ -216,10 +217,10 @@ try {
   // Declined, a different file there is left, and the copies offered again
   await writeOpfs(page, 'new/size-table.slm', 'another');
   await queuePicks(page, 'new');
-  await page.click('#message button');
+  await clickReplaced(page, '#message button');
   await waitForStatus(page, "No copies were saved, as the layout's folder has a different size-table.slm");
   assert.equal(await readOpfs(page, 'new/size-table.slm'), 'another', 'left alone');
-  await page.click('#message button');
+  await clickReplaced(page, '#message button');
   await waitForStatus(page, 'Saved copies of');
   assert.equal(await readOpfs(page, 'new/circle-skirt.sloper'), beside, 'the pattern names its set beside it');
   await page.close();

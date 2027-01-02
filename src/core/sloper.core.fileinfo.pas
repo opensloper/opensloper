@@ -30,6 +30,10 @@ interface
 uses
   Sloper.Core.OperationInfo;
 
+const
+  // As in Sloper.Output.Layout, which the core cannot use
+  LAYOUT_FORMAT_NAME = 'layout';
+
 type
   TFileFormatInfo = record
     // The "format" member of the file
@@ -126,7 +130,7 @@ resourcestring
     'left out';
   rsFileSourceSize = 'The size, for a size table; its first size when left out';
   rsFileSourceSizes = 'The sizes each piece is drawn at, over each other as one nest, for a size table; fewer than two are a ' +
-    'single size. `size` is then the main one, which must be listed; the middle one when left out';
+    'single size. `size` is then the main one, which must be listed; the middle one when left out. All the sources together have at most 200';
   rsFileLayoutOutput = 'What the layout prints on and how';
   rsFileOutputKind = 'tiled: pages taped together; large: a roll; projector: shown on the material; material: a ' +
     'sheet of material for a cutting machine';
@@ -373,7 +377,6 @@ uses
 const
   // As the apps name them; Sloper.Output.Layout is outside the core, so a test
   // holds the layout's to it
-  LAYOUT_FORMAT_NAME = 'layout';
   LAYOUT_FORMAT_VERSION = 1;
   LAYOUT_EXTENSION_NAME = '.slayout';
   PATTERN_EXTENSION_NAME = '.sloper';

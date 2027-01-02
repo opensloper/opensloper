@@ -41,6 +41,7 @@ function CheckFileTextLimits(const Text, FormatName: string; out Message: string
 resourcestring
   rsFileCheckMember = 'The member %s';
   rsFileCheckObjectMember = 'Object %d''s %s';
+  rsFileCheckNestSizes = 'The layout prints its patterns at %d sizes in all, and can have at most %d';
 
 implementation
 
@@ -174,6 +175,29 @@ begin
   Result := True;
 end;
 
+// A layout's sizes, of every source together: each is a pattern to work out,
+// which the limits on the two lists do not hold down enough
+function CheckNestSizes(Root: TJSONObject; out Message: string): boolean;
+var
+  Sources, Sizes: TJSONData;
+  Index, Count: integer;
+begin
+  Message := '';
+  Count := 0;
+  Sources := Root.Find('sources', jtArray);
+  if Assigned(Sources) then
+    for Index := 0 to Sources.Count - 1 do
+      if Sources.Items[Index] is TJSONObject then
+      begin
+        Sizes := TJSONObject(Sources.Items[Index]).Find('sizes', jtArray);
+        if Assigned(Sizes) then
+          Inc(Count, Sizes.Count);
+      end;
+  Result := Count <= NEST_SIZES_MAX_ITEMS;
+  if not Result then
+    Message := Format(rsFileCheckNestSizes, [Count, NEST_SIZES_MAX_ITEMS]);
+end;
+
 function CheckFileLimits(Root: TJSONObject; const FormatName: string; out Message: string): boolean;
 var
   Info: TFileFormatInfo;
@@ -189,6 +213,8 @@ begin
   finally
     FreeAndNil(Walker);
   end;
+  if Result and (FormatName = LAYOUT_FORMAT_NAME) then
+    Result := CheckNestSizes(Root, Message);
 end;
 
 

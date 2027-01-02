@@ -100,6 +100,10 @@ const
   MAX_NAMES = 8;
   // How far along the line the next place to try is, in mm
   NAME_STEP = 6;
+  // Cells each way in the grid that finds the lines near a place
+  GRID_CELLS = 32;
+  // So rounding cannot leave a line out of a cell it only just touches, in mm
+  GRID_SLACK = 1E-6;
   // A line whose ends are this much nearer than it is long turns a corner
   STRAIGHT_SHARE = 0.97;
   // The key, in mm. Its rows draw closer before a second column is needed,
@@ -114,6 +118,23 @@ const
   KEY_CLEARANCE = 4;
   // How far down its row a name's baseline is
   KEY_BASELINE = 0.7;
+
+type
+  TSizedSegment = record
+    Line: TLine2;
+    // The index of its size
+    Size: integer;
+  end;
+
+  TSegmentList = array of integer;
+
+  // The segments of every size's cutting line by where they are: each cell of
+  // a grid over them all lists those that run through it
+  TSegmentGrid = record
+    Segments: array of TSizedSegment;
+    Bounds: TRect2;
+    Cells: array[0..GRID_CELLS - 1, 0..GRID_CELLS - 1] of TSegmentList;
+  end;
 
 function NestKey(Layout: TLayout): TStringArray;
 var
@@ -142,38 +163,143 @@ begin
   Result[0] := Concat(Sized.CutLine, [Sized.CutLine[0]]);
 end;
 
-// How far Point is from the nearest of the lines, or Enough when it is further
-function Clearance(const Point: TVec2; const Lines: TPolylineArray; Enough: double): double;
+procedure AddSegments(var Grid: TSegmentGrid; const Lines: TPolylineArray; Size: integer);
 var
   Line: TVec2Array;
-  Index: integer;
+  Count, Index: integer;
 begin
-  Result := Enough;
   for Line in Lines do
+  begin
+    Count := Length(Grid.Segments);
+    SetLength(Grid.Segments, Count + Max(0, High(Line)));
     for Index := 1 to High(Line) do
     begin
-      // Most are nowhere near
-      if (Min(Line[Index - 1].X, Line[Index].X) > Point.X + Result) or (Max(Line[Index - 1].X, Line[Index].X) < Point.X - Result) or
-        (Min(Line[Index - 1].Y, Line[Index].Y) > Point.Y + Result) or (Max(Line[Index - 1].Y, Line[Index].Y) < Point.Y - Result) then
-        Continue;
-      Result := Min(Result, Distance(Point, Line2(Line[Index - 1], Line[Index]).ClosestPoint(Point, False)));
+      Grid.Segments[Count + Index - 1].Line := Line2(Line[Index - 1], Line[Index]);
+      Grid.Segments[Count + Index - 1].Size := Size;
     end;
+  end;
 end;
 
-// The point this far along the line
-function PointAlong(const Line: TVec2Array; Along: double): TVec2;
+// The cell a place is in, the nearest one when it is outside them all
+function CellAt(Value, First, Last: double): integer;
+begin
+  Result := 0;
+  if Last > First then
+    Result := Trunc(EnsureRange((Value - First) / (Last - First), 0, 1) * (GRID_CELLS - 1));
+end;
+
+procedure FillGrid(var Grid: TSegmentGrid);
+var
+  Each, Across, Down, FirstAcross, LastAcross: integer;
+  Start, Finish: TVec2;
+  CellWidth, StartY, FinishY: double;
+
+// How far down the segment is at X, which may be past an end
+  function DownAt(X: double): double;
+  begin
+    if Finish.X = Start.X then
+      Exit(Start.Y);
+    Result := Start.Y + (Finish.Y - Start.Y) * EnsureRange((X - Start.X) / (Finish.X - Start.X), 0, 1);
+  end;
+
+begin
+  if Length(Grid.Segments) = 0 then
+    Exit;
+  Start := Grid.Segments[0].Line.P1;
+  Grid.Bounds.MinX := Start.X;
+  Grid.Bounds.MaxX := Start.X;
+  Grid.Bounds.MinY := Start.Y;
+  Grid.Bounds.MaxY := Start.Y;
+  for Each := 0 to High(Grid.Segments) do
+    for Start in [Grid.Segments[Each].Line.P1, Grid.Segments[Each].Line.P2] do
+    begin
+      Grid.Bounds.MinX := Min(Grid.Bounds.MinX, Start.X);
+      Grid.Bounds.MaxX := Max(Grid.Bounds.MaxX, Start.X);
+      Grid.Bounds.MinY := Min(Grid.Bounds.MinY, Start.Y);
+      Grid.Bounds.MaxY := Max(Grid.Bounds.MaxY, Start.Y);
+    end;
+  CellWidth := (Grid.Bounds.MaxX - Grid.Bounds.MinX) / (GRID_CELLS - 1);
+  for Each := 0 to High(Grid.Segments) do
+  begin
+    Start := Grid.Segments[Each].Line.P1;
+    Finish := Grid.Segments[Each].Line.P2;
+    if Start.X > Finish.X then
+    begin
+      Start := Finish;
+      Finish := Grid.Segments[Each].Line.P1;
+    end;
+    FirstAcross := CellAt(Start.X - GRID_SLACK, Grid.Bounds.MinX, Grid.Bounds.MaxX);
+    LastAcross := CellAt(Finish.X + GRID_SLACK, Grid.Bounds.MinX, Grid.Bounds.MaxX);
+    for Across := FirstAcross to LastAcross do
+    begin
+      // Only as much of it as is in this column
+      StartY := DownAt(Grid.Bounds.MinX + Across * CellWidth - GRID_SLACK);
+      FinishY := DownAt(Grid.Bounds.MinX + (Across + 1) * CellWidth + GRID_SLACK);
+      if Finish.X = Start.X then
+        FinishY := Finish.Y;
+      for Down := CellAt(Min(StartY, FinishY) - GRID_SLACK, Grid.Bounds.MinY, Grid.Bounds.MaxY) to CellAt(Max(StartY, FinishY) +
+          GRID_SLACK, Grid.Bounds.MinY, Grid.Bounds.MaxY) do
+        Insert(Each, Grid.Cells[Across, Down], Length(Grid.Cells[Across, Down]));
+    end;
+  end;
+end;
+
+// How far the point is from the nearest line of a size other than Size, no
+// more than Enough
+function Clearance(const Point: TVec2; const Grid: TSegmentGrid; Size: integer; Enough: double): double;
+var
+  Across, Down, Each: integer;
+
+  procedure Measure(const Segment: TSizedSegment);
+  begin
+    // Most are not near enough
+    if (Segment.Size = Size) or (Min(Segment.Line.P1.X, Segment.Line.P2.X) > Point.X + Result) or
+      (Max(Segment.Line.P1.X, Segment.Line.P2.X) < Point.X - Result) or (Min(Segment.Line.P1.Y, Segment.Line.P2.Y) > Point.Y + Result) or
+      (Max(Segment.Line.P1.Y, Segment.Line.P2.Y) < Point.Y - Result) then
+      Exit;
+    Result := Min(Result, Distance(Point, Segment.Line.ClosestPoint(Point, False)));
+  end;
+
+begin
+  Result := Enough;
+  for Across := CellAt(Point.X - Enough, Grid.Bounds.MinX, Grid.Bounds.MaxX) to CellAt(Point.X + Enough, Grid.Bounds.MinX, Grid.Bounds.MaxX) do
+    for Down := CellAt(Point.Y - Enough, Grid.Bounds.MinY, Grid.Bounds.MaxY) to CellAt(Point.Y + Enough, Grid.Bounds.MinY, Grid.Bounds.MaxY) do
+      for Each in Grid.Cells[Across, Down] do
+        Measure(Grid.Segments[Each]);
+end;
+
+// How far along the line each of its points is
+function Distances(const Line: TVec2Array): TDoubleArray;
 var
   Index: integer;
-  Step: double;
 begin
+  Result := nil;
+  SetLength(Result, Length(Line));
   for Index := 1 to High(Line) do
+    Result[Index] := Result[Index - 1] + Distance(Line[Index - 1], Line[Index]);
+end;
+
+// The point this far along the line, whose Distances are At
+function PointAlong(const Line: TVec2Array; const At: TDoubleArray; Along: double): TVec2;
+var
+  First, Last, Middle: integer;
+begin
+  if Along >= At[High(At)] then
+    Exit(Line[High(Line)]);
+  // The first point as far along or further ends the segment it is on
+  First := 1;
+  Last := High(At);
+  while First < Last do
   begin
-    Step := Distance(Line[Index - 1], Line[Index]);
-    if (Along <= Step) and (Step > 0) then
-      Exit(Lerp(Line[Index - 1], Line[Index], Along / Step));
-    Along := Along - Step;
+    Middle := (First + Last) div 2;
+    if At[Middle] >= Along then
+      Last := Middle
+    else
+      First := Middle + 1;
   end;
-  Result := Line[High(Line)];
+  if At[First] <= At[First - 1] then
+    Exit(Line[First]);
+  Result := Lerp(Line[First - 1], Line[First], (Along - At[First - 1]) / (At[First] - At[First - 1]));
 end;
 
 function SizeNames(const Shape: TPlacedPiece; TextSize: double): TSizeNameArray;
@@ -181,26 +307,27 @@ var
   // The middles of the names placed, and how long each is
   Middles: TVec2Array;
   Lengths: TDoubleArray;
+  // The lines of every size
+  Grid: TSegmentGrid;
   CapHeight, Needed: double;
 
 // How clear the name is with its middle this far along Line, 0 when it
 // cannot go there; no more than Needed
-  function Room(const Line: TVec2Array; Along, NameLength: double; Side: integer; const Others: TPolylineArray; out Name: TSizeName;
-    out Middle: TVec2): double;
+  function Room(const Line: TVec2Array; const At: TDoubleArray; Along, NameLength: double; Size, Side: integer; out Name: TSizeName; out Middle: TVec2): double;
   var
     First, Last, Direction, Outward: TVec2;
     Each: integer;
   begin
     Name := Default(TSizeName);
-    First := PointAlong(Line, Along - NameLength / 2);
-    Last := PointAlong(Line, Along + NameLength / 2);
+    First := PointAlong(Line, At, Along - NameLength / 2);
+    Last := PointAlong(Line, At, Along + NameLength / 2);
     Middle := Lerp(First, Last, 0.5);
     if Distance(First, Last) < STRAIGHT_SHARE * NameLength then
       Exit(0);
     Direction := (Last - First).Normalized;
     Outward := LeftOf(Direction) * Side * (NAME_GAP + CapHeight / 2);
     // A line others share is no place to say whose it is
-    Result := Clearance(Middle, Others, Needed);
+    Result := Clearance(Middle, Grid, Size, Needed);
     Middle := Middle + Outward;
     First := First + Outward;
     Last := Last + Outward;
@@ -210,9 +337,9 @@ var
     for Each := 0 to High(Middles) do
       if Distance(Middle, Middles[Each]) < (NameLength + Lengths[Each]) / 2 + NAME_CLEARANCE then
         Exit(0);
-    Result := Min(Result, Clearance(First, Others, Needed));
-    Result := Min(Result, Clearance(Middle, Others, Needed));
-    Result := Min(Result, Clearance(Last, Others, Needed));
+    Result := Min(Result, Clearance(First, Grid, Size, Needed));
+    Result := Min(Result, Clearance(Middle, Grid, Size, Needed));
+    Result := Min(Result, Clearance(Last, Grid, Size, Needed));
     // Read from the left, or going up
     if (Direction.X < -DEFAULT_TOLERANCE) or ((Abs(Direction.X) <= DEFAULT_TOLERANCE) and (Direction.Y > 0)) then
       Direction := Direction * -1;
@@ -221,7 +348,7 @@ var
   end;
 
   // One name near Target along Line, in the roomiest place within Reach
-  procedure AddName(const Line: TVec2Array; Target, Reach, LineLength, NameLength: double; Size, Side: integer; const Others: TPolylineArray);
+  procedure AddName(const Line: TVec2Array; const At: TDoubleArray; Target, Reach, LineLength, NameLength: double; Size, Side: integer);
   var
     Name, Best: TSizeName;
     Middle, BestMiddle: TVec2;
@@ -236,7 +363,7 @@ var
       Along := Target + Step;
       if (Along >= NameLength / 2) and (Along <= LineLength - NameLength / 2) then
       begin
-        Clear := Room(Line, Along, NameLength, Side, Others, Name, Middle);
+        Clear := Room(Line, At, Along, NameLength, Size, Side, Name, Middle);
         if Clear > BestClear then
         begin
           BestClear := Clear;
@@ -260,26 +387,27 @@ var
 
 var
   Lines: array of TPolylineArray;
-  Others: TPolylineArray;
   Line: TVec2Array;
-  Size, Other, Slot, Slots, Side: integer;
+  At: TDoubleArray;
+  Size, Slot, Slots, Side: integer;
   LineLength, NameLength, Reach: double;
 begin
   Result := nil;
   Middles := nil;
   Lengths := nil;
+  Grid := Default(TSegmentGrid);
   CapHeight := TextSize * POINTS_TO_MM * CAP_HEIGHT;
   Needed := CapHeight / 2 + NAME_CLEARANCE;
   Lines := nil;
   SetLength(Lines, Length(Shape.Sizes));
   for Size := 0 to High(Lines) do
+  begin
     Lines[Size] := CutLines(Shape.Sizes[Size]);
+    AddSegments(Grid, Lines[Size], Size);
+  end;
+  FillGrid(Grid);
   for Size := 0 to High(Lines) do
   begin
-    Others := nil;
-    for Other := 0 to High(Lines) do
-      if Other <> Size then
-        Others := Concat(Others, Lines[Other]);
     // The inside is on the left of a line that runs anticlockwise
     Side := -1;
     if IsClockwise(Shape.Sizes[Size].CutLine) then
@@ -287,12 +415,15 @@ begin
     NameLength := TextWidth(Shape.Sizes[Size].Size, TextSize);
     for Line in Lines[Size] do
     begin
-      LineLength := PolylineLength(Line);
+      if Length(Line) < 2 then
+        Continue;
+      At := Distances(Line);
+      LineLength := At[High(At)];
       Slots := EnsureRange(Round(LineLength / NAME_SPACING), MIN_NAMES, MAX_NAMES);
       Reach := LineLength / Slots / 2;
       // Each size starts a little further on, so the names are in steps
       for Slot := 0 to Slots - 1 do
-        AddName(Line, LineLength * (Slot + (Size + 0.5) / Length(Lines)) / Slots, Reach, LineLength, NameLength, Size, Side, Others);
+        AddName(Line, At, LineLength * (Slot + (Size + 0.5) / Length(Lines)) / Slots, Reach, LineLength, NameLength, Size, Side);
     end;
   end;
 end;
