@@ -488,10 +488,18 @@ export const STRINGS = {
   chooseSet: 'Sloper.API.WebText.rsChooseSet',
   patternSet: 'Sloper.Editor.Captions.rsPatternSet',
   sourceSize: 'Sloper.Editor.Captions.rsSourceSize',
+  chooseSizes: 'Sloper.Editor.Captions.rsChooseSizes',
+  sizesTitle: 'Sloper.Editor.Captions.rsSizesTitle',
+  sizesHelp: 'Sloper.Editor.Captions.rsSizesHelp',
+  sizesAll: 'Sloper.Editor.Captions.rsSizesAll',
+  sizesNone: 'Sloper.Editor.Captions.rsSizesNone',
   noSet: 'Sloper.API.WebText.rsNoSet',
   sourceAdded: (count: number): string => fill('Sloper.API.WebText.rsSourceAdded', count),
   // The Materials tab, as the desktop's; its name is the design app's tab's
   needMaterial: 'Sloper.Editor.MaterialList.rsMaterialName',
+  // A material for one size of a nest
+  needMaterialAtSize: (material: string, size: string): string =>
+    fill('Sloper.Output.Layout.rsLayoutSetAndSize', material, size),
   needSize: 'Sloper.Editor.Captions.rsNeedSize',
   needCopies: 'Sloper.Core.IconSet.rsIconMenuPieces',
   needNeeded: 'Sloper.Editor.Captions.rsNeedNeeded',
@@ -556,6 +564,7 @@ export const STRINGS = {
   fillNone: 'Sloper.API.WebText.rsFillNone',
   fillTint: 'Sloper.Editor.Captions.rsFillTint',
   fillHatch: 'Sloper.Editor.MaterialList.rsMaterialFillHatch',
+  nestSeamLines: 'Sloper.Editor.Captions.rsNestSeamLines',
   outputProfile: 'Sloper.Editor.Captions.rsOutputProfile',
   outputProfileAll: 'Sloper.Core.OutputProfiles.rsOutputProfileAll',
   materialLimit: 'Sloper.Editor.Captions.rsMaterialLimit',

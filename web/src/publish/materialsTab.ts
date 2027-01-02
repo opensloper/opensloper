@@ -1,8 +1,9 @@
-// The Materials tab of the Publish app's side panel, as the desktop builds it
-// in Sloper.Publish.MainForm (BuildMaterialsTab): how much of each material
-// the layout's patterns need, a row each, with the notes under it and how
-// the estimate is made. Nothing here changes the layout; the engine works it
-// out (publish_materials) as the desktop's tab does.
+// The Materials tab of the Publish app's side panel, as the desktop builds
+// it in Sloper.Publish.MainForm (BuildMaterialsTab): how much of each
+// material the layout's patterns need, a row each, or one for each size of
+// a nest, with the notes under it and how the estimate is made. Nothing
+// here changes the layout; the engine works it out (publish_materials) as
+// the desktop's tab does.
 import type { LayoutDocument } from '../document/layoutDocument.ts';
 import { numberField, recordsField, stringField, stringsField } from '../engine/replies.ts';
 import { LatestOnly } from '../ui/latestOnly.ts';
@@ -17,6 +18,11 @@ function cell(tag: 'td' | 'th', text: string): HTMLTableCellElement {
   const made = document.createElement(tag);
   made.textContent = text;
   return made;
+}
+
+// As MaterialNeedName
+function materialName(material: string, patternSize: string): string {
+  return patternSize === '' ? material : STRINGS.needMaterialAtSize(material, patternSize);
 }
 
 export class MaterialsTab implements SideTabContent {
@@ -72,7 +78,7 @@ export class MaterialsTab implements SideTabContent {
     const answer = await this.document.read('publish_materials');
     this.show(
       recordsField(answer, 'needs').map((need) => ({
-        material: stringField(need, 'material') ?? '',
+        material: materialName(stringField(need, 'material') ?? '', stringField(need, 'patternSize') ?? ''),
         size: stringField(need, 'size') ?? '',
         copies: numberField(need, 'copies') ?? 0,
         needed: stringField(need, 'needed') ?? '',

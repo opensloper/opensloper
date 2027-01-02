@@ -1,12 +1,13 @@
-// The Output tab of the Publish app's side panel, as the desktop builds it in
-// Sloper.Publish.MainForm (BuildSide): what the layout prints on (tiled pages,
-// a large format roll, a projector or a material sheet) with its sizes; the
-// paper, margin, overlap and alignment marks of tiled pages; and what prints
-// (fill, output profile, material). The engine says which settings apply to
-// the kind of output (publish_output), and makes each change as the
-// desktop's tab does (publish_set_output), refusing one that leaves nothing
-// to print on. The machine profile is left out: it is only for Machine DXF,
-// which stays a desktop export.
+// The Output tab of the Publish app's side panel, as the desktop builds it
+// in Sloper.Publish.MainForm (BuildSide): what the layout prints on (tiled
+// pages, a large format roll, a projector or a material sheet) with its
+// sizes; the paper, margin, overlap and alignment marks of tiled pages; and
+// what prints (fill, the seam lines of nests, output profile, material).
+// The engine says which settings apply to the kind of output
+// (publish_output), and makes each change as the desktop's tab does
+// (publish_set_output), refusing one that leaves nothing to print on. The
+// machine profile is left out: it is only for Machine DXF, which stays a
+// desktop export.
 import { EngineError } from '../engine/engine.ts';
 import { booleanField, isRecord, numberField, stringField, stringsField, type JsonRecord } from '../engine/replies.ts';
 import type { LayoutDocument } from '../document/layoutDocument.ts';
@@ -68,6 +69,13 @@ function row(caption: string, control: HTMLElement): HTMLLabelElement {
   return made;
 }
 
+function ticked(caption: string, box: HTMLInputElement): HTMLLabelElement {
+  const made = document.createElement('label');
+  made.className = 'output-check';
+  made.append(box, caption);
+  return made;
+}
+
 function fillChoices(select: HTMLSelectElement, choices: [string, string][]): void {
   const key = JSON.stringify(choices);
   if (select.dataset.choices === key) {
@@ -97,6 +105,7 @@ export class OutputTab implements SideTabContent {
   private readonly numbers = new Map<NumberKey, HTMLInputElement>();
   private readonly choices = new Map<ChoiceKey, HTMLSelectElement>();
   private readonly allowTurns: HTMLInputElement;
+  private readonly nestSeamLines: HTMLInputElement;
   private readonly exportButtons: HTMLButtonElement[] = [];
   private readonly reads: LatestOnly<number>;
   private readonly listener = (): void => {
@@ -121,15 +130,8 @@ export class OutputTab implements SideTabContent {
       this.number('materialWidth', STRINGS.materialWidth, MAX_ROLL_WIDTH, 1),
       this.number('materialLength', STRINGS.materialLength, MAX_ROLL_WIDTH, 1),
     );
-    this.allowTurns = document.createElement('input');
-    this.allowTurns.type = 'checkbox';
-    this.allowTurns.addEventListener('change', () => {
-      this.set({ allowTurns: this.allowTurns.checked });
-    });
-    const turns = document.createElement('label');
-    turns.className = 'output-check';
-    turns.append(this.allowTurns, STRINGS.allowTurns);
-    output.append(turns);
+    this.allowTurns = this.tickBox('allowTurns');
+    output.append(ticked(STRINGS.allowTurns, this.allowTurns));
     const paper = group(STRINGS.paperGroup);
     paper.append(
       this.choice('paper', ''),
@@ -139,9 +141,11 @@ export class OutputTab implements SideTabContent {
       this.number('overlap', STRINGS.overlap, MAX_MILLIMETRES, 0.1),
       this.choice('marks', STRINGS.marks),
     );
+    this.nestSeamLines = this.tickBox('nestSeamLines');
     const content = group(STRINGS.contentGroup);
     content.append(
       this.choice('fill', STRINGS.fill),
+      ticked(STRINGS.nestSeamLines, this.nestSeamLines),
       this.choice('outputProfile', STRINGS.outputProfile),
       this.choice('material', STRINGS.materialLimit),
     );
@@ -219,6 +223,16 @@ export class OutputTab implements SideTabContent {
     return row(caption, input);
   }
 
+  private tickBox(key: 'allowTurns' | 'nestSeamLines'): HTMLInputElement {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.name = key;
+    box.addEventListener('change', () => {
+      this.set({ [key]: box.checked });
+    });
+    return box;
+  }
+
   private choice(key: ChoiceKey, caption: string): HTMLElement {
     const select = document.createElement('select');
     select.name = key;
@@ -283,6 +297,8 @@ export class OutputTab implements SideTabContent {
       select.value = stringField(answer, key) ?? '';
     }
     this.allowTurns.checked = booleanField(answer, 'allowTurns') ?? false;
+    this.nestSeamLines.checked = booleanField(answer, 'nestSeamLines') ?? false;
+    enable(this.nestSeamLines, isUsed('nestSeamLines'));
     enable(this.numbers.get('rollWidth'), isUsed('rollWidth'));
     enable(this.numbers.get('materialWidth'), isUsed('materialSize'));
     enable(this.numbers.get('materialLength'), isUsed('materialSize'));

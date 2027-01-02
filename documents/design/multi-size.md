@@ -1,6 +1,6 @@
 # Multi-size output
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes, and nests in the desktop Publish app, the command line and the API are built; nests in the web Publish app are not.
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes, and nests in both Publish apps, the command line and the API are built; the user guide is not written.
 
 A pattern is seen and printed at every size of its size table together:
 
@@ -198,11 +198,9 @@ A nest's own area means nothing to someone buying fabric. So the amount is worke
 
 ## To try
 
-These still need looking at on paper:
+- **Notches** of neighbouring sizes still need looking at on paper: they may be too close together to read.
 
-- **Lines that coincide.** Away from the fold, sizes can share part of a line, such as a neckline or a hem. Different dashes over each other look solid. If that confuses, a stretch that sizes share is drawn once, solid.
-- **The eight dash patterns**, at the line width printed, on a cheap printer.
-- **Notches** of neighbouring sizes, which may be too close together to read.
+The line styles stay as they are. Choosing them in Preferences is in [Open items](open-items.md).
 
 ## Steps
 
@@ -215,7 +213,7 @@ One pull request each:
 5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems (built).
 6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks (built).
 7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API (built).
-8. The same in the web Publish app.
+8. The same in the web Publish app (built).
 9. The user guide, with the T-shirt as a nested layout.
 
 Steps 1 to 4 are useful on their own.

@@ -1,5 +1,6 @@
 // The publish preview, as Sloper.Publish.PreviewCanvas: the pages with the
-// pieces on them, drawn with Canvas2D from what publish_scene gives. Blank
+// pieces on them, drawn with Canvas2D from what publish_scene gives: a nest
+// with each of its sizes in its own colour and dashes. Blank
 // pages are greyed out, and pages left out crossed. Sheet notes and the
 // pattern notes printing with the pieces are drawn over the pieces, as the
 // desktop's DrawNotes draws them, each sheet note in a dotted frame. The wheel zooms about
@@ -26,6 +27,7 @@ import {
   stringsField,
   type JsonRecord,
 } from '../engine/replies.ts';
+import { DASH_PIXELS_PER_MILLIMETRE } from '../editor/preferences.ts';
 import { parseNote, type SceneNote } from '../editor/scene.ts';
 import { type Rect2, type Vec2, ViewTransform, ZOOM_STEP } from '../editor/view.ts';
 import { LatestOnly } from './latestOnly.ts';
@@ -43,6 +45,29 @@ interface SceneLine {
   dashed: boolean;
 }
 
+// One size of a nest, in the colour and dashes it prints with
+interface SceneSize {
+  colour: string;
+  // In mm, empty for a solid line
+  dashes: number[];
+  // The cutting line, and without its fold edge on a fold piece
+  cutLine: number[];
+  cutRuns: number[][];
+  // Empty unless nests show theirs
+  seamLine: number[];
+  marks: number[];
+  lines: SceneLine[];
+}
+
+interface SceneNest {
+  // Round every size
+  outline: number[];
+  // What the sizes share
+  foldEdge: number[];
+  marks: number[];
+  sizes: SceneSize[];
+}
+
 interface ScenePiece {
   placement: number;
   caption: string;
@@ -53,6 +78,8 @@ interface ScenePiece {
   marks: number[];
   lines: SceneLine[];
   label: Vec2 | undefined;
+  // Undefined for a single size
+  nest: SceneNest | undefined;
 }
 
 interface Scene {
@@ -116,6 +143,8 @@ const ZOOM_BOX_FILL = 'rgba(37, 116, 214, 0.16)';
 // How strongly a piece's material tints it
 const TINT_ALPHA = 50 / 255;
 const DASH = [6, 4];
+const LINE_WIDTH = 1.5;
+const SELECTED_LINE_WIDTH = 2.5;
 
 // As the desktop's DrawNotes: the frame's gap round a note, in pixels, and
 // text smaller than this many pixels drawn as a tint
@@ -145,6 +174,37 @@ function parseRect(item: unknown): Rect2 | undefined {
   };
 }
 
+function parseLines(item: JsonRecord): SceneLine[] {
+  return recordsField(item, 'lines').map((line) => ({
+    points: numbersField(line, 'points') ?? [],
+    dashed: booleanField(line, 'dashed') ?? false,
+  }));
+}
+
+function numbersOf(run: unknown): number[] {
+  return Array.isArray(run) ? run.filter((value): value is number => typeof value === 'number') : [];
+}
+
+function parseNest(item: unknown): SceneNest | undefined {
+  if (!isRecord(item)) {
+    return undefined;
+  }
+  return {
+    outline: numbersField(item, 'outline') ?? [],
+    foldEdge: numbersField(item, 'foldEdge') ?? [],
+    marks: numbersField(item, 'marks') ?? [],
+    sizes: recordsField(item, 'sizes').map((size) => ({
+      colour: stringField(size, 'colour') ?? PIECE,
+      dashes: numbersField(size, 'dashes') ?? [],
+      cutLine: numbersField(size, 'cutLine') ?? [],
+      cutRuns: (Array.isArray(size.cutRuns) ? size.cutRuns : []).map(numbersOf),
+      seamLine: numbersField(size, 'seamLine') ?? [],
+      marks: numbersField(size, 'marks') ?? [],
+      lines: parseLines(size),
+    })),
+  };
+}
+
 function parsePiece(item: JsonRecord): ScenePiece {
   const label = item.label;
   return {
@@ -154,10 +214,8 @@ function parsePiece(item: JsonRecord): ScenePiece {
     cutLine: numbersField(item, 'cutLine') ?? [],
     seamLine: numbersField(item, 'seamLine') ?? [],
     marks: numbersField(item, 'marks') ?? [],
-    lines: recordsField(item, 'lines').map((line) => ({
-      points: numbersField(line, 'points') ?? [],
-      dashed: booleanField(line, 'dashed') ?? false,
-    })),
+    lines: parseLines(item),
+    nest: parseNest(item.nest),
     label: isRecord(label) ? { x: numberField(label, 'x') ?? 0, y: numberField(label, 'y') ?? 0 } : undefined,
   };
 }
@@ -797,13 +855,78 @@ export class PreviewCanvas {
     const ink = selected ? SELECTED : PIECE;
     context.setLineDash([]);
     if (piece.fillColor !== '') {
-      this.tracePoints(context, piece.cutLine, true);
+      this.tracePoints(context, piece.nest?.outline ?? piece.cutLine, true);
       context.fillStyle = tint(piece.fillColor);
       context.fill();
     }
+    if (piece.nest === undefined) {
+      this.drawOneSize(context, piece, ink, selected);
+    } else {
+      this.drawNest(context, piece.nest, selected);
+    }
+    if (piece.label !== undefined) {
+      const spot = this.view.toScreen(piece.label);
+      context.fillStyle = ink;
+      context.font = `${String(LABEL_HEIGHT)}px sans-serif`;
+      context.textBaseline = 'top';
+      context.fillText(piece.caption, spot.x, spot.y);
+    }
+  }
+
+  private drawMarks(context: CanvasRenderingContext2D, marks: number[]): void {
+    context.beginPath();
+    for (let index = 0; index + 3 < marks.length; index += 4) {
+      const first = this.view.toScreen({ x: marks[index] ?? 0, y: marks[index + 1] ?? 0 });
+      const last = this.view.toScreen({ x: marks[index + 2] ?? 0, y: marks[index + 3] ?? 0 });
+      context.moveTo(first.x, first.y);
+      context.lineTo(last.x, last.y);
+    }
+    context.stroke();
+  }
+
+  // As the desktop's DrawNest: the dashes tell the sizes apart when a nest is
+  // selected, and keep their length at any zoom
+  private drawNest(context: CanvasRenderingContext2D, nest: SceneNest, selected: boolean): void {
+    const commonInk = selected ? SELECTED : PIECE;
+    const lineWidth = selected ? SELECTED_LINE_WIDTH : LINE_WIDTH;
+    for (const size of nest.sizes) {
+      context.setLineDash(size.dashes.map((length) => length * DASH_PIXELS_PER_MILLIMETRE));
+      context.lineWidth = 1;
+      context.strokeStyle = commonInk;
+      for (const line of size.lines) {
+        this.tracePoints(context, line.points, false);
+        context.stroke();
+      }
+      context.strokeStyle = selected ? SELECTED : size.colour;
+      if (size.seamLine.length > 0) {
+        this.tracePoints(context, size.seamLine, true);
+        context.stroke();
+      }
+      context.lineWidth = lineWidth;
+      if (size.cutRuns.length === 0) {
+        this.tracePoints(context, size.cutLine, true);
+        context.stroke();
+      }
+      for (const run of size.cutRuns) {
+        this.tracePoints(context, run, false);
+        context.stroke();
+      }
+      context.setLineDash([]);
+      context.lineWidth = 1;
+      this.drawMarks(context, size.marks);
+    }
+    context.strokeStyle = commonInk;
+    context.lineWidth = lineWidth;
+    this.tracePoints(context, nest.foldEdge, false);
+    context.stroke();
+    context.lineWidth = 1;
+    this.drawMarks(context, nest.marks);
+  }
+
+  private drawOneSize(context: CanvasRenderingContext2D, piece: ScenePiece, ink: string, selected: boolean): void {
     this.tracePoints(context, piece.cutLine, true);
     context.strokeStyle = ink;
-    context.lineWidth = selected ? 2.5 : 1.5;
+    context.lineWidth = selected ? SELECTED_LINE_WIDTH : LINE_WIDTH;
     context.stroke();
     context.lineWidth = 1;
     if (piece.seamLine.length > 0) {
@@ -812,27 +935,13 @@ export class PreviewCanvas {
       context.stroke();
       context.setLineDash([]);
     }
-    context.beginPath();
-    for (let index = 0; index + 3 < piece.marks.length; index += 4) {
-      const first = this.view.toScreen({ x: piece.marks[index] ?? 0, y: piece.marks[index + 1] ?? 0 });
-      const last = this.view.toScreen({ x: piece.marks[index + 2] ?? 0, y: piece.marks[index + 3] ?? 0 });
-      context.moveTo(first.x, first.y);
-      context.lineTo(last.x, last.y);
-    }
-    context.stroke();
+    this.drawMarks(context, piece.marks);
     for (const line of piece.lines) {
       context.setLineDash(line.dashed ? DASH : []);
       this.tracePoints(context, line.points, false);
       context.stroke();
     }
     context.setLineDash([]);
-    if (piece.label !== undefined) {
-      const spot = this.view.toScreen(piece.label);
-      context.fillStyle = ink;
-      context.font = `${String(LABEL_HEIGHT)}px sans-serif`;
-      context.textBaseline = 'top';
-      context.fillText(piece.caption, spot.x, spot.y);
-    }
   }
 
   // As the PDF prints it: lines in a ruled box, on white

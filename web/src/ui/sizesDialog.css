@@ -1,0 +1,56 @@
+/* The box Sizes… opens: the sizes to tick, with All and None, then OK or Cancel */
+.sizes-dialog {
+  width: min(320px, 90vw);
+  padding: 12px;
+  border: 1px solid #c8c5bc;
+  background: #f2f1ed;
+}
+.sizes-dialog::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+.sizes-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.sizes-dialog p {
+  margin: 0 0 8px;
+}
+.sizes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(400px, 60vh);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid #c8c5bc;
+  background: #fbfaf7;
+}
+.sizes-list label {
+  display: flex;
+  gap: 6px;
+  align-items: start;
+}
+.sizes-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.sizes-gap {
+  flex: 1;
+}
+.sizes-buttons button {
+  padding: 3px 12px;
+  font: inherit;
+  border: 1px solid #c8c5bc;
+  border-radius: 3px;
+  background: #fbfaf7;
+}
+.sizes-buttons button.default {
+  color: #fff;
+  background: #2574d6;
+  border-color: #2574d6;
+}
+.sizes-buttons button:disabled {
+  opacity: 0.6;
+}
