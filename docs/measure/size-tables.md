@@ -31,7 +31,8 @@ Wherever a size table is used, a size is chosen with it:
 - **The design app**: the **Size** box in the Measurements tab. It is for the
   session; a pattern opens on the table's first size.
 - **The publish app**: the **Size** box in the Patterns tab, for each pattern
-  in the layout. The same pattern can be added twice, in two sizes.
+  in the layout. The same pattern can be added twice, in two sizes, or print
+  [several sizes over each other](../publish/sizes.md).
 - **The command line**: `--size`, as in
   `opensloper-cli check skirt.sloper -m sizes.slm --size=38` (see
   [Command line](../reference/cli.md)).

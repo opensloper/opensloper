@@ -17,7 +17,7 @@ the side panel, and double-click an example:
   Preferences → General.
 
 The measurements app's **Examples** tab has the measurement files. The publish and
-drape apps' have an example layout and drapes, which they copy to a folder you
+drape apps' have example layouts and drapes, which they copy to a folder you
 choose. In the browser, the examples are in the **Files** tab. You can also
 download the files here.
 
@@ -80,6 +80,8 @@ Change these in the Variables tab:
   sew. Its notch meets the shoulder seam.
 - The sleeve goes into the armhole with no ease. `sleeve_ease` works from about
   2 to 10 cm.
+- To print it in sizes 8 to 16 at once, open its example layout in the publish app.
+  See [Several sizes on one sheet](../publish/sizes.md#try-it-with-the-t-shirt).
 - Sew it with a stretch stitch or an overlocker, and make a test version in a
   similar knit first. Check that the neck goes over your head.
 
@@ -113,6 +115,7 @@ examples/
   bodice-curve-paths/bodice-curve-paths.sloper
   bodice-sleeve/bodice-sleeve.sloper
   t-shirt/t-shirt.sloper
+  t-shirt/t-shirt.slayout
   trouser-block/trouser-block.sloper
   circle-skirt/circle-skirt.sloper
   tote-bag/tote-bag.sloper

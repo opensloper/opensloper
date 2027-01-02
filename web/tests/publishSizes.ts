@@ -1,4 +1,5 @@
-// Drives a nest in the built Publish app in headless Chromium: lays the
+// Drives a nest in the built Publish app in headless Chromium: opens the
+// example layout of the T-shirt in every size, then lays the
 // T-shirt out at sizes of its size table with Sizes…, and checks that the
 // preview draws them in their colours, that the size then chooses the main
 // one, that Materials has a row for each, that Output shows their seam lines,
@@ -9,7 +10,15 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
-import { launchBrowser, serveApp, waitForData, waitForStatus, watchProblems } from './browser.ts';
+import {
+  launchBrowser,
+  openExample,
+  serveApp,
+  waitForData,
+  waitForNoProblems,
+  waitForStatus,
+  watchProblems,
+} from './browser.ts';
 
 const PATTERN = '../docs/examples/t-shirt/t-shirt.sloper';
 const SIZE_TABLE = '../docs/examples/measurements/size-table.slm';
@@ -139,6 +148,12 @@ try {
   await session.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: folder });
   await page.goto(`http://127.0.0.1:${String(app.port)}/`);
   await waitForData(page, 'ready', 'true');
+  // The example layout is a nest of every size, and nothing overlaps
+  await openExample(page, 't-shirt/t-shirt.slayout');
+  await waitForLines(page, LAST_SIZE, true);
+  await waitForNoProblems(page);
+  await openTab(page, 'patterns');
+  await waitForCaption(page, 't-shirt.sloper, sizes 8–16');
   const input = await page.$('input#open-input');
   assert.ok(input);
   await input.uploadFile(PATTERN, SIZE_TABLE);

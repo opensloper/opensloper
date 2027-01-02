@@ -38,7 +38,7 @@ turns when **Allow quarter turns (no grain)** is on, for foam, card or other
 material with no grain.
 
 A piece cut on a fold is opened out to the whole piece here, since nobody
-folds the material before a machine cuts it.
+folds the material before a machine cuts it. Each pattern must be in one size.
 
 ## Output profiles
 
@@ -65,8 +65,8 @@ Besides Export PDF…, the Output tab and the File menu have:
 
 | Export | For |
 | --- | --- |
-| Export SVG… | Inkscape, plotters and laser cutters: true size, pieces where they lie, with cut, seam, marks and labels in separate groups |
-| Export DXF… | CAD and cutting systems (DXF-AAMA): one block per piece, with its quantity, for the system to arrange itself |
+| Export SVG… | Inkscape, plotters and laser cutters: true size, pieces where they lie, with cut, seam, marks and labels in separate groups, and a group for each of [several sizes](sizes.md) |
+| Export DXF… | CAD and cutting systems (DXF-AAMA): one block per piece and size, with its quantity, for the system to arrange itself |
 | Export Machine DXF… | Cutting machines that cut where the pieces lie, with lines on the machine profile's layers |
 
 **Machine profile** chooses how lines go to a cutting machine: each kind of line

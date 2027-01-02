@@ -20,10 +20,6 @@ Agreed, but not built.
     - It touches the name rules, the formula reader, comparing names without regard to case, the file schemas, and the desktop and web editors.
     - Until then the Seamly2D import writes such names in Latin letters (see [Importing Seamly2D patterns](seamly-import.md#names)). After it, the import keeps them.
 
-**Design and Publish apps**
-
-- **Multi-size output** (#625): every size of a pattern on the canvas, and nested on one sheet. Planned in [Multi-size output](multi-size.md), in nine steps.
-
 **Design app**
 
 - **Importing Seamly2D patterns in the web app**: only if it is asked for. The desktop app, the CLI and the API have it. See [Importing Seamly2D patterns](seamly-import.md#where-the-code-goes) for what it would need.
@@ -31,6 +27,7 @@ Agreed, but not built.
 **Publish app**
 
 - **True-shape material needed**: the estimate still packs bounding boxes; nesting needs its fold halves and mirrored pairs as shapes.
+- **Notches of neighbouring sizes in a nest** may be too close together to read on paper. See [Multi-size output](multi-size.md#to-try).
 - **Line styles of sizes in Preferences**: the dashes, colour and line width of each size in a nest, if anyone needs others. Built in until then (`Sloper.Core.SizeStyles`).
 - **Raising the publish window on Wayland** (#59), which needs an `xdg-activation` token Qt 5 cannot use.
 

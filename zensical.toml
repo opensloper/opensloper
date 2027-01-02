@@ -58,6 +58,7 @@ nav = [
   { "Publish" = [
     "publish/index.md",
     "publish/arrange.md",
+    "publish/sizes.md",
     "publish/printing.md",
     "publish/other-output.md",
   ] },
