@@ -53,7 +53,7 @@ opensloper-cli export-draft PATTERN [-o FILE] [-m FILE] [-s SIZE] [--format=FORM
 Start a layout file for a pattern, with every piece placed
 
 ```
-opensloper-cli layout PATTERN [-o FILE] [-m FILE] [-s SIZE]
+opensloper-cli layout PATTERN [-o FILE] [-m FILE] [-s SIZE] [--sizes=LIST]
 ```
 
 ### import
@@ -133,6 +133,7 @@ opensloper-cli doc
 | `-V`, `--version` |  | Show the version |
 | `-m`, `--measurements` | file | Measurement file (.slm); default: the one the pattern names. import: also a Seamly2D one (.smis, .smms, .vit, .vst) |
 | `-s`, `--size` | size | check, layout, import: the size to use from a size table, default the first; measurements: the size to list or set |
+| `--sizes` | list | layout: the sizes to lay out over each other as one nest, such as 8,10,12, or all; --size then chooses the main size, whose grainline and labels print, default the middle one |
 | `-d`, `--description` | text | measurements set: the description; default: keep the one it has |
 | `--json` |  | check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; validate: print whether the file is valid, and its problems; drape --fit: print the fit, stretch in percent and ease in mm |
 | `-o`, `--output` | file | layout, export, export-draft, import, doc: the file to write; drape: the scene file, with the meshes written beside it |

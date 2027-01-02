@@ -129,6 +129,11 @@ resourcestring
   rsPatternsLabel = 'Patterns in This Layout';
   rsPatternSet = 'Use the pattern''s own';
   rsSourceSize = 'Size';
+  rsChooseSizes = 'Sizes…';
+  rsSizesTitle = 'Sizes to Lay Out';
+  rsSizesHelp = 'Two sizes or more are placed over each other as one nest, each with its own line.';
+  rsSizesAll = 'All';
+  rsSizesNone = 'None';
   rsNeedSize = 'Size';
   rsNeedNeeded = 'Needed';
   rsNeedNothing = 'No pieces';
@@ -165,6 +170,7 @@ resourcestring
   rsContent = 'Content';
   rsFill = 'Piece fill';
   rsFillTint = 'Light tint';
+  rsNestSeamLines = 'Seam lines in nests';
   rsOutputProfile = 'Output profile';
   rsMaterialLimit = 'Material';
   rsMaterialAll = 'All materials';

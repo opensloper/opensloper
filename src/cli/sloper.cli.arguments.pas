@@ -58,6 +58,8 @@ resourcestring
   rsOptHelp = 'Show this help';
   rsOptVersion = 'Show the version';
   rsOptMeasurements = 'Measurement file (.slm); default: the one the pattern names. import: also a Seamly2D one (.smis, .smms, .vit, .vst)';
+  rsOptSizes = 'layout: the sizes to lay out over each other as one nest, such as 8,10,12, or all; --size then chooses the main ' +
+    'size, whose grainline and labels print, default the middle one';
   rsOptSize = 'check, layout, import: the size to use from a size table, default the first; measurements: the size to list or set';
   rsOptDescription = 'measurements set: the description; default: keep the one it has';
   rsOptJSON = 'check: print every computed value as JSON; materials: print the estimate, in mm; measurements list: print the file; ' +
@@ -125,7 +127,7 @@ const
     (Name: 'export'; Usage: 'export LAYOUT [-o FILE] [--format=FORMAT] [--profile=NAME]'; Description: rsCmdExport),
     (Name: 'export-draft'; Usage: 'export-draft PATTERN [-o FILE] [-m FILE] [-s SIZE] [--format=FORMAT] [--width=PIXELS] [--labels] [--upto=NAME]';
     Description: rsCmdExportDraft),
-    (Name: 'layout'; Usage: 'layout PATTERN [-o FILE] [-m FILE] [-s SIZE]'; Description: rsCmdLayout),
+    (Name: 'layout'; Usage: 'layout PATTERN [-o FILE] [-m FILE] [-s SIZE] [--sizes=LIST]'; Description: rsCmdLayout),
     (Name: 'import'; Usage: 'import PATTERN [-o FILE] [-m FILE] [-s SIZE]'; Description: rsCmdImport),
     (Name: 'measurements'; Usage: 'measurements list FILE [-s SIZE] [--json]' + LineEnding +
     'measurements set FILE KEY VALUE [-s SIZE] [-d TEXT]' + LineEnding + 'measurements missing FILE PATTERN'; Description: rsCmdMeasurements),
@@ -137,11 +139,12 @@ const
     (Name: 'serve'; Usage: 'serve [--connect]'; Description: rsCmdServe),
     (Name: 'check-connection'; Usage: 'check-connection [--url=URL] [--ca-file=FILE]'; Description: rsCmdCheckConnection),
     (Name: 'doc'; Usage: 'doc TOPIC [-o FILE]' + LineEnding + 'doc'; Description: rsCmdDoc));
-  CLI_OPTIONS: array[0..23] of TCliOption = (
+  CLI_OPTIONS: array[0..24] of TCliOption = (
     (Name: 'help'; Short: '-h'; Long: '--help'; Parameter: ''; Description: rsOptHelp),
     (Name: 'version'; Short: '-V'; Long: '--version'; Parameter: ''; Description: rsOptVersion),
     (Name: 'measurements'; Short: '-m'; Long: '--measurements'; Parameter: 'file'; Description: rsOptMeasurements),
     (Name: 'size'; Short: '-s'; Long: '--size'; Parameter: 'size'; Description: rsOptSize),
+    (Name: 'sizes'; Short: ''; Long: '--sizes'; Parameter: 'list'; Description: rsOptSizes),
     (Name: 'description'; Short: '-d'; Long: '--description'; Parameter: 'text'; Description: rsOptDescription),
     (Name: 'json'; Short: ''; Long: '--json'; Parameter: ''; Description: rsOptJSON),
     (Name: 'output'; Short: '-o'; Long: '--output'; Parameter: 'file'; Description: rsOptOutput),

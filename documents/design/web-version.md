@@ -1025,6 +1025,7 @@ The Publish app's page is at `/publish/` (`src/publish/`, as `Sloper.Publish.Mai
 | `publish_patterns` | The Patterns tab's list: each pattern's source id, caption, measurement file, whether the layout chose it, its size and sizes, and its problem |
 | `publish_add_pattern` | Adds a pattern by its path, with files for it to read; one undo step |
 | `publish_remove_pattern`, `publish_set_size` | Removes a pattern, or reads it at another size, by its source id; one undo step |
+| `publish_set_sizes` | Lays a pattern out at several sizes, as one nest, by its source id; one undo step. The page does not use it yet |
 | `publish_set_measurements` | Reads a pattern with another measurement file, given with it, or its own for an empty path; one undo step |
 | `publish_add_note`, `publish_delete_note` | Adds a sheet note below the pieces, or deletes one by its index; one undo step |
 | `publish_note` | A sheet note as typed, for the Notes tab |

@@ -140,3 +140,4 @@ How much of each material the layout's patterns take, for buying fabric: the Mat
 - **A sheet is cut single layer**, as many sheets as it takes. With no size, the pieces' area and the narrowest roll every piece fits.
 - **Packing** is bounding boxes (`PackBoxes`), so the estimate errs generous; true shapes are in Open items.
 - **Across patterns** a material is matched by name; its size comes from the first pattern that gives one.
+- **With a nest**, each size has its own amount, as if the layout held only that size ([Multi-size output](multi-size.md)).

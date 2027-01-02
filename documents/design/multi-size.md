@@ -1,6 +1,6 @@
 # Multi-size output
 
-Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes, and placing and exporting nests are built; choosing their sizes in the apps is not.
+Part of the [OpenSloper design](../opensloper-design-document.md). Planned (issue #625). Evaluating every size, All Sizes, and nests in the desktop Publish app, the command line and the API are built; nests in the web Publish app are not.
 
 A pattern is seen and printed at every size of its size table together:
 
@@ -172,16 +172,18 @@ Empty pages are worked out from every size. A sewer who turns sizes off may prin
 
 A nest's own area means nothing to someone buying fabric. So the amount is worked out for each size, as if the layout held only that size.
 
-- The Materials tab has a row for each size under each material.
-- `{materialneeded}` gives a line for each size.
+- The Materials tab has a row for each size under each material, such as `Main, size 12`.
+- `{materialneeded}` gives a line for each size. In the information block they go under a line with the field's name.
 - `opensloper-cli materials` lists them, and its JSON has the size with each amount.
 - In a layout with several patterns, the amount for a size takes that size from every nest that has it, and all of the patterns with a single size. A nest without that size is left out, with a note.
 
 ## In the apps, the API and the command line
 
-- **Patterns tab.** The source's size box stays. Beside it, **Sizes…** opens a list of the table's sizes to tick, with All and None. The size box then chooses the main size from those ticked. Each change is one undo step.
-- **API.** `publish_set_sizes` sets the list, empty for a single size. `publish_patterns` gives it back. `editor_all_sizes` is above.
-- **Command line.** `opensloper-cli layout PATTERN --sizes=all`, or `--sizes=8,10,12`, makes a layout with a nest. `--size` is then the main size. `export` and `pack` need no new option, as the layout holds the sizes.
+- **Patterns tab.** The source's size box stays. Beside it, **Sizes…** opens a list of the table's sizes to tick, with All and None. The size box then chooses the main size from those ticked. Ticking one size, or none, is a single size again. Each change is one undo step.
+- **Preview.** A nest shows every size, in the colours and dashes it prints with. The dashes keep their length on the screen at any zoom. The selected piece is drawn in the selection colour, and its dashes still tell the sizes apart.
+- **Output tab.** **Seam lines in nests**, which applies when the layout has a nest.
+- **API.** `publish_set_sizes` sets the list, empty for a single size. `publish_patterns` gives it back as `nest`. `publish_materials` has a `patternSize` with each amount, and `publish_set_output` takes `nestSeamLines`. `editor_all_sizes` is above.
+- **Command line.** `opensloper-cli layout PATTERN --sizes=all`, or `--sizes=8,10,12`, makes a layout with a nest. `--size` is then the main size, and must be one of them; the middle one when left out. `export` and `pack` need no new option, as the layout holds the sizes.
 
 ## Testing
 
@@ -212,7 +214,7 @@ One pull request each:
 4. All Sizes in the web Design app (built).
 5. Nests in the layout: `sizes` in the file, bounds, placing, packing and problems (built).
 6. Nests in PDF and SVG, with the styles, names, key and layers, and DXF-AAMA's blocks (built).
-7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API.
+7. The Patterns and Materials tabs in the desktop Publish app, the command line and the API (built).
 8. The same in the web Publish app.
 9. The user guide, with the T-shirt as a nested layout.
 

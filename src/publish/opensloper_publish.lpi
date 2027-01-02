@@ -57,6 +57,11 @@
         <UnitName Value="Sloper.Publish.PrintDialog"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.publish.sizesdialog.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Publish.SizesDialog"/>
+      </Unit>
+      <Unit>
         <Filename Value="../ui/sloper.ui.layoutcloud.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.UI.LayoutCloud"/>

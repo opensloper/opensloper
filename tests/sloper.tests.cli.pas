@@ -100,6 +100,8 @@ type
     // are the ones OpenSloper works out from the result it wrote
     procedure TestDrapeMapsInBlender;
     procedure TestLayoutExtensionAnyCase;
+    procedure TestLayoutSizes;
+    procedure TestLayoutSizesRefused;
     procedure TestExportDraft;
     procedure TestExportDraftUpToUnknown;
     procedure TestLayoutMeasurementsFromHere;
@@ -1123,6 +1125,42 @@ begin
   AssertEquals(FErr, 0, Run(['layout', SizedToteBag(150, 140), '-o', Layout]));
   AssertEquals(FErr, 0, Run(['pack', Layout]));
   AssertEquals(FErr, 0, Run(['export', Layout, '-o', InFolder('tote.pdf')]));
+end;
+
+// Every size of the table, or those listed, printed over each other
+procedure TTestCLI.TestLayoutSizes;
+var
+  Pattern, Table, Layout: string;
+begin
+  Pattern := CopyExample(ConcatPaths(['t-shirt', 't-shirt.sloper']));
+  Table := CopyExample(ConcatPaths(['measurements', 'size-table.slm']));
+  Layout := ChangeFileExt(Pattern, LAYOUT_EXTENSION);
+  AssertEquals(FErr, 0, Run(['layout', Pattern, '-m', Table, '--sizes=all']));
+  AssertTrue('saved', Pos('"sizes"', ReadWholeFile(Layout)) > 0);
+  AssertEquals(FErr, 0, Run(['materials', Layout]));
+  AssertEquals('a line a size', 5, Length(FOut.Split([', size '])) - 1);
+  AssertTrue(FOut, FOut.Contains('Jersey, size 16'));
+  AssertEquals(FErr, 0, Run(['layout', Pattern, '-m', Table, '--sizes=12, 8', '--size=8']));
+  AssertEquals(FErr, 0, Run(['export', Layout, '-o', InFolder('nest.svg')]));
+  AssertTrue('8', Pos('data-size="8"', ReadWholeFile(InFolder('nest.svg'))) > 0);
+  AssertTrue('12', Pos('data-size="12"', ReadWholeFile(InFolder('nest.svg'))) > 0);
+  AssertEquals('only those', 0, Pos('data-size="10"', ReadWholeFile(InFolder('nest.svg'))));
+  AssertEquals(FErr, 0, Run(['layout', Pattern, '-m', Table, '--sizes=12']));
+  AssertEquals('one is a single size', 0, Pos('"sizes"', ReadWholeFile(Layout)));
+end;
+
+procedure TTestCLI.TestLayoutSizesRefused;
+var
+  Pattern, Table: string;
+begin
+  Pattern := CopyExample(ConcatPaths(['t-shirt', 't-shirt.sloper']));
+  Table := CopyExample(ConcatPaths(['measurements', 'size-table.slm']));
+  AssertEquals(EXIT_FAILURE, Run(['layout', Pattern, '-m', Table, '--sizes=8,XL']));
+  AssertEquals(Format(rsMeasurementUnknownSize, ['XL']), FErr.Trim);
+  AssertEquals('the main size must be one', EXIT_FAILURE, Run(['layout', Pattern, '-m', Table, '--sizes=8,10', '--size=16']));
+  AssertEquals(Format(rsPatternSourcesMainSize, ['16', '8, 10']), FErr.Trim);
+  AssertEquals('no table', EXIT_FAILURE, Run(['layout', SizedToteBag(150, 140), '--sizes=all']));
+  AssertFalse('nothing written', FileExists(InFolder('tote-bag.slayout')));
 end;
 
 procedure TTestCLI.TestExportDraft;

@@ -58,6 +58,7 @@ type
     function DoAddPattern(Params: TJSONObject): TJSONData;
     function DoSetMeasurements(Params: TJSONObject): TJSONData;
     function DoSetSize(Params: TJSONObject): TJSONData;
+    function DoSetSizes(Params: TJSONObject): TJSONData;
     function DoOutput: TJSONData;
     function DoSetOutput(Params: TJSONObject): TJSONData;
     function DoTogglePage(Params: TJSONObject): TJSONData;
@@ -159,8 +160,8 @@ resourcestring
   rsPublishPatterns = 'The Patterns tab: each pattern in the layout with its measurements and size.';
   rsPublishPatternsReturns = '`patterns`, each with its source `id`, `caption` (its file, with the size once ' +
     'one is chosen), `pattern` (its file''s name), `measurements` (the measurement file in use, empty for none), ' +
-    '`ownSet` (true when the layout chose the file rather than the pattern), `size`, `sizes` (its file''s) and ' +
-    '`problem`, empty when it is read';
+    '`ownSet` (true when the layout chose the file rather than the pattern), `size` (a nest''s main size), `sizes` (its ' +
+    'file''s), `nest` (the sizes laid out over each other, empty for a single size) and `problem`, empty when it is read';
   rsPublishAddPattern = 'Adds a pattern to the layout, its copies waiting in the tray; one undo step. The files ' +
     'given are kept for the sources to read, as publish_add_files gives them.';
   rsPublishPatternPath = 'The pattern''s path from the layout, as among the files';
@@ -172,15 +173,18 @@ resourcestring
     'the pattern names';
   rsPublishSetSize = 'Reads a pattern at another size of its measurement file; one undo step.';
   rsPublishSize = 'One of the measurement file''s sizes';
+  rsPublishSetSizes = 'Lays out a pattern at several sizes of its measurement file, over each other as one nest; one undo step. The ' +
+    'main size stays when it is one of them, and is else the middle one.';
+  rsPublishSizes = 'The sizes, in any order; one or none for a single size';
   rsPublishNoSource = 'The layout has no pattern %d';
   rsPublishUnknownSize = 'The measurements have no size "%s"';
   rsPublishPatternsDone = '`patterns`, as publish_patterns gives them';
   rsPublishOutput = 'The Output tab: the layout''s output settings, which of them apply to its kind of output, and ' +
     'the papers, materials and output profiles to choose from.';
   rsPublishOutputReturns = 'The settings (`kind`, `paper`, `paperWidth`, `paperHeight`, `margin`, `overlap`, ' +
-    '`rollWidth`, `materialWidth`, `materialLength`, `allowTurns`, `material`, `marks`, `fill`, `outputProfile`); ' +
+    '`rollWidth`, `materialWidth`, `materialLength`, `allowTurns`, `material`, `marks`, `fill`, `nestSeamLines`, `outputProfile`); ' +
     '`used`, whether each of `rollWidth`, `materialSize`, `allowTurns`, `paper`, `paperSize`, `overlap`, `marks`, ' +
-    '`fill` and `titlePlace` (the information block''s corner and every page) applies; and the lists `papers`, `materials` and `outputProfiles`';
+    '`fill` and `titlePlace` (the information block''s corner and every page) applies, and `nestSeamLines`, true when a pattern is laid out at several sizes; and the lists `papers`, `materials` and `outputProfiles`';
   rsPublishSetOutput = 'Changes the Output tab''s settings, as the desktop''s tab does: one undo step, joining changes ' +
     'within a second. Pages left out are forgotten once the page grid moves. Refused when nothing would be left to ' +
     'print on.';
@@ -198,6 +202,7 @@ resourcestring
   rsPublishMaterial = 'The material to limit the layout to; empty for all';
   rsPublishMarks = 'diamond, none or halfCircle';
   rsPublishFill = 'none, tint or hatch';
+  rsPublishNestSeamLines = 'Whether a nest shows the seam line of each of its sizes';
   rsPublishOutputProfile = 'The output profile; empty for everything';
   rsPublishUnknownPaper = 'Unknown paper "%s"';
   rsPublishTogglePage = 'Leaves the page at a point of the layout out of the print, or puts it back; one undo step.';
@@ -233,7 +238,9 @@ resourcestring
   rsPublishTitleNeedsShown = 'Say whether the field is `shown`';
   rsPublishMaterials = 'The Materials tab: how much of each material the layout''s patterns need, as the desktop''s ' +
     'tab works it out.';
-  rsPublishMaterialsReturns = '`needs`, each with its `material`, `size` (the material''s, as the tab shows it), ' +
+  rsPublishMaterialsReturns =
+    '`needs`, each with its `material`, `patternSize` (a size of the nests, each having its own; empty without a nest), `size` (the material''s, as the tab shows it), '
+    +
     '`copies` (pieces cut from it), `needed` (how much, as the tab shows it) and `notes`';
   rsPublishTables = 'The Publish app''s tables: its shortcuts, as the desktop''s keyboard reference lists them, and the most characters each kind of text can have.';
   rsPublishTablesReturns = '`shortcuts`, each with its `command`, `keys` (as Mod+Z), `kind`, `group` and `description`; ' +
@@ -311,6 +318,9 @@ begin
     AddApiMethod(Built, 'publish_set_size', rsPublishSetSize, rsPublishPatternsDone);
     AddApiParam(Built, 'source', apWhole, True, rsPublishSourceId);
     AddApiParam(Built, 'size', apText, True, rsPublishSize);
+    AddApiMethod(Built, 'publish_set_sizes', rsPublishSetSizes, rsPublishPatternsDone);
+    AddApiParam(Built, 'source', apWhole, True, rsPublishSourceId);
+    AddApiParam(Built, 'sizes', apTexts, True, rsPublishSizes);
     AddApiMethod(Built, 'publish_output', rsPublishOutput, rsPublishOutputReturns, True);
     AddApiMethod(Built, 'publish_set_output', rsPublishSetOutput, rsPublishSetOutputReturns);
     AddApiParam(Built, 'kind', apChoice, False, rsPublishKind, string.Join(', ', KIND_NAMES));
@@ -326,6 +336,7 @@ begin
     AddApiParam(Built, 'material', apText, False, rsPublishMaterial);
     AddApiParam(Built, 'marks', apChoice, False, rsPublishMarks, string.Join(', ', MARKS_NAMES));
     AddApiParam(Built, 'fill', apChoice, False, rsPublishFill, string.Join(', ', FILL_NAMES));
+    AddApiParam(Built, 'nestSeamLines', apFlag, False, rsPublishNestSeamLines);
     AddApiParam(Built, 'outputProfile', apText, False, rsPublishOutputProfile);
     AddApiMethod(Built, 'publish_toggle_page', rsPublishTogglePage, rsPublishTogglePageReturns);
     AddApiParam(Built, 'x', apNumber, True, rsPublishX);
@@ -771,9 +782,9 @@ end;
 function TPublishApiServer.DoPatterns: TJSONData;
 var
   Answer, Item: TJSONObject;
-  List, Sizes: TJSONArray;
+  List, Sizes, Nest: TJSONArray;
   Source: TPatternSource;
-  Caption, SizeName: string;
+  SizeName, Size: string;
   Index: integer;
 begin
   Answer := TJSONObject.Create;
@@ -782,7 +793,6 @@ begin
     Answer.Add('patterns', List);
     for Source in FDocument.Layout.Sources do
     begin
-      Caption := ExtractFileName(Source.PatternFile);
       SizeName := '';
       Sizes := TJSONArray.Create;
       if Assigned(Source.Measurements) then
@@ -791,11 +801,12 @@ begin
         for Index := 0 to Source.Measurements.SizeCount - 1 do
           Sizes.Add(Source.Measurements.Sizes[Index]);
       end;
-      if SizeName <> '' then
-        Caption := Format(rsLayoutSetAndSize, [Caption, SizeName]);
-      Item := TJSONObject.Create(['id', Source.Id, 'caption', Caption, 'pattern', ExtractFileName(Source.PatternFile),
+      Nest := TJSONArray.Create;
+      for Size in Source.NestSizes do
+        Nest.Add(Size);
+      Item := TJSONObject.Create(['id', Source.Id, 'caption', SourceCaption(Source), 'pattern', ExtractFileName(Source.PatternFile),
         'measurements', ExtractFileName(SetDirSeparators(Source.MeasurementPath)), 'ownSet', Source.MeasurementFile <> '',
-        'size', SizeName, 'sizes', Sizes, 'problem', Source.LoadError]);
+        'size', SizeName, 'sizes', Sizes, 'nest', Nest, 'problem', Source.LoadError]);
       List.Add(Item);
     end;
     Result := Answer;
@@ -833,22 +844,40 @@ begin
 end;
 
 // One of its file's sizes, so a typing slip is refused rather than read as a problem
+procedure CheckSize(Source: TPatternSource; const Size: string);
+var
+  Index: integer;
+begin
+  if Assigned(Source.Measurements) then
+    for Index := 0 to Source.Measurements.SizeCount - 1 do
+      if Source.Measurements.Sizes[Index] = Size then
+        Exit;
+  raise EApiError.Create(RPC_REFUSED, Format(rsPublishUnknownSize, [Size]));
+end;
+
 function TPublishApiServer.DoSetSize(Params: TJSONObject): TJSONData;
 var
   Source: TPatternSource;
   Size: string;
-  Index: integer;
-  Known: boolean;
 begin
   Source := SourceParam(Params);
   Size := RequireString(Params, 'size');
-  Known := False;
-  if Assigned(Source.Measurements) then
-    for Index := 0 to Source.Measurements.SizeCount - 1 do
-      Known := Known or (Source.Measurements.Sizes[Index] = Size);
-  if not Known then
-    raise EApiError.Create(RPC_REFUSED, Format(rsPublishUnknownSize, [Size]));
+  CheckSize(Source, Size);
   FDocument.SetSize(Source, Size);
+  Result := DoPatterns;
+end;
+
+function TPublishApiServer.DoSetSizes(Params: TJSONObject): TJSONData;
+var
+  Source: TPatternSource;
+  Sizes: TStringArray;
+  Size: string;
+begin
+  Source := SourceParam(Params);
+  Sizes := TextsParam(Params, 'sizes');
+  for Size in Sizes do
+    CheckSize(Source, Size);
+  FDocument.SetSizes(Source, Sizes);
   Result := DoPatterns;
 end;
 
@@ -884,12 +913,13 @@ begin
     Output.Tiles.PaperWidth, 'paperHeight', Output.Tiles.PaperHeight, 'margin', Output.Tiles.Margin, 'overlap',
     Output.Tiles.Overlap, 'rollWidth', Output.RollWidth, 'materialWidth', Output.MaterialWidth, 'materialLength',
     Output.MaterialLength, 'allowTurns', Output.AllowTurns, 'material', Output.Material, 'marks',
-    MARKS_NAMES[Output.Marks], 'fill', FILL_NAMES[Output.Fill], 'outputProfile', Output.OutputProfile]);
+    MARKS_NAMES[Output.Marks], 'fill', FILL_NAMES[Output.Fill], 'nestSeamLines', Output.NestSeamLines, 'outputProfile', Output.OutputProfile]);
   try
     Used := TJSONObject.Create;
     Answer.Add('used', Used);
     for Setting in TOutputSetting do
       Used.Add(OUTPUT_SETTING_NAMES[Setting], OutputSettingUsed(Output, Setting));
+    Used.Add('nestSeamLines', Layout.HasNest);
     List := TJSONArray.Create;
     Answer.Add('papers', List);
     for Index := 0 to High(PAPER_NAMES) do
@@ -959,6 +989,8 @@ begin
     Output.Marks := TLayoutMarks(ChoiceParam(Params, 'marks', MARKS_NAMES));
   if Assigned(Params.Find('fill')) then
     Output.Fill := TLayoutFill(ChoiceParam(Params, 'fill', FILL_NAMES));
+  if Assigned(Params.Find('nestSeamLines')) then
+    Output.NestSeamLines := BooleanParam(Params, 'nestSeamLines');
   if Assigned(Params.Find('outputProfile')) then
     Output.OutputProfile := OptionalString(Params, 'outputProfile');
   if not FDocument.ChangeOutput(Output, Reason) then
@@ -1043,7 +1075,7 @@ begin
     Notes := TJSONArray.Create;
     for Note in Need.Notes do
       Notes.Add(Note);
-    List.Add(TJSONObject.Create(['material', Need.Name, 'size', MaterialNeedSize(Need), 'copies', Need.Copies, 'needed',
+    List.Add(TJSONObject.Create(['material', Need.Name, 'patternSize', Need.PatternSize, 'size', MaterialNeedSize(Need), 'copies', Need.Copies, 'needed',
       MaterialNeedText(Need), 'notes', Notes]));
   end;
 end;
@@ -1173,6 +1205,7 @@ begin
     end;
     'publish_set_measurements': Result := DoSetMeasurements(Params);
     'publish_set_size': Result := DoSetSize(Params);
+    'publish_set_sizes': Result := DoSetSizes(Params);
     'publish_output': Result := DoOutput;
     'publish_set_output': Result := DoSetOutput(Params);
     'publish_toggle_page': Result := DoTogglePage(Params);
